@@ -6445,7 +6445,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (edit.duration > oldDuration) {
             setDurationInPlace(edit.duration)
             _clips.value[id]?.let { c -> if (c.end >= oldDuration) storeClip(id, c.copy(end = edit.duration)) }
-            note += " · проект удлинён до ${edit.duration} кадров"
+            note = "$message · проект удлинён до ${edit.duration} кадров"
         }
         media[i] = media[i].copy(cells = edit.cells)
         rebuildLayers()
@@ -6586,7 +6586,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = edit.cells.firstOrNull { it.start == cur.start } ?: return
         if (edit.cells == m.cells) return   // спринт 52: упёрлись в 1 - удержание не плодит записи
         val shifted = edit.cells.count { it.start > cur.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
-        val note = "Длина рисунка: ${FrameMath.lengthOf(edit.cells, now, edit.duration)}" + if (shifted > 0) " · следующие рисунки сдвинуты ($shifted)" else ""
+        val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
+        val note = if (shifted > 0) "Длина рисунка: $len · следующие рисунки сдвинуты ($shifted)" else "Длина рисунка: $len"
         commitCellEdit(m.id, edit.copy(target = _frame.value), note, undoKey = "framelen${m.id}")
     }
 
