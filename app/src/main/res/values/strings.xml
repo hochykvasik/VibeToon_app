@@ -2425,4 +2425,18 @@
     <string name="ui_save_tsproj_copy">Сохранить копию .tsproj</string>
     <string name="ui_leave_without_the_latest_edits_2">Выйти без последних правок</string>
     <string name="ui_stay_in_the_project">Остаться в проекте</string>
+    <string name="ui_too_many_undo_redo_presses_in_a_row_">Слишком много нажатий Undo/Redo подряд: дождитесь выполнения</string>
+    <string name="ui_undo_redo_not_applied_another_operat">Undo/Redo не выполнены: идёт другая операция. Повторите</string>
+    <string name="ui_the_frame_changed_during_the_operati">Кадр сменился во время операции: пиксели не изменены</string>
+    <string name="ui_the_fragment_goes_past_the_layer_edg">Фрагмент выходит за границу слоя: уменьшите его или вырежьте в новый слой</string>
+    <string name="ui_the_whole_fragment_would_leave_the_d">Фрагмент целиком ушёл бы за край рисунка: пиксели не изменены</string>
+    <string name="ui_the_box_is_degenerate_or_the_scale_i">Рамка вырождена или масштаб вне пределов: пиксели не изменены</string>
+    <string name="ui_not_enough_memory_for_the_operation_">Недостаточно памяти для операции; пиксели не изменены</string>
+    <string name="ui_operation_not_performed_pixels_uncha">Операция не выполнена: пиксели не изменены</string>
+    <string name="ui_the_selection_is_on_another_layer_se">Выделение на другом слое: выберите его слой</string>
+    <string name="ui_the_frame_drawing_is_still_loading_t">Рисунок кадра ещё загружается, повторите</string>
+    <string name="ui_the_drawing_size_does_not_match_the_">Размер рисунка не совпадает с выделением: выделите заново</string>
+    <string name="ui_part_of_the_fragment_past_the_drawin">Часть фрагмента за краем рисунка обрезана (Undo вернёт)</string>
+    <string name="ui_on_a_frame_by_frame_layer_the_fragme">У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать</string>
+    <string name="ui_the_layer_changed_frame_not_added">Слой изменился: кадр не добавлен</string>
 </resources>

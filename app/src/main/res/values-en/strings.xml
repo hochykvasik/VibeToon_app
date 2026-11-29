@@ -2425,4 +2425,18 @@
     <string name="ui_save_tsproj_copy">Save .tsproj copy</string>
     <string name="ui_leave_without_the_latest_edits_2">Leave without the latest edits</string>
     <string name="ui_stay_in_the_project">Stay in the project</string>
+    <string name="ui_too_many_undo_redo_presses_in_a_row_">Too many Undo/Redo presses in a row: wait for them to finish</string>
+    <string name="ui_undo_redo_not_applied_another_operat">Undo/Redo not applied: another operation is running. Try again</string>
+    <string name="ui_the_frame_changed_during_the_operati">The frame changed during the operation: pixels unchanged</string>
+    <string name="ui_the_fragment_goes_past_the_layer_edg">The fragment goes past the layer edge: make it smaller or cut it to a new layer</string>
+    <string name="ui_the_whole_fragment_would_leave_the_d">The whole fragment would leave the drawing: pixels unchanged</string>
+    <string name="ui_the_box_is_degenerate_or_the_scale_i">The box is degenerate or the scale is out of range: pixels unchanged</string>
+    <string name="ui_not_enough_memory_for_the_operation_">Not enough memory for the operation; pixels unchanged</string>
+    <string name="ui_operation_not_performed_pixels_uncha">Operation not performed: pixels unchanged</string>
+    <string name="ui_the_selection_is_on_another_layer_se">The selection is on another layer: select that layer</string>
+    <string name="ui_the_frame_drawing_is_still_loading_t">The frame drawing is still loading, try again</string>
+    <string name="ui_the_drawing_size_does_not_match_the_">The drawing size does not match the selection: select again</string>
+    <string name="ui_part_of_the_fragment_past_the_drawin">Part of the fragment past the drawing edge was clipped (Undo restores it)</string>
+    <string name="ui_on_a_frame_by_frame_layer_the_fragme">On a frame-by-frame layer the fragment is moved and transformed right on the frame; it cannot be cut to a new layer yet</string>
+    <string name="ui_the_layer_changed_frame_not_added">The layer changed: frame not added</string>
 </resources>

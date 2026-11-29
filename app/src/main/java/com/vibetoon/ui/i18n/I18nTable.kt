@@ -2112,6 +2112,20 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Сохранить копию .tsproj" to R.string.ui_save_tsproj_copy,
     "Выйти без последних правок" to R.string.ui_leave_without_the_latest_edits_2,
     "Остаться в проекте" to R.string.ui_stay_in_the_project,
+    "Слишком много нажатий Undo/Redo подряд: дождитесь выполнения" to R.string.ui_too_many_undo_redo_presses_in_a_row_,
+    "Undo/Redo не выполнены: идёт другая операция. Повторите" to R.string.ui_undo_redo_not_applied_another_operat,
+    "Кадр сменился во время операции: пиксели не изменены" to R.string.ui_the_frame_changed_during_the_operati,
+    "Фрагмент выходит за границу слоя: уменьшите его или вырежьте в новый слой" to R.string.ui_the_fragment_goes_past_the_layer_edg,
+    "Фрагмент целиком ушёл бы за край рисунка: пиксели не изменены" to R.string.ui_the_whole_fragment_would_leave_the_d,
+    "Рамка вырождена или масштаб вне пределов: пиксели не изменены" to R.string.ui_the_box_is_degenerate_or_the_scale_i,
+    "Недостаточно памяти для операции; пиксели не изменены" to R.string.ui_not_enough_memory_for_the_operation_,
+    "Операция не выполнена: пиксели не изменены" to R.string.ui_operation_not_performed_pixels_uncha,
+    "Выделение на другом слое: выберите его слой" to R.string.ui_the_selection_is_on_another_layer_se,
+    "Рисунок кадра ещё загружается, повторите" to R.string.ui_the_frame_drawing_is_still_loading_t,
+    "Размер рисунка не совпадает с выделением: выделите заново" to R.string.ui_the_drawing_size_does_not_match_the_,
+    "Часть фрагмента за краем рисунка обрезана (Undo вернёт)" to R.string.ui_part_of_the_fragment_past_the_drawin,
+    "У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать" to R.string.ui_on_a_frame_by_frame_layer_the_fragme,
+    "Слой изменился: кадр не добавлен" to R.string.ui_the_layer_changed_frame_not_added,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
