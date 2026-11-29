@@ -32,9 +32,11 @@ inline size_t clampBudget(int64_t bytes) {
 }
 
 // Байт на текстуру w x h RGBA8 с mip-уровнями (+1/3).
+// Спринт 66: счёт в 64 битах - на armeabi-v7a size_t 32-битный, и 16384 x 16384 давало бы 0 (бюджет «пропускал» текстуру).
 inline size_t textureBytes(int w, int h) {
     if (w <= 0 || h <= 0) return 0;
-    return static_cast<size_t>(w) * static_cast<size_t>(h) * 4u * 4u / 3u;
+    const uint64_t b = static_cast<uint64_t>(w) * static_cast<uint64_t>(h) * 4u * 4u / 3u;
+    return b > static_cast<uint64_t>(SIZE_MAX) ? SIZE_MAX : static_cast<size_t>(b);
 }
 
 struct Candidate {
