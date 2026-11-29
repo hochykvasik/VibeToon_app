@@ -19,6 +19,21 @@ class PaintOp(val layerId: Int, val x: Int, val y: Int, val w: Int, val h: Int, 
     @Volatile var evicted = false
         private set
 
+    /**
+     * Спринт 66: размер текстуры слоя, на которой записан штрих (0 - неизвестен, записи до спринта 66 и тесты).
+     * Undo/Redo кладут патч только в текстуру того же размера: прямоугольник, «влезающий» в рисунок другого размера,
+     * ложился бы не на свои пиксели (полосы и обрывки на краю слоя).
+     */
+    @Volatile var texW = 0
+    @Volatile var texH = 0
+
+    /** Можно ли положить патч в текстуру [w] x [h]: прямоугольник внутри и (если размер записан) размер тот же. */
+    fun fitsTexture(w: Int, h: Int): Boolean {
+        if (w <= 0 || h <= 0) return false
+        if (texW > 0 && texH > 0 && (texW != w || texH != h)) return false
+        return x >= 0 && y >= 0 && x.toLong() + this.w <= w && y.toLong() + this.h <= h
+    }
+
     private val rawSize = w * h * 4
 
     /** Сколько байт сейчас занимает запись в памяти. */

@@ -66,8 +66,9 @@ class Sprint51WiringTest {
 
     @Test fun frameByFrameUsesShortDrawings() {
         val add = body(vm, "private fun addEmptyFrameAt(note: String?)")
-        assertTrue(add.contains("FrameMath.insertAt(cells0, _frame.value, duration())"))
-        assertTrue(add.contains("FrameCell(target, \"assets/\$name\", hold)"))
+        // спринт 66: сразу за текущим рисунком (FrameRipple.insertAfter), длина нового рисунка - «Длина нового кадра»
+        assertTrue(add.contains("FrameRipple.insertAfter(cells0, _frame.value, \"assets/\$name\", hold, duration(), TimeFormat.MAX_DURATION_FRAMES)"))
+        assertFalse(add.contains("FrameMath.insertAt(cells0, _frame.value, duration())"))
         assertTrue(add.contains("if (drawingLayerMode(m)) { addDrawingLayer(m); return }"))
         assertFalse(vm.contains("FrameMath.freeStart(cells0, _frame.value + 1"))
         assertTrue(vm.contains("getInt(\"frame_hold_default\", 2)"))

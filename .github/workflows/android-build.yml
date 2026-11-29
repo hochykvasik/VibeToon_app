@@ -64,6 +64,16 @@ jobs:
           /tmp/vibetoon-render-perf-test
           g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/PackPolicyTest.cpp -o /tmp/vibetoon-pack-policy-test
           /tmp/vibetoon-pack-policy-test
+      - name: Run native policy tests as 32-bit (armeabi-v7a size_t math)
+        # спринт 66: APK включает armeabi-v7a - политики памяти/упаковки/очереди проверяются и с 32-битным size_t
+        run: |
+          sudo apt-get install -y --no-install-recommends g++-multilib > /dev/null
+          for t in TextureBudgetPolicyTest UploadBufferPolicyTest PackPolicyTest MeshPackPolicyTest CropPolicyTest LayerBoundsTest; do
+            g++ -m32 -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/$t.cpp -o /tmp/vt32-$t
+            /tmp/vt32-$t
+          done
+          g++ -m32 -std=c++17 -pthread -I app/src/main/cpp app/src/test/cpp/UploadQueueTest.cpp app/src/main/cpp/render/UploadQueue.cpp -o /tmp/vt32-uq
+          /tmp/vt32-uq
       - name: Test beta publishing guards
         run: bash tools/ci/tests/publish-beta-test.sh
       - name: Test release publishing guards

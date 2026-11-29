@@ -15,7 +15,7 @@ class Sprint33GuidesWiringTest {
     @Test fun paintStrokeUsesGuidesAndMirrors() {
         val s = src("ui/MainViewModel.kt")
         assertTrue(s.contains("com.vibetoon.domain.paint.DrawingGuides.Stroke(guideState,"))
-        assertTrue(s.contains("mirrorStrokers = List(gs.count - 1) { DabStroker(params) }"))
+        assertTrue(s.contains("mirrorStrokers = List(gs.count - 1) { DabStroker(params)"))   // спринт 66: + .also { it.curve = curve }
         assertTrue("зеркальные штрихи завершаются до запекания", s.contains("for (mirror in mirrorStrokers) sendDabs(mirror.end())"))
         assertTrue("линейка тоже повторяется симметрией", s.contains("DrawingGuides.mirrorCount(symmetry)"))
         assertTrue("ручки направляющих тянутся вместо мазка", s.contains("DrawingGuides.moveHandle(_guides.value, handle,"))

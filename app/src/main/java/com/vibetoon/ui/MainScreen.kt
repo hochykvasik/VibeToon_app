@@ -141,9 +141,10 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     var showExport by remember { mutableStateOf(false) }
     // Меню "+": картинка, видео, аудио - тот же системный диалог, разные типы файлов
     val importSettings = com.vibetoon.ui.theme.LocalAppSettings.current
-    val openImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    // спринт 66: можно выбрать несколько PNG/JPEG сразу (один файл - как раньше)
+    val openImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         // «Import Images as Symbols» (пакет 10): картинка сразу становится символом
-        if (uri != null) { if (importSettings?.importImagesAsSymbols == true) vm.importMediaAsSymbol(uri) else vm.importMedia(MediaKind.IMAGE, uri) }
+        if (uris.isNotEmpty()) vm.importImages(uris, importSettings?.importImagesAsSymbols == true)
     }
     val openImageAsSymbol = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.importMediaAsSymbol(uri)

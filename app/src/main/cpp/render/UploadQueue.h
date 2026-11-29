@@ -33,6 +33,10 @@ uint64_t ticket(int layerId);
 bool pushIfCurrent(PendingUpload&& item, uint64_t ticket);
 void push(PendingUpload&& item);
 bool pop(PendingUpload& out);   // false, если очередь пуста
+// Спринт 66: первая загрузка НЕ для слоя [skipLayer] (слой, по которому сейчас идёт штрих). Загрузки этого слоя
+// остаются в очереди на своих местах и в своём порядке - лягут после штриха. kNoSkip - как pop.
+constexpr int kNoSkip = -2147483647 - 1;
+bool popExcept(PendingUpload& out, int skipLayer);
 bool empty();
 // Спринт 65: есть ли в очереди загрузка для слоя (рисунок кадра ещё не в текстуре).
 bool pendingFor(int layerId);

@@ -10,6 +10,8 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.vibetoon.ui.projects.coachSession
@@ -125,6 +127,11 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideSystemBars()
     }
 
+    /** Спринт 66: версия OpenGL ES, которую сообщает устройство (0x00030000 = 3.0; 0 - неизвестно). */
+    private fun glEsVersion(): Int = runCatching {
+        (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).deviceConfigurationInfo.reqGlEsVersion
+    }.getOrDefault(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Edge-to-Edge: окно занимает весь физический экран (в том числе область вывыреза камеры), системные панели прозрачные
@@ -173,6 +180,16 @@ class MainActivity : ComponentActivity() {
                 }
                 // фон тянется на весь экран, а кнопки отступают от выреза камеры и системных панелей
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                // спринт 66: редактор рисует только через OpenGL ES 3.0. На устройстве, сообщающем более старую версию,
+                // вместо падения при создании холста - объяснение; «Открыть всё равно» (эмуляторы иногда занижают версию)
+                var glesAccepted by remember { mutableStateOf(com.vibetoon.domain.perf.DeviceSupport.glesSupported(glEsVersion())) }
+                if (!glesAccepted) {
+                    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+                        Text("Устройство не поддерживает OpenGL ES 3.0: холст VibeToon на нём не работает. Нужен Android 8.0+ с графикой OpenGL ES 3.0 (большинство устройств с 2014 года)", color = MaterialTheme.colorScheme.onBackground)
+                        TextButton({ glesAccepted = true }) { Text("Открыть всё равно") }
+                    }
+                    return@Box
+                }
                 val screen by app.screen.collectAsStateWithLifecycle()
                 when (val s = screen) {
                     // Сначала список проектов; рабочий экран открывается для выбранного проекта

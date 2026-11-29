@@ -335,6 +335,10 @@ void Renderer::paintBake(int x, int y, int w, int h) {
     glUniform1i(uTexPersp_, 0);
     glUniform1i(uTexWarp_, 0);
     glUniform4f(uTexTurb_, 0.f, 0.f, 0.f, 0.f);
+    // спринт 66: штрих запекается всей текстурой 1:1 - без обрезки/рамки и смещения mip последнего слоя
+    glUniform4f(uTexCrop_, 0.f, 0.f, 0.f, 0.f);
+    glUniform4f(uTexUv_, 0.f, 0.f, 0.f, 0.f);
+    glUniform1f(uTexLod_, 0.f);
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glDisable(GL_SCISSOR_TEST);
@@ -533,6 +537,12 @@ bool Renderer::paintRestore(int layerId, int x, int y, int w, int h, const uint8
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);   // прямая перезапись, без смешивания
     glGenerateMipmap(GL_TEXTURE_2D);
+    // Спринт 66: патч по слою, на котором открыт штрих (смаз, восстановление), пишется и в копию «до»: иначе следующее
+    // запекание вернуло бы в прямоугольник штриха прежние пиксели, а Undo штриха - записал бы их обратно.
+    if (paintActive_ && paintLayer_ == layerId && backupTex_ && paintW_ == tex.w && paintH_ == tex.h) {
+        glBindTexture(GL_TEXTURE_2D, backupTex_);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    }
     for (int row = 0; row < h; ++row)
         for (int col = 0; col < w; ++col)
             tex.alpha[static_cast<size_t>(y + row) * tex.w + (x + col)] = rgba[(static_cast<size_t>(row) * w + col) * 4 + 3];

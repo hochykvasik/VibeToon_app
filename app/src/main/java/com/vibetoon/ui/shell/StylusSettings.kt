@@ -242,6 +242,16 @@ fun StylusSettingsSection(st: AppSettings) {
         )
         Text("1 - почти сырой штрих, 10 - сильное сглаживание для чистого лайнарта. При отпускании хвост линии догоняет перо, конец не теряется. Работает с кистью, ластиком, направляющими и симметрией", fontSize = 11.sp, color = muted)
 
+        // спринт 66: интерполяция штриха между точками касания (StrokeCurve, DabStroker.curve), хранится в настройках приложения
+        Text("Интерполяция штриха", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(com.vibetoon.domain.paint.StrokeCurve.OFF to "Выкл", com.vibetoon.domain.paint.StrokeCurve.SOFT to "Мягкая",
+                com.vibetoon.domain.paint.StrokeCurve.STRONG to "Сильная").forEach { (id, label) ->
+                FilterChip(selected = st.strokeInterpolation == id, onClick = { st.strokeInterpolation = id; st.saveStylus() }, label = { Text(label, fontSize = 12.sp) })
+            }
+        }
+        Text("Какой кривой соединяются точки касания. «Мягкая» (по умолчанию, как раньше) - плавная кривая точно через точки, «Сильная» - ещё ровнее: гасит дрожание руки и слегка скругляет острые углы, «Выкл» - прямые отрезки (пиксель-арт, быстрые дуги станут ломаными). Работает с кистью, ластиком, стабилизацией и симметрией; линейка и градиент - по точным точкам", fontSize = 11.sp, color = muted)
+
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Ластик на обратном конце пера", fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(checked = st.stylusEraserTip, onCheckedChange = { st.stylusEraserTip = it; st.saveStylus() })

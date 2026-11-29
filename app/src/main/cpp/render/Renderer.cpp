@@ -1482,7 +1482,12 @@ void Renderer::uploadPending() {
     PendingUpload up;
     while (uploaded < kUploadBytesPerFrame) {
         if (up.rgba.capacity()) recycleUpload(up);
-        if (!uploadQueue::pop(up)) break;
+        // Спринт 66: пока идёт штрих, текстура его слоя не подменяется. Раньше рисунок кадра, загруженный посреди
+        // штриха, перезаписывал слой, а копия «до» (backupTex_) оставалась от прежнего рисунка: каждое запекание
+        // возвращало в прямоугольник штриха куски прежнего рисунка, они же уходили в Undo как «до» - после Undo на
+        // краю слоя оставались чужие полосы (белая полоса сверху рамки). При другом размере layerFbo_ указывал бы на
+        // удалённую текстуру. Загрузка этого слоя ждёт в очереди (порядок сохраняется) и ляжет после paintEnd.
+        if (!uploadQueue::popExcept(up, paintActive_ ? paintLayer_ : uploadQueue::kNoSkip)) break;
         ++processed;
         const size_t bytes = texbudget::textureBytes(up.width, up.height);  // с mip
         if (droppedTex_.contains(up.layerId)) continue;   // форма уже удалена - загрузка опоздала

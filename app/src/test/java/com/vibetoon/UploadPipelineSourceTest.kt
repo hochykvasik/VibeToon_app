@@ -21,7 +21,8 @@ class UploadPipelineSourceTest {
 
     @Test fun rendererRecyclesBuffersAndUsesPboWithFallback() {
         val r = cpp("render/Renderer.cpp")
-        assertTrue(r.contains("if (!uploadQueue::pop(up)) break;"))
+        // спринт 66: загрузки слоя, по которому идёт штрих, ждут в очереди (popExcept)
+        assertTrue(r.contains("if (!uploadQueue::popExcept(up, paintActive_ ? paintLayer_ : uploadQueue::kNoSkip)) break;"))
         assertTrue(r.contains("recycleUpload(up)"))
         assertFalse("буфер освобождался вместо возврата в пул", r.contains("up = PendingUpload();"))
         assertTrue(r.contains("glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo)"))

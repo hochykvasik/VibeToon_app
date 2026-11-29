@@ -31,7 +31,9 @@ android {
             }
         }
         // Собираем только эти ABI: реальные телефоны и эмулятор x86_64
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // спринт 66: + armeabi-v7a - 32-битные старые телефоны (Android 8+, OpenGL ES 3.0). 64-битные устройства
+        // по-прежнему получают свою arm64-библиотеку: скорость и точность на них не меняются
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     externalNativeBuild {
