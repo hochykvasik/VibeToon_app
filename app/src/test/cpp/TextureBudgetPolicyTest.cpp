@@ -16,6 +16,9 @@ int main() {
     // Размер с mip-уровнями.
     assert(textureBytes(0, 10) == 0);
     assert(textureBytes(1024, 1024) == 1024u * 1024u * 4u * 4u / 3u);
+    // спринт 66: без переполнения 32-битного size_t (armeabi-v7a): огромная текстура не «бесплатна» для бюджета
+    assert(textureBytes(16384, 16384) > 1024u * kMiB);          // 1.33 ГБ с mip, не 0 после переполнения
+    assert(!fits(512u * kMiB, textureBytes(16384, 16384), kMaxBudget));
 
     // Замена того же размера памяти не требует, другого - требует полной новой.
     assert(uploadNeed(100, 100, true, 100, 100) == 0);
