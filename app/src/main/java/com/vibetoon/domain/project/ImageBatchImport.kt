@@ -66,7 +66,7 @@ object ImageBatchImport {
     /** Причина ошибки декодирования/загрузки для пользователя. */
     fun reasonOf(t: Throwable): String = when (t) {
         is OutOfMemoryError -> REASON_MEMORY
-        else -> if (t.message?.contains("памят", ignoreCase = true) == true || t.message?.contains("memory", ignoreCase = true) == true) REASON_MEMORY else REASON_DECODE
+        else -> if (t.cause is OutOfMemoryError || t.message?.contains("memory", ignoreCase = true) == true) REASON_MEMORY else REASON_DECODE
     }
 
     /**

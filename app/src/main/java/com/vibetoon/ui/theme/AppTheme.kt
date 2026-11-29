@@ -117,8 +117,8 @@ class AppSettings(context: Context) {
         pressureCurve = com.vibetoon.domain.input.PressureCurve.DEFAULT_ENCODED; stabilization = com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
         stylusEraserTip = true; pressureHud = false
         stylusTilt = 0; stylusTiltStrength = com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH
-        stylusButton = com.vibetoon.domain.input.StylusButtons.DEFAULT.id
-        strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT; saveStylus()
+        strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT
+        stylusButton = com.vibetoon.domain.input.StylusButtons.DEFAULT.id; saveStylus()
     }
     // ключи пера всегда есть в настройках, чтобы «Manual Backup» сохранял их и с типами по умолчанию
     init { if (!p.contains("pressure_curve") || !p.contains("stabilization")) saveStylus() }
