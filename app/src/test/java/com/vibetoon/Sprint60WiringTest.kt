@@ -48,7 +48,7 @@ class Sprint60WiringTest {
         val create = body(vm, "fun createSymbol(fromId: Int? = null, asFrames: Boolean = false)")
         assertTrue(create.contains("createSymbolChecked(fromId, asFrames)"))
         assertTrue(create.contains("catch (t: kotlinx.coroutines.CancellationException) { throw t }"))
-        assertTrue(create.contains("if (undoStack.size > undoBefore) runCatching { undo(); redoStack.clear(); updateHistoryFlags() }"))
+        assertTrue(create.contains("if (undoStack.size > undoBefore) runCatching { undoNow(); redoStack.clear(); updateHistoryFlags() }"))
         assertTrue(create.contains("UiState.Error("))
         val checked = body(vm, "private fun createSymbolChecked(fromId: Int?, asFrames: Boolean)")
         assertTrue(checked.contains("it < BONE_ID_BASE && it in known"))

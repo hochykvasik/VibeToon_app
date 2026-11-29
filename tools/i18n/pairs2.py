@@ -2101,4 +2101,18 @@ VibeToon: экспорт ждёт|VibeToon: export waiting
 Сохранить копию .tsproj|Save .tsproj copy
 Выйти без последних правок|Leave without the latest edits
 Остаться в проекте|Stay in the project
+Слишком много нажатий Undo/Redo подряд: дождитесь выполнения|Too many Undo/Redo presses in a row: wait for them to finish
+Undo/Redo не выполнены: идёт другая операция. Повторите|Undo/Redo not applied: another operation is running. Try again
+Кадр сменился во время операции: пиксели не изменены|The frame changed during the operation: pixels unchanged
+Фрагмент выходит за границу слоя: уменьшите его или вырежьте в новый слой|The fragment goes past the layer edge: make it smaller or cut it to a new layer
+Фрагмент целиком ушёл бы за край рисунка: пиксели не изменены|The whole fragment would leave the drawing: pixels unchanged
+Рамка вырождена или масштаб вне пределов: пиксели не изменены|The box is degenerate or the scale is out of range: pixels unchanged
+Недостаточно памяти для операции; пиксели не изменены|Not enough memory for the operation; pixels unchanged
+Операция не выполнена: пиксели не изменены|Operation not performed: pixels unchanged
+Выделение на другом слое: выберите его слой|The selection is on another layer: select that layer
+Рисунок кадра ещё загружается, повторите|The frame drawing is still loading, try again
+Размер рисунка не совпадает с выделением: выделите заново|The drawing size does not match the selection: select again
+Часть фрагмента за краем рисунка обрезана (Undo вернёт)|Part of the fragment past the drawing edge was clipped (Undo restores it)
+У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать|On a frame-by-frame layer the fragment is moved and transformed right on the frame; it cannot be cut to a new layer yet
+Слой изменился: кадр не добавлен|The layer changed: frame not added
 """

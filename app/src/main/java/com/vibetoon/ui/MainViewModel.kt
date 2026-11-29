@@ -366,6 +366,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val cropDraft: StateFlow<Pair<Int, com.vibetoon.domain.model.LayerCrop?>?> = _cropDraft.asStateFlow()
     private val undoStack = ArrayDeque<Snapshot>()
     private val redoStack = ArrayDeque<Snapshot>()
+    // спринт 64: очередь нажатий Undo/Redo (см. requestHistoryStep)
+    private val historySteps = com.vibetoon.domain.paint.HistoryStepQueue()
+    private var historyPump: kotlinx.coroutines.Job? = null
+    /** Операции, которые запишутся в историю асинхронно (штрих ждёт GL, слой или кадр создаётся). */
+    private val pendingHistoryEntries = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile private var historyPixelBusy = false
     private val _canUndo = MutableStateFlow(false)
     val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
     private val _canRedo = MutableStateFlow(false)
@@ -3939,6 +3945,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearHistory() {
+        historySteps.clear()   // спринт 64: нажатия Undo/Redo прежнего проекта не выполняются в новом
         undoStack.clear(); redoStack.clear(); lastCheckKey = null
         updateHistoryFlags()
     }
@@ -3961,32 +3968,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         updateHistoryFlags()
     }
 
-    fun undo() {
-        if (_selectionExtractBusy.value) return
+    /**
+     * Спринт 64: Undo/Redo - через очередь [historySteps]: каждое нажатие выполняется строго по порядку и только когда
+     * предыдущий шаг закончен целиком (модель, пиксели, рисунок кадра), а штрихи и операции, ещё не попавшие в
+     * историю, уже записаны. Раньше быстрые ←/→ снимали лишний шаг или клали патчи пикселей в неверном порядке.
+     */
+    fun undo() = requestHistoryStep(com.vibetoon.domain.paint.HistoryStepQueue.Step.UNDO)
+
+    fun redo() = requestHistoryStep(com.vibetoon.domain.paint.HistoryStepQueue.Step.REDO)
+
+
+    private fun pendingEntryBegin() { pendingHistoryEntries.incrementAndGet() }
+    private fun pendingEntryEnd() { if (pendingHistoryEntries.decrementAndGet() < 0) pendingHistoryEntries.set(0) }
+
+    private fun historyBusy() = com.vibetoon.domain.paint.HistoryGate.Busy(
+        pendingEntries = pendingHistoryEntries.get(),
+        stroke = stroker != null || vecLayer >= 0 || smudgeCh != null,
+        rasterTransaction = _selectionExtractBusy.value || mergeDownBusy || rasterBusy,
+        cellSwap = cellBusy.isNotEmpty(),
+        pixelRestore = historyPixelBusy
+    )
+
+    private fun requestHistoryStep(step: com.vibetoon.domain.paint.HistoryStepQueue.Step) {
+        if (_playing.value) return
         cancelPendingLasso()
-        if (undoStack.isEmpty() || _playing.value) return
+        if (!historySteps.offer(step)) { _state.value = UiState.Message("Слишком много нажатий Undo/Redo подряд: дождитесь выполнения"); return }
+        if (historyPump?.isActive == true) return
+        val pid = projectId
+        historyPump = viewModelScope.launch {
+            var waited = 0L
+            while (true) {
+                if (projectId != pid || closing || _playing.value) { historySteps.clear(); return@launch }
+                val next = historySteps.peek() ?: return@launch
+                when (com.vibetoon.domain.paint.HistoryGate.decide(historyBusy(), waited)) {
+                    com.vibetoon.domain.paint.HistoryGate.Decision.WAIT -> { delay(16); waited += 16; continue }
+                    com.vibetoon.domain.paint.HistoryGate.Decision.DROP -> {
+                        historySteps.clear()
+                        _state.value = UiState.Message("Undo/Redo не выполнены: идёт другая операция. Повторите")
+                        return@launch
+                    }
+                    com.vibetoon.domain.paint.HistoryGate.Decision.RUN -> Unit
+                }
+                if (waited >= com.vibetoon.domain.paint.HistoryGate.WAIT_LIMIT_MS) {
+                    Log.w("VT/Edit", "history step after wait: ${historyBusy()}"); pendingHistoryEntries.set(0)
+                }
+                waited = 0
+                historySteps.poll()
+                val pixels = if (next == com.vibetoon.domain.paint.HistoryStepQueue.Step.UNDO) undoNow() else redoNow()
+                pixels?.join()
+            }
+        }
+    }
+
+    /** Один шаг Undo; возвращает задачу восстановления пикселей (ждать перед следующим шагом). */
+    private fun undoNow(): kotlinx.coroutines.Job? {
+        if (undoStack.isEmpty() || _playing.value) return null
         val candidate = undoStack.last()
-        if (candidate.textureOp != null) { restoreExpandedHistory(candidate, undo = true); return }
+        if (candidate.textureOp != null) { restoreExpandedHistory(candidate, undo = true); return null }
         val s = undoStack.removeLast()
         redoStack.addLast(snapshot().withPaint(s.paintOp))
         restore(s)
-        s.paintOp?.let { applyPaint(it, useBefore = true) }
+        val job = s.paintOp?.let { applyPaint(it, useBefore = true) }
         updateHistoryFlags()
         Log.i("VT/Edit", "undo (left ${undoStack.size})")
+        return job
     }
 
-    fun redo() {
-        if (_selectionExtractBusy.value) return
-        cancelPendingLasso()
-        if (redoStack.isEmpty() || _playing.value) return
+    private fun redoNow(): kotlinx.coroutines.Job? {
+        if (redoStack.isEmpty() || _playing.value) return null
         val candidate = redoStack.last()
-        if (candidate.textureOp != null) { restoreExpandedHistory(candidate, undo = false); return }
+        if (candidate.textureOp != null) { restoreExpandedHistory(candidate, undo = false); return null }
         val s = redoStack.removeLast()
         undoStack.addLast(snapshot().withPaint(s.paintOp))
         restore(s)
-        s.paintOp?.let { applyPaint(it, useBefore = false) }
+        val job = s.paintOp?.let { applyPaint(it, useBefore = false) }
         updateHistoryFlags()
         Log.i("VT/Edit", "redo (left ${redoStack.size})")
+        return job
     }
 
     /** Вызывать только под rasterTransactionGate в NonCancellable: запущенный GL ещё владеет состоянием. */
@@ -4481,7 +4539,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (layers.none { it.id == id && it.kind == LayerKind.LAYER } || media.any { it.id == id && it.kind != MediaKind.IMAGE }) {
             _state.value = UiState.Message("Очистить можно слой-картинку или слой PSD"); return
         }
+        val readCell = cellShown[id]   // спринт 64: Undo очистки возвращает именно этот рисунок кадра
+        pendingEntryBegin()
         viewModelScope.launch {
+          var entryOpen = true
+          try {
             val bytes = kotlinx.coroutines.withTimeoutOrNull(4000) {
                 kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c -> view.layerPixels(id) { if (c.isActive) c.resumeWith(Result.success(it)) } }
             }
@@ -4489,14 +4551,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             fun i32(o: Int) = (bytes[o].toInt() and 0xFF) or ((bytes[o + 1].toInt() and 0xFF) shl 8) or ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
             val w = i32(0); val h = i32(4)
             if (w <= 0 || h <= 0 || bytes.size < 8 + w * h * 4) return@launch
+            if (!com.vibetoon.domain.project.CellSync.commitAllowed(readCell, cellShown[id], id in cellBusy)) {
+                _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены"); return@launch
+            }
             val before = bytes.copyOfRange(8, 8 + w * h * 4)
             val after = ByteArray(w * h * 4)
             view.paintRestore(id, 0, 0, w, h, after)
             val op = PaintOp(id, 0, 0, w, h, before, after)
+            op.cellFile = readCell
             commitPaintOp(op)
+            entryOpen = false; pendingEntryEnd()
             withContext(Dispatchers.Default) { op.compress() }
             enforcePaintBudget()
             _state.value = UiState.Message(done)
+          } finally { if (entryOpen) pendingEntryEnd() }
         }
     }
 
@@ -5529,7 +5597,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (t: kotlinx.coroutines.CancellationException) { throw t }
         catch (t: Throwable) {
             Log.e("VT/Symbols", "create symbol failed", t)
-            if (undoStack.size > undoBefore) runCatching { undo(); redoStack.clear(); updateHistoryFlags() }
+            if (undoStack.size > undoBefore) runCatching { undoNow(); redoStack.clear(); updateHistoryFlags() }
             _state.value = UiState.Error("Не удалось создать символ: ${t.message ?: t.javaClass.simpleName}")
         }
     }
@@ -6033,11 +6101,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } // не подменяем рисунок, пока прежний не сохранён
                     // Спринт 31: рисунок из кэша (предзагружен) или декод на пуле потоков: слои не ждут друг друга
                     val d = withContext(cellCache.dispatcher) { cellCache.load(projects.fileOf(pid, act.file)) }
+                    val cellW = d.bitmap.width; val cellH = d.bitmap.height
                     val uploaded = RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket)
                     if (d.owned) d.bitmap.recycle()   // закэшированный Bitmap не освобождается: он нужен следующему показу
                     if (!uploaded) return@launch
                     // обычный слой (без кадров) дальше рисуется в свой файл: запись о показанном кадре не нужна
                     if (plain) cellShown.remove(m.id) else cellShown[m.id] = act.file
+                    // спринт 64: размер текстуры - размер показанного рисунка (кисть, выделение и перенос считают по нему)
+                    paintSizes[m.id] = intArrayOf(cellW, cellH)
                     invalidateThumb(m.id)
                     RenderHost.view?.requestRender()
                 } catch (t: kotlinx.coroutines.CancellationException) {
@@ -6047,7 +6118,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     cellBusy -= m.id
                 }
-                if (_frame.value != f) updateCells(_frame.value)
+                // спринт 64: пока шла подмена, Undo/Redo мог поменять нужный рисунок на ТОМ ЖЕ кадре (повторный вызов
+                // пропускался из-за занятости) - тогда на слое оставался чужой рисунок и следующий штрих портил его файл
+                val now = media.firstOrNull { it.id == m.id }
+                if (_frame.value != f || (now != null && projectId == pid &&
+                        com.vibetoon.domain.project.CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], act.file))) updateCells(_frame.value)
             }
         }
         prefetchCells(pid, f)
@@ -6274,7 +6349,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = frameLayerOrNotice() ?: return
         if (_playing.value) return
         if (drawingLayerMode(m)) { addDrawingLayer(m); return }
+        pendingEntryBegin()   // спринт 64: Undo ждёт, пока новый кадр запишется в историю
         viewModelScope.launch {
+          try {
             if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
             val cells0 = m.cells.ifEmpty { listOf(FrameCell(0, m.file)) }
             val target = FrameMath.insertAt(cells0, _frame.value, duration()) ?: run { _state.value = UiState.Message("Нет свободного кадра до конца проекта"); return@launch }
@@ -6286,7 +6363,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 bmp.recycle()
             }
             val hold = _frameHold.value
+            if (projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) { _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch }
             commitCells(m.id, FrameMath.insert(cells0, FrameCell(target, "assets/$name", hold)), target, note ?: "Новый кадр: ${target + 1}, длина $hold")
+          } finally { pendingEntryEnd() }
         }
     }
 
@@ -6296,7 +6375,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = frameLayerOrNotice() ?: return
         if (_playing.value) return
         if (drawingLayerMode(m)) { duplicateDrawingLayer(m); return }
+        pendingEntryBegin()
         viewModelScope.launch {
+          try {
             if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
             val cells0 = m.cells.ifEmpty { listOf(FrameCell(0, m.file)) }
             val cur = FrameMath.active(cells0, _frame.value) ?: return@launch
@@ -6305,7 +6386,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) { runCatching { projects.fileOf(pid, cur.file).copyTo(projects.mediaFile(pid, name), overwrite = true) }.isSuccess }
             if (!ok) { _state.value = UiState.Message("Не удалось скопировать рисунок"); return@launch }
             val hold = if (cur.hold > 0) cur.hold else _frameHold.value
+            if (projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) { _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch }
             commitCells(m.id, FrameMath.insert(cells0, FrameCell(target, "assets/$name", hold)), target, "Кадр продублирован: ${target + 1}")
+          } finally { pendingEntryEnd() }
         }
     }
 
@@ -8825,15 +8908,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ?: run { paintCancel(); return }
                 clearRulerGesture(); clearShapeAssist(); stroker = null; _paintCursor.value = null
                 val cellAtStroke = cellShown[layer]
+                pendingEntryBegin()
                 view!!.paintGradientEnd(layer, geometry) { bytes ->
-                    if (bytes == null) { viewModelScope.launch(Dispatchers.Main) { _state.value = UiState.Message("Не удалось применить градиент") }; return@paintGradientEnd }
-                    viewModelScope.launch(Dispatchers.Default) {
-                        val op = PaintOp.parse(layer, bytes) ?: return@launch
-                        op.cellFile = cellAtStroke
-                        withContext(Dispatchers.Main) { commitPaintOp(op) }
-                        op.compress()
-                        withContext(Dispatchers.Main) { enforcePaintBudget() }
-                    }
+                    if (bytes == null) viewModelScope.launch(Dispatchers.Main) { _state.value = UiState.Message("Не удалось применить градиент") }
+                    deliverPaint(layer, cellAtStroke, bytes)
                 }
                 return
             }
@@ -8866,15 +8944,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             clearRulerGesture(); clearShapeAssist(); stroker = null; _paintCursor.value = null
             val cellAtStroke = cellShown[layer]
-            view!!.paintEndSoft(layer) { bytes ->
-                if (bytes != null) viewModelScope.launch(Dispatchers.Default) {
-                    val op = PaintOp.parse(layer, bytes) ?: return@launch
-                    op.cellFile = cellAtStroke
-                    withContext(Dispatchers.Main) { commitPaintOp(op) }
-                    op.compress()
-                    withContext(Dispatchers.Main) { enforcePaintBudget() }
-                }
-            }
+            pendingEntryBegin()
+            view!!.paintEndSoft(layer) { bytes -> deliverPaint(layer, cellAtStroke, bytes) }
             return
         }
         val st = if (view != null) assistedLine(view, layer) ?: original else original
@@ -8885,15 +8956,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sendDabs(st.end())
         for (mirror in mirrorStrokers) sendDabs(mirror.end())
         mirrorStrokers = emptyList(); guideStroke = null
-        RenderHost.view?.paintEndSoft(layer) { bytes ->
-            if (bytes != null) viewModelScope.launch(Dispatchers.Default) {
-                val op = PaintOp.parse(layer, bytes) ?: return@launch
-                op.cellFile = cellAtStroke
-                withContext(Dispatchers.Main) { commitPaintOp(op) }
-                op.compress()
-                withContext(Dispatchers.Main) { enforcePaintBudget() }
-            }
-        }
+        val endView = RenderHost.view ?: return
+        pendingEntryBegin()
+        endView.paintEndSoft(layer) { bytes -> deliverPaint(layer, cellAtStroke, bytes) }
     }
 
     /** Штрих прерван (второй палец, смена инструмента): слой возвращается к состоянию до штриха. */
@@ -8931,30 +8996,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Undo/Redo штриха: прямая перезапись прямоугольника слоя пикселями "до" или "после" (без смешивания). */
-    private fun applyPaint(op: PaintOp, useBefore: Boolean) {
-        viewModelScope.launch(Dispatchers.Default) {
-            val data = if (useBefore) op.before() else op.after()
-            if (data == null) { _state.value = UiState.Message("Этот штрих уже нельзя отменить: память Undo освобождена"); return@launch }
-            if (!showCellOf(op)) { _state.value = UiState.Message("Рисунок этого штриха удалён: откатывать нечего"); return@launch }
-            RenderHost.view?.paintRestore(op.layerId, op.x, op.y, op.w, op.h, data)
-            invalidateThumb(op.layerId)
-            paintDirty += op.layerId
-            withContext(Dispatchers.Main) { markDirty() }
+    private fun applyPaint(op: PaintOp, useBefore: Boolean): kotlinx.coroutines.Job {
+        // спринт 64: шаги идут по одному (очередь истории ждёт эту задачу), проверки и GL-постановка - в главном потоке
+        historyPixelBusy = true
+        val pid = projectId
+        return viewModelScope.launch {
+            try {
+                val data = withContext(Dispatchers.Default) { if (useBefore) op.before() else op.after() }
+                if (data == null) { _state.value = UiState.Message("Этот штрих уже нельзя отменить: память Undo освобождена"); return@launch }
+                if (!showCellOf(op)) { _state.value = UiState.Message("Рисунок этого штриха удалён: откатывать нечего"); return@launch }
+                if (projectId != pid || closing) return@launch
+                val view = RenderHost.view ?: return@launch
+                // ждём, пока GL положит пиксели: следующий шаг истории (или подмена рисунка) не обгонит этот
+                val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+                view.paintRestore(op.layerId, op.x, op.y, op.w, op.h, data) { done.complete(Unit) }
+                kotlinx.coroutines.withTimeoutOrNull(4000) { done.await() }
+                invalidateThumb(op.layerId)
+                paintDirty += op.layerId
+                markDirty()
+            } finally { historyPixelBusy = false }
         }
     }
 
     /**
      * Frame-safe Undo: если штрих нанесён на другой рисунок покадрового слоя, плейхед переходит на кадр этого рисунка
-     * и ждёт, пока его текстура окажется на слое. false - рисунка больше нет (кадр удалён).
+     * и ждёт, пока его текстура окажется на слое. false - рисунка больше нет (кадр удалён). Спринт 64: ждём и конца
+     * подмены рисунка - иначе патч мог лечь в текстуру, куда как раз загружается соседний кадр.
      */
     private suspend fun showCellOf(op: PaintOp): Boolean {
-        val file = op.cellFile ?: return true
-        if (cellShown[op.layerId] == file) return true
-        val cell = media.firstOrNull { it.id == op.layerId }?.cells?.firstOrNull { it.file == file } ?: return false
-        withContext(Dispatchers.Main) { setFrame(cell.start) }
+        val file = op.cellFile
+        fun ready() = com.vibetoon.domain.project.CellSync.patchAllowed(file, cellShown[op.layerId], op.layerId in cellBusy)
+        if (ready()) return true
+        if (file != null && cellShown[op.layerId] != file) {
+            val cell = media.firstOrNull { it.id == op.layerId }?.cells?.firstOrNull { it.file == file } ?: return false
+            if (FrameMath.active(media.first { it.id == op.layerId }.cells, _frame.value)?.file != file) setFrame(cell.start)
+        }
         var waited = 0
-        while (cellShown[op.layerId] != file && waited < 4000) { kotlinx.coroutines.delay(25); waited += 25 }
-        return cellShown[op.layerId] == file
+        while (!ready() && waited < 4000) { kotlinx.coroutines.delay(25); waited += 25 }
+        return ready()
     }
 
     /** Файл слоя, куда записывается нарисованное: у картинки это сам файл, у слоя PSD - assets/liq_<id>.png (применяется при открытии). */
@@ -9220,7 +9299,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val shown = dn(prefix)   // спринт 30: «Слой 2» / «Layer 2» на языке приложения; счёт учитывает оба варианта
         val count = media.count { it.name.startsWith(prefix) || it.name.startsWith(shown) } + 1
         val ticket = RenderNative.textureUploadTicket(id)
+        pendingEntryBegin()   // спринт 64: Undo, нажатый пока слой создаётся, ждёт его записи (а не снимает прошлый шаг)
         viewModelScope.launch {
+            var entryOpen = true
             try {
                 val item = withContext(decodeDispatcher) {
                     val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
@@ -9236,6 +9317,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (projectId != pid || closing) return@launch
                 checkpoint("add", force = true)
                 if (atBottom) media.add(0, item) else media += item
+                paintSizes[item.id] = intArrayOf(bw, bh)   // спринт 64: рисовать можно сразу, без «Слой готовится»
                 rebuildLayers()
                 // спринт 51: слой-рисунок «+ Кадр» - своя короткая плашка, та же группа, прямо над текущим рисунком
                 if (clip != null) storeClip(item.id, clip)
@@ -9259,12 +9341,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     lock -> "Фон «${item.name}» залит цветом фона проекта и заблокирован (замок снимается в списке слоёв)"
                     else -> "Новый слой «${item.name}»"
                 })
+                entryOpen = false; pendingEntryEnd()
                 delay(400)
                 requestPaintSize(item.id)
             } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
                 Log.e("VT/Layers", "add layer failed", t)
                 _state.value = UiState.Error(t.message ?: "Не удалось создать слой")
-            }
+            } finally { if (entryOpen) pendingEntryEnd() }
         }
     }
 
@@ -9689,12 +9773,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Записывает результат правки в слой и в Undo (как штрих кисти): сжатие в фоне, один Undo - одна правка. */
-    private fun commitRaster(id: Int, r: com.vibetoon.domain.raster.IRect, before: ByteArray, after: ByteArray) {
-        RenderHost.view?.paintRestore(id, r.x, r.y, r.w, r.h, after) { }
+    /**
+     * Спринт 64: [readCell] - рисунок покадрового слоя, по которому посчитан результат. Если за время расчёта кадр
+     * сменился (или идёт подмена рисунка), результат не пишется: иначе пиксели одного рисунка легли бы в другой.
+     * false - не записано. Запись в историю синхронная: Undo сразу после операции снимает именно её.
+     */
+    private fun commitRaster(id: Int, r: com.vibetoon.domain.raster.IRect, before: ByteArray, after: ByteArray, readCell: String? = cellShown[id]): Boolean {
+        if (!com.vibetoon.domain.project.CellSync.commitAllowed(readCell, cellShown[id], id in cellBusy)) {
+            _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены")
+            return false
+        }
+        val view = RenderHost.view ?: return false
+        view.paintRestore(id, r.x, r.y, r.w, r.h, after) { }
         val op = PaintOp(id, r.x, r.y, r.w, r.h, before, after)
-        op.cellFile = cellShown[id]
+        op.cellFile = readCell
+        commitPaintOp(op)
         viewModelScope.launch(Dispatchers.Default) {
-            withContext(Dispatchers.Main) { commitPaintOp(op) }
+            op.compress()
+            withContext(Dispatchers.Main) { enforcePaintBudget() }
+        }
+        return true
+    }
+
+    /** Спринт 64: ответ GL на конец штриха -> запись Undo. Счётчик ожидающих записей держит очередь Undo/Redo. */
+    private fun deliverPaint(layer: Int, cell: String?, bytes: ByteArray?) {
+        if (bytes == null) { pendingEntryEnd(); return }
+        viewModelScope.launch(Dispatchers.Default) {
+            val op = PaintOp.parse(layer, bytes)
+            if (op == null) { withContext(Dispatchers.Main) { pendingEntryEnd() }; return@launch }
+            op.cellFile = cell
+            withContext(Dispatchers.Main) { try { commitPaintOp(op) } finally { pendingEntryEnd() } }
             op.compress()
             withContext(Dispatchers.Main) { enforcePaintBudget() }
         }
@@ -9759,6 +9867,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         rasterBusy = true
         val fp = _fillParams.value
         val color = _brush.value.color or (0xFF shl 24)
+        val readCell = cellShown[id]
         viewModelScope.launch {
             try {
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
@@ -9768,7 +9877,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.vibetoon.domain.raster.RasterMath.fillResult(lp.bytes, 8, lp.w, lp.h, region, color, fp.expand, fp.gap)
                 }
                 if (res == null) _state.value = UiState.Message("Здесь нечего заливать: область уже этого цвета или точка попала на линию")
-                else commitRaster(id, res.rect, res.before, res.after)
+                else commitRaster(id, res.rect, res.before, res.after, readCell)
             } finally { rasterBusy = false }
         }
     }
@@ -9956,57 +10065,90 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val dx = Math.round(end.first - start.first); val dy = Math.round(end.second - start.second)
         if (dx == 0 && dy == 0) { refreshSelOverlay(); return }
         val box = com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: return
-        if (!com.vibetoon.domain.raster.RasterMath.moveFits(box, s.w, s.h, dx, dy)) {
-            refreshSelOverlay()
-            // спринт 51: слой PSD, слой с ключами, трансформацией или деформацией нельзя расширить на месте - выделение
-            // отделяется в новый слой (с тем же состоянием) и переносится его трансформацией, а не отказом
-            val src0 = media.firstOrNull { it.id == s.id }
-            val inPlace = src0 != null && src0.file.endsWith(".png", ignoreCase = true) && safeSelectionSource(src0, separating = false)
-            if (!inPlace && detachRejection(s.id) == null) {
-                val c0 = toCanvas(selMoveStartS.first, selMoveStartS.second); val c1 = toCanvas(lastMoveSx, lastMoveSy)
-                extractSelection(cut = true, partName = dn("часть"), moveCanvas = (c1.first - c0.first) to (c1.second - c0.second))
-                return
+        val fits = com.vibetoon.domain.raster.RasterMath.moveFits(box, s.w, s.h, dx, dy)
+        // спринт 64: маршрут по типу слоя - покадровый слой и слой с ключами меняют пиксели внутри текущего рисунка
+        when (val route = selectionRoute(s.id)) {
+            com.vibetoon.domain.raster.SelectionRoute.Route.EXPANDED -> moveSelectionExpanded(s, dx, dy)
+            com.vibetoon.domain.raster.SelectionRoute.Route.IN_PLACE_CLIPPED ->
+                transformSelectionInPlace(s, com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Move(dx, dy), clip = true)
+            com.vibetoon.domain.raster.SelectionRoute.Route.IN_PLACE -> {
+                if (fits) transformSelectionInPlace(s, com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Move(dx, dy), clip = false)
+                else if (detachRejection(s.id) == null) {
+                    // спринт 51: слой PSD, слой с ключами, трансформацией или деформацией нельзя расширить на месте - выделение
+                    // отделяется в новый слой (с тем же состоянием) и переносится его трансформацией, а не отказом
+                    refreshSelOverlay()
+                    val c0 = toCanvas(selMoveStartS.first, selMoveStartS.second); val c1 = toCanvas(lastMoveSx, lastMoveSy)
+                    extractSelection(cut = true, partName = dn("часть"), moveCanvas = (c1.first - c0.first) to (c1.second - c0.second))
+                } else { refreshSelOverlay(); _state.value = UiState.Message(inPlaceFailureMessage(com.vibetoon.domain.raster.InPlaceSelectionTransform.Failure.OUT_OF_LAYER)) }
             }
-            if (EXPANDED_MOVE_ENABLED) { moveSelectionExpanded(s, dx, dy); return }
-            val pid = projectId
-            val frame = _frame.value
-            viewModelScope.launch {
-                // Предпроверка не выделяет расширенный буфер и не меняет слой.
-                val plan = withContext(Dispatchers.Default) {
-                    val budget = com.vibetoon.data.RasterMemory.available(getApplication())
-                    com.vibetoon.domain.raster.ExpandedSelectionMove.plan(s.w, s.h, s.mask, dx, dy, budget)
-                }
-                if (projectId != pid || _frame.value != frame || sel !== s || paintTargetId() != s.id) return@launch
-                _state.value = UiState.Message(if (plan == null)
-                    "Перенос превышает безопасный предел размера или памяти; пиксели не изменены"
-                else "Перенос за границу слоя пока не поддерживается; пиксели не изменены")
-            }
-            return
+            else -> { refreshSelOverlay(); selectionRouteNotice(route, s.id) }
         }
-        // Независимый PNG проводим через ту же проверяемую транзакцию и внутри текстуры:
-        // иначе история и автосохранение могли опередить асинхронный GL-patch.
-        val moveSource = media.firstOrNull { it.id == s.id }
-        if (moveSource != null && moveSource.file.endsWith(".png", ignoreCase = true) && safeSelectionSource(moveSource, separating = false)) {
-            moveSelectionExpanded(s, dx, dy)
-            return
+    }
+
+    /** Спринт 64: маршрут переноса/трансформа выделения на слое [id] (см. SelectionRoute). */
+    private fun selectionRoute(id: Int): com.vibetoon.domain.raster.SelectionRoute.Route {
+        val m = media.firstOrNull { it.id == id }
+        val psd = m == null && id < MEDIA_ID_BASE && layers.any { it.id == id && it.kind == LayerKind.LAYER }
+        return com.vibetoon.domain.raster.SelectionRoute.route(com.vibetoon.domain.raster.SelectionRoute.Facts(
+            rasterImage = m != null && m.kind == MediaKind.IMAGE && !m.vector,
+            cells = m?.cells?.isNotEmpty() == true,
+            psdLayer = psd,
+            expandedSafe = m != null && safeSelectionSource(m, separating = false) && _selected.value == id && _selection.value.size == 1,
+            png = m?.file?.endsWith(".png", ignoreCase = true) == true,
+            locked = isLockedId(id),
+            gap = m != null && m.cells.isNotEmpty() && FrameMath.visible(m.cells, _frame.value, duration()) == null))
+    }
+
+    private fun selectionRouteNotice(route: com.vibetoon.domain.raster.SelectionRoute.Route, id: Int) {
+        when (route) {
+            com.vibetoon.domain.raster.SelectionRoute.Route.LOCKED -> lockedNotice()
+            com.vibetoon.domain.raster.SelectionRoute.Route.EMPTY_FRAME -> _state.value = UiState.Message("Пустой кадр: здесь нет рисунка")
+            com.vibetoon.domain.raster.SelectionRoute.Route.UNSUPPORTED -> _state.value = UiState.Message(selectionSourceMessage(media.firstOrNull { it.id == id }, separating = false))
+            else -> Unit
         }
-        val pid = projectId
+    }
+
+    private fun inPlaceFailureMessage(f: com.vibetoon.domain.raster.InPlaceSelectionTransform.Failure?): String = when (f) {
+        com.vibetoon.domain.raster.InPlaceSelectionTransform.Failure.OUT_OF_LAYER -> "Фрагмент выходит за границу слоя: уменьшите его или вырежьте в новый слой"
+        com.vibetoon.domain.raster.InPlaceSelectionTransform.Failure.OFF_LAYER -> "Фрагмент целиком ушёл бы за край рисунка: пиксели не изменены"
+        com.vibetoon.domain.raster.InPlaceSelectionTransform.Failure.DEGENERATE -> "Рамка вырождена или масштаб вне пределов: пиксели не изменены"
+        com.vibetoon.domain.raster.InPlaceSelectionTransform.Failure.MEMORY -> "Недостаточно памяти для операции; пиксели не изменены"
+        else -> "Операция не выполнена: пиксели не изменены"
+    }
+
+    /**
+     * Спринт 64: перенос и трансформации выделения внутри текстуры слоя (покадровый рисунок, слой с ключами, PSD):
+     * одна запись Undo как у штриха, с рисунком кадра (Undo вернёт именно его). [clip] - обрезать ушедшее за край.
+     */
+    private fun transformSelectionInPlace(s: Sel, op: com.vibetoon.domain.raster.InPlaceSelectionTransform.Op, clip: Boolean) {
+        if (_selectionExtractBusy.value || _playing.value || _pendingLasso.value) return
+        if (paintTargetId() != s.id) { _state.value = UiState.Message("Выделение на другом слое: выберите его слой"); return }
+        if (s.id in cellBusy) { _state.value = UiState.Message("Рисунок кадра ещё загружается, повторите"); return }
+        val pid = projectId ?: return
         val frame = _frame.value
+        val readCell = cellShown[s.id]
+        _selectionExtractBusy.value = true
         viewModelScope.launch {
-            val lp = readLayer(s.id) ?: return@launch
-            if (lp.w != s.w || lp.h != s.h) { refreshSelOverlay(); return@launch }
-            val (res, shifted) = withContext(Dispatchers.Default) {
-                val r = com.vibetoon.domain.raster.RasterMath.moveResult(lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy)
-                val m = ByteArray(s.mask.size)
-                for (y in 0 until s.h) for (x in 0 until s.w) if (s.mask[y * s.w + x].toInt() != 0) {
-                    val nx = x + dx; val ny = y + dy
-                    if (nx in 0 until s.w && ny in 0 until s.h) m[ny * s.w + nx] = 1
+            try {
+                val budget = com.vibetoon.data.RasterMemory.available(getApplication())
+                val lp = readLayer(s.id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                if (lp.w != s.w || lp.h != s.h) {
+                    _state.value = UiState.Message("Размер рисунка не совпадает с выделением: выделите заново")
+                    paintSizes[s.id] = intArrayOf(lp.w, lp.h); clearSelection(); return@launch
                 }
-                r to m
-            }
-            if (projectId != pid || _frame.value != frame || sel !== s || paintTargetId() != s.id || _playing.value) return@launch
-            if (res != null) commitRaster(s.id, res.rect, res.before, res.after)
-            setSelection(Sel(s.id, s.w, s.h, shifted))
+                val out = try {
+                    withContext(Dispatchers.Default) { com.vibetoon.domain.raster.InPlaceSelectionTransform.apply(lp.bytes, 8, lp.w, lp.h, s.mask, op, clip, budget) }
+                } catch (_: OutOfMemoryError) { null }
+                if (projectId != pid || _frame.value != frame || sel !== s || _playing.value || paintTargetId() != s.id) return@launch
+                val patch = out?.patch
+                if (patch == null) {
+                    _state.value = UiState.Message(inPlaceFailureMessage(out?.failure ?: com.vibetoon.domain.raster.InPlaceSelectionTransform.Failure.MEMORY))
+                    refreshSelOverlay(); return@launch
+                }
+                if (patch.changed && !commitRaster(s.id, patch.rect, patch.before, patch.after, readCell)) { refreshSelOverlay(); return@launch }
+                setSelection(Sel(s.id, s.w, s.h, patch.mask))
+                if (patch.clipped) _state.value = UiState.Message("Часть фрагмента за краем рисунка обрезана (Undo вернёт)")
+            } finally { _selectionExtractBusy.value = false }
         }
     }
 
@@ -10017,8 +10159,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun beginSelectionGesture(ax: Float, ay: Float, bx: Float, by: Float): Boolean {
         if (rasterMode != 2 || _rasterTool.value != RasterTool.SELECT || _selectionExtractBusy.value) return false
         val s = sel ?: return false
-        val src = media.firstOrNull { it.id == s.id } ?: return false
-        if (!src.file.endsWith(".png", ignoreCase = true) || !safeSelectionSource(src, separating = false)) return false
+        // спринт 64: жест двумя пальцами и на покадровом слое / слое с ключами (пиксели меняются на месте)
+        if (!com.vibetoon.domain.raster.SelectionRoute.transformable(selectionRoute(s.id))) return false
         val a = layerPoint(s.id, ax, ay) ?: return false; val b = layerPoint(s.id, bx, by) ?: return false
         if (kotlin.math.hypot(a.first - b.first, a.second - b.second) < 4f) return false
         val q = texQuad(s.id)?.copyOf() ?: return false
@@ -10062,6 +10204,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                       gesture: com.vibetoon.domain.raster.FreeSelectionTransform.Gesture? = null,
                                       warp: com.vibetoon.domain.raster.TransformBox.Box? = null) {
         if (_selectionExtractBusy.value || _playing.value || _pendingLasso.value) return
+        // спринт 64: покадровый слой, слой с ключами, трансформацией или PSD - пиксели меняются внутри текущего рисунка
+        // (раньше здесь был отказ «Этот тип слоя пока не поддерживается» для Искажения, Наклона, поворота и т.д.)
+        val route = selectionRoute(s.id)
+        if (route != com.vibetoon.domain.raster.SelectionRoute.Route.EXPANDED) {
+            val op = when {
+                warp != null -> com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Warp(warp)
+                gesture != null -> com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Gesture(gesture)
+                selectionOperation != null -> com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Mirror(selectionOperation)
+                else -> com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Move(dx, dy)
+            }
+            when (route) {
+                com.vibetoon.domain.raster.SelectionRoute.Route.IN_PLACE -> transformSelectionInPlace(s, op, clip = false)
+                com.vibetoon.domain.raster.SelectionRoute.Route.IN_PLACE_CLIPPED -> transformSelectionInPlace(s, op, clip = true)
+                else -> selectionRouteNotice(route, s.id)
+            }
+            return
+        }
         val pid = projectId ?: return
         val view = RenderHost.view ?: return
         val frame = _frame.value
@@ -10247,15 +10406,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** «Очистить»: содержимое под выделением становится прозрачным (в Undo одной записью). */
     fun clearSelectionContent() {
         val s = sel ?: return
-        if (_pendingLasso.value || _selectionExtractBusy.value || paintTargetId() != s.id) return
+        if (_pendingLasso.value || _selectionExtractBusy.value || rasterBusy || paintTargetId() != s.id) return
         val pid = projectId
         val frame = _frame.value
+        val readCell = cellShown[s.id]   // спринт 64: очистка и её Undo - в рисунке этого кадра
+        if (selectionRoute(s.id) == com.vibetoon.domain.raster.SelectionRoute.Route.EMPTY_FRAME) { _state.value = UiState.Message("Пустой кадр: здесь нет рисунка"); return }
+        rasterBusy = true
         viewModelScope.launch {
-            val lp = readLayer(s.id) ?: return@launch
-            if (lp.w != s.w || lp.h != s.h) return@launch
-            val res = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.clearResult(lp.bytes, 8, lp.w, lp.h, s.mask) }
-            if (projectId != pid || _frame.value != frame || sel !== s || paintTargetId() != s.id) return@launch
-            if (res == null) _state.value = UiState.Message("Под выделением пусто") else commitRaster(s.id, res.rect, res.before, res.after)
+            try {
+                val lp = readLayer(s.id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                if (lp.w != s.w || lp.h != s.h) { _state.value = UiState.Message("Размер рисунка не совпадает с выделением: выделите заново"); clearSelection(); return@launch }
+                val res = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.clearResult(lp.bytes, 8, lp.w, lp.h, s.mask) }
+                if (projectId != pid || _frame.value != frame || sel !== s || paintTargetId() != s.id) return@launch
+                if (res == null) _state.value = UiState.Message("Под выделением пусто") else commitRaster(s.id, res.rect, res.before, res.after, readCell)
+            } finally { rasterBusy = false }
         }
     }
 
@@ -10316,7 +10480,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (layer == null || layer.kind != LayerKind.LAYER || id >= BONE_ID_BASE) return "Выберите слой-картинку или слой PSD"
         val m = media.firstOrNull { it.id == id }
         if (m != null) {
-            if (m.kind != MediaKind.IMAGE || m.vector || m.background || m.cells.isNotEmpty()) return "Этот тип слоя пока не поддерживается"
+            if (m.kind == MediaKind.IMAGE && !m.vector && m.cells.isNotEmpty()) return "У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать"
+            if (m.kind != MediaKind.IMAGE || m.vector || m.background) return "Этот тип слоя пока не поддерживается"
             if (!m.file.endsWith(".png", ignoreCase = true)) return "Для отделения нужен PNG; GIF и другие форматы пока не поддерживаются"
         } else if (id >= MEDIA_ID_BASE || layer.isEmpty) return "Этот тип слоя пока не поддерживается"
         val groupIds = layers.filter { it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED }.mapTo(HashSet()) { it.id }
@@ -10611,7 +10776,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ch.trySend(floatArrayOf(first.first, first.second))
         val sp = _smudgeParams.value
         val view = RenderHost.view
+        val smudgeCell = cellShown[id]
+        pendingEntryBegin()   // спринт 64: Undo ждёт, пока смаз запишется в историю
         viewModelScope.launch {
+          try {
             val lp = readLayer(id)
             if (lp == null) { ch.cancel(); return@launch }
             val orig = lp.bytes.copyOf()
@@ -10652,8 +10820,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (d != null) {
                 val after = withContext(Dispatchers.Default) { rectBytes(lp.bytes, d) }
                 val before = withContext(Dispatchers.Default) { rectBytes(orig, d) }
-                commitRaster(id, d, before, after)
+                commitRaster(id, d, before, after, smudgeCell)
             }
+          } finally { pendingEntryEnd() }
         }
         return true
     }
