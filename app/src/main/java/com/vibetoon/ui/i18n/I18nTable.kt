@@ -2126,6 +2126,7 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Часть фрагмента за краем рисунка обрезана (Undo вернёт)" to R.string.ui_part_of_the_fragment_past_the_drawin,
     "У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать" to R.string.ui_on_a_frame_by_frame_layer_the_fragme,
     "Слой изменился: кадр не добавлен" to R.string.ui_the_layer_changed_frame_not_added,
+    "Рисунок кадра не загружен: не хватает памяти видеокарты. Слой показывает прежний рисунок" to R.string.ui_the_frame_drawing_was_not_loaded_not,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

@@ -62,6 +62,8 @@ jobs:
           /tmp/vibetoon-group-fx-test
           g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/RenderPerfPolicyTest.cpp -o /tmp/vibetoon-render-perf-test
           /tmp/vibetoon-render-perf-test
+          g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/PackPolicyTest.cpp -o /tmp/vibetoon-pack-policy-test
+          /tmp/vibetoon-pack-policy-test
       - name: Test beta publishing guards
         run: bash tools/ci/tests/publish-beta-test.sh
       - name: Test release publishing guards

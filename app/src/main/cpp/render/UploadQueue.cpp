@@ -90,6 +90,12 @@ bool empty() {
     return g_queue.empty();
 }
 
+bool pendingFor(int layerId) {
+    std::lock_guard<std::mutex> l(g_mu);
+    for (const auto& u : g_queue) if (u.layerId == layerId) return true;
+    return false;
+}
+
 void clear() {
     {
         std::lock_guard<std::mutex> l(g_mu);

@@ -2439,4 +2439,5 @@
     <string name="ui_part_of_the_fragment_past_the_drawin">Part of the fragment past the drawing edge was clipped (Undo restores it)</string>
     <string name="ui_on_a_frame_by_frame_layer_the_fragme">On a frame-by-frame layer the fragment is moved and transformed right on the frame; it cannot be cut to a new layer yet</string>
     <string name="ui_the_layer_changed_frame_not_added">The layer changed: frame not added</string>
+    <string name="ui_the_frame_drawing_was_not_loaded_not">The frame drawing was not loaded: not enough GPU memory. The layer shows the previous drawing</string>
 </resources>

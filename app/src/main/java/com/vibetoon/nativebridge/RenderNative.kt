@@ -36,6 +36,8 @@ object RenderNative {
      * Bitmap после вызова можно освободить: пиксели скопированы.
      */
     external fun uploadBitmap(layerId: Int, bitmap: android.graphics.Bitmap): Boolean
+    /** Спринт 65: в очереди загрузки ещё есть Bitmap этого слоя (рисунок кадра не лёг в текстуру). Любой поток. */
+    external fun uploadPendingFor(layerId: Int): Boolean
     /** Получить до начала декодирования, применить только если версия слоя/проекта не изменилась. */
     external fun textureUploadTicket(layerId: Int): Long
     external fun uploadBitmapIfCurrent(layerId: Int, bitmap: android.graphics.Bitmap, ticket: Long): Boolean

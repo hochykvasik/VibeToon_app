@@ -10,7 +10,6 @@ import com.vibetoon.domain.project.TextFx
 import com.vibetoon.domain.project.TextFxMath
 import kotlin.math.ceil
 import kotlin.math.max
-import kotlin.math.min
 
 /** Результат отрисовки текста: Bitmap для текстуры и размер блока в пикселях холста. */
 class RenderedText(val bitmap: Bitmap, val layoutWidth: Float, val layoutHeight: Float)
@@ -29,14 +28,14 @@ class TextRenderer(private val fonts: FontRegistry) {
         strokeWidth: Float = 0f, strokeColor: Int = 0xFF000000.toInt(),
         align: Int = 0, lineSpacing: Float = 1f, letterSpacing: Float = 0f, direction: Int = TextBidi.AUTO
     ): RenderedText {
-        val size = sizePx.coerceIn(MIN_SIZE, MAX_SIZE)
+        val size = com.vibetoon.domain.project.TextSizing.size(sizePx, MIN_SIZE, MAX_SIZE)   // спринт 65: NaN -> размер по умолчанию
         val content = text.ifEmpty { " " }
         val dir = TextBidi.coerce(direction)
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             this.color = color
             typeface = fonts.typeface(fontKey)
-            this.letterSpacing = letterSpacing.coerceIn(-0.2f, 1f)
+            this.letterSpacing = com.vibetoon.domain.project.TextSizing.letterSpacing(letterSpacing)
         }
         // спринт 39: выравнивание в модели физическое (слева/справа), а StaticLayout считает его от направления абзаца,
         // поэтому каждому абзацу ставится свой AlignmentSpan (в режиме «Авто» абзацы могут быть разного направления)
@@ -56,10 +55,10 @@ class TextRenderer(private val fonts: FontRegistry) {
             if (spanEnd > paraStart) spanned.setSpan(android.text.style.AlignmentSpan.Standard(a), paraStart, spanEnd, android.text.Spanned.SPAN_PARAGRAPH)
             paraStart = end + 1
         }
-        val lineMul = lineSpacing.coerceIn(0.5f, 3f)
+        val lineMul = com.vibetoon.domain.project.TextSizing.lineSpacing(lineSpacing)
         // Без переноса по ширине: ширина блока = самая длинная строка (переносы только по Enter)
         val longest = content.split('\n').maxOf { paint.measureText(it) }
-        val sw = strokeWidth.coerceIn(0f, MAX_STROKE)
+        val sw = com.vibetoon.domain.project.TextSizing.stroke(strokeWidth, MAX_STROKE)
         val pad = size * 0.12f + sw
         val layoutW = max(1, ceil(longest).toInt() + 1)
         val layout = StaticLayout.Builder.obtain(spanned, 0, spanned.length, paint, layoutW)
@@ -70,7 +69,7 @@ class TextRenderer(private val fonts: FontRegistry) {
             .build()
         // Градиентная заливка: линейный градиент вдоль угла через весь блок текста
         if (gradient.size >= 2) {
-            val e = gradientEnds(gradientAngle, layoutW.toFloat(), layout.height.toFloat())
+            val e = gradientEnds(com.vibetoon.domain.project.TextSizing.angle(gradientAngle), layoutW.toFloat(), layout.height.toFloat())
             paint.shader = android.graphics.LinearGradient(
                 e[0], e[1], e[2], e[3],
                 gradient.map { it.toInt() }.toIntArray(), null, android.graphics.Shader.TileMode.CLAMP
@@ -79,9 +78,9 @@ class TextRenderer(private val fonts: FontRegistry) {
         val totalW = layoutW + 2 * pad
         val totalH = layout.height + 2 * pad
 
-        val k = min(1f, MAX_SIDE / max(totalW, totalH))
-        val bw = max(1, (totalW * k).toInt())
-        val bh = max(1, (totalH * k).toInt())
+        val side = com.vibetoon.domain.project.TextSizing.bitmap(totalW, totalH, MAX_SIDE)
+        val bw = side[0]
+        val bh = side[1]
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)   // premultiplied
         val canvas = Canvas(bmp)
         canvas.scale(bw / totalW, bh / totalH)
@@ -111,8 +110,8 @@ class TextRenderer(private val fonts: FontRegistry) {
     ): RenderedText {
         // выравнивание и интервалы работают без текстовых эффектов; с эффектами буквы рисуются по одной и остаются с обычными интервалами
         if (!fx.active) return render(text, color, fontKey, sizePx, gradient, gradientAngle, strokeWidth, strokeColor, align, lineSpacing, letterSpacing, direction)
-        val sw = strokeWidth.coerceIn(0f, MAX_STROKE)
-        val size = sizePx.coerceIn(MIN_SIZE, MAX_SIZE)
+        val sw = com.vibetoon.domain.project.TextSizing.stroke(strokeWidth, MAX_STROKE)
+        val size = com.vibetoon.domain.project.TextSizing.size(sizePx, MIN_SIZE, MAX_SIZE)   // спринт 65: NaN -> размер по умолчанию
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             this.color = color
@@ -130,7 +129,7 @@ class TextRenderer(private val fonts: FontRegistry) {
         val totalH = layoutH + 2 * pad
         var gradShader: android.graphics.Shader? = null
         if (gradient.size >= 2) {
-            val e = gradientEnds(gradientAngle, layoutW, layoutH)
+            val e = gradientEnds(com.vibetoon.domain.project.TextSizing.angle(gradientAngle), layoutW, layoutH)
             gradShader = android.graphics.LinearGradient(
                 e[0] + pad, e[1] + pad, e[2] + pad, e[3] + pad,
                 gradient.map { it.toInt() }.toIntArray(), null, android.graphics.Shader.TileMode.CLAMP
@@ -147,8 +146,8 @@ class TextRenderer(private val fonts: FontRegistry) {
             paint.strokeWidth = strokeMax * (TextFxMath.weightAt(fx, t) - TextFxMath.WEIGHT_MIN) / (TextFxMath.WEIGHT_MAX - TextFxMath.WEIGHT_MIN)
             paint.strokeJoin = android.graphics.Paint.Join.ROUND
         }
-        val k = min(1f, MAX_SIDE / max(totalW, totalH))
-        val bmp = Bitmap.createBitmap(max(1, (totalW * k).toInt()), max(1, (totalH * k).toInt()), Bitmap.Config.ARGB_8888)
+        val side = com.vibetoon.domain.project.TextSizing.bitmap(totalW, totalH, MAX_SIDE)
+        val bmp = Bitmap.createBitmap(side[0], side[1], Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.scale(bmp.width / totalW, bmp.height / totalH)
         val geometry = TextFxMath.display(text, fx.copy(progress = false), t, fps).split('\n')   // раскладка без обрезки печати
