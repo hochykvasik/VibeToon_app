@@ -282,6 +282,25 @@ int main() {
     assert(uploadQueue::pushIfCurrent(std::move(fresh), uploadQueue::ticket(7)));
     assert(uploadQueue::pop(out) && out.layerId == 7);
 
+    // Спринт 66: пока по слою 7 идёт штрих, его загрузки не достаются GL-потоку, но остаются в очереди по порядку;
+    // остальные слои грузятся как обычно. После штриха слой 7 получает сначала старую, потом новую загрузку.
+    {
+        uploadQueue::clear();
+        PendingUpload a; a.layerId = 7; a.width = 1; a.rgba.resize(4);
+        PendingUpload b; b.layerId = 8; b.rgba.resize(8);
+        PendingUpload c; c.layerId = 7; c.width = 2; c.rgba.resize(12);
+        uploadQueue::push(std::move(a)); uploadQueue::push(std::move(b)); uploadQueue::push(std::move(c));
+        assert(uploadQueue::bytes() == 24);
+        assert(uploadQueue::popExcept(out, 7) && out.layerId == 8);
+        assert(!uploadQueue::popExcept(out, 7));             // только слой штриха - ничего не отдаётся
+        assert(uploadQueue::pendingFor(7));                   // Kotlin видит: рисунок кадра ещё не в текстуре
+        assert(uploadQueue::bytes() == 16);                   // память ожидающих загрузок учитывается
+        assert(uploadQueue::popExcept(out, uploadQueue::kNoSkip) && out.layerId == 7 && out.width == 1);
+        assert(uploadQueue::popExcept(out, 9) && out.layerId == 7 && out.width == 2);
+        assert(!uploadQueue::popExcept(out, uploadQueue::kNoSkip));
+        assert(uploadQueue::bytes() == 0);
+    }
+
     // Теневые загрузки снимка символа (пакет 4) идут своей очередью: не попадают в текстуры редактора
     // и не задерживают снимок разбором общей очереди.
     PendingUpload sh; sh.layerId = 5; sh.rgba.resize(16);

@@ -95,6 +95,9 @@ class DabStroker(private val params: BrushParams) {
     private class Pt(val x: Float, val y: Float, val p: Float, val s: Float = 1f, val f: Float = 1f, val a: Float = Float.NaN)
 
     private val ctrl = ArrayList<Pt>()
+    /** Спринт 66: кривая между точками касания (StrokeCurve: OFF - отрезки, SOFT - Катмулл-Ром, STRONG - B-сплайн). */
+    var curve: Int = StrokeCurve.DEFAULT
+        set(v) { field = StrokeCurve.sanitize(v) }
     private var residual = 0f
     private var out = FloatArray(256)
     private var n = 0
@@ -209,13 +212,21 @@ class DabStroker(private val params: BrushParams) {
         val subs = ceil(chord / max(minStep * 0.5f, 0.5f)).toInt().coerceIn(1, 512)
         fun tt(t: Float, a: Pt, b: Pt) = t + max(hypot(b.x - a.x, b.y - a.y), 1e-4f).pow(0.5f)
         val t0 = 0f; val t1 = tt(t0, p0, p1); val t2 = tt(t1, p1, p2); val t3 = tt(t2, p2, p3)
-        var px = p1.x; var py = p1.y; var pp = p1.p; var ps = p1.s; var pf = p1.f
+        val mode = curve
+        // B-сплайн начинает отрезок не в p1, а в своей точке (p0 + 4 p1 + p2) / 6 - там, где закончился прошлый отрезок
+        var px = if (mode == StrokeCurve.STRONG) StrokeCurve.bspline(p0.x, p1.x, p2.x, p3.x, 0f) else p1.x
+        var py = if (mode == StrokeCurve.STRONG) StrokeCurve.bspline(p0.y, p1.y, p2.y, p3.y, 0f) else p1.y
+        var pp = p1.p; var ps = p1.s; var pf = p1.f
         val angle = if (p2.a.isFinite()) p2.a else p1.a
         for (i in 1..subs) {
             val u = i.toFloat() / subs
             val t = t1 + u * (t2 - t1)
-            val cx = PathMath.cr(p0.x, p1.x, p2.x, p3.x, t0, t1, t2, t3, t)
-            val cy = PathMath.cr(p0.y, p1.y, p2.y, p3.y, t0, t1, t2, t3, t)
+            val cx: Float; val cy: Float
+            when (mode) {
+                StrokeCurve.OFF -> { cx = p1.x + (p2.x - p1.x) * u; cy = p1.y + (p2.y - p1.y) * u }
+                StrokeCurve.STRONG -> { cx = StrokeCurve.bspline(p0.x, p1.x, p2.x, p3.x, u); cy = StrokeCurve.bspline(p0.y, p1.y, p2.y, p3.y, u) }
+                else -> { cx = PathMath.cr(p0.x, p1.x, p2.x, p3.x, t0, t1, t2, t3, t); cy = PathMath.cr(p0.y, p1.y, p2.y, p3.y, t0, t1, t2, t3, t) }
+            }
             val cp = p1.p + (p2.p - p1.p) * u
             val cs = p1.s + (p2.s - p1.s) * u
             val cf = p1.f + (p2.f - p1.f) * u

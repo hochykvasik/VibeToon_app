@@ -2440,4 +2440,27 @@
     <string name="ui_on_a_frame_by_frame_layer_the_fragme">У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать</string>
     <string name="ui_the_layer_changed_frame_not_added">Слой изменился: кадр не добавлен</string>
     <string name="ui_the_frame_drawing_was_not_loaded_not">Рисунок кадра не загружен: не хватает памяти видеокарты. Слой показывает прежний рисунок</string>
+    <string name="ui_no_room_for_a_new_frame_the_project_">Нет места для нового кадра: достигнута наибольшая длительность проекта</string>
+    <string name="ui_no_room_the_project_has_reached_its_">Нет места: достигнута наибольшая длительность проекта</string>
+    <string name="ui_project_extended_to_frames">{} · проект удлинён до {} кадров</string>
+    <string name="ui_drawing_length_following_drawings_sh">Длина рисунка: {} · следующие рисунки сдвинуты ({})</string>
+    <string name="ui_the_drawing_cannot_be_moved_here">Рисунок нельзя перенести сюда</string>
+    <string name="ui_drawings_swapped">Рисунки поменялись местами: {} ⇄ {}</string>
+    <string name="ui_drawing_moved">Рисунок перенесён: {} → {}</string>
+    <string name="ui_the_pixels_of_this_step_were_not_res">Пиксели этого шага не восстановлены: размер рисунка изменился</string>
+    <string name="ui_images_imported">Импортировано картинок: {}</string>
+    <string name="ui_images_imported_of_errors">Импортировано картинок: {} из {}. Ошибки: {}</string>
+    <string name="ui_no_images_imported_errors">Картинки не импортированы. Ошибки: {}</string>
+    <string name="ui_unsupported_format_png_or_jpeg_requi">формат не поддерживается (нужен PNG или JPEG)</string>
+    <string name="ui_gif_files_are_imported_one_at_a_time">GIF импортируется по одному (анимация)</string>
+    <string name="ui_too_many_files_at_once">превышен лимит файлов за раз</string>
+    <string name="ui_the_file_is_damaged_or_unreadable">файл повреждён или не читается</string>
+    <string name="ui_not_enough_memory_for_the_image">не хватает памяти для картинки</string>
+    <string name="ui_the_project_was_closed_during_import">проект закрыт во время импорта</string>
+    <string name="ui_stroke_interpolation">Интерполяция штриха</string>
+    <string name="ui_soft">Мягкая</string>
+    <string name="ui_strong">Сильная</string>
+    <string name="ui_how_touch_points_are_joined_soft_def">Какой кривой соединяются точки касания. «Мягкая» (по умолчанию, как раньше) - плавная кривая точно через точки, «Сильная» - ещё ровнее: гасит дрожание руки и слегка скругляет острые углы, «Выкл» - прямые отрезки (пиксель-арт, быстрые дуги станут ломаными). Работает с кистью, ластиком, стабилизацией и симметрией; линейка и градиент - по точным точкам</string>
+    <string name="ui_this_device_does_not_support_opengl_">Устройство не поддерживает OpenGL ES 3.0: холст VibeToon на нём не работает. Нужен Android 8.0+ с графикой OpenGL ES 3.0 (большинство устройств с 2014 года)</string>
+    <string name="ui_open_anyway">Открыть всё равно</string>
 </resources>

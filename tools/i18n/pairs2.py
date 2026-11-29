@@ -2116,4 +2116,27 @@ Undo/Redo не выполнены: идёт другая операция. По�
 У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать|On a frame-by-frame layer the fragment is moved and transformed right on the frame; it cannot be cut to a new layer yet
 Слой изменился: кадр не добавлен|The layer changed: frame not added
 Рисунок кадра не загружен: не хватает памяти видеокарты. Слой показывает прежний рисунок|The frame drawing was not loaded: not enough GPU memory. The layer shows the previous drawing
+Нет места для нового кадра: достигнута наибольшая длительность проекта|No room for a new frame: the project has reached its maximum length
+Нет места: достигнута наибольшая длительность проекта|No room: the project has reached its maximum length
+{} · проект удлинён до {} кадров|{} · project extended to {} frames
+Длина рисунка: {} · следующие рисунки сдвинуты ({})|Drawing length: {} · following drawings shifted ({})
+Рисунок нельзя перенести сюда|The drawing cannot be moved here
+Рисунки поменялись местами: {} ⇄ {}|Drawings swapped: {} ⇄ {}
+Рисунок перенесён: {} → {}|Drawing moved: {} → {}
+Пиксели этого шага не восстановлены: размер рисунка изменился|The pixels of this step were not restored: the drawing size changed
+Импортировано картинок: {}|Images imported: {}
+Импортировано картинок: {} из {}. Ошибки: {}|Images imported: {} of {}. Errors: {}
+Картинки не импортированы. Ошибки: {}|No images imported. Errors: {}
+формат не поддерживается (нужен PNG или JPEG)|unsupported format (PNG or JPEG required)
+GIF импортируется по одному (анимация)|GIF files are imported one at a time (animation)
+превышен лимит файлов за раз|too many files at once
+файл повреждён или не читается|the file is damaged or unreadable
+не хватает памяти для картинки|not enough memory for the image
+проект закрыт во время импорта|the project was closed during import
+Интерполяция штриха|Stroke interpolation
+Мягкая|Soft
+Сильная|Strong
+Какой кривой соединяются точки касания. «Мягкая» (по умолчанию, как раньше) - плавная кривая точно через точки, «Сильная» - ещё ровнее: гасит дрожание руки и слегка скругляет острые углы, «Выкл» - прямые отрезки (пиксель-арт, быстрые дуги станут ломаными). Работает с кистью, ластиком, стабилизацией и симметрией; линейка и градиент - по точным точкам|How touch points are joined. “Soft” (default, as before) is a smooth curve exactly through the points, “Strong” is even smoother: it damps hand jitter and slightly rounds sharp corners, “Off” uses straight segments (pixel art; fast arcs become polylines). Works with the brush, eraser, stabilization and symmetry; the ruler and gradient use exact points
+Устройство не поддерживает OpenGL ES 3.0: холст VibeToon на нём не работает. Нужен Android 8.0+ с графикой OpenGL ES 3.0 (большинство устройств с 2014 года)|This device does not support OpenGL ES 3.0: the VibeToon canvas cannot run on it. Android 8.0+ with OpenGL ES 3.0 graphics is required (most devices since 2014)
+Открыть всё равно|Open anyway
 """

@@ -2440,4 +2440,27 @@
     <string name="ui_on_a_frame_by_frame_layer_the_fragme">On a frame-by-frame layer the fragment is moved and transformed right on the frame; it cannot be cut to a new layer yet</string>
     <string name="ui_the_layer_changed_frame_not_added">The layer changed: frame not added</string>
     <string name="ui_the_frame_drawing_was_not_loaded_not">The frame drawing was not loaded: not enough GPU memory. The layer shows the previous drawing</string>
+    <string name="ui_no_room_for_a_new_frame_the_project_">No room for a new frame: the project has reached its maximum length</string>
+    <string name="ui_no_room_the_project_has_reached_its_">No room: the project has reached its maximum length</string>
+    <string name="ui_project_extended_to_frames">{} · project extended to {} frames</string>
+    <string name="ui_drawing_length_following_drawings_sh">Drawing length: {} · following drawings shifted ({})</string>
+    <string name="ui_the_drawing_cannot_be_moved_here">The drawing cannot be moved here</string>
+    <string name="ui_drawings_swapped">Drawings swapped: {} ⇄ {}</string>
+    <string name="ui_drawing_moved">Drawing moved: {} → {}</string>
+    <string name="ui_the_pixels_of_this_step_were_not_res">The pixels of this step were not restored: the drawing size changed</string>
+    <string name="ui_images_imported">Images imported: {}</string>
+    <string name="ui_images_imported_of_errors">Images imported: {} of {}. Errors: {}</string>
+    <string name="ui_no_images_imported_errors">No images imported. Errors: {}</string>
+    <string name="ui_unsupported_format_png_or_jpeg_requi">unsupported format (PNG or JPEG required)</string>
+    <string name="ui_gif_files_are_imported_one_at_a_time">GIF files are imported one at a time (animation)</string>
+    <string name="ui_too_many_files_at_once">too many files at once</string>
+    <string name="ui_the_file_is_damaged_or_unreadable">the file is damaged or unreadable</string>
+    <string name="ui_not_enough_memory_for_the_image">not enough memory for the image</string>
+    <string name="ui_the_project_was_closed_during_import">the project was closed during import</string>
+    <string name="ui_stroke_interpolation">Stroke interpolation</string>
+    <string name="ui_soft">Soft</string>
+    <string name="ui_strong">Strong</string>
+    <string name="ui_how_touch_points_are_joined_soft_def">How touch points are joined. “Soft” (default, as before) is a smooth curve exactly through the points, “Strong” is even smoother: it damps hand jitter and slightly rounds sharp corners, “Off” uses straight segments (pixel art; fast arcs become polylines). Works with the brush, eraser, stabilization and symmetry; the ruler and gradient use exact points</string>
+    <string name="ui_this_device_does_not_support_opengl_">This device does not support OpenGL ES 3.0: the VibeToon canvas cannot run on it. Android 8.0+ with OpenGL ES 3.0 graphics is required (most devices since 2014)</string>
+    <string name="ui_open_anyway">Open anyway</string>
 </resources>
