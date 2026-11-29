@@ -1,8 +1,8 @@
 package com.vibetoon.ui.timeline
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibetoon.domain.anim.Curve
+import com.vibetoon.domain.anim.CurveHit
 import com.vibetoon.domain.anim.UserCurves
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -52,6 +52,12 @@ import androidx.compose.material3.IconButton
 private const val Y_MIN = -0.6f
 private const val Y_MAX = 1.6f
 private const val HIT_DP = 26f
+/** Спринт 67: касание внутри видимого жёлтого круга выбранного узла - всегда сам узел, а не его усик. */
+private const val CORE_DP = 12f
+private const val G_CANCEL = 0
+private const val G_UP = 1
+private const val G_DRAG = 2
+private const val G_LONG = 3
 
 /**
  * Редактор кривой плавности (как в Alight Motion): график «время (x) - значение (y)», на кривой несколько узлов.
@@ -74,8 +80,6 @@ fun CurveEditorDialog(
     var saveOpen by remember { mutableStateOf(false) }
     var deleteName by remember { mutableStateOf<String?>(null) }
     val pasted = remember(clipboard) { com.vibetoon.domain.anim.CurveClipboard.valid(clipboard) }
-    val curveNow = rememberUpdatedState(curve)
-    val selNow = rememberUpdatedState(sel)
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
     val ink = MaterialTheme.colorScheme.onSurface
@@ -131,87 +135,106 @@ fun CurveEditorDialog(
                 }
                 Canvas(
                     Modifier.size(width = 330.dp, height = 140.dp)
-                        // тап: выбрать узел; двойной тап по линии: новый узел; долгий тап по узлу: удалить
+                        // спринт 67: ОДИН обработчик на весь жест - цель (узел / усик In / усик Out) выбирается один раз при
+                        // касании (ближайшая точка, жёлтый круг - всегда узел) и держится до отпускания, соседние точки не
+                        // двигаются. Тап - выбрать узел, двойной тап по линии - новый узел, долгое нажатие по узлу БЕЗ движения
+                        // и отпускание - удалить (удержание перед перетягиванием больше не удаляет узел).
                         .pointerInput(Unit) {
                             val pad = 18.dp.toPx()
+                            val reach = HIT_DP.dp.toPx()
+                            val core = CORE_DP.dp.toPx()
+                            val doubleReach = 32.dp.toPx()
                             fun px(x: Float) = pad + x * (size.width - pad * 2)
                             fun py(y: Float) = pad + (1f - (y - Y_MIN) / (Y_MAX - Y_MIN)) * (size.height - pad * 2)
-                            fun hit(p: Offset): Int {
-                                val c = curveNow.value
-                                var best = -1; var bd = HIT_DP.dp.toPx()
-                                for ((i, n) in c.nodes.withIndex()) {
-                                    val d = (Offset(px(n.x), py(n.y)) - p).getDistance()
-                                    if (d < bd) { bd = d; best = i }
-                                }
-                                return best
-                            }
-                            detectTapGestures(
-                                onTap = { p -> hit(p).let { if (it >= 0) sel = it } },
-                                onDoubleTap = { p ->
-                                    val x = (p.x - pad) / (size.width - pad * 2)
-                                    val c = curveNow.value
-                                    val added = c.insertAt(x)
-                                    if (added !== c) {
-                                        val idx = added.nodes.indexOfFirst { n -> c.nodes.none { it === n } }
-                                        sel = if (idx >= 0) idx else sel
-                                        push(added, true)
-                                    }
-                                },
-                                onLongPress = { p ->
-                                    val i = hit(p)
-                                    if (i > 0 && i < curveNow.value.nodes.size - 1) { sel = (i - 1).coerceAtLeast(0); push(curveNow.value.without(i), true) }
-                                }
-                            )
-                        }
-                        // перетаскивание узла или усика выбранного узла
-                        .pointerInput(Unit) {
-                            val pad = 18.dp.toPx()
-                            var target = -1   // 0 узел, 1 усик In, 2 усик Out
-                            var idx = -1
-                            fun px(x: Float) = pad + x * (size.width - pad * 2)
-                            fun py(y: Float) = pad + (1f - (y - Y_MIN) / (Y_MAX - Y_MIN)) * (size.height - pad * 2)
-                            detectDragGestures(
-                                onDragStart = { p ->
-                                    val c = curveNow.value
-                                    val reach = HIT_DP.dp.toPx()
-                                    target = -1; idx = -1
-                                    val s = selNow.value.coerceIn(0, c.nodes.size - 1)
-                                    val n = c.nodes[s]
-                                    // усики выбранного узла проверяются первыми
-                                    if (s > 0 && (Offset(px(n.x + n.inX), py(n.y + n.inY)) - p).getDistance() < reach) { target = 1; idx = s }
-                                    else if (s < c.nodes.size - 1 && (Offset(px(n.x + n.outX), py(n.y + n.outY)) - p).getDistance() < reach) { target = 2; idx = s }
-                                    else {
-                                        var bd = reach
-                                        for ((i, m) in c.nodes.withIndex()) {
-                                            val d = (Offset(px(m.x), py(m.y)) - p).getDistance()
-                                            if (d < bd) { bd = d; target = 0; idx = i }
+                            fun gx(p: Float) = (p - pad) / (size.width - pad * 2).coerceAtLeast(1f)
+                            fun gy(p: Float) = Y_MIN + (1f - (p - pad) / (size.height - pad * 2).coerceAtLeast(1f)) * (Y_MAX - Y_MIN)
+                            fun pts(c: Curve) = c.nodes.map { CurveHit.P(px(it.x), py(it.y)) }
+                            var lastTapAt = 0L
+                            var lastTapPos = Offset.Zero
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val c0 = curve
+                                if (c0.nodes.isEmpty()) return@awaitEachGesture
+                                val s0 = sel.coerceIn(0, c0.nodes.size - 1)
+                                val n0 = c0.nodes[s0]
+                                val touch = CurveHit.P(down.position.x, down.position.y)
+                                val hit = CurveHit.pick(
+                                    pts(c0), s0,
+                                    if (s0 > 0) CurveHit.P(px(n0.x + n0.inX), py(n0.y + n0.inY)) else null,
+                                    if (s0 < c0.nodes.size - 1) CurveHit.P(px(n0.x + n0.outX), py(n0.y + n0.outY)) else null,
+                                    touch, reach, core
+                                )
+                                val slop = viewConfiguration.touchSlop
+                                var upAt = -1L
+                                var phase = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                    var r = G_CANCEL
+                                    while (true) {
+                                        val ev = awaitPointerEvent()
+                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (ev.changes.count { it.pressed } > 1) break
+                                        if (!ch.pressed) { upAt = ch.uptimeMillis; r = G_UP; break }
+                                        if ((ch.position - down.position).getDistance() > slop) {
+                                            // мимо точек - жест отдаётся прокрутке окна
+                                            if (hit != null) { ch.consume(); r = G_DRAG }
+                                            break
                                         }
                                     }
-                                    if (idx >= 0) { sel = idx; onChange(c, true) }
-                                },
-                                onDragEnd = { target = -1 },
-                                onDragCancel = { target = -1 }
-                            ) { change, _ ->
-                                if (target < 0) return@detectDragGestures
-                                change.consume()
-                                val c = curveNow.value
-                                // спринт 54: кривую могли заменить во время жеста (пресет, Undo) - узла с этим номером уже нет
-                                val n = c.nodes.getOrNull(idx) ?: run { target = -1; return@detectDragGestures }
-                                val x = ((change.position.x - pad) / (size.width - pad * 2)).coerceIn(0f, 1f)
-                                val y = (Y_MIN + (1f - (change.position.y - pad) / (size.height - pad * 2)) * (Y_MAX - Y_MIN)).coerceIn(-1f, 2f)
-                                val nn = when (target) {
-                                    0 -> {
-                                        val lo = if (idx > 0) c.nodes[idx - 1].x + 0.01f else 0f
-                                        val hi = if (idx < c.nodes.size - 1) c.nodes[idx + 1].x - 0.01f else 1f
-                                        val fixedX = idx == 0 || idx == c.nodes.size - 1
-                                        n.copy(x = if (fixedX) n.x else x.coerceIn(lo, hi), y = if (fixedX) n.y else y)
+                                    r
+                                } ?: G_LONG
+                                if (phase == G_LONG) {
+                                    // долгое нажатие: удалить узел, только если палец так и не поехал
+                                    var r = G_CANCEL
+                                    while (true) {
+                                        val ev = awaitPointerEvent()
+                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (ev.changes.count { it.pressed } > 1) break
+                                        if (!ch.pressed) { r = G_LONG; break }
+                                        if ((ch.position - down.position).getDistance() > slop) { if (hit != null) { ch.consume(); r = G_DRAG }; break }
                                     }
-                                    1 -> n.copy(inX = (x - n.x).coerceIn(-(n.x - (if (idx > 0) c.nodes[idx - 1].x else 0f)), 0f), inY = y - n.y)
-                                    else -> n.copy(outX = (x - n.x).coerceIn(0f, (if (idx < c.nodes.size - 1) c.nodes[idx + 1].x else 1f) - n.x), outY = y - n.y)
+                                    phase = r
+                                    if (phase == G_LONG) {
+                                        val i = CurveHit.nodeAt(pts(c0), touch, reach)
+                                        if (curve === c0 && hit != null && hit.kind == CurveHit.Kind.NODE && i == hit.index && i > 0 && i < c0.nodes.size - 1) {
+                                            sel = (i - 1).coerceAtLeast(0); push(c0.without(i), true)
+                                        }
+                                        return@awaitEachGesture
+                                    }
                                 }
-                                val updated = c.withNode(idx, nn)
-                                curve = updated
-                                onChange(updated, false)
+                                if (phase == G_UP) {
+                                    val dbl = upAt - lastTapAt <= viewConfiguration.doubleTapTimeoutMillis &&
+                                        (down.position - lastTapPos).getDistance() <= doubleReach
+                                    if (dbl) {
+                                        lastTapAt = 0L
+                                        val added = c0.insertAt(gx(down.position.x))
+                                        if (added !== c0) {
+                                            val idx = added.nodes.indexOfFirst { n -> c0.nodes.none { it === n } }
+                                            if (idx >= 0) sel = idx
+                                            push(added, true)
+                                        }
+                                    } else {
+                                        lastTapAt = upAt; lastTapPos = down.position
+                                        if (hit != null && hit.kind == CurveHit.Kind.NODE) sel = hit.index
+                                    }
+                                    return@awaitEachGesture
+                                }
+                                if (phase != G_DRAG || hit == null) return@awaitEachGesture
+                                // перетаскивание: цель зафиксирована; сдвиг от точки захвата (точка не прыгает под палец)
+                                val at = CurveHit.positionOf(c0, hit) ?: return@awaitEachGesture
+                                val grab = down.position - Offset(px(at.first), py(at.second))
+                                sel = hit.index
+                                onChange(c0, true)
+                                var mine = c0
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!ch.pressed || ev.changes.count { it.pressed } > 1) break
+                                    // спринт 54: кривую заменили во время жеста (пресет, вставка, Undo) - жест закончен
+                                    if (curve !== mine) break
+                                    ch.consume()
+                                    val p = ch.position - grab
+                                    val updated = CurveHit.drag(mine, hit, gx(p.x), gy(p.y))
+                                    if (updated !== mine) { mine = updated; curve = updated; onChange(updated, false) }
+                                }
                             }
                         }
                 ) {
@@ -268,7 +291,7 @@ fun CurveEditorDialog(
                     NumField("Y", n.y, inner) { v -> push(curve.withNode(s, n.copy(y = v.coerceIn(-1f, 2f))), true) }
                 }
                 Text(
-                    "Двойной тап по линии — новый узел, долгий тап по узлу — удалить. Тяните узел и красный (In) / синий (Out) усики: так делают S-образные кривые, пружины и затухание. Время → вправо, значение ↑ вверх.",
+                    "Палец берёт ближайшую точку и до отпускания двигает только её. Двойной тап по линии — новый узел, долгое нажатие на узел без движения — удалить. Тяните узел и красный (In) / синий (Out) усики: так делают S-образные кривые, пружины и затухание. Время → вправо, значение ↑ вверх.",
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                 )
             }

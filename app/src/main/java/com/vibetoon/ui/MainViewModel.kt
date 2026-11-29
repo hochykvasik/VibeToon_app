@@ -665,6 +665,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         arapMemo.clear()
         clearSelection(); penCancel(); _rasterTool.value = null
         _loop.value = true; _magnet.value = false; vecLayer = -1; vecPts.clear(); vecPressures.clear(); vecGen.clear()
+        cellNamesInFlight.clear()
         markerThumbJobs.values.toList().forEach { it.cancel() }; markerThumbJobs.clear()
         _markerThumbs.value = emptyMap()
         resetForms(dropTextures = true)
@@ -6455,10 +6456,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = UiState.Message(note)
     }
 
+    /** Спринт 67: имена, уже выданные идущим записям рисунков (запись идёт в фоне; два нажатия подряд не делят имя). */
+    private val cellNamesInFlight = HashSet<String>()
+
+    /** Спринт 67: имя нового рисунка не совпадает ни с рисунком слоя, ни с файлом на диске (его держит история Undo). */
     private fun newCellName(m: MediaItem): String {
-        var k = m.cells.size + 1
-        while (m.cells.any { it.file.endsWith("m${m.id}_c$k.png") }) k++
-        return "m${m.id}_c$k.png"
+        val pid = projectId
+        val name = com.vibetoon.domain.project.CellNames.next(m.id, m.cells, { n -> n in cellNamesInFlight || (pid != null && projects.fileOf(pid, "assets/$n").exists()) })
+        cellNamesInFlight += name
+        return name
     }
 
     // ---- спринт 51: покадровая анимация как в ToonSquid ----
@@ -6516,7 +6522,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 projects.mediaFile(pid, name).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
                 bmp.recycle()
             }
-            if (projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) { _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch }
+            if (projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) {
+                withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }   // спринт 67: не оставлять лишний файл
+                _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
+            }
             commitCellEdit(m.id, edit, note ?: "Новый кадр: ${edit.target + 1}, длина $hold")
           } finally { pendingEntryEnd() }
         }
@@ -6540,7 +6549,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ?: run { _state.value = UiState.Message("Нет места для нового кадра: достигнута наибольшая длительность проекта"); return@launch }
             val ok = withContext(Dispatchers.IO) { runCatching { projects.fileOf(pid, cur.file).copyTo(projects.mediaFile(pid, name), overwrite = true) }.isSuccess }
             if (!ok) { _state.value = UiState.Message("Не удалось скопировать рисунок"); return@launch }
-            if (projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) { _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch }
+            if (projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) {
+                withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }   // спринт 67: не оставлять лишний файл
+                _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
+            }
             commitCellEdit(m.id, edit, "Кадр продублирован: ${edit.target + 1}")
           } finally { pendingEntryEnd() }
         }
@@ -14163,14 +14175,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun duplicateSelectedKeys() {
         val sel = _keySel.value
         if (sel.isEmpty() || _playing.value) return
-        copySelectedKeys()
-        pasteKeysAt(sel.maxOf { it.second } + 1)
+        // спринт 67: «Дублировать» не портит буфер обмена - после него «Вставить» вставляет то, что копировали раньше
+        val savedClip = keyClip; val savedTime = timeKeyClip; val savedHas = _hasKeyClip.value
+        try {
+            copySelectedKeys()
+            pasteKeysAt(sel.maxOf { it.second } + 1)
+        } finally {
+            keyClip = savedClip; timeKeyClip = savedTime; _hasKeyClip.value = savedHas
+        }
     }
 
     /** Вставка ключей времени буфера с кадра [cur]: на тот же экземпляр или на выделенный экземпляр символа. */
     private fun pasteTimeKeysAt(cur: Int): Set<Pair<Int, Int>>? {
+        val (plan, picked) = planTimeKeyPaste(cur) ?: return null
+        applyTimeKeys(plan)
+        return picked
+    }
+
+    /** Спринт 67: план вставки ключей времени без изменений - чтобы смешанная вставка не применялась наполовину. */
+    private fun planTimeKeyPaste(cur: Int): Pair<Map<Int, List<TimeKey>>, Set<Pair<Int, Int>>>? {
         val tclip = timeKeyClip
-        if (tclip.isEmpty()) return emptySet()
+        if (tclip.isEmpty()) return emptyMap<Int, List<TimeKey>>() to emptySet()
         val srcs = tclip.map { it.first }.toSet()
         val target = _selected.value?.takeIf { sel -> srcs.size == 1 && sel != srcs.first() && media.any { it.id == sel && it.kind == MediaKind.SYMBOL } }
         val last = duration() - 1
@@ -14182,8 +14207,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             plan[inst] = TimelineItemOps.paste(m.timeKeys, entries, cur, last, TimelineItemOps.TIME_KEYS) ?: return null
             entries.forEach { picked += inst to (cur + it.frame) }
         }
-        applyTimeKeys(plan)
-        return picked
+        return plan to picked
     }
 
     private fun pasteKeysAt(cur: Int) {
@@ -14219,6 +14243,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Message("Ключи не вставлены: занятый кадр или выход за границы")
             return
         }
+        // спринт 67: в буфере ещё и ключи времени символа - проверяем их до записи, иначе вставка применилась бы наполовину
+        val timePlan = planTimeKeyPaste(cur) ?: run { _state.value = UiState.Message("Ключи времени не вставлены: выход за границы или символ удалён"); return }
         checkpoint("keypaste", force = true)
         var anim = _animation.value
         val picked = HashSet<Pair<Int, Int>>()
@@ -14230,7 +14256,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val count = planned.size
         _animation.value = anim
-        pasteTimeKeysAt(cur)?.let { picked += it }
+        applyTimeKeys(timePlan.first)
+        picked += timePlan.second
         _keySel.value = picked
         override.clear()
         pushScene()
@@ -14820,10 +14847,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val settings = _animation.value.settings
         val looping = _loop.value
         // пакет 9: «Play только в сцене» - проигрывается сцена под плейхедом
-        val scene = activeRange() ?: if (_scenePlayOnly.value) currentScene() else null
+        // спринт 67: сцена обрезается по длине проекта; плейхед вне сцены - старт с её начала (SceneMath.playStart)
+        val scene = (activeRange() ?: if (_scenePlayOnly.value) currentScene() else null)
+            ?.let { com.vibetoon.domain.anim.SceneMath.clampTo(it, settings.durationFrames) }
         // без цикла старт с последнего кадра начинает проигрывание заново
         val startFrame = when {
-            scene != null -> if (!looping && _frame.value >= scene.end - 1) scene.start else _frame.value
+            scene != null -> com.vibetoon.domain.anim.SceneMath.playStart(_frame.value, scene, looping)
             !looping && _frame.value >= settings.durationFrames - 1 -> 0
             else -> _frame.value
         }

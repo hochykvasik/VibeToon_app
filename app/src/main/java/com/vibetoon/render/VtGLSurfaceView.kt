@@ -335,7 +335,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     private fun computeTextureBudget(maxTex: Int): Long = runCatching {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
-        com.vibetoon.domain.render.TextureBudget.compute(mi.totalMem, mi.availMem, am.isLowRamDevice, maxTex)
+        com.vibetoon.domain.render.TextureBudget.compute(mi.totalMem, mi.availMem, am.isLowRamDevice, maxTex, android.os.Process.is64Bit())
     }.getOrDefault(com.vibetoon.domain.render.TextureBudget.DEFAULT)
 
     /** Пакет 29: список текстур, которые рендерер может вытеснить (применяется в GL-потоке). */
