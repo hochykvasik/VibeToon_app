@@ -147,6 +147,8 @@ fun TimelinePanel(
     val clips by vm.clips.collectAsStateWithLifecycle()
     val cellMap by vm.cellMap.collectAsStateWithLifecycle()
     val cellSpans by vm.cellSpans.collectAsStateWithLifecycle()
+    // спринт 66: перетаскивание рисунка: [слой, откуда, куда] или null
+    var cellDrag by remember { mutableStateOf<IntArray?>(null) }
     val symMarkers by vm.symMarkers.collectAsStateWithLifecycle()
     val waves by vm.waveforms.collectAsStateWithLifecycle()
     // пакет 11: плёнка кадров и волна звука на полосах видео-клипов
@@ -347,17 +349,17 @@ fun TimelinePanel(
             }
             // спринт 49: кривая выделенного ключа - в буфер; скопированная кривая - всем выделенным ключам (одна запись Undo)
             val curveClip by vm.curveClipboard.collectAsStateWithLifecycle()
-            OutlinedButton(onClick = vm::copySelectedCurve, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Копировать кривую", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = vm::copySelectedCurve, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:copycurve")) { Text("Копировать кривую", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::pasteCurveToSelection, enabled = keySel.isNotEmpty() && curveClip != null && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Вставить кривую", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             // спринт 43: все ключи только активного слоя - чтобы применить к ним общую кривую интерполяции
             OutlinedButton(onClick = vm::selectLayerKeys, enabled = selected != null && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Выбрать все ключи слоя", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::copySelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Копировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = vm::copySelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:copy")) { Text("Копировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::cutSelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Вырезать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::pasteKeys, enabled = hasKeyClip && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = { vm.stretchSelectedKeys(2f) }, enabled = keySel.size >= 2 && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Растянуть ×2", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = { vm.stretchSelectedKeys(0.5f) }, enabled = keySel.size >= 2 && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Сжать ÷2", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::reverseSelectedKeys, enabled = keySel.size >= 2 && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Реверс", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::duplicateSelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Дублировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = vm::duplicateSelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:duplicate")) { Text("Дублировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::deleteSelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             // переход ключей времени символа (если они есть в выделении): резкая смена формы или плавное проигрывание кадров
             val tkInst = keySel.firstOrNull { (id, f) -> timeKeyMap[id]?.any { it.frame == f } == true }?.first
@@ -1034,13 +1036,19 @@ fun TimelinePanel(
                         val clip = clips[l.id] ?: vm.clipOf(l.id)
                         val clipNow = rememberUpdatedState(clip)
                         val isSelNow = rememberUpdatedState(isSel)
+                        val spansNow = rememberUpdatedState(cellSpans[l.id].orEmpty())
+                        val cellDragOn = cellSpans[l.id] != null && !selectMode && !playing
                         Canvas(
                             Modifier
                                 .width(contentW)
                                 .height(ROW_H)
                                 // Края полоски тянутся пальцем (начало/конец клипа), у выбранного слоя полоска целиком
                                 // переносится за середину: меняется время начала, длительность остаётся
-                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm)
+                                // спринт 66: рисунок покадрового слоя перетаскивается за свой квадрат (раньше перенести было нельзя);
+                                // стоит раньше clipGestures - захват рисунка важнее переноса всей плашки
+                                .then(if (!cellDragOn) Modifier
+                                      else Modifier.cellDragGestures(l.id, frameWPx, clipNow, isSelNow, spansNow, vm) { cellDrag = it })
+                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, cellOwns = if (cellDragOn) spansNow else null)
                                 .background(
                                     when {
                                         isSel -> accent.copy(alpha = 0.12f)
@@ -1106,6 +1114,12 @@ fun TimelinePanel(
                                     drawRect(cellColor.copy(alpha = 0.25f), Offset(x0, cy), androidx.compose.ui.geometry.Size(xe - x0, ch))
                                     drawRect(cellColor, Offset(x0, cy), androidx.compose.ui.geometry.Size(frameWPx.coerceAtLeast(6f), ch))
                                     drawLine(cellColor, Offset(xe, cy), Offset(xe, cy + ch), strokeWidth = 1.5f)
+                                }
+                                // спринт 66: призрак перетаскиваемого рисунка на кадре, куда он встанет
+                                cellDrag?.takeIf { it[0] == l.id && it[1] != it[2] }?.let { d ->
+                                    val gx = d[2] * frameWPx
+                                    drawRect(Color(0xFFFB8C00).copy(alpha = 0.55f), Offset(gx, size.height * 0.2f), androidx.compose.ui.geometry.Size(frameWPx.coerceAtLeast(6f), size.height * 0.6f))
+                                    drawLine(Color(0xFFFB8C00), Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 2f)
                                 }
                             }
                             for (wf in warpFrames) {
@@ -1468,7 +1482,51 @@ private fun DrawScope.drawDiamond(cx: Float, cy: Float, r: Float, color: Color) 
  * Если слой выбран, перетаскивание за середину полоски сдвигает клип целиком; у невыбранного слоя
  * жест остаётся прокруткой таймлайна, а тап - выбором слоя.
  */
-private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, selected: State<Boolean>, vm: MainViewModel): Modifier =
+/**
+ * Спринт 66: перетаскивание рисунка покадрового слоя (только у выбранного слоя, как перенос плашки). Палец на квадрате
+ * начала рисунка, сдвиг больше touchSlop - рисунок тянется по кадрам ([preview] рисует призрак), отпускание переносит
+ * его ([MainViewModel.moveFrameCell]; на начало другого рисунка - меняются местами). Рисунок у самого края плашки
+ * уступает край её растягиванию (ближе к краю - край, ближе к центру квадрата - рисунок). Второй палец отменяет.
+ */
+private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip>, selected: State<Boolean>,
+                                      spans: State<List<IntArray>>, vm: MainViewModel, preview: (IntArray?) -> Unit): Modifier =
+    pointerInput(id, frameWPx) {
+        val reach = maxOf(frameWPx / 2f, 10.dp.toPx())
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!selected.value) return@awaitEachGesture
+            val y = down.position.y / size.height
+            if (y < 0.15f || y > 0.85f) return@awaitEachGesture
+            val c0 = clip.value
+            val sx = c0.start * frameWPx
+            val ex = c0.end * frameWPx
+            val from = com.vibetoon.domain.project.FrameRipple.hitCell(spans.value.map { it[0] }, down.position.x, frameWPx, reach, sx, ex)
+                ?: return@awaitEachGesture
+            var dragging = false
+            var to = from
+            var cancelled = false
+            try {
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val c = ev.changes.firstOrNull { it.id == down.id }
+                    if (c == null || ev.changes.any { it.id != down.id && it.pressed }) { cancelled = true; break }
+                    if (!c.pressed) break
+                    val dx = c.position.x - down.position.x
+                    if (!dragging) {
+                        if (abs(dx) <= viewConfiguration.touchSlop) continue
+                        dragging = true
+                    }
+                    c.consume()
+                    to = (from + (dx / frameWPx).roundToInt()).coerceAtLeast(0)
+                    preview(intArrayOf(id, from, to))
+                }
+            } finally { preview(null) }
+            if (dragging && !cancelled && to != from) vm.moveFrameCell(id, from, to)
+        }
+    }
+
+private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, selected: State<Boolean>, vm: MainViewModel,
+                                  cellOwns: State<List<IntArray>>? = null): Modifier =
     pointerInput(id, frameWPx) {
         val grab = HANDLE_GRAB_W.toPx()
         awaitEachGesture {
@@ -1476,6 +1534,11 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
             val c0 = clip.value
             val sx = c0.start * frameWPx
             val ex = c0.end * frameWPx
+            // спринт 66: касание досталось рисунку (cellDragGestures, то же правило hitCell) - плашку не трогаем,
+            // иначе край/перенос плашки и перенос рисунка шли бы одним пальцем одновременно
+            if (cellOwns != null && selected.value && down.position.y / size.height in 0.15f..0.85f &&
+                com.vibetoon.domain.project.FrameRipple.hitCell(cellOwns.value.map { it[0] }, down.position.x, frameWPx,
+                    maxOf(frameWPx / 2f, 10.dp.toPx()), sx, ex) != null) return@awaitEachGesture
             val dl = abs(down.position.x - sx)
             val dr = abs(down.position.x - ex)
             val mode = when {

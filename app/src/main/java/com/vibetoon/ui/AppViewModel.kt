@@ -187,10 +187,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportBackup(id: String, uri: android.net.Uri) {
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching { getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { repo.exportBackup(id, it) } }.isSuccess
+            // спринт 63: оборванная запись (нет места, отказ провайдера) не оставляет битый .tsproj - файл удаляется
+            val cr = getApplication<Application>().contentResolver
+            val outcome = withContext(Dispatchers.IO) {
+                com.vibetoon.domain.project.SafeFiles.writeDocument(
+                    open = { com.vibetoon.data.DocumentOut.open(cr, uri) },
+                    cleanup = { com.vibetoon.data.DocumentOut.discard(cr, uri) }
+                ) { repo.exportBackup(id, it) }
             }
-            _note.tryEmit(if (ok) "Резервная копия .tsproj сохранена" else "Не удалось сохранить копию")
+            if (outcome != com.vibetoon.domain.project.SafeFiles.Outcome.OK) android.util.Log.w("VT/Backup", "project backup failed: project=$id outcome=$outcome")
+            _note.tryEmit(com.vibetoon.domain.project.SaveRecovery.backupNote(outcome == com.vibetoon.domain.project.SafeFiles.Outcome.OK, saved = true,
+                noSpace = outcome == com.vibetoon.domain.project.SafeFiles.Outcome.NO_SPACE))
         }
     }
 
@@ -248,7 +255,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun undoImport(id: String) {
         _import.value = null
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repo.delete(id) }
+            // спринт 63: под общей блокировкой диска, ошибка удаления не роняет корутину
+            diskLock.withLock { withContext(Dispatchers.IO) { runCatching { repo.delete(id) }.onFailure { android.util.Log.w("VT/Import", "undo import failed: project=$id", it) } } }
             refresh()
             _note.tryEmit("Импорт отменён: проект удалён")
         }

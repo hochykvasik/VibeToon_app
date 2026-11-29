@@ -20,14 +20,20 @@ object TextureBudget {
      * с малым объёмом памяти (isLowRamDevice) - не больше 160 МБ; при слабом GPU (GL_MAX_TEXTURE_SIZE < 4096) - не
      * больше 256 МБ. Итог в пределах [MIN, MAX]. Примеры: 4 ГБ -> ~490 МБ, 8 ГБ -> ~980 МБ, 3 ГБ -> ~370 МБ.
      */
-    fun compute(totalMem: Long, availMem: Long, lowRam: Boolean, maxTextureSize: Int): Long {
+    fun compute(totalMem: Long, availMem: Long, lowRam: Boolean, maxTextureSize: Int, is64Bit: Boolean = true): Long {
         if (totalMem <= 0L) return DEFAULT
         var b = totalMem / 100L * 12L
         if (availMem > 0L) b = minOf(b, availMem / 2L)
         if (lowRam) b = minOf(b, 160L * MIB)
         if (maxTextureSize in 1..4095) b = minOf(b, 256L * MIB)
+        // спринт 67: 32-битный процесс (armeabi-v7a, спринт 66) - адресное пространство ~3-4 ГБ на всё приложение,
+        // драйвер GL отображает текстуры в него же: даже на устройстве с 8 ГБ бюджет не выше MAX_32BIT
+        if (!is64Bit) b = minOf(b, MAX_32BIT)
         return b.coerceIn(MIN, MAX)
     }
+
+    /** Спринт 67: потолок бюджета текстур для 32-битного процесса. */
+    const val MAX_32BIT = 384L * MIB
 
     /** Доля бюджета под готовые формы символов (раньше 72 из 192 МБ - та же доля 3/8). */
     fun formBudget(textureBudget: Long): Long = (textureBudget / 8L * 3L).coerceIn(48L * MIB, 384L * MIB)

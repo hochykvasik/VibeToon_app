@@ -9,6 +9,9 @@
     <!-- Спринт 56: экспорт не замирает при выключенном экране (частичная блокировка сна только на время работы) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- спринт 66: холст - OpenGL ES 3.0 (шейдеры 300 es, glTexStorage2D, PBO, fence, GL_MAX); магазины не предложат APK устройствам без неё -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

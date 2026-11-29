@@ -1,6 +1,7 @@
 // JNI для рендерера. Все вызовы (кроме create) приходят из GL-потока.
 // Указатель на Renderer хранится в Kotlin как Long.
 #include "render/MeshPackPolicy.h"
+#include "render/PackPolicy.h"
 #include <android/bitmap.h>
 #include <jni.h>
 #include <cstring>
@@ -48,88 +49,98 @@ Java_com_vibetoon_nativebridge_RenderNative_setCanvas(JNIEnv*, jobject, jlong h,
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setScene(JNIEnv* env, jobject, jlong h,
                                                       jintArray ops, jfloatArray params) {
-    const jsize n = env->GetArrayLength(ops) / 4;
-    if (env->GetArrayLength(params) < n * 8) return;
+    if (!ops || !params) { R(h)->setScene(nullptr, nullptr, 0); return; }
+    // спринт 65: несогласованные длины - применяется целый префикс операций (раньше выход: оставалась прежняя сцена)
+    const int n = vt::pack::fixedPrefix(env->GetArrayLength(ops) / 4, env->GetArrayLength(params), 8);
     jint* o = env->GetIntArrayElements(ops, nullptr);
     jfloat* p = env->GetFloatArrayElements(params, nullptr);
-    R(h)->setScene(o, p, n);
-    env->ReleaseFloatArrayElements(params, p, JNI_ABORT);
-    env->ReleaseIntArrayElements(ops, o, JNI_ABORT);
+    if (o && p) R(h)->setScene(o, p, n);
+    if (p) env->ReleaseFloatArrayElements(params, p, JNI_ABORT);
+    if (o) env->ReleaseIntArrayElements(ops, o, JNI_ABORT);
 }
 
 // Warp: ids - слои, offsets - по 32 float (16 точек x 2) на слой
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setWarps(JNIEnv* env, jobject, jlong h, jintArray ids, jfloatArray offsets) {
-    const jsize n = env->GetArrayLength(ids);
-    if (env->GetArrayLength(offsets) < n * 32) return;
+    if (!ids || !offsets) { R(h)->setWarps(nullptr, nullptr, 0); return; }
+    // спринт 65: обрезанный массив - целые записи применяются, остальные сбрасываются (раньше оставались прежние: «залипание»)
+    const int n = vt::pack::fixedPrefix(env->GetArrayLength(ids), env->GetArrayLength(offsets), 32);
     jint* i = env->GetIntArrayElements(ids, nullptr);
     jfloat* o = env->GetFloatArrayElements(offsets, nullptr);
-    R(h)->setWarps(i, o, n);
-    env->ReleaseFloatArrayElements(offsets, o, JNI_ABORT);
-    env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
+    if (i && o) R(h)->setWarps(i, o, n); else R(h)->setWarps(nullptr, nullptr, 0);
+    if (o) env->ReleaseFloatArrayElements(offsets, o, JNI_ABORT);
+    if (i) env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
 }
 
 // Perspective: ids - слои, mats - по 9 float (3x3 по столбцам) на слой
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setPerspectives(JNIEnv* env, jobject, jlong h, jintArray ids, jfloatArray mats) {
-    const jsize n = env->GetArrayLength(ids);
-    if (env->GetArrayLength(mats) < n * 9) return;
+    if (!ids || !mats) { R(h)->setPerspectives(nullptr, nullptr, 0); return; }
+    // спринт 65: обрезанный массив - целые записи применяются, остальные сбрасываются (раньше оставались прежние: «залипание»)
+    const int n = vt::pack::fixedPrefix(env->GetArrayLength(ids), env->GetArrayLength(mats), 9);
     jint* i = env->GetIntArrayElements(ids, nullptr);
     jfloat* m = env->GetFloatArrayElements(mats, nullptr);
-    R(h)->setPerspectives(i, m, n);
-    env->ReleaseFloatArrayElements(mats, m, JNI_ABORT);
-    env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
+    if (i && m) R(h)->setPerspectives(i, m, n); else R(h)->setPerspectives(nullptr, nullptr, 0);
+    if (m) env->ReleaseFloatArrayElements(mats, m, JNI_ABORT);
+    if (i) env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
 }
 
 // Эффекты слоёв: ids - слои, counts - число эффектов на слой, data - по 10 float на эффект
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setEffects(JNIEnv* env, jobject, jlong h, jintArray ids, jintArray counts, jfloatArray data) {
-    const jsize n = env->GetArrayLength(ids);
-    if (env->GetArrayLength(counts) < n) return;
+    if (!ids || !counts || !data) { R(h)->setEffects(nullptr, nullptr, 0, nullptr); return; }
+    const jsize declared = env->GetArrayLength(ids) < env->GetArrayLength(counts) ? env->GetArrayLength(ids) : env->GetArrayLength(counts);
     jint* i = env->GetIntArrayElements(ids, nullptr);
     jint* c = env->GetIntArrayElements(counts, nullptr);
-    long long need = 0;
-    for (jsize k = 0; k < n; ++k) need += 10LL * c[k];
-    if (env->GetArrayLength(data) >= need) {
-        jfloat* d = env->GetFloatArrayElements(data, nullptr);
+    jfloat* d = env->GetFloatArrayElements(data, nullptr);
+    if (i && c && d) {
+        // спринт 65: отрицательный счётчик раньше уменьшал требуемую длину - чтение за концом массива. Теперь - префикс
+        // слоёв, чьи эффекты целиком есть в данных; отрицательный счётчик = 0 эффектов
+        const int n = vt::pack::effectPrefix(c, declared, env->GetArrayLength(data));
         R(h)->setEffects(i, c, n, d);
-        env->ReleaseFloatArrayElements(data, d, JNI_ABORT);
     } else {
-        R(h)->setEffects(i, c, 0, nullptr);
+        R(h)->setEffects(nullptr, nullptr, 0, nullptr);
     }
-    env->ReleaseIntArrayElements(counts, c, JNI_ABORT);
-    env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
+    if (d) env->ReleaseFloatArrayElements(data, d, JNI_ABORT);
+    if (c) env->ReleaseIntArrayElements(counts, c, JNI_ABORT);
+    if (i) env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
 }
 
 // Turbulent Displace: ids - слои, data - по 4 float (intensity, size, complexity, seed) на слой
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setTurbulence(JNIEnv* env, jobject, jlong h, jintArray ids, jfloatArray data) {
-    const jsize n = env->GetArrayLength(ids);
-    if (env->GetArrayLength(data) < n * 4) return;
+    if (!ids || !data) { R(h)->setTurbulence(nullptr, nullptr, 0); return; }
+    // спринт 65: обрезанный массив - целые записи применяются, остальные сбрасываются (раньше оставались прежние: «залипание»)
+    const int n = vt::pack::fixedPrefix(env->GetArrayLength(ids), env->GetArrayLength(data), 4);
     jint* i = env->GetIntArrayElements(ids, nullptr);
     jfloat* d = env->GetFloatArrayElements(data, nullptr);
-    R(h)->setTurbulence(i, d, n);
-    env->ReleaseFloatArrayElements(data, d, JNI_ABORT);
-    env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
+    if (i && d) R(h)->setTurbulence(i, d, n); else R(h)->setTurbulence(nullptr, nullptr, 0);
+    if (d) env->ReleaseFloatArrayElements(data, d, JNI_ABORT);
+    if (i) env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
 }
 
 // Mesh: ids - слои; counts - [вершин, треугольников] на слой; verts - по 4 float на вершину; tris - индексы
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setMeshes(JNIEnv* env, jobject, jlong h, jintArray ids, jintArray counts,
                                                       jfloatArray verts, jintArray tris) {
-    const jsize n = env->GetArrayLength(ids);
-    if (env->GetArrayLength(counts) < n * 2) return;
+    if (!ids || !counts || !verts || !tris) { R(h)->setMeshes(nullptr, nullptr, 0, nullptr, nullptr); return; }
+    // спринт 65: короткий counts - сетки без счётчиков сбрасываются (раньше выход и прежние сетки «залипали»)
+    const jsize n = vt::pack::fixedPrefix(env->GetArrayLength(ids), env->GetArrayLength(counts), 2);
     jint* i = env->GetIntArrayElements(ids, nullptr);
     jint* c = env->GetIntArrayElements(counts, nullptr);
-    // спринт 43: сетки проверяются по одной - рассогласование в конце пакета не сбрасывает предыдущие сетки
-    const int fit = vt::meshpack::fittingPrefix(c, n, env->GetArrayLength(verts), env->GetArrayLength(tris));
     jfloat* v = env->GetFloatArrayElements(verts, nullptr);
     jint* t = env->GetIntArrayElements(tris, nullptr);
-    R(h)->setMeshes(i, c, fit, v, t);
-    env->ReleaseIntArrayElements(tris, t, JNI_ABORT);
-    env->ReleaseFloatArrayElements(verts, v, JNI_ABORT);
-    env->ReleaseIntArrayElements(counts, c, JNI_ABORT);
-    env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
+    if (i && c && v && t) {
+        // спринт 43: сетки проверяются по одной - рассогласование в конце пакета не сбрасывает предыдущие сетки
+        const int fit = vt::meshpack::fittingPrefix(c, n, env->GetArrayLength(verts), env->GetArrayLength(tris));
+        R(h)->setMeshes(i, c, fit, v, t);
+    } else {
+        R(h)->setMeshes(nullptr, nullptr, 0, nullptr, nullptr);
+    }
+    if (t) env->ReleaseIntArrayElements(tris, t, JNI_ABORT);
+    if (v) env->ReleaseFloatArrayElements(verts, v, JNI_ABORT);
+    if (c) env->ReleaseIntArrayElements(counts, c, JNI_ABORT);
+    if (i) env->ReleaseIntArrayElements(ids, i, JNI_ABORT);
 }
 
 JNIEXPORT void JNICALL
@@ -188,6 +199,11 @@ static jboolean uploadBitmap(JNIEnv* env, jint layerId, jobject bitmap, bool che
 JNIEXPORT jboolean JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_uploadBitmap(JNIEnv* env, jobject, jint layerId, jobject bitmap) {
     return uploadBitmap(env, layerId, bitmap, false, 0);
+}
+// Спринт 65: в очереди ещё есть загрузка для слоя (рисунок кадра не лёг в текстуру) - Kotlin ждёт её перед записью.
+JNIEXPORT jboolean JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_uploadPendingFor(JNIEnv*, jobject, jint layerId) {
+    return vt::uploadQueue::pendingFor(layerId) ? JNI_TRUE : JNI_FALSE;
 }
 JNIEXPORT jlong JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_textureUploadTicket(JNIEnv*, jobject, jint layerId) {
@@ -314,6 +330,7 @@ Java_com_vibetoon_nativebridge_RenderNative_setSelection(JNIEnv* env, jobject, j
         return;
     }
     jfloat* q = env->GetFloatArrayElements(quad, nullptr);
+    if (!q) { R(h)->setSelection(nullptr, 0); return; }
     R(h)->setSelection(q, n);
     env->ReleaseFloatArrayElements(quad, q, JNI_ABORT);
 }
@@ -421,6 +438,7 @@ JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_paintDabs(JNIEnv* env, jobject, jlong h, jfloatArray dabs, jint count) {
     if (!dabs || count <= 0 || env->GetArrayLength(dabs) < count * vt::Renderer::kDabStride) return;
     jfloat* d = env->GetFloatArrayElements(dabs, nullptr);
+    if (!d) return;
     R(h)->paintDabs(d, count);
     env->ReleaseFloatArrayElements(dabs, d, JNI_ABORT);
 }
@@ -465,8 +483,11 @@ Java_com_vibetoon_nativebridge_RenderNative_paintEnd(JNIEnv* env, jobject, jlong
 // Undo/Redo: прямая перезапись прямоугольника слоя (RGBA premultiplied)
 JNIEXPORT jboolean JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_paintRestore(JNIEnv* env, jobject, jlong h, jint layerId, jint x, jint y, jint w, jint hh, jbyteArray data) {
-    if (!data || env->GetArrayLength(data) < w * hh * 4) return JNI_FALSE;
+    // спринт 65: размер в 64 битах (w * h * 4 в int переполнялся и проходил проверку длины)
+    const long long need = vt::pack::rgbaBytes(w, hh);
+    if (!data || need < 0 || env->GetArrayLength(data) < need) return JNI_FALSE;
     jbyte* d = env->GetByteArrayElements(data, nullptr);
+    if (!d) return JNI_FALSE;
     const bool ok = R(h)->paintRestore(layerId, x, y, w, hh, reinterpret_cast<const uint8_t*>(d));
     env->ReleaseByteArrayElements(data, d, JNI_ABORT);
     return ok ? JNI_TRUE : JNI_FALSE;

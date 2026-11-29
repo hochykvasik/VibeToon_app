@@ -325,6 +325,7 @@ private:
     bool paintActive_ = false;
     struct PaintRead { GLuint pbo = 0; GLsync fence = nullptr; int layerId = 0, x = 0, y = 0, w = 0, h = 0; };
     std::deque<PaintRead> paintReads_;
+    void dropPaintWork();   // спринт 65: отмена штриха и незавершённых чтений (смена проекта, release)
     float paintOpacity_ = 1.f;
     bool paintAlphaLock_ = false;   // кисть рисует только по уже непрозрачным пикселям слоя
     float paintColor_[3] = {0.f, 0.f, 0.f};

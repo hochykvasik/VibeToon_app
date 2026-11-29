@@ -1,3 +1,4 @@
+#include "render/PackPolicy.h"
 #include "render/Renderer.h"
 #include "render/UploadBufferPolicy.h"
 #include "render/MeshPackPolicy.h"
@@ -813,6 +814,7 @@ void Renderer::setWarps(const int* ids, const float* offsets, int n) {
     bumpEpoch();
     warps_.clear();
     for (int i = 0; i < n; ++i) {
+        if (!pack::allFinite(offsets + i * 32, 32)) continue;   // спринт 65: NaN-смещения - слой без Warp, а не мусор
         std::array<float, 32> a;
         for (int k = 0; k < 32; ++k) a[static_cast<size_t>(k)] = offsets[i * 32 + k];
         warps_[ids[i]] = a;
@@ -823,6 +825,7 @@ void Renderer::setPerspectives(const int* ids, const float* mats, int n) {
     bumpEpoch();
     persps_.clear();
     for (int i = 0; i < n; ++i) {
+        if (!pack::allFinite(mats + i * 9, 9)) continue;   // спринт 65: вырожденная гомография - слой без перспективы
         std::array<float, 9> a;
         for (int k = 0; k < 9; ++k) a[static_cast<size_t>(k)] = mats[i * 9 + k];
         persps_[ids[i]] = a;
@@ -833,6 +836,7 @@ void Renderer::setTurbulence(const int* ids, const float* data, int n) {
     bumpEpoch();
     turbs_.clear();
     for (int i = 0; i < n; ++i) {
+        if (!pack::allFinite(data + i * 4, 4)) continue;
         std::array<float, 4> a;
         for (int k = 0; k < 4; ++k) a[static_cast<size_t>(k)] = data[i * 4 + k];
         turbs_[ids[i]] = a;
@@ -845,11 +849,12 @@ void Renderer::setEffects(const int* ids, const int* counts, int n, const float*
     size_t o = 0;
     for (int i = 0; i < n; ++i) {
         std::vector<std::array<float, 10>> list;
-        for (int k = 0; k < counts[i]; ++k) {
+        for (int k = 0; k < counts[i]; ++k) {   // отрицательный счётчик - ноль эффектов (данные не потребляются)
             std::array<float, 10> e;
             for (int j = 0; j < 10; ++j) e[static_cast<size_t>(j)] = data[o + static_cast<size_t>(j)];
             o += 10;
-            list.push_back(e);
+            // спринт 65: эффект с NaN пропускается сам, порядок остальных в стеке сохраняется
+            if (pack::allFinite(e.data(), 10)) list.push_back(e);
         }
         if (!list.empty()) effects_[ids[i]] = std::move(list);
     }
@@ -1028,11 +1033,19 @@ bool Renderer::layerThumb(int layerId, int size, std::vector<uint8_t>& out) {
         glBindVertexArray(vao_);
         const int saveMesh = 0;
         (void)saveMesh;
-        curMesh_ = nullptr; curPersp_ = nullptr; curTurb_ = nullptr;
+        // Спринт 65: миниатюра - весь рисунок без рамок кадрирования/формы, оставшихся от прерванного рисования слоя
+        curMesh_ = nullptr; curPersp_ = nullptr; curTurb_ = nullptr; curCrop_ = nullptr; curUv_ = nullptr;
+        checkGl("before layerThumb");
         drawTexture(tp->id, mvp, 1.f, kNormal, false);
-        out.assign(static_cast<size_t>(size) * size * 4, 0);
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+        try { out.assign(static_cast<size_t>(size) * size * 4, 0); }
+        catch (const std::bad_alloc&) { out.clear(); ok = false; }
+        if (ok) {
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadPixels(0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+            glPixelStorei(GL_PACK_ALIGNMENT, 4);
+            ok = checkGl("layerThumb");
+            if (!ok) out.clear();
+        }
         glBindVertexArray(0);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
@@ -1047,20 +1060,30 @@ bool Renderer::readLayerPixels(int layerId, std::vector<uint8_t>& out, int& w, i
     if (t == textures_.end() || t->second.w <= 0 || t->second.h <= 0) return false;
     w = t->second.w;
     h = t->second.h;
-    out.assign(static_cast<size_t>(w) * h * 4, 0);
+    // Спринт 65: нехватка памяти под 64 МБ не роняет процесс исключением через JNI - чтение просто не удалось
+    try { out.assign(static_cast<size_t>(w) * h * 4, 0); }
+    catch (const std::bad_alloc&) { out.clear(); out.shrink_to_fit(); return false; }
+    checkGl("before readLayerPixels");   // чужие старые ошибки не должны провалить (или скрыть) это чтение
     GLint prev = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev);
     GLuint fbo = 0;
     glGenFramebuffers(1, &fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->second.id, 0);
-    const bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     if (ok) {
+        GLint packAlign = 4;
+        glGetIntegerv(GL_PACK_ALIGNMENT, &packAlign);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+        glPixelStorei(GL_PACK_ALIGNMENT, packAlign);
+        // Спринт 65: ошибка чтения (OUT_OF_MEMORY, потеря контекста) раньше возвращала нули как «успех» - и сохранение
+        // записывало ПУСТОЙ PNG поверх рисунка кадра. Теперь отказ: Kotlin считает его временным и повторит запись.
+        ok = checkGl("readLayerPixels");
     }
     glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prev));
     glDeleteFramebuffers(1, &fbo);
+    if (!ok) out.clear();
     return ok;
 }
 
@@ -1164,6 +1187,9 @@ void Renderer::drawSelection() {
 }
 
 void Renderer::clearTextures() {
+    // Спринт 65: незавершённые чтения штрихов прежнего проекта отбрасываются: их результат (с id слоя прежнего проекта)
+    // иначе пришёл бы в новый проект и лёг в Undo слоя с тем же id
+    dropPaintWork();
     for (auto& kv : textures_) glDeleteTextures(1, &kv.second.id);
     textures_.clear();
     textureBytes_ = 0;
@@ -1342,6 +1368,9 @@ void Renderer::dropTextures(const int* ids, int n) {
 int Renderer::replaceTextureChecked(int layerId, int expectedW, int expectedH, int w, int h, const uint8_t* rgba) {
     if (!rgba || w <= 0 || h <= 0 || w > 4096 || h > 4096 ||
         static_cast<uint64_t>(w) * h > 4194304u) return -1;
+    // Спринт 65: идёт штрих по этому слою - его FBO привязан к текущей текстуре. Замена удалила бы её из-под штриха
+    // (штрих пропал бы, Undo получил бы чужие пиксели). Ответ «занято» (-3): вызывающий повторит после штриха.
+    if (paintActive_ && paintLayer_ == layerId) return -3;
     auto old = textures_.find(layerId);
     if (old == textures_.end() || old->second.w != expectedW || old->second.h != expectedH) return -2;
     uploadQueue::EmptyGuard queueGuard;
@@ -1453,7 +1482,12 @@ void Renderer::uploadPending() {
     PendingUpload up;
     while (uploaded < kUploadBytesPerFrame) {
         if (up.rgba.capacity()) recycleUpload(up);
-        if (!uploadQueue::pop(up)) break;
+        // Спринт 66: пока идёт штрих, текстура его слоя не подменяется. Раньше рисунок кадра, загруженный посреди
+        // штриха, перезаписывал слой, а копия «до» (backupTex_) оставалась от прежнего рисунка: каждое запекание
+        // возвращало в прямоугольник штриха куски прежнего рисунка, они же уходили в Undo как «до» - после Undo на
+        // краю слоя оставались чужие полосы (белая полоса сверху рамки). При другом размере layerFbo_ указывал бы на
+        // удалённую текстуру. Загрузка этого слоя ждёт в очереди (порядок сохраняется) и ляжет после paintEnd.
+        if (!uploadQueue::popExcept(up, paintActive_ ? paintLayer_ : uploadQueue::kNoSkip)) break;
         ++processed;
         const size_t bytes = texbudget::textureBytes(up.width, up.height);  // с mip
         if (droppedTex_.contains(up.layerId)) continue;   // форма уже удалена - загрузка опоздала
@@ -2477,6 +2511,7 @@ int Renderer::readPixel(int x, int y) const {
 }
 
 void Renderer::release() {
+    dropPaintWork();
     dropGroupCache();
     for (auto& kv : textures_) glDeleteTextures(1, &kv.second.id);
     textures_.clear();

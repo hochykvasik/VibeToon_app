@@ -282,6 +282,25 @@ int main() {
     assert(uploadQueue::pushIfCurrent(std::move(fresh), uploadQueue::ticket(7)));
     assert(uploadQueue::pop(out) && out.layerId == 7);
 
+    // Спринт 66: пока по слою 7 идёт штрих, его загрузки не достаются GL-потоку, но остаются в очереди по порядку;
+    // остальные слои грузятся как обычно. После штриха слой 7 получает сначала старую, потом новую загрузку.
+    {
+        uploadQueue::clear();
+        PendingUpload a; a.layerId = 7; a.width = 1; a.rgba.resize(4);
+        PendingUpload b; b.layerId = 8; b.rgba.resize(8);
+        PendingUpload c; c.layerId = 7; c.width = 2; c.rgba.resize(12);
+        uploadQueue::push(std::move(a)); uploadQueue::push(std::move(b)); uploadQueue::push(std::move(c));
+        assert(uploadQueue::bytes() == 24);
+        assert(uploadQueue::popExcept(out, 7) && out.layerId == 8);
+        assert(!uploadQueue::popExcept(out, 7));             // только слой штриха - ничего не отдаётся
+        assert(uploadQueue::pendingFor(7));                   // Kotlin видит: рисунок кадра ещё не в текстуре
+        assert(uploadQueue::bytes() == 16);                   // память ожидающих загрузок учитывается
+        assert(uploadQueue::popExcept(out, uploadQueue::kNoSkip) && out.layerId == 7 && out.width == 1);
+        assert(uploadQueue::popExcept(out, 9) && out.layerId == 7 && out.width == 2);
+        assert(!uploadQueue::popExcept(out, uploadQueue::kNoSkip));
+        assert(uploadQueue::bytes() == 0);
+    }
+
     // Теневые загрузки снимка символа (пакет 4) идут своей очередью: не попадают в текстуры редактора
     // и не задерживают снимок разбором общей очереди.
     PendingUpload sh; sh.layerId = 5; sh.rgba.resize(16);
@@ -350,5 +369,20 @@ int main() {
     assert(uploadQueue::poolCount() >= 1);
     uploadQueue::clear();
     assert(uploadQueue::poolCount() == 0 && uploadQueue::poolBytes() == 0);
+    // Спринт 65: рисунок кадра ждёт, пока его загрузка уйдёт из очереди (Kotlin не пишет в «чужую» текстуру).
+    uploadQueue::clear();
+    assert(!uploadQueue::pendingFor(21));
+    PendingUpload cellA; cellA.layerId = 21; cellA.rgba.resize(4);
+    PendingUpload cellB; cellB.layerId = 22; cellB.rgba.resize(4);
+    uploadQueue::push(std::move(cellA));
+    uploadQueue::push(std::move(cellB));
+    assert(uploadQueue::pendingFor(21) && uploadQueue::pendingFor(22) && !uploadQueue::pendingFor(23));
+    assert(uploadQueue::pop(out) && out.layerId == 21);
+    assert(!uploadQueue::pendingFor(21) && uploadQueue::pendingFor(22));   // взятая GL-потоком загрузка уже не ожидает
+    PendingUpload shadowOnly; shadowOnly.layerId = 21;
+    uploadQueue::pushShadow(std::move(shadowOnly));
+    assert(!uploadQueue::pendingFor(21));                                  // теневая очередь текстуру слоя не меняет
+    uploadQueue::clear();
+    assert(!uploadQueue::pendingFor(22));                                  // смена проекта
     std::puts("UploadQueueTest pool OK");
 }

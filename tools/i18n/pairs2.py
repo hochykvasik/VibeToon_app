@@ -2083,4 +2083,89 @@ VibeToon: экспорт ждёт|VibeToon: export waiting
 Шаг {} из {}|Step {} of {}
 Предыдущий шаг|Previous step
 Следующий шаг|Next step
+Рисунок временно не читается из видеопамяти. Подождите секунду и повторите.|The drawing can't be read from video memory right now. Wait a second and try again.
+Рисунок слоя не удалось записать на диск (нет места или доступа). Освободите место и повторите.|The layer drawing could not be written to storage (no space or no access). Free up space and try again.
+Файл проекта не удалось записать (нет места или ошибка памяти). Освободите место и повторите.|The project file could not be written (no space or a storage error). Free up space and try again.
+После сбоя видеопамяти сохранение остановлено, чтобы не испортить проект. Сохраните копию или выйдите.|Saving is paused after a video memory failure so the project isn't damaged. Save a copy or leave.
+Не удалось сохранить копию .tsproj: нет места|Could not save the .tsproj backup: no space left
+Не удалось сохранить копию .tsproj: файл не записан|Could not save the .tsproj backup: the file was not written
+Копия .tsproj сохранена из последнего сохранения: последние правки в неё не вошли|The .tsproj backup was saved from the last save: the latest edits are not included
+Подождите: идёт операция со слоем, затем выйдите снова|Please wait: a layer operation is running, then leave again
+Рисунок ещё не сохранён: действие с кадром отменено, рисунок цел. Повторите через секунду|The drawing isn't saved yet: the frame action was cancelled, the drawing is intact. Try again in a second
+Выйти без последних правок?|Leave without the latest edits?
+Проект не сохранён|Project not saved
+Несохранённые правки будут потеряны. Проект откроется таким, каким был при последнем сохранении.|Unsaved edits will be lost. The project will open as it was at the last save.
+Сохраните копию .tsproj, чтобы не потерять проект. Последние правки, которые не удалось сохранить, в копию не войдут.|Save a .tsproj copy so you don't lose the project. The latest edits that could not be saved won't be in the copy.
+Выйти без правок|Leave without edits
+Повторить сохранение|Retry saving
+Сохранить копию .tsproj|Save .tsproj copy
+Выйти без последних правок|Leave without the latest edits
+Остаться в проекте|Stay in the project
+Слишком много нажатий Undo/Redo подряд: дождитесь выполнения|Too many Undo/Redo presses in a row: wait for them to finish
+Undo/Redo не выполнены: идёт другая операция. Повторите|Undo/Redo not applied: another operation is running. Try again
+Кадр сменился во время операции: пиксели не изменены|The frame changed during the operation: pixels unchanged
+Фрагмент выходит за границу слоя: уменьшите его или вырежьте в новый слой|The fragment goes past the layer edge: make it smaller or cut it to a new layer
+Фрагмент целиком ушёл бы за край рисунка: пиксели не изменены|The whole fragment would leave the drawing: pixels unchanged
+Рамка вырождена или масштаб вне пределов: пиксели не изменены|The box is degenerate or the scale is out of range: pixels unchanged
+Недостаточно памяти для операции; пиксели не изменены|Not enough memory for the operation; pixels unchanged
+Операция не выполнена: пиксели не изменены|Operation not performed: pixels unchanged
+Выделение на другом слое: выберите его слой|The selection is on another layer: select that layer
+Рисунок кадра ещё загружается, повторите|The frame drawing is still loading, try again
+Размер рисунка не совпадает с выделением: выделите заново|The drawing size does not match the selection: select again
+Часть фрагмента за краем рисунка обрезана (Undo вернёт)|Part of the fragment past the drawing edge was clipped (Undo restores it)
+У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать|On a frame-by-frame layer the fragment is moved and transformed right on the frame; it cannot be cut to a new layer yet
+Слой изменился: кадр не добавлен|The layer changed: frame not added
+Рисунок кадра не загружен: не хватает памяти видеокарты. Слой показывает прежний рисунок|The frame drawing was not loaded: not enough GPU memory. The layer shows the previous drawing
+Нет места для нового кадра: достигнута наибольшая длительность проекта|No room for a new frame: the project has reached its maximum length
+Нет места: достигнута наибольшая длительность проекта|No room: the project has reached its maximum length
+{} · проект удлинён до {} кадров|{} · project extended to {} frames
+Длина рисунка: {} · следующие рисунки сдвинуты ({})|Drawing length: {} · following drawings shifted ({})
+Рисунок нельзя перенести сюда|The drawing cannot be moved here
+Рисунки поменялись местами: {} ⇄ {}|Drawings swapped: {} ⇄ {}
+Рисунок перенесён: {} → {}|Drawing moved: {} → {}
+Пиксели этого шага не восстановлены: размер рисунка изменился|The pixels of this step were not restored: the drawing size changed
+Импортировано картинок: {}|Images imported: {}
+Импортировано картинок: {} из {}. Ошибки: {}|Images imported: {} of {}. Errors: {}
+Картинки не импортированы. Ошибки: {}|No images imported. Errors: {}
+формат не поддерживается (нужен PNG или JPEG)|unsupported format (PNG or JPEG required)
+GIF импортируется по одному (анимация)|GIF files are imported one at a time (animation)
+превышен лимит файлов за раз|too many files at once
+файл повреждён или не читается|the file is damaged or unreadable
+не хватает памяти для картинки|not enough memory for the image
+проект закрыт во время импорта|the project was closed during import
+Интерполяция штриха|Stroke interpolation
+Мягкая|Soft
+Сильная|Strong
+Какой кривой соединяются точки касания. «Мягкая» (по умолчанию, как раньше) - плавная кривая точно через точки, «Сильная» - ещё ровнее: гасит дрожание руки и слегка скругляет острые углы, «Выкл» - прямые отрезки (пиксель-арт, быстрые дуги станут ломаными). Работает с кистью, ластиком, стабилизацией и симметрией; линейка и градиент - по точным точкам|How touch points are joined. “Soft” (default, as before) is a smooth curve exactly through the points, “Strong” is even smoother: it damps hand jitter and slightly rounds sharp corners, “Off” uses straight segments (pixel art; fast arcs become polylines). Works with the brush, eraser, stabilization and symmetry; the ruler and gradient use exact points
+Устройство не поддерживает OpenGL ES 3.0: холст VibeToon на нём не работает. Нужен Android 8.0+ с графикой OpenGL ES 3.0 (большинство устройств с 2014 года)|This device does not support OpenGL ES 3.0: the VibeToon canvas cannot run on it. Android 8.0+ with OpenGL ES 3.0 graphics is required (most devices since 2014)
+Открыть всё равно|Open anyway
+«Выделение ключей рамкой»: обведите ромбы ключей - появится строка действий. «Копировать» запоминает ключи, «Вырезать» запоминает и убирает, «Вставить» ставит их с кадра плейхеда, «Дублировать» - сразу после выделенных. «Кривые (Easing)» открывает график плавности: тяните узел и его усики. Подробно - урок про ключи и графики.|“Box-select keys”: draw around the key diamonds and an action row appears. “Copy” remembers the keys, “Cut” remembers and removes them, “Paste” places them starting at the playhead frame, “Duplicate” right after the selected ones. “Curves (Easing)” opens the smoothness graph: drag a node and its handles. Details are in the lesson on keys and graphs.
+«Дублировать» ставит копию выделенных ключей сразу после последнего выделенного кадра - удобно повторить движение. Скопированное раньше при этом остаётся: «Вставить» вставит прежние ключи. «Растянуть ×2», «Сжать ÷2» и «Реверс» меняют темп и направление выделенных ключей.|“Duplicate” places a copy of the selected keys right after the last selected frame, handy for repeating a motion. Whatever you copied before stays: “Paste” still inserts the earlier keys. “Stretch ×2”, “Compress ÷2” and “Reverse” change the tempo and direction of the selected keys.
+«Копировать кривую» запоминает плавность выделенного ключа, «Вставить кривую» даёт её всем выделенным ключам. В окне графика «Сохранить…» кладёт кривую в «Пресеты» → «Мои кривые» - она доступна во всех проектах.|“Copy curve” remembers the smoothness of the selected key, “Paste curve” gives it to all selected keys. In the graph window “Save…” puts the curve into “Presets” → “My curves”, available in every project.
+«Копировать» запоминает выделенные ключи вместе со всеми свойствами слоя на этих кадрах. «Вырезать» запоминает и убирает их. Поставьте плейхед и нажмите «Вставить»: самый ранний ключ встанет на кадр плейхеда, расстояния между ключами сохранятся. Если на нужных кадрах уже есть ключи или вставка выходит за конец проекта, ничего не меняется и появляется подсказка.|“Copy” remembers the selected keys with all layer properties on those frames. “Cut” remembers and removes them. Place the playhead and tap “Paste”: the earliest key lands on the playhead frame and the spacing between keys is kept. If the target frames already have keys or the paste runs past the end of the project, nothing changes and a hint appears.
+Вставка на другой слой|Paste onto another layer
+Выберите фигуру, поставьте плейхед на первый кадр и нажмите «◆ Add Key». Передвиньте плейхед дальше, сдвиньте фигуру и снова нажмите «◆ Add Key». На дорожке слоя появятся ромбы - это ключи.|Select a shape, put the playhead on the first frame and tap “◆ Add Key”. Move the playhead further, move the shape and tap “◆ Add Key” again. Diamonds appear on the layer track: these are keys.
+Выбранный узел - жёлтый, у него красный усик (In) и синий (Out). Палец берёт ближайшую к нему точку, касание прямо по жёлтому узлу всегда берёт сам узел, и до отпускания двигается только она - соседние точки не сдвигаются. Двойной тап по линии - новый узел. Долгое нажатие на узел без движения и отпускание - удалить. Точные числа - поля X и Y.|The selected node is yellow, with a red handle (In) and a blue one (Out). Your finger grabs the point closest to it, a touch right on the yellow node always grabs the node itself, and only that point moves until you lift the finger: neighbouring points stay put. Double-tap the line to add a node. Long-press a node without moving and release to delete it. Exact numbers go in the X and Y fields.
+Выделите ключи|Select keys
+Выделите один ромб: во вкладке «Свойства» появится «Кривая ключа» с чипами «Линейно», «Плавное начало», «Плавный конец», «Плавно и там и там», «Ступенька (Hold)» и «График…». Меняется только переход от этого ключа до следующего. Для нескольких ключей сразу - кнопка «Общая кривая» в строке действий.|Select one diamond: the “Properties” tab shows “Key curve” with the chips “Linear”, “Ease in”, “Ease out”, “Ease in-out”, “Step (Hold)” and “Graph…”. Only the transition from this key to the next one changes. For several keys at once use the “Shared curve” button in the action row.
+Каждое действие отменяется одним «Отменить».|Each action is undone with a single “Undo”.
+Ключи времени символа (маркеры рта, смены формы) копируются теми же кнопками, а их плавность - кнопкой «График…» в строке действий.|Symbol time keys (mouth markers, form changes) are copied with the same buttons, and their smoothness is set with the “Graph…” button in the action row.
+Ключи и графики|Keys and graphs
+Ключи: копировать, вставить, график|Keys: copy, paste, graph
+Копировать ключи и настроить плавность|Copy keys and tune smoothness
+Копировать, Вырезать, Вставить|Copy, Cut, Paste
+Крайние узлы (начало и конец) закреплены: тянутся только их усики.|The end nodes (start and finish) are fixed: only their handles can be dragged.
+Кривая одного ключа и «График…»|One key's curve and “Graph…”
+Кривые (Easing): плавность|Curves (Easing): smoothness
+Нажмите «Выделение ключей рамкой» и обведите ромбы пальцем - или зажмите ромб, чтобы добавить его к выделению. «Выбрать все ключи слоя» берёт все ключи выбранного слоя. Короткий тап по выделенному ромбу снимает выделение с него, «✕ Снять выделение» - со всех.|Tap “Box-select keys” and draw around the diamonds with your finger, or long-press a diamond to add it to the selection. “Select all layer keys” takes every key of the selected layer. A short tap on a selected diamond deselects it, “✕ Deselect” deselects all.
+Нажмите «Играть»: движение между ключами идёт по выбранной кривой. Во время проигрывания действия с ключами недоступны - сначала пауза.|Tap “Play”: the motion between keys follows the chosen curve. Key actions are unavailable during playback, so pause first.
+Палец берёт ближайшую точку и до отпускания двигает только её. Двойной тап по линии — новый узел, долгое нажатие на узел без движения — удалить. Тяните узел и красный (In) / синий (Out) усики: так делают S-образные кривые, пружины и затухание. Время → вправо, значение ↑ вверх.|Your finger grabs the closest point and moves only that point until you lift it. Double-tap the line to add a node, long-press a node without moving to delete it. Drag the node and the red (In) / blue (Out) handles to make S-curves, springs and decay. Time → right, value ↑ up.
+Перенести кривую на другие ключи|Move a curve to other keys
+Поставьте ключи|Set keys
+Поставьте плейхед на ключ и нажмите «Кривые (Easing)» на панели инструментов таймлайна (на телефоне - за кнопкой «Ещё»). Откроется «Кривая плавности»: вправо идёт время до следующего ключа, вверх - значение. «Пресеты» дают готовые кривые: Ease In (плавный старт), Ease Out (плавная остановка), Ease In-Out, Bounce (отскок), Elastic (пружина).|Put the playhead on a key and tap “Curves (Easing)” in the timeline toolbar (on a phone it is behind the “More” button). “Easing curve” opens: time to the next key runs to the right, the value goes up. “Presets” offer ready curves: Ease In (soft start), Ease Out (soft stop), Ease In-Out, Bounce, Elastic (spring).
+Скопируйте ключи одного слоя, выберите другой слой и нажмите «Вставить» - движение перейдёт на него. Так переносится трансформация: положение, поворот, масштаб. Ключи деформаций (сетка, пины) и эффектов на другой слой не переносятся: вставка не выполнится, появится подсказка, ничего не изменится.|Copy the keys of one layer, select another layer and tap “Paste”: the motion moves over to it. This transfers the transform: position, rotation, scale. Keys of deformations (mesh, pins) and effects are not transferred to another layer: the paste is refused, a hint appears and nothing changes.
+Точку можно взять рядом с ней, а не точно по центру: она не прыгает под палец, а едет вместе с ним.|You can grab a point near it rather than dead centre: it does not jump under the finger but travels along with it.
+Узлы и усики на графике|Nodes and handles on the graph
+строка действий с ключами (над дорожками)|key action row (above the tracks)
+строка действий с ключами|key action row
 """

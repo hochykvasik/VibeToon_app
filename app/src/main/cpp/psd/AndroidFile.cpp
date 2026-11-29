@@ -50,7 +50,8 @@ psd::File::ReadOperation AndroidFile::DoRead(void* buffer, uint32_t count, uint6
     auto* dst = static_cast<uint8_t*>(buffer);
     uint32_t done = 0;
     while (done < count) {
-        ssize_t n = ::pread(fd_, dst + done, count - done, static_cast<off_t>(position + done));
+        // спринт 66: pread64 - на 32-битных ABI (armeabi-v7a) off_t 32-битный, PSD больше 2 ГБ читался бы с неверного места
+        ssize_t n = ::pread64(fd_, dst + done, count - done, static_cast<off64_t>(position + done));
         if (n < 0) {
             if (errno == EINTR) continue;
             LOGE("pread failed errno=%d", errno);

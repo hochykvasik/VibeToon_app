@@ -70,6 +70,18 @@ bool pop(PendingUpload& out) {
     return true;
 }
 
+bool popExcept(PendingUpload& out, int skipLayer) {
+    std::lock_guard<std::mutex> l(g_mu);
+    for (auto it = g_queue.begin(); it != g_queue.end(); ++it) {
+        if (skipLayer != kNoSkip && it->layerId == skipLayer) continue;
+        out = std::move(*it);
+        g_queue.erase(it);
+        g_bytes -= out.rgba.size();
+        return true;
+    }
+    return false;
+}
+
 void pushShadow(PendingUpload&& item) {
     std::lock_guard<std::mutex> l(g_mu);
     g_bytes += item.rgba.size();
@@ -88,6 +100,12 @@ bool popShadow(PendingUpload& out) {
 bool empty() {
     std::lock_guard<std::mutex> l(g_mu);
     return g_queue.empty();
+}
+
+bool pendingFor(int layerId) {
+    std::lock_guard<std::mutex> l(g_mu);
+    for (const auto& u : g_queue) if (u.layerId == layerId) return true;
+    return false;
 }
 
 void clear() {
