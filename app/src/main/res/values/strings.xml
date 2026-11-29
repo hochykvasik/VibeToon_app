@@ -2407,4 +2407,22 @@
     <string name="ui_step_of_3">Шаг {} из {}</string>
     <string name="ui_previous_step">Предыдущий шаг</string>
     <string name="ui_next_step">Следующий шаг</string>
+    <string name="ui_the_drawing_can_t_be_read_from_video">Рисунок временно не читается из видеопамяти. Подождите секунду и повторите.</string>
+    <string name="ui_the_layer_drawing_could_not_be_writt">Рисунок слоя не удалось записать на диск (нет места или доступа). Освободите место и повторите.</string>
+    <string name="ui_the_project_file_could_not_be_writte">Файл проекта не удалось записать (нет места или ошибка памяти). Освободите место и повторите.</string>
+    <string name="ui_saving_is_paused_after_a_video_memor">После сбоя видеопамяти сохранение остановлено, чтобы не испортить проект. Сохраните копию или выйдите.</string>
+    <string name="ui_could_not_save_the_tsproj_backup_no_">Не удалось сохранить копию .tsproj: нет места</string>
+    <string name="ui_could_not_save_the_tsproj_backup_the">Не удалось сохранить копию .tsproj: файл не записан</string>
+    <string name="ui_the_tsproj_backup_was_saved_from_the">Копия .tsproj сохранена из последнего сохранения: последние правки в неё не вошли</string>
+    <string name="ui_please_wait_a_layer_operation_is_run">Подождите: идёт операция со слоем, затем выйдите снова</string>
+    <string name="ui_the_drawing_isn_t_saved_yet_the_fram">Рисунок ещё не сохранён: действие с кадром отменено, рисунок цел. Повторите через секунду</string>
+    <string name="ui_leave_without_the_latest_edits">Выйти без последних правок?</string>
+    <string name="ui_project_not_saved">Проект не сохранён</string>
+    <string name="ui_unsaved_edits_will_be_lost_the_proje">Несохранённые правки будут потеряны. Проект откроется таким, каким был при последнем сохранении.</string>
+    <string name="ui_save_a_tsproj_copy_so_you_don_t_lose">Сохраните копию .tsproj, чтобы не потерять проект. Последние правки, которые не удалось сохранить, в копию не войдут.</string>
+    <string name="ui_leave_without_edits">Выйти без правок</string>
+    <string name="ui_retry_saving">Повторить сохранение</string>
+    <string name="ui_save_tsproj_copy">Сохранить копию .tsproj</string>
+    <string name="ui_leave_without_the_latest_edits_2">Выйти без последних правок</string>
+    <string name="ui_stay_in_the_project">Остаться в проекте</string>
 </resources>
