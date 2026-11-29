@@ -19,6 +19,21 @@ class PaintOp(val layerId: Int, val x: Int, val y: Int, val w: Int, val h: Int, 
     @Volatile var evicted = false
         private set
 
+    /**
+     * Спринт 66: размер текстуры слоя, на которой записан штрих (0 - неизвестен, записи до спринта 66 и тесты).
+     * Undo/Redo кладут патч только в текстуру того же размера: прямоугольник, «влезающий» в рисунок другого размера,
+     * ложился бы не на свои пиксели (полосы и обрывки на краю слоя).
+     */
+    @Volatile var texW = 0
+    @Volatile var texH = 0
+
+    /** Можно ли положить патч в текстуру [w] x [h]: прямоугольник внутри и (если размер записан) размер тот же. */
+    fun fitsTexture(w: Int, h: Int): Boolean {
+        if (w <= 0 || h <= 0) return false
+        if (texW > 0 && texH > 0 && (texW != w || texH != h)) return false
+        return x >= 0 && y >= 0 && x.toLong() + this.w <= w && y.toLong() + this.h <= h
+    }
+
     private val rawSize = w * h * 4
 
     /** Сколько байт сейчас занимает запись в памяти. */
@@ -44,8 +59,10 @@ class PaintOp(val layerId: Int, val x: Int, val y: Int, val w: Int, val h: Int, 
             fun i32(o: Int) = (bytes[o].toInt() and 0xFF) or ((bytes[o + 1].toInt() and 0xFF) shl 8) or
                 ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
             val x = i32(0); val y = i32(4); val w = i32(8); val h = i32(12)
-            val n = w * h * 4
-            if (w <= 0 || h <= 0 || bytes.size < 16 + 2 * n) return null
+            // спринт 65: размер в Long (w * h * 4 в Int переполнялся) и прямоугольник не левее/выше текстуры
+            val n64 = w.toLong() * h.toLong() * 4L
+            if (x < 0 || y < 0 || w <= 0 || h <= 0 || n64 > Int.MAX_VALUE / 2 || bytes.size < 16 + 2 * n64) return null
+            val n = n64.toInt()
             return PaintOp(layerId, x, y, w, h, bytes.copyOfRange(16, 16 + n), bytes.copyOfRange(16 + n, 16 + 2 * n))
         }
 

@@ -129,6 +129,25 @@ object SceneMath {
         return if (loop) range.start + (offset % len).toInt() else range.start + minOf(offset, (len - 1).toLong()).toInt()
     }
 
+    /**
+     * Спринт 67: с какого кадра начинать проигрывание сцены [range]. Плейхед вне сцены (до неё или после) - с начала
+     * сцены: раньше плейхед за сценой давал старт с её последнего кадра (без цикла проигрывание тут же
+     * останавливалось, с циклом - мелькал один кадр). Без цикла на последнем кадре - тоже с начала.
+     */
+    fun playStart(frame: Int, range: SceneRange, loop: Boolean): Int = when {
+        range.end <= range.start -> range.start
+        frame < range.start || frame >= range.end -> range.start
+        !loop && frame >= range.end - 1 -> range.start
+        else -> frame
+    }
+
+    /** Спринт 67: сцена в пределах проекта длиной [duration] (проект могли укоротить); null - сцена целиком за концом. */
+    fun clampTo(range: SceneRange, duration: Int): SceneRange? {
+        if (duration < 1 || range.start >= duration) return null
+        val end = range.end.coerceIn(range.start + 1, duration)
+        return if (end == range.end) range else range.copy(end = end)
+    }
+
     /** Кадр проекта для кадра [index] экспорта отрезка [range] (частоты проекта и видео могут отличаться). */
     fun exportFrame(index: Int, projectFps: Int, outFps: Int, range: SceneRange): Int =
         range.start + ExportMath.projectFrame(index, projectFps, outFps, range.length.coerceAtLeast(1))

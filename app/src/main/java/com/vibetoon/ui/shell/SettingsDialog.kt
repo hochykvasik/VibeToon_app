@@ -157,13 +157,18 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
     }
     val backupOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && appSt != null) {
-            val ok = runCatching { ctx.contentResolver.openOutputStream(uri)?.use { it.write(appSt.backupJson().toByteArray()) } != null }.getOrDefault(false)
+            // спринт 63: недописанный файл копии удаляется, существующий файл перезаписывается с усечением
+            val ok = com.vibetoon.domain.project.SafeFiles.writeDocument(
+                open = { com.vibetoon.data.DocumentOut.open(ctx.contentResolver, uri) },
+                cleanup = { com.vibetoon.data.DocumentOut.discard(ctx.contentResolver, uri) }
+            ) { it.write(appSt.backupJson().toByteArray()) } == com.vibetoon.domain.project.SafeFiles.Outcome.OK
             notify(if (ok) "Копия настроек сохранена" else "Не удалось сохранить копию настроек")
         }
     }
     val backupIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && appSt != null) {
-            val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+            // спринт 63: файл больше 2 МБ (видео, архив, выбранные по ошибке) не читается в память целиком
+            val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { com.vibetoon.domain.project.SafeFiles.readCapped(it, com.vibetoon.domain.settings.SettingsBackup.MAX_BYTES)?.decodeToString() } }.getOrNull()
             notify(if (text != null && appSt.importBackup(text)) "Настройки восстановлены из копии" else "Это не файл настроек VibeToon")
         }
     }

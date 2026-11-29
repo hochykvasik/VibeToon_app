@@ -103,6 +103,8 @@ class AppSettings(context: Context) {
     /** Stylus sprint: кривая нажима пера (строка PressureCurve), стабилизация 1–10, ластик на обратном конце пера, индикатор нажима на холсте. */
     var pressureCurve by mutableStateOf(com.vibetoon.domain.input.PressureCurve.decode(p.getString("pressure_curve", null)).encode())
     var stabilization by mutableStateOf(p.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL).coerceIn(1, 10))
+    /** Спринт 66: интерполяция штриха между точками касания (StrokeCurve: 0 - отрезки, 1 - мягкая, 2 - сильная). */
+    var strokeInterpolation by mutableStateOf(com.vibetoon.domain.paint.StrokeCurve.sanitize(p.getInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.DEFAULT)))
     var stylusEraserTip by mutableStateOf(p.getBoolean("stylus_eraser_tip", true))
     var pressureHud by mutableStateOf(p.getBoolean("pressure_hud", false))
     /** Спринт 40: наклон пера меняет кисть (TiltMath.Mode: 0 - не влияет, 1 - толщина, 2 - штриховка, 3 - плоское перо) и сила 0..100. */
@@ -110,17 +112,19 @@ class AppSettings(context: Context) {
     var stylusTiltStrength by mutableStateOf(p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100))
     /** Спринт 44: кнопка на корпусе пера (StylusButtons.Action: 0 - не использовать, 1 - ластик, пока зажата, 2 - пипетка). */
     var stylusButton by mutableStateOf(com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id)
-    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).apply() }
+    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).apply() }
     fun resetStylus() {
         pressureCurve = com.vibetoon.domain.input.PressureCurve.DEFAULT_ENCODED; stabilization = com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
         stylusEraserTip = true; pressureHud = false
         stylusTilt = 0; stylusTiltStrength = com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH
+        strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT
         stylusButton = com.vibetoon.domain.input.StylusButtons.DEFAULT.id; saveStylus()
     }
     // ключи пера всегда есть в настройках, чтобы «Manual Backup» сохранял их и с типами по умолчанию
     init { if (!p.contains("pressure_curve") || !p.contains("stabilization")) saveStylus() }
     init { if (!p.contains("stylus_tilt")) saveStylus() }   // спринт 40: ключи наклона тоже попадают в Manual Backup
     init { if (!p.contains(com.vibetoon.domain.input.StylusButtons.PREF)) saveStylus() }   // спринт 44: и кнопка пера
+    init { if (!p.contains(com.vibetoon.domain.paint.StrokeCurve.PREF)) saveStylus() }   // спринт 66: и интерполяция штриха (Manual Backup)
     var stepFrames by mutableStateOf(p.getBoolean("step_frames", true))
     var quickDeleteDrawing by mutableStateOf(p.getBoolean("quick_delete_drawing", false))
     var selectionMaskVisible by mutableStateOf(p.getBoolean("selection_mask_visible", true))
@@ -262,6 +266,7 @@ class AppSettings(context: Context) {
         stylusTilt = com.vibetoon.domain.input.TiltMath.Mode.of(p.getInt("stylus_tilt", 0)).id
         stylusTiltStrength = p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100)
         stylusButton = com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id
+        strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.sanitize(p.getInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.DEFAULT))
         cursorEnabled = p.getBoolean("cursor_enabled", true)
         cursorHoverPreview = p.getBoolean("cursor_hover_preview", false)
         quickSelection = p.getBoolean("quick_selection", false)
