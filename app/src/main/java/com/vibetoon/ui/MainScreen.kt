@@ -187,6 +187,8 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     )
 
     com.vibetoon.ui.shell.EditorShell(vm, onBack, addActions) { showExport = true }
+    // спринт 63: проект не сохраняется, а пользователь выходит - причина и три пути вместо молчаливого отказа
+    SaveRecoveryDialog(vm)
     // спринт 56: плавающее окно референса - над редактором, под окнами и подсказками
     ReferenceWindowOverlay(vm, onReplace = addActions.reference)
     com.vibetoon.ui.shell.CoachOverlay()
@@ -1332,4 +1334,47 @@ private fun PerspOverlayLayer(vm: MainViewModel) {
             drawCircle(line, 7.dp.toPx(), c)
         }
     }
+}
+
+
+/**
+ * Спринт 63: окно «Проект не сохранён» при выходе. Повторить - ещё одна попытка; Копия .tsproj - последнее удачное
+ * сохранение в выбранный файл (окно остаётся открытым); Выйти без последних правок - проект остаётся как на диске.
+ */
+@Composable
+private fun SaveRecoveryDialog(vm: MainViewModel) {
+    val cause by vm.closeBlocked.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) vm.exportProjectBackup(uri, ctx)
+    }
+    val c = cause ?: return
+    val options = com.vibetoon.domain.project.SaveRecovery.options(c)
+    var confirmDiscard by remember(c) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = vm::dismissCloseBlocked,
+        title = { Text(if (confirmDiscard) "Выйти без последних правок?" else "Проект не сохранён") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (confirmDiscard) Text("Несохранённые правки будут потеряны. Проект откроется таким, каким был при последнем сохранении.", fontSize = 14.sp)
+                else {
+                    Text(com.vibetoon.domain.project.SaveRecovery.message(c), fontSize = 14.sp)
+                    Text("Сохраните копию .tsproj, чтобы не потерять проект. Последние правки, которые не удалось сохранить, в копию не войдут.", fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                if (confirmDiscard) {
+                    TextButton(vm::discardAndClose) { Text("Выйти без правок") }
+                    TextButton({ confirmDiscard = false }) { Text("Назад") }
+                } else {
+                    if (com.vibetoon.domain.project.SaveRecovery.Option.RETRY in options) TextButton(vm::retryClose) { Text("Повторить сохранение") }
+                    if (com.vibetoon.domain.project.SaveRecovery.Option.BACKUP in options) TextButton({ backup.launch("${vm.projectName.value.ifBlank { "VibeToon" }}.tsproj") }) { Text("Сохранить копию .tsproj") }
+                    if (com.vibetoon.domain.project.SaveRecovery.Option.DISCARD in options) TextButton({ confirmDiscard = true }) { Text("Выйти без последних правок") }
+                    TextButton(vm::dismissCloseBlocked) { Text("Остаться в проекте") }
+                }
+            }
+        }
+    )
 }

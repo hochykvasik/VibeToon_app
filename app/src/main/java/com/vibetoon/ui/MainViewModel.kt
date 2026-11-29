@@ -758,13 +758,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Спринт 63: причина последнего несохранения - для окна выхода (повторить / копия .tsproj / выйти без правок). */
+    @Volatile private var lastSaveCause = com.vibetoon.domain.project.SaveRecovery.Cause.METADATA
+
     private suspend fun saveNow(): Boolean = rasterTransactionGate.run {
-        if (rasterRecoveryRequired) return@run false
+        if (rasterRecoveryRequired) { lastSaveCause = com.vibetoon.domain.project.SaveRecovery.Cause.RECOVERY; return@run false }
         val m = meta ?: return@run false
         projectId ?: return@run false
+        var paintFailed = false
         try {
             com.vibetoon.domain.project.PaintSaveBarrier.save(
-                paint = { flushPaintSaves() },
+                paint = { flushPaintSaves().also { ok -> paintFailed = !ok } },
                 metadata = {
                     val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors.toMap(), warpGridSizes.toMap(), denseWarps.toMap(), pivotOverrides.toMap(), (if (layers.isEmpty()) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, layers.mapTo(HashSet()) { it.id })),
                         stackOrder = if (layers.isEmpty()) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, layers.mapTo(HashSet()) { it.id }))
@@ -772,17 +776,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     meta = data.meta
                     Log.i("VT/Project", "saved ${data.meta.id}: ${data.base.size} base, ${data.tracks.size} tracks")
                 }
-            ).also { ok -> onPaintSaveResult(ok) }
+            ).also { ok ->
+                if (!ok) lastSaveCause = com.vibetoon.domain.project.SaveRecovery.causeOf(false, paintFailed, lastPaintFailureTransient)
+                onPaintSaveResult(ok)
+            }
         } catch (t: kotlinx.coroutines.CancellationException) { throw t }
         catch (t: Exception) {
-            Log.e("VT/Project", "save failed", t)
-            _state.value = UiState.Error("Не удалось сохранить проект; повторите сохранение")
+            Log.e("VT/Project", "save failed: project=$projectId paintFailed=$paintFailed", t)
+            lastSaveCause = com.vibetoon.domain.project.SaveRecovery.causeOf(false, paintFailed, lastPaintFailureTransient)
+            _state.value = UiState.Error(projectSaveError)
             false
         }
     }
 
     // ---------------------------------------------------------------- Спринт 41: сохранение рисунка без ложных ошибок
     private val paintSaveError = "Не удалось сохранить рисунок; проект не сохранён"
+    /** Спринт 63: ошибка записи project.json - снимается первым удачным сохранением (раньше висела до перезапуска). */
+    private val projectSaveError = "Не удалось сохранить проект; повторите сохранение"
     private var paintSaveFailures = 0
     /** Последний отказ записи рисунка был временным (поверхность на паузе, текстура не готова, нет GL-вида). */
     @Volatile private var lastPaintFailureTransient = true
@@ -793,7 +803,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun onPaintSaveResult(ok: Boolean) {
         if (ok) {
             paintSaveFailures = 0
-            if ((_state.value as? UiState.Error)?.message == paintSaveError) _state.value = UiState.Idle
+            if ((_state.value as? UiState.Error)?.message.let { it == paintSaveError || it == projectSaveError }) _state.value = UiState.Idle
             return
         }
         paintSaveFailures++
@@ -825,7 +835,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Сообщение об отказе записи рисунка перед действием: в фоне и при временном отказе - без баннера. */
     private fun paintFlushFailed() {
         val background = appBackground || RenderHost.view?.surfacePaused == true
-        if (!background) _state.value = UiState.Error(paintSaveError)
+        Log.w("VT/Project", "frame action cancelled: project=$projectId transient=$lastPaintFailureTransient failed=$lastPaintFailedLayers background=$background")
+        // спринт 63: понятное сообщение - действие отменено, рисунок на холсте цел; постоянный отказ показывает и баннер сохранения
+        if (!background) _state.value = if (lastPaintFailureTransient) UiState.Message("Рисунок ещё не сохранён: действие с кадром отменено, рисунок цел. Повторите через секунду")
+            else UiState.Error(paintSaveError)
         else if (_state.value == UiState.Loading) _state.value = UiState.Idle
     }
 
@@ -836,7 +849,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun capturePaintBeforePause() {
         val view = RenderHost.view ?: return
-        val ids = synchronized(paintDirty) { paintDirty.toIntArray() }
+        val ids = paintDirty.toIntArray()
         if (ids.isEmpty() || view.surfacePaused) return
         view.queueEvent {
             for (id in ids) {
@@ -919,9 +932,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------------------------------------------------------------- спринт 63: выход, когда проект не сохраняется
+    /** Окно «Проект не сохранён» (null - не показано): причина и действия - см. SaveRecovery. */
+    private val _closeBlocked = MutableStateFlow<com.vibetoon.domain.project.SaveRecovery.Cause?>(null)
+    val closeBlocked: StateFlow<com.vibetoon.domain.project.SaveRecovery.Cause?> = _closeBlocked.asStateFlow()
+    /** Что сделать после выхода (переход к списку проектов) - запоминается, пока открыто окно. */
+    private var closeDone: (() -> Unit)? = null
+
+    private fun blockClose(cause: com.vibetoon.domain.project.SaveRecovery.Cause, done: () -> Unit) {
+        Log.w("VT/Project", "close blocked: project=$projectId cause=$cause pending=${paintDirty.pending()} failed=$lastPaintFailedLayers parked=${paintDirty.parkedIds()}")
+        closeDone = done
+        _closeBlocked.value = cause
+    }
+
+    /** «Повторить»: ещё одна попытка сохранить и выйти. */
+    fun retryClose() {
+        val done = closeDone ?: run { _closeBlocked.value = null; return }
+        _closeBlocked.value = null
+        closeProject(done)
+    }
+
+    /** «Остаться»: окно закрывается, редактор открыт, автосохранение продолжает попытки. */
+    fun dismissCloseBlocked() { _closeBlocked.value = null; closeDone = null }
+
+    /**
+     * «Выйти без последних правок»: проект остаётся таким, каким был при последнем удачном сохранении (на диске).
+     * Очередь рисунка очищается, после сбоя GPU снимается и блокировка сохранения: следующий проект грузит текстуры заново.
+     */
+    fun discardAndClose() {
+        val done = closeDone ?: run { _closeBlocked.value = null; return }
+        _closeBlocked.value = null
+        closeDone = null
+        if (closing) return
+        closing = true
+        importJob?.cancel(); importJob = null
+        openJob?.cancel(); openJob = null
+        viewModelScope.launch {
+            pause()
+            saveJob?.cancel(); paintRetryJob?.cancel()
+            Log.w("VT/Project", "close without saving: project=$projectId lost=${paintDirty.pending()} recovery=$rasterRecoveryRequired")
+            rasterTransactionGate.run { paintDirty.clear(); rasterRecoveryRequired = false }
+            _selectionExtractBusy.value = false
+            if (_state.value is UiState.Error) _state.value = UiState.Idle
+            finishClose(done)
+        }
+    }
+
+    private fun finishClose(done: () -> Unit) {
+        resetEditor()
+        // спринт 47: следующий экран редактора начнётся с индикатора загрузки, а не с пустого холста
+        openToken++; _opening.value = true; _openProgress.value = -1f
+        done()
+    }
+
     /** Выход из проекта: сохранение и миниатюра (вид без рамки и в исходном масштабе), затем [done]. */
     fun closeProject(done: () -> Unit) {
-        if (closing || _selectionExtractBusy.value || rasterRecoveryRequired) return
+        if (closing) return
+        // спринт 63: после сбоя GPU сохранять нельзя - окно с копией .tsproj и выходом вместо молчаливого отказа
+        if (rasterRecoveryRequired) { blockClose(com.vibetoon.domain.project.SaveRecovery.Cause.RECOVERY, done); return }
+        if (_selectionExtractBusy.value) { showMessage("Подождите: идёт операция со слоем, затем выйдите снова"); return }
         // спринт 56: выход в список проектов посреди экспорта закрыл бы GL-вид и оборвал экспорт молча
         if (!com.vibetoon.domain.export.EditorLeave.allowed(_export.value is ExportUi.Running)) { showMessage(com.vibetoon.domain.export.ExportOutcome.LEAVE_BLOCKED); return }
         closing = true
@@ -937,12 +1006,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 selectLayer(null)
                 delay(250)   // дать GL нарисовать кадр без рамки выделения
                 ThumbnailCapture.capture(RenderHost.view, canvasW, canvasH, projects.thumbnailFile(id))
-                if (!saveNow()) { closing = false; return@launch }
+                // спринт 63: раньше выход молча отменялся - теперь окно с причиной и путями (повтор, копия, выход без правок)
+                if (!saveNow()) { closing = false; blockClose(lastSaveCause, done); return@launch }
             }
-            resetEditor()
-            // спринт 47: следующий экран редактора начнётся с индикатора загрузки, а не с пустого холста
-            openToken++; _opening.value = true; _openProgress.value = -1f
-            done()
+            finishClose(done)
         }
     }
 
@@ -1029,6 +1096,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!keepState) {
                 // Новый PSD: id слоёв другие, прежние правки PSD теряют смысл. Правки медиа-слоёв остаются.
                 deletedPsd = emptySet()
+                paintDirty.dropIf { it < MEDIA_ID_BASE }   // спринт 63: рисунок слоёв прежнего PSD не пишется в правки нового
                 stackOrder = com.vibetoon.domain.model.StackOrder.dropPsd(stackOrder, media.mapTo(HashSet()) { it.id })   // пакет 25
                 _clips.value = _clips.value.filterKeys { it >= MEDIA_ID_BASE }
                 clearHistory()
@@ -4067,6 +4135,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (changedText.isNotEmpty()) rerenderTexts(changedText)
         for (m in media) if (m.vector && oldMedia.firstOrNull { it.id == m.id }?.vectors != m.vectors) renderVector(m, save = true)
+        // спринт 63: до подмены рисунков кадров - слои, которые Undo/Redo убрал, откладываются, вернувшиеся снова пишутся
+        reconcilePaintQueue("history")
         updateCells(_frame.value)
         refreshOnion()
         markDirty()
@@ -4742,7 +4812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Сообщает рендереру, какие текстуры можно вытеснять (только восстановимые без потерь, см. TextureEviction). */
     private fun pushEvictable() {
         val view = RenderHost.view ?: return
-        synchronized(paintDirty) { everEdited.addAll(paintDirty) }
+        everEdited.addAll(paintDirty.pending()); everEdited.addAll(paintDirty.parkedIds())   // отложенный рисунок тоже только в GPU
         if (liqLayer >= 0) everEdited += liqLayer
         val items = ArrayList<Pair<Int, com.vibetoon.domain.render.TextureEviction.Source>>(media.size)
         for (m in media) {
@@ -7008,12 +7078,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Резервная копия текущего проекта (.tsproj) в выбранный пользователем файл. */
+    /**
+     * Спринт 63: если проект сейчас не сохраняется, копия всё равно пишется - из последнего удачного сохранения на диске
+     * (раньше действие молча отменялось). Сообщение говорит, вошли ли последние правки. Оборванная запись удаляет файл.
+     */
     fun exportProjectBackup(uri: Uri, ctx: android.content.Context) {
         val pid = projectId ?: return
         viewModelScope.launch {
-            if (!saveNow()) return@launch
-            val ok = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { projects.exportBackup(pid, it) } }.isSuccess }
-            _state.value = UiState.Message(if (ok) "Резервная копия .tsproj сохранена" else "Не удалось сохранить копию")
+            saveJob?.cancel()
+            val saved = saveNow()
+            if (!saved) Log.w("VT/Backup", "backup from last saved state: project=$pid cause=$lastSaveCause")
+            val cr = ctx.contentResolver
+            val outcome = withContext(Dispatchers.IO) {
+                com.vibetoon.domain.project.SafeFiles.writeDocument(
+                    open = { com.vibetoon.data.DocumentOut.open(cr, uri) },
+                    cleanup = { com.vibetoon.data.DocumentOut.discard(cr, uri) }
+                ) { projects.exportBackup(pid, it) }
+            }
+            if (outcome != com.vibetoon.domain.project.SafeFiles.Outcome.OK) Log.w("VT/Backup", "project backup failed: project=$pid outcome=$outcome")
+            _state.value = UiState.Message(com.vibetoon.domain.project.SaveRecovery.backupNote(outcome == com.vibetoon.domain.project.SafeFiles.Outcome.OK, saved,
+                noSpace = outcome == com.vibetoon.domain.project.SafeFiles.Outcome.NO_SPACE))
         }
     }
 
@@ -8097,7 +8181,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return st
     }
     private val paintSizes = java.util.concurrent.ConcurrentHashMap<Int, IntArray>()
-    private val paintDirty: MutableSet<Int> = java.util.Collections.synchronizedSet(HashSet<Int>())
+    /** Спринт 63: очередь записи рисунка с «отложенными» id исчезнувших слоёв (см. PaintDirtyQueue). */
+    private val paintDirty = com.vibetoon.domain.project.PaintDirtyQueue()
     @Volatile private var stylusDown = false
     @Volatile private var stylusLast = 0L
 
@@ -8884,58 +8969,79 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (rasterRecoveryRequired) false else flushPaintSaves()
     }
 
-    /** Сохраняет изменённые слои (PNG) из пикселей текстуры; вызывается при каждом автосохранении и при выходе из проекта. */
+    /**
+     * Сохраняет изменённые слои (PNG) из пикселей текстуры; вызывается при каждом автосохранении и при выходе из проекта.
+     * Спринт 63: слой, которого уже нет (удалён, слит, отменено добавление) или который больше не растровый, не считается
+     * отказом - его id откладывается в [paintDirty] и вернётся в очередь, если слой вернёт Undo/Redo. Раньше такой id
+     * навсегда оставался в очереди как «постоянный отказ», и проект больше не сохранялся. Каждый отказ пишется в лог
+     * с проектом, слоем и причиной.
+     */
     private suspend fun flushPaintSaves(): Boolean {
         val pid = projectId ?: return false
-        val ids = synchronized(paintDirty) { val c = paintDirty.toList(); paintDirty.clear(); c }
-        if (ids.isEmpty()) return true
+        if (paintDirty.isEmpty()) return true
         lastPaintFailureTransient = true
-        val view = RenderHost.view ?: run { paintDirty.addAll(ids); return false }
-        var ok = true
-        var permanent = false
-        try {
-            for (id in ids) {
-                val file = paintFile(pid, id)
-                if (file == null) { paintDirty += id; ok = false; permanent = true; continue }
-                // спринт 41: при свёрнутом приложении - пиксели, прочитанные до паузы; иначе чтение без ожидания 4 с
-                val bytes = pauseCapture.remove(id) ?: if (view.surfacePaused) null else kotlinx.coroutines.withTimeoutOrNull(4000) {
-                    kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c ->
-                        view.layerPixels(id) { if (c.isActive) c.resumeWith(Result.success(it)) }
-                    }
-                }
-                if (bytes == null || bytes.size <= 8) {
-                    paintDirty += id; ok = false; continue
-                }
-                val original = media.firstOrNull { it.id == id }
-                val versioned = original != null && original.kind == MediaKind.IMAGE && original.cells.isEmpty() &&
-                    (id in versionedRasterIds || com.vibetoon.domain.raster.RasterVersionPolicy.isVersionPath(original.file))
-                if (versioned && original != null && !com.vibetoon.domain.raster.RasterVersionPolicy.matchesDimensions(bytes, original.srcWidth, original.srcHeight)) {
-                    paintDirty += id; ok = false; permanent = true; continue
-                }
-                val newPath = if (versioned) "assets/raster_${java.util.UUID.randomUUID()}.png" else null
-                val destination = if (newPath != null) projects.fileOf(pid, newPath) else file
-                val written = withContext(Dispatchers.IO) {
-                    try { writeLayerPng(bytes, destination); true }
-                    catch (t: Exception) { Log.e("VT/Project", "PNG save failed", t); false }
-                }
-                if (!written) { paintDirty += id; ok = false; permanent = true; continue }
-                cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
-                if (newPath != null) {
-                    val index = media.indexOfFirst { it.id == id }
-                    if (projectId != pid || index < 0 || media[index] != original) {
-                        paintDirty += id; ok = false; continue
-                    }
-                    media[index] = media[index].copy(file = newPath)
-                    versionedRasterIds.add(id)
-                }
-            }
-        } catch (t: Throwable) {
-            // Повторно проверяем все снимки, если операция была прервана в середине.
-            paintDirty.addAll(ids)
-            throw t
+        val view = RenderHost.view ?: run { Log.w("VT/Project", "paint save deferred: project=$pid reason=no-gl-view layers=${paintDirty.pending()}"); return false }
+        val result = com.vibetoon.domain.project.PaintFlush.run(paintDirty, classify = this::paintTargetOf, log = { Log.w("VT/Project", "paint save: project=$pid $it") }) { id ->
+            writePaintedLayer(pid, id, view)
         }
-        if (!ok) lastPaintFailureTransient = !permanent
-        return ok
+        if (!result.ok) {
+            lastPaintFailureTransient = result.transient
+            lastPaintFailedLayers = result.failed.keys.toList()
+        }
+        return result.ok
+    }
+
+    /** Слои, рисунок которых не записался в последний раз (для журнала и окна выхода). */
+    private var lastPaintFailedLayers: List<Int> = emptyList()
+
+    /** Спринт 63: можно ли записать рисунок слоя [id] (живой растровый слой) - см. [com.vibetoon.domain.project.PaintTargets]. */
+    private fun paintTargetOf(id: Int): com.vibetoon.domain.project.PaintTargets.Kind {
+        val m = media.firstOrNull { it.id == id }
+        return com.vibetoon.domain.project.PaintTargets.classify(id, m != null, m?.kind == MediaKind.IMAGE, id in deletedPsd)
+    }
+
+    /** Спринт 63: сверка очереди рисунка с моделью после удаления, слияния, Undo/Redo. */
+    private fun reconcilePaintQueue(reason: String) {
+        val change = paintDirty.reconcile { paintTargetOf(it) == com.vibetoon.domain.project.PaintTargets.Kind.WRITE }
+        if (!change.isEmpty) Log.i("VT/Project", "paint queue ($reason): project=$projectId parked=${change.parked} revived=${change.revived}")
+    }
+
+    /** Запись рисунка одного слоя из текстуры в PNG. */
+    private suspend fun writePaintedLayer(pid: String, id: Int, view: com.vibetoon.render.VtGLSurfaceView): com.vibetoon.domain.project.PaintFlush.Outcome {
+        val transient = com.vibetoon.domain.project.PaintFlush.Outcome.TRANSIENT
+        val permanent = com.vibetoon.domain.project.PaintFlush.Outcome.PERMANENT
+        fun fail(o: com.vibetoon.domain.project.PaintFlush.Outcome, reason: String): com.vibetoon.domain.project.PaintFlush.Outcome {
+            Log.w("VT/Project", "paint save failed: project=$pid layer=$id reason=$reason (${o.name.lowercase()})")
+            return o
+        }
+        val file = paintFile(pid, id) ?: return fail(permanent, "no-layer-file")
+        // спринт 41: при свёрнутом приложении - пиксели, прочитанные до паузы; иначе чтение без ожидания 4 с
+        val bytes = pauseCapture.remove(id) ?: if (view.surfacePaused) null else kotlinx.coroutines.withTimeoutOrNull(4000) {
+            kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c ->
+                view.layerPixels(id) { if (c.isActive) c.resumeWith(Result.success(it)) }
+            }
+        }
+        if (bytes == null || bytes.size <= 8) return fail(transient, if (view.surfacePaused) "surface-paused" else "pixels-unavailable")
+        val original = media.firstOrNull { it.id == id }
+        val versioned = original != null && original.kind == MediaKind.IMAGE && original.cells.isEmpty() &&
+            (id in versionedRasterIds || com.vibetoon.domain.raster.RasterVersionPolicy.isVersionPath(original.file))
+        if (versioned && original != null && !com.vibetoon.domain.raster.RasterVersionPolicy.matchesDimensions(bytes, original.srcWidth, original.srcHeight))
+            return fail(permanent, "size-mismatch layer ${original.srcWidth}x${original.srcHeight}")
+        val newPath = if (versioned) "assets/raster_${java.util.UUID.randomUUID()}.png" else null
+        val destination = if (newPath != null) projects.fileOf(pid, newPath) else file
+        val error = withContext(Dispatchers.IO) {
+            try { writeLayerPng(bytes, destination); null }
+            catch (t: Exception) { Log.e("VT/Project", "PNG save failed: project=$pid layer=$id file=${destination.name}", t); t }
+        }
+        if (error != null) return fail(permanent, if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(error)) "no-space" else "write-failed")
+        cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
+        if (newPath != null) {
+            val index = media.indexOfFirst { it.id == id }
+            if (projectId != pid || index < 0 || media[index] != original) return fail(transient, "layer-changed-during-write")
+            media[index] = media[index].copy(file = newPath)
+            versionedRasterIds.add(id)
+        }
+        return com.vibetoon.domain.project.PaintFlush.Outcome.WRITTEN
     }
 
     /** Пиксели RGBA -> PNG: не уничтожаем исходный файл при ошибке кодирования. */
@@ -13776,6 +13882,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         multiMode = false
         applySelection(emptySet(), null)
         rebuildLayers()
+        reconcilePaintQueue("delete")   // спринт 63: рисунок удалённых слоёв больше не держит сохранение
         pushScene()
         markDirty()
         _state.value = UiState.Message("Удалено: $shownCount")

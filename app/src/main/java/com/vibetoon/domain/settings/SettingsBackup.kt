@@ -11,6 +11,10 @@ object SettingsBackup {
     const val FORMAT = "vibetoon-settings"
     const val VERSION = 1
     private val SKIP = setOf("onboarded")
+    /** Спринт 63: больше файл настроек не бывает (сотни ключей); всё крупнее - не файл настроек. */
+    const val MAX_BYTES = 2 * 1024 * 1024
+    /** Целые до 2^53 JSON (double) передаёт без потерь. */
+    private const val MAX_EXACT_LONG = 9007199254740992.0
 
     /**
      * [colors] - спринт 39: настройки окна цвета («vt_colors»: последние цвета, режим Круг/RGB/HSB) отдельным
@@ -55,7 +59,13 @@ object SettingsBackup {
                 is String -> out[key] = v
                 is Number -> {
                     val d = v.toDouble()
-                    out[key] = if (d == Math.floor(d) && d in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble()) d.toInt() else d.toFloat()
+                    // спринт 63: целое вне Int (время, размеры в байтах) - Long, а не Float: раньше 1234567890123 превращалось в 1234567954432
+                    out[key] = when {
+                        !d.isFinite() -> continue
+                        d == Math.floor(d) && d in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() -> d.toInt()
+                        d == Math.floor(d) && Math.abs(d) <= MAX_EXACT_LONG -> d.toLong()
+                        else -> d.toFloat()
+                    }
                 }
             }
         }
@@ -72,10 +82,12 @@ object SettingsBackup {
         fun intOf(v: Any): Int? = (v as? Number)?.toDouble()?.takeIf { it.isFinite() && it == Math.floor(it) && it >= Int.MIN_VALUE && it <= Int.MAX_VALUE }?.toInt()
         return when (current) {
             is Float -> (value as? Number)?.toFloat()?.takeIf { it.isFinite() }
-            is Long -> (value as? Number)?.toDouble()?.takeIf { it.isFinite() && it == Math.floor(it) }?.toLong()
+            is Long -> if (value is Long || value is Int) (value as Number).toLong() else (value as? Number)?.toDouble()?.takeIf { it.isFinite() && it == Math.floor(it) }?.toLong()
             is Int -> intOf(value)
             is Boolean -> value as? Boolean
             is String -> value as? String
+            // спринт 63: набор строк (getStringSet) не перезаписывается строкой или числом - чтение упало бы ClassCastException
+            is Set<*> -> null
             else -> when (value) { is Boolean, is String -> value; is Number -> intOf(value); else -> null }
         }
     }

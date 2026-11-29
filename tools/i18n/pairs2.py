@@ -2083,4 +2083,22 @@ VibeToon: экспорт ждёт|VibeToon: export waiting
 Шаг {} из {}|Step {} of {}
 Предыдущий шаг|Previous step
 Следующий шаг|Next step
+Рисунок временно не читается из видеопамяти. Подождите секунду и повторите.|The drawing can't be read from video memory right now. Wait a second and try again.
+Рисунок слоя не удалось записать на диск (нет места или доступа). Освободите место и повторите.|The layer drawing could not be written to storage (no space or no access). Free up space and try again.
+Файл проекта не удалось записать (нет места или ошибка памяти). Освободите место и повторите.|The project file could not be written (no space or a storage error). Free up space and try again.
+После сбоя видеопамяти сохранение остановлено, чтобы не испортить проект. Сохраните копию или выйдите.|Saving is paused after a video memory failure so the project isn't damaged. Save a copy or leave.
+Не удалось сохранить копию .tsproj: нет места|Could not save the .tsproj backup: no space left
+Не удалось сохранить копию .tsproj: файл не записан|Could not save the .tsproj backup: the file was not written
+Копия .tsproj сохранена из последнего сохранения: последние правки в неё не вошли|The .tsproj backup was saved from the last save: the latest edits are not included
+Подождите: идёт операция со слоем, затем выйдите снова|Please wait: a layer operation is running, then leave again
+Рисунок ещё не сохранён: действие с кадром отменено, рисунок цел. Повторите через секунду|The drawing isn't saved yet: the frame action was cancelled, the drawing is intact. Try again in a second
+Выйти без последних правок?|Leave without the latest edits?
+Проект не сохранён|Project not saved
+Несохранённые правки будут потеряны. Проект откроется таким, каким был при последнем сохранении.|Unsaved edits will be lost. The project will open as it was at the last save.
+Сохраните копию .tsproj, чтобы не потерять проект. Последние правки, которые не удалось сохранить, в копию не войдут.|Save a .tsproj copy so you don't lose the project. The latest edits that could not be saved won't be in the copy.
+Выйти без правок|Leave without edits
+Повторить сохранение|Retry saving
+Сохранить копию .tsproj|Save .tsproj copy
+Выйти без последних правок|Leave without the latest edits
+Остаться в проекте|Stay in the project
 """

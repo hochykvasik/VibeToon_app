@@ -115,13 +115,9 @@ class ProjectRepository(context: Context) {
      */
     private fun writeJson(id: String, text: String) = synchronized(writeLock) {
         dir(id).mkdirs()
-        val tmp = File(dir(id), "project.json.tmp")
-        tmp.outputStream().use { stream ->
-            stream.write(text.toByteArray(Charsets.UTF_8))
-            stream.fd.sync()
-        }
-        // На Android rename в одном каталоге атомарно заменяет цель. При ошибке не удаляем старый JSON.
-        check(tmp.renameTo(jsonFile(id))) { "Не удалось сохранить проект" }
+        // На Android rename в одном каталоге атомарно заменяет цель. При ошибке старый JSON не трогается, а
+        // спринт 63: недописанный project.json.tmp удаляется (раньше оставался после «нет места»)
+        com.vibetoon.domain.project.SafeFiles.writeAtomically(jsonFile(id), File(dir(id), "project.json.tmp"), text.toByteArray(Charsets.UTF_8))
     }
 
     private companion object {
@@ -356,14 +352,11 @@ class ProjectRepository(context: Context) {
             File(root, "project.json.tmp").delete()
             // project.json переписывается текущим форматом (новый id, имя, время), затем папка целиком встаёт на место
             val json = File(root, "project.json")
-            val tmp = File(root, "project.json.new")
-            tmp.writeText(ProjectJson.encode(report0.data))
-            check(tmp.renameTo(json) || run { tmp.copyTo(json, overwrite = true); tmp.delete() }) { "project.json" }
+            com.vibetoon.domain.project.SafeFiles.writeAtomically(json, File(root, "project.json.new"), ProjectJson.encode(report0.data).toByteArray(Charsets.UTF_8), sync = false)
+            // спринт 63: оборванная копия папки (другой том, нет места) удаляется целиком - полупроект в списке не появится
             val target = dir(newId)
-            if (!root.renameTo(target)) {
-                root.copyRecursively(target, overwrite = false)
-            }
-            check(File(target, "project.json").isFile) { "project.json" }
+            com.vibetoon.domain.project.SafeFiles.moveDir(root, target)
+            if (!File(target, "project.json").isFile) { runCatching { target.deleteRecursively() }; throw ProjectArchive.ImportException(ProjectArchive.Reason.DAMAGED) }
             Log.i(TAG, "imported ${report0.data.meta.name} as $newId (v${report0.sourceVersion}, missing ${report0.missing.size}, fonts +$restored)")
             Imported.Project(report0.copy(fontsRestored = restored, fontsMissing = fontsMissing))
         } catch (e: ProjectArchive.ImportException) {
@@ -372,6 +365,12 @@ class ProjectRepository(context: Context) {
             throw ProjectArchive.ImportException(if (ProjectArchive.isNoSpace(e)) ProjectArchive.Reason.NO_SPACE else ProjectArchive.Reason.READ_FAILED, e)
         } catch (e: OutOfMemoryError) {
             throw ProjectArchive.ImportException(ProjectArchive.Reason.TOO_LARGE, e)
+        } catch (e: StackOverflowError) {
+            // спринт 63: очень глубоко вложенные данные чужого формата - понятный отказ, а не вылет
+            throw ProjectArchive.ImportException(ProjectArchive.Reason.DAMAGED, e)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "import failed", e)
+            throw ProjectArchive.ImportException(if (ProjectArchive.isNoSpace(e)) ProjectArchive.Reason.NO_SPACE else ProjectArchive.Reason.DAMAGED, e)
         } finally {
             runCatching { staging.deleteRecursively() }
             runCatching { converted.deleteRecursively() }
