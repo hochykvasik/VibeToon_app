@@ -78,7 +78,7 @@ class Sprint62WiringTest {
         assertTrue(qc.contains("clearVectors()") && qc.contains("clearLayer(id,"))
         assertTrue(qc.contains("QuickClear.enabled(st)"))
         val cl = body(vm, "fun clearLayer(id: Int, done: String")
-        assertTrue("одна запись истории", cl.contains("commitPaintOp(op)"))
+        assertTrue("одна запись истории", cl.contains("finishPaintEntry(ticket, op)"))   // спринт 65: в порядке билетов
         val st = body(vm, "fun quickClearState()")
         assertTrue(st.contains("isLockedId(id)") && st.contains("_playing.value") && st.contains("vectorCount(it)"))
     }

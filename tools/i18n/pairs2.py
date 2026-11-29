@@ -2115,4 +2115,5 @@ Undo/Redo не выполнены: идёт другая операция. По�
 Часть фрагмента за краем рисунка обрезана (Undo вернёт)|Part of the fragment past the drawing edge was clipped (Undo restores it)
 У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать|On a frame-by-frame layer the fragment is moved and transformed right on the frame; it cannot be cut to a new layer yet
 Слой изменился: кадр не добавлен|The layer changed: frame not added
+Рисунок кадра не загружен: не хватает памяти видеокарты. Слой показывает прежний рисунок|The frame drawing was not loaded: not enough GPU memory. The layer shows the previous drawing
 """

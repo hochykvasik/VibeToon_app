@@ -350,5 +350,20 @@ int main() {
     assert(uploadQueue::poolCount() >= 1);
     uploadQueue::clear();
     assert(uploadQueue::poolCount() == 0 && uploadQueue::poolBytes() == 0);
+    // Спринт 65: рисунок кадра ждёт, пока его загрузка уйдёт из очереди (Kotlin не пишет в «чужую» текстуру).
+    uploadQueue::clear();
+    assert(!uploadQueue::pendingFor(21));
+    PendingUpload cellA; cellA.layerId = 21; cellA.rgba.resize(4);
+    PendingUpload cellB; cellB.layerId = 22; cellB.rgba.resize(4);
+    uploadQueue::push(std::move(cellA));
+    uploadQueue::push(std::move(cellB));
+    assert(uploadQueue::pendingFor(21) && uploadQueue::pendingFor(22) && !uploadQueue::pendingFor(23));
+    assert(uploadQueue::pop(out) && out.layerId == 21);
+    assert(!uploadQueue::pendingFor(21) && uploadQueue::pendingFor(22));   // взятая GL-потоком загрузка уже не ожидает
+    PendingUpload shadowOnly; shadowOnly.layerId = 21;
+    uploadQueue::pushShadow(std::move(shadowOnly));
+    assert(!uploadQueue::pendingFor(21));                                  // теневая очередь текстуру слоя не меняет
+    uploadQueue::clear();
+    assert(!uploadQueue::pendingFor(22));                                  // смена проекта
     std::puts("UploadQueueTest pool OK");
 }

@@ -217,7 +217,12 @@ class VtRenderer(
         lastScene?.let { applyScene(it) }
     }
 
+    /** Спринт 65: виды рассогласования пакетов сцены, уже записанные в журнал (по разу на вид). */
+    private val packWarned = HashSet<String>()
+
     private fun applyScene(s: SceneData) {
+        for (p in com.vibetoon.domain.render.ScenePack.problems(s, deep = false))
+            if (packWarned.add(p)) Log.w(TAG_GL, "scene pack mismatch: $p (native applies the whole-record prefix)")
         // спринт 55: разделы с теми же массивами (или пустые, как в прошлый раз) не отправляются заново
         val t = sections
         if (t.changed(com.vibetoon.domain.render.SceneSectionTracker.CANVAS, s.canvasWidth, s.canvasHeight))
@@ -493,7 +498,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     suspend fun clearTexturesAndWait() {
         val done = kotlinx.coroutines.CompletableDeferred<Unit>()
         queueEvent {
-            try { vtRenderer.clearTextures(); done.complete(Unit) }
+            try { vtRenderer.clearTextures(); paintReads.abandon().forEach { it() }; done.complete(Unit) }
             catch (t: Throwable) { done.completeExceptionally(t) }
         }
         requestRender()
@@ -573,12 +578,26 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
 
     /** Смена проекта: текстуры прежних слоёв удаляются на GL-потоке. */
     fun clearTextures() {
-        queueEvent { vtRenderer.clearTextures() }
+        queueEvent { vtRenderer.clearTextures(); paintReads.abandon().forEach { it() } }
     }
 
     /** Размер текстуры слоя [w, h]; callback ИЗ GL-потока (null - слой ещё не загружен). */
     fun layerSize(layerId: Int, callback: (IntArray?) -> Unit) {
         queueEvent { callback(vtRenderer.layerSize(layerId)) }
+    }
+
+    /**
+     * Спринт 65: размер текстуры слоя, когда в очереди не осталось его загрузок (проверка после каждого кадра: загрузки
+     * ограничены байтами на кадр). [callback] ИЗ GL-потока; без кадров (свёрнуто) ответа нет - вызывающий ждёт с таймаутом.
+     */
+    fun textureAfterUploads(layerId: Int, callback: (IntArray?) -> Unit) {
+        fun check(left: Int) {
+            vtRenderer.checkTextureAfterFrame(layerId) { size ->
+                if (left > 0 && RenderNative.uploadPendingFor(layerId)) { check(left - 1); requestRender() } else callback(size)
+            }
+        }
+        queueEvent { check(240); requestRender() }
+        requestRender()
     }
 
     /** После кадра очередь загрузки уже обработана; не путать постановку bitmap с успешным созданием GL-текстуры. */
@@ -634,8 +653,9 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
      */
     fun paintEndSoft(layerId: Int, callback: (ByteArray?) -> Unit) {
         queueEvent {
-            if (!vtRenderer.paintEndAsync(layerId)) { callback(vtRenderer.paintEnd(true)); requestRender(); return@queueEvent }
-            pollPaint(callback)
+            if (!vtRenderer.paintEndAsync(layerId)) { paintReady(callback, vtRenderer.paintEnd(true)); requestRender(); return@queueEvent }
+            paintReads.enqueueAsync(callback)
+            pumpPaintReads()
         }
     }
 
@@ -643,20 +663,39 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     fun paintGradientEnd(layerId: Int, geometry: FloatArray, callback: (ByteArray?) -> Unit) {
         queueEvent {
             if (!vtRenderer.paintGradient(layerId, geometry)) {
-                vtRenderer.paintEnd(false); callback(null); requestRender(); return@queueEvent
+                vtRenderer.paintEnd(false); paintReady(callback, null); requestRender(); return@queueEvent
             }
-            if (!vtRenderer.paintEndAsync(layerId)) { callback(vtRenderer.paintEnd(true)); requestRender(); return@queueEvent }
-            pollPaint(callback)
+            if (!vtRenderer.paintEndAsync(layerId)) { paintReady(callback, vtRenderer.paintEnd(true)); requestRender(); return@queueEvent }
+            paintReads.enqueueAsync(callback)
+            pumpPaintReads()
             requestRender()
         }
     }
 
-    private fun pollPaint(callback: (ByteArray?) -> Unit) {
-        val r = vtRenderer.paintPoll()
-        when {
-            r == null -> callback(null)
-            r.isEmpty() -> postDelayed({ queueEvent { pollPaint(callback) } }, 6)
-            else -> { callback(r); requestRender() }
+    /**
+     * Спринт 65: ответы GL на концы штрихов связаны с получателями очередью ([com.vibetoon.domain.paint.ReadbackFifo]).
+     * Раньше у каждого штриха был свой цикл опроса, и голову native-очереди забирал тот, кто спросил первым: при двух
+     * быстрых штрихах второй получал пиксели первого. Один цикл опроса; синхронный конец штриха ждёт ранние. Только GL-поток.
+     */
+    private val paintReads = com.vibetoon.domain.paint.ReadbackFifo<ByteArray>()
+    private var paintPollScheduled = false
+
+    private fun paintReady(callback: (ByteArray?) -> Unit, value: ByteArray?) {
+        paintReads.enqueueReady(callback, value).forEach { it() }
+    }
+
+    private fun pumpPaintReads() {
+        while (paintReads.awaitingNative()) {
+            val r = vtRenderer.paintPoll()
+            if (r != null && r.isEmpty()) {   // GPU ещё читает: следующий опрос через 6 мс (один на все штрихи)
+                if (!paintPollScheduled) {
+                    paintPollScheduled = true
+                    postDelayed({ queueEvent { paintPollScheduled = false; pumpPaintReads() } }, 6)
+                }
+                return
+            }
+            paintReads.deliver(r).forEach { it() }
+            requestRender()
         }
     }
 

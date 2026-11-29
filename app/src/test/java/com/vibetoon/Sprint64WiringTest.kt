@@ -53,10 +53,14 @@ class Sprint64WiringTest {
 
     @Test fun asyncHistoryEntriesAreCounted() {
         val up = body("private fun paintUpCore()")
-        assertTrue(up.contains("pendingEntryBegin()") && up.contains("deliverPaint(layer, cellAtStroke, bytes)"))
-        assertTrue(body("private fun deliverPaint(").contains("finally { pendingEntryEnd() }"))
-        for (f in listOf("private fun addBlankLayer(", "private fun addEmptyFrameAt(", "fun duplicateFrame()", "fun clearLayer(id: Int, done: String"))
+        // спринт 65: счётчик ведут билеты PaintCommitOrder (reservePaintEntry = pendingEntryBegin + билет)
+        assertTrue(up.contains("reservePaintEntry()") && up.contains("deliverPaint(layer, cellAtStroke, bytes, ticket)"))
+        assertTrue(body("private fun reservePaintEntry(").contains("pendingEntryBegin()"))
+        assertTrue(body("private fun finishPaintEntry(").contains("repeat(drain.closed) { pendingEntryEnd() }"))
+        assertTrue(body("private fun deliverPaint(").contains("finishPaintEntry(ticket, op)"))
+        for (f in listOf("private fun addBlankLayer(", "private fun addEmptyFrameAt(", "fun duplicateFrame()"))
             assertTrue(f, body(f).contains("pendingEntryBegin()"))
+        assertTrue(body("fun clearLayer(id: Int, done: String").contains("reservePaintEntry()"))
         assertTrue(body("fun clearLayer(id: Int, done: String").contains("op.cellFile = readCell"))
     }
 

@@ -2439,4 +2439,5 @@
     <string name="ui_part_of_the_fragment_past_the_drawin">Часть фрагмента за краем рисунка обрезана (Undo вернёт)</string>
     <string name="ui_on_a_frame_by_frame_layer_the_fragme">У покадрового слоя фрагмент переносится и трансформируется прямо на кадре; в новый слой его пока не вырезать</string>
     <string name="ui_the_layer_changed_frame_not_added">Слой изменился: кадр не добавлен</string>
+    <string name="ui_the_frame_drawing_was_not_loaded_not">Рисунок кадра не загружен: не хватает памяти видеокарты. Слой показывает прежний рисунок</string>
 </resources>

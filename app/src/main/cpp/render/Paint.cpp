@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "common/Log.h"
+#include "render/PackPolicy.h"
 #include "render/GlUtil.h"
 #include "render/GlState.h"
 #include "render/GradientMath.h"
@@ -428,10 +429,13 @@ bool Renderer::paintEnd(bool commit, std::vector<uint8_t>& out) {
     // карта прозрачности для hit-test: прямоугольник обновляется из "после"
     Tex& tex = t->second;
     const uint8_t* after = out.data() + 16 + bytes;
-    for (int row = 0; row < h; ++row)
-        for (int col = 0; col < w; ++col)
-            tex.alpha[static_cast<size_t>(y + row) * tex.w + (x + col)] = after[(static_cast<size_t>(row) * w + col) * 4 + 3];
-    return checkGl("paintEnd");
+    // спринт 65: как в paintPoll - карта прозрачности обновляется, только если прямоугольник внутри текстуры
+    if (pack::rectInside(x, y, w, h, tex.w, tex.h) && tex.alpha.size() == static_cast<size_t>(tex.w) * tex.h)
+        for (int row = 0; row < h; ++row)
+            for (int col = 0; col < w; ++col)
+                tex.alpha[static_cast<size_t>(y + row) * tex.w + (x + col)] = after[(static_cast<size_t>(row) * w + col) * 4 + 3];
+    if (!checkGl("paintEnd")) { out.clear(); return false; }   // нули вместо пикселей в Undo не записываются
+    return true;
 }
 
 bool Renderer::paintEndAsync(int layerId) {
@@ -459,7 +463,22 @@ bool Renderer::paintEndAsync(int layerId) {
     pr.fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     glFlush();   // отправить команды, но не ждать их
     paintReads_.push_back(pr);
-    return checkGl("paintEndAsync");
+    // Спринт 65: чтение уже в очереди - ответ true при любом результате checkGl. Раньше false после постановки
+    // заставлял Kotlin идти синхронным путём, а поставленное чтение доставалось СЛЕДУЮЩЕМУ штриху (чужие пиксели в
+    // Undo). Сломанное чтение (нет fence, ошибка карты) paintPoll вернёт как -1 - ровно для этого штриха.
+    checkGl("paintEndAsync");
+    return true;
+}
+
+// Спринт 65: смена проекта / освобождение рендерера. Штрих отменяется, PBO-чтения и их fence удаляются: paintPoll
+// вернёт -1 (null), и Kotlin закроет ожидающие записи истории без пикселей прежнего проекта.
+void Renderer::dropPaintWork() {
+    for (PaintRead& pr : paintReads_) {
+        if (pr.fence) glDeleteSync(pr.fence);
+        if (pr.pbo) glDeleteBuffers(1, &pr.pbo);
+    }
+    paintReads_.clear();
+    paintActive_ = false;
 }
 
 int Renderer::paintPoll(std::vector<uint8_t>& out) {
@@ -487,7 +506,7 @@ int Renderer::paintPoll(std::vector<uint8_t>& out) {
             if (t != textures_.end()) {
                 Tex& tex = t->second;
                 const uint8_t* after = out.data() + 16 + bytes;
-                if (pr.x >= 0 && pr.y >= 0 && pr.x + pr.w <= tex.w && pr.y + pr.h <= tex.h)
+                if (pack::rectInside(pr.x, pr.y, pr.w, pr.h, tex.w, tex.h) && tex.alpha.size() == static_cast<size_t>(tex.w) * tex.h)
                     for (int row = 0; row < pr.h; ++row)
                         for (int col = 0; col < pr.w; ++col)
                             tex.alpha[static_cast<size_t>(pr.y + row) * tex.w + (pr.x + col)] = after[(static_cast<size_t>(row) * pr.w + col) * 4 + 3];
@@ -506,7 +525,8 @@ bool Renderer::paintRestore(int layerId, int x, int y, int w, int h, const uint8
     const auto t = textures_.find(layerId);
     if (t == textures_.end() || !rgba) return false;
     Tex& tex = t->second;
-    if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > tex.w || y + h > tex.h) return false;
+    // спринт 65: проверка в 64 битах (x + w в int переполнялся) и согласованность карты прозрачности
+    if (!pack::rectInside(x, y, w, h, tex.w, tex.h) || tex.alpha.size() != static_cast<size_t>(tex.w) * tex.h) return false;
     GlSave save;
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tex.id);
