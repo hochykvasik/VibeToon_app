@@ -125,6 +125,8 @@ private val RULER_H = 26.dp
 private val MARKER_H = 26.dp
 private val NAME_W = 156.dp
 /** 0.3.1: рамка рисунка под плейхедом у выбранного покадрового слоя. */
+/** 0.3.6: выделенный для буфера рисунок. */
+private val PICKED_CELL_COLOR = Color(0xFF29B6F6)
 private val SELECTED_CELL_COLOR = Color(0xFFE53935)
 private const val DEFAULT_FRAME_DP = 10f   // ширина одного кадра на линейке (меняется щипком)
 private const val MIN_FRAME_DP = 1.5f
@@ -160,6 +162,9 @@ fun TimelinePanel(
     var cellDrag by remember { mutableStateOf<IntArray?>(null) }
     // 0.3.3: ручки красной рамки: слой, начало рисунка, новое начало, новый конец (призрак до отпускания)
     var cellResize by remember { mutableStateOf<IntArray?>(null) }
+    // 0.3.6: выделенные рисунки (буфер) и время, когда долгое нажатие взял рисунок (долгое нажатие строки тогда молчит)
+    val cellPickAll by vm.cellPick.collectAsStateWithLifecycle()
+    val cellLongAt = remember { longArrayOf(0L) }
     val symMarkers by vm.symMarkers.collectAsStateWithLifecycle()
     val waves by vm.waveforms.collectAsStateWithLifecycle()
     // пакет 11: плёнка кадров и волна звука на полосах видео-клипов
@@ -237,6 +242,7 @@ fun TimelinePanel(
     }
     // Долгое нажатие: войти в мультивыделение
     fun longRow(id: Int) {
+        if (android.os.SystemClock.uptimeMillis() - cellLongAt[0] < 1500L) return   // 0.3.6: долгое нажатие взял рисунок
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         vm.toggleSelect(id)
     }
@@ -434,6 +440,16 @@ fun TimelinePanel(
             OutlinedButton(onClick = vm::addEmptyFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("+ Кадр")) { Text("+ Кадр", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::duplicateFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Дубль кадра")) { Text("Дубль кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             TlIcon(Icons.Default.DeleteSweep, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
+            // 0.3.6: буфер рисунков - выделенные долгим нажатием (или рисунок на плейхеде); вставка - на плейхед
+            val cellPick by vm.cellPick.collectAsStateWithLifecycle()
+            val hasClip by vm.hasFrameClip.collectAsStateWithLifecycle()
+            val picked = cellPick?.takeIf { it.first == selected }?.second?.size ?: 0
+            TlIcon(Icons.Default.ContentCopy, "Копировать рисунки", enabled = !playing) { vm.copyFrames() }
+            TlIcon(Icons.Default.ContentCut, "Вырезать рисунки", enabled = !playing) { vm.cutFrames() }
+            TlIcon(Icons.Default.ContentPaste, "Вставить рисунки", enabled = !playing && hasClip) { vm.pasteFrames() }
+            if (picked > 0) TextButton(onClick = vm::clearCellPick, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+                Text("Выделено: $picked ✕", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            }
             Text("Длина:", fontSize = 12.sp, maxLines = 1, softWrap = false)
             // спринт 52: удержание - автоповтор с ускорением (сначала по 1 кадру, потом по 2 и по 4)
             RepeatIcon(Icons.Default.Remove, "Короче на кадр (удерживайте)", enabled = !playing) { vm.nudgeFrameLength(-it) }
@@ -1080,7 +1096,8 @@ fun TimelinePanel(
                                 // спринт 66: рисунок покадрового слоя перетаскивается за свой квадрат (раньше перенести было нельзя);
                                 // стоит раньше clipGestures - захват рисунка важнее переноса всей плашки
                                 .then(if (!cellDragOn) Modifier
-                                      else Modifier.cellDragGestures(l.id, frameWPx, clipNow, isSelNow, spansNow, frameS, vm, { cellResize = it }) { cellDrag = it })
+                                      else Modifier.cellDragGestures(l.id, frameWPx, clipNow, isSelNow, spansNow, frameS, vm, { cellResize = it },
+                                          onLong = { cellLongAt[0] = android.os.SystemClock.uptimeMillis(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) { cellDrag = it })
                                 .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, cellOwns = if (cellDragOn) spansNow else null)
                                 .background(
                                     when {
@@ -1167,6 +1184,12 @@ fun TimelinePanel(
                                         drawRect(cellColor, Offset(tx, tileTop), androidx.compose.ui.geometry.Size(tw, tileH), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                                     } else drawRect(cellColor, Offset(x0, cy), androidx.compose.ui.geometry.Size(frameWPx.coerceAtLeast(6f), ch))
                                     drawLine(cellColor, Offset(xe, cy), Offset(xe, cy + ch), strokeWidth = 1.5f)
+                                    // 0.3.6: выделенный для буфера рисунок - голубая заливка и рамка
+                                    if (cellPickAll?.first == l.id && s in cellPickAll!!.second) {
+                                        drawRect(PICKED_CELL_COLOR.copy(alpha = 0.22f), Offset(x0, tileTop), androidx.compose.ui.geometry.Size(xe - x0, tileH))
+                                        drawRect(PICKED_CELL_COLOR, Offset(x0, tileTop), androidx.compose.ui.geometry.Size(xe - x0, tileH),
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                                    }
                                     // 0.3.1: рисунок под плейхедом у выбранного слоя - в красной рамке
                                     if (selCell == s) {
                                         val sw = 2.dp.toPx()
@@ -1594,76 +1617,99 @@ private fun DrawScope.drawDiamond(cx: Float, cy: Float, r: Float, color: Color) 
  * жест остаётся прокруткой таймлайна, а тап - выбором слоя.
  */
 /**
- * Спринт 66: перетаскивание рисунка покадрового слоя (только у выбранного слоя, как перенос плашки). Палец на квадрате
- * начала рисунка, сдвиг больше touchSlop - рисунок тянется по кадрам ([preview] рисует призрак), отпускание переносит
- * его ([MainViewModel.moveFrameCell]; на начало другого рисунка - меняются местами). Рисунок у самого края плашки
- * уступает край её растягиванию (ближе к краю - край, ближе к центру квадрата - рисунок). Второй палец отменяет.
+ * Спринт 66 / 0.3.6: жесты полоски рисунков выбранного покадрового слоя ([FrameRipple.cellHit]).
+ *  - Тело рисунка (любое место, не только квадрат начала): сдвиг больше touchSlop - перенос по кадрам ([preview] рисует
+ *    призрак), отпускание - [MainViewModel.moveFrameCell] (на начало другого рисунка - меняются местами).
+ *  - Ручки красной рамки рисунка под плейхедом (узкие полоски у краёв): сдвиг - длина / начало ([resizePreview]).
+ *  - Долгое нажатие на рисунок (и на ручку): дальше палец переносит рисунок; отпустили на месте - выделить / снять
+ *    выделение для буфера ([MainViewModel.toggleCellPick]). [onLong] - отклик и «долгое нажатие строки молчит».
+ *  Было (0.3.5): ручки накрывали квадрат начала выделенного рисунка, а перенос брался только за этот квадрат -
+ *  рисунок под плейхедом не переносился вовсе. Второй палец отменяет жест.
  */
 private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip>, selected: State<Boolean>,
                                       spans: State<List<IntArray>>, frameNow: State<Int>, vm: MainViewModel,
-                                      resizePreview: (IntArray?) -> Unit, preview: (IntArray?) -> Unit): Modifier =
+                                      resizePreview: (IntArray?) -> Unit, onLong: () -> Unit = {}, preview: (IntArray?) -> Unit): Modifier =
     pointerInput(id, frameWPx) {
         val reach = maxOf(frameWPx / 2f, 10.dp.toPx())
         val handleReach = maxOf(minOf(frameWPx * 0.45f, 18.dp.toPx()), 9.dp.toPx())
+        val clipGrab = HANDLE_GRAB_W.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (!selected.value) return@awaitEachGesture
             val y = down.position.y / size.height
             if (y < 0.08f || y > 0.92f) return@awaitEachGesture
-            // 0.3.3: ручки красной рамки рисунка под плейхедом - удлинить (правая) или растянуть начало (левая)
             val all = spans.value
             val sel = com.vibetoon.domain.perf.FrameThumbPolicy.spanAt(all, frameNow.value)?.let { s0 -> all.firstOrNull { it[0] == s0 } }
-            val edge = sel?.let { com.vibetoon.domain.project.FrameRipple.edgeHandle(down.position.x, it[0] * frameWPx, it[1] * frameWPx, handleReach) }
-            if (sel != null && edge != null) {
-                down.consume()
-                val s0 = sel[0]; val e0 = sel[1]
+            val c0 = clip.value
+            val hit = com.vibetoon.domain.project.FrameRipple.cellHit(all, sel, down.position.x, frameWPx, handleReach, reach,
+                c0.start * frameWPx, c0.end * frameWPx, clipGrab) ?: return@awaitEachGesture
+            if (hit.mode == 3 && (y < 0.15f || y > 0.85f)) return@awaitEachGesture
+            if (hit.mode != 3) down.consume()   // ручка: плашка и строка касание не получают
+            // 1) решение: сдвиг больше touchSlop (ручка - длина, тело - перенос) или долгое нажатие (перенос / выделение)
+            val slop = viewConfiguration.touchSlop
+            var released = false
+            var cancelled = false
+            val decided = withTimeoutOrNull(maxOf(200L, (viewConfiguration.longPressTimeoutMillis * 0.8f).toLong())) {
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val c = ev.changes.firstOrNull { it.id == down.id }
+                    if (c == null || ev.changes.any { it.id != down.id && it.pressed }) { cancelled = true; return@withTimeoutOrNull true }
+                    if (!c.pressed) { released = true; return@withTimeoutOrNull true }
+                    if (hit.mode != 3) c.consume()
+                    if (abs(c.position.x - down.position.x) > slop) {
+                        if (hit.mode == 3 && !hit.instant) { cancelled = true; return@withTimeoutOrNull true }   // быстрый свайп по телу - плашке (перенос всей плашки) и прокрутке, как раньше
+                        c.consume(); return@withTimeoutOrNull true
+                    }
+                }
+                @Suppress("UNREACHABLE_CODE")
+                true
+            }
+            if (cancelled || released) return@awaitEachGesture   // касание без сдвига - выбор кадра строкой, как раньше
+            val longPress = decided == null
+            val mode = if (longPress) 3 else hit.mode
+            val from = hit.start
+            if (longPress) { onLong(); preview(intArrayOf(id, from, from)) }
+            if (mode == 1 || mode == 2) {
+                val s0 = sel?.get(0) ?: return@awaitEachGesture
+                val e0 = sel[1]
                 val prevEnd = all.filter { it[0] < s0 }.maxOfOrNull { it[1] } ?: 0
-                var value = if (edge == 2) e0 - s0 else s0
-                var cancelled = false
+                var value = if (mode == 2) e0 - s0 else s0
                 var moved = false
                 try {
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
                         val c = ev.changes.firstOrNull { it.id == down.id }
                         if (c == null || ev.changes.any { it.id != down.id && it.pressed }) { cancelled = true; break }
-                        if (!c.pressed) break
-                        c.consume()
                         val frames = ((c.position.x - down.position.x) / frameWPx).roundToInt()
                         if (frames != 0) moved = true
-                        value = if (edge == 2) com.vibetoon.domain.project.FrameRipple.draggedLength(e0 - s0, frames, com.vibetoon.ui.MAX_FRAME_HOLD)
+                        value = if (mode == 2) com.vibetoon.domain.project.FrameRipple.draggedLength(e0 - s0, frames, com.vibetoon.ui.MAX_FRAME_HOLD)
                                 else (s0 + frames).coerceIn(maxOf(prevEnd, e0 - com.vibetoon.ui.MAX_FRAME_HOLD, 0), e0 - 1)
-                        resizePreview(if (edge == 2) intArrayOf(id, s0, s0, s0 + value) else intArrayOf(id, s0, value, e0))
+                        resizePreview(if (mode == 2) intArrayOf(id, s0, s0, s0 + value) else intArrayOf(id, s0, value, e0))
+                        if (!c.pressed) break
+                        c.consume()
                     }
                 } finally { resizePreview(null) }
-                if (!cancelled && moved) vm.resizeFrameCell(id, s0, edge, value)
+                if (!cancelled && moved) vm.resizeFrameCell(id, s0, mode, value)
                 return@awaitEachGesture
             }
-            if (y < 0.15f || y > 0.85f) return@awaitEachGesture
-            val c0 = clip.value
-            val sx = c0.start * frameWPx
-            val ex = c0.end * frameWPx
-            val from = com.vibetoon.domain.project.FrameRipple.hitCell(spans.value.map { it[0] }, down.position.x, frameWPx, reach, sx, ex)
-                ?: return@awaitEachGesture
-            var dragging = false
             var to = from
-            var cancelled = false
+            var moved = false
             try {
                 while (true) {
                     val ev = awaitPointerEvent(PointerEventPass.Initial)
                     val c = ev.changes.firstOrNull { it.id == down.id }
                     if (c == null || ev.changes.any { it.id != down.id && it.pressed }) { cancelled = true; break }
-                    if (!c.pressed) break
-                    val dx = c.position.x - down.position.x
-                    if (!dragging) {
-                        if (abs(dx) <= viewConfiguration.touchSlop) continue
-                        dragging = true
-                    }
+                    if (!c.pressed) { c.consume(); break }
                     c.consume()
+                    val dx = c.position.x - down.position.x
+                    if (abs(dx) > slop) moved = true
                     to = (from + (dx / frameWPx).roundToInt()).coerceAtLeast(0)
                     preview(intArrayOf(id, from, to))
                 }
             } finally { preview(null) }
-            if (dragging && !cancelled && to != from) vm.moveFrameCell(id, from, to)
+            if (cancelled) return@awaitEachGesture
+            if (to != from) vm.moveFrameCell(id, from, to)
+            else if (longPress && !moved) vm.toggleCellPick(id, from)   // долгое нажатие на месте - выделить для буфера
         }
     }
 
@@ -1680,8 +1726,8 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
             // спринт 66: касание досталось рисунку (cellDragGestures, то же правило hitCell) - плашку не трогаем,
             // иначе край/перенос плашки и перенос рисунка шли бы одним пальцем одновременно
             if (cellOwns != null && selected.value && down.position.y / size.height in 0.15f..0.85f &&
-                com.vibetoon.domain.project.FrameRipple.hitCell(cellOwns.value.map { it[0] }, down.position.x, frameWPx,
-                    maxOf(frameWPx / 2f, 10.dp.toPx()), sx, ex) != null) return@awaitEachGesture
+                com.vibetoon.domain.project.FrameRipple.cellHit(cellOwns.value, null, down.position.x, frameWPx, 0f,
+                    maxOf(frameWPx / 2f, 10.dp.toPx()), sx, ex, grab)?.instant == true) return@awaitEachGesture
             val dl = abs(down.position.x - sx)
             val dr = abs(down.position.x - ex)
             val mode = when {

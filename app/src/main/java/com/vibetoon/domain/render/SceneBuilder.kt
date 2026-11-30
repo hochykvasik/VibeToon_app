@@ -337,7 +337,12 @@ object SceneBuilder {
          * углы перспективы, Mesh/Warp, касания и групповые рамки строятся по видимой части. Таблица уходит в сцену
          * (cropIds/cropRects) - рендерер берёт текстуру из той же рамки (CropPolicy.h: uvRect).
          */
-        crops: Map<Int, com.vibetoon.domain.model.LayerCrop> = emptyMap()
+        crops: Map<Int, com.vibetoon.domain.model.LayerCrop> = emptyMap(),
+        /**
+         * 0.3.6: виртуальные узлы (калька твиннинга): id копии -> id узла дерева. Копии нет в дереве, она лишь «водитель»
+         * для привязок (links) других копий: мир родителя и опорная точка - как у исходного узла, трансформация - своя.
+         */
+        virtualNodes: Map<Int, Int> = emptyMap()
     ): SceneData {
         // Камера: dx, dy - смещение центра кадра, scaleX - приближение, rotation - поворот вида
         val cam = transforms[cameraId]
@@ -462,6 +467,19 @@ object SceneBuilder {
             for ((id, h) in bones) {
                 pw0[id] = Affine2D.IDENTITY
                 loc0[id] = local(transforms[id] ?: LayerTransform(), h.first, h.second)
+            }
+            if (virtualNodes.isNotEmpty()) {
+                val groupPivots = HashMap<Int, Pair<Float, Float>>()
+                fun scanG(ns: List<Node>) { for (n in ns) if (n is GroupNode) { groupPivots[n.id] = n.pivotX to n.pivotY; scanG(n.children) } }
+                scanG(roots)
+                for ((v, src) in virtualNodes) {
+                    val pw = pw0[src] ?: continue
+                    val t = transforms[v] ?: LayerTransform()
+                    val leaf = leafNodes[src]
+                    val piv = if (leaf != null) leafPivots[src] ?: ((leaf.x + leaf.w / 2f) to (leaf.y + leaf.h / 2f)) else groupPivots[src] ?: continue
+                    pw0[v] = pw
+                    loc0[v] = local(t, piv.first, piv.second)
+                }
             }
         }
         val deltaMemo = HashMap<Int, Affine2D>()

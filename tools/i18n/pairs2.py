@@ -2418,4 +2418,57 @@ Liquify: выберите слой и проведите пальцем; маз�
 Выберите фигуру с ключами и включите «Калька (Onion Skin)»: копии покажут, где она была (красным) и где будет (зелёным) - с кривыми и физикой. Долгое нажатие на кнопку: «Калька для анимации по ключам», «Через N кадров» или «На соседних ключах», «Глубина» и цвета. «Траектория движения и точки ключей» рисует путь с точками ключей.|Select a shape with keys and turn on “Onion skin”: copies show where it was (red) and where it will be (green) - with curves and physics. Long-press the button: “Onion skin for key animation”, “Every N frames” or “On neighboring keys”, “Depth” and colors. “Motion path and key points” draws the path with key points.
 панель воспроизведения; долгое нажатие - настройки|playback bar; long-press for settings
 Призрак - лёгкая копия без эффектов и деформаций: при скраббинге и Play FPS не падает. Касание призрака выбирает саму фигуру.|A ghost is a light copy without effects or deformations: FPS does not drop while scrubbing or during Play. Tapping a ghost selects the shape itself.
+Импортировано кистей: {}, пропущено с повреждённой текстурой: {}|Brushes imported: {}, skipped with a damaged texture: {}
+Выделение рисунков снято|Drawing selection cleared
+Выделено рисунков: {} - «Копировать» или «Вырезать»|Drawings selected: {} - “Copy” or “Cut”
+Копирование рисунков - на покадровом слое (у слоя-рисунка - «Дубль кадра»)|Copying drawings works on a frame-by-frame layer (for a drawing layer use “Duplicate frame”)
+Скопировано рисунков: {}|Drawings copied: {}
+Все рисунки вырезать нельзя: у слоя должен остаться хотя бы один|You cannot cut all drawings: the layer must keep at least one
+Вырезано рисунков: {}|Drawings cut: {}
+Буфер рисунков пуст: сначала «Копировать» или «Вырезать»|The drawing clipboard is empty: use “Copy” or “Cut” first
+Рисунки в буфере - из другого проекта|The drawings in the clipboard are from another project
+Вставка рисунков - на покадровом слое (у слоя-рисунка - «Дубль кадра»)|Pasting drawings works on a frame-by-frame layer (for a drawing layer use “Duplicate frame”)
+Нет места для вставки: достигнута наибольшая длительность проекта|No room to paste: the maximum project length is reached
+Слой изменился: рисунки не вставлены|The layer changed: drawings were not pasted
+Вставлено рисунков: {} с кадра {}|Drawings pasted: {} from frame {}
+Свойства: ползунки и числа|Properties: sliders and numbers
+Выберите фигуру и откройте «Свойства». Сверху ряд вкладок: «Трансформация», «Обрезка», «Эффекты»; если ряд не помещается, ведите по нему пальцем вбок. Параметр меняется протяжкой по его строке в любом месте: влево - меньше, вправо - больше, число справа обновляется сразу. Вертикальный свайп листает список и значений не трогает.|Select a shape and open “Properties”. At the top is a row of tabs: “Transform”, “Crop”, “Effects”; if the row does not fit, slide your finger sideways along it. To change a parameter, drag anywhere along its row: left for less, right for more, the number on the right updates at once. A vertical swipe scrolls the list and does not touch the values.
+ряд вкладок свойств, правая панель|properties tab row, right panel
+ряд вкладок свойств|properties tab row
+правая панель, под вкладками свойств|right panel, below the properties tabs
+Передвинуть рисунок|Move a drawing
+Тяните отрезок рисунка на дорожке слоя за середину. Рисунок под плейхедом едет сразу, другой - после короткого удержания пальца (быстрый свайп листает таймлайн). Узкие края отрезка меняют длину. Отпустите на начале другого рисунка - они поменяются местами. Перенос убирает одно «Отменить».|Drag a drawing’s segment on the layer track by its middle. The drawing under the playhead moves at once, any other one after a short hold (a quick swipe scrolls the timeline). The narrow edges of the segment change its length. Drop it on the start of another drawing to swap them. One “Undo” reverts the move.
+Копировать и вставить рисунки|Copy and paste drawings
+Долгое нажатие на рисунок без движения выделяет его голубым, повтор снимает; так выделяется несколько. «Копировать рисунки» запоминает выделенные или рисунок под плейхедом, «Вырезать рисунки» ещё и убирает их. «Вставить рисунки» ставит копии с плейхеда (внутри рисунка - сразу за ним), следующие сдвигаются.|A long press on a drawing without moving selects it in blue, another one deselects it; this way you can select several. “Copy drawings” stores the selected ones or the drawing under the playhead, “Cut drawings” also removes them. “Paste drawings” places copies at the playhead (inside a drawing - right after it), the following ones shift.
+Копировать рисунки|Copy drawings
+Вырезать рисунки|Cut drawings
+Вставить рисунки|Paste drawings
+строка рисунков, после «Удалить кадр»|drawings row, after “Delete frame”
+Вставка и вырезание отменяются одним «Отменить»; рисунки вставляются копиями, исходные не меняются.|Paste and cut are reverted with one “Undo”; drawings are pasted as copies, the originals stay unchanged.
+Сейчас не на экране: «{}» ({}) - {}|Not on screen now: “{}” ({}) - {}
+Стрелки к скрытым кнопкам в уроках|Arrows to hidden buttons in lessons
+Tutorial Arrows|Tutorial Arrows
+Урок показывает стрелку у края панели, если нужная кнопка за краем прокрутки; касания не перекрывает|The lesson shows an arrow at the panel edge when the button is scrolled out of view; it does not block touches
+Выделено: {} ✕|Selected: {} ✕
+«{}» правее, за краем панели «{}»: проведите по панели пальцем справа налево - кнопки уедут влево, и она появится|“{}” is further right, past the edge of the “{}”: swipe along the panel from right to left - the buttons move left and it appears
+«{}» левее, за краем панели «{}»: проведите по панели пальцем слева направо - кнопки уедут вправо, и она появится|“{}” is further left, past the edge of the “{}”: swipe along the panel from left to right - the buttons move right and it appears
+«{}» ниже, за краем панели «{}»: проведите по панели пальцем снизу вверх - список уедет вверх, и она появится|“{}” is further down, past the edge of the “{}”: swipe along the panel from bottom to top - the list moves up and it appears
+«{}» выше, за краем панели «{}»: проведите по панели пальцем сверху вниз - список уедет вниз, и она появится|“{}” is further up, past the edge of the “{}”: swipe along the panel from top to bottom - the list moves down and it appears
+переключите режим вверху на «Кости»|switch the mode at the top to “Bones”
+переключите режим вверху на «Сетка»|switch the mode at the top to “Mesh”
+откройте конструктор кистей: панель кисти над холстом → меню кистей → ⋮|open the brush studio: brush bar above the canvas → brush menu → ⋮
+выберите слой в списке или на таймлайне - строка рисунков появится над дорожками|select a layer in the list or on the timeline - the drawings row appears above the tracks
+выберите слой с ключами на таймлайне - строка появится над дорожками|select a layer with keys on the timeline - the row appears above the tracks
+выберите инструмент «Лассо» в левой панели|choose the “Lasso” tool in the left panel
+выберите инструмент «Кисть» в левой панели - панель кисти появится над холстом|choose the “Brush” tool in the left panel - the brush bar appears above the canvas
+откройте правую панель (кнопка «Правая панель» вверху или ручка у правого края холста) и нужную вкладку|open the right panel (the “Right panel” button at the top or the handle at the right edge of the canvas) and the needed tab
+откройте меню «Действия» (☰ вверху)|open the “Actions” menu (☰ at the top)
+разверните таймлайн (потяните его ручку вверх); на телефоне часть кнопок - под «Ещё» ⋮|expand the timeline (drag its handle up); on a phone some buttons are under “More” ⋮
+выберите слой на холсте или в списке слоёв|select a layer on the canvas or in the layers list
+Точная регулировка|Fine adjustment
+конструктор кистей|brush studio
+левая панель|left panel
+меню кистей|brush menu
+панель над холстом|bar above the canvas
+панель кисти|brush bar
 """

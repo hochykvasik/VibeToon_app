@@ -68,6 +68,7 @@ private val RU: Map<String, String> = mapOf(
     "Layer Pivot Editing" to "Правка опорной точки слоя",
     "Temporary Pivots" to "Временные опорные точки",
     "Show Motion Path" to "Показывать траекторию движения",
+    "Tutorial Arrows" to "Стрелки к скрытым кнопкам в уроках",
     "Quick Selection" to "Быстрый выбор слоя касанием",
     "Auto Pixel Edit Mode" to "Авто-режим правки пикселей",
     "Manually Close Selections" to "Замыкать выделение вручную",
@@ -128,7 +129,7 @@ private val TABS: List<Pair<String, List<Item>>> = listOf(
     "Display" to listOf<Item>(
         Toggle("Left Handed"), Toggle("Show Grid"), Toggle("Show Symbol Context"),
         Toggle("Symbol Context Opacity"), Toggle("Checker Pattern in Thumbnails"), Toggle("Selection Mask Visibility"),
-        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Toggle("Hide Selection Frame While Drawing"), Action("Reset")
+        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Toggle("Hide Selection Frame While Drawing"), Toggle("Tutorial Arrows"), Action("Reset")
     ),
     "Gestures" to toggles(
         "Finger Drawing", "Rotate Canvas 2 Fingers", "Pinch to Refocus", "Double Tap & Drag for Multi-select",
@@ -223,7 +224,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                         when (item) {
                             is Toggle -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val st = com.vibetoon.ui.theme.LocalAppSettings.current
-                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys", "Hide Selection Frame While Drawing")
+                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Tutorial Arrows", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys", "Hide Selection Frame While Drawing")
                                 Column(Modifier.weight(1f)) {
                                     Text(ru(item.title), fontSize = 14.sp)
                                     if (!available) Text("В разработке", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -238,6 +239,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                         "Touch Detection" -> Text("Защита от ладони: касания пальцем игнорируются во время касания пера и 1,2 секунды после него; наведение не блокирует палец", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Double Tap & Drag for Multi-select" -> Text("Transform: двойной тап и протяжка выбирают видимые незаблокированные слои по центру рамки; без костей", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Manually Close Selections" -> Text("Для растрового лассо: замкните у начала или продолжайте от конца; остальные способы выделения не меняются", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        "Tutorial Arrows" -> Text("Урок показывает стрелку у края панели, если нужная кнопка за краем прокрутки; касания не перекрывает", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Show Motion Path" -> Text("Только корневой слой или кость: без родителя, камеры проекта и ретайминга; не экспортируется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Pinch to Refocus" -> Text("Двойной тап по кнопке фокуса на верхней панели; жест щипка не меняется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Follow Camera" -> Text("При воспроизведении центрирует выбранный слой или кость; не меняет экспорт", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -281,6 +283,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                 else if (item.title == "Double Tap & Drag for Multi-select" && st != null) Switch(checked = st.doubleTapMultiSelect, onCheckedChange = { st.doubleTapMultiSelect = it; st.saveSprint68() })
                                 else if (item.title == "Manually Close Selections" && st != null) Switch(checked = st.manualSelectionClose, onCheckedChange = { st.manualSelectionClose = it; st.saveSprint68() })
                                 else if (item.title == "Show Motion Path" && st != null) Switch(checked = st.showMotionPath, onCheckedChange = { st.showMotionPath = it; st.saveSprint68() })
+                                else if (item.title == "Tutorial Arrows" && st != null) Switch(checked = st.coachArrows, onCheckedChange = { st.coachArrows = it; st.saveSprint68() })
                                 else if (item.title == "Pinch to Refocus" && st != null) Switch(checked = st.refocusButton, onCheckedChange = { st.refocusButton = it; st.saveSprint68() })
                                 else if (item.title == "Follow Camera" && st != null) Switch(checked = st.followCamera, onCheckedChange = { st.followCamera = it; st.saveSprint68() })
                                 else if (item.title == "Pipette (Long Press)" && st != null) Switch(checked = st.longPressPicker, onCheckedChange = { st.longPressPicker = it; st.saveSprint68() })

@@ -83,6 +83,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
+import com.vibetoon.ui.shell.coachTarget
 
 private const val TAB_TRANSFORM = "Трансформация"
 private const val TAB_TEXT = "Текст"
@@ -274,13 +275,20 @@ fun InspectorPanel(vm: MainViewModel, modifier: Modifier = Modifier) {
         com.vibetoon.ui.shell.SafeScrollableTabRow(selectedTabIndex = selectedIndex, tabCount = tabs.size, edgePadding = 0.dp) {
             tabs.forEachIndexed { i, title ->
                 Tab(
+                    // 0.3.6: цели уроков - вкладки свойств (в ряду с прокруткой: урок подскажет, куда листать ряд)
+                    modifier = when (title) {
+                        TAB_TRANSFORM -> Modifier.coachTarget("props:transform")
+                        TAB_EFFECTS -> Modifier.coachTarget("props:effects")
+                        TAB_CROP -> Modifier.coachTarget("props:crop")
+                        else -> Modifier
+                    },
                     selected = selectedIndex == i,
                     onClick = { tabName = title },
                     text = { Text(title, fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 )
             }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp).coachTarget("props:sliders")) {
             when (tabs.getOrNull(selectedIndex)) {
                 TAB_TRANSFORM -> TransformTab(state, playing, uniform, vm)
                 TAB_TIME -> selectedId?.let { com.vibetoon.ui.SymbolTimeTab(vm, it) }

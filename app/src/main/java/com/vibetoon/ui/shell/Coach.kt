@@ -91,6 +91,11 @@ object Coach {
 
     /** Границы зарегистрированных кнопок в координатах окна. */
     val bounds = mutableStateMapOf<String, Rect>()
+    /**
+     * 0.3.6: геометрия цели во время урока - полный прямоугольник (без обрезки) и видимая часть ближайшего обрезающего
+     * контейнера (прокручиваемая строка/столбец, панель); по ним CoachScroll понимает, куда листать.
+     */
+    val geometry = mutableStateMapOf<String, Pair<Rect, Rect?>>()
     /** Popup имеет собственное окно; подсветку для него рисуем внутри самого Popup. */
     var popupTargetVisible by mutableStateOf(false)
     /** 0.3.2: показанные сейчас цели внутри Popup меню кистей (CoachMenuTargets.POPUP). */
@@ -117,8 +122,11 @@ object Coach {
  */
 fun Modifier.coachTarget(id: String): Modifier = composed {
     val popup = com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(id)
-    DisposableEffect(id) { onDispose { Coach.bounds.remove(id); Coach.popupShown.remove(id) } }
+    DisposableEffect(id) { onDispose { Coach.bounds.remove(id); Coach.popupShown.remove(id); Coach.geometry.remove(id) } }
     val base = onGloballyPositioned { Coach.bounds[id] = it.boundsInWindow() }
+        // 0.3.6: геометрия пишется всегда (урок может начаться, когда строка уже прокручена и больше не двигается);
+        // одинаковую не пишем, а без урока её никто не читает - лишних перерисовок нет
+        .onGloballyPositioned { coachGeometryOf(it).let { g -> if (Coach.geometry[id] != g) Coach.geometry[id] = g } }
         .then(if (popup) Modifier.onGloballyPositioned { if (Coach.popupShown[id] != true) Coach.popupShown[id] = true } else Modifier)
     val lit = popup && Coach.session?.steps?.getOrNull(Coach.index)?.targets?.contains(id) == true
     if (!lit) base else {
@@ -130,6 +138,24 @@ fun Modifier.coachTarget(id: String): Modifier = composed {
             drawRoundRect(color.copy(alpha = a), cornerRadius = CornerRadius(12f), style = Stroke(width = 5f))
         })
     }
+}
+
+/**
+ * 0.3.6: полный прямоугольник цели в окне и видимая часть ближайшего предка, который её обрезает (первый предок, чьи
+ * видимые границы не вмещают цель целиком, - окно прокручиваемой строки/столбца или панели).
+ */
+private fun coachGeometryOf(c: androidx.compose.ui.layout.LayoutCoordinates): Pair<Rect, Rect?> {
+    val p = c.positionInWindow()
+    val full = Rect(p, Size(c.size.width.toFloat(), c.size.height.toFloat()))
+    var up = c.parentLayoutCoordinates
+    var depth = 0
+    while (up != null && up.isAttached && depth++ < 40) {
+        val b = up.boundsInWindow()
+        val holds = b.left <= full.left + 0.5f && b.top <= full.top + 0.5f && b.right >= full.right - 0.5f && b.bottom >= full.bottom - 0.5f
+        if (!holds) return full to b
+        up = up.parentLayoutCoordinates
+    }
+    return full to null
 }
 
 /** Спринт 59: последние размеры окна подсказки и области (px) - для перетаскивания между перерисовками; не состояние. */
@@ -174,22 +200,49 @@ fun CoachOverlay(dialog: Boolean = false) {
         .filterNot { com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(it) }   // 0.3.2: рамка - в самом Popup
         .mapNotNull { id -> Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } }
     val rect = rects.firstOrNull()
+    // 0.3.6: для каждой скрытой цели - где она (за краем прокручиваемой панели и в какой стороне, панель скрыта,
+    // кнопки нет в этом режиме) и конкретная подсказка: куда вести пальцем или как туда попасть
+    val vpBox = com.vibetoon.domain.tutorial.CoachScroll.Box(origin.x, origin.y, origin.x + viewport.width, origin.y + viewport.height)
+    fun boxOf(r: Rect) = com.vibetoon.domain.tutorial.CoachScroll.Box(r.left, r.top, r.right, r.bottom)
+    val places = status.hidden.filterNot { com.vibetoon.domain.tutorial.CoachMenuTargets.inActionsMenu(it) || com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(it) }
+        .associateWith { id ->
+            val g = Coach.geometry[id]
+            com.vibetoon.domain.tutorial.CoachScroll.classify(g?.first?.let(::boxOf), g?.second?.let(::boxOf), vpBox)
+        }
+    val arrowsOn = com.vibetoon.ui.theme.LocalAppSettings.current?.coachArrows != false
+    val arrows = if (!arrowsOn) emptyList() else places.mapNotNull { (id, pl) ->
+        val g = Coach.geometry[id] ?: return@mapNotNull null
+        com.vibetoon.domain.tutorial.CoachScroll.arrow(pl, boxOf(g.first), g.second?.let(::boxOf), vpBox, 0f)
+    }
     // автопроверка шага: ни одной цели не на экране - в окне подсказка, где их искать
     val targetHidden = status.allHidden
     // часть кнопок видна, часть - в другом режиме или подменю: подсказка с местом каждой скрытой
-    val hiddenHints = if (targetHidden) emptyList() else status.hidden.mapNotNull { step.hints[it] }
+    val hiddenHints = status.hidden.mapNotNull { id -> step.hints[id]?.let { h -> CoachHint(h.first, h.second, places[id]) } }
     val geo = remember { CoachGeo() }
     Box(Modifier.fillMaxSize().onGloballyPositioned {
         origin = it.positionInWindow()
         viewport = Size(it.size.width.toFloat(), it.size.height.toFloat())
     }) {
-        if (rects.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
+        if (rects.isNotEmpty() || arrows.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {   // только рисование: касания проходят к кнопкам
             val grow = 4f + 10f * k
             for (r in rects) {
                 val tl = r.topLeft - Offset(grow, grow)
                 val sz = Size(r.width + grow * 2, r.height + grow * 2)
                 drawRoundRect(s.color.copy(alpha = 0.25f + 0.2f * k), tl, sz, CornerRadius(18f), style = Stroke(width = 14f))
                 drawRoundRect(s.color, tl, sz, CornerRadius(18f), style = Stroke(width = 5f))
+            }
+            // 0.3.6: стрелка у края панели в сторону кнопки за краем (размер в dp - учитывает масштаб интерфейса)
+            val arm = 12.dp.toPx(); val inset = 14.dp.toPx() + 4.dp.toPx() * k
+            for ((ax, ay, deg) in arrows) {
+                val rad = Math.toRadians(deg.toDouble())
+                val dx = Math.cos(rad).toFloat(); val dy = Math.sin(rad).toFloat()
+                val tip = Offset(ax - origin.x - dx * (inset - arm), ay - origin.y - dy * (inset - arm))
+                val back = Offset(tip.x - dx * arm, tip.y - dy * arm)
+                val side = Offset(-dy * arm * 0.8f, dx * arm * 0.8f)
+                for ((w, a) in listOf(9.dp.toPx() to 0.35f, 4.dp.toPx() to 1f)) {
+                    drawLine(s.color.copy(alpha = a), back + side, tip, strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(s.color.copy(alpha = a), back - side, tip, strokeWidth = w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
             }
         }
         // спринт 53: подсвеченная кнопка внизу (таймлайн, строка рисунков) - карточка уходит наверх, чтобы не закрывать её
@@ -225,7 +278,7 @@ fun CoachOverlay(dialog: Boolean = false) {
 
 /** Развёрнутое окно: шапка (перетаскивание, свернуть, закрыть), текст шага с прокруткой, «Пропустить / Назад / Далее». */
 @Composable
-private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, geo: CoachGeo, hiddenHints: List<Pair<String, String>> = emptyList()) {
+private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, geo: CoachGeo, hiddenHints: List<CoachHint> = emptyList()) {
     Column(Modifier.padding(start = 12.dp, end = 6.dp, top = 2.dp, bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth().height(36.dp).coachDrag(geo), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.DragIndicator, L("Перетащите, чтобы передвинуть подсказку"), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
@@ -241,11 +294,11 @@ private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, 
         Column(Modifier.weight(1f, fill = false).padding(end = 6.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(step.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(step.text, fontSize = 13.sp, lineHeight = 18.sp)
-            if (targetHidden)
+            // 0.3.6: у каждой скрытой кнопки - своя подсказка по геометрии: куда вести пальцем или как туда попасть;
+            // общая фраза - только если у шага нет описаний мест
+            if (targetHidden && hiddenHints.isEmpty())
                 Text("Кнопка сейчас не видна: выберите слой или откройте нужную панель или режим (на телефоне часть кнопок таймлайна - под «Ещё» ⋮).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-            // 0.3.0: остальные кнопки шага, которых сейчас нет на экране, - где их найти
-            for ((label, where) in hiddenHints)
-                Text("Сейчас не видно: «${L(label)}» - ${L(where)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            for (h in hiddenHints) Text(coachHintText(h), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = Coach::stop) { Text("Пропустить") }
@@ -269,4 +322,23 @@ private fun CoachCompactBar(s: Coach.Session, step: CoachStep, geo: CoachGeo) {
         IconButton(Coach::toggleCompact, Modifier.size(38.dp)) { Icon(Icons.Default.CropSquare, L("Развернуть подсказку"), Modifier.size(18.dp)) }
         IconButton(Coach::stop, Modifier.size(38.dp)) { Icon(Icons.Default.Close, L("Закрыть урок"), Modifier.size(18.dp)) }
     }
+}
+
+/** 0.3.6: скрытая кнопка шага - подпись, место из урока и где она сейчас (CoachScroll). */
+class CoachHint(val label: String, val where: String, val place: com.vibetoon.domain.tutorial.CoachScroll.Place?)
+
+/**
+ * Текст подсказки (русский шаблон - Text переводит его вместе с подставленными подписью, панелью и маршрутом):
+ * за краем панели - где кнопка и куда вести пальцем; панели или кнопки нет на экране - как туда попасть.
+ */
+@Composable
+private fun coachHintText(h: CoachHint): String {
+    val label = h.label
+    val where = h.where
+    val dir = h.place?.takeIf { it.kind == com.vibetoon.domain.tutorial.CoachScroll.Kind.SCROLL }?.dir
+    if (dir != null)
+        return com.vibetoon.domain.tutorial.CoachScroll.fill(com.vibetoon.domain.tutorial.CoachScroll.hint(dir), label, com.vibetoon.domain.tutorial.CoachScroll.panelOf(where))
+    val route = com.vibetoon.domain.tutorial.CoachScroll.route(where)
+    return if (route != null) "Сейчас не на экране: «$label» ($where) - $route"
+    else "Сейчас не видно: «${L(label)}» - ${L(where)}"
 }

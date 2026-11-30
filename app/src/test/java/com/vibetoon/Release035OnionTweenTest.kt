@@ -120,7 +120,7 @@ class Release035OnionTweenTest {
         val g = OnionTween.plan(50, listOf(0, 100), 0, 100, on.copy(before = 4, after = 4))
         assertEquals(8, g.size)
         assertEquals(g, OnionTween.limit(g, 1))
-        val big = OnionTween.limit(g, 20)   // группа из 20 слоёв: 64 / 20 = 3 призрака
+        val big = OnionTween.limit(g, 60)   // 0.3.6: блок из 60 узлов: 192 / 60 = 3 призрака
         assertEquals(3, big.size)
         assertTrue(big.map { it.index }.max() <= 1)
         assertEquals(2, OnionTween.limit(g, OnionTween.MAX_NODES).size)   // самая большая группа - два ближайших (до и после)

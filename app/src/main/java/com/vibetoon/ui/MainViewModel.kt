@@ -747,7 +747,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 52: состояние спринта 51 тоже не переходит в следующий проект (призраки кальки прошлого проекта
         // попадали в таблицу псевдонимов нового до первого обновления кальки)
         ghosts = emptyList(); heldCellIds = emptySet()
-        tweenGhosts = emptyList(); tweenGhostNodes = emptyMap(); tweenKeyMemo = null; tweenStamp = null; tweenSilent = emptySet()
+        tweenGhosts = emptyList(); tweenGhostNodes = emptyMap(); tweenKeyMemo = null; tweenUnitMemo = null; tweenUnitUsed = null; _cellPick.value = null; frameClip = null; _hasFrameClip.value = false; tweenStamp = null; tweenSilent = emptySet()
         _cellMap.value = emptyMap(); _cellSpans.value = emptyMap(); _duplicateAsk.value = null
         _perspTool.value = false
         _perspOverlay.value = FloatArray(0)
@@ -3683,14 +3683,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val options = com.vibetoon.domain.render.SceneOptions.capture(media, layerProps)
         val inputs = com.vibetoon.domain.render.GroupSceneInputs.build(groupDeformationAnchors, warpIds, perspIds,
             _frame.value, base, _animation.value, _fx.value, warpGridSizes)
-        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, tweenLinks(), boneHeads(), inputs.warps,
-            independentBones(), meshesNow(), inputs.perspectives, boneTails(), effectiveSkins(), turbNow(), fxNow(), cameraIdNow(),
+        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, tweenLinks(), tweenBones(boneHeads()), inputs.warps,
+            tweenBoneSet(independentBones()), tweenMeshes(meshesNow()), inputs.perspectives, tweenBones(boneTails()), tweenSkins(effectiveSkins()), turbNow(), fxNow(), cameraIdNow(),
             options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = dense, leafPivots = withTweenGhosts(pivotOverrides),
             stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxLayers, _animation.value, _frame.value),
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxLayers, _animation.value, _frame.value),
             layerMasks = options.layerMasks, maskSources = options.maskSources,
             pathPlaces = options.pathPlaces { lid -> effective(com.vibetoon.domain.anim.PathLayerMath.progressId(lid)).dx } + tweenPathPlaces(options),
+            virtualNodes = tweenVirtualNodes(),   // 0.3.6: водители призраков твиннинга вне дерева
             deformCache = deformCache, crops = cropTable())
+    }
+
+    // ---- 0.3.6: водители призраков твиннинга (кости, null-объекты, слои по привязке) в позе кадра призрака ----
+
+    /** Таблица костей (сустав/конец) с записями для копий-костей призраков. */
+    private fun tweenBones(table: Map<Int, Pair<Float, Float>>): Map<Int, Pair<Float, Float>> {
+        if (tweenGhosts.isEmpty() || table.isEmpty()) return table
+        var out: HashMap<Int, Pair<Float, Float>>? = null
+        for (t in tweenGhosts) for (src in t.drivers) {
+            val v = table[src] ?: continue
+            (out ?: HashMap(table).also { out = it })[t.ids.getValue(src)] = v
+        }
+        return out ?: table
+    }
+
+    /** Кости с независимым поворотом - и их копии. */
+    private fun tweenBoneSet(set: Set<Int>): Set<Int> {
+        if (tweenGhosts.isEmpty() || set.isEmpty()) return set
+        val extra = tweenGhosts.flatMap { t -> t.drivers.filter { it in set }.map { t.ids.getValue(it) } }
+        return if (extra.isEmpty()) set else set + extra
+    }
+
+    /** Виртуальные копии-водители, которые - узлы дерева (не кости): копия -> исходный узел. */
+    private fun tweenVirtualNodes(): Map<Int, Int> {
+        if (tweenGhosts.isEmpty()) return emptyMap()
+        val boneIds = _bones.value.mapTo(HashSet()) { it.id }
+        val out = HashMap<Int, Int>()
+        for (t in tweenGhosts) for (src in t.drivers) if (src !in boneIds) out[t.ids.getValue(src)] = src
+        return out
+    }
+
+    /** Скининг копий: слой-копия скиннингован к копиям своих костей (поза кадра призрака) или к настоящим. */
+    private fun tweenSkins(skins: Map<Int, Map<Int, Float>>): Map<Int, Map<Int, Float>> {
+        if (tweenGhosts.isEmpty() || skins.isEmpty()) return skins
+        var out: HashMap<Int, Map<Int, Float>>? = null
+        for (t in tweenGhosts) for ((src, gid) in t.ids) {
+            val sk = skins[src] ?: continue
+            (out ?: HashMap(skins).also { out = it })[gid] = sk.mapKeys { (b, _) -> t.ids[b] ?: b }
+        }
+        return out ?: skins
+    }
+
+    /** Сетки копий: та же сетка, смещения вершин - на кадре призрака (без пинов: призрак - ориентир). */
+    private fun tweenMeshes(meshes: Map<Int, Pair<Mesh, FloatArray>>): Map<Int, Pair<Mesh, FloatArray>> {
+        if (tweenGhosts.isEmpty() || meshes.isEmpty()) return meshes
+        var out: HashMap<Int, Pair<Mesh, FloatArray>>? = null
+        for (t in tweenGhosts) for ((src, gid) in t.ids) {
+            if (src in t.drivers) continue
+            val m = meshes[src]?.first ?: continue
+            val off = runCatching { MeshMath.offsets(src, m, t.g.frame, base, _animation.value, _fx.value) }.getOrNull() ?: continue
+            (out ?: HashMap(meshes).also { out = it })[gid] = m to off
+        }
+        return out ?: meshes
     }
 
     /** 0.3.5: места на пути для призраков твиннинга - положение на пути на кадре призрака. */
@@ -3711,11 +3765,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun tweenLinks(): Map<Int, Int> {
         val l = _links.value
         if (tweenGhosts.isEmpty()) return l
-        val owner = tweenGhosts[0].owner
-        val parent = l[owner] ?: return l
-        val out = HashMap(l)
-        for (t in tweenGhosts) t.ids[owner]?.let { out[it] = parent }
-        return out
+        // 0.3.6: привязка каждой копии (не только корня) - к копии водителя в позе кадра призрака или к настоящему
+        var out: HashMap<Int, Int>? = null
+        for (t in tweenGhosts) for ((src, gid) in t.ids) {
+            val parent = l[src] ?: continue
+            (out ?: HashMap(l).also { out = it })[gid] = t.ids[parent] ?: parent
+        }
+        return out ?: l
     }
 
     /** Спринт 46: обрезка слоёв для сцены (и черновик рамки вкладки «Обрезка» - предпросмотр до «Применить»). */
@@ -6255,12 +6311,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // состояния и считается при каждой сборке сцены (дёшево: без файлов и текстур), поэтому скраббинг и Play не делают
     // лишних pushScene; ключи поддерева кэшируются, пока не изменились анимация, плашки и выбор.
 
-    private class TweenGhost(val g: com.vibetoon.domain.project.OnionTween.Ghost, val owner: Int, val ids: Map<Int, Int>)
+    /**
+     * Призрак твиннинга: место/кадр [g], выбранный узел [owner] (касание призрака выбирает его), таблица копий [ids]
+     * (исходный id -> id копии: узлы дерева и виртуальные «водители»), узлы с тонировкой [full], верхушки копии [tops]
+     * (у них непрозрачность кальки), виртуальные водители [drivers] (кости и слои вне копии, в позе кадра призрака).
+     */
+    private class TweenGhost(val g: com.vibetoon.domain.project.OnionTween.Ghost, val owner: Int, val ids: Map<Int, Int>,
+                             val full: Set<Int> = ids.keys, val tops: Set<Int> = setOf(owner), val drivers: Set<Int> = emptySet())
     private var tweenGhosts: List<TweenGhost> = emptyList()
     /** id призрака -> (призрак, исходный узел). */
     private var tweenGhostNodes: Map<Int, Pair<TweenGhost, Int>> = emptyMap()
     private var tweenKeyMemo: Triple<List<Int>, Any, Any>? = null
     private var tweenKeyFrames: List<Int> = emptyList()
+    /** Блок призрака текущего выбора (кэш: пересчёт только при смене дерева, выбора, привязок, костей или анимации). */
+    private var tweenUnitMemo: Pair<List<Any?>, com.vibetoon.domain.project.OnionTween.Unit?>? = null
 
     /** Трансформация узла [id] на кадре [f] по ключам (без живой правки текущего кадра), с плашкой и видимостью. */
     private fun transformAt(id: Int, f: Int): LayerTransform {
@@ -6291,33 +6355,78 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return tweenKeyFrames
     }
 
+    /** У узла есть свои ключи трансформации или положения на пути (он движется во времени). */
+    private fun tweenMoves(id: Int): Boolean {
+        val tr = _animation.value.tracks
+        return tr[id]?.keys?.isNotEmpty() == true || tr[com.vibetoon.domain.anim.PathLayerMath.progressId(id)]?.keys?.isNotEmpty() == true
+    }
+
+    /**
+     * 0.3.6: цели кальки твиннинга для выбора [sel]: слой/группа - он сам; кость - все слои, которые двигает её скелет
+     * (привязки и скининг); слой костей - слои его костей; null-объект - привязанные к нему слои. Пусто - без кальки.
+     */
+    private fun tweenTargets(sel: Int): Set<Int> {
+        val links = _links.value
+        val boneIds = _bones.value.mapTo(HashSet()) { it.id }
+        val skins: Map<Int, Collection<Int>> = skinLayers.mapValues { it.value.keys }
+        if (sel in boneIds) return com.vibetoon.domain.project.OnionTween.drivenBy(roots, com.vibetoon.domain.project.OnionTween.rigBones(sel, links, boneIds), links, skins)
+        if (sel >= BONE_ID_BASE) return emptySet()
+        val m = media.firstOrNull { it.id == sel }
+        if (m != null && (m.kind == MediaKind.CAMERA || m.kind == MediaKind.PATH || m.cells.size > 1)) return emptySet()   // рисунки-кадры - обычная калька
+        if (m != null && m.kind == MediaKind.BONES) {
+            val own = _bones.value.filter { it.layer == sel }.mapTo(HashSet()) { it.id }
+            return com.vibetoon.domain.project.OnionTween.drivenBy(roots, own, links, skins)
+        }
+        if (m != null && m.isRig) return com.vibetoon.domain.project.OnionTween.drivenBy(roots, setOf(sel), links, skins)
+        return setOf(sel)
+    }
+
+    /** Блок призрака выбора [sel] (кэш по входам; null - калька твиннинга для выбора не строится). */
+    private fun tweenUnit(sel: Int): com.vibetoon.domain.project.OnionTween.Unit? {
+        val key = listOf<Any?>(sel, roots, _links.value, _bones.value, skinLayers, _animation.value.tracks, layerProps, _editingSymbol.value)
+        val memo = tweenUnitMemo
+        // сравнение по identity (неизменяемые снимки состояния), выбор и открытый символ - по значению
+        if (memo != null && memo.first.indices.all { i -> if (i == 0 || i == key.size - 1) memo.first[i] == key[i] else memo.first[i] === key[i] }) return memo.second
+        val targets = tweenTargets(sel).filterTo(LinkedHashSet()) { !noTweenOnion(it) }
+        val u = if (targets.isEmpty()) null else com.vibetoon.domain.project.OnionTween.unit(roots, targets, _links.value,
+            skinLayers.mapValues { it.value.keys }, ::tweenMoves)
+        tweenUnitMemo = key to u
+        return u
+    }
+
     /** Призраки твиннинга выбранного слоя/группы на текущем кадре (пусто - калька выключена или слой не анимирован). */
     private fun tweenGhostsNow(): List<TweenGhost> {
         val st = _onionSettings.value
         if (!st.tween || !com.vibetoon.domain.project.OnionSkin.activeNow(_onion.value, _playing.value, st)) return emptyList()
         val sel = _selected.value ?: return emptyList()
-        if (sel >= BONE_ID_BASE || noTweenOnion(sel)) return emptyList()
-        val m = media.firstOrNull { it.id == sel }
-        if (m != null && (m.kind == MediaKind.CAMERA || m.kind == MediaKind.PATH || m.isRig || m.cells.size > 1)) return emptyList()   // рисунки-кадры - обычная калька
-        val node = com.vibetoon.domain.project.OnionTween.find(roots, sel) ?: return emptyList()
-        val ids = com.vibetoon.domain.project.OnionTween.subtree(node) ?: return emptyList()
+        if (noTweenOnion(sel)) return emptyList()
+        val u = tweenUnit(sel) ?: return emptyList()
         val cam = cameraIdNow()
-        if (cam >= 0 && cam in ids) return emptyList()
+        if (cam >= 0 && (cam in u.nodes || cam in u.drivers)) return emptyList()
+        // водители с ключами (или с движущимися водителями выше) - виртуальные копии в позе кадра призрака; неподвижные
+        // остаются настоящими (привязка копии ведёт к ним)
+        val links = _links.value
+        val virt = u.drivers.filter { d -> tweenMoves(d) || com.vibetoon.domain.project.OnionTween.closure(listOf(d), links).any(::tweenMoves) }
+        val ids = u.nodes + virt
+        if (ids.size > com.vibetoon.domain.project.OnionTween.MAX_NODES) return emptyList()
         val keys = tweenKeysOf(ids)
         if (keys.isEmpty()) return emptyList()
         val f = _frame.value
         val plan = com.vibetoon.domain.project.OnionTween.limit(
             com.vibetoon.domain.project.OnionTween.plan(f, keys, 0, (_animation.value.settings.durationFrames - 1).coerceAtLeast(0), st), ids.size)
         if (plan.isEmpty()) return emptyList()
-        val now = ids.map { effective(it) }
+        val rest = _boneMode.value && _bindPose.value
+        val boneIds = _bones.value.mapTo(HashSet()) { it.id }
+        val now = ids.map { if (rest && it in boneIds) LayerTransform() else effective(it) }
+        val tops = u.tops.toHashSet(); val drivers = virt.toHashSet()
         val out = ArrayList<TweenGhost>(plan.size)
         for (g in plan) {
-            val at = ids.map { transformAt(it, g.frame) }
-            if (at[0].opacity <= 0f) continue                       // слой на кадре призрака не виден (вне плашки)
+            val at = ids.map { if (rest && it in boneIds) LayerTransform() else transformAt(it, g.frame) }
+            if (u.tops.all { t -> at[ids.indexOf(t)].opacity <= 0f }) continue   // блок на кадре призрака не виден (вне плашки)
             if (ids.indices.all { com.vibetoon.domain.project.OnionTween.same(at[it], now[it]) }) continue   // совпал бы с самим слоем
             val map = HashMap<Int, Int>(ids.size * 2)
             ids.forEachIndexed { i, id -> map[id] = com.vibetoon.domain.project.OnionTween.ghostId(g.slot, i, com.vibetoon.domain.model.SceneDomain.isMedia(id)) }
-            out += TweenGhost(g, sel, map)
+            out += TweenGhost(g, sel, map, u.full, tops, drivers)
         }
         return out
     }
@@ -6331,27 +6440,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Входы, от которых зависят призраки твиннинга (ссылки сравниваются по identity: без глубокого сравнения анимации). */
     private class TweenStamp(val frame: Int, val sel: Int?, val st: com.vibetoon.domain.project.OnionSettings, val on: Boolean, val playing: Boolean,
-                             val anim: Any, val clips: Any, val roots: Any) {
+                             val anim: Any, val clips: Any, val roots: Any, val links: Any? = null, val bones: Any? = null, val rest: Boolean = false) {
         fun sameAs(o: TweenStamp?): Boolean = o != null && frame == o.frame && sel == o.sel && st == o.st && on == o.on && playing == o.playing &&
-            anim === o.anim && clips === o.clips && roots === o.roots
+            anim === o.anim && clips === o.clips && roots === o.roots && links === o.links && bones === o.bones && rest == o.rest
     }
     private var tweenStamp: TweenStamp? = null
-    private fun tweenStampNow() = TweenStamp(_frame.value, _selected.value, _onionSettings.value, _onion.value, _playing.value, _animation.value, _clips.value, roots)
+    private fun tweenStampNow() = TweenStamp(_frame.value, _selected.value, _onionSettings.value, _onion.value, _playing.value, _animation.value, _clips.value, roots,
+        _links.value, _bones.value, _boneMode.value && _bindPose.value)
 
     /** Пересчёт призраков твиннинга перед сборкой сцены. */
     private fun updateTweenGhosts() {
         val list = tweenGhostsNow()
         tweenStamp = tweenStampNow()
         tweenGhosts = list
+        tweenUnitUsed = if (list.isEmpty()) null else tweenUnitMemo?.second
         tweenGhostNodes = if (list.isEmpty()) emptyMap() else HashMap<Int, Pair<TweenGhost, Int>>().apply {
             for (t in list) for ((src, gid) in t.ids) put(gid, t to src)
         }
         tweenSilent = if (list.isEmpty()) emptySet() else {
-            val srcs = list[0].ids.keys
+            val srcs = list[0].ids.keys - list[0].drivers
             val rig = media.filter { it.isRig && it.id in srcs }.mapTo(HashSet()) { it.id }
             rig + com.vibetoon.domain.model.LayerMasks.sources(layerProps).filter { it in srcs }
         }
     }
+    /** Блок, по которому построены текущие [tweenGhosts]. */
+    private var tweenUnitUsed: com.vibetoon.domain.project.OnionTween.Unit? = null
     /** Узлы поддерева призрака, которые не рисуются (null-объекты, слои-маски). */
     private var tweenSilent: Set<Int> = emptySet()
 
@@ -6369,10 +6482,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Корни сцены с копиями-призраками твиннинга под стопкой своего слоя (дальние - ниже ближних). */
     private fun withTweenRoots(rs: List<com.vibetoon.domain.model.Node>): List<com.vibetoon.domain.model.Node> {
         if (tweenGhosts.isEmpty()) return rs
-        val owner = tweenGhosts[0].owner
-        val node = com.vibetoon.domain.project.OnionTween.find(rs, owner) ?: return rs
-        val copies = tweenGhosts.sortedByDescending { it.g.index }.map { t -> com.vibetoon.domain.project.OnionTween.copy(node) { t.ids[it] ?: it } }
-        return com.vibetoon.domain.project.OnionTween.insert(rs, owner, copies)
+        // 0.3.6: копия - блок (выбранное поддерево, при движущемся родителе - с ним; у кости - все слои её скелета)
+        val u = tweenUnitUsed ?: return rs
+        val copies = tweenGhosts.sortedByDescending { it.g.index }.flatMap { t -> com.vibetoon.domain.project.OnionTween.copyUnit(rs, u) { t.ids[it] ?: it } }
+        return com.vibetoon.domain.project.OnionTween.insert(rs, u.insertAt, copies)
     }
 
     /**
@@ -6381,9 +6494,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun tweenGhostTransform(id: Int): LayerTransform? {
         val (t, src) = tweenGhostNodes[id] ?: return null
+        if (src in t.drivers && _boneMode.value && _bindPose.value && src >= BONE_ID_BASE) return LayerTransform()   // Bind Pose: кости не двигают
         val lt = transformAt(src, t.g.frame)
         if (src in tweenSilent) return lt.copy(opacity = 0f)
-        return if (src == t.owner) lt.copy(opacity = lt.opacity * t.g.alpha) else lt
+        return if (src in t.tops) lt.copy(opacity = lt.opacity * t.g.alpha) else lt
     }
 
     /** Кадр призрака твиннинга, которого коснулись на холсте: выбирается сам слой (призрак не выбирается). */
@@ -6865,6 +6979,95 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_selected.value != m.id) selectLayer(m.id)
         val swapped = m.cells.any { it.start == to }
         commitCellEdit(m.id, edit, if (swapped) "Рисунки поменялись местами: ${from + 1} ⇄ ${to + 1}" else "Рисунок перенесён: ${from + 1} → ${to + 1}")
+    }
+
+    // ---- 0.3.6: выделение рисунков и буфер (Копировать / Вырезать / Вставить) ----
+
+    private val _cellPick = MutableStateFlow<Pair<Int, Set<Int>>?>(null)
+    /** Выделенные рисунки: слой -> начала рисунков (долгое нажатие на рисунок без сдвига). */
+    val cellPick: StateFlow<Pair<Int, Set<Int>>?> = _cellPick.asStateFlow()
+    private var frameClip: com.vibetoon.domain.project.FrameClipboard.Clip? = null
+    private val _hasFrameClip = MutableStateFlow(false)
+    /** В буфере есть рисунки этого проекта («Вставить» доступна). */
+    val hasFrameClip: StateFlow<Boolean> = _hasFrameClip.asStateFlow()
+
+    /** Долгое нажатие на рисунок без сдвига: выделить / снять выделение (выделение - одного слоя). */
+    fun toggleCellPick(layerId: Int, start: Int) {
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE } ?: return
+        if (m.cells.none { it.start == start }) return
+        val cur = _cellPick.value?.takeIf { it.first == layerId }?.second ?: emptySet()
+        val next = com.vibetoon.domain.project.FrameClipboard.toggle(cur, start)
+        _cellPick.value = if (next.isEmpty()) null else layerId to next
+        if (_selected.value != layerId) selectLayer(layerId)
+        _state.value = UiState.Message(if (next.isEmpty()) "Выделение рисунков снято" else "Выделено рисунков: ${next.size} - «Копировать» или «Вырезать»")
+    }
+
+    fun clearCellPick() { _cellPick.value = null }
+
+    /** Рисунки для буфера: выделенные на слое [m] или рисунок на плейхеде. */
+    private fun pickedStarts(m: MediaItem): Set<Int> {
+        val picked = _cellPick.value?.takeIf { it.first == m.id }?.second?.let { com.vibetoon.domain.project.FrameClipboard.valid(it, m.cells) }
+        if (!picked.isNullOrEmpty()) return picked
+        if (FrameMath.visible(m.cells, _frame.value, duration()) == null) return emptySet()
+        return FrameMath.active(m.cells, _frame.value)?.let { setOf(it.start) } ?: emptySet()
+    }
+
+    /** «Копировать»: выделенные рисунки (или рисунок на плейхеде) - в буфер. */
+    fun copyFrames(): Boolean {
+        val m = frameLayerOrNotice() ?: return false
+        if (_playing.value) return false
+        if (m.cells.size <= 1 && drawingLayerMode(m)) { _state.value = UiState.Message("Копирование рисунков - на покадровом слое (у слоя-рисунка - «Дубль кадра»)"); return false }
+        val starts = pickedStarts(m)
+        val entries = com.vibetoon.domain.project.FrameClipboard.take(m.cells, starts, duration(), MAX_FRAME_HOLD)
+        if (entries.isEmpty()) { _state.value = UiState.Message("Пустой кадр: здесь нет рисунка"); return false }
+        frameClip = com.vibetoon.domain.project.FrameClipboard.Clip(projectId, entries)
+        _hasFrameClip.value = true
+        _state.value = UiState.Message("Скопировано рисунков: ${entries.size}")
+        return true
+    }
+
+    /** «Вырезать»: в буфер и убрать со слоя (одна запись Undo; файлы остаются - Undo и вставка их находят). */
+    fun cutFrames() {
+        val m = frameLayerOrNotice() ?: return
+        if (_playing.value) return
+        val starts = pickedStarts(m)
+        val rest = com.vibetoon.domain.project.FrameClipboard.remove(m.cells, starts)
+            ?: run { _state.value = UiState.Message(if (starts.isEmpty()) "Пустой кадр: здесь нет рисунка" else "Все рисунки вырезать нельзя: у слоя должен остаться хотя бы один"); return }
+        if (!copyFrames()) return
+        _cellPick.value = null
+        commitCells(m.id, rest, _frame.value, "Вырезано рисунков: ${starts.size}")
+    }
+
+    /** «Вставить»: копии рисунков буфера - на плейхед (внутри рисунка - сразу за ним), следующие сдвигаются. */
+    fun pasteFrames() {
+        val pid = projectId ?: return
+        val m = frameLayerOrNotice() ?: return
+        if (_playing.value) return
+        val clip = frameClip
+        if (clip == null || clip.entries.isEmpty()) { _state.value = UiState.Message("Буфер рисунков пуст: сначала «Копировать» или «Вырезать»"); return }
+        if (clip.projectId != pid) { _state.value = UiState.Message("Рисунки в буфере - из другого проекта"); return }
+        if (drawingLayerMode(m)) { _state.value = UiState.Message("Вставка рисунков - на покадровом слое (у слоя-рисунка - «Дубль кадра»)"); return }
+        pendingEntryBegin()
+        viewModelScope.launch {
+          try {
+            if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
+            val cells0 = m.cells.ifEmpty { listOf(FrameCell(0, m.file)) }
+            val names = clip.entries.map { newCellName(m.copy(cells = cells0)) }   // имена в работе (cellNamesInFlight) не повторяются
+            val at = com.vibetoon.domain.project.FrameRipple.pastePoint(cells0, _frame.value, duration())
+            val edit = com.vibetoon.domain.project.FrameRipple.insertBlock(cells0, at,
+                com.vibetoon.domain.project.FrameClipboard.block(clip.entries, names.map { "assets/$it" }), duration(), TimeFormat.MAX_DURATION_FRAMES)
+                ?: run { _state.value = UiState.Message("Нет места для вставки: достигнута наибольшая длительность проекта"); return@launch }
+            val ok = withContext(Dispatchers.IO) {
+                clip.entries.indices.all { i -> runCatching { projects.fileOf(pid, clip.entries[i].file).copyTo(projects.mediaFile(pid, names[i]), overwrite = true) }.isSuccess }
+            }
+            if (!ok || projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) {
+                withContext(Dispatchers.IO) { for (n in names) projects.mediaFile(pid, n).delete() }
+                _state.value = UiState.Message(if (!ok) "Не удалось скопировать рисунок" else "Слой изменился: рисунки не вставлены"); return@launch
+            }
+            _cellPick.value = null
+            commitCellEdit(m.id, edit, "Вставлено рисунков: ${names.size} с кадра ${at + 1}")
+          } finally { pendingEntryEnd() }
+        }
     }
 
     /** «< Кадр» / «Кадр >»: к началу соседнего рисунка (на одной дорожке или соседнего слоя-рисунка, он же выбирается). */
@@ -13019,7 +13222,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val out = HashMap(base)
         for (g in ghosts) if (g.tint) out[g.id] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f))   // оттенок кадров-ориентиров (спринт 37: цвета до/после из настроек)
         // 0.3.5: призраки твиннинга - только тонировка (эффекты слоя у ориентира не считаются: экономия проходов)
-        for ((gid, p) in tweenGhostNodes) if (p.first.g.tint) { val g = p.first.g; out[gid] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f)) }
+        for ((gid, p) in tweenGhostNodes) if (p.first.g.tint && p.second in p.first.full) { val g = p.first.g; out[gid] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f)) }
         return out
     }
 
