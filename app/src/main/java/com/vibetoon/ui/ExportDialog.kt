@@ -74,10 +74,14 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
             var sequenceFps by remember { mutableIntStateOf(com.vibetoon.domain.anim.FrameRates.defaultExport(projectFps)) }
             var movFps by remember { mutableIntStateOf(com.vibetoon.domain.anim.FrameRates.defaultExport(projectFps)) }
             var movAlpha by remember { mutableStateOf(true) }
+            // 0.3.9: прозрачный проект - форматы с альфой по умолчанию прозрачные; MP4/JPEG - понятная заливка
+            val projectTransparent = remember { com.vibetoon.domain.export.ExportBackground.isTransparent(vm.projectBackground()) }
+            var mp4Fill by remember { mutableStateOf(vm.mp4Fill()) }
+            var stillAlpha by remember { mutableStateOf(vm.exportAlphaDefault(com.vibetoon.domain.export.ExportBackground.Format.PNG)) }
             var codec by remember { mutableStateOf(com.vibetoon.domain.export.VideoCodec.AVC) }
             val hevcOk = remember { vm.hevcAvailable() }
-            var gifAlpha by remember { mutableStateOf(false) }
-            var sequenceAlpha by remember { mutableStateOf(false) }
+            var gifAlpha by remember { mutableStateOf(vm.exportAlphaDefault(com.vibetoon.domain.export.ExportBackground.Format.GIF)) }
+            var sequenceAlpha by remember { mutableStateOf(vm.exportAlphaDefault(com.vibetoon.domain.export.ExportBackground.Format.PNG_SEQUENCE)) }
             var jpeg by remember { mutableStateOf(false) }
             // пакет 12: звук прямо в MP4 (по умолчанию включён, если в проекте есть звук)
             // пакет 14: состояние звука пересчитывается при смене «Только сцена» и когда дорожка декодирована
@@ -134,6 +138,11 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                                 androidx.compose.material3.FilterChip(selected = !jpeg, onClick = { jpeg = false }, label = { Text("PNG (с прозрачностью)") })
                                 androidx.compose.material3.FilterChip(selected = jpeg, onClick = { jpeg = true }, label = { Text("JPEG") })
                             }
+                            if (!jpeg) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.Switch(checked = stillAlpha, onCheckedChange = { stillAlpha = it })
+                                Text("Прозрачный фон", fontSize = 13.sp)
+                            }
+                            if (jpeg && projectTransparent) Text("JPEG не хранит прозрачность: фон будет белым. Для прозрачности выберите PNG.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                             Text("Кадр на плейхеде, полное разрешение холста. Копия сохраняется и в галерею (Pictures/VibeToon).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                         } else if (mode == ExportMode.MOV) {
                             Text("Видео QuickTime с альфа-каналом: кадры PNG без потерь, звук PCM. Открывается в After Effects, Premiere, Final Cut и DaVinci Resolve. ProRes 4444 Android не кодирует, файл крупнее MP4.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
@@ -154,7 +163,7 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                             Text("MOV ${evenSize.first}×${evenSize.second}, $frames кадров", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                             if (quality >= ExportMath.UHD) Text("4K в MOV: каждый кадр - PNG в несколько мегабайт, экспорт долгий и файл большой", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                         } else if (mode == ExportMode.SEQUENCE) {
-                            Text("Каждый кадр - PNG с прозрачным фоном, всё в одном ZIP. Для видео с альфой выберите «MOV (альфа)».", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
+                            Text("Каждый кадр - PNG (с прозрачным фоном, если он включён), всё в одном ZIP. Для видео с альфой выберите «MOV (альфа)».", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
                             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for (q in ExportMath.QUALITIES) androidx.compose.material3.FilterChip(selected = sequenceQuality == q, onClick = { sequenceQuality = q }, label = { Text(ExportMath.qualityLabel(q), maxLines = 1, softWrap = false) })
                             }
@@ -184,6 +193,13 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                             }
                             Text("GIF ${w}×$h, $frames кадров", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                             if (projectFps > com.vibetoon.domain.anim.FrameRates.GIF_MAX) Text("GIF показывает не больше {} fps: кадры проекта прорежены".replace("{}", com.vibetoon.domain.anim.FrameRates.GIF_MAX.toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (mode == ExportMode.VIDEO && projectTransparent) {
+                            Text("MP4 не хранит прозрачность: прозрачный фон проекта будет залит выбранным цветом. Для прозрачного видео выберите «MOV (альфа)», для анимации - GIF или PNG-последовательность.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                            Text("Заливка фона MP4", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (f in com.vibetoon.domain.export.ExportBackground.Fill.values()) androidx.compose.material3.FilterChip(selected = mp4Fill == f, onClick = { mp4Fill = f }, label = { Text(f.label, maxLines = 1, softWrap = false) })
+                            }
                         }
                         if (mode == ExportMode.VIDEO) Text("Настройки видео: кодек, разрешение и FPS", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
                         if (mode == ExportMode.VIDEO) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -232,8 +248,8 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                             ExportMode.AUDIO -> vm.exportAudioOnly()
                             ExportMode.PSD -> vm.exportPsd()
                             ExportMode.PROJECT -> backupLauncher.launch("${vm.projectName.value}.tsproj")
-                            ExportMode.IMAGE -> vm.exportStill(jpeg)
-                            else -> vm.startExport(videoQuality, fps, hasSound && withAudio, codec)
+                            ExportMode.IMAGE -> vm.exportStill(jpeg, !jpeg && stillAlpha)
+                            else -> { vm.setMp4Fill(mp4Fill); vm.startExport(videoQuality, fps, hasSound && withAudio, codec) }
                         }
                     }, enabled = mode.ready && (mode != ExportMode.VIDEO || plan.possible)) { Text("Экспорт") }
                 },
