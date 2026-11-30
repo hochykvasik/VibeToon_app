@@ -1863,7 +1863,7 @@ void Renderer::drawLayer(const Item& it, float opacity, int blend, bool clipMode
     const float reach = chainReach(chain.data(), static_cast<int>(chain.size()));
     const bool deformed = meshes_.count(it.layerId) || warps_.count(it.layerId) || persps_.count(it.layerId) || turbs_.count(it.layerId);
     // Кэш результата: та же сцена и вид - без проходов эффектов; во время жеста камеры - с преобразованием вида.
-    const bool cacheable = fxCacheEnabled() && !deformed && reach >= 0.f;
+    const bool cacheable = fxCacheEnabled() && !deformed && reach >= 0.f && !fxcache::onionGhost(it.layerId);   // 0.3.5: призраки кальки - без кэша
     const uint64_t fxKey = cacheable ? fxContentKey(it, fx->second) : 0;
     if (cacheable && drawFxFromCache(it, va, reach, opacity, blend, fxKey)) return;
     const float W = static_cast<float>(width_), H = static_cast<float>(height_);

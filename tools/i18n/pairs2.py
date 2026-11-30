@@ -1819,7 +1819,7 @@ Hold - резкая смена формы. Остальные переходы �
 Группа: эффекты применяются к группе целиком - на холсте, в Play и экспорте (ключи на строке группы). Ниже своих - прежняя общая цепочка вложенных слоёв|Group: effects apply to the whole group - on the canvas, in Play and export (keys on the group row). Below the group's own effects is the former shared chain of nested layers
 Группа: эффекты применяются к группе целиком - на холсте, в Play и экспорте (ключи на строке группы), независимо от слоёв внутри|Group: effects apply to the whole group - on the canvas, in Play and export (keys on the group row), regardless of the layers inside
 Слой продублирован без анимации|Layer duplicated without animation
-Калька включена: соседние рисунки слоя или соседние слои-рисунки; долгое нажатие - глубина, шаг, прозрачность и цвета|Onion skin on: neighboring drawings of the layer or neighboring drawing layers; long press for depth, step, opacity and colors
+Калька включена: соседние рисунки, слои-рисунки или анимация по ключам (t ± шаг); долгое нажатие - глубина, шаг, прозрачность и цвета|Onion skin on: neighboring drawings, drawing layers or key animation (t ± step); long-press for depth, step, opacity and colors
 Длина нового кадра: {}|New frame length: {}
 Новый кадр: {}, длина {}|New frame: {}, length {}
 Длина слоя-рисунка: {}|Drawing layer length: {}
@@ -1843,7 +1843,7 @@ Hold - резкая смена формы. Остальные переходы �
 через {}|skip {}
 Калька во время воспроизведения|Onion skin during playback
 Соседние слои-рисунки (Рисунок 1, Рисунок 2…) тоже|Neighboring drawing layers (Drawing 1, Drawing 2…) too
-Работает на слое с кадрами (кнопка «+ Кадр») и на рисунках-слоях лесенкой: призраки - соседние слои той же группы со своими плашками. Настройки сохраняются в настройках приложения и в резервной копии настроек.|Works on a layer with frames (the + Frame button) and on staggered drawing layers: ghosts are neighboring layers of the same group with their own clips. Settings are kept in the app settings and in the settings backup.
+Работает на слое с кадрами (кнопка «+ Кадр»), на рисунках-слоях лесенкой (призраки - соседние слои той же группы со своими плашками) и на анимации по ключам. Настройки сохраняются в настройках приложения и в резервной копии настроек.|Works on a layer with frames (the + Frame button), on staggered drawing layers (ghosts are neighboring layers of the same group with their own clips) and on key animation. Settings are kept in the app settings and in the settings backup.
 < Кадр|< Frame
 Кадр >|Frame >
 + Кадр|+ Frame
@@ -1935,7 +1935,7 @@ PSD проекта уже разложен на слои: выберите др�
 Каждый рисунок можно вести отдельным слоем со своей плашкой (Рисунок 1, Рисунок 2… лесенкой). Если у картинки нет своих рисунков, «+ Кадр» создаёт слой-рисунок над текущим, его плашка начинается в конце текущей. «Дубль кадра» копирует слой следом, «Длина:» − / + меняют длину плашки, «< Кадр» и «Кадр >» выбирают соседний слой-рисунок.|Each drawing can live on its own layer with its own clip (Drawing 1, Drawing 2… staggered). If the image has no drawings of its own, “+ Frame” creates a drawing layer above it, and its clip starts where the current one ends. “Duplicate frame” copies the layer right after it, “Length:” − / + change the clip length, “< Frame” and “Frame >” select the neighboring drawing layer.
 Включите «Калька (Onion Skin)» на панели воспроизведения: соседние рисунки видны полупрозрачно - предыдущие красным, следующие зелёным, ближайший ярче. Работает и на слое с рисунками, и на слоях-рисунках одной группы.|Turn on “Onion skin” on the playback bar: neighboring drawings are shown semi-transparent - previous ones in red, next ones in green, the nearest one brighter. It works both on a layer with drawings and on drawing layers of one group.
 Настройки кальки|Onion skin settings
-Долгое нажатие на кнопку кальки: «Глубина» (0-4 рисунка до и после), «Прозрачность» и «Цвет» каждой стороны, «Шаг» (каждый или через 1-3 рисунка), «Калька во время воспроизведения», «Соседние слои-рисунки… тоже», «Затухание», «Тонировать цветом» и «Out of Pegs». «Сбросить» возвращает исходные значения.|Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Neighboring drawing layers… too”, “Falloff”, “Tint with color” and “Out of Pegs”. “Reset” restores the defaults.
+Долгое нажатие на кнопку кальки: «Глубина» (0-4 рисунка до и после), «Прозрачность» и «Цвет» каждой стороны, «Шаг» (каждый или через 1-3 рисунка), «Калька во время воспроизведения», «Соседние слои-рисунки… тоже», «Затухание», «Тонировать цветом», «Out of Pegs» и раздел «Твиннинг» (калька для анимации по ключам). «Сбросить» - исходные значения.|Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Neighboring drawing layers… too”, “Falloff”, “Tint with color”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.
 долгое нажатие на кнопку кальки|long-press the onion skin button
 Проверьте в движении|Check it in motion
 «Играть»: рисунки сменяются со своими длинами, пустые промежутки пусты. Калька в Play видна, если включена «Калька во время воспроизведения». Экспорт GIF и MP4 показывает те же отрезки.|“Play”: drawings change with their own lengths, empty gaps stay empty. Onion skin is visible during playback if “Onion skin during playback” is on. GIF and MP4 export shows the same segments.
@@ -2407,4 +2407,15 @@ Liquify: выберите слой и проведите пальцем; маз�
 панель кисти, когда включены направляющие или симметрия|brush panel, when guides or symmetry are on
 Размер, непрозрачность и жёсткость меняются протяжкой по полю на панели кисти; на телефоне сначала задержите палец на поле.|Size, opacity and hardness change by dragging the field on the brush panel; on a phone, hold your finger on the field first.
 Симметрия остаётся включённой, пока её не выключить: пункт Без симметрии в меню направляющих.|Symmetry stays on until you turn it off: the No symmetry item in the guides menu.
+Твиннинг (анимация по ключам)|Tweening (key animation)
+Калька для анимации по ключам|Onion skin for key animation
+Призраки:|Ghosts:
+Через N кадров|Every N frames
+На соседних ключах|On neighboring keys
+Кадров между призраками:|Frames between ghosts:
+Траектория движения и точки ключей|Motion path and key points
+Твиннинг: выберите слой или группу с ключами - призраки покажут, где объект будет через N кадров и где был N кадров назад (или на соседних ключах), с кривыми Безье, перелётом и физикой. Призрак - лёгкая копия без эффектов и деформаций: при Play и скраббинге FPS не падает. Касание призрака выбирает сам слой.|Tweening: select a layer or group with keys - ghosts show where the object will be in N frames and where it was N frames ago (or at neighboring keys), with Bezier curves, overshoot and physics. A ghost is a light copy without effects or deformations, so FPS does not drop during Play and scrubbing. Tapping a ghost selects the layer itself.
+Выберите фигуру с ключами и включите «Калька (Onion Skin)»: копии покажут, где она была (красным) и где будет (зелёным) - с кривыми и физикой. Долгое нажатие на кнопку: «Калька для анимации по ключам», «Через N кадров» или «На соседних ключах», «Глубина» и цвета. «Траектория движения и точки ключей» рисует путь с точками ключей.|Select a shape with keys and turn on “Onion skin”: copies show where it was (red) and where it will be (green) - with curves and physics. Long-press the button: “Onion skin for key animation”, “Every N frames” or “On neighboring keys”, “Depth” and colors. “Motion path and key points” draws the path with key points.
+панель воспроизведения; долгое нажатие - настройки|playback bar; long-press for settings
+Призрак - лёгкая копия без эффектов и деформаций: при скраббинге и Play FPS не падает. Касание призрака выбирает саму фигуру.|A ghost is a light copy without effects or deformations: FPS does not drop while scrubbing or during Play. Tapping a ghost selects the shape itself.
 """
