@@ -169,7 +169,24 @@ class MainActivity : ComponentActivity() {
             val locCtx = remember(settings.effectiveLang, sysConfig) { localizedContext(this@MainActivity, settings.effectiveLang) }
             // Спринт 31: анимации панелей и окон - настройка приложения + системный масштаб анимаций
             val motion = com.vibetoon.ui.motion.rememberMotion(settings.uiAnimations)
-            CompositionLocalProvider(LocalContext provides locCtx, LocalConfiguration provides locCtx.resources.configuration, LocalAppSettings provides settings, com.vibetoon.ui.motion.LocalMotion provides motion) {
+            // 0.3.0: масштаб интерфейса - плотность и размер окна в dp пересчитываются вместе (раскладки видят меньше места),
+            // минимальная область касания растёт обратно масштабу (на экране не меньше 48 dp)
+            val realCfg = locCtx.resources.configuration
+            val uiScale = com.vibetoon.domain.ui.UiScale.effective(settings.uiScalePercent, realCfg.screenWidthDp, realCfg.screenHeightDp)
+            val scaledCfg = remember(realCfg, uiScale) {
+                if (uiScale == 1f) realCfg else android.content.res.Configuration(realCfg).apply {
+                    screenWidthDp = com.vibetoon.domain.ui.UiScale.scaledDp(realCfg.screenWidthDp, uiScale)
+                    screenHeightDp = com.vibetoon.domain.ui.UiScale.scaledDp(realCfg.screenHeightDp, uiScale)
+                    smallestScreenWidthDp = com.vibetoon.domain.ui.UiScale.scaledDp(realCfg.smallestScreenWidthDp, uiScale)
+                    densityDpi = (realCfg.densityDpi * uiScale).toInt().coerceAtLeast(1)
+                }
+            }
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+            val scaledDensity = remember(baseDensity, uiScale) { androidx.compose.ui.unit.Density(baseDensity.density * uiScale, baseDensity.fontScale) }
+            CompositionLocalProvider(LocalContext provides locCtx, LocalConfiguration provides scaledCfg, LocalAppSettings provides settings, com.vibetoon.ui.motion.LocalMotion provides motion,
+                androidx.compose.ui.platform.LocalDensity provides scaledDensity,
+                com.vibetoon.ui.theme.LocalRealScreenDp provides (realCfg.screenWidthDp to realCfg.screenHeightDp),
+                androidx.compose.material3.LocalMinimumInteractiveComponentSize provides com.vibetoon.domain.ui.UiScale.minTouchDp(uiScale).dp) {
             VibeTheme(settings) {
                 androidx.compose.runtime.LaunchedEffect(Unit) {
                     if (!settings.onboarded || app.needsStarterRecovery) app.ensureStarterProject()

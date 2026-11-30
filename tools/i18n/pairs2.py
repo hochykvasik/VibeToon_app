@@ -2252,4 +2252,15 @@ GIF импортируется по одному (анимация)|GIF files ar
 Текстура кисти пустая: на картинке нет формы|Brush texture is empty: the image has no shape
 Не хватает места для текстур кистей: удалите ненужные кисти или возьмите картинку меньше|Not enough room for brush textures: delete unused brushes or use a smaller image
 Файл слишком большой (больше 4 МБ)|File is too large (over 4 MB)
+Ландшафт|Landscape
+Портрет|Portrait
+Превью холста|Canvas preview
+Масштаб интерфейса: {}%|UI scale: {}%
+Масштаб интерфейса|UI scale
+Планшет: от 90 до 125%|Tablet: 90 to 125%
+Телефон, ландшафт: от 80 до 110%|Phone, landscape: 80 to 110%
+Телефон, портрет: от 85 до 120%|Phone, portrait: 85 to 120%
+Сейчас действует: {}% - больше не помещается на этом экране|Currently applied: {}% - more does not fit on this screen
+Скрывать рамку выделения при рисовании|Hide selection frame while drawing
+Жёлтая рамка выбранного слоя не мешает, пока выбрана кисть или ластик; выделение и история не меняются|The yellow frame of the selected layer stays hidden while the brush or eraser is active; selection and history are unchanged
 """

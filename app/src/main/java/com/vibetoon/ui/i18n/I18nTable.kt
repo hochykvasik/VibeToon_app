@@ -2255,6 +2255,15 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Текстура кисти пустая: на картинке нет формы" to R.string.ui_brush_texture_is_empty_the_image_has,
     "Не хватает места для текстур кистей: удалите ненужные кисти или возьмите картинку меньше" to R.string.ui_not_enough_room_for_brush_textures_d,
     "Файл слишком большой (больше 4 МБ)" to R.string.ui_file_is_too_large_over_4_mb,
+    "Ландшафт" to R.string.ui_landscape,
+    "Портрет" to R.string.ui_portrait,
+    "Превью холста" to R.string.ui_canvas_preview,
+    "Масштаб интерфейса" to R.string.ui_ui_scale_2,
+    "Планшет: от 90 до 125%" to R.string.ui_tablet_90_to_125,
+    "Телефон, ландшафт: от 80 до 110%" to R.string.ui_phone_landscape_80_to_110,
+    "Телефон, портрет: от 85 до 120%" to R.string.ui_phone_portrait_85_to_120,
+    "Скрывать рамку выделения при рисовании" to R.string.ui_hide_selection_frame_while_drawing,
+    "Жёлтая рамка выбранного слоя не мешает, пока выбрана кисть или ластик; выделение и история не меняются" to R.string.ui_the_yellow_frame_of_the_selected_lay,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -2312,6 +2321,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Лесенка:\\ (.+?)\\ клипов\\ встык,\\ конец\\ каждого\\ =\\ началу\\ следующего\$" to R.string.ui_stagger_clips_back_to_back_each_end_,
     "^(.+?)\\.\\ Звук\\ \\-\\ отдельная\\ дорожка\\.\\ Проект\\ продлён\\ до\\ конца\\ видео\$" to R.string.ui_the_sound_is_on_a_separate_track_pro,
     "^Наклон\\ пера\\ (.+?)°\\ →\\ перо\\ почти\\ вертикально:\\ штамп\\ не\\ меняется\$" to R.string.ui_pen_tilt_pen_almost_upright_the_stam,
+    "^Сейчас\\ действует:\\ (.+?)%\\ \\-\\ больше\\ не\\ помещается\\ на\\ этом\\ экране\$" to R.string.ui_currently_applied_more_does_not_fit_,
     "^Импортировано\\ кистей:\\ (.+?),\\ не\\ поместилось:\\ (.+?)\\ \\(не\\ больше\\ 100\\)\$" to R.string.ui_brushes_imported_did_not_fit_100_max,
     "^Ключей:\\ (.+?)\\ \\-\\ одна\\ кривая\\ всем,\\ остальные\\ ключи\\ не\\ меняются\$" to R.string.ui_keys_one_curve_for_all_other_keys_st,
     "^Пустая\\ группа\\ «Группа\\ (.+?)»:\\ перетащите\\ в\\ неё\\ слои\\ ручкой\\ ≡\$" to R.string.ui_empty_group_group_drag_layers_into_i,
@@ -2453,6 +2463,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Запуск\\ кодека\\ в\\ фазе\\ (.+?)\$" to R.string.ui_codec_started_in_phase,
     "^Выбрано\\ ключей\\ слоя:\\ (.+?)\$" to R.string.ui_layer_keys_selected,
     "^Кривая\\ перезаписана:\\ (.+?)\$" to R.string.ui_curve_overwritten,
+    "^Масштаб\\ интерфейса:\\ (.+?)%\$" to R.string.ui_ui_scale,
     "^Кадр\\ продублирован:\\ (.+?)\$" to R.string.ui_frame_duplicated,
     "^Скопировано\\ ключей:\\ (.+?)\$" to R.string.ui_keys_copied,
     "^Допустимо\\ от\\ (.+?)\\ до\\ (.+?)\\ px\$" to R.string.ui_allowed_from_to_px,

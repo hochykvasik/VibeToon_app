@@ -755,6 +755,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         projectId = null
         meta = null
         fit = Affine2D.IDENTITY
+        frameQuads = null
         RenderHost.view?.setSelection(null)
     }
 
@@ -3174,7 +3175,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshRasterOverlays()
         val quads = (_selection.value + _lassoLayers.value).mapNotNull { id -> scene?.selectionQuads?.get(id)?.let { q -> contentQuad(id, q) ?: q } }
-        RenderHost.view?.setSelection(if (quads.isEmpty()) null else FloatArray(quads.sumOf { it.size }).also { out -> var o = 0; for (q in quads) { q.copyInto(out, o); o += q.size } })
+        frameQuads = if (quads.isEmpty()) null else FloatArray(quads.sumOf { it.size }).also { out -> var o = 0; for (q in quads) { q.copyInto(out, o); o += q.size } }
+        applySelectionFrame()
         if (!_playing.value) refreshInspector()
     }
 
@@ -8301,6 +8303,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _paintTool = MutableStateFlow<PaintTool?>(null)
     /** Активный инструмент рисования (null - не рисуем). */
     val paintTool: StateFlow<PaintTool?> = _paintTool.asStateFlow()
+
+    // 0.3.0: «Скрывать рамку выделения при рисовании» - только отображение (выделение и история не меняются)
+    private var frameQuads: FloatArray? = null
+    private var hideFramePainting = runCatching {
+        getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+            .getBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, false) }.getOrDefault(false)
+    private fun applySelectionFrame() {
+        RenderHost.view?.setSelection(com.vibetoon.domain.ui.SelectionFrameVisibility.quads(frameQuads, hideFramePainting, _paintTool.value != null))
+    }
+    init { viewModelScope.launch { _paintTool.collect { applySelectionFrame() } } }
     private val _brush = MutableStateFlow(BrushParams())
     /** Настройки кисти (размер в пикселях слоя, жёсткость, Flow, Opacity штриха, режим Маркер/Аэрограф, цвет). */
     val brush: StateFlow<BrushParams> = _brush.asStateFlow()
@@ -9833,6 +9845,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onAppPrefChanged(key: String?) {
         val p = runCatching { appPrefs() }.getOrNull() ?: return
+        if (key == null || key == com.vibetoon.domain.ui.SelectionFrameVisibility.PREF) {
+            val hide = p.getBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, false)
+            if (hide != hideFramePainting) { hideFramePainting = hide; applySelectionFrame() }
+        }
         if (key == null || key == com.vibetoon.domain.model.LayerListView.PREF_KEY) {
             val list = com.vibetoon.domain.model.LayerListView.isList(p.getString(com.vibetoon.domain.model.LayerListView.PREF_KEY, null))
             if (_layersList.value != list) { _layersList.value = list; rebuildRows() }
