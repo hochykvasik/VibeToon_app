@@ -10048,20 +10048,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var note: String? = null
             try {
                 withContext(kotlinx.coroutines.NonCancellable) {
-                    rasterTransactionGate.run {
+                    rasterTransactionGate.run grow@{
                         val nw = pad.width(size[0]).toLong(); val nh = pad.height(size[1]).toLong()
                         val needed = size[0].toLong() * size[1] * 4 * 3 + nw * nh * 4 * 2 + 8L * 1024 * 1024
                         if (com.vibetoon.data.RasterMemory.available(getApplication()) < needed) {
-                            note = "Недостаточно памяти, чтобы расширить слой: мазок остаётся в прежних границах"; return@run
+                            note = "Недостаточно памяти, чтобы расширить слой: мазок остаётся в прежних границах"; return@grow
                         }
-                        val lp = readLayer(m.id) ?: run { note = "Слой ещё не загружен, мазок в прежних границах"; return@run }
-                        if (lp.w != size[0] || lp.h != size[1]) return@run
-                        val after = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.LayerCanvasCover.padRgba(lp.bytes, 8, lp.w, lp.h, pad) } ?: return@run
+                        val lp = readLayer(m.id) ?: run { note = "Слой ещё не загружен, мазок в прежних границах"; return@grow }
+                        if (lp.w != size[0] || lp.h != size[1]) return@grow
+                        val after = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.LayerCanvasCover.padRgba(lp.bytes, 8, lp.w, lp.h, pad) } ?: return@grow
                         val before = lp.bytes.copyOfRange(8, 8 + lp.w * lp.h * 4)
                         val change = com.vibetoon.domain.raster.ExpandedLayerSnapshot.Change(
                             com.vibetoon.domain.raster.ExpandedLayerSnapshot.State(m, lp.w, lp.h, before),
                             com.vibetoon.domain.raster.ExpandedLayerSnapshot.State(grown, pad.width(lp.w), pad.height(lp.h), after), ByteArray(0))
-                        if (projectId != pid || RenderHost.view !== view || media.firstOrNull { it.id == m.id } != m || _playing.value) return@run
+                        if (projectId != pid || RenderHost.view !== view || media.firstOrNull { it.id == m.id } != m || _playing.value) return@grow
                         val previous = snapshot()
                         val undoBefore = undoStack.toList()
                         val redoBefore = redoStack.toList()
