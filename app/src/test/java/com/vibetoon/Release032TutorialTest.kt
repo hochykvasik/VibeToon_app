@@ -132,7 +132,9 @@ class Release032TutorialTest {
         assertTrue(studio.contains("StudioLayout.mode(wDp, hDp) == com.vibetoon.domain.ui.StudioLayout.Mode.TWO_COLUMNS"))
         assertTrue("кнопки переносятся", Regex("FlowRow\\(").findAll(studio).count() >= 2)
         assertFalse("ряд действий больше не обрезается горизонтальной прокруткой", section(studio, "@Composable fun Actions(", "@Composable fun Sandbox(").contains("FlowRow(Modifier.fillMaxWidth().horizontalScroll"))
-        assertTrue(studio.contains("com.vibetoon.ui.inspector.SafeSlider("))
+        // 0.3.6: у конструктора свой ползунок StudioSlider (крупная дорожка, точные кнопки) с той же защитой от прокрутки
+        assertTrue(studio.contains("StudioSlider(label, value, range, shown, step, onChange)"))
+        assertTrue(kt("ui/shell/StudioSlider.kt").contains("if (c.isConsumed || ev.changes.count { it.pressed } > 1) return@awaitEachGesture"))
         assertFalse("стандартный Slider ловил свайп списка", studio.contains("import androidx.compose.material3.Slider"))
         assertTrue(studio.contains("filterQuality = androidx.compose.ui.graphics.FilterQuality.High"))
         assertTrue(studio.contains("vm.sandboxResize(it.width, it.height)"))

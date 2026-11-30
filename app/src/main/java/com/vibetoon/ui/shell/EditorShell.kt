@@ -237,6 +237,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 val phone = spec.phone
                 // на телефоне правая панель по умолчанию закрыта: холст получает всю ширину
                 androidx.compose.runtime.LaunchedEffect(phone) { if (phone) rightOpen = false }
+                // 0.3.6: шаг урока про вкладки и ползунки «Свойств» сам открывает правую панель (вкладку выбирает пользователь)
+                val propsStep = Coach.session?.steps?.getOrNull(Coach.index)?.targets?.any { it.startsWith("props:") } == true
+                androidx.compose.runtime.LaunchedEffect(propsStep) { if (propsStep) rightOpen = true }
                 // Режим левши: Row ниже раскладывается справа налево, правая панель оказывается у левого края
                 // Спринт 57: правая панель планшета - выезжающий слой поверх края (SidePanelSlide): место в строке занято
                 // только у полностью открытой панели, холст отодвигается по тому же ходу - без серого поля и скачка таймлайна

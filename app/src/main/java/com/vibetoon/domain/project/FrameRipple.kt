@@ -148,6 +148,80 @@ object FrameRipple {
     }
 
     /**
+     * 0.3.6: что взято пальцем на полоске рисунков выбранного слоя. [mode]: 1 / 2 - левая / правая ручка красной рамки
+     * рисунка под плейхедом, 3 - перенос рисунка, начинающегося на [start].
+     */
+    data class CellHit(val mode: Int, val start: Int, val instant: Boolean = true)
+
+    /**
+     * 0.3.6: касание полоски рисунков. Было: ручки рамки ([edgeHandle], до 18 dp) накрывали квадрат начала рисунка под
+     * плейхедом - а перенос брался только за этот квадрат ([hitCell]); выделенный рисунок нельзя было перенести вовсе,
+     * остальные - только точным попаданием в квадрат начала. Стало: перенос - за любое место тела рисунка
+     * ([spans]: начало, конец (не включая)); у выделенного [sel] ручки - узкие полоски у краёв (не больше трети ширины)
+     * и чуть снаружи (половина [handleReach]), середина - перенос сразу. У невыделенного рисунка квадрат начала - перенос
+     * сразу, остальное тело - [CellHit.instant] = false: перенос после долгого нажатия, быстрый свайп листает таймлайн. У края плашки ([clipStartX] / [clipEndX], ближе
+     * половины [clipGrab]) касание остаётся плашке. Долгое нажатие на ручку тоже переносит (решает жест).
+     */
+    fun cellHit(spans: List<IntArray>, sel: IntArray?, x: Float, frameWPx: Float, handleReach: Float, reach: Float,
+                clipStartX: Float, clipEndX: Float, clipGrab: Float): CellHit? {
+        if (frameWPx <= 0f || !x.isFinite()) return null
+        if (sel != null && sel.size >= 2) {
+            val x0 = sel[0] * frameWPx; val x1 = sel[1] * frameWPx
+            val inner = minOf(handleReach, (x1 - x0) * 0.3f)
+            val outer = handleReach / 2f
+            when {
+                x < x0 && x0 - x <= outer -> return CellHit(1, sel[0])
+                x > x1 && x - x1 <= outer -> return CellHit(2, sel[0])
+                x in x0..x1 -> return when {
+                    x1 - x <= inner && x1 - x <= x - x0 -> CellHit(2, sel[0])   // узкий рисунок: правая важнее (удлинение)
+                    x - x0 <= inner -> CellHit(1, sel[0])
+                    else -> CellHit(3, sel[0])
+                }
+            }
+        }
+        val body = spans.firstOrNull { it.size >= 2 && x >= it[0] * frameWPx && x < it[1] * frameWPx }
+        if (body != null) {
+            // край плашки ближе половины clipGrab и ближе центра квадрата начала - касание плашке
+            val dStart = kotlin.math.abs((body[0] + 0.5f) * frameWPx - x)
+            val dl = kotlin.math.abs(x - clipStartX); val dr = kotlin.math.abs(x - clipEndX)
+            if ((dl < clipGrab / 2f && dl < dStart) || (dr < clipGrab / 2f && dr < dStart)) return null
+            // квадрат начала - перенос сразу (как раньше); остальное тело - после долгого нажатия (быстрый свайп листает таймлайн)
+            return CellHit(3, body[0], instant = dStart <= reach)
+        }
+        return hitCell(spans.map { it[0] }, x, frameWPx, reach, clipStartX, clipEndX)?.let { CellHit(3, it) }
+    }
+
+    /**
+     * 0.3.6: кадр, куда встаёт вставка из буфера: на плейхеде, если он на начале рисунка, в пустом промежутке или до
+     * первого рисунка; если плейхед внутри рисунка - сразу за ним (рисунок не разрезается), как «Дубль кадра».
+     */
+    fun pastePoint(cells: List<FrameCell>, frame: Int, duration: Int): Int {
+        val sorted = cells.sortedBy { it.start }
+        val f = frame.coerceAtLeast(0)
+        val a = FrameMath.active(sorted, f) ?: return f
+        if (f <= a.start) return f
+        if (FrameMath.visible(sorted, f, duration) == null) return f
+        return slotAfter(sorted, f, duration)
+    }
+
+    /**
+     * 0.3.6: вставка блока рисунков [block] (start - сдвиг от начала блока, hold - длина) с кадра [at]: рисунки с
+     * началом от [at] сдвигаются ровно настолько, чтобы освободить место (свободный промежуток расходуется первым).
+     */
+    fun insertBlock(cells: List<FrameCell>, at: Int, block: List<FrameCell>, duration: Int, maxDuration: Int): Edit? {
+        if (block.isEmpty() || at < 0 || duration < 1 || block.any { it.start < 0 }) return null
+        val span = block.maxOf { it.start.toLong() + maxOf(1, it.hold) }
+        if (at + span > maxDuration) return null
+        val sorted = cells.sortedBy { it.start }
+        val next = sorted.firstOrNull { it.start >= at }
+        val shift = if (next == null) 0 else maxOf(0L, at + span - next.start).toInt()
+        val moved = sorted.map { if (it.start >= at) it.copy(start = it.start + shift) else it }
+        val out = (moved + block.map { FrameCell(at + it.start, it.file, maxOf(1, it.hold)) }).sortedBy { it.start }
+        val need = maxOf(shiftedDuration(sorted, at, shift, duration).toLong(), at + span).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return fit(out, at, need, maxDuration)
+    }
+
+    /**
      * Длина проекта после сдвига рисунков с кадра [from] на [shift]: последний рисунок сохраняет свою экспозицию
      * целиком (в том числе рисунок без своей длины, тянувшийся до конца проекта).
      */

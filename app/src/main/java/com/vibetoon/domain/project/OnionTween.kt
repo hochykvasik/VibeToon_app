@@ -17,8 +17,11 @@ import kotlin.math.abs
  * плашки (скорость, цикл), id призраков, копия поддерева сцены и место вставки в дерево (под стопкой обтравки слоя).
  */
 object OnionTween {
-    /** Узлов в одном призраке не больше (слой или группа с детьми); группа больше - калька твиннинга для неё не строится. */
-    const val MAX_NODES = 32
+    /**
+     * Узлов в одном призраке не больше (слой или группа с детьми, родительские группы и кости-«водители»);
+     * больше - калька твиннинга не строится. 0.3.6: 32 -> 96 (персонаж на костях - десятки слоёв и костей).
+     */
+    const val MAX_NODES = 96
     /** Шаг между призраками в режиме «по кадрам». */
     const val MIN_GAP = 1
     const val MAX_GAP = 24
@@ -100,7 +103,7 @@ object OnionTween {
     }
 
     /** Узлов-призраков на кадре не больше: у группы из многих слоёв призраков меньше (ближайшие остаются). */
-    const val NODE_BUDGET = 64
+    const val NODE_BUDGET = 192
 
     /**
      * Ограничение числа призраков по бюджету узлов: при [nodesPerGhost] узлах в призраке их не больше
@@ -177,5 +180,134 @@ object OnionTween {
         }
         val r = place(roots)
         return if (done) r else roots + ghosts
+    }
+
+    // ---- 0.3.6: калька твиннинга для персонажей на костях и привязках ----
+    // Причина «призраков нет» в реальных проектах: слой двигают кости (привязка link к кости) или родитель-группа, а
+    // ключи стоят на костях/родителе. Раньше ключи искались только у выбранного поддерева, а копия-призрак шла за
+    // костью ТЕКУЩЕГО кадра. Теперь призрак - «блок»: копия поддерева (и при необходимости родительских групп) плюс
+    // виртуальные копии «водителей» (кости, null-объекты, слои по link), все - в позе кадра призрака.
+
+    /** Блок призрака: [anchor] - узел, рядом с которым встаёт копия (null - корни сцены, перед [insertAt]). */
+    data class Unit(
+        val anchor: Int?,
+        /** Узлы дерева, которые копируются (порядок обхода). */
+        val nodes: List<Int>,
+        /** Узлы, скопированные целиком (выбранные поддеревья) - у них тонировка, как раньше. */
+        val full: Set<Int>,
+        /** Верхушки копии: у них непрозрачность кальки. */
+        val tops: List<Int>,
+        /** «Водители» вне копии, найденные по привязкам и скинингу (кости, null-объекты, слои). */
+        val drivers: List<Int>,
+        /** Место вставки копии в дерево. */
+        val insertAt: Int
+    )
+
+    /** id узлов на пути от корня до [id] (включая его) или null. */
+    fun pathTo(roots: List<Node>, id: Int): List<Int>? {
+        for (n in roots) {
+            if (n.id == id) return listOf(id)
+            if (n is GroupNode) pathTo(n.children, id)?.let { return listOf(n.id) + it }
+        }
+        return null
+    }
+
+    /** Цепочка привязок вверх от [start] (без самих стартовых, если они не встретились выше); циклы безопасны. */
+    fun closure(start: Collection<Int>, links: Map<Int, Int>): LinkedHashSet<Int> {
+        val out = LinkedHashSet<Int>()
+        for (s in start) {
+            var p = links[s]
+            var guard = 0
+            while (p != null && guard++ < 4096) {
+                if (!out.add(p)) break
+                p = links[p]
+            }
+        }
+        return out
+    }
+
+    /** Все кости одного скелета с костью [bone]: от корневой кости (вверх по привязкам к костям) - вниз. */
+    fun rigBones(bone: Int, links: Map<Int, Int>, bones: Set<Int>): Set<Int> {
+        if (bone !in bones) return emptySet()
+        fun root(b: Int): Int {
+            var r = b; var guard = 0
+            while (guard++ < 4096) { val p = links[r]; if (p == null || p !in bones || p == b) break; r = p }
+            return r
+        }
+        val top = root(bone)
+        return bones.filterTo(LinkedHashSet()) { root(it) == top }
+    }
+
+    /**
+     * Узлы дерева, которые двигают [drivers]: привязка (link) по цепочке ведёт к одному из них или слой скиннингован
+     * к одной из костей ([skins]: слой -> кости). Сами водители в ответ не входят.
+     */
+    fun drivenBy(roots: List<Node>, drivers: Set<Int>, links: Map<Int, Int>, skins: Map<Int, Collection<Int>> = emptyMap()): Set<Int> {
+        if (drivers.isEmpty()) return emptySet()
+        val out = LinkedHashSet<Int>()
+        fun walk(ns: List<Node>) {
+            for (n in ns) {
+                if (n.id !in drivers && (closure(listOf(n.id), links).any { it in drivers } || skins[n.id]?.any { it in drivers } == true)) out += n.id
+                if (n is GroupNode) walk(n.children)
+            }
+        }
+        walk(roots)
+        return out
+    }
+
+    /**
+     * Блок призрака для узлов [targets]. Общий предок целей (или сама цель) копируется со своими целями; если
+     * родительская группа выше движется ([moves] - есть ключи у неё или у её водителей), копия начинается с самой
+     * внешней такой группы - призрак повторит и движение родителя. Цели в разных корнях - копия корней (лишнее
+     * обрезано), вставка под нижним из них. null - целей нет в дереве.
+     */
+    fun unit(roots: List<Node>, targets: Set<Int>, links: Map<Int, Int>, skins: Map<Int, Collection<Int>>, moves: (Int) -> Boolean): Unit? {
+        val paths = targets.mapNotNull { pathTo(roots, it) }
+        if (paths.isEmpty()) return null
+        var common = paths[0]
+        for (p in paths) { var i = 0; while (i < common.size && i < p.size && common[i] == p[i]) i++; common = common.subList(0, i) }
+        val lca = common.lastOrNull()
+        val ancestors = if (lca != null) common.dropLast(1) else emptyList()
+        val moving = ancestors.indexOfFirst { a -> moves(a) || closure(listOf(a), links).any(moves) }
+        val anchor = if (moving >= 0) ancestors[moving] else lca
+        val nodes = ArrayList<Int>(); val full = LinkedHashSet<Int>()
+        fun prune(n: Node, inFull: Boolean): Boolean {
+            val whole = inFull || n.id in targets
+            if (whole) { nodes += n.id; full += n.id; if (n is GroupNode) for (c in n.children) prune(c, true); return true }
+            if (n !is GroupNode || subtreeHasAny(n, targets).not()) return false
+            nodes += n.id
+            for (c in n.children) prune(c, false)
+            return true
+        }
+        val tops = ArrayList<Int>()
+        if (anchor != null) {
+            val a = find(roots, anchor) ?: return null
+            prune(a, false); tops += anchor
+        } else for (r in roots) if (prune(r, false)) tops += r.id
+        if (tops.isEmpty()) return null
+        val nodeSet = nodes.toHashSet()
+        val bones = nodes.flatMap { skins[it].orEmpty() }
+        val drivers = closure(nodes + bones, links).also { it.addAll(bones); it.addAll(closure(bones, links)) }.filter { it !in nodeSet }
+        return Unit(anchor, nodes, full, tops, drivers, anchor ?: tops.first())
+    }
+
+    private fun subtreeHasAny(n: Node, ids: Set<Int>): Boolean {
+        if (n.id in ids) return true
+        return n is GroupNode && n.children.any { subtreeHasAny(it, ids) }
+    }
+
+    /**
+     * Копия блока [u] с id из [idOf]: узлы из [Unit.full] - целиком ([copy]), промежуточные группы - только с ветками,
+     * где есть цели. Порядок верхушек - как в дереве.
+     */
+    fun copyUnit(roots: List<Node>, u: Unit, idOf: (Int) -> Int): List<Node> {
+        val keep = u.nodes.toHashSet()
+        fun part(n: Node): Node? = when {
+            n.id in u.full -> copy(n, idOf)
+            n.id !in keep -> null
+            n is GroupNode -> n.copy(id = idOf(n.id), name = "onion", blend = "norm", children = n.children.mapNotNull { part(it) })
+            else -> copy(n, idOf)
+        }
+        return u.tops.mapNotNull { t -> find(roots, t)?.let { part(it) } }
     }
 }

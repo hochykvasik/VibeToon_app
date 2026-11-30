@@ -50,7 +50,7 @@ class Release035WiringTest {
         assertTrue(!at.contains("override["))   // живая правка текущего кадра призраки не двигает
         val now = body(vm, "private fun tweenGhostsNow(")
         assertTrue(now.contains("OnionSkin.activeNow(_onion.value, _playing.value, st)"))   // Play без кальки - без призраков
-        assertTrue(now.contains("m.cells.size > 1"))   // рисунки-кадры - обычная калька
+        assertTrue(body(vm, "private fun tweenTargets(").contains("m.cells.size > 1"))   // рисунки-кадры - обычная калька (0.3.6: в целях кальки)
         assertTrue(now.contains("OnionTween.limit("))  // бюджет узлов
         assertTrue(now.contains("OnionTween.same("))   // совпадающий со слоем призрак не рисуется
     }
@@ -83,11 +83,11 @@ class Release035WiringTest {
         val cpp = File(app(), "src/main/cpp/render/Renderer.cpp").readText()
         assertTrue(cpp.contains("!fxcache::onionGhost(it.layerId)"))
         val h = File(app(), "src/main/cpp/render/FxCachePolicy.h").readText()
-        assertTrue(h.contains("id >= 899000 && id < 1000000") && h.contains("id >= 99000 && id < 99256"))
+        assertTrue(h.contains("id >= 899000 && id < 1000000") && h.contains("id >= 99000 && id < 99768"))
         // диапазоны C++ совпадают с Kotlin
         assertEquals(899_000, com.vibetoon.domain.project.OnionTween.MEDIA_POOL)
         assertEquals(99_000, com.vibetoon.domain.project.OnionTween.PSD_POOL)
-        assertEquals(256, com.vibetoon.domain.project.OnionTween.POOL_SIZE)
+        assertEquals(768, com.vibetoon.domain.project.OnionTween.POOL_SIZE)
     }
 
     @Test fun pathLayerIsNotRetessellatedEveryFrame() {

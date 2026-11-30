@@ -95,7 +95,7 @@ inline bool entryAllowed(int w, int h, int screenW, int screenH) {
 // (иначе записи на 128 МБ бюджета кэша вытесняли бы эффекты настоящих слоёв). Диапазоны id - MainViewModel.GHOST_BASE
 // (кальки рисунков, 900 000+) и OnionTween.MEDIA_POOL / PSD_POOL (калька твиннинга).
 inline bool onionGhost(int id) {
-    return (id >= 899000 && id < 1000000) || (id >= 99000 && id < 99256);
+    return (id >= 899000 && id < 1000000) || (id >= 99000 && id < 99768);
 }
 
 }  // namespace fxcache

@@ -135,15 +135,15 @@ fun BrushStudioDialog(vm: MainViewModel) {
             0 -> {
                 OutlinedTextField(d.title, { t -> draft = d.copy(title = t.take(com.vibetoon.domain.paint.BrushExchange.MAX_TITLE)) },
                     label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Param("Толщина", BrushMath.sliderFromSize(p.size), 0f..1f, "${p.size.roundToInt()} px") { v -> edit { it.copy(size = BrushMath.sizeFromSlider(v)) } }
+                Param("Толщина", BrushMath.sliderFromSize(p.size), 0f..1f, "${p.size.roundToInt()} px", 0.005f) { v -> edit { it.copy(size = BrushMath.sizeFromSlider(v)) } }
                 Param("Непрозрачность", p.opacity, 0.01f..1f, pct(p.opacity)) { v -> edit { it.copy(opacity = v) } }
                 Param("Толщина в начале", e.startThickness, 0f..1f, pct(e.startThickness)) { v -> ext { it.copy(startThickness = v) } }
                 Param("Толщина в конце", e.endThickness, 0f..1f, pct(e.endThickness)) { v -> ext { it.copy(endThickness = v) } }
                 Param("Непрозрачность в начале", e.startOpacity, 0f..1f, pct(e.startOpacity)) { v -> ext { it.copy(startOpacity = v) } }
                 Param("Непрозрачность в конце", e.endOpacity, 0f..1f, pct(e.endOpacity)) { v -> ext { it.copy(endOpacity = v) } }
-                Param("Длина начала", e.startLengthPx, 0f..BrushExtras.MAX_TAPER_PX, "${e.startLengthPx.roundToInt()} px") { v -> ext { it.copy(startLengthPx = v) } }
+                Param("Длина начала", e.startLengthPx, 0f..BrushExtras.MAX_TAPER_PX, "${e.startLengthPx.roundToInt()} px", 1f) { v -> ext { it.copy(startLengthPx = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.START_TAPER)
-                Param("Длина конца", e.endLengthPx, 0f..BrushExtras.MAX_END_TAPER_PX, "${e.endLengthPx.roundToInt()} px") { v -> ext { it.copy(endLengthPx = v) } }
+                Param("Длина конца", e.endLengthPx, 0f..BrushExtras.MAX_END_TAPER_PX, "${e.endLengthPx.roundToInt()} px", 1f) { v -> ext { it.copy(endLengthPx = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.END_TAPER)
                 Hint("Концы сужаются и у пальца, и у пера: у пера сужение умножается на нажим")
                 Param("Размытие", e.blur, 0f..1f, pct(e.blur)) { v -> ext { it.copy(blur = v) } }
@@ -153,7 +153,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Toggle("Инвертировать картинку", invert) { invert = it }
                 Param("Сила кончика", e.tipStrength, 0f..1f, pct(e.tipStrength)) { v -> ext { it.copy(tipStrength = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.TIP_STRENGTH)
-                Param("Начальный угол", e.initialAngleDeg, -180f..180f, "${e.initialAngleDeg.roundToInt()}°") { v -> ext { it.copy(initialAngleDeg = v) } }
+                Param("Начальный угол", e.initialAngleDeg, -180f..180f, "${e.initialAngleDeg.roundToInt()}°", 1f) { v -> ext { it.copy(initialAngleDeg = v) } }
                 Param("Поворот по штриху", e.rotationFollow, 0f..1f, pct(e.rotationFollow)) { v -> ext { it.copy(rotationFollow = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.ANGLE)
                 Param("Соотношение сторон", p.roundness, 0.05f..1f, pct(p.roundness)) { v -> edit { it.copy(roundness = v) } }
@@ -194,17 +194,17 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Param("Непрозрачность узора", e.patternStrength, 0f..1f, pct(e.patternStrength)) { v -> ext { it.copy(patternStrength = v) } }
                 Param("Нижний предел", e.patternLower, 0f..1f, pct(e.patternLower)) { v -> ext { it.copy(patternLower = v) } }
                 Param("Масштаб", e.patternScale, 0.1f..10f, pct(e.patternScale)) { v -> ext { it.copy(patternScale = v) } }
-                Param("Угол", e.patternAngleDeg, -180f..180f, "${e.patternAngleDeg.roundToInt()}°") { v -> ext { it.copy(patternAngleDeg = v) } }
-                Param("Смещение X", e.patternOffsetX, -512f..512f, "${e.patternOffsetX.roundToInt()} px") { v -> ext { it.copy(patternOffsetX = v) } }
-                Param("Смещение Y", e.patternOffsetY, -512f..512f, "${e.patternOffsetY.roundToInt()} px") { v -> ext { it.copy(patternOffsetY = v) } }
+                Param("Угол", e.patternAngleDeg, -180f..180f, "${e.patternAngleDeg.roundToInt()}°", 1f) { v -> ext { it.copy(patternAngleDeg = v) } }
+                Param("Смещение X", e.patternOffsetX, -512f..512f, "${e.patternOffsetX.roundToInt()} px", 1f) { v -> ext { it.copy(patternOffsetX = v) } }
+                Param("Смещение Y", e.patternOffsetY, -512f..512f, "${e.patternOffsetY.roundToInt()} px", 1f) { v -> ext { it.copy(patternOffsetY = v) } }
                 Param("Сглаживание узора", e.patternSmoothing, 0f..1f, pct(e.patternSmoothing)) { v -> ext { it.copy(patternSmoothing = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.PATTERN)
             }
             5 -> {
                 val speedMax = SpeedThickness.maxFor(p).toFloat()
-                Param("Скорость → толщина", e.speedSize.toFloat(), SpeedThickness.MIN.toFloat()..speedMax, "${e.speedSize}") { v -> ext { it.copy(speedSize = v.roundToInt()) } }
+                Param("Скорость → толщина", e.speedSize.toFloat(), SpeedThickness.MIN.toFloat()..speedMax, "${e.speedSize}", 1f) { v -> ext { it.copy(speedSize = v.roundToInt()) } }
                 Hint("100 - как в общей настройке пера. Меньше 100 - быстрый штрих тоньше, больше - толще")
-                Param("Скорость → непрозрачность", e.speedOpacity.toFloat(), SpeedThickness.MIN.toFloat()..SpeedThickness.SLIDER_MAX.toFloat(), "${e.speedOpacity}") { v -> ext { it.copy(speedOpacity = v.roundToInt()) } }
+                Param("Скорость → непрозрачность", e.speedOpacity.toFloat(), SpeedThickness.MIN.toFloat()..SpeedThickness.SLIDER_MAX.toFloat(), "${e.speedOpacity}", 1f) { v -> ext { it.copy(speedOpacity = v.roundToInt()) } }
                 Param("Скорость → размытие", e.speedBlur, 0f..1f, pct(e.speedBlur)) { v -> ext { it.copy(speedBlur = v) } }
                 Param("Нажим → толщина", 1f - p.minSizePercent, 0f..1f, pct(1f - p.minSizePercent)) { v -> edit { it.copy(minSizePercent = 1f - v) } }
                 Param("Нажим → непрозрачность", e.pressureOpacity, 0f..1f, pct(e.pressureOpacity)) { v -> ext { it.copy(pressureOpacity = v) } }
@@ -213,8 +213,8 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.PRESSURE)
             }
             else -> {
-                Param("Мин. толщина", BrushMath.sliderFromSize(e.minSizePx), 0f..1f, "${e.minSizePx.roundToInt()} px") { v -> ext { it.copy(minSizePx = BrushMath.sizeFromSlider(v)) } }
-                Param("Макс. толщина", BrushMath.sliderFromSize(e.maxSizePx), 0f..1f, "${e.maxSizePx.roundToInt()} px") { v -> ext { it.copy(maxSizePx = BrushMath.sizeFromSlider(v)) } }
+                Param("Мин. толщина", BrushMath.sliderFromSize(e.minSizePx), 0f..1f, "${e.minSizePx.roundToInt()} px", 0.005f) { v -> ext { it.copy(minSizePx = BrushMath.sizeFromSlider(v)) } }
+                Param("Макс. толщина", BrushMath.sliderFromSize(e.maxSizePx), 0f..1f, "${e.maxSizePx.roundToInt()} px", 0.005f) { v -> ext { it.copy(maxSizePx = BrushMath.sizeFromSlider(v)) } }
                 Text("Режим смешивания", fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (b in BrushBlend.values()) FilterChip(selected = e.blend == b, onClick = { ext { it.copy(blend = b) } }, label = { Text(blendTitle(b), fontSize = 12.sp) })
@@ -387,16 +387,13 @@ private fun typeTitle(t: BrushType) = when (t) { BrushType.MONO -> "Моно"; B
 
 private fun blendTitle(b: BrushBlend) = when (b) { BrushBlend.NORMAL -> "Обычный"; BrushBlend.ADD -> "Сложение"; BrushBlend.SCREEN -> "Экран (смешивание)"; BrushBlend.BEHIND -> "Позади" }
 
+/**
+ * 0.3.6: параметр конструктора - свой ползунок StudioSlider (крупная дорожка, касание в любом месте, точные кнопки
+ * − / +, защита от прокрутки списка); с быстрой панелью кисти ползунок не связан. [step] - шаг кнопок (0 - авто).
+ */
 @Composable
-private fun Param(label: String, value: Float, range: ClosedFloatingPointRange<Float>, shown: String, onChange: (Float) -> Unit) {
-    val desc = L(label)
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Text(shown, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    // 0.3.2: прокрутка списка параметров больше не сдвигает ползунок (SafeSlider: решение жеста до изменения значения)
-    com.vibetoon.ui.inspector.SafeSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, description = desc)
-}
+private fun Param(label: String, value: Float, range: ClosedFloatingPointRange<Float>, shown: String, step: Float = 0f, onChange: (Float) -> Unit) =
+    StudioSlider(label, value, range, shown, step, onChange)
 
 @Composable
 private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
