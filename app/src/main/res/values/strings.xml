@@ -2602,4 +2602,6 @@
     <string name="ui_the_previous_fill_is_still_being_cal">Предыдущая заливка ещё считается, повторите</string>
     <string name="ui_the_canvas_view_changed_while_outlin">Вид холста изменился во время обводки: заливка отменена</string>
     <string name="ui_the_outline_is_too_small_or_outside_">Контур слишком мал или вне слоя: обведите область побольше</string>
+    <string name="ui_mute_sound">Выключить звук</string>
+    <string name="ui_unmute_sound">Включить звук</string>
 </resources>

@@ -51,7 +51,9 @@ import com.vibetoon.domain.paint.PaletteExchange
 import com.vibetoon.domain.paint.UserPalette
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import com.vibetoon.domain.paint.ColorPickerLayout
 import androidx.compose.runtime.rememberUpdatedState
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -60,9 +62,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Выбор цвета (низкий ландшафт): слева круг HSV (угол - оттенок, радиус - насыщенность; яркость
- * затемняет весь круг), справа ползунок яркости, превью [старый | новый], HEX, палитра последних
- * цветов с кнопкой «+» и пипетка. Каждое изменение сразу уходит в [onColor] (цвет виден на холсте).
+ * Выбор цвета: круг HSV (угол - оттенок, радиус - насыщенность; яркость затемняет весь круг), палитра с «⋮»,
+ * образцы, пипетка, превью [старый | новый], HEX, вкладки HSV / RGB / HSB и три ползунка с полями чисел.
+ * 0.3.1: раскладка зависит от ширины окна ([ColorPickerLayout]) - в портрете телефона ничего не обрезается.
+ * Каждое изменение сразу уходит в [onColor] (цвет виден на холсте).
  */
 @Composable
 fun ColorPickerDialog(
@@ -149,156 +152,246 @@ fun ColorPickerDialog(
     }
     fun close() { saveColor(current()); onDismiss() }
 
+    // 0.3.1: раскладка по ширине окна (ColorPickerLayout): в портрете телефона круг и палитра сверху, вкладки
+    // HSV / RGB / HSB равными долями на всю ширину (раньше чипы в прокрутке обрезались и наезжали), ниже три ползунка
+    @Composable
+    fun Wheel(sizeDp: Float) {
+        Canvas(
+            Modifier
+                .size(sizeDp.dp)
+                .pointerInput(Unit) {
+                    fun pick(o: Offset) {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        val dx = o.x - c.x
+                        val dy = o.y - c.y
+                        val r = min(size.width, size.height) / 2f
+                        var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                        if (deg < 0) deg += 360f
+                        // чёрный нельзя "покрасить" без яркости: возвращается яркость до обнуления (спринт 62)
+                        applyMemo(ColorMemory.pickWheel(memo(), deg, (sqrt(dx * dx + dy * dy) / r).coerceIn(0f, 1f)))
+                        push()
+                    }
+                    detectTapGestures { pick(it) }
+                }
+                .pointerInput(Unit) {
+                    fun pick(o: Offset) {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        val dx = o.x - c.x
+                        val dy = o.y - c.y
+                        val r = min(size.width, size.height) / 2f
+                        var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                        if (deg < 0) deg += 360f
+                        applyMemo(ColorMemory.pickWheel(memo(), deg, (sqrt(dx * dx + dy * dy) / r).coerceIn(0f, 1f)))
+                        push()
+                    }
+                    detectDragGestures(onDragStart = { pick(it) }) { change, _ -> change.consume(); pick(change.position) }
+                }
+        ) {
+            val c = center
+            val r = size.minDimension / 2f
+            val hues = (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }
+            drawCircle(Brush.sweepGradient(hues, c), r, c)
+            drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), c, r), r, c)
+            drawCircle(Color.Black.copy(alpha = 1f - value.coerceIn(0f, 1f)), r, c)   // яркость (V) затемняет весь круг
+            val rad = Math.toRadians(hue.toDouble())
+            val p = Offset(c.x + (cos(rad) * sat * r).toFloat(), c.y + (sin(rad) * sat * r).toFloat())
+            drawCircle(Color.White, 9.dp.toPx(), p, style = Stroke(3.dp.toPx()))
+            drawCircle(Color.Black, 9.dp.toPx() + 1.5.dp.toPx(), p, style = Stroke(1.dp.toPx()))
+        }
+    }
+
+    /** Вкладки режима: равные доли ширины, без прокрутки; выбор запоминается (спринт 37). */
+    @Composable
+    fun ModeTabs() {
+        val shape = RoundedCornerShape(10.dp)
+        Row(Modifier.fillMaxWidth().clip(shape).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)) {
+            for (m in ColorModels.MODES) {
+                val on = mode == m
+                Box(
+                    Modifier.weight(1f).height(36.dp)
+                        .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                        .selectable(selected = on, role = Role.Tab, onClick = { mode = m; prefs.edit().putInt("mode", m).apply() }),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(ColorModels.modeLabel(m), fontSize = 13.sp, maxLines = 1, softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                        color = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+
+    /** Три ползунка с полями чисел (% у насыщенности и яркости, ° у оттенка). */
+    @Composable
+    fun Sliders(fieldDp: Float) {
+        val ch = ColorPickerLayout.channels(mode)
+        when (mode) {
+            ColorModels.MODE_RGB -> {
+                val rgb = ColorModels.rgbOf(current())
+                ChannelSlider("R", rgb.r, 255, ch[0].suffix, listOf(Color(0, rgb.g, rgb.b), Color(255, rgb.g, rgb.b)), fieldDp) { setArgb(ColorModels.argb(rgb.copy(r = it))); push() }
+                ChannelSlider("G", rgb.g, 255, ch[1].suffix, listOf(Color(rgb.r, 0, rgb.b), Color(rgb.r, 255, rgb.b)), fieldDp) { setArgb(ColorModels.argb(rgb.copy(g = it))); push() }
+                ChannelSlider("B", rgb.b, 255, ch[2].suffix, listOf(Color(rgb.r, rgb.g, 0), Color(rgb.r, rgb.g, 255)), fieldDp) { setArgb(ColorModels.argb(rgb.copy(b = it))); push() }
+            }
+            ColorModels.MODE_HSB -> {
+                val (hi, si, bi) = ColorModels.hsbInts(ColorModels.Hsb(hue, sat, value))
+                ChannelSlider("H", hi, 360, "°", (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }, fieldDp) { hue = it.toFloat().coerceIn(0f, 360f); if (value < ColorMemory.DARK && sat > 0f) value = lit; push() }
+                ChannelSlider("S", si, 100, "%", listOf(Color.hsv(hue % 360f, 0f, value), Color.hsv(hue % 360f, 1f, value)), fieldDp) { sat = it / 100f; push() }
+                ChannelSlider("B", bi, 100, "%", listOf(Color.Black, Color.hsv(hue % 360f, sat, 1f)), fieldDp) { setValue(it / 100f); push() }
+            }
+            else -> {
+                // HSV (круг): те же оттенок и насыщенность, что у круга, яркость V - как прежний ползунок «Яркость»
+                val (hi, si, vi) = ColorModels.hsbInts(ColorModels.Hsb(hue, sat, value))
+                ChannelSlider(ch[0].label, hi, ch[0].max, ch[0].suffix, (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }, fieldDp) { hue = it.toFloat().coerceIn(0f, 360f); if (value < ColorMemory.DARK && sat > 0f) value = lit; push() }
+                ChannelSlider(ch[1].label, si, ch[1].max, ch[1].suffix, listOf(Color.hsv(hue % 360f, 0f, value), Color.hsv(hue % 360f, 1f, value)), fieldDp) { sat = it / 100f; push() }
+                ChannelSlider(ch[2].label, vi, ch[2].max, ch[2].suffix, listOf(Color.Black, Color.hsv(hue % 360f, sat, 1f)), fieldDp) { setValue(it / 100f); push() }
+            }
+        }
+    }
+
+    /** Превью [старый | новый]. */
+    @Composable
+    fun Preview() {
+        Row(Modifier.clip(RoundedCornerShape(10.dp)).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))) {
+            Box(Modifier.size(width = 34.dp, height = 40.dp).background(Color(initial.toInt() or 0xFF000000.toInt())))
+            Box(Modifier.size(width = 34.dp, height = 40.dp).background(Color(current().toInt())))
+        }
+    }
+
+    @Composable
+    fun HexField(modifier: Modifier) {
+        OutlinedTextField(
+            value = hex,
+            onValueChange = { v ->
+                val clean = v.uppercase().filter { it.isDigit() || it in 'A'..'F' || it == '#' }.take(7)
+                hex = clean
+                // 6 знаков или короткая запись #RGB (спринт 37)
+                val argb = if (clean.removePrefix("#").length == 6 || clean.removePrefix("#").length == 3) ColorModels.parseHex(clean) else null
+                if (argb != null) {
+                    setArgb(argb)
+                    onColor(argb)
+                }
+            },
+            singleLine = true,
+            label = { Text("HEX") },
+            modifier = modifier
+        )
+    }
+
+    /** Пипетка: в компактной раскладке - кнопка-значок рядом с текущим цветом, в широкой - кнопка с подписью. */
+    @Composable
+    fun EyedropperIcon() {
+        androidx.compose.material3.OutlinedIconButton(onClick = { onEyedropper(); onDismiss() }, modifier = Modifier.size(40.dp)) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Colorize, com.vibetoon.ui.i18n.L("Пипетка"))
+        }
+    }
+
+    // спринт 39: выбор палитры (последние цвета или своя) и меню «Импорт / Экспорт»
+    @Composable
+    fun PaletteRow() {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { palMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp).fillMaxWidth()) {
+                    com.vibetoon.ui.DropText(palettes.getOrNull(palIndex)?.name ?: "Последние цвета", 12.sp)
+                }
+                androidx.compose.material3.DropdownMenu(expanded = palMenu, onDismissRequest = { palMenu = false }) {
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Последние цвета") }, onClick = { palMenu = false; palIndex = -1 })
+                    for ((i, pal) in palettes.withIndex())
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("${pal.name} (${pal.colors.size})") }, onClick = { palMenu = false; palIndex = i })
+                }
+            }
+            Box {
+                androidx.compose.material3.IconButton(onClick = { palMore = true }, modifier = Modifier.size(30.dp)) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Палитры"))
+                }
+                androidx.compose.material3.DropdownMenu(expanded = palMore, onDismissRequest = { palMore = false }) {
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Новая палитра из последних цветов") }, enabled = palette.isNotEmpty() && palettes.size < PaletteExchange.MAX_PALETTES, onClick = {
+                        palMore = false
+                        val name = com.vibetoon.ui.i18n.translate(ctx, appSt?.effectiveLang, "Палитра") + " ${palettes.size + 1}"
+                        storePalettes(PaletteExchange.merge(palettes, listOf(UserPalette(name, palette))))
+                        palIndex = palettes.size - 1
+                        notify("Палитра сохранена")
+                    })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Импорт палитры…") }, onClick = { palMore = false; palIn.launch(arrayOf("*/*")) })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Экспорт палитр…") }, onClick = { palMore = false; palOut.launch("vibetoon-palettes.json") })
+                    if (palIndex >= 0) androidx.compose.material3.DropdownMenuItem(text = { Text("Удалить палитру") }, onClick = {
+                        palMore = false
+                        storePalettes(palettes.filterIndexed { i, _ -> i != palIndex })
+                        palIndex = -1
+                        notify("Палитра удалена")
+                    })
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun Swatches() {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                val pal = palettes.getOrNull(palIndex)
+                if (pal == null) saveColor(current())
+                else if (pal.colors.size >= PaletteExchange.MAX_COLORS) notify("В палитре уже 64 цвета")
+                else storePalettes(palettes.mapIndexed { i, p -> if (i == palIndex) p.copy(colors = (p.colors + (current() and 0xFFFFFFFFL)).distinct()) else p })
+            }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(28.dp)) { Text("+") }
+            for (c in shownColors) {
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(Color(c.toInt() or 0xFF000000.toInt()))
+                        .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), CircleShape)
+                        .pointerInput(c) {
+                            detectTapGestures { setArgb(c); push() }
+                        }
+                )
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = ::close,
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 620.dp),
+        modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = 720.dp),
         text = {
-            Row(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Canvas(
-                    Modifier
-                        .size(150.dp)
-                        .pointerInput(Unit) {
-                            fun pick(o: Offset) {
-                                val c = Offset(size.width / 2f, size.height / 2f)
-                                val dx = o.x - c.x
-                                val dy = o.y - c.y
-                                val r = min(size.width, size.height) / 2f
-                                var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                                if (deg < 0) deg += 360f
-                                // чёрный нельзя "покрасить" без яркости: возвращается яркость до обнуления (спринт 62)
-                                applyMemo(ColorMemory.pickWheel(memo(), deg, (sqrt(dx * dx + dy * dy) / r).coerceIn(0f, 1f)))
-                                push()
-                            }
-                            detectTapGestures { pick(it) }
-                        }
-                        .pointerInput(Unit) {
-                            fun pick(o: Offset) {
-                                val c = Offset(size.width / 2f, size.height / 2f)
-                                val dx = o.x - c.x
-                                val dy = o.y - c.y
-                                val r = min(size.width, size.height) / 2f
-                                var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                                if (deg < 0) deg += 360f
-                                applyMemo(ColorMemory.pickWheel(memo(), deg, (sqrt(dx * dx + dy * dy) / r).coerceIn(0f, 1f)))
-                                push()
-                            }
-                            detectDragGestures(onDragStart = { pick(it) }) { change, _ -> change.consume(); pick(change.position) }
-                        }
-                ) {
-                    val c = center
-                    val r = size.minDimension / 2f
-                    val hues = (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }
-                    drawCircle(Brush.sweepGradient(hues, c), r, c)
-                    drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), c, r), r, c)
-                    drawCircle(Color.Black.copy(alpha = 1f - value.coerceIn(0f, 1f)), r, c)   // яркость (V) затемняет весь круг
-                    val rad = Math.toRadians(hue.toDouble())
-                    val p = Offset(c.x + (cos(rad) * sat * r).toFloat(), c.y + (sin(rad) * sat * r).toFloat())
-                    drawCircle(Color.White, 9.dp.toPx(), p, style = Stroke(3.dp.toPx()))
-                    drawCircle(Color.Black, 9.dp.toPx() + 1.5.dp.toPx(), p, style = Stroke(1.dp.toPx()))
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Спринт 37: точные ползунки RGB (0-255) и HSB (H 0-360°, S/B 0-100 %) рядом с кругом
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (m in ColorModels.MODES) FilterChip(selected = mode == m, onClick = { mode = m; prefs.edit().putInt("mode", m).apply() },
-                            label = { Text(ColorModels.modeLabel(m), fontSize = 12.sp) })
-                    }
-                    when (mode) {
-                        ColorModels.MODE_RGB -> {
-                            val rgb = ColorModels.rgbOf(current())
-                            ChannelSlider("R", rgb.r, 255, "", listOf(Color(0, rgb.g, rgb.b), Color(255, rgb.g, rgb.b))) { setArgb(ColorModels.argb(rgb.copy(r = it))); push() }
-                            ChannelSlider("G", rgb.g, 255, "", listOf(Color(rgb.r, 0, rgb.b), Color(rgb.r, 255, rgb.b))) { setArgb(ColorModels.argb(rgb.copy(g = it))); push() }
-                            ChannelSlider("B", rgb.b, 255, "", listOf(Color(rgb.r, rgb.g, 0), Color(rgb.r, rgb.g, 255))) { setArgb(ColorModels.argb(rgb.copy(b = it))); push() }
-                        }
-                        ColorModels.MODE_HSB -> {
-                            val (hi, si, bi) = ColorModels.hsbInts(ColorModels.Hsb(hue, sat, value))
-                            ChannelSlider("H", hi, 360, "°", (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }) { hue = it.toFloat().coerceIn(0f, 360f); if (value < ColorMemory.DARK && sat > 0f) value = lit; push() }
-                            ChannelSlider("S", si, 100, "%", listOf(Color.hsv(hue % 360f, 0f, value), Color.hsv(hue % 360f, 1f, value))) { sat = it / 100f; push() }
-                            ChannelSlider("B", bi, 100, "%", listOf(Color.Black, Color.hsv(hue % 360f, sat, 1f))) { setValue(it / 100f); push() }
-                        }
-                        else -> ScrubSlider("Яркость", value, 0f..1f, "${(value * 100).toInt()}%") { setValue(it); push() }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // превью: слева старый цвет, справа новый
-                        Row(Modifier.clip(RoundedCornerShape(10.dp)).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))) {
-                            Box(Modifier.size(width = 34.dp, height = 40.dp).background(Color(initial.toInt() or 0xFF000000.toInt())))
-                            Box(Modifier.size(width = 34.dp, height = 40.dp).background(Color(current().toInt())))
-                        }
-                        OutlinedTextField(
-                            value = hex,
-                            onValueChange = { v ->
-                                val clean = v.uppercase().filter { it.isDigit() || it in 'A'..'F' || it == '#' }.take(7)
-                                hex = clean
-                                // 6 знаков или короткая запись #RGB (спринт 37)
-                                val argb = if (clean.removePrefix("#").length == 6 || clean.removePrefix("#").length == 3) ColorModels.parseHex(clean) else null
-                                if (argb != null) {
-                                    setArgb(argb)
-                                    onColor(argb)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val spec = ColorPickerLayout.spec(maxWidth.value)
+                if (!spec.wide) {
+                    // компактная (телефон, портрет): круг | палитра, образцы, пипетка + цвет, HEX; вкладки; ползунки
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ColorPickerLayout.GAP_DP.dp), verticalAlignment = Alignment.Top) {
+                            Wheel(spec.wheelDp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                PaletteRow()
+                                Swatches()
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    EyedropperIcon()
+                                    Preview()
                                 }
-                            },
-                            singleLine = true,
-                            label = { Text("HEX") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    // спринт 39: выбор палитры (последние цвета или своя) и меню «Импорт / Экспорт»
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.weight(1f)) {
-                            OutlinedButton(onClick = { palMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
-                                com.vibetoon.ui.DropText(palettes.getOrNull(palIndex)?.name ?: "Последние цвета", 12.sp)
-                            }
-                            androidx.compose.material3.DropdownMenu(expanded = palMenu, onDismissRequest = { palMenu = false }) {
-                                androidx.compose.material3.DropdownMenuItem(text = { Text("Последние цвета") }, onClick = { palMenu = false; palIndex = -1 })
-                                for ((i, pal) in palettes.withIndex())
-                                    androidx.compose.material3.DropdownMenuItem(text = { Text("${pal.name} (${pal.colors.size})") }, onClick = { palMenu = false; palIndex = i })
+                                HexField(Modifier.fillMaxWidth())
                             }
                         }
-                        Box {
-                            androidx.compose.material3.IconButton(onClick = { palMore = true }, modifier = Modifier.size(30.dp)) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Палитры"))
-                            }
-                            androidx.compose.material3.DropdownMenu(expanded = palMore, onDismissRequest = { palMore = false }) {
-                                androidx.compose.material3.DropdownMenuItem(text = { Text("Новая палитра из последних цветов") }, enabled = palette.isNotEmpty() && palettes.size < PaletteExchange.MAX_PALETTES, onClick = {
-                                    palMore = false
-                                    val name = com.vibetoon.ui.i18n.translate(ctx, appSt?.effectiveLang, "Палитра") + " ${palettes.size + 1}"
-                                    storePalettes(PaletteExchange.merge(palettes, listOf(UserPalette(name, palette))))
-                                    palIndex = palettes.size - 1
-                                    notify("Палитра сохранена")
-                                })
-                                androidx.compose.material3.DropdownMenuItem(text = { Text("Импорт палитры…") }, onClick = { palMore = false; palIn.launch(arrayOf("*/*")) })
-                                androidx.compose.material3.DropdownMenuItem(text = { Text("Экспорт палитр…") }, onClick = { palMore = false; palOut.launch("vibetoon-palettes.json") })
-                                if (palIndex >= 0) androidx.compose.material3.DropdownMenuItem(text = { Text("Удалить палитру") }, onClick = {
-                                    palMore = false
-                                    storePalettes(palettes.filterIndexed { i, _ -> i != palIndex })
-                                    palIndex = -1
-                                    notify("Палитра удалена")
-                                })
-                            }
-                        }
+                        ModeTabs()
+                        Sliders(spec.fieldDp)
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = {
-                            val pal = palettes.getOrNull(palIndex)
-                            if (pal == null) saveColor(current())
-                            else if (pal.colors.size >= PaletteExchange.MAX_COLORS) notify("В палитре уже 64 цвета")
-                            else storePalettes(palettes.mapIndexed { i, p -> if (i == palIndex) p.copy(colors = (p.colors + (current() and 0xFFFFFFFFL)).distinct()) else p })
-                        }, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(28.dp)) { Text("+") }
-                        for (c in shownColors) {
-                            Box(
-                                Modifier.size(28.dp).clip(CircleShape).background(Color(c.toInt() or 0xFF000000.toInt()))
-                                    .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), CircleShape)
-                                    .pointerInput(c) {
-                                        detectTapGestures { setArgb(c); push() }
-                                    }
-                            )
+                } else {
+                    // широкая (планшет, ландшафт): круг, превью, HEX и пипетка слева; палитра, вкладки и ползунки справа
+                    Row(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(ColorPickerLayout.GAP_DP.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(Modifier.width(spec.wheelDp.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Wheel(spec.wheelDp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                EyedropperIcon()
+                                Preview()
+                            }
+                            HexField(Modifier.fillMaxWidth())
                         }
-                    }
-                    OutlinedButton(onClick = { onEyedropper(); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                        com.vibetoon.ui.IconText(androidx.compose.material.icons.Icons.Default.Colorize, "Пипетка", 13.sp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PaletteRow()
+                            Swatches()
+                            ModeTabs()
+                            Sliders(spec.fieldDp)
+                        }
                     }
                 }
             }
@@ -314,7 +407,7 @@ private fun hexOf(argb: Long) = ColorModels.hex(argb)
  * поле для точного числа 0..[max]. Ввод больше [max] обрезается, пустое поле значение не меняет.
  */
 @Composable
-private fun ChannelSlider(label: String, value: Int, max: Int, suffix: String, track: List<Color>, onValue: (Int) -> Unit) {
+private fun ChannelSlider(label: String, value: Int, max: Int, suffix: String, track: List<Color>, fieldDp: Float = 72f, onValue: (Int) -> Unit) {
     val out by rememberUpdatedState(onValue)
     var text by remember(value) { mutableStateOf(value.toString()) }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -347,7 +440,7 @@ private fun ChannelSlider(label: String, value: Int, max: Int, suffix: String, t
             singleLine = true,
             textStyle = MaterialTheme.typography.bodySmall,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-            modifier = Modifier.width(72.dp)
+            modifier = Modifier.width(fieldDp.dp)
         )
         Text(suffix, fontSize = 12.sp, modifier = Modifier.width(14.dp))
     }

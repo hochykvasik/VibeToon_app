@@ -174,7 +174,7 @@ data class TextState(
 )
 
 /** Дорожка аудио на таймлайне: имя и длина в кадрах проекта. Звук пока не декодируется. */
-data class AudioTrackInfo(val id: Int, val name: String, val lengthFrames: Int)
+data class AudioTrackInfo(val id: Int, val name: String, val lengthFrames: Int, val muted: Boolean = false)
 
 /** Состояние экспорта в MP4. */
 sealed interface ExportUi {
@@ -282,8 +282,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Пакет 11: громкость и «без звука» передаются звуковому движку для аудио и звука видео. */
     private fun pushAudioMix() {
         audioEngine.volumes = media.filter { it.hasSoundTrack && it.volKeys.isNotEmpty() }.associate { it.id to it.volKeys }
-        audioEngine.muted = media.filter { it.hasSoundTrack && it.muted }.mapTo(HashSet()) { it.id }
+        val muted = com.vibetoon.domain.project.AudioMute.mutedIds(media)
+        audioEngine.muted = muted
+        // 0.3.1: кнопки звука на таймлайне (аудио и видео) следят за этим состоянием - в том числе после Undo/Redo
+        _soundIds.value = com.vibetoon.domain.project.AudioMute.soundIds(media)
+        _mutedIds.value = muted
+        if (_audio.value.any { (it.id in muted) != it.muted }) _audio.value = _audio.value.map { it.copy(muted = it.id in muted) }
     }
+
+    private val _soundIds = MutableStateFlow<Set<Int>>(emptySet())
+    /** 0.3.1: id слоёв со звуком (аудио и видео) - у их строк на таймлайне есть кнопка звука. */
+    val soundIds: StateFlow<Set<Int>> = _soundIds.asStateFlow()
+    private val _mutedIds = MutableStateFlow<Set<Int>>(emptySet())
+    /** 0.3.1: id слоёв с выключенным звуком. */
+    val mutedIds: StateFlow<Set<Int>> = _mutedIds.asStateFlow()
 
     /** Клипы слоёв на таймлайне: границы видимости и ретайминг. Нет записи - слой виден весь проект. */
     private val _clips = MutableStateFlow<Map<Int, Clip>>(emptyMap())
@@ -728,6 +740,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pinSel = -1
         videoFrames.release()
         videoThumbs.clear()
+        frameThumbs.clear()
         cellCache.clear()
         // спринт 52: состояние спринта 51 тоже не переходит в следующий проект (призраки кальки прошлого проекта
         // попадали в таблицу псевдонимов нового до первого обновления кальки)
@@ -1179,6 +1192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshSymbolState()
         _cellMap.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells.map { c -> c.start } }
         _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, duration()) }
+        cellFileIndex = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { m -> m.id to m.cells.associate { it.start to it.file } }
         heldCellIds = media.filter { m -> m.cells.any { it.hold > 0 } }.mapTo(HashSet()) { it.id }   // спринт 52
         val parentOf = regroup.toMap()
         val mediaInfos = media.filter { it.isVisual }.map {
@@ -1203,7 +1217,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         rebuildRows()
         val fps = _animation.value.settings.fps
         _audio.value = media.filter { !it.isVisual }.map {
-            AudioTrackInfo(it.id, it.name, ProjectMath.framesFor(it.durationMs, fps))
+            AudioTrackInfo(it.id, it.name, ProjectMath.framesFor(it.durationMs, fps), it.muted)
         }
         val pid = projectId
         // пакет 11: звуковая дорожка видео тоже звучит (воспроизведение, линейка, WAV) и рисует волну на полосе клипа
@@ -4715,14 +4729,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «Без звука» для аудио или видео: одной записью Undo, сохраняется в проекте. */
     fun setMuted(id: Int, on: Boolean) {
-        val i = media.indexOfFirst { it.id == id && it.hasSoundTrack }
-        if (i < 0 || media[i].muted == on) return
+        val next = com.vibetoon.domain.project.AudioMute.set(media, id, on) ?: return
         checkpoint("mute$id", force = true)
-        media[i] = media[i].copy(muted = on)
+        val i = media.indexOfFirst { it.id == id }
+        media[i] = next[i]
         pushAudioMix()
         if (_playing.value) { pause() }
         markDirty()
         _state.value = UiState.Message(if (on) "Звук слоя выключен" else "Звук слоя включён")
+    }
+
+    /** 0.3.1: кнопка звука рядом с дорожкой на таймлайне. */
+    fun toggleMuted(id: Int) {
+        val m = media.firstOrNull { it.id == id && it.hasSoundTrack } ?: return
+        setMuted(id, !m.muted)
     }
 
     /** Громкость аудио-слоя на текущем кадре (0..1). */
@@ -6283,6 +6303,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Спринт 31: система просит освободить память (фон, нехватка) - кэш рисунков уменьшается или очищается. */
     fun onTrimMemory(level: Int) {
         cellCache.trim(level)
+        frameThumbs.trim(level)
         // спринт 55: кэш сцен Play, сетки деформаций и память пинов удалённых слоёв тоже отдают память
         val trim = com.vibetoon.domain.perf.EditorTrimPolicy
         if (trim.dropPlayScenes(level)) playScenes.clear()
@@ -9562,6 +9583,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (error != null) return fail(permanent, if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(error)) "no-space" else "write-failed")
         cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
+        frameThumbs.invalidate(destination); postFrameThumbRedraw()   // 0.3.1: миниатюра кадра на таймлайне обновится
         if (newPath != null) {
             val index = media.indexOfFirst { it.id == id }
             if (projectId != pid || index < 0 || media[index] != original) return fail(transient, "layer-changed-during-write")
@@ -15063,6 +15085,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- 0.3.1: миниатюры рисунков покадровых слоёв на таймлайне (кэш, декод уменьшенными в фоне)
+    private val frameThumbRedrawPosted = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val _frameThumbVersion = MutableStateFlow(0)
+    /** Меняется, когда готовы новые миниатюры кадров: таймлайн перерисовывает полосы покадровых слоёв (без перекомпоновки). */
+    val frameThumbVersion: StateFlow<Int> = _frameThumbVersion.asStateFlow()
+    private val frameThumbs = com.vibetoon.data.FrameThumbs(getApplication<Application>()) { postFrameThumbRedraw() }
+    /** Слой -> (кадр начала рисунка -> файл): строится вместе с полосками рисунков в rebuildLayers. */
+    @Volatile private var cellFileIndex: Map<Int, Map<Int, String>> = emptyMap()
+
+    private fun postFrameThumbRedraw() {
+        if (frameThumbRedrawPosted.compareAndSet(false, true)) viewModelScope.launch {
+            kotlinx.coroutines.delay(80)   // пачка готовых миниатюр - одна перерисовка
+            frameThumbRedrawPosted.set(false)
+            _frameThumbVersion.value++
+        }
+    }
+
+    /**
+     * Миниатюра рисунка покадрового слоя [layerId], начинающегося на кадре [start], или null (ещё не готова - тогда
+     * заказывается, если [decode] и не идёт Play). Вызывается из отрисовки таймлайна только для видимых плиток.
+     */
+    fun frameThumb(layerId: Int, start: Int, decode: Boolean): androidx.compose.ui.graphics.ImageBitmap? {
+        val pid = projectId ?: return null
+        val rel = cellFileIndex[layerId]?.get(start) ?: return null
+        return frameThumbs.get(projects.fileOf(pid, rel), decode && com.vibetoon.domain.perf.FrameThumbPolicy.mayDecode(_playing.value))
+    }
+
+    /** Ширина / высота рисунков покадрового слоя (для ширины плиток-миниатюр). */
+    fun cellAspect(id: Int): Float {
+        val m = media.firstOrNull { it.id == id }
+        val w = if (m != null && m.srcWidth > 0) m.srcWidth else canvasW
+        val h = if (m != null && m.srcHeight > 0) m.srcHeight else canvasH
+        return if (w > 0 && h > 0) (w.toFloat() / h).coerceIn(0.25f, 4f) else 1f
+    }
+
     /** id видео-слоёв (для плёнки и волны звука на таймлайне). */
     fun videoIds(): Set<Int> = media.filter { it.kind == MediaKind.VIDEO }.mapTo(HashSet()) { it.id }
 
@@ -15651,7 +15708,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!changed) return
         val fps = _animation.value.settings.fps
-        _audio.value = media.filter { !it.isVisual }.map { AudioTrackInfo(it.id, it.name, ProjectMath.framesFor(it.durationMs, fps)) }
+        _audio.value = media.filter { !it.isVisual }.map { AudioTrackInfo(it.id, it.name, ProjectMath.framesFor(it.durationMs, fps), it.muted) }
         markDirty()
     }
 
@@ -15730,6 +15787,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pause()
         audioEngine.release()
         videoThumbs.release()
+        frameThumbs.release()
         videoFrames.shutdown()
         cellCache.shutdown()
         executor.shutdown()

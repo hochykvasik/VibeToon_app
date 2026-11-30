@@ -564,11 +564,13 @@ private fun ColorSlider(title: String, value: Float, onValue: (Float) -> Unit) {
 private fun VolumeTab(vm: MainViewModel, id: Int, frame: Int) {
     val cur = vm.volumeAt(id)
     val keys = vm.volumeKeyCount(id)
-    var muted by remember(id) { mutableStateOf(vm.isMuted(id)) }
+    // 0.3.1: то же состояние, что у кнопки звука на таймлайне (и после Undo/Redo)
+    val mutedIds by vm.mutedIds.collectAsStateWithLifecycle()
+    val muted = id in mutedIds
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Без звука", fontSize = 14.sp, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = muted, onCheckedChange = { muted = it; vm.setMuted(id, it) })
+            androidx.compose.material3.Switch(checked = muted, onCheckedChange = { vm.setMuted(id, it) })
         }
         if (vm.videoWithoutSound(id)) Text("В этом видео нет звуковой дорожки", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
         NumberField("Громкость", cur * 100f, "%", true, { vm.setVolumeKey(id, it / 100f) }, Modifier.fillMaxWidth(), perPx = 0.4f, min = 0f, max = 100f)
