@@ -2522,4 +2522,22 @@ Tutorial Arrows|Tutorial Arrows
 окно графика, вкладка «Цикл», под режимами|graph window, “Loop” tab, under the modes
 Ползунок появляется, когда выбран режим цикла.|The slider appears once a loop mode is chosen.
 окно графика|graph window
+Хромакей (зелёный)|Chroma key (green)
+JPEG не хранит прозрачность: фон будет белым. Для прозрачности выберите PNG.|JPEG cannot store transparency: the background will be white. Choose PNG to keep transparency.
+Каждый кадр - PNG (с прозрачным фоном, если он включён), всё в одном ZIP. Для видео с альфой выберите «MOV (альфа)».|Each frame is a PNG (with a transparent background if enabled), all in one ZIP. For video with alpha choose “MOV (alpha)”.
+MP4 не хранит прозрачность: прозрачный фон проекта будет залит выбранным цветом. Для прозрачного видео выберите «MOV (альфа)», для анимации - GIF или PNG-последовательность.|MP4 cannot store transparency: the transparent project background is filled with the chosen color. For transparent video choose “MOV (alpha)”; for animation, GIF or a PNG sequence.
+Заливка фона MP4|MP4 background fill
+Недостаточно памяти, чтобы расширить слой: мазок остаётся в прежних границах|Not enough memory to extend the layer: the stroke stays within the old bounds
+Слой ещё не загружен, мазок в прежних границах|The layer is not loaded yet; the stroke stays within the old bounds
+Не удалось расширить слой: мазок остаётся в прежних границах|Could not extend the layer: the stroke stays within the old bounds
+Рисунок кадра ещё сохраняется: мазок в прежних границах|The frame drawing is still saving; the stroke stays within the old bounds
+Не удалось расширить рисунки слоя: мазок остаётся в прежних границах|Could not extend the layer drawings: the stroke stays within the old bounds
+Фон проекта: прозрачный. Экспорт PNG, GIF и MOV сохранит прозрачность|Project background: transparent. PNG, GIF and MOV export will keep transparency
+Фон проекта изменён: холст и экспорт используют новый цвет|Project background changed: the canvas and export use the new color
+Ручки трансформации слоя|Layer transform handles
+Рамка с ручками у выделенного слоя: углы - масштаб, стороны - растяжение, круглая ручка - поворот (шаг 15°). Масштаб - вокруг опорной точки|A frame with handles around the selected layer: corners scale, sides stretch, the round handle rotates (15° steps). Scaling is around the pivot
+Фон проекта|Project background
+Свой цвет фона…|Custom background color…
+Добавить слой «Фон» (можно рисовать текстуру)|Add a “Background” layer (you can paint a texture)
+Фон меняется сразу на холсте и в экспорте и сохраняется в проекте (.tsproj). Прозрачный фон: PNG, GIF и MOV сохраняют прозрачность, MP4 и JPEG заливают его выбранным цветом. Изменение можно отменить через Undo.|The background changes immediately on the canvas and in export and is saved in the project (.tsproj). Transparent background: PNG, GIF and MOV keep transparency; MP4 and JPEG fill it with the chosen color. You can undo the change.
 """

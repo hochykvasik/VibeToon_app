@@ -8,6 +8,7 @@ on:
       - arena/13ba1319-vibetoon-app
       - arena/212672ed-vibetoon-app
       - arena/ff5ef11b-vibetoon-app
+      - arena/a484ecf8-vibetoon-app
       - main
     # спринт 58: тег vX.Y.Z[-суффикс] на коммите main - сборка, тесты и GitHub Release с APK
     tags:
@@ -94,9 +95,10 @@ jobs:
         run: |
           set -o pipefail
           if ! ./gradlew testDebugUnitTest --no-daemon 2>&1 | tee gradle-unit.log; then
-            grep -E '^e: |FAILED|error:|Exception|tests completed|Execution failed' gradle-unit.log | tail -30 | while IFS= read -r line; do
-              echo "::error::$line"
-            done || true
+            # 0.3.9: до 100 строк ошибок в 10 аннотациях (GitHub показывает не больше 10 аннотаций на шаг)
+            grep -E '^e: |FAILED|error:|Exception|tests completed|Execution failed' gradle-unit.log \
+              | sed 's|file:///home/runner/work/VibeToon_app/VibeToon_app/app/src/||' | head -100 \
+              | awk '{ b = b (n ? "%0A" : "") $0; n++; if (n == 10) { print "::error::" b; b = ""; n = 0 } } END { if (n) print "::error::" b }' || true
             exit 1
           fi
       - name: Build debug APK

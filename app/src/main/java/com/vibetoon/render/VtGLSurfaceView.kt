@@ -153,7 +153,8 @@ class VtRenderer(
     fun capture(scene: SceneData?, width: Int, height: Int, transparent: Boolean, background: Int, flags: Int = 0): ByteArray? {
         if (handle == 0L || exportJob != null) return null   // посреди экспорта MP4 сцена и вид заняты им
         if (scene != null) { applyScene(scene); scene.beforeDraw?.invoke() } else ensureEditorScene()
-        RenderNative.setBackground(handle, scene?.backgroundOverride ?: background)
+        // 0.3.9: прозрачный фон проекта в снимке без альфы - определённая заливка, а не серый цвет подложки редактора
+        RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.forCapture(scene?.backgroundOverride ?: background, transparent, background))
         val r = RenderNative.captureFrame(handle, width, height, transparent, flags)
         pollTextureEvents()
         // спринт 55: сцена редактора возвращается лениво - перед следующим кадром или hit-test. Снимки форм во время
@@ -166,7 +167,7 @@ class VtRenderer(
     fun captureToTexture(scene: SceneData, id: Int, width: Int, height: Int, transparent: Boolean, background: Int, flags: Int): Int {
         if (handle == 0L || exportJob != null) return -1
         applyScene(scene)
-        RenderNative.setBackground(handle, scene.backgroundOverride ?: background)
+        RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.forCapture(scene.backgroundOverride ?: background, transparent, background))
         val r = RenderNative.captureToTexture(handle, id, width, height, transparent, flags)
         pollTextureEvents()
         editorSceneStale = true   // спринт 55: см. capture
@@ -292,7 +293,7 @@ class VtRenderer(
     private fun exportHooks(job: Mp4ExportJob, background: Int, interrupted: () -> Boolean) = object : ExportHooks {
         override fun begin(width: Int, height: Int) {
             RenderNative.beginExport(handle, width, height)
-            RenderNative.setBackground(handle, background)
+            RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.opaque(background))
             RenderNative.setSelection(handle, null)
         }
 
@@ -301,7 +302,7 @@ class VtRenderer(
             val s = job.prefetch.get(index)
             applyScene(s)
             s.beforeDraw?.invoke()   // пакет 29: картинки именно этого кадра - прямо перед его отрисовкой
-            RenderNative.setBackground(handle, s.backgroundOverride ?: background)
+            RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.opaque(s.backgroundOverride ?: background, background))
             RenderNative.setSelection(handle, null)
             return RenderNative.captureFrame(handle, width, height, false, 0).also { pollTextureEvents() }
         }
@@ -310,7 +311,7 @@ class VtRenderer(
             val s = job.prefetch.get(index)
             applyScene(s)
             s.beforeDraw?.invoke()   // пакет 29: картинки именно этого кадра - прямо перед его отрисовкой
-            RenderNative.setBackground(handle, s.backgroundOverride ?: background)   // пакет 24: переход через цвет
+            RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.opaque(s.backgroundOverride ?: background, background))   // пакет 24; 0.3.9: MP4 без серого
             // пока в очереди есть загрузки текстур, кадр рисуется повторно (лимит от зависания); пауза/отмена прерывают
             // кадр - он не уходит в кодек и будет нарисован заново
             var guard = 0
