@@ -2484,4 +2484,42 @@ Tutorial Arrows|Tutorial Arrows
 Со смещением: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к следующему ключу ступенями.|Offset: every cycle continues from where the previous one ended - the value moves to the next key in steps.
 Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно.|An even number of ping-pong cycles brings the motion back to the start: the value will jump at the next key. Choose an odd number to reach the next key smoothly.
 Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов.|The cyan line on the graph is the whole span with its cycles; dashes mark the cycle seams.
+выберите режим цикла: «Повтор», «Туда-обратно» или «Со смещением» - ползунок появится под ними|choose a loop mode: “Repeat”, “Ping-pong” or “Offset” - the slider appears below them
+откройте вкладку «Безье»; у физической кривой узлов нет - нажмите «Превратить в узлы»|open the “Bezier” tab; a physics curve has no nodes - tap “Convert to nodes”
+откройте окно графика: поставьте плейхед на ключ ◆ (или выделите ключи) и нажмите «Кривые (Easing)» на панели таймлайна (на телефоне - под «Ещё» ⋮)|open the graph window: put the playhead on a key ◆ (or select keys) and tap “Curves (Easing)” on the timeline toolbar (on a phone - under “More” ⋮)
+Окно графика|Graph window
+В окне «Кривая плавности» по горизонтали - время от этого ключа до следующего, по вертикали - значение: 0 % - значение этого ключа, 100 % - следующего. Сетка подписана в процентах. Над вкладками - быстрые формы: касание сразу меняет кривую. Всё применяется сразу, «Готово» просто закрывает окно.|In the “Easing curve” window the horizontal axis is time from this key to the next, the vertical axis is the value: 0 % is this key's value, 100 % is the next key's. The grid is labelled in percent. Quick shapes sit above the tabs: a tap changes the curve at once. Everything applies immediately; “Done” just closes the window.
+График|Graph
+окно графика: слева или сверху|graph window: on the left or at the top
+Быстрые формы|Quick shapes
+окно графика, над вкладками|graph window, above the tabs
+окно графика, внизу|graph window, at the bottom
+Кнопки этого и следующих шагов - в открытом окне графика: откройте его кнопкой «Кривые (Easing)» или «Общая кривая».|The buttons of this and the next steps are in the open graph window: open it with “Curves (Easing)” or “Shared curve”.
+Вкладка «Безье». Выбранный узел - жёлтый, у него красный усик (In) и синий (Out). Палец берёт ближайшую точку, и до отпускания двигается только она - соседние точки не сдвигаются. Двойной тап по линии - новый узел. Долгое нажатие на узел без движения и отпускание - удалить. Точные числа - поля X и Y под вкладками.|The “Bezier” tab. The selected node is yellow, with a red handle (In) and a blue one (Out). Your finger takes the nearest point and only it moves until you lift - neighbouring points stay put. Double-tap the line for a new node. Long-press a node without moving and release to delete it. Exact numbers - the X and Y fields under the tabs.
+окно графика, вкладки|graph window, tabs
+Поля X и Y|X and Y fields
+окно графика, вкладка «Безье»|graph window, “Bezier” tab
+Перелёт и замах|Overshoot and anticipation
+Потяните синий усик выше 100 % - движение проскочит следующий ключ и вернётся (перелёт); красный ниже 0 % - замах перед стартом. Строка над быстрыми формами показывает перелёт и замах в процентах. Пока палец на графике, окно стоит; после отпускания сетка плавно расширяется, и кривая видна целиком.|Pull the blue handle above 100 % - the motion shoots past the next key and comes back (overshoot); the red one below 0 % - a wind-up before the start (anticipation). The line above the quick shapes shows overshoot and anticipation in percent. While your finger is on the graph the window stays still; after you lift, the grid smoothly widens so the whole curve is visible.
+Строка перелёта|Overshoot line
+окно графика, над быстрыми формами|graph window, above the quick shapes
+Готовый перелёт - быстрая форма «Перелёт в конце».|A ready-made overshoot is the quick shape “Overshoot at end”.
+Вкладка «Физика»: «Отскок», «Упругость», «Пружина» и «Колебания» считаются формулой между двумя ключами - ключи дублировать не нужно. Ползунки задают амплитуду, частоту и затухание. Чтобы потом поправить форму вручную, на вкладке «Безье» нажмите «Превратить в узлы».|The “Physics” tab: “Bounce”, “Elastic”, “Spring” and “Oscillation” are computed by a formula between two keys - no need to duplicate keys. Sliders set amplitude, frequency and damping. To tweak the shape by hand later, tap “Convert to nodes” on the “Bezier” tab.
+Виды физики|Physics types
+окно графика, вкладка «Физика»|graph window, “Physics” tab
+Пресеты и свои кривые|Presets and your own curves
+Вкладка «Пресеты» - группы готовых форм: базовые, плавность, перелёт и физика. Меню ⋮ в заголовке окна: «Копировать», «Вставить», «Сохранить…» и «Сбросить». Сохранённая кривая появится в «Мои кривые» во всех проектах - вместе с циклом, если он включён.|The “Presets” tab holds groups of ready-made shapes: basic, easing, overshoot and physics. The ⋮ menu in the window header: “Copy”, “Paste”, “Save…” and “Reset”. A saved curve appears in “My curves” in every project - together with its loop, if one is on.
+окно графика, ⋮ в заголовке|graph window, ⋮ in the header
+Цикл между ключами|Loop between keys
+Вкладка «Цикл»: форма кривой повторяется на отрезке до следующего ключа - новые ключи не нужны. Узлы, пресеты и физика правят один цикл, а голубая линия на графике показывает весь отрезок, пунктир - стыки циклов. У ключа с циклом на таймлайне - маленькое голубое кольцо.|The “Loop” tab: the curve shape repeats over the span up to the next key - no new keys needed. Nodes, presets and physics edit one cycle, while the cyan line on the graph shows the whole span and dashes mark the cycle seams. A key with a loop gets a small cyan ring on the timeline.
+Чтобы зациклить движение на всю плашку, поставьте второй ключ в её конец и задайте число циклов.|To loop a motion over the whole clip, put the second key at its end and set the number of cycles.
+Режимы цикла|Loop modes
+«Повтор» - каждый цикл заново от этого ключа к следующему, на стыках скачок назад (пила). «Туда-обратно» - чётные циклы идут обратно по той же кривой, без скачков. «Со смещением» - каждый цикл продолжает с места, где закончился предыдущий: значение идёт к следующему ключу ступенями. «Без цикла» выключает цикл.|“Repeat” - every cycle starts again from this key to the next, jumping back at the seams (sawtooth). “Ping-pong” - even cycles run back along the same curve, with no jumps. “Offset” - every cycle continues from where the previous one ended: the value climbs to the next key in steps. “No loop” turns the loop off.
+Режим цикла|Loop mode
+окно графика, вкладка «Цикл»|graph window, “Loop” tab
+Число циклов|Number of cycles
+Ползунок «Циклов» - от 2 до 16, кнопки − и + меняют на один. Одно движение ползунка - одна запись «Отменить». У «Туда-обратно» нечётное число приводит точно к следующему ключу, чётное возвращает движение к началу - на ключе будет скачок, окно предупредит. Нажмите «Играть» и проверьте.|The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Play” and check.
+окно графика, вкладка «Цикл», под режимами|graph window, “Loop” tab, under the modes
+Ползунок появляется, когда выбран режим цикла.|The slider appears once a loop mode is chosen.
+окно графика|graph window
 """

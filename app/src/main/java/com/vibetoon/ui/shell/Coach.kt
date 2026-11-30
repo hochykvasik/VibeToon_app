@@ -177,7 +177,7 @@ private fun Modifier.coachDrag(geo: CoachGeo): Modifier = pointerInput(Unit) {
 }
 
 /**
- * [dialog] = true - слой подсказок внутри окна конструктора кистей (0.3.2): у диалога своё окно, поэтому здесь
+ * [dialog] = true - слой подсказок внутри окна конструктора кистей (0.3.2) или окна графика (0.3.8): у диалога своё окно, поэтому здесь
  * подсвечиваются только его цели («studio:…»), а слой редактора их не рисует (у них координаты другого окна).
  */
 @Composable
@@ -191,6 +191,8 @@ fun CoachOverlay(dialog: Boolean = false) {
     // Координаты отдельного Popup нельзя смешивать с координатами окна редактора.
     // 0.3.0: подсвечиваются все кнопки шага; окно подсказки ставится по первой видимой
     fun onScreen(id: String): Boolean {
+        // 0.3.8: цели окна графика («curve:…») - только в слое этого окна (у диалога своё окно и свои координаты)
+        if (com.vibetoon.domain.tutorial.CurveCoach.inDialog(id)) return dialog && Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
         if (com.vibetoon.domain.ui.StudioLayout.inStudio(id) != dialog) return false
         if (com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(id)) return Coach.popupShown[id] == true
         return Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
