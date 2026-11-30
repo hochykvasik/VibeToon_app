@@ -88,4 +88,15 @@ class Sprint75WiringTest {
         assertTrue(screen.contains("SelectionFloat.holeColor("))
         assertTrue(screen.contains("SelectionFloat.FRAME"))
     }
+
+    /** Экспорт больших проектов: вытесненные текстуры возвращаются до первого кадра, во время экспорта не вытесняются. */
+    @Test fun exportKeepsAllLayerTexturesResident() {
+        val pre = vm.substringAfter("private suspend fun prerenderSymbols(").substringBefore("val inside = HashSet<Int>()")
+        assertTrue(pre.contains("exportPinTextures = true"))
+        assertTrue(pre.contains("reloadEvictedForExport()"))
+        assertTrue(vm.contains("if (exportPinTextures) IntArray(0) else com.vibetoon.domain.render.TextureEviction.evictable("))
+        val release = vm.substringAfter("private fun releaseExportResources()").substringBefore("@Volatile private var exportPinTextures")
+        assertTrue(release.contains("exportPinTextures = false"))
+        assertTrue(vm.substringAfter("private suspend fun reloadEvictedForExport()").substringBefore("\n    }\n").contains("uploadTextureFor(pid, m)"))
+    }
 }
