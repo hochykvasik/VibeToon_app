@@ -2457,6 +2457,18 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "меню кистей" to R.string.ui_brush_menu_2,
     "панель над холстом" to R.string.ui_bar_above_the_canvas,
     "панель кисти" to R.string.ui_brush_bar,
+    "Без цикла" to R.string.ui_no_loop,
+    "Повтор" to R.string.ui_repeat,
+    "Туда-обратно" to R.string.ui_ping_pong,
+    "Со смещением" to R.string.ui_offset,
+    "Циклов" to R.string.ui_cycles,
+    "Без перелёта и замаха" to R.string.ui_no_overshoot_or_anticipation,
+    "Форма кривой повторяется на отрезке до следующего ключа - дублировать ключи не нужно. Узлы, пресеты и физика правят один цикл." to R.string.ui_the_curve_shape_repeats_over_the_spa,
+    "Повтор: каждый цикл заново от значения этого ключа до следующего - на стыках скачок назад (пила)." to R.string.ui_repeat_every_cycle_starts_again_from,
+    "Туда-обратно: чётные циклы идут обратно по той же кривой - без скачков на стыках." to R.string.ui_ping_pong_even_cycles_run_back_along,
+    "Со смещением: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к следующему ключу ступенями." to R.string.ui_offset_every_cycle_continues_from_wh,
+    "Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно." to R.string.ui_an_even_number_of_ping_pong_cycles_b,
+    "Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов." to R.string.ui_the_cyan_line_on_the_graph_is_the_wh,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -2793,6 +2805,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Слой:\\ (.+?)\$" to R.string.ui_layer,
     "^(.+?)\\ копия\$" to R.string.ui_copy_3,
     "^через\\ (.+?)\$" to R.string.ui_skip_2,
+    "^Цикл\\ ×(.+?)\$" to R.string.ui_loop_3,
     "^Пин\\ (.+?)/(.+?)\$" to R.string.ui_pin_3,
     "^Узел\\ (.+?)\$" to R.string.ui_node,
     "^Где:\\ (.+?)\$" to R.string.ui_where,

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibetoon.domain.anim.Curve
 import com.vibetoon.domain.anim.CurveHit
+import com.vibetoon.domain.anim.CurveLoop
 import com.vibetoon.domain.anim.CurveProc
 import com.vibetoon.domain.anim.CurveView
 import com.vibetoon.domain.anim.UserCurves
@@ -86,7 +87,7 @@ private const val PAD_DP = 16f
 private const val PAD_BOTTOM_DP = 22f
 
 /** Вкладки окна графиков (как в Alight Motion: ручная правка, библиотека пресетов, физика). */
-private enum class CurveTab(val title: String) { BEZIER("Безье"), PRESETS("Пресеты"), PHYSICS("Физика") }
+private enum class CurveTab(val title: String) { BEZIER("Безье"), PRESETS("Пресеты"), PHYSICS("Физика"), LOOP("Цикл") }
 
 /** Быстрые формы - всегда на виду над вкладками: линейно, разгон, торможение, S-кривая, перелёт, отскок. */
 private val QUICK: List<Pair<String, () -> Curve>> = listOf(
@@ -120,14 +121,20 @@ fun CurveEditorDialog(
     userCurves: List<UserCurves.Saved> = emptyList(), onSaveUser: ((String, Curve) -> Unit)? = null, onDeleteUser: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    var curve by remember { mutableStateOf(initial) }
+    // 0.3.7: форма одного цикла (её правят узлы, пресеты и физика) и цикл отдельно; в ключи уходит форма с циклом
+    var curve by remember { mutableStateOf(initial.base()) }
+    var loop by remember { mutableStateOf(initial.loop) }
     var sel by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var saveOpen by remember { mutableStateOf(false) }
     var deleteName by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableStateOf(if (initial.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER) }
     // окно значений графика: пересчитывается до касания и после отпускания, но не во время жеста
-    var view by remember { mutableStateOf(CurveView.range(initial)) }
+    // 0.3.7: окно выровнено по сетке 25 % и меняется с гистерезисом (CurveView.snapped / settle), а границы на экране
+    // доезжают плавно (анимация) - при правке кривой, «Перелёте» и ползунках физики окно больше не дрожит
+    var view by remember { mutableStateOf(CurveView.snapped(initial.base())) }
+    val vLo by androidx.compose.animation.core.animateFloatAsState(view.first, androidx.compose.animation.core.tween(220), label = "curveLo")
+    val vHi by androidx.compose.animation.core.animateFloatAsState(view.second, androidx.compose.animation.core.tween(220), label = "curveHi")
     var dragging by remember { mutableStateOf(false) }
     // текущая точка под пальцем (время, значение) - подпись над графиком
     var readout by remember { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -140,10 +147,19 @@ fun CurveEditorDialog(
     val ink = MaterialTheme.colorScheme.onSurface
     val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
     val over = Color(0xFFFF7043)
+    val loopColor = Color(0xFF26C6DA)
     val measurer = rememberTextMeasurer()
 
-    fun push(c: Curve, first: Boolean) { curve = c; onChange(c, first); if (!dragging) view = CurveView.range(c) }
-    fun choose(c: Curve) { sel = 0; push(c, true) }
+    fun emit(c: Curve, first: Boolean) = onChange(c.looped(loop), first)
+    fun push(c: Curve, first: Boolean) { curve = c; emit(c, first); if (!dragging) view = CurveView.settle(view, CurveView.snapped(c)) }
+    /** Новая форма целиком (пресет, физика, сброс): окно сразу по ней. [exact] - кривая со своим циклом (вставка, «Мои кривые»). */
+    fun choose(c: Curve, exact: Boolean = false) {
+        sel = 0
+        if (exact) loop = c.loop
+        val b = c.base()
+        curve = b; emit(b, true); view = CurveView.settle(view, CurveView.snapped(b), 0f)
+    }
+    fun setLoop(l: CurveLoop?, first: Boolean) { loop = l?.takeIf { it.cycles > 1 }; emit(curve, first) }
     fun slide(key: String, c: Curve) {
         val now = System.currentTimeMillis()
         val first = key != slideKey || now - slideAt > 700L
@@ -159,11 +175,11 @@ fun CurveEditorDialog(
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, L("Действия с кривой")) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (onCopy != null) {
-                        DropdownMenuItem(text = { Text("Копировать") }, onClick = { menu = false; onCopy(curve) })
-                        DropdownMenuItem(text = { Text("Вставить") }, enabled = pasted != null, onClick = { menu = false; pasted?.let { choose(it); tab = if (it.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER } })
+                        DropdownMenuItem(text = { Text("Копировать") }, onClick = { menu = false; onCopy(curve.looped(loop)) })
+                        DropdownMenuItem(text = { Text("Вставить") }, enabled = pasted != null, onClick = { menu = false; pasted?.let { choose(it, exact = true); tab = if (it.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER } })
                     }
                     if (onSaveUser != null) DropdownMenuItem(text = { Text("Сохранить…") }, onClick = { menu = false; saveOpen = true })
-                    DropdownMenuItem(text = { Text("Сбросить") }, onClick = { menu = false; choose(Curve.LINEAR); tab = CurveTab.BEZIER })
+                    DropdownMenuItem(text = { Text("Сбросить") }, onClick = { menu = false; loop = null; choose(Curve.LINEAR); tab = CurveTab.BEZIER })
                 }
             }
         },
@@ -185,9 +201,9 @@ fun CurveEditorDialog(
                         fun gw() = (size.width - padL - pad).coerceAtLeast(1f)
                         fun gh() = (size.height - pad - padB).coerceAtLeast(1f)
                         fun px(x: Float) = padL + x * gw()
-                        fun py(y: Float) = pad + (1f - (y - view.first) / (view.second - view.first)) * gh()
+                        fun py(y: Float) = pad + (1f - (y - vLo) / (vHi - vLo)) * gh()
                         fun gx(p: Float) = (p - padL) / gw()
-                        fun gy(p: Float) = view.first + (1f - (p - pad) / gh()) * (view.second - view.first)
+                        fun gy(p: Float) = vLo + (1f - (p - pad) / gh()) * (vHi - vLo)
                         fun pts(c: Curve) = c.nodes.map { CurveHit.P(px(it.x), py(it.y)) }
                         var lastTapAt = 0L
                         var lastTapPos = Offset.Zero
@@ -262,7 +278,7 @@ fun CurveEditorDialog(
                             val at = CurveHit.positionOf(c0, hit) ?: return@awaitEachGesture
                             val grab = down.position - Offset(px(at.first), py(at.second))
                             sel = hit.index
-                            onChange(c0, true)
+                            emit(c0, true)
                             dragging = true
                             readout = at
                             var mine = c0
@@ -277,20 +293,20 @@ fun CurveEditorDialog(
                                     val p = ch.position - grab
                                     val updated = CurveHit.drag(mine, hit, gx(p.x), gy(p.y))
                                     if (updated !== mine) {
-                                        mine = updated; curve = updated; onChange(updated, false)
+                                        mine = updated; curve = updated; emit(updated, false)
                                         readout = CurveHit.positionOf(updated, hit)
                                     }
                                 }
                             } finally {
                                 // после отпускания окно графика подстраивается под перелёт
-                                dragging = false; readout = null; view = CurveView.range(curve)
+                                dragging = false; readout = null; view = CurveView.settle(view, CurveView.snapped(curve))
                             }
                         }
                     }
             ) {
                 val padL = PAD_LEFT_DP.dp.toPx(); val pad = PAD_DP.dp.toPx(); val padB = PAD_BOTTOM_DP.dp.toPx()
                 val w = (size.width - padL - pad).coerceAtLeast(1f); val h = (size.height - pad - padB).coerceAtLeast(1f)
-                val (lo, hi) = view
+                val lo = vLo; val hi = vHi
                 fun px(x: Float) = padL + x * w
                 fun py(y: Float) = pad + (1f - (y - lo) / (hi - lo)) * h
                 val label = TextStyle(fontSize = 10.sp, color = dim)
@@ -324,6 +340,24 @@ fun CurveEditorDialog(
                     if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
                 }
                 drawPath(path, line, style = Stroke(3.dp.toPx()))
+                // 0.3.7: цикл - тонкая линия: весь отрезок до следующего ключа (форма повторяется), пунктир - стыки циклов
+                loop?.let { lp ->
+                    val whole = curve.looped(lp)
+                    for (b in lp.boundaries()) drawLine(loopColor.copy(alpha = 0.55f), Offset(px(b), py(hi)), Offset(px(b), py(lo)), 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f)))
+                    val lp2 = Path()
+                    val n = (60 * lp.cycles).coerceIn(200, 1200)
+                    var prevK = -1
+                    for (i in 0..n) {
+                        val t = i / n.toFloat()
+                        val k = lp.cycleAt(t).first
+                        val o = Offset(px(t), py(whole.eval(t).coerceIn(lo, hi)))
+                        // у «Повтора» стык - скачок: линия не тянется через него
+                        if (i == 0 || (k != prevK && lp.mode == CurveLoop.Mode.REPEAT)) lp2.moveTo(o.x, o.y) else lp2.lineTo(o.x, o.y)
+                        prevK = k
+                    }
+                    drawPath(lp2, loopColor, style = Stroke(1.6f.dp.toPx()))
+                }
                 if (curve.proc == null) {
                     val s = sel.coerceIn(0, curve.nodes.size - 1)
                     for ((i, n) in curve.nodes.withIndex()) {
@@ -364,15 +398,19 @@ fun CurveEditorDialog(
             // спринт 44: «Кривая ключа» - какой ключ правится (остальные не меняются)
             if (note != null) Text(note, fontSize = 12.sp, color = dim)
             // перелёт / замах текущей формы
+            // 0.3.7: строка всегда на месте и одной высоты (раньше появлялась и исчезала - окно прыгало); меняется только текст
             val up = CurveView.overshoot(curve); val down = CurveView.undershoot(curve)
-            if (up > 0f || down > 0f) Text(
-                buildString {
-                    if (up > 0f) append(L("Перелёт: +${CurveView.percent(up)}"))
-                    if (up > 0f && down > 0f) append(" · ")
-                    if (down > 0f) append(L("Замах: -${CurveView.percent(down)}"))
-                },
-                fontSize = 12.sp, color = over
-            )
+            Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterStart) {
+                androidx.compose.material3.Text(
+                    if (up > 0f || down > 0f) buildString {
+                        if (up > 0f) append(L("Перелёт: +${CurveView.percent(up)}"))
+                        if (up > 0f && down > 0f) append(" · ")
+                        if (down > 0f) append(L("Замах: -${CurveView.percent(down)}"))
+                    } else L("Без перелёта и замаха"),
+                    fontSize = 12.sp, color = if (up > 0f || down > 0f) over else dim, maxLines = 1, softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
             // быстрые формы - всегда на виду
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((name, make) in QUICK) {
@@ -385,8 +423,10 @@ fun CurveEditorDialog(
                     ) { CurvePreview(c, line) }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (t in CurveTab.values()) FilterChip(selected = tab == t, onClick = { tab = t }, label = { Text(t.title, maxLines = 1, softWrap = false) })
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (t in CurveTab.values()) FilterChip(selected = tab == t, onClick = { tab = t }, label = {
+                    Text(if (t == CurveTab.LOOP && loop != null) "Цикл ×${loop!!.cycles}" else t.title, maxLines = 1, softWrap = false)
+                })
             }
             when (tab) {
                 CurveTab.BEZIER -> {
@@ -425,7 +465,7 @@ fun CurveEditorDialog(
                     if (userCurves.isEmpty()) Text("Здесь появятся кривые, сохранённые через «Сохранить…» в меню окна", fontSize = 11.sp, color = dim)
                     for (u in userCurves) {
                         val c = u.curve
-                        if (c != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { choose(c); tab = if (c.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER }.padding(vertical = 2.dp)) {
+                        if (c != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { choose(c, exact = true); tab = if (c.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER }.padding(vertical = 2.dp)) {
                             CurvePreview(c, line)
                             Spacer(Modifier.width(8.dp))
                             // имя пользователя показывается как есть (без перевода)
@@ -463,6 +503,36 @@ fun CurveEditorDialog(
                         TextButton(onClick = { choose(Curve(CurveProc.defaults(p.kind))) }) { Text("Сбросить параметры") }
                     }
                 }
+                CurveTab.LOOP -> {
+                    Text("Форма кривой повторяется на отрезке до следующего ключа - дублировать ключи не нужно. Узлы, пресеты и физика правят один цикл.", fontSize = 12.sp, color = dim)
+                    val lp = loop
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilterChip(selected = lp == null, onClick = { if (lp != null) setLoop(null, true) }, label = { Text("Без цикла", maxLines = 1, softWrap = false) })
+                        for (m in CurveLoop.Mode.values()) FilterChip(
+                            selected = lp?.mode == m,
+                            onClick = { if (lp?.mode != m) setLoop(CurveLoop(m, lp?.cycles ?: 3), true) },
+                            label = { Text(CurveLoop.TITLES.getValue(m), maxLines = 1, softWrap = false) }
+                        )
+                    }
+                    if (lp != null) {
+                        com.vibetoon.ui.shell.StudioSlider("Циклов", lp.cycles.toFloat(), CurveLoop.MIN_CYCLES.toFloat()..16f, "×${lp.cycles}", 1f) { v ->
+                            val n = kotlin.math.round(v).toInt().coerceIn(CurveLoop.MIN_CYCLES, CurveLoop.MAX_CYCLES)
+                            if (n != loop?.cycles) {
+                                val now = System.currentTimeMillis()
+                                val first = slideKey != "loop" || now - slideAt > 700L
+                                slideKey = "loop"; slideAt = now
+                                setLoop(lp.copy(cycles = n), first)
+                            }
+                        }
+                        Text(when (lp.mode) {
+                            CurveLoop.Mode.REPEAT -> "Повтор: каждый цикл заново от значения этого ключа до следующего - на стыках скачок назад (пила)."
+                            CurveLoop.Mode.PING_PONG -> "Туда-обратно: чётные циклы идут обратно по той же кривой - без скачков на стыках."
+                            CurveLoop.Mode.OFFSET -> "Со смещением: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к следующему ключу ступенями."
+                        }, fontSize = 12.sp, color = dim)
+                        if (lp.jumpsAtEnd()) Text("Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно.", fontSize = 12.sp, color = over)
+                        Text("Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов.", fontSize = 11.sp, color = dim)
+                    }
+                }
             }
         }
 
@@ -470,20 +540,22 @@ fun CurveEditorDialog(
             val plan = CurveEditorLayout.plan(maxWidth.value, maxHeight.value)
             if (plan.mode == CurveEditorLayout.Mode.SIDE) Row(horizontalArrangement = Arrangement.spacedBy(CurveEditorLayout.GAP_DP.dp)) {
                 graph(Modifier.size(plan.graphWidthDp.dp, plan.graphHeightDp.dp))
+                // 0.3.7: высота колонки параметров постоянная (= высота графика) - смена вкладки, строка «Перелёт» и
+                // подсказки цикла не меняют размер окна (окно по центру экрана больше не прыгает)
                 Column(
-                    Modifier.width(plan.panelWidthDp.dp).heightIn(max = plan.panelHeightDp.dp).verticalScroll(rememberScrollState()),
+                    Modifier.width(plan.panelWidthDp.dp).height(plan.graphHeightDp.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) { panel() }
             } else Column(verticalArrangement = Arrangement.spacedBy(CurveEditorLayout.GAP_DP.dp)) {
                 graph(Modifier.fillMaxWidth().height(plan.graphHeightDp.dp))
                 Column(
-                    Modifier.fillMaxWidth().heightIn(max = plan.panelHeightDp.dp).verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().height(plan.panelHeightDp.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) { panel() }
             }
         }
     }
-    if (saveOpen && onSaveUser != null) SaveCurveDialog(userCurves, onDismiss = { saveOpen = false }) { name -> saveOpen = false; onSaveUser(name, curve) }
+    if (saveOpen && onSaveUser != null) SaveCurveDialog(userCurves, onDismiss = { saveOpen = false }) { name -> saveOpen = false; onSaveUser(name, curve.looped(loop)) }
     deleteName?.let { name ->
         AlertDialog(
             onDismissRequest = { deleteName = null },

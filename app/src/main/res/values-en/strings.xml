@@ -2795,4 +2795,17 @@
     <string name="ui_brush_menu_2">brush menu</string>
     <string name="ui_bar_above_the_canvas">bar above the canvas</string>
     <string name="ui_brush_bar">brush bar</string>
+    <string name="ui_loop_3">Loop ×{}</string>
+    <string name="ui_no_loop">No loop</string>
+    <string name="ui_repeat">Repeat</string>
+    <string name="ui_ping_pong">Ping-pong</string>
+    <string name="ui_offset">Offset</string>
+    <string name="ui_cycles">Cycles</string>
+    <string name="ui_no_overshoot_or_anticipation">No overshoot or anticipation</string>
+    <string name="ui_the_curve_shape_repeats_over_the_spa">The curve shape repeats over the span up to the next key - no need to duplicate keys. Nodes, presets and physics edit one cycle.</string>
+    <string name="ui_repeat_every_cycle_starts_again_from">Repeat: every cycle starts again from this key\'s value to the next one - it jumps back at the seams (sawtooth).</string>
+    <string name="ui_ping_pong_even_cycles_run_back_along">Ping-pong: even cycles run back along the same curve - no jumps at the seams.</string>
+    <string name="ui_offset_every_cycle_continues_from_wh">Offset: every cycle continues from where the previous one ended - the value moves to the next key in steps.</string>
+    <string name="ui_an_even_number_of_ping_pong_cycles_b">An even number of ping-pong cycles brings the motion back to the start: the value will jump at the next key. Choose an odd number to reach the next key smoothly.</string>
+    <string name="ui_the_cyan_line_on_the_graph_is_the_wh">The cyan line on the graph is the whole span with its cycles; dashes mark the cycle seams.</string>
 </resources>

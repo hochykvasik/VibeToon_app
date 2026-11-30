@@ -2795,4 +2795,17 @@
     <string name="ui_brush_menu_2">меню кистей</string>
     <string name="ui_bar_above_the_canvas">панель над холстом</string>
     <string name="ui_brush_bar">панель кисти</string>
+    <string name="ui_loop_3">Цикл ×{}</string>
+    <string name="ui_no_loop">Без цикла</string>
+    <string name="ui_repeat">Повтор</string>
+    <string name="ui_ping_pong">Туда-обратно</string>
+    <string name="ui_offset">Со смещением</string>
+    <string name="ui_cycles">Циклов</string>
+    <string name="ui_no_overshoot_or_anticipation">Без перелёта и замаха</string>
+    <string name="ui_the_curve_shape_repeats_over_the_spa">Форма кривой повторяется на отрезке до следующего ключа - дублировать ключи не нужно. Узлы, пресеты и физика правят один цикл.</string>
+    <string name="ui_repeat_every_cycle_starts_again_from">Повтор: каждый цикл заново от значения этого ключа до следующего - на стыках скачок назад (пила).</string>
+    <string name="ui_ping_pong_even_cycles_run_back_along">Туда-обратно: чётные циклы идут обратно по той же кривой - без скачков на стыках.</string>
+    <string name="ui_offset_every_cycle_continues_from_wh">Со смещением: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к следующему ключу ступенями.</string>
+    <string name="ui_an_even_number_of_ping_pong_cycles_b">Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно.</string>
+    <string name="ui_the_cyan_line_on_the_graph_is_the_wh">Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов.</string>
 </resources>

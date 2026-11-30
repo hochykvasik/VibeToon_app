@@ -128,6 +128,8 @@ private val NAME_W = 156.dp
 /** 0.3.6: выделенный для буфера рисунок. */
 private val PICKED_CELL_COLOR = Color(0xFF29B6F6)
 private val SELECTED_CELL_COLOR = Color(0xFFE53935)
+/** 0.3.7: значок зацикленной кривой у ключа (тот же цвет, что линия цикла в окне графика). */
+private val LOOP_KEY_COLOR = Color(0xFF26C6DA)
 private const val DEFAULT_FRAME_DP = 10f   // ширина одного кадра на линейке (меняется щипком)
 private const val MIN_FRAME_DP = 1.5f
 private const val MAX_FRAME_DP = 48f
@@ -1235,6 +1237,9 @@ fun TimelinePanel(
                                 else drawCircle(kc, kh * 0.26f, Offset(x, size.height / 2f))
                                 // на том же кадре есть и ключ эффекта - маленькая искра над ключом слоя
                                 if (k.frame in fxFrames) drawFxStar(x, size.height / 2f - kh * 0.34f, kh * 0.14f, if (picked) Color(0xFFFB8C00) else FX_KEY_COLOR)
+                                // 0.3.7: зацикленная кривая ключа - маленькое голубое кольцо справа снизу от ключа
+                                if (com.vibetoon.domain.anim.CurveLoop.isLooped(k.curve)) drawCircle(LOOP_KEY_COLOR, kh * 0.1f,
+                                    Offset(x + kh * 0.3f, size.height / 2f + kh * 0.24f), style = androidx.compose.ui.graphics.drawscope.Stroke(kh * 0.05f))
                             }
                             // ключи времени символа: ровно на своём кадре (по центру, как ромбы ключей и плейхед).
                             // Раньше засечка рисовалась со сдвигом +3dp вправо и выглядела «сбоку» от красной линии.

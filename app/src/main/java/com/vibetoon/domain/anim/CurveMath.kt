@@ -25,15 +25,31 @@ data class CurveNode(val x: Float, val y: Float, val inX: Float, val inY: Float,
  * пятью числами `[-1, вид, амплитуда, частота, затухание]` и считается формулой ([CurveProc.eval]); [nodes] у неё -
  * приближение узлами (для превью и перехода в режим «Безье»), считается лениво.
  */
-class Curve(nodes: List<CurveNode>?, val proc: CurveProc?) {
+class Curve(nodes: List<CurveNode>?, val proc: CurveProc?, val loop: CurveLoop? = null) {
     constructor(nodes: List<CurveNode>) : this(nodes, null)
     constructor(proc: CurveProc) : this(null, proc)
 
     private val given = nodes
+    /** Узлы одного цикла (у зацикленной кривой узлы правят форму цикла, а не весь отрезок). */
     val nodes: List<CurveNode> by lazy { given ?: fromFunction(BAKE_SAMPLES) { proc!!.eval(it) }.nodes }
 
-    /** Значение на доле времени [t] 0..1. */
+    /** 0.3.7: та же форма без цикла (её правят узлы и вкладка «Физика»). */
+    fun base(): Curve = if (loop == null) this else Curve(given, proc)
+
+    /** 0.3.7: та же форма с циклом [l] (null или 1 цикл - без цикла). */
+    fun looped(l: CurveLoop?): Curve = Curve(given, proc, l?.takeIf { it.cycles > 1 }?.clamped())
+
+    /**
+     * Значение на доле времени [t] 0..1 всего отрезка между ключами. У зацикленной кривой ([loop]) форма [evalBase]
+     * повторяется [CurveLoop.cycles] раз ([CurveLoop.map]).
+     */
     fun eval(t: Float): Float {
+        val l = loop ?: return evalBase(t)
+        return l.map(t, ::evalBase)
+    }
+
+    /** Значение формы одного цикла на доле [t] (без цикла). */
+    fun evalBase(t: Float): Float {
         proc?.let { return if (t <= 0f) 0f else if (t >= 1f) 1f else it.eval(t) }
         if (t <= 0f) return nodes.first().y
         if (t >= 1f) return nodes.last().y
@@ -47,12 +63,15 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?) {
         return bezierY(a.x, p1x, p2x, b.x, a.y, p1y, p2y, b.y, t)
     }
 
-    fun toList(): List<Float> = proc?.toList() ?: buildList {
-        add(nodes.size.toFloat())
-        for (n in nodes) { add(n.x); add(n.y); add(n.inX); add(n.inY); add(n.outX); add(n.outY) }
+    fun toList(): List<Float> {
+        val body = proc?.toList() ?: buildList {
+            add(nodes.size.toFloat())
+            for (n in nodes) { add(n.x); add(n.y); add(n.inX); add(n.inY); add(n.outX); add(n.outY) }
+        }
+        return loop?.let { it.prefix() + body } ?: body
     }
 
-    fun withNode(i: Int, n: CurveNode) = Curve(nodes.toMutableList().also { it[i] = n })
+    fun withNode(i: Int, n: CurveNode) = Curve(nodes.toMutableList().also { it[i] = n }, null, loop)
 
     /** Добавляет узел на кривой в момент [x] (усики по касательной, чтобы форма не изменилась). */
     fun insertAt(x: Float): Curve {
@@ -61,18 +80,18 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?) {
         while (i < nodes.size - 2 && nodes[i + 1].x <= t) i++
         val a = nodes[i]; val b = nodes[i + 1]
         if (t - a.x < 0.02f || b.x - t < 0.02f) return this
-        val y = eval(t)
+        val y = evalBase(t)
         val d = 0.001f
-        val slope = (eval((t + d).coerceAtMost(1f)) - eval((t - d).coerceAtLeast(0f))) / (2f * d)
+        val slope = (evalBase((t + d).coerceAtMost(1f)) - evalBase((t - d).coerceAtLeast(0f))) / (2f * d)
         val h = minOf(t - a.x, b.x - t) / 3f
         val n = CurveNode(t, y, -h, -slope * h, h, slope * h)
-        return Curve(nodes.toMutableList().also { it.add(i + 1, n) })
+        return Curve(nodes.toMutableList().also { it.add(i + 1, n) }, null, loop)
     }
 
-    fun without(i: Int): Curve = if (i <= 0 || i >= nodes.size - 1) this else Curve(nodes.filterIndexed { k, _ -> k != i })
+    fun without(i: Int): Curve = if (i <= 0 || i >= nodes.size - 1) this else Curve(nodes.filterIndexed { k, _ -> k != i }, null, loop)
 
     /** Узлы-приближение без формулы: так процедурная кривая переходит в ручную правку. */
-    fun baked(): Curve = if (proc == null) this else Curve(nodes)
+    fun baked(): Curve = if (proc == null) this else Curve(nodes, null, loop)
 
     /** Наименьшее и наибольшее значение кривой и усиков (для масштаба графика и подписи перелёта). */
     fun extent(samples: Int = 96): Pair<Float, Float> {
@@ -92,6 +111,13 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?) {
         /** Читает кривую из списка чисел (новый или старый формат); null, если список неверный. */
         fun parse(list: List<Float>?): Curve? {
             if (list == null || list.any { !it.isFinite() }) return null
+            // 0.3.7: зацикленная кривая - `[-2, режим, циклов, ...форма]` (форма - любой формат ниже, кроме цикла)
+            if (list.isNotEmpty() && list[0] == CurveLoop.MARKER) {
+                val l = CurveLoop.parsePrefix(list) ?: return null
+                val body = list.subList(CurveLoop.PREFIX, list.size)
+                if (body.firstOrNull() == CurveLoop.MARKER) return null
+                return parse(body)?.looped(l)
+            }
             if (list.size == CurveProc.SIZE) return CurveProc.parse(list)?.let { Curve(it) }
             if (list.size == 4) {
                 val (x1, y1, x2, y2) = list
@@ -297,5 +323,73 @@ data class CurveProc(val kind: Kind, val amplitude: Float, val frequency: Float,
             }
             return 1f
         }
+    }
+}
+
+/**
+ * 0.3.7: зацикленная кривая между двумя ключами (как Loop в Alight Motion, но без дублирования ключей): форма кривой
+ * повторяется [cycles] раз на отрезке до следующего ключа. Ключей на таймлайне столько же - цикл хранится в кривой
+ * ключа (`[-2, режим, циклов, ...форма]`), поэтому сохраняется в проекте, копируется и вставляется вместе с кривой и
+ * отменяется одной записью Undo, как любая правка кривой. Работает для всех дорожек, где есть кривая ключа (трансформация,
+ * эффекты, кости, деформации, ключи времени символов).
+ *  - [Mode.REPEAT] «Повтор»: каждый цикл заново от значения первого ключа до второго (пила; на стыках - скачок назад);
+ *  - [Mode.PING_PONG] «Туда-обратно»: нечётные циклы - обратно по той же кривой (без скачков); при чётном числе циклов
+ *    движение к концу отрезка возвращается к началу, и на следующем ключе значение перескакивает;
+ *  - [Mode.OFFSET] «Со смещением»: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к
+ *    следующему ключу ступенями без скачков (шаги, лестница, ходьба).
+ */
+data class CurveLoop(val mode: Mode, val cycles: Int) {
+    enum class Mode(val code: Int) { REPEAT(1), PING_PONG(2), OFFSET(3) }
+
+    fun clamped(): CurveLoop = copy(cycles = cycles.coerceIn(MIN_CYCLES, MAX_CYCLES))
+
+    fun prefix(): List<Float> = listOf(MARKER, mode.code.toFloat(), cycles.toFloat())
+
+    /** Номер цикла и доля внутри него для доли отрезка [t] (последний цикл включает t = 1). */
+    fun cycleAt(t: Float): Pair<Int, Float> {
+        val n = cycles.coerceIn(1, MAX_CYCLES)
+        val x = t.coerceIn(0f, 1f) * n
+        val k = kotlin.math.floor(x).toInt().coerceIn(0, n - 1)
+        return k to (x - k).coerceIn(0f, 1f)
+    }
+
+    /** Значение зацикленной формы [f] на доле отрезка [t]. */
+    inline fun map(t: Float, f: (Float) -> Float): Float {
+        val n = cycles.coerceIn(1, MAX_CYCLES)
+        val (k, u) = cycleAt(t)
+        return when (mode) {
+            Mode.REPEAT -> f(u)
+            Mode.PING_PONG -> if (k % 2 == 0) f(u) else f(1f - u)
+            Mode.OFFSET -> (k + f(u)) / n
+        }
+    }
+
+    /** Значение в конце отрезка (у «Туда-обратно» с чётным числом циклов - начало, 0). */
+    fun endValue(): Float = if (mode == Mode.PING_PONG && cycles % 2 == 0) 0f else 1f
+
+    /** На следующем ключе значение перескочит (чётное «Туда-обратно»). */
+    fun jumpsAtEnd(): Boolean = endValue() != 1f
+
+    /** Границы циклов (доли отрезка) без 0 и 1 - для сетки графика. */
+    fun boundaries(): List<Float> = (1 until cycles.coerceIn(1, MAX_CYCLES)).map { it / cycles.toFloat() }
+
+    companion object {
+        const val MARKER = -2f
+        const val PREFIX = 3
+        const val MIN_CYCLES = 2
+        const val MAX_CYCLES = 32
+        val TITLES: Map<Mode, String> = mapOf(Mode.REPEAT to "Повтор", Mode.PING_PONG to "Туда-обратно", Mode.OFFSET to "Со смещением")
+
+        /** Читает `[-2, режим, циклов]` в начале списка; null - не цикл или повреждён. */
+        fun parsePrefix(list: List<Float>): CurveLoop? {
+            if (list.size <= PREFIX || list[0] != MARKER) return null
+            val mode = Mode.values().firstOrNull { it.code.toFloat() == list[1] } ?: return null
+            val n = list[2]
+            if (!n.isFinite() || n != kotlin.math.floor(n) || n < MIN_CYCLES || n > MAX_CYCLES) return null
+            return CurveLoop(mode, n.toInt())
+        }
+
+        /** Есть ли у сохранённой кривой ключа цикл (без полного разбора - для значка на таймлайне). */
+        fun isLooped(curve: List<Float>?): Boolean = curve != null && curve.size > PREFIX && curve[0] == MARKER
     }
 }

@@ -25,7 +25,22 @@ class FramesPlan(val clips: List<Triple<Int, Int, Int>>, val markers: List<Frame
  * задаётся редактором «График…» и включает [TimeEase.CUSTOM]. Между ключами на РАЗНЫЕ формы кривая тоже действует:
  * внутренний кадр символа идёт от значения ключа к значению следующего по кривой (как у любого ключа), Hold - резкая смена.
  */
-data class TimeKey(val frame: Int, val value: Int, val ease: Int = TimeEase.HOLD, val curve: List<Float>? = null)
+data class TimeKey(val frame: Int, val value: Int, val ease: Int = TimeEase.HOLD, val curve: List<Float>? = null) {
+    /** 0.3.7: кривая, разобранная один раз на ключ (как у Keyframe); в equals / hashCode не входит. */
+    internal val parsedCurve: com.vibetoon.domain.anim.Curve?
+        get() {
+            val list = curve ?: return null
+            val m = memo
+            if (m === NO_CURVE) return null
+            if (m is com.vibetoon.domain.anim.Curve) return m
+            val c = com.vibetoon.domain.anim.Curve.parse(list)
+            memo = c ?: NO_CURVE
+            return c
+        }
+    @Transient private var memo: Any? = null
+
+    private companion object { val NO_CURVE = Any() }
+}
 
 /** Переход между ключами времени (кривая сегмента). */
 object TimeEase {
@@ -41,7 +56,7 @@ object TimeEase {
     /** Доля перехода сегмента ключа [k] на доле времени [t]: своя кривая (может выходить за 0..1 - перелёт) или пресет. */
     fun value(k: TimeKey, t: Float): Float {
         if (k.ease == CUSTOM || k.curve != null) {
-            val c = com.vibetoon.domain.anim.Curve.parse(k.curve)
+            val c = k.parsedCurve
             if (c != null) return c.eval(t.coerceIn(0f, 1f))
             if (k.ease == CUSTOM) return t.coerceIn(0f, 1f)
         }
