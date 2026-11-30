@@ -2604,14 +2604,12 @@
     <string name="ui_the_outline_is_too_small_or_outside_">The outline is too small or outside the layer: outline a larger area</string>
     <string name="ui_mute_sound">Mute sound</string>
     <string name="ui_unmute_sound">Unmute sound</string>
-    <string name="ui_pen_pressure_sets_thickness_and_opac">Pen: pressure sets thickness and opacity; ends taper only with \"Forced taper\"</string>
     <string name="ui_finger_no_pressure_pressure_have_no_">Finger: no pressure - \"Pressure → …\" have no effect; stroke ends taper by \"Start length\" and \"End length\"</string>
     <string name="ui_needs_a_tip_image_choose_image_above">Needs a tip image: \"Choose image…\" above</string>
     <string name="ui_needs_a_pattern_image_choose_image_a">Needs a pattern image: \"Choose image…\" above</string>
     <string name="ui_the_angle_shows_on_an_image_tip_a_sq">The angle shows on an image tip, a square or a flattened stamp (Aspect ratio below 100%)</string>
     <string name="ui_works_together_with_sideways_positio">Works together with \"Sideways position\"</string>
     <string name="ui_only_a_pen_has_pressure_no_effect_wi">Only a pen has pressure: no effect with a finger</string>
-    <string name="ui_with_a_pen_ends_taper_only_with_forc">With a pen, ends taper only with \"Forced taper\"</string>
     <string name="ui_a_dual_brush_without_a_pattern_draws">A dual brush without a pattern draws like mono: choose an image on the \"Pattern texture\" tab</string>
     <string name="ui_brush_saved_and_selected">Brush saved and selected: {}</string>
     <string name="ui_brush_studio_from_the_menu_to_a_vtbr">Brush studio: from the menu to a .vtbrush file</string>
@@ -2629,7 +2627,7 @@
     <string name="ui_new_creates_a_brush_from_the_current">\"New\" creates a brush from the current settings, \"Duplicate\" copies the selected one, \"Delete\" removes it. All edits stay a draft until you tap \"Save\".</string>
     <string name="ui_brush_studio_the_button_row_at_the_t">brush studio, the button row at the top</string>
     <string name="ui_brush_studio_below_the_sandbox">brush studio, below the sandbox</string>
-    <string name="ui_the_basic_tab_thickness_opacity_blur">The \"Basic\" tab: \"Thickness\", \"Opacity\", \"Blur\" and stroke ends - \"Start thickness\", \"Start length\", \"End thickness\", \"End length\". With a finger the ends taper by themselves, with a pen only with \"Forced taper\".</string>
+    <string name="ui_the_basic_tab_thickness_opacity_blur">The \"Basic\" tab: \"Thickness\", \"Opacity\", \"Blur\" and stroke ends - \"Start thickness\", \"Start length\", \"End thickness\", \"End length\". The ends taper with both a finger and a pen; with a pen the taper is also multiplied by pressure.</string>
     <string name="ui_brush_studio_tabs">brush studio tabs</string>
     <string name="ui_tab_parameters">Tab parameters</string>
     <string name="ui_brush_studio_below_the_tabs">brush studio, below the tabs</string>
@@ -2648,6 +2646,19 @@
     <string name="ui_brush_studio_right_of_the_title">brush studio, right of the title</string>
     <string name="ui_vtbrush_file">.vtbrush file</string>
     <string name="ui_export_brush_saves_the_selected_brus">\"Export brush…\" saves the selected brush as a .vtbrush file with its tip and pattern images, \"Export all…\" saves all custom brushes, \"Import…\" adds brushes from a file. This is how you share brushes and move them to another device.</string>
-    <string name="ui_a_studio_slider_moves_only_when_you_">A studio slider moves only when you drag sideways: a vertical swipe scrolls the parameter list.</string>
+    <string name="ui_a_studio_slider_moves_only_when_you_">A studio slider moves only when you rest your finger on it first and then drag sideways: a quick swipe in any direction scrolls the parameter list and does not change values.</string>
     <string name="ui_the_hint_under_a_slider_explains_why">The hint under a slider explains why it does not affect the stroke right now: no image, a round stamp or a finger without pressure.</string>
+    <string name="ui_the_ends_taper_with_both_a_finger_an">The ends taper with both a finger and a pen: with a pen the taper is multiplied by pressure</string>
+    <string name="ui_pen_pressure_sets_thickness_and_opac">Pen: pressure sets thickness and opacity, the stroke ends taper by \"Start length\" and \"End length\"</string>
+    <string name="ui_select_a_raster_layer_with_a_drawing">Select a raster layer with a drawing</string>
+    <string name="ui_axis_lock">Axis lock</string>
+    <string name="ui_nothing_to_mirror_the_layer_is_empty">Nothing to mirror: the layer is empty or the reflection falls outside it</string>
+    <string name="ui_the_axis_is_locked_remove_the_lock_t">The axis is locked: remove the lock to rotate it</string>
+    <string name="ui_symmetry_axis_locked">Symmetry axis locked</string>
+    <string name="ui_symmetry_axis_unlocked_in_edit_mode_">Symmetry axis unlocked: in edit mode you can move and rotate it</string>
+    <string name="ui_mirror_existing_layer">Mirror existing layer</string>
+    <string name="ui_axis_rotation">Axis rotation, °</string>
+    <string name="ui_layer_mirrored_about_the_symmetry_ax">Layer mirrored about the symmetry axis</string>
+    <string name="ui_turn_on_symmetry_first_x_axis_y_axis">Turn on symmetry first: X axis, Y axis, both or radial</string>
+    <string name="ui_alpha_lock_is_on_turn_it_off_to_mirr">“Alpha lock” is on: turn it off to mirror the layer</string>
 </resources>

@@ -116,6 +116,11 @@ public:
     bool brushSandbox(int mode, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain,
                       const float* dabs, int count, const int* starts, int strokeCount, float opacity,
                       int w, int h, std::vector<uint8_t>& out);
+    // 0.3.3: живой мазок песочницы (только новые штампы, на выход - изменённый прямоугольник), см. Paint.cpp.
+    static constexpr int kLiveReset = 4, kLiveBegin = 1, kLiveEnd = 2;
+    bool brushSandboxLive(int mode, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain,
+                          const float* dabs, int count, int flags, float opacity, int w, int h,
+                          int rect[4], std::vector<uint8_t>& out);
     void sandboxFree();
 
     // --- Рисование слоя (только из GL-потока) ---
@@ -364,8 +369,15 @@ private:
     bool paintEnsureTargets(int w, int h);
     void paintBake(int x, int y, int w, int h);
     void paintFreeTargets();
-    GLuint sandCanvasTex_ = 0, sandCanvasFbo_ = 0, sandStrokeTex_ = 0, sandStrokeFbo_ = 0;   // 0.3.2: цели песочницы
-    int sandW_ = 0, sandH_ = 0;
+    // 0.3.2: цели песочницы; 0.3.3: отдельно - цели превью списка кистей и цель вывода живого мазка
+    struct SandTargets {
+        GLuint canvasTex = 0, canvasFbo = 0, strokeTex = 0, strokeFbo = 0, outTex = 0, outFbo = 0;
+        int w = 0, h = 0;
+    };
+    SandTargets sand_, prev_;
+    bool sandEnsure(SandTargets& t, int w, int h, bool& created);
+    void sandFree(SandTargets& t);
+    void sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor);
     GLuint progFx_ = 0;
     GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1;
     std::unordered_map<int, std::vector<std::array<float, 10>>> effects_;

@@ -152,12 +152,10 @@ class Release032BrushTest {
         assertNull(BrushParamLinks.inactive(BrushParamLinks.Key.PRESSURE, round, tex, true))
         assertEquals(BrushParamLinks.NEED_VERTICAL, BrushParamLinks.inactive(BrushParamLinks.Key.JITTER_VERTICAL_LIMIT, round, tex, false))
         assertEquals(BrushParamLinks.NEED_WATER_PATTERN, BrushParamLinks.inactive(BrushParamLinks.Key.DUAL, round.copy(ext = BrushExtras(type = BrushType.DUAL)), tex, false))
-        // сужение у пера без «Принудительное сужение» действительно не применяется - и подсказка это говорит
+        // 0.3.3: сужение у пера действует всегда (умножается на нажим) - подсказки «не действует» нет
         val taper = round.copy(ext = BrushExtras(startThickness = 0.1f, startLengthPx = 200f))
-        assertEquals(BrushParamLinks.NEED_PEN_TAPER, BrushParamLinks.inactive(BrushParamLinks.Key.START_TAPER, taper, tex, true))
-        assertEquals(stroke(round, pen = true).first().r, stroke(taper, pen = true).first().r, 1e-3f)
-        assertNull(BrushParamLinks.inactive(BrushParamLinks.Key.START_TAPER, taper.copy(ext = taper.ext.copy(forcedTaper = true)), tex, true))
-        assertTrue(stroke(taper.copy(ext = taper.ext.copy(forcedTaper = true)), pen = true).first().r < stroke(round, pen = true).first().r * 0.5f)
+        assertNull(BrushParamLinks.inactive(BrushParamLinks.Key.START_TAPER, taper, tex, true))
+        assertTrue(stroke(taper, pen = true).first().r < stroke(round, pen = true).first().r * 0.5f)
     }
 
     @Test fun fullResetRestoresEveryStudioParameterButKeepsIdentity() {
@@ -285,7 +283,9 @@ class Release032BrushTest {
         assertEquals(ScrubGesture.Decision.PENDING, ScrubGesture.decide(m, 2f, 1f, 30, false, 8f))
         assertEquals(ScrubGesture.Decision.SCROLL, ScrubGesture.decide(m, 3f, 20f, 30, false, 8f))
         assertEquals(ScrubGesture.Decision.SCROLL, ScrubGesture.decide(m, 12f, 10f, 30, false, 8f))   // диагональ
-        assertEquals(ScrubGesture.Decision.SCRUB, ScrubGesture.decide(m, 20f, 4f, 30, false, 8f))
+        // 0.3.3: быстрый горизонтальный свайп тоже не регулирует - палец должен лечь на ползунок (SLIDER_SETTLE_MS)
+        assertEquals(ScrubGesture.Decision.SCROLL, ScrubGesture.decide(m, 20f, 4f, 30, false, 8f))
+        assertEquals(ScrubGesture.Decision.SCRUB, ScrubGesture.decide(m, 20f, 4f, ScrubGesture.SLIDER_SETTLE_MS, false, 8f))
         assertEquals(ScrubGesture.Decision.TAP, ScrubGesture.decide(m, 1f, 1f, 90, true, 8f))
         // ползунок не регулирует удержанием (иначе долгое касание при прокрутке тоже сдвигало бы)
         assertEquals(ScrubGesture.Decision.PENDING, ScrubGesture.decide(m, 0f, 0f, 2000, false, 8f))

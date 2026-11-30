@@ -203,6 +203,10 @@ class VtRenderer(
                      grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int,
                      starts: IntArray?, opacity: Float, w: Int, h: Int): ByteArray? =
         if (handle == 0L) null else RenderNative.brushSandbox(handle, mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, starts, opacity, w, h)
+    fun brushSandboxLive(mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float, grainKind: Int, grainMode: Int,
+                         grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int,
+                         flags: Int, opacity: Float, w: Int, h: Int, rect: IntArray): ByteArray? =
+        if (handle == 0L) null else RenderNative.brushSandboxLive(handle, mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, flags, opacity, w, h, rect)
     fun paintDabs(dabs: FloatArray, count: Int) { if (handle != 0L) RenderNative.paintDabs(handle, dabs, count) }
     /** 0.3.0: кончик/узор/режим своей кисти для следующего paintBegin/brushPreview; null - кисть как в 0.2. */
     fun stageBrushExt(gpu: com.vibetoon.domain.paint.BrushGpu.Gpu?) {
@@ -655,6 +659,20 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         starts: IntArray?, opacity: Float, w: Int, h: Int, gpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null, callback: (ByteArray?) -> Unit
     ) {
         queueEvent { vtRenderer.stageBrushExt(gpu); callback(vtRenderer.brushSandbox(mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, starts, opacity, w, h)) }
+    }
+
+    /** 0.3.3: живой мазок песочницы (см. RenderNative.brushSandboxLive); callback ИЗ GL-потока: rect и пиксели прямоугольника. */
+    fun brushSandboxLive(
+        mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float, grainKind: Int, grainMode: Int,
+        grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int,
+        flags: Int, opacity: Float, w: Int, h: Int, gpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null, callback: (IntArray, ByteArray?) -> Unit
+    ) {
+        queueEvent {
+            vtRenderer.stageBrushExt(gpu)
+            val rect = IntArray(4)
+            val px = vtRenderer.brushSandboxLive(mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, flags, opacity, w, h, rect)
+            callback(rect, px)
+        }
     }
 
     /** Пакет штампов (DabStroker.STRIDE float на штамп); превью сразу запекается в слой. */

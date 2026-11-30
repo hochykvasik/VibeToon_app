@@ -2280,14 +2280,12 @@ GIF импортируется по одному (анимация)|GIF files ar
 Контур слишком мал или вне слоя: обведите область побольше|The outline is too small or outside the layer: outline a larger area
 Выключить звук|Mute sound
 Включить звук|Unmute sound
-Перо: толщину и непрозрачность задаёт нажим; концы сужаются только с «Принудительное сужение»|Pen: pressure sets thickness and opacity; ends taper only with "Forced taper"
 Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»|Finger: no pressure - "Pressure → …" have no effect; stroke ends taper by "Start length" and "End length"
 Нужна картинка кончика: «Выбрать картинку…» выше|Needs a tip image: "Choose image…" above
 Нужна картинка узора: «Выбрать картинку…» выше|Needs a pattern image: "Choose image…" above
 Угол виден у кончика-картинки, квадрата или сплющенного штампа (Соотношение сторон меньше 100%)|The angle shows on an image tip, a square or a flattened stamp (Aspect ratio below 100%)
 Действует вместе с «Положение поперёк»|Works together with "Sideways position"
 Нажим есть только у пера: пальцем не действует|Only a pen has pressure: no effect with a finger
-У пера концы сужаются только с «Принудительное сужение»|With a pen, ends taper only with "Forced taper"
 Двойная кисть без узора рисует как моно: выберите картинку на вкладке «Текстура узора»|A dual brush without a pattern draws like mono: choose an image on the "Pattern texture" tab
 Кисть сохранена и выбрана: {}|Brush saved and selected: {}
 Конструктор кистей: от меню до файла .vtbrush|Brush studio: from the menu to a .vtbrush file
@@ -2305,7 +2303,7 @@ GIF импортируется по одному (анимация)|GIF files ar
 «Новая» создаёт кисть из текущих настроек, «Дублировать» - копию выбранной, «Удалить» убирает её. Все правки остаются черновиком, пока не нажата «Сохранить».|"New" creates a brush from the current settings, "Duplicate" copies the selected one, "Delete" removes it. All edits stay a draft until you tap "Save".
 конструктор кистей, ряд кнопок сверху|brush studio, the button row at the top
 конструктор кистей, под песочницей|brush studio, below the sandbox
-Вкладка «Основные»: «Толщина», «Непрозрачность», «Размытие» и концы штриха - «Толщина в начале», «Длина начала», «Толщина в конце», «Длина конца». Пальцем концы сужаются сами, пером - только с «Принудительное сужение».|The "Basic" tab: "Thickness", "Opacity", "Blur" and stroke ends - "Start thickness", "Start length", "End thickness", "End length". With a finger the ends taper by themselves, with a pen only with "Forced taper".
+Вкладка «Основные»: «Толщина», «Непрозрачность», «Размытие» и концы штриха - «Толщина в начале», «Длина начала», «Толщина в конце», «Длина конца». Концы сужаются и у пальца, и у пера; у пера сужение ещё и умножается на нажим.|The "Basic" tab: "Thickness", "Opacity", "Blur" and stroke ends - "Start thickness", "Start length", "End thickness", "End length". The ends taper with both a finger and a pen; with a pen the taper is also multiplied by pressure.
 вкладки конструктора кистей|brush studio tabs
 Параметры вкладки|Tab parameters
 конструктор кистей, под вкладками|brush studio, below the tabs
@@ -2324,6 +2322,19 @@ GIF импортируется по одному (анимация)|GIF files ar
 конструктор кистей, справа от заголовка|brush studio, right of the title
 Файл .vtbrush|.vtbrush file
 «Экспорт кисти…» сохраняет выбранную кисть файлом .vtbrush вместе с картинками кончика и узора, «Экспорт всех…» - все свои кисти, «Импорт…» добавляет кисти из файла. Так кистями делятся и переносят их на другое устройство.|"Export brush…" saves the selected brush as a .vtbrush file with its tip and pattern images, "Export all…" saves all custom brushes, "Import…" adds brushes from a file. This is how you share brushes and move them to another device.
-Ползунок конструктора двигается только протяжкой вбок: вертикальный свайп прокручивает список параметров.|A studio slider moves only when you drag sideways: a vertical swipe scrolls the parameter list.
+Ползунок конструктора двигается только протяжкой вбок, если сначала задержать на нём палец: быстрый свайп в любую сторону прокручивает список параметров и значения не меняет.|A studio slider moves only when you rest your finger on it first and then drag sideways: a quick swipe in any direction scrolls the parameter list and does not change values.
 Подсказка под ползунком объясняет, почему он сейчас не влияет на штрих: нет картинки, круглый штамп или палец без нажима.|The hint under a slider explains why it does not affect the stroke right now: no image, a round stamp or a finger without pressure.
+Концы сужаются и у пальца, и у пера: у пера сужение умножается на нажим|The ends taper with both a finger and a pen: with a pen the taper is multiplied by pressure
+Перо: толщину и непрозрачность задаёт нажим, концы штриха сужаются по «Длина начала» и «Длина конца»|Pen: pressure sets thickness and opacity, the stroke ends taper by "Start length" and "End length"
+Выберите растровый слой с рисунком|Select a raster layer with a drawing
+Замок оси|Axis lock
+Нечего отзеркалить: слой пуст или отражение выходит за его края|Nothing to mirror: the layer is empty or the reflection falls outside it
+Ось закреплена: снимите замок, чтобы повернуть|The axis is locked: remove the lock to rotate it
+Ось симметрии закреплена|Symmetry axis locked
+Ось симметрии освобождена: в режиме правки её можно двигать и поворачивать|Symmetry axis unlocked: in edit mode you can move and rotate it
+Отзеркалить существующий слой|Mirror existing layer
+Поворот оси, °|Axis rotation, °
+Слой отзеркалён по оси симметрии|Layer mirrored about the symmetry axis
+Сначала включите симметрию: ось X, ось Y, обе или радиальную|Turn on symmetry first: X axis, Y axis, both or radial
+Включён «Замок прозрачности»: снимите его, чтобы отзеркалить слой|“Alpha lock” is on: turn it off to mirror the layer
 """

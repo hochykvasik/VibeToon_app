@@ -145,8 +145,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.START_TAPER)
                 Param("Длина конца", e.endLengthPx, 0f..BrushExtras.MAX_END_TAPER_PX, "${e.endLengthPx.roundToInt()} px") { v -> ext { it.copy(endLengthPx = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.END_TAPER)
-                Toggle("Принудительное сужение", e.forcedTaper) { v -> ext { it.copy(forcedTaper = v) } }
-                Hint("Без него концы сужаются только у пальца; у пера толщину задаёт нажим")
+                Hint("Концы сужаются и у пальца, и у пера: у пера сужение умножается на нажим")
                 Param("Размытие", e.blur, 0f..1f, pct(e.blur)) { v -> ext { it.copy(blur = v) } }
             }
             1 -> {
@@ -299,7 +298,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
             OutlinedButton({ vm.studioSave(dd, draftTex)?.let { id -> selectedId = id; draft = vm.customBrushes.value.firstOrNull { it.id == id } ?: dd; draftTex = emptyMap() } },
                 contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:save")) { Text("Сохранить", fontSize = 12.sp) }
         }
-        Hint(if (pen) "Перо: толщину и непрозрачность задаёт нажим; концы сужаются только с «Принудительное сужение»"
+        Hint(if (pen) "Перо: толщину и непрозрачность задаёт нажим, концы штриха сужаются по «Длина начала» и «Длина конца»"
              else "Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»")
     }
 
@@ -311,8 +310,23 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 }
             }
             val dd = draft
-            if (dd != null) Column(Modifier.weight(1f, fill = false).fillMaxWidth().coachTarget("studio:params").verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
-                GroupParams(dd)
+            // 0.3.3: панель параметров сообщает ползункам, что прокручивается (свайп по ней не меняет значения)
+            val paramScroll = rememberScrollState()
+            var lastScrollEnd by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+            androidx.compose.runtime.LaunchedEffect(paramScroll) {
+                var was = false
+                androidx.compose.runtime.snapshotFlow { paramScroll.isScrollInProgress }.collect { now ->
+                    if (was && !now) lastScrollEnd = android.os.SystemClock.uptimeMillis()
+                    was = now
+                }
+            }
+            val scrollBusy: () -> Boolean = {
+                com.vibetoon.domain.ui.ScrubGesture.parentBusy(paramScroll.isScrollInProgress, lastScrollEnd, android.os.SystemClock.uptimeMillis())
+            }
+            if (dd != null) Column(Modifier.weight(1f, fill = false).fillMaxWidth().coachTarget("studio:params").verticalScroll(paramScroll).padding(top = 4.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(com.vibetoon.ui.inspector.LocalSliderScrollBusy provides scrollBusy) {
+                    GroupParams(dd)
+                }
             }
         }
     }

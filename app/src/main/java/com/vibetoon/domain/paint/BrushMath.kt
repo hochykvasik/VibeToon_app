@@ -111,7 +111,7 @@ class DabStroker(private val params: BrushParams) {
     /** Спринт 66: кривая между точками касания (StrokeCurve: OFF - отрезки, SOFT - Катмулл-Ром, STRONG - B-сплайн). */
     var curve: Int = StrokeCurve.DEFAULT
         set(v) { field = StrokeCurve.sanitize(v) }
-    /** 0.3.0: ввод с нажимом (перо). Без [BrushExtras.forcedTaper] концы штриха сужаются только для пальца/мыши. */
+    /** 0.3.0: ввод с нажимом (перо). 0.3.3: сужение концов действует для любого ввода (у пера - вместе с нажимом). */
     var pressureInput = false
     /** 0.3.0: сколько dp экрана в одном пикселе слоя (скорость штриха считается в dp/мс, не зависит от зума). */
     var speedUnit = 1f
@@ -136,8 +136,10 @@ class DabStroker(private val params: BrushParams) {
     private val lastOut = FloatArray(STRIDE)
     private var hasLast = false
 
-    private val endTaper: Boolean get() = ext.hasEndTaper && (ext.forcedTaper || !pressureInput)
-    private val startTaper: Boolean get() = ext.hasStartTaper && (ext.forcedTaper || !pressureInput)
+    // 0.3.3: концы штриха сужаются и у пера (сужение умножается на нажим). Раньше у пера без «Принудительного
+    // сужения» начало и конец не менялись - художники с планшетом видели «обычную» кисть вместо своей.
+    private val endTaper: Boolean get() = ext.hasEndTaper
+    private val startTaper: Boolean get() = ext.hasStartTaper
 
     /** Детерминированный разброс (тесты, превью). */
     fun seed(v: Int) { rng = v or 1 }

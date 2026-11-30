@@ -18,6 +18,16 @@ object TutorialLayout {
     const val DIAGRAM_FRACTION = 0.22f
     const val MIN_DIAGRAM_DP = 96f
     const val MAX_DIAGRAM_DP = 180f
+    /**
+     * 0.3.3: планшет в портрете (ширина ≥ [STACK_BELOW_DP], но высота больше ширины) - тоже схема сверху, как на
+     * телефоне: раньше схема стояла узкой колонкой слева, а шаги - в оставшейся полосе. Полоса схемы на планшете выше.
+     */
+    const val TABLET_DIAGRAM_FRACTION = 0.3f
+    const val MAX_TABLET_DIAGRAM_DP = 360f
+
+    /** Портрет: высота заметно больше ширины (почти квадратное окно считается альбомным). */
+    fun portrait(widthDp: Float, heightDp: Float): Boolean = heightDp.isFinite() && widthDp.isFinite() && heightDp > widthDp * 1.05f
+
     /** Уже этого плашка «кнопка + где искать» ставит подпись под кнопкой, а не справа. */
     const val PLATE_STACK_DP = 300f
 
@@ -42,6 +52,9 @@ object TutorialLayout {
         val inner = maxOf(0f, w - 2 * fin(padDp))
         return if (w < STACK_BELOW_DP) {
             val dh = (h * DIAGRAM_FRACTION).coerceIn(MIN_DIAGRAM_DP, MAX_DIAGRAM_DP)
+            Plan(true, dh, 0f, false, true, inner)
+        } else if (portrait(w, h)) {
+            val dh = (h * TABLET_DIAGRAM_FRACTION).coerceIn(MIN_DIAGRAM_DP, MAX_TABLET_DIAGRAM_DP)
             Plan(true, dh, 0f, false, true, inner)
         } else {
             val frac = 0.3f

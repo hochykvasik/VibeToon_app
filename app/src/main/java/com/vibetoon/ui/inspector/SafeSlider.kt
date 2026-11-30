@@ -30,6 +30,12 @@ import com.vibetoon.domain.ui.ScrubGesture
 import com.vibetoon.domain.ui.SliderMath
 
 /**
+ * 0.3.3: панель с ползунками сообщает, что она прокручивается (или только что остановилась) - см.
+ * [ScrubGesture.parentBusy]. Касание в это время ползунок не трогает.
+ */
+val LocalSliderScrollBusy = androidx.compose.runtime.compositionLocalOf<() -> Boolean> { { false } }
+
+/**
  * 0.3.2: ползунок, который не сдвигается от прокрутки списка. Касание ничего не меняет, пока жест не решён
  * ([ScrubGesture.Mode.SLIDER]): тап ставит значение в точку касания, явно горизонтальная протяжка ведёт значение
  * от исходного (без скачка), вертикальный/диагональный сдвиг остаётся прокрутке. Доступность - setProgress.
@@ -45,6 +51,7 @@ fun SafeSlider(
 ) {
     val cur by rememberUpdatedState(value)
     val out by rememberUpdatedState(onValueChange)
+    val busy by rememberUpdatedState(LocalSliderScrollBusy.current)
     val min = valueRange.start
     val max = valueRange.endInclusive
     var active by remember { mutableStateOf(false) }
@@ -67,6 +74,7 @@ fun SafeSlider(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
                     val stylus = down.type == PointerType.Stylus
+                    val parentBusy = busy()   // 0.3.3: касание во время прокрутки панели - остановка прокрутки, не регулировка
                     var decision = ScrubGesture.Decision.PENDING
                     var last = down.position
                     while (decision == ScrubGesture.Decision.PENDING) {
@@ -76,7 +84,7 @@ fun SafeSlider(
                         if (c.isConsumed || ev.changes.count { it.pressed } > 1) return@awaitEachGesture
                         last = c.position
                         decision = ScrubGesture.decide(ScrubGesture.Mode.SLIDER, last.x - down.position.x, last.y - down.position.y,
-                            c.uptimeMillis - down.uptimeMillis, !c.pressed, slop, stylus)
+                            c.uptimeMillis - down.uptimeMillis, !c.pressed, slop, stylus, parentBusy)
                         if (decision == ScrubGesture.Decision.SCRUB || decision == ScrubGesture.Decision.TAP) c.consume()
                     }
                     val w = size.width - 2f * pad
