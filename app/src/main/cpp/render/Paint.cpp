@@ -18,7 +18,9 @@ const char* kDabVert = R"(#version 300 es
 layout(location = 0) in vec2 aQuad;
 layout(location = 1) in vec4 aDab;      // x, y (пиксели слоя), радиус (пиксели), непрозрачность штампа
 layout(location = 2) in float aRot;     // a_DabRotation: поворот штампа (радианы)
+layout(location = 3) in vec4 aExt;      // 0.3.0: размытие края, сдвиг тона, насыщенности, яркости
 uniform vec2 uSize;                      // размер цели в пикселях
+out vec4 vExt;
 out vec2 vLocal;
 out vec2 vWorld;
 out float vOpacity;
@@ -30,6 +32,7 @@ void main() {
     vOpacity = aDab.w;
     vRadius = aDab.z;
     vAngle = aRot;
+    vExt = aExt;
     float cs = cos(aRot), sn = sin(aRot);
     vec2 off = local * (aDab.z + 1.5);
     vec2 p = aDab.xy + vec2(cs * off.x - sn * off.y, sn * off.x + cs * off.y);   // квад поворачивается, vLocal остаётся в осях штампа
@@ -51,6 +54,7 @@ in vec2 vWorld;
 in float vOpacity;
 in float vRadius;
 in float vAngle;
+in vec4 vExt;
 uniform vec3 uColor;
 uniform float uHardness;
 uniform int uShape;
@@ -62,18 +66,71 @@ uniform sampler2D uGrain;
 uniform vec2 uGrainSize;
 uniform float uGrainScale;
 uniform float uGrainContrast;
+// 0.3.0: свои кисти
+uniform sampler2D uTip;               // кончик: маска R8 (блок 1), вписана в квадрат штампа с сохранением пропорций
+uniform float uTipStrength;           // 0 - кончика нет; доля маски кончика против круга/квадрата
+uniform vec2 uTipAspect;
+uniform float uShapeSmooth;           // 0 - жёсткий порог маски, 1 - плавная
+uniform sampler2D uPat;               // узор: маска R8 (блок 2), GL_REPEAT
+uniform int uPatMode;                 // 0 - нет, 1 - на холсте, 2 - в штампе
+uniform float uPatStrength;
+uniform float uPatLower;              // нижний предел: в «дырах» узора остаётся столько краски
+uniform float uPatScale;
+uniform float uPatAngle;
+uniform float uPatSmooth;
+uniform vec2 uPatOff;
+uniform vec2 uPatSize;
+uniform int uType;                    // 0 - моно, 1 - акварель (мокрые края), 2 - двойная (узор как вторая форма)
+uniform int uHsv;                     // 1 - разброс цвета штампов
 out vec4 outColor;
+vec3 rgb2hsv(vec3 c) {
+    vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+    vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+vec3 hsv2rgb(vec3 c) {
+    vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+}
 void main() {
     vec2 q = vLocal * (vRadius + 1.5);
     q.y /= max(uRoundness, 0.05);
+    float blur = clamp(vExt.x, 0.0, 1.0);
     float a;
     if (uShape == 1) {
-        a = step(max(abs(q.x), abs(q.y)), vRadius);
+        float m = max(abs(q.x), abs(q.y));
+        a = blur > 0.0 ? clamp((vRadius + 0.5 - m) / max(vRadius * blur, 1.0), 0.0, 1.0) : step(m, vRadius);
     } else {
-        float soft = max(vRadius * (1.0 - uHardness), 1.0);
+        float soft = max(vRadius * (1.0 - uHardness * (1.0 - blur)), 1.0);
         float t = clamp((vRadius + 0.5 - length(q)) / soft, 0.0, 1.0);
         a = t * t * (3.0 - 2.0 * t);
         if (uCurve == 1) a = a * a * (3.0 - 2.0 * a);
+    }
+    if (uTipStrength > 0.0) {
+        vec2 tuv = q / max(vRadius, 0.5) / (2.0 * uTipAspect) + 0.5;
+        float inside = step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
+        float t = texture(uTip, clamp(tuv, 0.0, 1.0), blur * 4.0).r * inside;
+        t = mix(step(0.5, t), t, uShapeSmooth);
+        a = mix(a, t, uTipStrength);
+    }
+    if (uPatMode != 0) {
+        float ang = uPatAngle + (uType == 2 ? vAngle * 1.618 : 0.0);
+        float ca = cos(ang), sa = sin(ang);
+        vec2 pq = uPatMode == 1 ? vWorld - uPatOff : q;
+        pq = vec2(ca * pq.x - sa * pq.y, sa * pq.x + ca * pq.y);
+        vec2 puv = uPatMode == 1 ? pq / (uPatSize * uPatScale) : pq / (2.0 * max(vRadius, 0.5) * uPatScale) + 0.5;
+        float pv = texture(uPat, puv).r;
+        pv = mix(step(0.5, pv), pv, uPatSmooth);
+        pv = uPatLower + (1.0 - uPatLower) * pv;
+        a *= mix(1.0, pv, uPatStrength);
+    }
+    if (uType == 1) {
+        // акварель: середина штампа светлее, у края - «мокрая» кайма; перекрытия копятся (смешивание «поверх»)
+        float rim = 4.0 * a * (1.0 - a);
+        a *= 0.45 + 0.55 * rim;
     }
     if (uGrainMode != 0) {
         // MOVING: зерно в пикселях штампа (едет и поворачивается вместе с ним);
@@ -90,7 +147,15 @@ void main() {
     }
     a *= vOpacity;
     if (a <= 0.0) discard;
-    outColor = uErase == 1 ? vec4(a) : vec4(uColor * a, a);
+    vec3 col = uColor;
+    if (uHsv == 1 && uErase == 0) {
+        vec3 hsv = rgb2hsv(col);
+        hsv.x = fract(hsv.x + vExt.y + 1.0);
+        hsv.y = clamp(hsv.y + vExt.z, 0.0, 1.0);
+        hsv.z = clamp(hsv.z + vExt.w, 0.0, 1.0);
+        col = hsv2rgb(hsv);
+    }
+    outColor = uErase == 1 ? vec4(a) : vec4(col * a, a);
 }
 )";
 
@@ -161,6 +226,21 @@ bool Renderer::paintInit() {
     uDabGrainSize_ = glGetUniformLocation(progDab_, "uGrainSize");
     uDabGrainScale_ = glGetUniformLocation(progDab_, "uGrainScale");
     uDabGrainContrast_ = glGetUniformLocation(progDab_, "uGrainContrast");
+    uDabX_.tip = glGetUniformLocation(progDab_, "uTip");
+    uDabX_.tipStrength = glGetUniformLocation(progDab_, "uTipStrength");
+    uDabX_.tipAspect = glGetUniformLocation(progDab_, "uTipAspect");
+    uDabX_.shapeSmooth = glGetUniformLocation(progDab_, "uShapeSmooth");
+    uDabX_.pat = glGetUniformLocation(progDab_, "uPat");
+    uDabX_.patMode = glGetUniformLocation(progDab_, "uPatMode");
+    uDabX_.patStrength = glGetUniformLocation(progDab_, "uPatStrength");
+    uDabX_.patLower = glGetUniformLocation(progDab_, "uPatLower");
+    uDabX_.patScale = glGetUniformLocation(progDab_, "uPatScale");
+    uDabX_.patAngle = glGetUniformLocation(progDab_, "uPatAngle");
+    uDabX_.patSmooth = glGetUniformLocation(progDab_, "uPatSmooth");
+    uDabX_.patOff = glGetUniformLocation(progDab_, "uPatOff");
+    uDabX_.patSize = glGetUniformLocation(progDab_, "uPatSize");
+    uDabX_.type = glGetUniformLocation(progDab_, "uType");
+    uDabX_.hsv = glGetUniformLocation(progDab_, "uHsv");
     glGenVertexArrays(1, &dabVao_);
     glBindVertexArray(dabVao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);   // единичный квадрат
@@ -174,6 +254,9 @@ bool Renderer::paintInit() {
     glEnableVertexAttribArray(2);   // a_DabRotation: 5-й float штампа
     glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, kDabStride * sizeof(GLfloat), reinterpret_cast<const void*>(4 * sizeof(GLfloat)));
     glVertexAttribDivisor(2, 1);
+    glEnableVertexAttribArray(3);   // 0.3.0: размытие и сдвиги HSV - float 6..9 штампа
+    glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, kDabStride * sizeof(GLfloat), reinterpret_cast<const void*>(5 * sizeof(GLfloat)));
+    glVertexAttribDivisor(3, 1);
     glBindVertexArray(0);
     return true;
 }
@@ -195,6 +278,90 @@ GLuint Renderer::grainTexture(int kind, const uint8_t* bytes) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     grainTex_[kind] = t;
     return t;
+}
+
+// 0.3.0: текстура кончика/узора (R8 с mip-уровнями: размытие и мелкие штампы читают уменьшенную маску).
+// Есть в кэше - отдаётся без загрузки; нет байт или размер неверный - 0 (кисть рисует без текстуры).
+GLuint Renderer::brushTexture(uint64_t key, bool repeat, const uint8_t* bytes, int w, int h, int& outW, int& outH) {
+    if (!key) return 0;
+    const uint64_t ck = key * 2u + (repeat ? 1u : 0u);
+    auto it = brushTex_.find(ck);
+    if (it != brushTex_.end()) {
+        it->second.lastUse = ++brushTexClock_;
+        outW = it->second.w; outH = it->second.h;
+        return it->second.id;
+    }
+    if (!bytes || !brushext::validTexture(w, h, static_cast<long long>(w) * h)) return 0;
+    std::vector<brushext::CacheEntry> entries;
+    std::vector<uint64_t> keys;
+    for (const auto& kv : brushTex_) { entries.push_back({kv.first, kv.second.lastUse}); keys.push_back(kv.first); }
+    const uint64_t busyA = paintActive_ && paintPreset_.tipKey ? paintPreset_.tipKey * 2u : 0u;
+    const uint64_t busyB = paintActive_ && paintPreset_.patKey ? paintPreset_.patKey * 2u + 1u : 0u;
+    const int ev = brushext::pickEvict(entries, busyA, busyB);
+    if (ev >= 0) {
+        auto victim = brushTex_.find(keys[ev]);
+        if (victim != brushTex_.end()) { glDeleteTextures(1, &victim->second.id); brushTex_.erase(victim); }
+    } else if (static_cast<int>(brushTex_.size()) >= brushext::kCacheMax) {
+        return 0;
+    }
+    int levels = 1;
+    for (int m = std::max(w, h); m > 1; m >>= 1) ++levels;
+    GLuint t = 0;
+    glGenTextures(1, &t);
+    glBindTexture(GL_TEXTURE_2D, t);
+    glTexStorage2D(GL_TEXTURE_2D, levels, GL_R8, w, h);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_BYTE, bytes);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    const GLint wrap = repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+    if (!checkGl("brushTexture")) { glDeleteTextures(1, &t); return 0; }
+    BrushTex bt; bt.id = t; bt.w = w; bt.h = h; bt.lastUse = ++brushTexClock_;
+    brushTex_[ck] = bt;
+    outW = w; outH = h;
+    return t;
+}
+
+void Renderer::freeBrushTextures(bool deleteGl) {
+    if (deleteGl) for (auto& kv : brushTex_) if (kv.second.id) glDeleteTextures(1, &kv.second.id);
+    brushTex_.clear();
+    staged_ = BrushPreset{};
+    stagedSet_ = false;
+}
+
+void Renderer::stageBrushExt(const float* v, int n, uint64_t tipKey, const uint8_t* tip, int tw, int th,
+                             uint64_t patKey, const uint8_t* pat, int pw, int ph) {
+    GlSave save;
+    BrushPreset s;
+    s.ext = brushext::unpack(v, n);
+    if (s.ext.tipStrength > 0.f) {
+        int w = 0, h = 0;
+        s.tipTex = brushTexture(tipKey, false, tip, tw, th, w, h);
+        if (s.tipTex && w > 0 && h > 0) {
+            const float m = static_cast<float>(std::max(w, h));
+            s.tipKey = tipKey; s.tipAspX = w / m; s.tipAspY = h / m;
+        } else { s.tipTex = 0; s.ext.tipStrength = 0.f; }
+    }
+    if (s.ext.patMode != 0) {
+        int w = 0, h = 0;
+        s.patTex = brushTexture(patKey, true, pat, pw, ph, w, h);
+        if (s.patTex && w > 0 && h > 0) { s.patKey = patKey; s.patW = static_cast<float>(w); s.patH = static_cast<float>(h); }
+        else { s.patTex = 0; s.ext.patMode = 0; if (s.ext.type == 2) s.ext.type = 0; }
+    }
+    staged_ = s;
+    stagedSet_ = true;
+}
+
+void Renderer::applyStagedExt(BrushPreset& p) {
+    if (!stagedSet_) return;
+    p.ext = staged_.ext;
+    p.tipTex = staged_.tipTex; p.patTex = staged_.patTex;
+    p.tipKey = staged_.tipKey; p.patKey = staged_.patKey;
+    p.tipAspX = staged_.tipAspX; p.tipAspY = staged_.tipAspY; p.patW = staged_.patW; p.patH = staged_.patH;
+    stagedSet_ = false;
 }
 
 bool Renderer::paintEnsureTargets(int w, int h) {
@@ -244,6 +411,28 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     glUniform2f(uDabGrainSize_, static_cast<float>(kGrainSize), static_cast<float>(kGrainSize));
     glUniform1f(uDabGrainScale_, std::max(0.05f, pr.grainScale));
     glUniform1f(uDabGrainContrast_, pr.grainContrast);
+    const brushext::Ext& x = pr.ext;
+    const bool tipOn = pr.tipTex && x.tipStrength > 0.f;
+    const bool patOn = pr.patTex && x.patMode != 0;
+    glUniform1f(uDabX_.tipStrength, tipOn ? x.tipStrength : 0.f);
+    glUniform2f(uDabX_.tipAspect, pr.tipAspX, pr.tipAspY);
+    glUniform1f(uDabX_.shapeSmooth, x.shapeSmoothing);
+    glUniform1i(uDabX_.patMode, patOn ? x.patMode : 0);
+    glUniform1f(uDabX_.patStrength, x.patStrength);
+    glUniform1f(uDabX_.patLower, x.patLower);
+    glUniform1f(uDabX_.patScale, std::max(0.1f, x.patScale));
+    glUniform1f(uDabX_.patAngle, x.patAngle);
+    glUniform1f(uDabX_.patSmooth, x.patSmoothing);
+    glUniform2f(uDabX_.patOff, x.patOffX, x.patOffY);
+    glUniform2f(uDabX_.patSize, std::max(1.f, pr.patW), std::max(1.f, pr.patH));
+    glUniform1i(uDabX_.type, (x.type == 2 && !patOn) ? 0 : x.type);
+    glUniform1i(uDabX_.hsv, x.hsv);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, tipOn ? pr.tipTex : 0);
+    glUniform1i(uDabX_.tip, 1);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, patOn ? pr.patTex : 0);
+    glUniform1i(uDabX_.pat, 2);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gt);
     glUniform1i(uDabGrain_, 0);
@@ -251,7 +440,8 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     glBindBuffer(GL_ARRAY_BUFFER, dabVbo_);
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(count) * kDabStride * sizeof(GLfloat), dabs, GL_STREAM_DRAW);
     glEnable(GL_BLEND);
-    if (mode == 1) {
+    // 0.3.0: акварель и разброс цвета копятся «поверх» (GL_MAX по каналам смешал бы оттенки в чужой цвет)
+    if (mode == 1 || (mode != 2 && (x.type == 1 || x.hsv == 1))) {
         glBlendEquation(GL_FUNC_ADD);                  // ACCUMULATE: краска копится (аэрограф)
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     } else {
@@ -259,6 +449,9 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     }
     glDrawArraysInstanced(GL_TRIANGLES, 0, 6, count);
     glBlendEquation(GL_FUNC_ADD);
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
 }
 
 bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain) {
@@ -318,13 +511,25 @@ void Renderer::paintBake(int x, int y, int w, int h) {
     glEnable(GL_SCISSOR_TEST);
     glScissor(x, y, w, h);
     glEnable(GL_BLEND);
-    if (paintAlphaLock_) {
-        // Alpha Lock: альфа кисти умножается на альфу слоя, альфа слоя не меняется:
-        // rgb = src.rgb * dstA + dst.rgb * (1 - src.a), a = dstA. Ластик под замком ничего не стирает.
-        if (paintMode_ == 2) glBlendFuncSeparate(GL_ZERO, GL_ONE, GL_ZERO, GL_ONE);
-        else glBlendFuncSeparate(GL_DST_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-    } else if (paintMode_ == 2) glBlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);   // Destination-Out: dst * (1 - маска * непрозрачность)
-    else glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);                    // premultiplied "поверх"; непрозрачность штриха - здесь
+    // Alpha Lock: альфа кисти умножается на альфу слоя, альфа слоя не меняется (ластик под замком ничего не стирает);
+    // ластик - Destination-Out; иначе режим смешивания кисти (0.3.0: обычный/сложение/экран/позади), непрозрачность - здесь.
+    {
+        const brushext::BlendFn fn = brushext::bakeBlend(paintPreset_.ext.blend, paintMode_ == 2, paintAlphaLock_);
+        auto gf = [](brushext::Factor f) -> GLenum {
+            switch (f) {
+                case brushext::kZero: return GL_ZERO;
+                case brushext::kOne: return GL_ONE;
+                case brushext::kSrcAlpha: return GL_SRC_ALPHA;
+                case brushext::kOneMinusSrcAlpha: return GL_ONE_MINUS_SRC_ALPHA;
+                case brushext::kDstAlpha: return GL_DST_ALPHA;
+                case brushext::kOneMinusDstAlpha: return GL_ONE_MINUS_DST_ALPHA;
+                case brushext::kOneMinusSrcColor: return GL_ONE_MINUS_SRC_COLOR;
+            }
+            return GL_ONE;
+        };
+        glBlendEquation(GL_FUNC_ADD);
+        glBlendFuncSeparate(gf(fn.srcRgb), gf(fn.dstRgb), gf(fn.srcA), gf(fn.dstA));
+    }
     glUseProgram(progTex_);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, strokeTex_);

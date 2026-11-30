@@ -596,7 +596,8 @@ int Renderer::initGL() {
     progDab_ = dabVao_ = dabVbo_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     paintW_ = paintH_ = 0;
     paintActive_ = false;
-    grainTex_[0] = grainTex_[1] = grainTex_[2] = grainTex_[3] = 0;
+    for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)
+    freeBrushTextures(false);               // 0.3.0: текстуры кончиков/узоров прошлого контекста
     curFbo_ = 0;
     return checkGl("initGL") ? maxTex : -1;
 }
@@ -2522,6 +2523,7 @@ void Renderer::release() {
     releaseEditorTarget();
     paintFreeTargets();
     for (GLuint& gt : grainTex_) { if (gt) glDeleteTextures(1, &gt); gt = 0; }
+    freeBrushTextures(true);
     if (layerFbo_) glDeleteFramebuffers(1, &layerFbo_);
     if (dabVbo_) glDeleteBuffers(1, &dabVbo_);
     if (dabVao_) glDeleteVertexArrays(1, &dabVao_);

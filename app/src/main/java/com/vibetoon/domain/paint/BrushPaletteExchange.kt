@@ -15,7 +15,7 @@ import com.vibetoon.domain.project.MiniJson
  */
 enum class ExchangeError(val ru: String) {
     EMPTY("Файл пустой"),
-    TOO_BIG("Файл слишком большой (больше 1 МБ)"),
+    TOO_BIG("Файл слишком большой (больше 4 МБ)"),
     NOT_JSON("Файл повреждён: это не JSON"),
     NOT_BRUSHES("Это не файл кистей VibeToon"),
     NOT_PALETTE("Это не файл палитры (нужен .json VibeToon, .gpl GIMP или список HEX)"),
@@ -37,8 +37,10 @@ data class UserPalette(val name: String, val colors: List<Long>)
 
 object BrushExchange {
     const val FORMAT = "vibetoon-brushes"
-    const val VERSION = 1
-    const val MAX_BYTES = 1 shl 20
+    /** 0.3.0: версия 2 - расширенные параметры («ext») и текстуры кончика/узора («textures», PNG в base64). */
+    const val VERSION = 2
+    /** Файл (и строка в настройках) с текстурами: не больше 4 МБ. */
+    const val MAX_BYTES = 4 shl 20
     const val MAX_BRUSHES = 100
     const val MAX_TITLE = 40
     /** Ключ «vt_app»: свои кисти в том же формате, что и файл экспорта. */
@@ -60,14 +62,112 @@ object BrushExchange {
         return buf.toByteArray().decodeToString().trimStart('\uFEFF')
     }
 
-    fun paramsToMap(p: BrushParams): Map<String, Any?> = linkedMapOf(
+    fun paramsToMap(p: BrushParams): Map<String, Any?> = linkedMapOf<String, Any?>(
         "size" to p.size.toDouble(), "spacing" to p.spacing.toDouble(), "minSize" to p.minSizePercent.toDouble(),
         "flow" to p.flow.toDouble(), "opacity" to p.opacity.toDouble(), "hardness" to p.hardness.toDouble(),
         "mode" to p.mode.name, "shape" to p.shape.name,
         "grain" to p.grain.name, "grainMode" to p.grainMode.name, "grainScale" to p.grainScale.toDouble(), "grainContrast" to p.grainContrast.toDouble(),
         "roundness" to p.roundness.toDouble(), "curve" to p.curve, "rotation" to p.rotation.name,
         "taper" to p.taperPx.toDouble(), "pixelSnap" to p.pixelSnap
-    )
+    ).also { m -> if (p.ext != BrushExtras.DEFAULT) m["ext"] = extToMap(p.ext) }
+
+    /** 0.3.0: расширенные параметры; записываются только отличные от значений по умолчанию. */
+    fun extToMap(e: BrushExtras): Map<String, Any?> {
+        val d = BrushExtras.DEFAULT
+        val m = linkedMapOf<String, Any?>()
+        fun put(k: String, v: Float, dv: Float) { if (v != dv) m[k] = v.toDouble() }
+        put("startThickness", e.startThickness, d.startThickness); put("endThickness", e.endThickness, d.endThickness)
+        put("startOpacity", e.startOpacity, d.startOpacity); put("endOpacity", e.endOpacity, d.endOpacity)
+        put("startLength", e.startLengthPx, d.startLengthPx); put("endLength", e.endLengthPx, d.endLengthPx)
+        if (e.forcedTaper) m["forcedTaper"] = true
+        put("blur", e.blur, d.blur)
+        e.tipId?.let { m["tip"] = it }
+        put("tipStrength", e.tipStrength, d.tipStrength); put("angle", e.initialAngleDeg, d.initialAngleDeg)
+        put("rotationFollow", e.rotationFollow, d.rotationFollow); put("shapeSmoothing", e.shapeSmoothing, d.shapeSmoothing)
+        put("jitterVertical", e.jitterVertical, d.jitterVertical); if (e.jitterVerticalLimit) m["jitterVerticalLimit"] = true
+        put("jitterSize", e.jitterSize, d.jitterSize); put("jitterOpacity", e.jitterOpacity, d.jitterOpacity)
+        put("jitterSpacing", e.jitterSpacing, d.jitterSpacing); put("jitterAngle", e.jitterAngle, d.jitterAngle)
+        put("jitterHue", e.jitterHue, d.jitterHue); put("jitterSaturation", e.jitterSaturation, d.jitterSaturation)
+        put("jitterBrightness", e.jitterBrightness, d.jitterBrightness)
+        if (e.type != d.type) m["type"] = e.type.name
+        e.patternId?.let { m["pattern"] = it }
+        if (e.patternMode != d.patternMode) m["patternMode"] = e.patternMode.name
+        put("patternStrength", e.patternStrength, d.patternStrength); put("patternLower", e.patternLower, d.patternLower)
+        put("patternScale", e.patternScale, d.patternScale); put("patternAngle", e.patternAngleDeg, d.patternAngleDeg)
+        put("patternOffsetX", e.patternOffsetX, d.patternOffsetX); put("patternOffsetY", e.patternOffsetY, d.patternOffsetY)
+        put("patternSmoothing", e.patternSmoothing, d.patternSmoothing)
+        if (e.speedSize != d.speedSize) m["speedSize"] = e.speedSize
+        if (e.speedOpacity != d.speedOpacity) m["speedOpacity"] = e.speedOpacity
+        put("speedBlur", e.speedBlur, d.speedBlur); put("pressureOpacity", e.pressureOpacity, d.pressureOpacity)
+        put("pressureBlur", e.pressureBlur, d.pressureBlur); put("pressureGamma", e.pressureGamma, d.pressureGamma)
+        put("minSize", e.minSizePx, d.minSizePx); put("maxSize", e.maxSizePx, d.maxSizePx)
+        if (e.blend != d.blend) m["blend"] = e.blend.name
+        return m
+    }
+
+    /** Расширенные параметры из JSON; null - повреждены (не числа, неизвестный тип/режим, плохой id текстуры). */
+    fun extFromMap(o: Map<*, *>, speedMax: Int): BrushExtras? {
+        val d = BrushExtras.DEFAULT
+        fun n(k: String, def: Float, lo: Float, hi: Float): Float? = num(o, k, def, lo, hi)
+        fun b(k: String): Boolean? = (o[k] ?: false) as? Boolean
+        fun tex(k: String): String?? {
+            val v = o[k] ?: return null
+            val id = v as? String
+            return if (id != null && TextureId.valid(id)) id else "\u0000bad"
+        }
+        val tip = tex("tip"); val pattern = tex("pattern")
+        if (tip == "\u0000bad" || pattern == "\u0000bad") return null
+        fun int(k: String, def: Int, lo: Int, hi: Int): Int? {
+            val v = o[k] ?: return def
+            val x = (v as? Number)?.toDouble() ?: return null
+            if (!x.isFinite()) return null
+            return x.toInt().coerceIn(lo, hi)
+        }
+        val e = BrushExtras(
+            startThickness = n("startThickness", d.startThickness, 0f, 1f) ?: return null,
+            endThickness = n("endThickness", d.endThickness, 0f, 1f) ?: return null,
+            startOpacity = n("startOpacity", d.startOpacity, 0f, 1f) ?: return null,
+            endOpacity = n("endOpacity", d.endOpacity, 0f, 1f) ?: return null,
+            startLengthPx = n("startLength", d.startLengthPx, 0f, BrushExtras.MAX_TAPER_PX) ?: return null,
+            endLengthPx = n("endLength", d.endLengthPx, 0f, BrushExtras.MAX_END_TAPER_PX) ?: return null,
+            forcedTaper = b("forcedTaper") ?: return null,
+            blur = n("blur", d.blur, 0f, 1f) ?: return null,
+            tipId = tip,
+            tipStrength = n("tipStrength", d.tipStrength, 0f, 1f) ?: return null,
+            initialAngleDeg = n("angle", d.initialAngleDeg, -180f, 180f) ?: return null,
+            rotationFollow = n("rotationFollow", d.rotationFollow, 0f, 1f) ?: return null,
+            shapeSmoothing = n("shapeSmoothing", d.shapeSmoothing, 0f, 1f) ?: return null,
+            jitterVertical = n("jitterVertical", d.jitterVertical, 0f, 2f) ?: return null,
+            jitterVerticalLimit = b("jitterVerticalLimit") ?: return null,
+            jitterSize = n("jitterSize", 0f, 0f, 1f) ?: return null,
+            jitterOpacity = n("jitterOpacity", 0f, 0f, 1f) ?: return null,
+            jitterSpacing = n("jitterSpacing", 0f, 0f, 1f) ?: return null,
+            jitterAngle = n("jitterAngle", 0f, 0f, 1f) ?: return null,
+            jitterHue = n("jitterHue", 0f, 0f, 1f) ?: return null,
+            jitterSaturation = n("jitterSaturation", 0f, 0f, 1f) ?: return null,
+            jitterBrightness = n("jitterBrightness", 0f, 0f, 1f) ?: return null,
+            type = enumOf(o["type"], d.type) ?: return null,
+            patternId = pattern,
+            patternMode = enumOf(o["patternMode"], d.patternMode) ?: return null,
+            patternStrength = n("patternStrength", d.patternStrength, 0f, 1f) ?: return null,
+            patternLower = n("patternLower", d.patternLower, 0f, 1f) ?: return null,
+            patternScale = n("patternScale", d.patternScale, 0.1f, 10f) ?: return null,
+            patternAngleDeg = n("patternAngle", d.patternAngleDeg, -180f, 180f) ?: return null,
+            patternOffsetX = n("patternOffsetX", 0f, -4096f, 4096f) ?: return null,
+            patternOffsetY = n("patternOffsetY", 0f, -4096f, 4096f) ?: return null,
+            patternSmoothing = n("patternSmoothing", d.patternSmoothing, 0f, 1f) ?: return null,
+            speedSize = int("speedSize", d.speedSize, SpeedThickness.MIN, speedMax) ?: return null,
+            speedOpacity = int("speedOpacity", d.speedOpacity, SpeedThickness.MIN, SpeedThickness.SLIDER_MAX) ?: return null,
+            speedBlur = n("speedBlur", 0f, 0f, 1f) ?: return null,
+            pressureOpacity = n("pressureOpacity", 0f, 0f, 1f) ?: return null,
+            pressureBlur = n("pressureBlur", 0f, 0f, 1f) ?: return null,
+            pressureGamma = n("pressureGamma", 1f, 0.2f, 5f) ?: return null,
+            minSizePx = n("minSize", d.minSizePx, BrushMath.MIN_SIZE, BrushMath.MAX_SIZE) ?: return null,
+            maxSizePx = n("maxSize", d.maxSizePx, BrushMath.MIN_SIZE, BrushMath.MAX_SIZE) ?: return null,
+            blend = enumOf(o["blend"], d.blend) ?: return null
+        )
+        return BrushExtras.sanitize(e, speedMax)
+    }
 
     private inline fun <reified E : Enum<E>> enumOf(v: Any?, def: E): E? =
         if (v == null) def else (v as? String)?.let { s -> enumValues<E>().firstOrNull { it.name.equals(s, ignoreCase = true) } }
@@ -82,7 +182,7 @@ object BrushExchange {
     /** Настройки кисти из JSON; null - запись повреждена (не числа, неизвестный режим/форма/зерно). Цвет не переносится. */
     fun paramsFromMap(o: Map<*, *>, presetId: String): BrushParams? {
         val d = BrushParams()
-        return BrushParams(
+        val base = BrushParams(
             size = num(o, "size", d.size, BrushMath.MIN_SIZE, BrushMath.MAX_SIZE) ?: return null,
             spacing = num(o, "spacing", d.spacing, 0.01f, 3f) ?: return null,
             minSizePercent = num(o, "minSize", d.minSizePercent, 0f, 1f) ?: return null,
@@ -102,12 +202,25 @@ object BrushExchange {
             pixelSnap = (o["pixelSnap"] ?: false) as? Boolean ?: return null,
             presetId = presetId
         )
+        // 0.3.0: файл версии 1 - без «ext» (миграция: значения по умолчанию, штрих как раньше)
+        val em = o["ext"] ?: return base
+        val ext = extFromMap(em as? Map<*, *> ?: return null, SpeedThickness.maxFor(base)) ?: return null
+        return base.copy(ext = ext)
     }
 
-    fun encode(list: List<BrushPreset>): String = MiniJson.stringify(linkedMapOf(
-        "format" to FORMAT, "version" to VERSION,
-        "brushes" to list.map { linkedMapOf("id" to it.id, "title" to it.title, "params" to paramsToMap(it.params)) }
-    ))
+    /** Текстуры, на которые ссылаются кисти (кончик и узор). */
+    fun referencedTextures(list: List<BrushPreset>): Set<String> = list.flatMap { listOfNotNull(it.params.ext.tipId, it.params.ext.patternId) }.toSet()
+
+    /** Файл/строка настроек: кисти и только используемые ими текстуры (PNG в base64). */
+    fun encode(list: List<BrushPreset>, textures: Map<String, BrushTexture> = emptyMap()): String {
+        val root = linkedMapOf<String, Any?>(
+            "format" to FORMAT, "version" to VERSION,
+            "brushes" to list.map { linkedMapOf("id" to it.id, "title" to it.title, "params" to paramsToMap(it.params)) }
+        )
+        val used = referencedTextures(list).mapNotNull { id -> textures[id]?.let { id to BrushTextures.toBase64(it) } }
+        if (used.isNotEmpty()) root["textures"] = linkedMapOf<String, Any?>().also { m -> used.sortedBy { it.first }.forEach { m[it.first] = it.second } }
+        return MiniJson.stringify(root)
+    }
 
     fun cleanTitle(t: String?, fallback: String): String =
         t.orEmpty().filter { !it.isISOControl() }.trim().take(MAX_TITLE).ifEmpty { fallback }
@@ -117,19 +230,54 @@ object BrushExchange {
      * поэтому импорт никогда не затирает существующие кисти. Встроенные id из чужого файла тоже переименовываются.
      */
     fun decode(text: String, existingIds: Set<String> = emptySet()): ExchangeResult<BrushPreset> {
-        if (text.isBlank()) return ExchangeResult(emptyList(), error = ExchangeError.EMPTY)
-        if (text.length > MAX_BYTES) return ExchangeResult(emptyList(), error = ExchangeError.TOO_BIG)
+        val r = decodeFull(text, existingIds)
+        return ExchangeResult(r.items, r.skipped, r.error)
+    }
+
+    /** Итог разбора версии 2: кисти, их текстуры, пропущенные записи (и сколько из них - из-за текстуры). */
+    class BrushImport(val items: List<BrushPreset>, val textures: Map<String, BrushTexture>, val skipped: Int, val badTextures: Int, val error: ExchangeError?) {
+        val ok: Boolean get() = error == null && items.isNotEmpty()
+    }
+
+    /** Текстуры из раздела «textures»; id пересчитывается по содержимому (подменённый id не путает кисти). */
+    private fun decodeTextures(o: Map<*, *>): Pair<Map<String, BrushTexture>, Map<String, String>> {
+        val tm = o["textures"] as? Map<*, *> ?: return emptyMap<String, BrushTexture>() to emptyMap()
+        val out = LinkedHashMap<String, BrushTexture>(); val remap = HashMap<String, String>()
+        for ((k, v) in tm) {
+            val id = k as? String ?: continue
+            if (!TextureId.valid(id)) continue
+            val t = (v as? String)?.let { BrushTextures.fromBase64(it).texture } ?: continue
+            out[t.id] = t; remap[id] = t.id
+        }
+        return out to remap
+    }
+
+    fun decodeFull(text: String, existingIds: Set<String> = emptySet()): BrushImport {
+        fun fail(e: ExchangeError) = BrushImport(emptyList(), emptyMap(), 0, 0, e)
+        if (text.isBlank()) return fail(ExchangeError.EMPTY)
+        if (text.length > MAX_BYTES) return fail(ExchangeError.TOO_BIG)
         val root = runCatching { MiniJson.parse(text.trimStart('\uFEFF')) }.getOrNull()
-            ?: return ExchangeResult(emptyList(), error = if (PaletteExchange.looksLikeTextPalette(text)) ExchangeError.PALETTE_IN_BRUSHES else ExchangeError.NOT_JSON)
-        val o = root as? Map<*, *> ?: return ExchangeResult(emptyList(), error = ExchangeError.NOT_BRUSHES)
-        if (o["format"] == PaletteExchange.FORMAT) return ExchangeResult(emptyList(), error = ExchangeError.PALETTE_IN_BRUSHES)
-        if (o["format"] != FORMAT) return ExchangeResult(emptyList(), error = ExchangeError.NOT_BRUSHES)
-        if (((o["version"] as? Number)?.toInt() ?: 0) > VERSION) return ExchangeResult(emptyList(), error = ExchangeError.NEWER_VERSION)
-        val arr = o["brushes"] as? List<*> ?: return ExchangeResult(emptyList(), error = ExchangeError.NOT_BRUSHES)
+            ?: return fail(if (PaletteExchange.looksLikeTextPalette(text)) ExchangeError.PALETTE_IN_BRUSHES else ExchangeError.NOT_JSON)
+        return decodeParsed(root as? Map<*, *> ?: return fail(ExchangeError.NOT_BRUSHES), existingIds, emptyMap())
+    }
+
+    /**
+     * Разбор уже прочитанного JSON. [packageTextures] - текстуры из пакета .vtbrush (файлы textures/<id>.png):
+     * ключ - id из имени файла, значение - текстура (её id пересчитывается по содержимому).
+     */
+    fun decodeParsed(o: Map<*, *>, existingIds: Set<String>, packageTextures: Map<String, BrushTexture>): BrushImport {
+        fun fail(e: ExchangeError) = BrushImport(emptyList(), emptyMap(), 0, 0, e)
+        if (o["format"] == PaletteExchange.FORMAT) return fail(ExchangeError.PALETTE_IN_BRUSHES)
+        if (o["format"] != FORMAT) return fail(ExchangeError.NOT_BRUSHES)
+        if (((o["version"] as? Number)?.toInt() ?: 0) > VERSION) return fail(ExchangeError.NEWER_VERSION)
+        val arr = o["brushes"] as? List<*> ?: return fail(ExchangeError.NOT_BRUSHES)
+        val (inline, inlineRemap) = decodeTextures(o)
+        val textures = LinkedHashMap(inline); val remap = HashMap(inlineRemap)
+        for ((k, t) in packageTextures) { if (TextureId.valid(k)) { textures[t.id] = t; remap[k] = t.id } }
         val taken = HashSet(existingIds)
         for (b in BrushPresets.all()) taken += b.id
         val out = ArrayList<BrushPreset>()
-        var skipped = 0
+        var skipped = 0; var badTex = 0
         for (item in arr) {
             val m = item as? Map<*, *>
             val pm = m?.get("params") as? Map<*, *>
@@ -137,12 +285,21 @@ object BrushExchange {
             var id = (m["id"] as? String)?.filter { it.isLetterOrDigit() || it == '_' || it == '-' }?.take(48).orEmpty()
             if (!isCustom(id)) id = ID_PREFIX + id
             if (id == ID_PREFIX || id in taken) id = freshId(taken)
-            val params = paramsFromMap(pm, id)
+            var params = paramsFromMap(pm, id)
             if (params == null) { skipped++; continue }
+            // текстура, которой нет в файле (или она повреждена), - кисть пропускается: рисовала бы не тем
+            val tipSrc = params.ext.tipId
+            val patSrc = params.ext.patternId
+            val tip = if (tipSrc != null) remap[tipSrc] else null
+            val pat = if (patSrc != null) remap[patSrc] else null
+            if ((tipSrc != null && tip == null) || (patSrc != null && pat == null)) { skipped++; badTex++; continue }
+            if (tip != params.ext.tipId || pat != params.ext.patternId) params = params.copy(ext = params.ext.copy(tipId = tip, patternId = pat))
             taken += id
             out += BrushPreset(id, cleanTitle(m["title"] as? String, if (params.mode == StrokeMode.ERASE) "Свой ластик" else "Своя кисть"), params)
         }
-        return if (out.isEmpty()) ExchangeResult(emptyList(), skipped, ExchangeError.NO_BRUSHES) else ExchangeResult(out, skipped)
+        val used = referencedTextures(out)
+        val tex = textures.filterKeys { it in used }
+        return if (out.isEmpty()) BrushImport(emptyList(), emptyMap(), skipped, badTex, ExchangeError.NO_BRUSHES) else BrushImport(out, tex, skipped, badTex, null)
     }
 
     fun freshId(taken: Set<String>): String {
@@ -153,6 +310,10 @@ object BrushExchange {
 
     /** Свои кисти из настроек (тихо: повреждённая строка - пустой список). */
     fun load(stored: String?): List<BrushPreset> = if (stored.isNullOrBlank()) emptyList() else decode(stored).items
+
+    /** 0.3.0: свои кисти вместе с текстурами из настроек (id кистей сохраняются как есть). */
+    fun loadFull(stored: String?): BrushImport =
+        if (stored.isNullOrBlank()) BrushImport(emptyList(), emptyMap(), 0, 0, null) else decodeFull(stored).let { r -> if (r.error == ExchangeError.NO_BRUSHES) BrushImport(emptyList(), emptyMap(), r.skipped, r.badTextures, null) else r }
 
     /** Добавление в список своих: не больше [MAX_BRUSHES], новые в конце. */
     fun merge(current: List<BrushPreset>, added: List<BrushPreset>): List<BrushPreset> = (current + added).distinctBy { it.id }.take(MAX_BRUSHES)
@@ -170,6 +331,13 @@ object BrushExchange {
     }
 
     /** Текст итога импорта для сообщения (шаблоны переводятся i18n). */
+    fun report(r: BrushImport): String = when {
+        r.error != null -> r.error.ru
+        r.badTextures > 0 -> "Импортировано кистей: ${r.items.size}, пропущено с повреждённой текстурой: ${r.badTextures}"
+        r.skipped > 0 -> "Импортировано кистей: ${r.items.size}, пропущено повреждённых: ${r.skipped}"
+        else -> "Импортировано кистей: ${r.items.size}"
+    }
+
     fun report(r: ExchangeResult<BrushPreset>): String = when {
         r.error != null -> r.error.ru
         r.skipped > 0 -> "Импортировано кистей: ${r.items.size}, пропущено повреждённых: ${r.skipped}"

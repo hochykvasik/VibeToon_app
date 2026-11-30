@@ -597,6 +597,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
         }
     }
     if (showSettings) SettingsDialog(vm) { showSettings = false }
+    // 0.3.0: конструктор своих кистей (из меню кистей «⋮» и из Настроек → Инструменты)
+    val brushStudioOpen by vm.brushStudio.collectAsStateWithLifecycle()
+    if (brushStudioOpen) BrushStudioDialog(vm)
     com.vibetoon.ui.timeline.DuplicateAnimationDialog(vm)   // спринт 51: дубль слоя с ключами - с анимацией или без
     if (showColor) com.vibetoon.ui.inspector.ColorPickerDialog(
         initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: коснитесь холста, чтобы взять цвет") }, onDismiss = { showColor = false }
@@ -937,6 +940,7 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                     Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Свои кисти"), modifier = Modifier.clickable { more = true }.padding(6.dp).size(22.dp))
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                         DropdownMenuItem(text = { Text("Сохранить текущую как свою") }, leadingIcon = { Icon(Icons.Default.BookmarkAdd, null) }, onClick = { more = false; vm.saveCurrentBrush() })
+                        DropdownMenuItem(text = { Text("Конструктор кистей…") }, leadingIcon = { Icon(Icons.Default.Tune, null) }, onClick = { more = false; vm.openBrushStudio() })
                         DropdownMenuItem(text = { Text("Импорт кистей…") }, leadingIcon = { Icon(Icons.Default.FileOpen, null) }, onClick = { more = false; onImport() })
                         DropdownMenuItem(text = { Text("Экспорт кистей…") }, leadingIcon = { Icon(Icons.Default.Save, null) }, onClick = { more = false; onExport() })
                     }
@@ -1227,6 +1231,14 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
                 val level = Math.round(v).coerceIn(1, 10)
                 if (level != stab.stabilization) { stab.stabilization = level; stab.saveStylus() }
             }, perPx = 0.04f)
+        }
+        // 0.3.0: «Скорость → толщина» (общая настройка пера; своя кисть со своим значением - главнее)
+        com.vibetoon.ui.theme.LocalAppSettings.current?.let { st ->
+            val maxSpeed = com.vibetoon.domain.paint.SpeedThickness.maxFor(p).toFloat()
+            com.vibetoon.ui.inspector.ScrubBox("Скор.", st.speedThickness.toFloat().coerceAtMost(maxSpeed), com.vibetoon.domain.paint.SpeedThickness.MIN.toFloat(), maxSpeed, { v ->
+                val level = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(Math.round(v))
+                if (level != st.speedThickness) { st.speedThickness = level; st.saveStylus() }
+            }, perPx = 0.6f)
         }
         if (!isEraser && p.mode == com.vibetoon.domain.paint.StrokeMode.ACCUMULATE)
             com.vibetoon.ui.inspector.ScrubBox("Поток", p.flow * 100f, 1f, 100f, { v -> vm.updatePaint { it.copy(flow = v / 100f) } }, perPx = 0.35f)

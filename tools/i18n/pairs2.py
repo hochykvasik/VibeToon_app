@@ -2168,4 +2168,88 @@ GIF импортируется по одному (анимация)|GIF files ar
 Узлы и усики на графике|Nodes and handles on the graph
 строка действий с ключами (над дорожками)|key action row (above the tracks)
 строка действий с ключами|key action row
+Кисть создана|Brush created
+Копия создана|Copy created
+Кисть удалена|Brush deleted
+Нет своих кистей для экспорта|No custom brushes to export
+Песочница заполнена: нажмите «Очистить»|Sandbox is full: tap Clear
+Кисть не найдена|Brush not found
+Скорость → толщина: {}|Speed → thickness: {}
+Скорость → толщина|Speed → thickness
+100 - выключено. Меньше 100 - быстрый штрих тоньше, больше 100 - толще. Ползунок до 200; в панели кисти («Скор.») можно задать до 500, для аэрографа и скринтона - до 1000. Скорость считается в dp экрана и не зависит от зума; нажим, наклон, стабилизация и интерполяция работают вместе с ней|100 is off. Below 100 a fast stroke gets thinner, above 100 thicker. The slider goes to 200; in the brush bar (Spd) you can set up to 500, or 1000 for airbrush and screentone. Speed is measured in screen dp and does not depend on zoom; pressure, tilt, stabilization and interpolation work together with it
+Скор.|Spd
+Конструктор кистей…|Brush studio…
+Конструктор кистей|Brush studio
+Конструктор кистей доступен в открытом проекте|The brush studio is available in an open project
+Удалить кисть?|Delete brush?
+Новая|New
+Импорт…|Import…
+Экспорт кисти…|Export brush…
+Экспорт всех…|Export all…
+Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек|No custom brushes yet: New creates a brush from the current settings
+Песочница: пробный холст|Sandbox: test canvas
+Проведите здесь, чтобы попробовать кисть|Draw here to try the brush
+Сбросить кисть|Reset brush
+Основные|Basic
+Форма|Shape
+Разброс|Jitter
+Тип кисти|Brush type
+Текстура узора|Pattern texture
+Динамика|Dynamics
+Толщина в начале|Start thickness
+Толщина в конце|End thickness
+Непрозрачность в начале|Start opacity
+Непрозрачность в конце|End opacity
+Длина начала|Start length
+Длина конца|End length
+Принудительное сужение|Forced taper
+Без него концы сужаются только у пальца; у пера толщину задаёт нажим|Without it only finger strokes taper; with a stylus pressure sets the thickness
+Кончик|Tip
+Инвертировать картинку|Invert image
+Сила кончика|Tip strength
+Начальный угол|Initial angle
+Поворот по штриху|Follow stroke rotation
+Соотношение сторон|Aspect ratio
+Сглаживание формы|Shape smoothing
+Жёсткость|Hardness
+Интервал|Spacing
+Положение поперёк|Sideways position
+Не дальше толщины кисти|Within brush thickness
+Оттенок|Hue
+Обычный штамп одним цветом|Plain single-colour stamp
+Края темнее середины, мазки накапливаются, как акварель|Edges darker than the centre, strokes build up like watercolour
+Вторая кисть: текстура узора проступает внутри каждого штампа (нужен узор)|Dual brush: the pattern texture shows inside every stamp (needs a pattern)
+Узор|Pattern
+По холсту|Canvas
+По штампу|Per stamp
+Непрозрачность узора|Pattern opacity
+Нижний предел|Lower limit
+Сглаживание узора|Pattern smoothing
+100 - как в общей настройке пера. Меньше 100 - быстрый штрих тоньше, больше - толще|100 uses the global stylus setting. Below 100 a fast stroke gets thinner, above it thicker
+Скорость → непрозрачность|Speed → opacity
+Скорость → размытие|Speed → blur
+Нажим → толщина|Pressure → thickness
+Нажим → непрозрачность|Pressure → opacity
+Нажим → размытие|Pressure → blur
+Подстройка нажима|Pressure adjustment
+Мин. толщина|Min thickness
+Макс. толщина|Max thickness
+Режим смешивания|Blend mode
+Ластик всегда стирает обычным способом|The eraser always erases normally
+Моно|Mono
+Акварель|Watercolor
+Двойная|Dual
+Сложение|Add
+Позади|Behind
+Выбрать картинку…|Choose image…
+Текстура не найдена: кисть рисует без неё|Texture not found: the brush draws without it
+Экран (смешивание)|Screen
+Текстура кисти повреждена: это не PNG|Brush texture is damaged: not a PNG
+Текстура кисти: неподдерживаемый PNG (нужен 8-битный, без чересстрочности)|Brush texture: unsupported PNG (8-bit, non-interlaced required)
+Текстура кисти слишком маленькая (нужно не меньше 4×4 px)|Brush texture is too small (at least 4×4 px required)
+Текстура кисти слишком большая (больше 2048×2048 px)|Brush texture is too large (over 2048×2048 px)
+Текстура кисти повреждена: данные PNG не читаются|Brush texture is damaged: PNG data cannot be read
+Текстура кисти пустая: на картинке нет формы|Brush texture is empty: the image has no shape
+Не хватает места для текстур кистей: удалите ненужные кисти или возьмите картинку меньше|Not enough room for brush textures: delete unused brushes or use a smaller image
+Файл слишком большой (больше 4 МБ)|File is too large (over 4 MB)
 """

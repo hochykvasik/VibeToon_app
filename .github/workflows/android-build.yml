@@ -7,6 +7,7 @@ on:
       - arena/037c8549-vibetoon-app
       - arena/13ba1319-vibetoon-app
       - arena/212672ed-vibetoon-app
+      - arena/ff5ef11b-vibetoon-app
       - main
     # спринт 58: тег vX.Y.Z[-суффикс] на коммите main - сборка, тесты и GitHub Release с APK
     tags:
@@ -64,6 +65,8 @@ jobs:
           /tmp/vibetoon-render-perf-test
           g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/PackPolicyTest.cpp -o /tmp/vibetoon-pack-policy-test
           /tmp/vibetoon-pack-policy-test
+          g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/BrushExtPolicyTest.cpp -o /tmp/vibetoon-brush-ext-test
+          /tmp/vibetoon-brush-ext-test
       - name: Run native policy tests as 32-bit (armeabi-v7a size_t math)
         # спринт 66: APK включает armeabi-v7a - политики памяти/упаковки/очереди проверяются и с 32-битным size_t.
         # -msse2 -mfpmath=sse: числа с плавающей точкой по IEEE, как VFP/NEON у ARMv7 (без 80-битного x87 у i386)
@@ -71,7 +74,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends g++-multilib > /dev/null
           F32="-m32 -msse2 -mfpmath=sse -std=c++17 -Wall -Wextra -I app/src/main/cpp"
           fail=0
-          for t in TextureBudgetPolicyTest UploadBufferPolicyTest PackPolicyTest MeshPackPolicyTest CropPolicyTest LayerBoundsTest; do
+          for t in TextureBudgetPolicyTest UploadBufferPolicyTest PackPolicyTest MeshPackPolicyTest CropPolicyTest LayerBoundsTest BrushExtPolicyTest; do
             g++ $F32 app/src/test/cpp/$t.cpp -o /tmp/vt32-$t || { echo "::error::32-bit build failed: $t"; fail=1; continue; }
             out=$(/tmp/vt32-$t 2>&1) || { echo "::error::32-bit test failed: $t: $(echo "$out" | tail -2 | tr '\n' ' ')"; fail=1; }
           done

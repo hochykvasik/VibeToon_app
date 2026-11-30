@@ -8393,13 +8393,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Точки штриха с направляющими (холст) -> штампы исходного и зеркальных штрихов в пикселях слоя. */
     private fun emitGuided(points: List<List<com.vibetoon.domain.paint.DrawingGuides.Point>>, q: FloatArray, size: IntArray, pressure: Float) {
         val main = stroker ?: return
+        val now = SystemClock.uptimeMillis()   // 0.3.0: одно время для штриха и зеркал - одинаковая толщина по скорости
         points.forEachIndexed { i, list ->
             val st = if (i == 0) main else mirrorStrokers.getOrNull(i - 1)
             if (st != null) for (pt in list) {
                 val u = unitOf(q, pt.x to pt.y) ?: continue
-                sendDabs(st.add(u.first * size[0], u.second * size[1], pressure))
+                sendDabs(st.add(u.first * size[0], u.second * size[1], pressure, now))
             }
         }
+    }
+
+    // ---- 0.3.0: «Скорость → толщина» ----
+    /** dp экрана в пикселе слоя на начало штриха (скорость не зависит от зума). */
+    private var strokeSpeedUnit = 1f
+
+    /** Общая настройка «Скорость → толщина» (100 - выкл). */
+    private fun speedSetting(): Int = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(runCatching {
+        stylusPrefs().getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL) }.getOrDefault(com.vibetoon.domain.paint.SpeedThickness.NEUTRAL))
+
+    private fun speedUnitFor(q: FloatArray, size: IntArray): Float {
+        val w = size.getOrNull(0)?.coerceAtLeast(1) ?: return 1f
+        val ex = toScreen(q[2], q[3]).first - toScreen(q[0], q[1]).first; val ey = toScreen(q[2], q[3]).second - toScreen(q[0], q[1]).second
+        val density = getApplication<Application>().resources.displayMetrics.density
+        return com.vibetoon.domain.paint.SpeedThickness.speedUnit(kotlin.math.hypot(ex, ey) / w, density)
+    }
+
+    /** Перо или палец (сужение концов своей кисти - только для пальца, если не «принудительно») и единица скорости. */
+    private fun prepStroker(st: DabStroker) {
+        st.pressureInput = strokeStylus
+        st.speedUnit = strokeSpeedUnit
+    }
+
+    /** Чтение потока не больше [max] байт; null - больше предела. */
+    private fun readCappedBytes(input: java.io.InputStream, max: Int): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val k = input.read(buf)
+            if (k < 0) break
+            out.write(buf, 0, k)
+            if (out.size() > max) return null
+        }
+        return out.toByteArray()
     }
 
     private var stroker: DabStroker? = null
@@ -8448,7 +8483,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = params.color
         view.paintBegin(layer, params.mode.gl, params.opacity, layerProps[layer]?.alphaLock == true,
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
-            params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain)) { }
+            params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain), gpu = gpuFor(params)) { }
         val st = DabStroker(params)
         sendDabs(st.begin(ends[0].first, ends[0].second, ends[0].third))
         for (point in ends.drop(1)) sendDabs(st.add(point.first, point.second, point.third))
@@ -8608,19 +8643,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val customBrushes: StateFlow<List<BrushPreset>> = _customBrushes.asStateFlow()
     private var customBrushesLoaded = false
 
+    /** 0.3.0: текстуры кончиков/узоров своих кистей (в той же строке настроек, PNG в base64; не больше 1 МБ). */
+    private val _customTextures = MutableStateFlow<Map<String, com.vibetoon.domain.paint.BrushTexture>>(emptyMap())
+    val customTextures: StateFlow<Map<String, com.vibetoon.domain.paint.BrushTexture>> = _customTextures.asStateFlow()
+
     private fun reloadCustomBrushes() {
-        val list = com.vibetoon.domain.paint.BrushExchange.load(appPrefs().getString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, null))
+        val r = com.vibetoon.domain.paint.BrushExchange.loadFull(appPrefs().getString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, null))
+        val list = r.items
         if (customBrushesLoaded && list != _customBrushes.value) for (b in _customBrushes.value) brushPreviews.remove(b.id)   // после восстановления копии превью строятся заново
         customBrushesLoaded = true
+        _customTextures.value = r.textures
         _customBrushes.value = list
     }
+
+    /** Параметры своей кисти для GPU (кончик, узор, тип, режим смешивания); обычная кисть - null. */
+    private fun gpuFor(p: BrushParams): com.vibetoon.domain.paint.BrushGpu.Gpu? = com.vibetoon.domain.paint.BrushGpu.pack(p, _customTextures.value)
 
     /** Последняя записанная самим редактором строка своих кистей (слушатель настроек не перечитывает собственную запись). */
     private var ownBrushesJson: String? = null
 
-    private fun storeCustomBrushes(list: List<BrushPreset>) {
+    private fun storeCustomBrushes(list: List<BrushPreset>, textures: Map<String, com.vibetoon.domain.paint.BrushTexture> = _customTextures.value) {
+        val used = com.vibetoon.domain.paint.BrushExchange.referencedTextures(list)
+        val tex = textures.filterKeys { it in used }
+        _customTextures.value = tex
         _customBrushes.value = list
-        val json = com.vibetoon.domain.paint.BrushExchange.encode(list)
+        val json = com.vibetoon.domain.paint.BrushExchange.encode(list, tex)
         ownBrushesJson = json
         appPrefs().edit().putString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, json).apply()
     }
@@ -8661,7 +8708,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val p = paintParams()
             listOf(com.vibetoon.domain.paint.BrushExchange.fromCurrent(p, com.vibetoon.domain.paint.BrushExchange.suggestName(p, emptyList()), emptySet()))
         }
-        val text = com.vibetoon.domain.paint.BrushExchange.encode(list)
+        val text = com.vibetoon.domain.paint.BrushExchange.encode(list, _customTextures.value)
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null }.getOrDefault(false)
@@ -8673,23 +8720,188 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Импорт кистей из файла: проверка, повреждённые записи пропускаются, существующие кисти не затираются. */
     fun importBrushesFrom(uri: Uri) {
         viewModelScope.launch {
-            val text = withContext(Dispatchers.IO) {
-                runCatching { getApplication<Application>().contentResolver.openInputStream(uri)?.use { com.vibetoon.domain.paint.BrushExchange.readLimited(it) ?: "\u0000too-big" } }.getOrNull()
+            // 0.3.0: пакет .vtbrush (ZIP: brushes.json + textures/*.png) или JSON-файл кистей версии 1/2
+            val tooBig = ByteArray(0)
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { getApplication<Application>().contentResolver.openInputStream(uri)?.use { readCappedBytes(it, com.vibetoon.domain.paint.BrushPackage.MAX_PACKAGE_BYTES) ?: tooBig } }.getOrNull()
             }
-            if (text == null) { _state.value = UiState.Message("Не удалось открыть файл"); return@launch }
-            if (text == "\u0000too-big") { _state.value = UiState.Message(com.vibetoon.domain.paint.ExchangeError.TOO_BIG.ru); return@launch }
+            if (bytes == null) { _state.value = UiState.Message("Не удалось открыть файл"); return@launch }
+            if (bytes === tooBig) { _state.value = UiState.Message(com.vibetoon.domain.paint.ExchangeError.TOO_BIG.ru); return@launch }
             if (!customBrushesLoaded) reloadCustomBrushes()
             val cur = _customBrushes.value
-            val r = com.vibetoon.domain.paint.BrushExchange.decode(text, cur.map { it.id }.toSet())
+            val r = withContext(Dispatchers.Default) { com.vibetoon.domain.paint.BrushPackage.read(bytes, cur.map { it.id }.toSet()) }
             if (!r.ok) { _state.value = UiState.Message(com.vibetoon.domain.paint.BrushExchange.report(r)); return@launch }
             val merged = com.vibetoon.domain.paint.BrushExchange.merge(cur, r.items)
-            storeCustomBrushes(merged)
+            val tex = _customTextures.value + r.textures
+            val usedTex = com.vibetoon.domain.paint.BrushExchange.referencedTextures(merged).mapNotNull { tex[it] }
+            if (com.vibetoon.domain.paint.BrushTextures.encodedSize(usedTex) > com.vibetoon.domain.paint.BrushTextures.BUDGET_BYTES) {
+                _state.value = UiState.Message(com.vibetoon.domain.paint.TextureError.BUDGET.ru); return@launch
+            }
+            storeCustomBrushes(merged, tex)
             requestBrushPreviews()
             val added = merged.size - cur.size
             _state.value = UiState.Message(
                 if (added < r.items.size) "Импортировано кистей: $added, не поместилось: ${r.items.size - added} (не больше 100)"
                 else com.vibetoon.domain.paint.BrushExchange.report(r)
             )
+        }
+    }
+
+    // ---- 0.3.0: конструктор кистей (экран «Свои кисти»: создать, дублировать, переименовать, удалить, импорт/экспорт, песочница) ----
+    private val _brushStudio = MutableStateFlow(false)
+    val brushStudio: StateFlow<Boolean> = _brushStudio.asStateFlow()
+    fun openBrushStudio() { if (!customBrushesLoaded) reloadCustomBrushes(); _brushMenu.value = false; _brushStudio.value = true; requestBrushPreviews() }
+    fun closeBrushStudio() { _brushStudio.value = false; sandboxClear() }
+
+    /** Итог операции конструктора: сохранить, обновить превью и активную кисть, если менялась она. */
+    private fun applyStudio(r: com.vibetoon.domain.paint.BrushStudio.Result, done: String? = null): String? {
+        if (!r.ok) { _state.value = UiState.Message(r.error!!); return null }
+        val before = _customBrushes.value.associateBy { it.id }
+        storeCustomBrushes(r.list, r.textures)
+        for (b in r.list) if (before[b.id] != b) brushPreviews.remove(b.id)
+        for (id in before.keys) if (r.list.none { it.id == id }) brushPreviews.remove(id)
+        // активная кисть/ластик с этим id получает новые параметры (цвет кисти остаётся)
+        r.list.firstOrNull { it.id == _brush.value.presetId }?.let { b -> if (b.params.mode != StrokeMode.ERASE) _brush.value = b.params.copy(color = _brush.value.color) }
+        r.list.firstOrNull { it.id == _eraser.value.presetId }?.let { b -> if (b.params.mode == StrokeMode.ERASE) _eraser.value = b.params }
+        requestBrushPreviews()
+        if (done != null) _state.value = UiState.Message(done)
+        return r.selected
+    }
+
+    fun studioCreate(): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.create(_customBrushes.value, _customTextures.value, paintParams()), "Кисть создана")
+    fun studioDuplicate(id: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.duplicate(_customBrushes.value, _customTextures.value, id), "Копия создана")
+    fun studioRename(id: String, title: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.rename(_customBrushes.value, _customTextures.value, id, title))
+    fun studioDelete(id: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.delete(_customBrushes.value, _customTextures.value, id), "Кисть удалена")
+    fun studioSave(draft: BrushPreset, draftTextures: Map<String, com.vibetoon.domain.paint.BrushTexture>): String? =
+        applyStudio(com.vibetoon.domain.paint.BrushStudio.save(_customBrushes.value, _customTextures.value, draft, draftTextures), "Кисть сохранена: ${draft.title}")
+
+    /** Картинка для кончика/узора: PNG/JPEG/WebP из галереи -> маска (оттенки серого, до 256 px). Результат - в главном потоке. */
+    fun studioLoadTexture(uri: Uri, invert: Boolean, onResult: (com.vibetoon.domain.paint.TextureResult) -> Unit) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val cr = getApplication<Application>().contentResolver
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching com.vibetoon.domain.paint.TextureResult(null, com.vibetoon.domain.paint.TextureError.NOT_PNG)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > com.vibetoon.domain.paint.BrushTextures.MAX_SOURCE_SIDE) sample *= 2
+                    val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
+                    val bmp = cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                        ?: return@runCatching com.vibetoon.domain.paint.TextureResult(null, com.vibetoon.domain.paint.TextureError.CORRUPT)
+                    val w = bmp.width; val h = bmp.height
+                    val px = IntArray(w * h)
+                    bmp.getPixels(px, 0, w, 0, 0, w, h)
+                    bmp.recycle()
+                    val rgba = ByteArray(w * h * 4)
+                    var alpha = false
+                    for (i in px.indices) {
+                        val c = px[i]; val o = i * 4
+                        rgba[o] = (c shr 16).toByte(); rgba[o + 1] = (c shr 8).toByte(); rgba[o + 2] = c.toByte(); rgba[o + 3] = (c ushr 24).toByte()
+                        if ((c ushr 24) < 250) alpha = true
+                    }
+                    com.vibetoon.domain.paint.BrushTextures.maskFromRgba(w, h, rgba, alpha, invert)
+                }.getOrElse { com.vibetoon.domain.paint.TextureResult(null, com.vibetoon.domain.paint.TextureError.CORRUPT) }
+            }
+            r.error?.let { _state.value = UiState.Message(it.ru) }
+            onResult(r)
+        }
+    }
+
+    /** Экспорт пакета .vtbrush (brushes.json + PNG-текстуры в textures/): [ids] - выбранные кисти, пусто - все свои. */
+    fun exportBrushPackageTo(uri: Uri, ids: Set<String> = emptySet()) {
+        if (!customBrushesLoaded) reloadCustomBrushes()
+        val list = _customBrushes.value.filter { ids.isEmpty() || it.id in ids }
+        if (list.isEmpty()) { _state.value = UiState.Message("Нет своих кистей для экспорта"); return }
+        val tex = _customTextures.value
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = com.vibetoon.domain.paint.BrushPackage.export(list, tex)
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } != null
+                }.getOrDefault(false)
+            }
+            _state.value = UiState.Message(if (ok) "Кисти экспортированы: ${list.size}" else "Не удалось сохранить файл кистей")
+        }
+    }
+
+    // песочница: пробные мазки во временной цели GPU, проект не меняется
+    private val sandbox = com.vibetoon.domain.paint.BrushSandbox()
+    private var sandboxStroker: DabStroker? = null
+    private var sandboxParams: BrushParams? = null
+    private var sandboxTextures: Map<String, com.vibetoon.domain.paint.BrushTexture> = emptyMap()
+    private var sandboxRendering = false
+    private var sandboxDirty = false
+    private val _sandboxImage = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    val sandboxImage: StateFlow<androidx.compose.ui.graphics.ImageBitmap?> = _sandboxImage.asStateFlow()
+    val sandboxSize: IntArray get() = intArrayOf(sandbox.width, sandbox.height)
+
+    fun sandboxDown(x: Float, y: Float, viewW: Float, viewH: Float, pressure: Float, stylus: Boolean, draft: BrushParams,
+                    textures: Map<String, com.vibetoon.domain.paint.BrushTexture>) {
+        val pt = sandbox.toSandbox(x, y, viewW, viewH) ?: return
+        val p = com.vibetoon.domain.paint.SpeedThickness.apply(draft, speedSetting())
+        sandboxParams = p; sandboxTextures = textures
+        val st = DabStroker(p)
+        st.curve = strokeCurve()
+        st.pressureInput = stylus
+        st.speedUnit = com.vibetoon.domain.paint.SpeedThickness.speedUnit(sandbox.scale(viewW, viewH), getApplication<Application>().resources.displayMetrics.density)
+        sandboxStroker = st
+        sandboxAdd(st.begin(pt.first, pt.second, if (stylus) pressure.coerceIn(0.01f, 1f) else 1f, SystemClock.uptimeMillis()))
+    }
+
+    fun sandboxMove(x: Float, y: Float, viewW: Float, viewH: Float, pressure: Float, stylus: Boolean) {
+        val st = sandboxStroker ?: return
+        val pt = sandbox.toSandbox(x, y, viewW, viewH) ?: return
+        sandboxAdd(st.add(pt.first, pt.second, if (stylus) pressure.coerceIn(0.01f, 1f) else 1f, SystemClock.uptimeMillis()))
+    }
+
+    fun sandboxUp() {
+        val st = sandboxStroker ?: return
+        sandboxStroker = null
+        sandboxAdd(st.end())
+    }
+
+    fun sandboxClear() {
+        sandboxStroker = null
+        sandbox.clear()
+        _sandboxImage.value = null
+    }
+
+    private fun sandboxAdd(d: FloatArray) {
+        if (d.isEmpty()) return
+        if (!sandbox.add(d) && sandbox.full) { _state.value = UiState.Message("Песочница заполнена: нажмите «Очистить»"); sandboxStroker = null }
+        renderSandbox()
+    }
+
+    /** Перерисовка песочницы: не чаще одного запроса к GPU одновременно, последние штампы не теряются. */
+    private fun renderSandbox() {
+        if (sandboxRendering) { sandboxDirty = true; return }
+        val view = RenderHost.view ?: return
+        val p = sandboxParams ?: return
+        if (sandbox.count == 0) { _sandboxImage.value = null; return }
+        sandboxRendering = true; sandboxDirty = false
+        val w = sandbox.width; val h = sandbox.height
+        val dabs = sandbox.snapshot()
+        val c = p.color
+        view.brushPreview(
+            p.mode.gl, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, p.shape.gl, p.hardness,
+            p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
+            GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, w, h, gpu = com.vibetoon.domain.paint.BrushGpu.pack(p, sandboxTextures)
+        ) { bytes ->
+            val bmp = if (bytes != null && bytes.size >= w * h * 4) {
+                val px = IntArray(w * h)
+                for (i in px.indices) {
+                    val o = i * 4
+                    px[i] = ((bytes[o + 3].toInt() and 0xFF) shl 24) or ((bytes[o].toInt() and 0xFF) shl 16) or
+                        ((bytes[o + 1].toInt() and 0xFF) shl 8) or (bytes[o + 2].toInt() and 0xFF)
+                }
+                android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888).also { it.isPremultiplied = true }
+            } else null
+            viewModelScope.launch {
+                sandboxRendering = false
+                if (bmp != null && sandbox.count > 0) _sandboxImage.value = bmp.asImageBitmap()
+                if (sandboxDirty) renderSandbox()
+            }
         }
     }
 
@@ -8710,7 +8922,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val dabs = BrushPresets.previewDabs(p, w, h)
             view.brushPreview(
                 p.mode.gl, 0f, 0f, 0f, p.shape.gl, p.hardness, p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
-                GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, w, h
+                GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, w, h, gpu = gpuFor(p)
             ) { bytes ->
                 previewPending.remove(pr.id)
                 if (bytes == null || bytes.size < w * h * 4) return@brushPreview
@@ -9016,7 +9228,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = texQuad(id) ?: return false
         val view = RenderHost.view ?: return false
         val p = unitOf(q, toCanvas(sx, sy)) ?: return false
-        val params = tiltParams(paintParams())   // спринт 40: плоское перо сплющивает штамп по наклону
+        // спринт 40: плоское перо сплющивает штамп по наклону; 0.3.0: «Скорость → толщина» (своя у кисти или общая настройка)
+        val params = com.vibetoon.domain.paint.SpeedThickness.apply(tiltParams(paintParams()), speedSetting())
         strokeLayer = id
         strokeSize = size
         clearShapeAssist()
@@ -9040,12 +9253,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 66: «Интерполяция штриха» - кривая между точками касания (свободный штрих и его зеркала; линейка - точно)
         val curve = strokeCurve()
         st.curve = curve
+        strokeSpeedUnit = speedUnitFor(q, size)
+        prepStroker(st)
         stroker = st
         val c = params.color
         view.paintBegin(
             id, if (_gradientMode.value) 0 else params.mode.gl, params.opacity, layerProps[id]?.alphaLock == true || (_gradientMode.value && _gradientAlpha.value),
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
-            params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain)
+            params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain),
+            gpu = gpuFor(params)
         ) { }
         if (guided) {
             // Sprint 33: притяжение к направляющей и зеркальные штрихи в одной операции Undo
@@ -9055,12 +9271,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 kotlin.math.hypot(lockAt.first - c0.first, lockAt.second - c0.second),
                 kotlin.math.hypot(stepAt.first - c0.first, stepAt.second - c0.second))
             guideStroke = gs
-            mirrorStrokers = List(gs.count - 1) { DabStroker(params).also { it.curve = curve } }
+            mirrorStrokers = List(gs.count - 1) { DabStroker(params).also { it.curve = curve; prepStroker(it) } }
             applyTilt(st)
             emitGuided(gs.begin(com.vibetoon.domain.paint.DrawingGuides.Point(c0.first, c0.second)), q, size, pressure)
         } else if (!_gradientMode.value && _rulerMode.value == com.vibetoon.domain.paint.RulerPath.Mode.OFF) {
             applyTilt(st)
-            sendDabs(st.begin(p.first * size[0], p.second * size[1], pressure))
+            sendDabs(st.begin(p.first * size[0], p.second * size[1], pressure, SystemClock.uptimeMillis()))
         }
         updatePaintCursor(sx, sy, q, params)
         swallowTap = true
@@ -9091,7 +9307,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         recordShapePoint(sx, sy, pressure)
-        sendDabs(st.add(p.first * strokeSize[0], p.second * strokeSize[1], pressure))
+        sendDabs(st.add(p.first * strokeSize[0], p.second * strokeSize[1], pressure, SystemClock.uptimeMillis()))
         updatePaintCursor(sx, sy, q, paintParams())
     }
 
