@@ -1,4 +1,4 @@
-# VibeToon 0.3.x: заметки к релизу / release notes (0.3.0 – 0.3.8)
+# VibeToon 0.3.x: заметки к релизу / release notes (0.3.0 – 0.3.9)
 
 Готовые тексты для GitHub Releases (Markdown) и Telegram-канала (простой текст с эмодзи). Скопируйте нужный блок целиком.
 
@@ -18,6 +18,17 @@
 - **Симметрия**: замок оси, радиальная симметрия 2–12 лучей, поворот оси, «Отзеркалить существующий слой».
 - **Liquify отменяется** одним «Отменить», как любой мазок.
 - **Окно цвета в портрете** — компактная раскладка без прокрутки вбок.
+- **Рисование за прежними границами слоя (0.3.9)**: у повёрнутого, уменьшенного или сдвинутого слоя мазок больше не обрывается о «невидимую стену» — слой сам расширяется до краёв холста, один шаг «Отменить».
+
+### ✂️ Выделение (0.3.9)
+- **Гладкий край лассо и овала**: без лесенки, мягкие «Очистить», вырезание и лассо-заливка; векторный бегущий контур.
+- **Живой перенос**: выделенный кусок едет за пальцем (Прямоугольник, Овал, Лассо, Палочка, два пальца, рамка «Трансформ»), без «телепорта» после отпускания; чёткая рамка выделения видна всегда, в том числе после переноса.
+- **Ручки рамки слоя**: масштаб за углы, растяжение за стороны, поворот со снапом 15°, подписи «120 %» / «35°».
+
+### 📤 Экспорт и проект (0.3.9)
+- **Без серого фона**: MP4 прозрачного проекта — белый, чёрный или хромакей; PNG, GIF, MOV, PNG-последовательность — переключатель «Прозрачный фон».
+- **Фон проекта меняется в настройках** (Настройки → «О проекте»), с «Отменить».
+- **Большие проекты (100+ слоёв)**: на время экспорта все слои остаются в памяти GPU — ни один слой не пропадает из файла.
 
 ### 🎞 Таймлайн и покадровая анимация
 - **Миниатюры рисунков на таймлайне** (как в Aseprite), красная рамка выбранного рисунка, высокая дорожка покадрового слоя (84 dp).
@@ -62,6 +73,17 @@
 - **Symmetry**: axis lock, radial symmetry with 2–12 rays, axis rotation, "Mirror existing layer".
 - **Liquify can be undone** with one "Undo", like any stroke.
 - **Colour picker in portrait**: compact layout, no sideways scrolling.
+- **Painting past the old layer bounds (0.3.9)**: on a rotated, shrunk or moved layer the stroke no longer stops at an "invisible wall" — the layer grows to the canvas edges by itself, one "Undo" step.
+
+### ✂️ Selection (0.3.9)
+- **Smooth lasso and oval edges**: no staircase; soft "Clear", cut and lasso fill; vector marching-ants outline.
+- **Live move**: the selected piece follows your finger (Rectangle, Oval, Lasso, Wand, two fingers, the "Transform" box), no "teleport" after release; a clear selection frame is always visible, including after the move.
+- **Layer frame handles**: scale by corners, stretch by sides, rotate with 15° snapping, "120 %" / "35°" labels.
+
+### 📤 Export and project (0.3.9)
+- **No grey background**: MP4 of a transparent project gets white, black or chroma green; PNG, GIF, MOV and PNG sequence have a "Transparent background" switch.
+- **Project background can be changed in Settings** (Settings → "About project"), undoable.
+- **Big projects (100+ layers)**: every layer stays in GPU memory during export — no layer goes missing from the file.
 
 ### 🎞 Timeline and frame-by-frame
 - **Drawing thumbnails on the timeline** (like Aseprite), red frame around the selected drawing, tall frame-by-frame track (84 dp).
@@ -104,6 +126,17 @@
 • Лассо-заливка, скорость → толщина
 • Симметрия: замок, 2–12 лучей, отзеркаливание слоя
 • Liquify отменяется
+• Мазок больше не обрывается о прежнюю рамку повёрнутого слоя
+
+✂️ Выделение
+• Гладкий край лассо и овала
+• Кусок едет за пальцем при переносе, рамка выделения видна всегда
+• Ручки рамки слоя: масштаб, растяжение, поворот
+
+📤 Экспорт
+• MP4 без серого фона: белый, чёрный, хромакей; прозрачные PNG / GIF / MOV
+• Фон проекта меняется в настройках
+• Большие проекты на 100+ слоёв экспортируются целиком
 
 🎞 Таймлайн
 • Миниатюры рисунков, ручки длины, перенос пальцем
@@ -139,6 +172,17 @@
 • Lasso fill, speed → thickness
 • Symmetry: lock, 2–12 rays, mirror an existing layer
 • Liquify is undoable
+• Strokes no longer stop at the old frame of a rotated layer
+
+✂️ Selection
+• Smooth lasso and oval edges
+• The piece follows your finger when moving, the selection frame is always visible
+• Layer frame handles: scale, stretch, rotate
+
+📤 Export
+• MP4 without a grey background: white, black, chroma green; transparent PNG / GIF / MOV
+• Project background can be changed in Settings
+• Big projects with 100+ layers export completely
 
 🎞 Timeline
 • Drawing thumbnails, length handles, move with your finger

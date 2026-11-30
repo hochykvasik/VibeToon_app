@@ -5192,7 +5192,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } ?: continue
             items += m.id to src
         }
-        val ids = com.vibetoon.domain.render.TextureEviction.evictable(items, everEdited, formCache.texIds(), formCache.texIdsOf(pinnedForms()))
+        val ids = if (exportPinTextures) IntArray(0) else com.vibetoon.domain.render.TextureEviction.evictable(items, everEdited, formCache.texIds(), formCache.texIdsOf(pinnedForms()))
         if (lastEvictable?.contentEquals(ids) == true) return
         lastEvictable = ids
         view.setEvictable(ids)
@@ -5763,6 +5763,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun prerenderSymbols(frame: Int? = null): com.vibetoon.domain.project.ExportSymbolForms.Set {
         residency.mark()   // пакет 29: отказы памяти GPU считаются за этот экспорт
+        // 0.3.9: в проекте на 100+ слоёв часть текстур могла быть вытеснена (их не было в кадре редактора) - экспорт
+        // возвращает их до первого кадра и на своё время запрещает вытеснение: слой, нужный только на 300-м кадре, не
+        // исчезает из файла из-за того, что его вытеснили загрузки рисунков и видео. Не поместившееся - в итоге экспорта.
+        exportPinTextures = true; lastEvictable = null; pushEvictable()
+        reloadEvictedForExport()
         val inside = HashSet<Int>()
         for (d in media.filter { it.kind == MediaKind.GROUP && it.symDur > 0 }) inside += symbolMembers(d.id)
         val top = media.filter { it.kind == MediaKind.SYMBOL && it.id !in inside }
@@ -6729,7 +6734,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val owned = synchronized(exportOwnedForms) { exportOwnedForms.toList().also { exportOwnedForms.clear() } }
         if (owned.isNotEmpty()) RenderHost.view?.dropTextures(owned.toIntArray())
         exportPinnedForms = emptySet()
+        exportPinTextures = false; lastEvictable = null
         pushEvictable()
+    }
+
+    /** 0.3.9: экспорт идёт - текстуры слоёв не вытесняются (см. prerenderSymbols). */
+    @Volatile private var exportPinTextures = false
+
+    /** 0.3.9: вытесненные текстуры статичных слоёв (картинка, текст без анимации) - снова на GPU перед экспортом. */
+    private suspend fun reloadEvictedForExport() {
+        val pid = projectId ?: return
+        if (residency.nonResident.isEmpty()) return
+        // слишком большие для GPU (срок Long.MAX_VALUE) не повторяются; рисунки кадров, видео и анимированный текст
+        // экспорт и так грузит на каждом своём кадре
+        val ids = residency.toReload(media.map { it.id }.toIntArray(), Long.MAX_VALUE - 1)
+        val statics = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }
+            .filter { (it.kind == MediaKind.IMAGE && it.cells.isEmpty()) || (it.isText && !it.fx.animated) }
+        for (id in ids) if (media.firstOrNull { it.id == id }?.cells?.isNotEmpty() == true) cellShown.remove(id)
+        if (statics.isEmpty()) return
+        Log.i("VT/Export", "reloading ${statics.size} evicted textures before export")
+        withContext(decodeDispatcher) {
+            for (m in statics) {
+                var waited = 0
+                while (RenderNative.pendingUploadBytes() > RESTORE_QUEUE_LIMIT && waited < 400) { RenderHost.view?.requestRender(); delay(15); waited++ }
+                runCatching { uploadTextureFor(pid, m) }.onFailure { Log.w("VT/Export", "texture ${m.id} not reloaded: ${it.message}") }
+            }
+        }
+        var waited = 0
+        while (RenderNative.pendingUploadBytes() > 0L && waited < 600) { RenderHost.view?.requestRender(); delay(15); waited++ }
     }
 
     /**
