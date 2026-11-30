@@ -2846,4 +2846,22 @@
     <string name="ui_graph_window_loop_tab_under_the_mode">окно графика, вкладка «Цикл», под режимами</string>
     <string name="ui_the_slider_appears_once_a_loop_mode_">Ползунок появляется, когда выбран режим цикла.</string>
     <string name="ui_graph_window_2">окно графика</string>
+    <string name="ui_chroma_key_green">Хромакей (зелёный)</string>
+    <string name="ui_jpeg_cannot_store_transparency_the_b">JPEG не хранит прозрачность: фон будет белым. Для прозрачности выберите PNG.</string>
+    <string name="ui_each_frame_is_a_png_with_a_transpare_2">Каждый кадр - PNG (с прозрачным фоном, если он включён), всё в одном ZIP. Для видео с альфой выберите «MOV (альфа)».</string>
+    <string name="ui_mp4_cannot_store_transparency_the_tr">MP4 не хранит прозрачность: прозрачный фон проекта будет залит выбранным цветом. Для прозрачного видео выберите «MOV (альфа)», для анимации - GIF или PNG-последовательность.</string>
+    <string name="ui_mp4_background_fill">Заливка фона MP4</string>
+    <string name="ui_not_enough_memory_to_extend_the_laye">Недостаточно памяти, чтобы расширить слой: мазок остаётся в прежних границах</string>
+    <string name="ui_the_layer_is_not_loaded_yet_the_stro">Слой ещё не загружен, мазок в прежних границах</string>
+    <string name="ui_could_not_extend_the_layer_the_strok">Не удалось расширить слой: мазок остаётся в прежних границах</string>
+    <string name="ui_the_frame_drawing_is_still_saving_th">Рисунок кадра ещё сохраняется: мазок в прежних границах</string>
+    <string name="ui_could_not_extend_the_layer_drawings_">Не удалось расширить рисунки слоя: мазок остаётся в прежних границах</string>
+    <string name="ui_project_background_transparent_png_g">Фон проекта: прозрачный. Экспорт PNG, GIF и MOV сохранит прозрачность</string>
+    <string name="ui_project_background_changed_the_canva">Фон проекта изменён: холст и экспорт используют новый цвет</string>
+    <string name="ui_layer_transform_handles">Ручки трансформации слоя</string>
+    <string name="ui_a_frame_with_handles_around_the_sele">Рамка с ручками у выделенного слоя: углы - масштаб, стороны - растяжение, круглая ручка - поворот (шаг 15°). Масштаб - вокруг опорной точки</string>
+    <string name="ui_project_background">Фон проекта</string>
+    <string name="ui_custom_background_color">Свой цвет фона…</string>
+    <string name="ui_add_a_background_layer_you_can_paint">Добавить слой «Фон» (можно рисовать текстуру)</string>
+    <string name="ui_the_background_changes_immediately_o">Фон меняется сразу на холсте и в экспорте и сохраняется в проекте (.tsproj). Прозрачный фон: PNG, GIF и MOV сохраняют прозрачность, MP4 и JPEG заливают его выбранным цветом. Изменение можно отменить через Undo.</string>
 </resources>

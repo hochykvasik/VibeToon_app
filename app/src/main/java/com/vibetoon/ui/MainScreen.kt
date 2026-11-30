@@ -375,7 +375,17 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
     val so by vm.selOverlay.collectAsStateWithLifecycle()
     val drag by vm.toolDrag.collectAsStateWithLifecycle()
     val bmp = if (com.vibetoon.ui.theme.LocalAppSettings.current?.selectionMaskVisible != false) so.bmp else null
-    if (bmp == null && drag == null) return
+    if (bmp == null && drag == null && so.outline.isEmpty()) return
+    // 0.3.9: путь контура собирается один раз на смену выделения/вида, а не на каждую перерисовку
+    val outlinePath = androidx.compose.runtime.remember(so) {
+        if (so.outline.isEmpty()) null else androidx.compose.ui.graphics.Path().apply {
+            for (l in so.outline) if (l.size >= 4) {
+                moveTo(l[0], l[1])
+                var i = 2
+                while (i + 1 < l.size) { lineTo(l[i], l[i + 1]); i += 2 }
+            }
+        }
+    }
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         if (bmp != null && so.corners.size >= 6) {
             val c = so.corners
@@ -383,6 +393,15 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
             val fx = (c[4] - c[0]) / bmp.height; val fy = (c[5] - c[1]) / bmp.height
             val m = androidx.compose.ui.graphics.Matrix(floatArrayOf(ex, ey, 0f, 0f, fx, fy, 0f, 0f, 0f, 0f, 1f, 0f, c[0], c[1], 0f, 1f))
             withTransform({ transform(m) }) { drawImage(bmp) }
+        }
+        run {
+            // 0.3.9: граница выделения - векторный контур со сглаживанием: тёмная подложка и белый пунктир («муравьи»)
+            val path = outlinePath
+            if (path != null) {
+                drawPath(path, Color.Black.copy(alpha = 0.75f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+            }
         }
         drag?.let { d ->
             val p = d.pts
@@ -529,6 +548,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         BrushSizePreviewLayer(vm)   // спринт 62: кружок размера кисти, пока меняется размер
         CameraAngleBadge(vm)
         PerfHudLayer(vm)
+        LayerHandlesLayer(vm)   // 0.3.9: рамка с ручками трансформации выделенного слоя
         PivotOverlay(vm)
         RulerGuideLayer(vm)
         DrawingGuideLayer(vm)
@@ -799,7 +819,11 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         } else if (stylus) vm.paintStylus(false)
                     }
                     var pivotCapture = if (multi) false else vm.pivotDown(down.position.x, down.position.y)   // пивот: жест забирает пивот
-                    var capture = if (multi || pivotCapture) false else vm.boneDown(down.position.x, down.position.y)   // режим костей: жест забирает кость
+                    // 0.3.9: ручка рамки слоя (угол, сторона, поворот) - после пивота: пивот в центре важнее
+                    var handleCapture = if (multi || pivotCapture) false else vm.handleDown(down.position.x, down.position.y,
+                        HANDLE_HIT_DP.dp.toPx(), HANDLE_ROTATE_DP.dp.toPx(), HANDLE_MIN_EDGE_DP.dp.toPx())
+                    val handleGesture = handleCapture
+                    var capture = if (multi || pivotCapture || handleCapture) false else vm.boneDown(down.position.x, down.position.y)   // режим костей: жест забирает кость
                     var total = Offset.Zero
                     var moved = false
                     var lastUptime = down.uptimeMillis
@@ -811,6 +835,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         val takeover = if (down.type == PointerType.Touch) penTakeover(vm, event, gestureByTouch = true) else null
                         if (takeover != null) {
                             if (pivotCapture) { vm.pivotUp(); pivotCapture = false }
+                            if (handleCapture) { vm.handleUp(); handleCapture = false }
                             if (capture) { vm.boneCancel(); capture = false }
                             if (multi) vm.snapCameraRotation()
                             penStrokesAfterTakeover(vm, takeover, stylusTracker, density)
@@ -830,6 +855,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         if (pressed.size >= 2) {
                             multi = true
                             if (capture) { vm.boneCancel(); capture = false }
+                            if (handleCapture) { vm.handleUp(); handleCapture = false }
                             for (c in pressed) multiStart.putIfAbsent(c.id, c.position)
                             val maxMove = pressed.maxOfOrNull { (it.position - (multiStart[it.id] ?: it.position)).getDistance() } ?: 0f
                             if (!multiTransformStarted) multiTransformStarted = com.vibetoon.domain.input.EditorInputPolicy.transformGestureStarted(maxMove, slop)
@@ -856,6 +882,11 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             if (moved && pivotCapture) {
                                 vm.pivotMove(pressed[0].position.x, pressed[0].position.y)
                                 pressed[0].consume()
+                            } else if (moved && handleCapture) {
+                                vm.handleMove(pressed[0].position.x, pressed[0].position.y)
+                                pressed[0].consume()
+                            } else if (handleCapture) {
+                                pressed[0].consume()
                             } else if (moved && capture) {
                                 vm.boneMove(pressed[0].position.x, pressed[0].position.y)
                                 pressed[0].consume()
@@ -867,10 +898,11 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         }
                     } while (event.changes.any { it.pressed })
                     if (pivotCapture) vm.pivotUp()
+                    if (handleCapture) vm.handleUp()
                     if (capture) vm.boneUp()
                     if (multi) vm.snapCameraRotation()
                     val longPressClaimed = vm.finishCanvasGesture()
-                    if (!longPressClaimed && !moved && !multi && !(vm.paintToolActive() && down.type == PointerType.Touch && gs?.fingerDrawing == false)) {
+                    if (!longPressClaimed && !moved && !multi && !handleGesture && !(vm.paintToolActive() && down.type == PointerType.Touch && gs?.fingerDrawing == false)) {
                         vm.onTap(down.position.x, down.position.y, gs?.selectLayersOnCanvas != false)
                         if (maySelect) { tapUp = lastUptime; tapPoint = down.position } else tapUp = -1L
                     } else tapUp = -1L
@@ -1263,6 +1295,81 @@ private fun androidx.compose.foundation.layout.BoxScope.CameraAngleBadge(vm: Mai
         contentAlignment = Alignment.Center
     ) {
         Text("${shown.toInt()}°", color = Color.White, fontSize = 13.sp)
+    }
+}
+
+/** 0.3.9: размеры ручек рамки (dp) - общие для оверлея и попадания пальцем. */
+private const val HANDLE_HIT_DP = 24f
+private const val HANDLE_ROTATE_DP = 30f
+private const val HANDLE_MIN_EDGE_DP = 44f
+
+/**
+ * 0.3.9: рамка выделенного слоя с ручками - углы (масштаб; цепочка пропорций - равномерно), середины сторон (одна ось)
+ * и круглая ручка поворота над верхней стороной. Перерисовывается при смене вида, кадра и правке слоя (инспектор).
+ */
+@Composable
+private fun LayerHandlesLayer(vm: MainViewModel) {
+    val st = com.vibetoon.ui.theme.LocalAppSettings.current
+    if (st?.transformHandles == false) return
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    if (playing) return
+    val id by vm.selected.collectAsStateWithLifecycle()
+    val inspector by vm.inspector.collectAsStateWithLifecycle()
+    val view by vm.gridView.collectAsStateWithLifecycle()
+    val frame by vm.frame.collectAsStateWithLifecycle()
+    val paintTool by vm.paintTool.collectAsStateWithLifecycle()
+    val rasterTool by vm.rasterTool.collectAsStateWithLifecycle()
+    val boneMode by vm.boneMode.collectAsStateWithLifecycle()
+    val warpTool by vm.warpTool.collectAsStateWithLifecycle()
+    val label by vm.handleLabel.collectAsStateWithLifecycle()
+    if (id == null || inspector == null || paintTool != null || rasterTool != null || boneMode || warpTool) return
+    if (view.width <= 0f || frame < 0) return
+    val f = vm.layerHandleFrame() ?: return
+    Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        val corners = f.copyOf(8)
+        val hs = com.vibetoon.domain.ui.LayerHandles.handles(corners, HANDLE_ROTATE_DP.dp.toPx(), HANDLE_MIN_EDGE_DP.dp.toPx())
+        val shadow = Color.Black.copy(alpha = 0.5f)
+        val accent = Color(0xFF3B82F6)
+        val frameStroke = 1.dp.toPx()
+        for (i in 0..3) {
+            val a = Offset(corners[i * 2], corners[i * 2 + 1]); val b = Offset(corners[(i + 1) % 4 * 2], corners[(i + 1) % 4 * 2 + 1])
+            drawLine(shadow, a, b, frameStroke + 1.5.dp.toPx())
+            drawLine(accent, a, b, frameStroke)
+        }
+        val rot = hs.firstOrNull { it.kind == com.vibetoon.domain.ui.LayerHandles.Kind.ROTATE }
+        if (rot != null) {
+            val top = Offset((corners[0] + corners[2]) / 2f, (corners[1] + corners[3]) / 2f)
+            drawLine(shadow, top, Offset(rot.x, rot.y), 2.5.dp.toPx())
+            drawLine(accent, top, Offset(rot.x, rot.y), 1.dp.toPx())
+        }
+        val half = 5.dp.toPx()
+        for (h in hs) {
+            val c = Offset(h.x, h.y)
+            when (h.kind) {
+                com.vibetoon.domain.ui.LayerHandles.Kind.ROTATE -> {
+                    drawCircle(shadow, radius = half + 2.dp.toPx(), center = c)
+                    drawCircle(Color.White, radius = half + 0.5.dp.toPx(), center = c)
+                    drawCircle(accent, radius = half - 1.dp.toPx(), center = c, style = Stroke(1.5.dp.toPx()))
+                }
+                com.vibetoon.domain.ui.LayerHandles.Kind.CORNER -> {
+                    drawRect(shadow, topLeft = c - Offset(half + 1.dp.toPx(), half + 1.dp.toPx()), size = androidx.compose.ui.geometry.Size((half + 1.dp.toPx()) * 2, (half + 1.dp.toPx()) * 2))
+                    drawRect(Color.White, topLeft = c - Offset(half, half), size = androidx.compose.ui.geometry.Size(half * 2, half * 2))
+                    drawRect(accent, topLeft = c - Offset(half, half), size = androidx.compose.ui.geometry.Size(half * 2, half * 2), style = Stroke(1.5.dp.toPx()))
+                }
+                else -> {
+                    val r = half * 0.8f
+                    drawCircle(shadow, radius = r + 1.5.dp.toPx(), center = c)
+                    drawCircle(Color.White, radius = r, center = c)
+                    drawCircle(accent, radius = r, center = c, style = Stroke(1.5.dp.toPx()))
+                }
+            }
+        }
+    }
+    val text = label ?: return
+    Box(Modifier.fillMaxSize().padding(top = 12.dp), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.background(Color.Black.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Text(text, color = Color.White, fontSize = 13.sp)
+        }
     }
 }
 

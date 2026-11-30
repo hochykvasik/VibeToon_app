@@ -68,8 +68,10 @@ class AppSettings(context: Context) {
     var temporaryPivots by mutableStateOf(p.getBoolean("temporary_pivots", false))
     /** Правка опорной точки слоя включена (пивот перетаскивается на холсте). */
     var pivotEditing by mutableStateOf(p.getBoolean("pivot_editing", true))
+    /** 0.3.9: рамка с ручками у выделенного слоя (углы, стороны, поворот) - трансформация одним пальцем. */
+    var transformHandles by mutableStateOf(p.getBoolean("transform_handles", true))
     var rotateCanvas by mutableStateOf(p.getBoolean("rotate_canvas_2f", true))
-    fun savePixelModes() { p.edit().putBoolean("rotate_canvas_2f", rotateCanvas).putBoolean("vector_workflow", vectorWorkflow).putBoolean("auto_pixel_edit", autoPixelEdit).putBoolean("only_erase_selected_paths", onlyEraseSelectedPaths).putBoolean("temporary_pivots", temporaryPivots).putBoolean("pivot_editing", pivotEditing).apply() }
+    fun savePixelModes() { p.edit().putBoolean("rotate_canvas_2f", rotateCanvas).putBoolean("vector_workflow", vectorWorkflow).putBoolean("auto_pixel_edit", autoPixelEdit).putBoolean("only_erase_selected_paths", onlyEraseSelectedPaths).putBoolean("temporary_pivots", temporaryPivots).putBoolean("pivot_editing", pivotEditing).putBoolean("transform_handles", transformHandles).apply() }
     var checkerThumbnails by mutableStateOf(p.getBoolean("checker_thumbnails", false))
     /** Спринт 31: плавное появление панелей и окон (вместе с системным масштабом анимаций; 0 в Android - мгновенно). */
     var uiAnimations by mutableStateOf(p.getBoolean("ui_animations", true))
@@ -254,6 +256,7 @@ class AppSettings(context: Context) {
         onlyEraseSelectedPaths = p.getBoolean("only_erase_selected_paths", false)
         temporaryPivots = p.getBoolean("temporary_pivots", false)
         pivotEditing = p.getBoolean("pivot_editing", true)
+        transformHandles = p.getBoolean("transform_handles", true)
         rotateCanvas = p.getBoolean("rotate_canvas_2f", true)
         checkerThumbnails = p.getBoolean("checker_thumbnails", false)
         uiAnimations = p.getBoolean("ui_animations", true)

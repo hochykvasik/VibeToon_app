@@ -8,6 +8,7 @@ on:
       - arena/13ba1319-vibetoon-app
       - arena/212672ed-vibetoon-app
       - arena/ff5ef11b-vibetoon-app
+      - arena/a484ecf8-vibetoon-app
       - main
     # спринт 58: тег vX.Y.Z[-суффикс] на коммите main - сборка, тесты и GitHub Release с APK
     tags:
