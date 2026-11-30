@@ -243,7 +243,7 @@ class Release030LassoTutorialTest {
     private val registered by lazy {
         val ids = HashSet<String>()
         Regex("""coachTarget\("([^"]+)"\)""").findAll(all).forEach { ids += it.groupValues[1] }
-        Regex("""(?:TlIcon|RepeatIcon|BarIcon|RailButton|RailItem)\(Icons\.Default\.\w+, "([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1] }
+        Regex("""(?:TlIcon|RepeatIcon|BarIcon|RailButton|RailItem)\((?:Icons\.Default|(?:com\.vibetoon\.ui\.)?VtIcons)\.\w+, "([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1] }
         Regex("""TlIcon\(Icons\.Default\.\w+, if \([^)]*\) "([^"]+)" else "([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1]; ids += it.groupValues[2] }
         val shell = File(root(), "ui/shell/EditorShell.kt").readText()
         val toolEnum = shell.substring(shell.indexOf("enum class ToolId")).let { it.substring(0, it.indexOf("\n}")) }
@@ -262,7 +262,7 @@ class Release030LassoTutorialTest {
         val steps = Regex("""TutorialStep\("([^"]+)"""").findAll(tutorials).toList()
         steps.flatMapIndexed { i, m ->
             val part = tutorials.substring(m.range.first, steps.getOrNull(i + 1)?.range?.first ?: tutorials.length)
-            Regex("""UiButton\((?:null|Icons\.Default\.\w+), "([^"]+)", "([^"]*)"([^)]*)\)""").findAll(part).map { b ->
+            Regex("""UiButton\((?:null|Icons\.Default\.\w+|(?:com\.vibetoon\.ui\.)?VtIcons\.\w+), "([^"]+)", "([^"]*)"([^)]*)\)""").findAll(part).map { b ->
                 val coach = Regex("""coach = "([^"]+)"""").find(b.groupValues[3])?.groupValues?.get(1)
                 listOf(m.groupValues[1], b.groupValues[1], b.groupValues[3].contains("chip = true").toString(), coach ?: "", b.groupValues[2])
             }.toList()

@@ -939,6 +939,33 @@ private fun DeselectZone(vm: MainViewModel, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * 0.3.3: векторный набросок мини-мазка кисти (пока готовится превью с GPU): те же точки S-кривой и нажим, что у
+ * BrushPreviewPlan, толщина - по масштабу кисти, сужение концов - по её настройкам.
+ */
+@Composable
+private fun BrushStrokeSketch(p: com.vibetoon.domain.paint.BrushParams, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = 256; val h = 64
+        val fit = com.vibetoon.domain.paint.BrushPreviewPlan.fit(p, w, h)
+        val pts = com.vibetoon.domain.paint.BrushPreviewPlan.points(w, h)
+        val sx = size.width / w; val sy = size.height / h
+        val color = androidx.compose.ui.graphics.Color.Black.copy(alpha = (fit.opacity * 0.85f).coerceIn(0.15f, 0.85f))
+        val total = com.vibetoon.domain.paint.BrushPreviewPlan.pathLength(w, h)
+        var run = 0f
+        for (i in 1 until pts.size) {
+            val a = pts[i - 1]; val b = pts[i]
+            run += kotlin.math.hypot(b[0] - a[0], b[1] - a[1])
+            var k = b[2].coerceIn(fit.minSizePercent, 1f)
+            val e = fit.ext
+            if (e.startLengthPx > 0f && run < e.startLengthPx) k *= e.startThickness + (1f - e.startThickness) * (run / e.startLengthPx)
+            if (e.endLengthPx > 0f && total - run < e.endLengthPx) k *= e.endThickness + (1f - e.endThickness) * ((total - run) / e.endLengthPx).coerceIn(0f, 1f)
+            drawLine(color, androidx.compose.ui.geometry.Offset(a[0] * sx, a[1] * sy), androidx.compose.ui.geometry.Offset(b[0] * sx, b[1] * sy),
+                strokeWidth = (fit.size * k * sy).coerceAtLeast(1f), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
 /** Выезжающая панель кистей: список пресетов с превью S-образного мазка; тап выбирает кисть. */
 @Composable
 private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> Unit) {
@@ -990,6 +1017,8 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                         ) {
                             val prev = vm.brushPreviews[pr.id]
                             if (prev != null) androidx.compose.foundation.Image(prev, com.vibetoon.ui.i18n.L(pr.title), modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+                            // 0.3.3: пока GPU строит превью - векторный мини-мазок по тем же точкам (не пустая плашка)
+                            else BrushStrokeSketch(pr.params, Modifier.fillMaxSize())
                         }
                         Text(pr.title, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(start = 10.dp).weight(1f))
                         if (vm.isCustomBrush(pr.id)) Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить кисть"), modifier = Modifier.clickable { vm.deleteCustomBrush(pr.id) }.padding(4.dp).size(20.dp),
@@ -1209,6 +1238,17 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
             if (guides.kind != com.vibetoon.domain.paint.DrawingGuides.Kind.OFF) androidx.compose.material3.FilterChip(selected = guides.snap, onClick = vm::toggleGuideSnap, label = { Text("Притяжение", fontSize = 12.sp, maxLines = 1, softWrap = false) })
             if (guides.symmetry == com.vibetoon.domain.paint.DrawingGuides.Symmetry.RADIAL)
                 com.vibetoon.ui.inspector.ScrubBox("Лучи", guides.radial.toFloat(), com.vibetoon.domain.paint.DrawingGuides.MIN_RADIAL.toFloat(), com.vibetoon.domain.paint.DrawingGuides.MAX_RADIAL.toFloat(), { v -> vm.setRadialCount(Math.round(v)) }, perPx = 0.05f)
+            // 0.3.3: ось симметрии - замок, поворот и зеркалирование уже нарисованного
+            if (guides.symmetry != com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF) {
+                androidx.compose.material3.FilterChip(selected = guides.symLocked, onClick = vm::toggleSymmetryLock,
+                    leadingIcon = { Icon(if (guides.symLocked) Icons.Default.Lock else Icons.Default.LockOpen, null, Modifier.size(16.dp)) },
+                    label = { Text("Замок оси", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                if (!guides.symLocked) com.vibetoon.ui.inspector.ScrubBox("Поворот оси, °", Math.toDegrees(guides.symAngle.toDouble()).toFloat(), -180f, 180f,
+                    { v -> vm.setSymmetryAngle(v) }, perPx = 0.5f)
+                OutlinedButton(onClick = vm::mirrorLayerBySymmetry, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+                    Text("Отзеркалить существующий слой", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
+            }
             OutlinedButton(onClick = vm::resetGuides, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Сбросить направляющие", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
         var shapeMenu by remember { mutableStateOf(false) }

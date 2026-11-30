@@ -20,12 +20,18 @@ import kotlin.math.sqrt
 object DrawingGuides {
     enum class Kind { OFF, ISOMETRIC, PERSPECTIVE_1, PERSPECTIVE_2, PERSPECTIVE_3, ELLIPSE }
     enum class Symmetry { OFF, VERTICAL, HORIZONTAL, BOTH, RADIAL }
-    enum class Handle { VP0, VP1, VP2, ELLIPSE_CENTER, ELLIPSE_RX, ELLIPSE_RY, ISO_ORIGIN, ISO_CELL, SYM_CENTER }
+    enum class Handle { VP0, VP1, VP2, ELLIPSE_CENTER, ELLIPSE_RX, ELLIPSE_RY, ISO_ORIGIN, ISO_CELL, SYM_CENTER, SYM_ROTATE, SYM_LOCK }
 
     data class Point(val x: Float, val y: Float)
 
     const val MIN_RADIAL = 2
-    const val MAX_RADIAL = 16
+    /** 0.3.3: радиальная симметрия - от 2 до 12 лучей (было до 16). */
+    const val MAX_RADIAL = 12
+    /** 0.3.3: поворот оси прилипает к кратным 15° в пределах этого угла (радианы, 3°). */
+    const val ANGLE_SNAP = (PI / 60).toFloat()
+    /** 0.3.3: замок и ручка поворота - на оси в стольких dp экрана от центра; касание замка - в радиусе [LOCK_TAP_DP]. */
+    const val LOCK_DP = 64f
+    const val LOCK_TAP_DP = 20f
 
     /** [vps] - точки схода; [center] - центр эллипса или начало изометрической сетки; [angle] - поворот эллипса, радианы. */
     data class State(
@@ -39,7 +45,11 @@ object DrawingGuides {
         val snap: Boolean = true,
         val symmetry: Symmetry = Symmetry.OFF,
         val symCenter: Point = Point(0f, 0f),
-        val radial: Int = 6
+        val radial: Int = 6,
+        /** 0.3.3: поворот оси симметрии, радианы (0 - ось X вертикальна, ось Y горизонтальна). */
+        val symAngle: Float = 0f,
+        /** 0.3.3: ось закреплена замком: центр и поворот не двигаются. */
+        val symLocked: Boolean = false
     ) {
         val active: Boolean get() = kind != Kind.OFF || symmetry != Symmetry.OFF
         /** Притягивает ли штрих: направляющая включена и не выключено «Притяжение». */
@@ -81,6 +91,37 @@ object DrawingGuides {
     }
 
     fun withRadial(prev: State, count: Int): State = prev.copy(radial = count.coerceIn(MIN_RADIAL, MAX_RADIAL))
+
+    /** 0.3.3: замок оси. */
+    fun withLock(prev: State, locked: Boolean): State = prev.copy(symLocked = locked)
+
+    /** 0.3.3: поворот оси (радианы, приводится к (-π, π]); у закреплённой оси не меняется. */
+    fun withAngle(prev: State, angle: Float): State =
+        if (prev.symLocked || !angle.isFinite()) prev else prev.copy(symAngle = wrap(angle))
+
+    /** 0.3.3: поворот прилипает к ближайшим 15° (0°, 15°, 30°, ...), если до них не больше [ANGLE_SNAP]. */
+    fun snapAngle(a: Float): Float {
+        if (!a.isFinite()) return 0f
+        val step = (PI / 12).toFloat()
+        val k = Math.round(a / step).toFloat()
+        return if (abs(a - k * step) <= ANGLE_SNAP) wrap(k * step) else wrap(a)
+    }
+
+    /**
+     * 0.3.3: направление оси симметрии (единичный вектор, вдоль линии). [horizontalAxis] - ось Y (горизонтальная);
+     * иначе ось X (вертикальная), направлена вверх при повороте 0.
+     */
+    fun axisDir(s: State, horizontalAxis: Boolean): Point {
+        val a = if (s.symAngle.isFinite()) s.symAngle else 0f
+        return if (horizontalAxis) Point(cos(a), sin(a)) else Point(sin(a), -cos(a))
+    }
+
+    /** Отражение [p] относительно прямой через [c] с единичным направлением [d]. */
+    fun reflect(p: Point, c: Point, d: Point): Point {
+        val dx = p.x - c.x; val dy = p.y - c.y
+        val t = dx * d.x + dy * d.y
+        return Point(c.x + 2f * t * d.x - dx, c.y + 2f * t * d.y - dy)
+    }
 
     // ---- притяжение линий ----
 
@@ -160,6 +201,17 @@ object DrawingGuides {
     /** Отражения точки: первая - сама точка; затем зеркальные копии в фиксированном порядке. */
     fun mirrorImages(s: State, p: Point): List<Point> {
         val cx = s.symCenter.x; val cy = s.symCenter.y
+        // 0.3.3: повёрнутая ось - отражение относительно наклонной прямой (без поворота - прежние точные формулы)
+        if (s.symAngle != 0f && s.symAngle.isFinite() && s.symmetry != Symmetry.RADIAL && s.symmetry != Symmetry.OFF) {
+            val c = s.symCenter
+            val v = reflect(p, c, axisDir(s, false))
+            val h = reflect(p, c, axisDir(s, true))
+            return when (s.symmetry) {
+                Symmetry.VERTICAL -> listOf(p, v)
+                Symmetry.HORIZONTAL -> listOf(p, h)
+                else -> listOf(p, v, h, Point(2 * cx - p.x, 2 * cy - p.y))
+            }
+        }
         return when (s.symmetry) {
             Symmetry.OFF -> listOf(p)
             Symmetry.VERTICAL -> listOf(p, Point(2 * cx - p.x, p.y))
@@ -292,17 +344,27 @@ object DrawingGuides {
             }
             Kind.OFF -> Unit
         }
+        out += symmetryLines(s, cw, ch)
+        return out
+    }
+
+    /** 0.3.3: линии осей симметрии (рисуются пунктиром отдельно от остальных направляющих). */
+    fun symmetryLines(s: State, cw: Float, ch: Float): List<FloatArray> {
+        val out = ArrayList<FloatArray>()
         val c = s.symCenter
-        if (finite(c)) when (s.symmetry) {
+        if (!finite(c) || cw <= 0f || ch <= 0f) return out
+        val v = axisDir(s, false); val hz = axisDir(s, true)
+        when (s.symmetry) {
             Symmetry.OFF -> Unit
-            Symmetry.VERTICAL -> lineThrough(c, Point(0f, 1f), cw, ch)?.let(out::add)
-            Symmetry.HORIZONTAL -> lineThrough(c, Point(1f, 0f), cw, ch)?.let(out::add)
-            Symmetry.BOTH -> { lineThrough(c, Point(0f, 1f), cw, ch)?.let(out::add); lineThrough(c, Point(1f, 0f), cw, ch)?.let(out::add) }
+            Symmetry.VERTICAL -> lineThrough(c, v, cw, ch)?.let(out::add)
+            Symmetry.HORIZONTAL -> lineThrough(c, hz, cw, ch)?.let(out::add)
+            Symmetry.BOTH -> { lineThrough(c, v, cw, ch)?.let(out::add); lineThrough(c, hz, cw, ch)?.let(out::add) }
             Symmetry.RADIAL -> {
                 val n = mirrorCount(s)
                 val far = 4f * (cw + ch)
+                val a0 = if (s.symAngle.isFinite()) s.symAngle.toDouble() else 0.0
                 for (k in 0 until n) {
-                    val a = 2.0 * PI * k / n - PI / 2
+                    val a = 2.0 * PI * k / n - PI / 2 + a0
                     clip(c, Point(c.x + (cos(a) * far).toFloat(), c.y + (sin(a) * far).toFloat()), cw, ch)?.let(out::add)
                 }
             }
@@ -310,8 +372,27 @@ object DrawingGuides {
         return out
     }
 
-    /** Ручки, которые можно тянуть в режиме «Править направляющие». */
-    fun handles(s: State): List<Pair<Handle, Point>> {
+    /**
+     * 0.3.3: где на холсте значок замка оси (на линии, на расстоянии [radius] от центра: у оси X - вверх, у оси Y и
+     * радиальной - по первой оси/лучу); null - симметрия выключена.
+     */
+    fun lockPoint(s: State, radius: Float): Point? {
+        if (s.symmetry == Symmetry.OFF || !finite(s.symCenter) || !radius.isFinite()) return null
+        val d = if (s.symmetry == Symmetry.HORIZONTAL) axisDir(s, true) else axisDir(s, false)
+        return Point(s.symCenter.x + d.x * radius, s.symCenter.y + d.y * radius)
+    }
+
+    /** 0.3.3: ручка поворота оси - на той же линии с другой стороны центра. */
+    fun rotatePoint(s: State, radius: Float): Point? {
+        val l = lockPoint(s, radius) ?: return null
+        return Point(2 * s.symCenter.x - l.x, 2 * s.symCenter.y - l.y)
+    }
+
+    /**
+     * Ручки, которые можно тянуть в режиме «Править направляющие». 0.3.3: [rotateRadius] > 0 - и ручка поворота оси
+     * симметрии на этом расстоянии от центра; у закреплённой замком оси ни центра, ни поворота нет.
+     */
+    fun handles(s: State, rotateRadius: Float = 0f): List<Pair<Handle, Point>> {
         val out = ArrayList<Pair<Handle, Point>>()
         when (s.kind) {
             Kind.PERSPECTIVE_1, Kind.PERSPECTIVE_2, Kind.PERSPECTIVE_3 -> {
@@ -330,13 +411,16 @@ object DrawingGuides {
             }
             Kind.OFF -> Unit
         }
-        if (s.symmetry != Symmetry.OFF) out += Handle.SYM_CENTER to s.symCenter
+        if (s.symmetry != Symmetry.OFF && !s.symLocked) {
+            out += Handle.SYM_CENTER to s.symCenter
+            if (rotateRadius > 0f) rotatePoint(s, rotateRadius)?.let { out += Handle.SYM_ROTATE to it }
+        }
         return out.filter { finite(it.second) }
     }
 
     /** Ближайшая ручка в радиусе [radius] (пиксели холста). */
-    fun hit(s: State, p: Point, radius: Float): Handle? =
-        handles(s).map { it.first to hypot(it.second.x - p.x, it.second.y - p.y) }
+    fun hit(s: State, p: Point, radius: Float, rotateRadius: Float = 0f): Handle? =
+        handles(s, rotateRadius).map { it.first to hypot(it.second.x - p.x, it.second.y - p.y) }
             .filter { it.second <= radius }.minByOrNull { it.second }?.first
 
     /** Перенос ручки в точку [p] холста; размеры ограничены снизу, чтобы направляющая не вырождалась. */
@@ -361,7 +445,17 @@ object DrawingGuides {
             }
             Handle.ISO_ORIGIN -> s.copy(center = p)
             Handle.ISO_CELL -> s.copy(cell = max(8f, hypot(p.x - s.center.x, p.y - s.center.y)))
-            Handle.SYM_CENTER -> s.copy(symCenter = p)
+            Handle.SYM_CENTER -> if (s.symLocked) s else s.copy(symCenter = p)
+            Handle.SYM_LOCK -> s   // замок переключается касанием, не тянется
+            Handle.SYM_ROTATE -> {
+                // ручка лежит напротив замка: направление центр -> палец задаёт ось (с прилипанием к 15°)
+                val dx = p.x - s.symCenter.x; val dy = p.y - s.symCenter.y
+                if (s.symLocked || hypot(dx, dy) < 4f) s
+                else {
+                    val raw = if (s.symmetry == Symmetry.HORIZONTAL) atan2(-dy, -dx) else atan2(-dx, dy)
+                    withAngle(s, snapAngle(raw))
+                }
+            }
         }
     }
 
@@ -370,11 +464,13 @@ object DrawingGuides {
     /** Строка для SharedPreferences: версия, размер холста, затем поля. */
     fun encode(s: State, w: Int, h: Int): String {
         val f = ArrayList<String>()
-        f += "g1"; f += w.toString(); f += h.toString()
+        // 0.3.3: g2 - в конце поворот оси и замок (g1 читается по-прежнему)
+        f += "g2"; f += w.toString(); f += h.toString()
         f += s.kind.name; f += s.symmetry.name; f += s.radial.toString(); f += if (s.snap) "1" else "0"
         for (v in listOf(s.center.x, s.center.y, s.rx, s.ry, s.angle, s.cell, s.symCenter.x, s.symCenter.y)) f += v.toString()
         f += s.vps.size.toString()
         for (p in s.vps) { f += p.x.toString(); f += p.y.toString() }
+        f += s.symAngle.toString(); f += if (s.symLocked) "1" else "0"
         return f.joinToString(";")
     }
 
@@ -382,7 +478,8 @@ object DrawingGuides {
 
     fun decode(text: String?): Decoded? {
         val f = text?.split(';') ?: return null
-        if (f.size < 16 || f[0] != "g1") return null
+        if (f.size < 16 || (f[0] != "g1" && f[0] != "g2")) return null
+        val extra = if (f[0] == "g2") 2 else 0
         return runCatching {
             val w = f[1].toInt(); val h = f[2].toInt()
             val kind = Kind.valueOf(f[3]); val sym = Symmetry.valueOf(f[4])
@@ -390,10 +487,14 @@ object DrawingGuides {
             val nums = (7..14).map { f[it].toFloat() }
             if (nums.any { !it.isFinite() } || w <= 0 || h <= 0) return null
             val n = f[15].toInt()
-            if (n !in 0..3 || f.size != 16 + n * 2) return null
+            if (n !in 0..3 || f.size != 16 + n * 2 + extra) return null
             val vps = (0 until n).map { Point(f[16 + it * 2].toFloat(), f[17 + it * 2].toFloat()) }
             if (vps.any { !finite(it) }) return null
-            Decoded(State(kind, vps, Point(nums[0], nums[1]), nums[2], nums[3], nums[4], nums[5], f[6] == "1", sym, Point(nums[6], nums[7]), radial), w, h)
+            val angle = if (extra > 0) f[16 + n * 2].toFloat() else 0f
+            if (!angle.isFinite()) return null
+            val locked = extra > 0 && f[17 + n * 2] == "1"
+            Decoded(State(kind, vps, Point(nums[0], nums[1]), nums[2], nums[3], nums[4], nums[5], f[6] == "1", sym, Point(nums[6], nums[7]), radial,
+                wrap(angle), locked), w, h)
         }.getOrNull()
     }
 

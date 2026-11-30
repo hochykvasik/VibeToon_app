@@ -95,6 +95,12 @@ object RenderNative {
      * запекаются по одному с непрозрачностью штриха [opacity] и режимом смешивания кисти. RGBA premultiplied, строка 0 -
      * верх; null - не удалось. Только из GL-потока.
      */
+    /** 0.3.3: живой мазок песочницы (только новые штампы, flags - SandboxLive.RESET/BEGIN/END); rect - x, y, w, h изменённой части. */
+    external fun brushSandboxLive(
+        renderer: Long, mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float,
+        grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?,
+        dabs: FloatArray, count: Int, flags: Int, opacity: Float, w: Int, h: Int, rect: IntArray
+    ): ByteArray?
     external fun brushSandbox(
         renderer: Long, mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float,
         grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?,

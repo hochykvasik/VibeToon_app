@@ -32,7 +32,7 @@ class Release032TutorialTest {
         val ms = Regex("""TutorialStep\("([^"]+)", "([^"]+)"""").findAll(lesson).toList()
         ms.mapIndexed { i, m ->
             val part = lesson.substring(m.range.first, ms.getOrNull(i + 1)?.range?.first ?: lesson.length)
-            val plates = Regex("""UiButton\((?:null|Icons\.Default\.\w+), "([^"]+)", "([^"]*)"([^)]*)\)""").findAll(part).map { b ->
+            val plates = Regex("""UiButton\((?:null|Icons\.Default\.\w+|(?:com\.vibetoon\.ui\.)?VtIcons\.\w+), "([^"]+)", "([^"]*)"([^)]*)\)""").findAll(part).map { b ->
                 Plate(b.groupValues[1], Regex("""coach = "([^"]+)"""").find(b.groupValues[3])?.groupValues?.get(1), b.groupValues[2])
             }.toList()
             Step(m.groupValues[1], m.groupValues[2], plates)

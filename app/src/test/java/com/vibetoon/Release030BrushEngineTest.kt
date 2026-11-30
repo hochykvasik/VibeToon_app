@@ -195,14 +195,15 @@ class Release030BrushEngineTest {
         }
     }
 
-    @Test fun taperIsSkippedForPenUnlessForced() {
+    @Test fun taperAppliesToPenToo() {
+        // 0.3.3: у пера концы тоже сужаются (раньше - только с «Принудительным сужением»)
         val e = BrushExtras(endThickness = 0f, endLengthPx = 100f, startThickness = 0f, startLengthPx = 100f)
         val (_, pen) = stroke(ext(e)) { it.pressureInput = true }
         val full = BrushMath.radiusAt(base, 1f)
-        assertTrue(pen.all { kotlin.math.abs(it.r - full) < 1e-3f })
-        val (_, forced) = stroke(ext(e.copy(forcedTaper = true))) { it.pressureInput = true }
-        assertTrue(forced.first().r < full * 0.1f)
-        assertTrue(forced.last().r < full * 0.1f)
+        assertTrue(pen.first().r < full * 0.1f)
+        assertTrue(pen.last().r < full * 0.1f)
+        val (_, finger) = stroke(ext(e)) { it.pressureInput = false }
+        assertEquals(finger.first().r, pen.first().r, 1e-3f)
     }
 
     @Test fun jitterIsDeterministicWithSeedAndBounded() {

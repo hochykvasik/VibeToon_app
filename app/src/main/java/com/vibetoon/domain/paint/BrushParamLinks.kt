@@ -19,7 +19,6 @@ object BrushParamLinks {
     const val NEED_ASYMMETRY = "Угол виден у кончика-картинки, квадрата или сплющенного штампа (Соотношение сторон меньше 100%)"
     const val NEED_VERTICAL = "Действует вместе с «Положение поперёк»"
     const val NEED_PEN = "Нажим есть только у пера: пальцем не действует"
-    const val NEED_PEN_TAPER = "У пера концы сужаются только с «Принудительное сужение»"
     const val NEED_WATER_PATTERN = "Двойная кисть без узора рисует как моно: выберите картинку на вкладке «Текстура узора»"
 
     /** Параметры конструктора, у которых бывает «не действует». */
@@ -63,8 +62,8 @@ object BrushParamLinks {
             Key.PATTERN -> if (pattern) null else NEED_PATTERN
             Key.JITTER_VERTICAL_LIMIT -> if (e.jitterVertical > 0f) null else NEED_VERTICAL
             Key.PRESSURE -> if (pen) null else NEED_PEN
-            Key.START_TAPER -> if (pen && !e.forcedTaper && e.hasStartTaper) NEED_PEN_TAPER else null
-            Key.END_TAPER -> if (pen && !e.forcedTaper && e.hasEndTaper) NEED_PEN_TAPER else null
+            // 0.3.3: сужение работает и у пера (умножается на нажим) - подсказка «только с принудительным» больше не нужна
+            Key.START_TAPER, Key.END_TAPER -> null
             Key.DUAL -> if (e.type == BrushType.DUAL && !pattern) NEED_WATER_PATTERN else null
         }
     }

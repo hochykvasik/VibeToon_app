@@ -76,6 +76,26 @@ object CellCachePolicy {
         return out.toList()
     }
 
+    /**
+     * 0.3.3: предзагрузка вокруг плейхеда при протяжке (не Play): [ahead] рисунков по направлению [direction] и
+     * [behind] - в обратную сторону, ближайшие первыми и по очереди (вперёд 1, назад 1, вперёд 2, ...). Быстрая
+     * протяжка туда-обратно находит рисунок уже декодированным - слой не ждёт декода и не мигает пустым холстом.
+     * Активный рисунок и повторы не входят.
+     */
+    fun prefetchAround(cells: List<FrameCell>, frame: Int, direction: Int, ahead: Int, behind: Int, loop: Boolean): List<String> {
+        val main = prefetchFiles(cells, frame, direction, ahead.coerceAtLeast(0), loop)
+        val back = prefetchFiles(cells, frame, if (direction < 0) 1 else -1, behind.coerceAtLeast(0), loop)
+        val out = LinkedHashSet<String>()
+        for (i in 0 until maxOf(main.size, back.size)) {
+            main.getOrNull(i)?.let { out += it }
+            back.getOrNull(i)?.let { out += it }
+        }
+        return out.toList()
+    }
+
+    /** 0.3.3: сколько рисунков держать позади плейхеда при протяжке (половина глубины вперёд, хотя бы 1). */
+    fun behindDepth(depth: Int, playing: Boolean): Int = if (playing || depth <= 0) 0 else maxOf(1, depth / 2)
+
     /** Направление предзагрузки: при воспроизведении всегда вперёд (переход цикла - не шаг назад), иначе по смене кадра. */
     fun direction(previous: Int, current: Int, playing: Boolean): Int =
         if (playing || current >= previous) 1 else -1

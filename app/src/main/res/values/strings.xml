@@ -2604,14 +2604,12 @@
     <string name="ui_the_outline_is_too_small_or_outside_">Контур слишком мал или вне слоя: обведите область побольше</string>
     <string name="ui_mute_sound">Выключить звук</string>
     <string name="ui_unmute_sound">Включить звук</string>
-    <string name="ui_pen_pressure_sets_thickness_and_opac">Перо: толщину и непрозрачность задаёт нажим; концы сужаются только с «Принудительное сужение»</string>
     <string name="ui_finger_no_pressure_pressure_have_no_">Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»</string>
     <string name="ui_needs_a_tip_image_choose_image_above">Нужна картинка кончика: «Выбрать картинку…» выше</string>
     <string name="ui_needs_a_pattern_image_choose_image_a">Нужна картинка узора: «Выбрать картинку…» выше</string>
     <string name="ui_the_angle_shows_on_an_image_tip_a_sq">Угол виден у кончика-картинки, квадрата или сплющенного штампа (Соотношение сторон меньше 100%)</string>
     <string name="ui_works_together_with_sideways_positio">Действует вместе с «Положение поперёк»</string>
     <string name="ui_only_a_pen_has_pressure_no_effect_wi">Нажим есть только у пера: пальцем не действует</string>
-    <string name="ui_with_a_pen_ends_taper_only_with_forc">У пера концы сужаются только с «Принудительное сужение»</string>
     <string name="ui_a_dual_brush_without_a_pattern_draws">Двойная кисть без узора рисует как моно: выберите картинку на вкладке «Текстура узора»</string>
     <string name="ui_brush_saved_and_selected">Кисть сохранена и выбрана: {}</string>
     <string name="ui_brush_studio_from_the_menu_to_a_vtbr">Конструктор кистей: от меню до файла .vtbrush</string>
@@ -2629,7 +2627,7 @@
     <string name="ui_new_creates_a_brush_from_the_current">«Новая» создаёт кисть из текущих настроек, «Дублировать» - копию выбранной, «Удалить» убирает её. Все правки остаются черновиком, пока не нажата «Сохранить».</string>
     <string name="ui_brush_studio_the_button_row_at_the_t">конструктор кистей, ряд кнопок сверху</string>
     <string name="ui_brush_studio_below_the_sandbox">конструктор кистей, под песочницей</string>
-    <string name="ui_the_basic_tab_thickness_opacity_blur">Вкладка «Основные»: «Толщина», «Непрозрачность», «Размытие» и концы штриха - «Толщина в начале», «Длина начала», «Толщина в конце», «Длина конца». Пальцем концы сужаются сами, пером - только с «Принудительное сужение».</string>
+    <string name="ui_the_basic_tab_thickness_opacity_blur">Вкладка «Основные»: «Толщина», «Непрозрачность», «Размытие» и концы штриха - «Толщина в начале», «Длина начала», «Толщина в конце», «Длина конца». Концы сужаются и у пальца, и у пера; у пера сужение ещё и умножается на нажим.</string>
     <string name="ui_brush_studio_tabs">вкладки конструктора кистей</string>
     <string name="ui_tab_parameters">Параметры вкладки</string>
     <string name="ui_brush_studio_below_the_tabs">конструктор кистей, под вкладками</string>
@@ -2648,6 +2646,19 @@
     <string name="ui_brush_studio_right_of_the_title">конструктор кистей, справа от заголовка</string>
     <string name="ui_vtbrush_file">Файл .vtbrush</string>
     <string name="ui_export_brush_saves_the_selected_brus">«Экспорт кисти…» сохраняет выбранную кисть файлом .vtbrush вместе с картинками кончика и узора, «Экспорт всех…» - все свои кисти, «Импорт…» добавляет кисти из файла. Так кистями делятся и переносят их на другое устройство.</string>
-    <string name="ui_a_studio_slider_moves_only_when_you_">Ползунок конструктора двигается только протяжкой вбок: вертикальный свайп прокручивает список параметров.</string>
+    <string name="ui_a_studio_slider_moves_only_when_you_">Ползунок конструктора двигается только протяжкой вбок, если сначала задержать на нём палец: быстрый свайп в любую сторону прокручивает список параметров и значения не меняет.</string>
     <string name="ui_the_hint_under_a_slider_explains_why">Подсказка под ползунком объясняет, почему он сейчас не влияет на штрих: нет картинки, круглый штамп или палец без нажима.</string>
+    <string name="ui_the_ends_taper_with_both_a_finger_an">Концы сужаются и у пальца, и у пера: у пера сужение умножается на нажим</string>
+    <string name="ui_pen_pressure_sets_thickness_and_opac">Перо: толщину и непрозрачность задаёт нажим, концы штриха сужаются по «Длина начала» и «Длина конца»</string>
+    <string name="ui_select_a_raster_layer_with_a_drawing">Выберите растровый слой с рисунком</string>
+    <string name="ui_axis_lock">Замок оси</string>
+    <string name="ui_nothing_to_mirror_the_layer_is_empty">Нечего отзеркалить: слой пуст или отражение выходит за его края</string>
+    <string name="ui_the_axis_is_locked_remove_the_lock_t">Ось закреплена: снимите замок, чтобы повернуть</string>
+    <string name="ui_symmetry_axis_locked">Ось симметрии закреплена</string>
+    <string name="ui_symmetry_axis_unlocked_in_edit_mode_">Ось симметрии освобождена: в режиме правки её можно двигать и поворачивать</string>
+    <string name="ui_mirror_existing_layer">Отзеркалить существующий слой</string>
+    <string name="ui_axis_rotation">Поворот оси, °</string>
+    <string name="ui_layer_mirrored_about_the_symmetry_ax">Слой отзеркалён по оси симметрии</string>
+    <string name="ui_turn_on_symmetry_first_x_axis_y_axis">Сначала включите симметрию: ось X, ось Y, обе или радиальную</string>
+    <string name="ui_alpha_lock_is_on_turn_it_off_to_mirr">Включён «Замок прозрачности»: снимите его, чтобы отзеркалить слой</string>
 </resources>

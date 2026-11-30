@@ -95,6 +95,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -6295,7 +6297,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (depth <= 0) return
         val files = ArrayList<java.io.File>()
         for (m in layered) {
-            for (name in com.vibetoon.domain.perf.CellCachePolicy.prefetchFiles(m.cells, f, dir, depth, _loop.value)) files += projects.fileOf(pid, name)
+            // 0.3.3: при протяжке плейхеда - и позади (быстро туда-обратно рисунок уже в памяти), при Play - только вперёд
+            val behind = com.vibetoon.domain.perf.CellCachePolicy.behindDepth(depth, _playing.value)
+            for (name in com.vibetoon.domain.perf.CellCachePolicy.prefetchAround(m.cells, f, dir, depth, behind, _loop.value)) files += projects.fileOf(pid, name)
         }
         cellCache.prefetch(files)
     }
@@ -6624,6 +6628,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
         val note = if (shifted > 0) "Длина рисунка: $len · следующие рисунки сдвинуты ($shifted)" else "Длина рисунка: $len"
         commitCellEdit(m.id, edit.copy(target = _frame.value), note, undoKey = "framelen${m.id}")
+    }
+
+    /**
+     * 0.3.3: ручки красной рамки рисунка на таймлайне. [edge] 2 - правая: новая длина [value] (следующие рисунки
+     * сдвигаются, как у «+»); 1 - левая: новое начало [value], конец на месте. Одна запись Undo на отпускание.
+     */
+    fun resizeFrameCell(layerId: Int, start: Int, edge: Int, value: Int) {
+        if (_playing.value) return
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE } ?: return
+        if (isLockedId(m.id)) { lockedNotice(); return }
+        val cur = m.cells.firstOrNull { it.start == start } ?: return
+        val edit = when (edge) {
+            2 -> {
+                val len = value.coerceIn(1, MAX_FRAME_HOLD)
+                if (len == FrameMath.lengthOf(m.cells, cur, duration())) return
+                com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES)
+                    ?: run { _state.value = UiState.Message("Нет места: достигнута наибольшая длительность проекта"); return }
+            }
+            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD) ?: return
+            else -> return
+        }
+        if (edit.cells == m.cells) return
+        if (_selected.value != m.id) selectLayer(m.id)
+        val now = edit.cells.firstOrNull { it.start == edit.target } ?: return
+        val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
+        val playhead = _frame.value.coerceIn(now.start, now.start + len - 1)
+        commitCellEdit(m.id, edit.copy(target = playhead), "Длина рисунка: $len", undoKey = null)
     }
 
     /**
@@ -8413,6 +8444,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         guidesChanged(com.vibetoon.domain.paint.DrawingGuides.withRadial(_guides.value, count))
     }
     fun toggleGuideSnap() = guidesChanged(_guides.value.copy(snap = !_guides.value.snap))
+
+    /** 0.3.3: замок оси симметрии: закреплённую ось нельзя сдвинуть или повернуть. */
+    fun toggleSymmetryLock() {
+        val g = _guides.value
+        if (g.symmetry == com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF) return
+        guidesChanged(com.vibetoon.domain.paint.DrawingGuides.withLock(g, !g.symLocked))
+        _state.value = UiState.Message(if (!g.symLocked) "Ось симметрии закреплена" else "Ось симметрии освобождена: в режиме правки её можно двигать и поворачивать")
+    }
+
+    /** 0.3.3: поворот оси симметрии полем «Поворот оси» (градусы); у закреплённой оси - подсказка. */
+    fun setSymmetryAngle(deg: Float) {
+        val g = _guides.value
+        if (g.symmetry == com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF || !deg.isFinite()) return
+        if (g.symLocked) { _state.value = UiState.Message("Ось закреплена: снимите замок, чтобы повернуть"); return }
+        val next = com.vibetoon.domain.paint.DrawingGuides.withAngle(g, Math.toRadians(deg.toDouble()).toFloat())
+        if (next != g) guidesChanged(next)
+    }
+
+    /** Пикселей холста в одном dp экрана (для замка и ручки поворота оси). */
+    private fun canvasPerDp(): Float {
+        val d = getApplication<Application>().resources.displayMetrics.density
+        val a = toCanvas(viewW / 2f, viewH / 2f); val b = toCanvas(viewW / 2f + 100f * d, viewH / 2f)
+        val k = kotlin.math.hypot(b.first - a.first, b.second - a.second) / 100f
+        return if (k.isFinite() && k > 0f) k else 1f
+    }
+
+    /**
+     * 0.3.3: «Отзеркалить существующий слой»: рисунок выбранного растрового слоя дублируется отражениями относительно
+     * текущей оси симметрии (X, Y, обе, радиально; с поворотом). Исходный остаётся сверху. Одна запись Undo.
+     */
+    fun mirrorLayerBySymmetry() {
+        val g = _guides.value
+        if (g.symmetry == com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF) { _state.value = UiState.Message("Сначала включите симметрию: ось X, ось Y, обе или радиальную"); return }
+        if (_playing.value || rasterBusy) return
+        val id = paintTargetId() ?: run { _state.value = UiState.Message("Выберите растровый слой с рисунком"); return }
+        if (isLockedId(id)) { lockedNotice(); return }
+        // копии легли бы на прозрачные места - с замком прозрачности это запрещено
+        if (layerProps[id]?.alphaLock == true) { _state.value = UiState.Message("Включён «Замок прозрачности»: снимите его, чтобы отзеркалить слой"); return }
+        val quad = texQuad(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return }
+        val maps = com.vibetoon.domain.paint.SymmetryMirror.canvasMaps(g)
+        if (maps.isEmpty()) return
+        val readCell = cellShown[id]
+        rasterBusy = true
+        viewModelScope.launch {
+            try {
+                if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
+                val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                val res = withContext(Dispatchers.Default) {
+                    val tex = com.vibetoon.domain.paint.SymmetryMirror.toTexture(maps, quad, lp.w, lp.h) ?: return@withContext null
+                    com.vibetoon.domain.paint.SymmetryMirror.apply(lp.bytes, 8, lp.w, lp.h, tex)
+                }
+                if (res == null) _state.value = UiState.Message("Нечего отзеркалить: слой пуст или отражение выходит за его края")
+                else if (commitRaster(id, res.rect, res.before, res.after, readCell)) _state.value = UiState.Message("Слой отзеркалён по оси симметрии")
+            } finally { rasterBusy = false }
+        }
+    }
     fun toggleGuideEdit() { _guideEdit.value = !_guideEdit.value && _guides.value.active }
     /** Геометрия по умолчанию для текущего вида и центр симметрии в центре холста. */
     fun resetGuides() {
@@ -8657,6 +8744,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Превью кистей (S-образный мазок 256 x 64), рисуются в Offscreen FBO и кэшируются по id пресета. */
     val brushPreviews = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>()
     private val previewPending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** 0.3.3: ключ, с которым построено превью (BrushPreviewPlan.key); другой ключ - превью перестраивается. */
+    private val previewKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     fun toggleBrushMenu() {
         _brushMenu.value = !_brushMenu.value
@@ -8692,7 +8781,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Параметры своей кисти для GPU (кончик, узор, тип, режим смешивания); обычная кисть - null. */
-    private fun gpuFor(p: BrushParams): com.vibetoon.domain.paint.BrushGpu.Gpu? = com.vibetoon.domain.paint.BrushGpu.pack(p, _customTextures.value)
+    private fun gpuFor(p: BrushParams): com.vibetoon.domain.paint.BrushGpu.Gpu? {
+        // 0.3.3: текстуры своих кистей - и до первого открытия меню кистей (кисть восстановлена из настроек)
+        if (!customBrushesLoaded) reloadCustomBrushes()
+        return com.vibetoon.domain.paint.BrushGpu.pack(p, _customTextures.value)
+    }
 
     /** Последняя записанная самим редактором строка своих кистей (слушатель настроек не перечитывает собственную запись). */
     private var ownBrushesJson: String? = null
@@ -8705,6 +8798,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val json = com.vibetoon.domain.paint.BrushExchange.encode(list, tex)
         ownBrushesJson = json
         appPrefs().edit().putString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, json).apply()
+    }
+
+    // ---- 0.3.3: активная кисть и ластик сохраняются (см. ActiveBrush) ----
+    private fun restoreActiveBrush() {
+        runCatching {
+            val prefs = appPrefs()
+            if (!customBrushesLoaded) reloadCustomBrushes()
+            val custom = _customBrushes.value
+            val b = com.vibetoon.domain.paint.ActiveBrush.decode(prefs.getString(com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH, null), eraser = false)
+            if (b != null) _brush.value = com.vibetoon.domain.paint.ActiveBrush.resolve(b, custom, BrushPresets.brushes, BrushParams())
+            val e = com.vibetoon.domain.paint.ActiveBrush.decode(prefs.getString(com.vibetoon.domain.paint.ActiveBrush.PREF_ERASER, null), eraser = true)
+            if (e != null) _eraser.value = com.vibetoon.domain.paint.ActiveBrush.resolve(e, custom, BrushPresets.erasers, _eraser.value.copy(presetId = "e_hard"))
+        }.onFailure { Log.w("VT/Brush", "active brush not restored: ${it.message}") }
+    }
+    init {
+        restoreActiveBrush()
+        viewModelScope.launch {
+            _brush.drop(1).collectLatest { p ->
+                delay(400)
+                runCatching { appPrefs().edit().putString(com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH, com.vibetoon.domain.paint.ActiveBrush.encode(p)).apply() }
+            }
+        }
+        viewModelScope.launch {
+            _eraser.drop(1).collectLatest { p ->
+                delay(400)
+                runCatching { appPrefs().edit().putString(com.vibetoon.domain.paint.ActiveBrush.PREF_ERASER, com.vibetoon.domain.paint.ActiveBrush.encode(p)).apply() }
+            }
+        }
     }
 
     /** Пресет по id: встроенный или свой (для подписи кнопки кистей). */
@@ -8873,6 +8994,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // песочница: пробные мазки во временной цели GPU, проект не меняется
     private val sandbox = com.vibetoon.domain.paint.BrushSandbox()
+    /** 0.3.3: живой мазок - только новые штампы и изменённый прямоугольник (см. SandboxLive). */
+    private val sandLive = com.vibetoon.domain.paint.SandboxLive()
+    private var liveGen = 0
+    private var liveGpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null
     private var sandboxStroker: DabStroker? = null
     private var sandboxParams: BrushParams? = null
     private var sandboxTextures: Map<String, com.vibetoon.domain.paint.BrushTexture> = emptyMap()
@@ -8896,6 +9021,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val fit = com.vibetoon.domain.paint.BrushSandbox.fitSize(viewW.toFloat(), viewH.toFloat()) ?: return
         if (!sandbox.resize(fit[0], fit[1])) return
         sandboxStroker = null
+        liveGen++; sandLive.clear()
         val p = sandboxParams
         if (p != null && sandbox.replayable) {
             val curve = strokeCurve(); val unit = sandboxUnit
@@ -8918,14 +9044,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         st.seed(com.vibetoon.domain.paint.BrushSandbox.seedFor(sandbox.strokeCount))   // пересчёт даст те же штампы
         sandboxStroker = st
         _sandboxPen.value = stylus
+        val empty = sandbox.count == 0
         sandbox.beginStroke()   // 0.3.2: каждый мазок запекается отдельно (непрозрачность штриха, режим смешивания)
+        // 0.3.3: живой мазок - на GPU только новые штампы этого мазка (холст песочницы очищается, если он пуст)
+        liveGpu = com.vibetoon.domain.paint.BrushGpu.pack(p, textures)
+        sandLive.begin(reset = empty)
         val pr = sandboxPressure(pressure, stylus); val t = SystemClock.uptimeMillis()
         sandbox.record(true, stylus, pt.first, pt.second, pr, t)
         sandboxAdd(st.begin(pt.first, pt.second, pr, t))
     }
 
     private val _sandboxPen = MutableStateFlow(false)
-    /** 0.3.2: последний пробный мазок - пером (у пера концы сужаются только с «Принудительное сужение»). */
+    /** 0.3.2: последний пробный мазок - пером (подсказка о нажиме пера). */
     val sandboxPen: StateFlow<Boolean> = _sandboxPen.asStateFlow()
 
     fun sandboxMove(x: Float, y: Float, viewW: Float, viewH: Float, pressure: Float, stylus: Boolean) {
@@ -8940,11 +9070,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = sandboxStroker ?: return
         sandboxStroker = null
         sandboxAdd(st.end())
+        sandLive.end()
+        pumpLive()
     }
 
     fun sandboxClear() {
         sandboxStroker = null
         sandbox.clear()
+        liveGen++; sandLive.clear()
         _sandboxImage.value = null
     }
 
@@ -8968,8 +9101,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun sandboxAdd(d: FloatArray) {
         if (d.isEmpty()) return
-        if (!sandbox.add(d) && sandbox.full) { _state.value = UiState.Message("Песочница заполнена: нажмите «Очистить»"); sandboxStroker = null }
-        renderSandbox()
+        if (!sandbox.add(d) && sandbox.full) {
+            _state.value = UiState.Message("Песочница заполнена: нажмите «Очистить»"); sandboxStroker = null
+            sandLive.end(); pumpLive(); return
+        }
+        // 0.3.3: без полного пересчёта на каждое движение - только новые штампы (очередь склеивает их, пока GPU занят)
+        sandLive.queue(d)
+        pumpLive()
+    }
+
+    /** 0.3.3: отправить накопившиеся штампы живого мазка (не больше одного запроса к GPU одновременно). */
+    private fun pumpLive() {
+        val view = RenderHost.view ?: return
+        val p = sandboxParams ?: return
+        val req = sandLive.next() ?: return
+        val w = sandbox.width; val h = sandbox.height; val gen = liveGen
+        val c = p.color
+        view.brushSandboxLive(
+            p.mode.gl, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, p.shape.gl, p.hardness,
+            p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
+            GrainMath.texture(p.grain), req.dabs, req.count, req.flags, p.opacity, w, h, gpu = liveGpu
+        ) { rect, px ->
+            viewModelScope.launch {
+                if (gen != liveGen) return@launch   // очистка или смена размера: ответ относится к прежней картинке
+                sandLive.done()
+                if (px != null && sandbox.width == w && sandbox.height == h && sandLive.patch(rect, px, w, h)) publishSandbox(w, h)
+                if (sandLive.hasWork) pumpLive()
+                else if (sandboxDirty && sandboxStroker == null) renderSandbox()
+            }
+        }
+    }
+
+    /** Копия картинки песочницы -> Bitmap (две по очереди: показанная сейчас не трогается). */
+    private fun publishSandbox(w: Int, h: Int) {
+        val m = sandLive.mirror ?: return
+        val slot = sandboxFlip xor 1
+        val bmp = rgbaBitmap(m, w, h, sandboxBitmaps[slot])
+        if (bmp != null) { sandboxBitmaps[slot] = bmp; sandboxFlip = slot; _sandboxImage.value = bmp.asImageBitmap() }
     }
 
     /**
@@ -8995,6 +9163,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Перерисовка песочницы: не чаще одного запроса к GPU одновременно, последние штампы не теряются. */
     private fun renderSandbox() {
         if (sandboxRendering) { sandboxDirty = true; return }
+        // 0.3.3: живой мазок ещё в пути - полный пересчёт после него (иначе мазок лёг бы на холст дважды)
+        if (sandLive.inFlight || sandLive.hasWork) { sandboxDirty = true; return }
         val view = RenderHost.view ?: return
         val p = sandboxParams ?: return
         if (sandbox.count == 0) { _sandboxImage.value = null; return }
@@ -9011,12 +9181,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 sandboxRendering = false
                 if (sandbox.count > 0 && sandbox.width == w && sandbox.height == h) {
-                    // запись в главном потоке: показанная картинка - другая из пары, её не трогаем
-                    val slot = sandboxFlip xor 1
-                    val bmp = rgbaBitmap(bytes, w, h, sandboxBitmaps[slot])
-                    if (bmp != null) { sandboxBitmaps[slot] = bmp; sandboxFlip = slot; _sandboxImage.value = bmp.asImageBitmap() }
+                    // 0.3.3: полная картинка - основа для живых мазков (дальше вклеиваются только изменённые части)
+                    if (sandLive.setFull(bytes, w, h)) publishSandbox(w, h)
                 }
-                if (sandboxDirty) renderSandbox()
+                // во время мазка полный пересчёт не запускается (иначе мазок запёкся бы дважды) - после отпускания
+                if (sandboxDirty && sandboxStroker == null) renderSandbox()
             }
         }
     }
@@ -9032,8 +9201,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val view = RenderHost.view ?: return
         val w = 256; val h = 64
         if (!customBrushesLoaded) reloadCustomBrushes()
+        val tex = _customTextures.value
         for (pr in BrushPresets.all() + _customBrushes.value) {
-            if (brushPreviews.containsKey(pr.id) || !previewPending.add(pr.id)) continue
+            // 0.3.3: ключ превью - параметры и наличие текстур: правка кисти или подгрузка текстур перестраивает картинку
+            val key = com.vibetoon.domain.paint.BrushPreviewPlan.key(pr.params, tex)
+            if ((brushPreviews.containsKey(pr.id) && previewKeys[pr.id] == key) || !previewPending.add(pr.id)) continue
             val p = pr.params
             val dabs = BrushPresets.previewDabs(p, w, h)
             // 0.3.2: превью тоже запекается с непрозрачностью штриха (кисть 30 % в списке - бледная, как на холсте)
@@ -9042,7 +9214,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, null, p.opacity, w, h, gpu = gpuFor(p)
             ) { bytes ->
                 val bmp = rgbaBitmap(bytes, w, h)
-                viewModelScope.launch { previewPending.remove(pr.id); if (bmp != null) brushPreviews[pr.id] = bmp.asImageBitmap() }
+                viewModelScope.launch {
+                    previewPending.remove(pr.id)
+                    if (bmp != null) { brushPreviews[pr.id] = bmp.asImageBitmap(); previewKeys[pr.id] = key }
+                    else Log.w("VT/Brush", "preview ${pr.id} not rendered")
+                }
             }
         }
     }
@@ -9283,11 +9459,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         swallowTap = false
         if (_paintTool.value == null || _playing.value) return false
         guideDrag = null
+        // 0.3.3: касание значка замка на оси симметрии закрепляет/освобождает ось (и вне режима правки)
+        if (_guides.value.symmetry != com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF) {
+            val c0 = toCanvas(sx, sy)
+            val k = canvasPerDp()
+            val lp = com.vibetoon.domain.paint.DrawingGuides.lockPoint(_guides.value, com.vibetoon.domain.paint.DrawingGuides.LOCK_DP * k)
+            if (lp != null && kotlin.math.hypot(lp.x - c0.first, lp.y - c0.second) <= com.vibetoon.domain.paint.DrawingGuides.LOCK_TAP_DP * k) {
+                toggleSymmetryLock()
+                guideDrag = com.vibetoon.domain.paint.DrawingGuides.Handle.SYM_LOCK; swallowTap = true; return true
+            }
+        }
         if (_guideEdit.value && _guides.value.active) {
             val c0 = toCanvas(sx, sy)
             val c1 = toCanvas(sx + 28f * getApplication<Application>().resources.displayMetrics.density, sy)
             val radius = kotlin.math.hypot(c1.first - c0.first, c1.second - c0.second)
-            val handle = com.vibetoon.domain.paint.DrawingGuides.hit(_guides.value, com.vibetoon.domain.paint.DrawingGuides.Point(c0.first, c0.second), radius)
+            // 0.3.3: и ручка поворота оси симметрии (напротив замка)
+            val handle = com.vibetoon.domain.paint.DrawingGuides.hit(_guides.value, com.vibetoon.domain.paint.DrawingGuides.Point(c0.first, c0.second), radius,
+                com.vibetoon.domain.paint.DrawingGuides.LOCK_DP * canvasPerDp())
             if (handle != null) { guideDrag = handle; swallowTap = true; return true }
         }
         selectedVectorId()?.let { vid ->

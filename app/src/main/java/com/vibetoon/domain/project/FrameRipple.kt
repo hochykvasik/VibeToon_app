@@ -73,6 +73,49 @@ object FrameRipple {
     }
 
     /**
+     * 0.3.3: левая ручка красной рамки - рисунок, начинающийся на [start], начинается с [newStart], а его конец
+     * остаётся на месте (длина = конец - начало). Влево рисунок растягивается только в пустой промежуток перед ним
+     * (на предыдущий рисунок не заходит), вправо - не короче 1 кадра; длина не больше [maxHold]. Начало упирается в
+     * границу - берётся ближайший допустимый кадр. null - рисунка нет или менять нечего.
+     */
+    fun resizeStart(cells: List<FrameCell>, start: Int, newStart: Int, duration: Int, maxDuration: Int, maxHold: Int = Int.MAX_VALUE): Edit? {
+        if (duration < 1 || maxHold < 1) return null
+        val sorted = cells.sortedBy { it.start }
+        val i = sorted.indexOfFirst { it.start == start }
+        if (i < 0) return null
+        val c = sorted[i]
+        val end = FrameMath.end(sorted, c, duration)
+        val prevEnd = if (i == 0) 0 else FrameMath.end(sorted, sorted[i - 1], duration)
+        val lo = maxOf(prevEnd, end - maxHold, 0)
+        val hi = end - 1
+        if (lo > hi) return null
+        val ns = newStart.coerceIn(lo, hi)
+        if (ns == c.start && (c.hold == 0 || c.hold == end - ns)) return null
+        val out = sorted.map { if (it === c) FrameCell(ns, c.file, end - ns) else it }
+        return fit(out, ns, duration, maxDuration)
+    }
+
+    /** 0.3.3: длина рисунка при перетаскивании правой ручки на [dxFrames] кадров (1..[maxHold]). */
+    fun draggedLength(len0: Int, dxFrames: Int, maxHold: Int): Int =
+        (len0.toLong() + dxFrames).coerceIn(1L, maxOf(1, maxHold).toLong()).toInt()
+
+    /**
+     * 0.3.3: какая ручка красной рамки под пальцем: 1 - левая (у [x0]), 2 - правая (у [x1]), null - ни одна (дальше
+     * [reach]). Ближе к какой - та и берётся; у узкого рисунка (уже двух ручек) правая важнее при равенстве -
+     * удлинение нужнее.
+     */
+    fun edgeHandle(x: Float, x0: Float, x1: Float, reach: Float): Int? {
+        if (!x.isFinite() || !x0.isFinite() || !x1.isFinite() || reach <= 0f) return null
+        val dl = kotlin.math.abs(x - x0)
+        val dr = kotlin.math.abs(x - x1)
+        return when {
+            dr <= reach && dr <= dl -> 2
+            dl <= reach -> 1
+            else -> null
+        }
+    }
+
+    /**
      * Перенос рисунка, начинающегося на [from], на кадр [to] (перетаскивание на таймлайне). На начало другого рисунка —
      * рисунки меняются местами (вместе с длинами). null - переносить нечего или некуда.
      */

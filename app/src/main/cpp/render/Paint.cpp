@@ -785,37 +785,43 @@ bool Renderer::brushPreview(int mode, float r, float g, float b, const BrushPres
 
 // 0.3.2: песочница конструктора кистей. Мазки запекаются по одному, как на холсте: штамп копится в своём буфере мазка
 // (те же правила mode, что у paintDabs), затем буфер ложится на холст песочницы с непрозрачностью штриха и режимом
-// смешивания кисти (brushext::bakeBlend). Раньше все штампы всех мазков шли в один буфер без запекания - ползунок
-// «Непрозрачность» и режим смешивания в песочнице ничего не меняли. Цели песочницы живут между вызовами (пересоздаются
-// при смене размера), освобождаются в release().
-bool Renderer::brushSandbox(int mode, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain,
-                            const float* dabs, int count, const int* starts, int strokeCount, float opacity,
-                            int w, int h, std::vector<uint8_t>& out) {
-    if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || !dabs || count <= 0) return false;
-    GlSave save;
-    if (!paintInit() || !progTex_ || !vao_) return false;
-    if (preset.grainMode != 0) grainTexture(preset.grainKind, grain);
-    if (!sandCanvasTex_ || sandW_ != w || sandH_ != h) {
-        sandboxFree();
-        sandCanvasTex_ = makeTarget(w, h);
-        sandCanvasFbo_ = makeFbo(sandCanvasTex_);
-        const bool a = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-        sandStrokeTex_ = makeTarget(w, h);
-        sandStrokeFbo_ = makeFbo(sandStrokeTex_);
-        const bool c = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-        if (!a || !c) { LOGW("sandbox targets incomplete %dx%d", w, h); sandboxFree(); return false; }
-        sandW_ = w; sandH_ = h;
-    }
-    glDisable(GL_SCISSOR_TEST);
-    glBindFramebuffer(GL_FRAMEBUFFER, sandCanvasFbo_);
-    glViewport(0, 0, w, h);
-    glClearColor(0.f, 0.f, 0.f, 0.f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    // ластик в песочнице - обычный чёрный мазок (его форма и зерно видны так же)
-    const int pm = mode == 2 ? 0 : mode;
-    const float col[3] = {mode == 2 ? 0.f : r, mode == 2 ? 0.f : g, mode == 2 ? 0.f : b};
-    const float op = std::isfinite(opacity) ? std::min(1.f, std::max(0.f, opacity)) : 1.f;
-    const brushext::BlendFn fn = brushext::bakeBlend(preset.ext.blend, false, false);
+// смешивания кисти (brushext::bakeBlend).
+// 0.3.3: цели песочницы и превью списка кистей разделены (раньше превью 256 x 64 пересоздавало большие цели открытой
+// песочницы при каждом обновлении списка - лишние выделения памяти GPU и подтормаживание). Превью - вызов без starts.
+// Плюс живой режим (brushSandboxLive): во время мазка рисуются только новые штампы, на экран читается только
+// изменённый прямоугольник.
+bool Renderer::sandEnsure(SandTargets& t, int w, int h, bool& created) {
+    created = false;
+    if (t.canvasTex && t.w == w && t.h == h) return true;
+    sandFree(t);
+    t.canvasTex = makeTarget(w, h);
+    t.canvasFbo = makeFbo(t.canvasTex);
+    const bool a = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    t.strokeTex = makeTarget(w, h);
+    t.strokeFbo = makeFbo(t.strokeTex);
+    const bool c = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    t.outTex = makeTarget(w, h);
+    t.outFbo = makeFbo(t.outTex);
+    const bool o = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (!a || !c || !o) { LOGW("sandbox targets incomplete %dx%d", w, h); sandFree(t); return false; }
+    t.w = w; t.h = h;
+    created = true;
+    return true;
+}
+
+void Renderer::sandFree(SandTargets& t) {
+    if (t.canvasFbo) glDeleteFramebuffers(1, &t.canvasFbo);
+    if (t.strokeFbo) glDeleteFramebuffers(1, &t.strokeFbo);
+    if (t.outFbo) glDeleteFramebuffers(1, &t.outFbo);
+    if (t.canvasTex) glDeleteTextures(1, &t.canvasTex);
+    if (t.strokeTex) glDeleteTextures(1, &t.strokeTex);
+    if (t.outTex) glDeleteTextures(1, &t.outTex);
+    t = SandTargets{};
+}
+
+// Буфер мазка [strokeTex] ложится в текущий FBO (w x h) с непрозрачностью и режимом смешивания; scissor - если задан.
+void Renderer::sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor) {
+    const brushext::BlendFn fn = brushext::bakeBlend(blend, false, false);
     auto gf = [](brushext::Factor f) -> GLenum {
         switch (f) {
             case brushext::kZero: return GL_ZERO;
@@ -828,54 +834,143 @@ bool Renderer::brushSandbox(int mode, float r, float g, float b, const BrushPres
         }
         return GL_ONE;
     };
+    glViewport(0, 0, w, h);
+    if (scissor) { glEnable(GL_SCISSOR_TEST); glScissor(scissor[0], scissor[1], scissor[2], scissor[3]); }
+    else glDisable(GL_SCISSOR_TEST);
+    glEnable(GL_BLEND);
+    glBlendEquation(GL_FUNC_ADD);
+    glBlendFuncSeparate(gf(fn.srcRgb), gf(fn.dstRgb), gf(fn.srcA), gf(fn.dstA));
+    glUseProgram(progTex_);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, strokeTex);
+    glUniform1i(uTexSampler_, 0);
+    glUniformMatrix3fv(uTexMvp_, 1, GL_FALSE, kPaintFull);
+    glUniform1f(uTexOpacity_, opacity);
+    glUniform1i(uTexMesh_, 0);
+    glUniform1i(uTexPersp_, 0);
+    glUniform1i(uTexWarp_, 0);
+    glUniform4f(uTexTurb_, 0.f, 0.f, 0.f, 0.f);
+    glUniform4f(uTexCrop_, 0.f, 0.f, 0.f, 0.f);
+    glUniform4f(uTexUv_, 0.f, 0.f, 0.f, 0.f);
+    glUniform1f(uTexLod_, 0.f);
+    glBindVertexArray(vao_);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glDisable(GL_SCISSOR_TEST);
+}
+
+bool Renderer::brushSandbox(int mode, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain,
+                            const float* dabs, int count, const int* starts, int strokeCount, float opacity,
+                            int w, int h, std::vector<uint8_t>& out) {
+    if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || !dabs || count <= 0) return false;
+    GlSave save;
+    if (!paintInit() || !progTex_ || !vao_) return false;
+    if (preset.grainMode != 0) grainTexture(preset.grainKind, grain);
+    SandTargets& t = starts ? sand_ : prev_;   // 0.3.3: превью списка кистей (без starts) - в своих целях
+    bool created = false;
+    if (!sandEnsure(t, w, h, created)) return false;
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_FRAMEBUFFER, t.canvasFbo);
+    glViewport(0, 0, w, h);
+    glClearColor(0.f, 0.f, 0.f, 0.f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    // ластик в песочнице - обычный чёрный мазок (его форма и зерно видны так же)
+    const int pm = mode == 2 ? 0 : mode;
+    const float col[3] = {mode == 2 ? 0.f : r, mode == 2 ? 0.f : g, mode == 2 ? 0.f : b};
+    const float op = std::isfinite(opacity) ? std::min(1.f, std::max(0.f, opacity)) : 1.f;
     const int strokes = (starts && strokeCount > 0) ? strokeCount : 1;
     for (int s = 0; s < strokes; ++s) {
         const int a = (starts && strokeCount > 0) ? std::max(0, std::min(count, starts[s])) : 0;
         const int e = (starts && s + 1 < strokes) ? std::max(a, std::min(count, starts[s + 1])) : count;
         if (e <= a) continue;
-        glBindFramebuffer(GL_FRAMEBUFFER, sandStrokeFbo_);
+        glBindFramebuffer(GL_FRAMEBUFFER, t.strokeFbo);
         glDisable(GL_SCISSOR_TEST);
         glClearColor(0.f, 0.f, 0.f, 0.f);
         glClear(GL_COLOR_BUFFER_BIT);
         BrushPreset p = preset;
         paintDrawDabs(pm, col, p, dabs + static_cast<size_t>(a) * kDabStride, e - a, w, h);
-        glBindFramebuffer(GL_FRAMEBUFFER, sandCanvasFbo_);
-        glViewport(0, 0, w, h);
-        glDisable(GL_SCISSOR_TEST);
-        glEnable(GL_BLEND);
-        glBlendEquation(GL_FUNC_ADD);
-        glBlendFuncSeparate(gf(fn.srcRgb), gf(fn.dstRgb), gf(fn.srcA), gf(fn.dstA));
-        glUseProgram(progTex_);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, sandStrokeTex_);
-        glUniform1i(uTexSampler_, 0);
-        glUniformMatrix3fv(uTexMvp_, 1, GL_FALSE, kPaintFull);
-        glUniform1f(uTexOpacity_, op);
-        glUniform1i(uTexMesh_, 0);
-        glUniform1i(uTexPersp_, 0);
-        glUniform1i(uTexWarp_, 0);
-        glUniform4f(uTexTurb_, 0.f, 0.f, 0.f, 0.f);
-        glUniform4f(uTexCrop_, 0.f, 0.f, 0.f, 0.f);
-        glUniform4f(uTexUv_, 0.f, 0.f, 0.f, 0.f);
-        glUniform1f(uTexLod_, 0.f);
-        glBindVertexArray(vao_);
-        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glBindFramebuffer(GL_FRAMEBUFFER, t.canvasFbo);
+        sandBakeStroke(t.strokeTex, preset.ext.blend, op, w, h, nullptr);
     }
     out.assign(static_cast<size_t>(w) * h * 4, 0);
-    glBindFramebuffer(GL_FRAMEBUFFER, sandCanvasFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, t.canvasFbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     return checkGl("brushSandbox");
 }
 
+// 0.3.3: живой мазок песочницы. flags: kLiveReset - холст песочницы очищается (первый мазок после «Очистить»),
+// kLiveBegin - новый мазок (буфер мазка очищается), kLiveEnd - мазок закончен (буфер запекается в холст).
+// Новые штампы рисуются в буфер мазка; изменённый прямоугольник (холст + мазок) собирается в цели вывода и
+// читается в out; rect - x, y, w, h (строка 0 - верх, как у brushSandbox). Нет изменений - rect нулевой, out пуст.
+bool Renderer::brushSandboxLive(int mode, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain,
+                                const float* dabs, int count, int flags, float opacity, int w, int h,
+                                int rect[4], std::vector<uint8_t>& out) {
+    rect[0] = rect[1] = rect[2] = rect[3] = 0;
+    out.clear();
+    if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return false;
+    GlSave save;
+    if (!paintInit() || !progTex_ || !vao_) return false;
+    if (preset.grainMode != 0) grainTexture(preset.grainKind, grain);
+    bool created = false;
+    if (!sandEnsure(sand_, w, h, created)) return false;
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.f, 0.f, 0.f, 0.f);
+    if (created || (flags & kLiveReset)) {
+        glBindFramebuffer(GL_FRAMEBUFFER, sand_.canvasFbo);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glBindFramebuffer(GL_FRAMEBUFFER, sand_.outFbo);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    if (created || (flags & kLiveBegin)) {
+        glBindFramebuffer(GL_FRAMEBUFFER, sand_.strokeFbo);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    const float op = std::isfinite(opacity) ? std::min(1.f, std::max(0.f, opacity)) : 1.f;
+    if (dabs && count > 0) {
+        const int pm = mode == 2 ? 0 : mode;
+        const float col[3] = {mode == 2 ? 0.f : r, mode == 2 ? 0.f : g, mode == 2 ? 0.f : b};
+        glBindFramebuffer(GL_FRAMEBUFFER, sand_.strokeFbo);
+        BrushPreset p = preset;
+        paintDrawDabs(pm, col, p, dabs, count, w, h);
+        int x0 = w, y0 = h, x1 = 0, y1 = 0;
+        for (int i = 0; i < count; ++i) {
+            const float cx = dabs[i * kDabStride], cy = dabs[i * kDabStride + 1];
+            // размытие и разброс увеличивают пятно штампа: запас как у paintDabs (+2 px) и на размытие
+            const float rr = std::fabs(dabs[i * kDabStride + 2]) * (1.f + std::max(0.f, dabs[i * kDabStride + 5])) + 3.f;
+            if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(rr)) continue;
+            x0 = std::min(x0, static_cast<int>(std::floor(cx - rr)));
+            y0 = std::min(y0, static_cast<int>(std::floor(cy - rr)));
+            x1 = std::max(x1, static_cast<int>(std::ceil(cx + rr)));
+            y1 = std::max(y1, static_cast<int>(std::ceil(cy + rr)));
+        }
+        x0 = std::max(0, x0); y0 = std::max(0, y0); x1 = std::min(w, x1); y1 = std::min(h, y1);
+        if (x1 > x0 && y1 > y0) {
+            const int rw = x1 - x0, rh = y1 - y0;
+            // вывод в прямоугольнике: холст (готовые мазки) + весь текущий мазок
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, sand_.canvasFbo);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sand_.outFbo);
+            glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_FRAMEBUFFER, sand_.outFbo);
+            const int sc[4] = {x0, y0, rw, rh};
+            sandBakeStroke(sand_.strokeTex, preset.ext.blend, op, w, h, sc);
+            out.assign(static_cast<size_t>(rw) * rh * 4, 0);
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadPixels(x0, y0, rw, rh, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+            rect[0] = x0; rect[1] = y0; rect[2] = rw; rect[3] = rh;
+        }
+    }
+    if (flags & kLiveEnd) {
+        glBindFramebuffer(GL_FRAMEBUFFER, sand_.canvasFbo);
+        sandBakeStroke(sand_.strokeTex, preset.ext.blend, op, w, h, nullptr);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    return checkGl("brushSandboxLive");
+}
+
 void Renderer::sandboxFree() {
-    if (sandCanvasFbo_) glDeleteFramebuffers(1, &sandCanvasFbo_);
-    if (sandStrokeFbo_) glDeleteFramebuffers(1, &sandStrokeFbo_);
-    if (sandCanvasTex_) glDeleteTextures(1, &sandCanvasTex_);
-    if (sandStrokeTex_) glDeleteTextures(1, &sandStrokeTex_);
-    sandCanvasFbo_ = sandStrokeFbo_ = sandCanvasTex_ = sandStrokeTex_ = 0;
-    sandW_ = sandH_ = 0;
+    sandFree(sand_);
+    sandFree(prev_);
 }
 
 }  // namespace vt
