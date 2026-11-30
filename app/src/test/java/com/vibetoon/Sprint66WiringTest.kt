@@ -50,7 +50,7 @@ class Sprint66WiringTest {
 
     @Test fun interpolationAndMultiImportWired() {
         assertTrue(vm.contains("st.curve = curve"))
-        assertTrue("зеркала симметрии - той же кривой", vm.contains("DabStroker(params).also { it.curve = curve }"))
+        assertTrue("зеркала симметрии - той же кривой", vm.contains("DabStroker(params).also { it.curve = curve; prepStroker(it) }"))
         assertTrue(vm.contains("fun importImages(uris: List<Uri>, asSymbol: Boolean)"))
         val screen = text("src/main/java/com/vibetoon/ui/MainScreen.kt")
         assertTrue(screen.contains("vm.importImages(uris, importSettings?.importImagesAsSymbols == true)"))

@@ -50,7 +50,7 @@ class Sprint49WiringTest {
 
     @Test fun curveEditorHasClipboardAndUserCurves() {
         val ed = kt("ui/timeline/CurveEditor.kt")
-        assertTrue(ed.contains("onCopy(curve)"))
+        assertTrue(ed.contains("onCopy(curve.looped(loop))"))   // 0.3.7: копируется форма вместе с циклом
         assertTrue(ed.contains("CurveClipboard.valid(clipboard)"))
         assertTrue(ed.contains("\"Мои кривые\""))
         assertTrue(ed.contains("SaveCurveDialog("))

@@ -45,10 +45,15 @@ fun AdaptiveDialog(
     maxWidth: Dp = 560.dp,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     scrollable: Boolean = true,
+    /** 0.3.2: кнопки справа от заголовка (экономят строку кнопок внизу на низком экране). */
+    headerActions: (@Composable RowScope.() -> Unit)? = null,
+    /** 0.3.2: слой поверх всего окна диалога (подсказки урока: у диалога своё окно, подсветка редактора его не видит). */
+    overlay: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Dialog(onDismissRequest = onDismissRequest, properties = fullWindowDialogProperties()) {
         FullWindowDialogSetup()
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(
             Modifier.fillMaxSize()
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismissRequest)
@@ -65,7 +70,11 @@ fun AdaptiveDialog(
                     .clickable(remember { MutableInteractionSource() }, indication = null) { }
             ) {
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
+                    if (headerActions == null) Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
+                    else Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, modifier = Modifier.weight(1f))
+                        headerActions()
+                    }
                     val body = Modifier.weight(1f, fill = false).fillMaxWidth()
                     Column(if (scrollable) body.verticalScroll(rememberScrollState()) else body, verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
                     if (buttons != null) Row(
@@ -74,6 +83,8 @@ fun AdaptiveDialog(
                     ) { buttons() }
                 }
             }
+        }
+        overlay?.invoke()
         }
     }
 }

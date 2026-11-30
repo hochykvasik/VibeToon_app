@@ -91,5 +91,12 @@ inline bool entryAllowed(int w, int h, int screenW, int screenH) {
     return static_cast<double>(w) * h <= 0.5 * static_cast<double>(screenW) * screenH;
 }
 
+// 0.3.5: призраки кальки (Onion Skin) меняются почти каждый кадр скраббинга/Play: результат их тонировки не кэшируется
+// (иначе записи на 128 МБ бюджета кэша вытесняли бы эффекты настоящих слоёв). Диапазоны id - MainViewModel.GHOST_BASE
+// (кальки рисунков, 900 000+) и OnionTween.MEDIA_POOL / PSD_POOL (калька твиннинга).
+inline bool onionGhost(int id) {
+    return (id >= 899000 && id < 1000000) || (id >= 99000 && id < 99768);
+}
+
 }  // namespace fxcache
 }  // namespace vt

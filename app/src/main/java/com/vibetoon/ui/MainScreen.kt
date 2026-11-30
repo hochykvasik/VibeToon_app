@@ -218,6 +218,17 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     val curveClip by vm.curveClipboard.collectAsStateWithLifecycle()
     val curveSettings = com.vibetoon.ui.theme.LocalAppSettings.current
     // спринт 49: «Копировать»/«Вставить» и свои кривые («Сохранить…», «Пресеты» → «Мои кривые», удаление)
+    // 0.3.8: урок «Ключи и графики» открывает окно графика на шагах про него и закрывает, если открыл сам
+    val curveCoach = com.vibetoon.ui.shell.Coach.session?.steps?.getOrNull(com.vibetoon.ui.shell.Coach.index)?.targets
+    var curveByCoach by remember { mutableStateOf(false) }
+    LaunchedEffect(curveCoach) {
+        val need = curveCoach?.any { com.vibetoon.domain.tutorial.CurveCoach.inDialog(it) } == true
+        if (need && !vm.curveEditor.value) { vm.openCurveEditor(true); curveByCoach = vm.curveEditor.value }
+        else if (!need && curveByCoach) {
+            if (com.vibetoon.ui.shell.Coach.session != null && vm.curveEditor.value) vm.openCurveEditor(false)
+            curveByCoach = false
+        }
+    }
     if (curveOpen) com.vibetoon.ui.timeline.CurveEditorDialog(
         vm.currentCurve(), onChange = { c, first -> vm.setCurve(c, first) }, title = curveTitle, note = curveNote,
         clipboard = curveClip, onCopy = vm::copyCurve,
@@ -396,6 +407,11 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
                     for (i in 0 until line.size / 2 - 1) {
                         val a = Offset(line[i * 2], line[i * 2 + 1]); val b = Offset(line[i * 2 + 2], line[i * 2 + 3])
                         drawLine(dark, a, b, 4.dp.toPx()); drawLine(white, a, b, 2.dp.toPx())
+                    }
+                    // 0.3.0: контур лассо-заливки показывается замкнутым - так он и зальётся при отпускании
+                    if (d.kind == 2 && d.closed && line.size >= 6) {
+                        val a = Offset(line[line.size - 2], line[line.size - 1]); val b = Offset(line[0], line[1])
+                        drawLine(dark, a, b, 4.dp.toPx()); drawLine(white.copy(alpha = 0.6f), a, b, 2.dp.toPx())
                     }
                     if (d.kind == 3) drawBezierHandles(d, dark)
                     if (d.kind == 5 && p.size >= 2) {
@@ -1127,23 +1143,60 @@ private fun DrawingGuideLayer(vm: MainViewModel) {
         com.vibetoon.domain.paint.DrawingGuides.overlay(g.copy(symmetry = com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF), view.canvasWidth, view.canvasHeight)
     }
     val symmetryLines = remember(g, view.canvasWidth, view.canvasHeight) {
-        com.vibetoon.domain.paint.DrawingGuides.overlay(g.copy(kind = com.vibetoon.domain.paint.DrawingGuides.Kind.OFF), view.canvasWidth, view.canvasHeight)
+        com.vibetoon.domain.paint.DrawingGuides.symmetryLines(g, view.canvasWidth.toFloat(), view.canvasHeight.toFloat())
     }
-    val handles = remember(g) { com.vibetoon.domain.paint.DrawingGuides.handles(g) }
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         if (view.width <= 0f || view.height <= 0f || view.canvasWidth <= 0 || view.canvasHeight <= 0) return@Canvas
         fun pt(x: Float, y: Float): Offset {
             val (sx, sy) = view.camera.toScreen(x, y, view.width, view.height, view.canvasWidth, view.canvasHeight)
             return Offset(sx, sy)
         }
-        fun polyline(line: FloatArray, color: Color, width: Float) {
-            for (i in 0 until line.size / 2 - 1) drawLine(color, pt(line[i * 2], line[i * 2 + 1]), pt(line[i * 2 + 2], line[i * 2 + 3]), width)
+        fun polyline(line: FloatArray, color: Color, width: Float, effect: androidx.compose.ui.graphics.PathEffect? = null) {
+            for (i in 0 until line.size / 2 - 1) drawLine(color, pt(line[i * 2], line[i * 2 + 1]), pt(line[i * 2 + 2], line[i * 2 + 3]), width, pathEffect = effect)
         }
+        // 0.3.3: пикселей холста в dp экрана - замок и ручка поворота на постоянном экранном расстоянии от центра оси
+        val c0 = view.camera.toCanvas(view.width / 2f, view.height / 2f, view.width, view.height, view.canvasWidth, view.canvasHeight)
+        val c1 = view.camera.toCanvas(view.width / 2f + 100.dp.toPx(), view.height / 2f, view.width, view.height, view.canvasWidth, view.canvasHeight)
+        val perDp = (kotlin.math.hypot(c1.first - c0.first, c1.second - c0.second) / 100f).takeIf { it.isFinite() && it > 0f } ?: 1f
+        val lockR = com.vibetoon.domain.paint.DrawingGuides.LOCK_DP * perDp
+        val handles = com.vibetoon.domain.paint.DrawingGuides.handles(g, lockR)
         val guideColor = Color(0xFF7C4DFF).copy(alpha = .55f)
-        val symmetryColor = Color(0xFF00B8D4).copy(alpha = .85f)
+        val symmetryColor = Color(0xFF00B8D4).copy(alpha = .9f)
         for (line in guideLines) polyline(line, guideColor, 1.dp.toPx())
-        for (line in symmetryLines) { polyline(line, Color.Black.copy(alpha = .4f), 3.dp.toPx()); polyline(line, symmetryColor, 1.5f.dp.toPx()) }
-        for ((_, p) in handles) {
+        // 0.3.3: оси симметрии - пунктир (тёмная подложка видна на светлом рисунке)
+        val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx()))
+        for (line in symmetryLines) { polyline(line, Color.Black.copy(alpha = .4f), 3.dp.toPx(), dash); polyline(line, symmetryColor, 1.5f.dp.toPx(), dash) }
+        // 0.3.3: замок на оси - касание закрепляет/освобождает ось (векторный значок: дужка и корпус)
+        com.vibetoon.domain.paint.DrawingGuides.lockPoint(g, lockR)?.let { lp ->
+            val c = pt(lp.x, lp.y)
+            val r = 13.dp.toPx()
+            drawCircle(Color.Black.copy(alpha = .6f), r + 2.dp.toPx(), c)
+            drawCircle(if (g.symLocked) symmetryColor else Color(0xFF37474F), r, c)
+            val bw = 11.dp.toPx(); val bh = 8.dp.toPx()
+            val bodyTop = c.y - bh / 2f + 2.dp.toPx()
+            val sh = 4.dp.toPx()
+            val shackle = androidx.compose.ui.graphics.Path().apply {
+                val lx = c.x - sh; val rx = c.x + sh
+                val top = bodyTop - 7.dp.toPx()
+                moveTo(lx, bodyTop)
+                lineTo(lx, top + sh)
+                arcTo(androidx.compose.ui.geometry.Rect(lx, top, rx, top + 2 * sh), 180f, 180f, false)
+                // открытый замок: правая часть дужки не доходит до корпуса
+                lineTo(rx, if (g.symLocked) bodyTop else top + sh + 1.dp.toPx())
+            }
+            drawPath(shackle, Color.White, style = Stroke(2.dp.toPx()))
+            drawRoundRect(Color.White, Offset(c.x - bw / 2f, bodyTop), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx(), 2.dp.toPx()))
+        }
+        for ((h, p) in handles) {
+            if (h == com.vibetoon.domain.paint.DrawingGuides.Handle.SYM_ROTATE) {
+                // ручка поворота: кольцо со стрелкой по кругу (только в режиме правки)
+                if (!edit) continue
+                val c = pt(p.x, p.y)
+                drawCircle(Color.Black.copy(alpha = .6f), 11.dp.toPx(), c)
+                drawCircle(Color(0xFFFFB300), 9.dp.toPx(), c, style = Stroke(2.5f.dp.toPx()))
+                drawCircle(Color(0xFFFFB300), 3.dp.toPx(), c)
+                continue
+            }
             val c = pt(p.x, p.y)
             drawCircle(Color.Black.copy(alpha = .6f), (if (edit) 10 else 6).dp.toPx(), c)
             drawCircle(if (edit) Color(0xFFFFB300) else Color.White, (if (edit) 8 else 4).dp.toPx(), c)

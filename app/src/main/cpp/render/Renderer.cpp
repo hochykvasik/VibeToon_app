@@ -596,7 +596,8 @@ int Renderer::initGL() {
     progDab_ = dabVao_ = dabVbo_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     paintW_ = paintH_ = 0;
     paintActive_ = false;
-    grainTex_[0] = grainTex_[1] = grainTex_[2] = grainTex_[3] = 0;
+    for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)
+    freeBrushTextures(false);               // 0.3.0: текстуры кончиков/узоров прошлого контекста
     curFbo_ = 0;
     return checkGl("initGL") ? maxTex : -1;
 }
@@ -1862,7 +1863,7 @@ void Renderer::drawLayer(const Item& it, float opacity, int blend, bool clipMode
     const float reach = chainReach(chain.data(), static_cast<int>(chain.size()));
     const bool deformed = meshes_.count(it.layerId) || warps_.count(it.layerId) || persps_.count(it.layerId) || turbs_.count(it.layerId);
     // Кэш результата: та же сцена и вид - без проходов эффектов; во время жеста камеры - с преобразованием вида.
-    const bool cacheable = fxCacheEnabled() && !deformed && reach >= 0.f;
+    const bool cacheable = fxCacheEnabled() && !deformed && reach >= 0.f && !fxcache::onionGhost(it.layerId);   // 0.3.5: призраки кальки - без кэша
     const uint64_t fxKey = cacheable ? fxContentKey(it, fx->second) : 0;
     if (cacheable && drawFxFromCache(it, va, reach, opacity, blend, fxKey)) return;
     const float W = static_cast<float>(width_), H = static_cast<float>(height_);
@@ -2521,7 +2522,9 @@ void Renderer::release() {
     releaseTargets();
     releaseEditorTarget();
     paintFreeTargets();
+    sandboxFree();   // 0.3.2: цели песочницы конструктора кистей
     for (GLuint& gt : grainTex_) { if (gt) glDeleteTextures(1, &gt); gt = 0; }
+    freeBrushTextures(true);
     if (layerFbo_) glDeleteFramebuffers(1, &layerFbo_);
     if (dabVbo_) glDeleteBuffers(1, &dabVbo_);
     if (dabVao_) glDeleteVertexArrays(1, &dabVao_);

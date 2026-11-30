@@ -45,25 +45,28 @@ class MediaModelTest {
 
     // ---- размещение на холсте ----
 
-    @Test fun bigImageIsShrunkToEightyPercentAndCentered() {
+    // 0.3.0: импорт вписывается в холст целиком (раньше - 80 % без увеличения)
+    @Test fun bigImageIsFittedToCanvasAndCentered() {
         val r = ProjectMath.fitInside(4000, 2000, 1000, 1000)
-        assertEquals(800f, r[2], 1e-3f)     // ширина 80% холста
-        assertEquals(400f, r[3], 1e-3f)     // пропорции сохранены
-        assertEquals(100f, r[0], 1e-3f)     // по центру
-        assertEquals(300f, r[1], 1e-3f)
+        assertEquals(1000f, r[2], 1e-3f)    // по ширине холста
+        assertEquals(500f, r[3], 1e-3f)     // пропорции сохранены
+        assertEquals(0f, r[0], 1e-3f)       // по центру
+        assertEquals(250f, r[1], 1e-3f)
     }
 
-    @Test fun smallImageIsNotUpscaled() {
+    @Test fun smallImageIsUpscaledToCanvas() {
         val r = ProjectMath.fitInside(100, 50, 1000, 1000)
-        assertEquals(100f, r[2], 1e-3f)
-        assertEquals(50f, r[3], 1e-3f)
-        assertEquals(450f, r[0], 1e-3f)
+        assertEquals(1000f, r[2], 1e-3f)
+        assertEquals(500f, r[3], 1e-3f)
+        assertEquals(0f, r[0], 1e-3f)
+        assertEquals(250f, r[1], 1e-3f)
     }
 
     @Test fun tallImageFitsByHeight() {
         val r = ProjectMath.fitInside(1000, 4000, 1000, 1000)
-        assertEquals(800f, r[3], 1e-3f)
-        assertEquals(200f, r[2], 1e-3f)
+        assertEquals(1000f, r[3], 1e-3f)
+        assertEquals(250f, r[2], 1e-3f)
+        assertEquals(375f, r[0], 1e-3f)
     }
 
     @Test fun audioLengthInFrames() {

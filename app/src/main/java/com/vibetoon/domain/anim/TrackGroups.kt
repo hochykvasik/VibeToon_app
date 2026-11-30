@@ -104,6 +104,17 @@ object TrackGroups {
         return fs
     }
 
+    /**
+     * 0.3.3: кадры, на которых у слоя есть ключи эффектов (Spin, Swing, Glow и др. - EffectTracks): на таймлайне они
+     * рисуются звездой-искрой, а не ромбом. Копирование, вставка, удаление, растяжение и кривые - как у остальных.
+     */
+    fun effectFrames(layerId: Int, tracks: Map<Int, AnimationTrack>): Set<Int> {
+        val fs = HashSet<Int>()
+        if (layerId !in 0..EffectTracks.MAX_LAYER) return fs
+        for (id in ids(layerId, tracks)) if (EffectTracks.belongs(id, layerId)) tracks[id]?.keys?.mapTo(fs) { it.frame }
+        return fs
+    }
+
     /** Тот же «слот» дорожки на другом слое [to] (трансформация, точка Warp, вершина, угол, параметр, пин) или null. */
     fun remap(id: Int, from: Int, to: Int): Int? {
         if (id == from) return to

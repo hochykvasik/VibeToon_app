@@ -203,7 +203,6 @@ FX вкл: правки точек пишутся в ключевые кадры
 FX выкл (Bind Pose): правки меняют базовую форму|FX off (Bind Pose): edits change the base shape
 Warp слоя сброшен|Layer warp reset
 Перспектива слоя сброшена|Layer perspective reset
-Liquify: выберите слой и проведите пальцем (правка необратимо меняет пиксели слоя)|Liquify: select a layer and drag (the edit permanently changes the layer's pixels)
 Не удалось открыть картинку|Could not open the image
 Слой готовится, повторите мазок|The layer is getting ready, repeat the stroke
 Liquify: выберите один слой (картинка или слой PSD)|Liquify: select one layer (image or PSD layer)
@@ -411,7 +410,7 @@ Warp · FX выкл: базовая форма|Warp · FX off: base shape
 Включите Bind Pose, чтобы двигать кости, не искажая картинку, и подогнать скелет под персонажа.|Turn on Bind Pose to move bones without distorting the image and fit the skeleton to the character.
 тумблер на холсте вверху слева|toggle at the top left of the canvas
 Привяжите слои|Bind layers
-«Автопривязка» привязывает слои сама. Для ручной привязки: «Лассо», обведите слои руки, выберите кость и нажмите «Привязать».|“Auto bind” binds layers by itself. For manual binding: “Lasso” the arm layers, select a bone and tap “Bind”.
+«Автопривязка» привязывает слои сама. Для ручной привязки выберите кость инструментом «Кости», затем инструмент «Лассо» - сверху появятся способы выбора слоёв.|“Auto bind” binds layers by itself. For manual binding, select a bone with the “Bones” tool, then the “Lasso” tool - the ways to pick layers appear at the top.
 плавающая панель на холсте|floating panel on the canvas
 Анимируйте|Animate
 Переключите тумблер на Animation, выберите инструмент «Кости» и тяните конец кости.|Switch the toggle to Animation, choose the “Bones” tool and drag the end of a bone.
@@ -1820,7 +1819,7 @@ Hold - резкая смена формы. Остальные переходы �
 Группа: эффекты применяются к группе целиком - на холсте, в Play и экспорте (ключи на строке группы). Ниже своих - прежняя общая цепочка вложенных слоёв|Group: effects apply to the whole group - on the canvas, in Play and export (keys on the group row). Below the group's own effects is the former shared chain of nested layers
 Группа: эффекты применяются к группе целиком - на холсте, в Play и экспорте (ключи на строке группы), независимо от слоёв внутри|Group: effects apply to the whole group - on the canvas, in Play and export (keys on the group row), regardless of the layers inside
 Слой продублирован без анимации|Layer duplicated without animation
-Калька включена: соседние рисунки слоя или соседние слои-рисунки; долгое нажатие - глубина, шаг, прозрачность и цвета|Onion skin on: neighboring drawings of the layer or neighboring drawing layers; long press for depth, step, opacity and colors
+Калька включена: соседние рисунки, слои-рисунки или анимация по ключам (t ± шаг); долгое нажатие - глубина, шаг, прозрачность и цвета|Onion skin on: neighboring drawings, drawing layers or key animation (t ± step); long-press for depth, step, opacity and colors
 Длина нового кадра: {}|New frame length: {}
 Новый кадр: {}, длина {}|New frame: {}, length {}
 Длина слоя-рисунка: {}|Drawing layer length: {}
@@ -1844,7 +1843,7 @@ Hold - резкая смена формы. Остальные переходы �
 через {}|skip {}
 Калька во время воспроизведения|Onion skin during playback
 Соседние слои-рисунки (Рисунок 1, Рисунок 2…) тоже|Neighboring drawing layers (Drawing 1, Drawing 2…) too
-Работает на слое с кадрами (кнопка «+ Кадр») и на рисунках-слоях лесенкой: призраки - соседние слои той же группы со своими плашками. Настройки сохраняются в настройках приложения и в резервной копии настроек.|Works on a layer with frames (the + Frame button) and on staggered drawing layers: ghosts are neighboring layers of the same group with their own clips. Settings are kept in the app settings and in the settings backup.
+Работает на слое с кадрами (кнопка «+ Кадр»), на рисунках-слоях лесенкой (призраки - соседние слои той же группы со своими плашками) и на анимации по ключам. Настройки сохраняются в настройках приложения и в резервной копии настроек.|Works on a layer with frames (the + Frame button), on staggered drawing layers (ghosts are neighboring layers of the same group with their own clips) and on key animation. Settings are kept in the app settings and in the settings backup.
 < Кадр|< Frame
 Кадр >|Frame >
 + Кадр|+ Frame
@@ -1906,7 +1905,7 @@ PSD проекта уже разложен на слои: выберите др�
 Вкладка «Свойства»: положение, масштаб, поворот, цвет, «Обрезка» и «Эффекты» (размытие, свечение, Turbulent). Прозрачность «Непр.» и режим наложения (Multiply, Screen…) - под списком слоёв у выбранного слоя.|The “Properties” tab: position, scale, rotation, color, “Crop” and “Effects” (blur, glow, Turbulent). Opacity “Opac.” and the blend mode (Multiply, Screen…) are below the layer list for the selected layer.
 Выберите объект, поставьте плейхед на кадр, измените объект и нажмите «◆ Add Key». Между ключами движение считается само; «Кривые (Easing)» на панели инструментов таймлайна задают плавность.|Select an object, put the playhead on a frame, change the object and tap “◆ Add Key”. Motion between keys is computed automatically; “Curves (Easing)” on the timeline toolbar sets the smoothness.
 Покадровая анимация|Frame-by-frame animation
-Выберите слой (или ⊕ → «Анимационный (покадровый)»): под панелью воспроизведения появится строка рисунков. «+ Кадр» ставит следующий чистый рисунок длиной «Новый кадр: N» - эту плашку можно тянуть пальцем. «Длина:» − / + меняет длину рисунка (удерживайте - быстрее). «Калька (Onion Skin)» показывает соседние рисунки: прошлые красным, будущие зелёным. Подробно - урок «Покадровая анимация».|Select a layer (or ⊕ → “Animation (frame-by-frame)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” - you can drag this chip with a finger. “Length:” − / + changes the drawing length (hold for faster). “Onion skin” shows neighboring drawings: past ones in red, future ones in green. Details are in the “Frame-by-frame animation” lesson.
+Выберите слой (или ⊕ → «Анимационный (покадровый)»): под панелью воспроизведения появится строка рисунков. «+ Кадр» ставит следующий чистый рисунок длиной «Новый кадр: N» (плашку можно тянуть). «Длина:» − / + меняет длину рисунка. «Калька (Onion Skin)» показывает прошлые рисунки красным, будущие зелёным. Подробно - урок «Покадровая анимация».|Select a layer (or ⊕ → “Animation (frame-by-frame)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” (you can drag the chip). “Length:” − / + changes the drawing length. “Onion skin” shows past drawings in red and future ones in green. Details are in the “Frame-by-frame animation” lesson.
 строка рисунков под панелью воспроизведения (у выбранного слоя)|drawings row below the playback bar (for the selected layer)
 В режиме «Сетка» выберите слой и нажмите «Авто-сетка» - или инструментом «+Пин» коснитесь слоя, сетка построится сама. Пины гнут картинку плавно, как резину: «+Пин» ставит пин, «Пин» тянет его.|In the “Mesh” mode select a layer and tap “Auto mesh” - or touch the layer with the “+Pin” tool and the mesh is built automatically. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.
 Каждая тема подробно - в карточках ниже: холст, текст, покадровая анимация, кости, Mesh, слои, липсинг, таймлайн.|Each topic in detail is in the cards below: canvas, text, frame-by-frame animation, bones, mesh, layers, lip sync, timeline.
@@ -1933,10 +1932,10 @@ PSD проекта уже разложен на слои: выберите др�
 «< Кадр» и «Кадр >» прыгают к предыдущему и следующему рисунку. Стрелки «Предыдущий кадр» и «Следующий кадр» на панели воспроизведения шагают по одному кадру; в «Настройках» пункт «Вперёд/назад: кадры (иначе рисунки)» переключает их на прыжки по рисункам.|“< Frame” and “Frame >” jump to the previous and next drawing. The “Previous frame” and “Next frame” arrows on the playback bar step one frame at a time; in “Settings” the “Forward/Backward: frames (otherwise drawings)” option switches them to jumping between drawings.
 строка рисунков, слева|drawings row, on the left
 Рисунки отдельными слоями|Drawings as separate layers
-Можно вести каждый рисунок отдельным слоем со своей плашкой (Рисунок 1, Рисунок 2… лесенкой). Если у выбранной картинки нет своих рисунков, но есть плашка, «+ Кадр» создаёт новый слой-рисунок прямо над текущим: его плашка начинается там, где кончилась плашка текущего. «Дубль кадра» копирует слой следом, «Длина:» − / + меняют длину плашки, «< Кадр» и «Кадр >» выбирают соседний слой-рисунок.|You can keep each drawing on its own layer with its own clip (Drawing 1, Drawing 2… staggered). If the selected image has no drawings of its own but has a clip, “+ Frame” creates a new drawing layer right above it: its clip starts where the current clip ends. “Duplicate frame” copies the layer right after it, “Length:” − / + change the clip length, “< Frame” and “Frame >” select the neighboring drawing layer.
+Каждый рисунок можно вести отдельным слоем со своей плашкой (Рисунок 1, Рисунок 2… лесенкой). Если у картинки нет своих рисунков, «+ Кадр» создаёт слой-рисунок над текущим, его плашка начинается в конце текущей. «Дубль кадра» копирует слой следом, «Длина:» − / + меняют длину плашки, «< Кадр» и «Кадр >» выбирают соседний слой-рисунок.|Each drawing can live on its own layer with its own clip (Drawing 1, Drawing 2… staggered). If the image has no drawings of its own, “+ Frame” creates a drawing layer above it, and its clip starts where the current one ends. “Duplicate frame” copies the layer right after it, “Length:” − / + change the clip length, “< Frame” and “Frame >” select the neighboring drawing layer.
 Включите «Калька (Onion Skin)» на панели воспроизведения: соседние рисунки видны полупрозрачно - предыдущие красным, следующие зелёным, ближайший ярче. Работает и на слое с рисунками, и на слоях-рисунках одной группы.|Turn on “Onion skin” on the playback bar: neighboring drawings are shown semi-transparent - previous ones in red, next ones in green, the nearest one brighter. It works both on a layer with drawings and on drawing layers of one group.
 Настройки кальки|Onion skin settings
-Долгое нажатие на кнопку кальки: «Глубина» (0-4 рисунка до и после), «Прозрачность» и «Цвет» каждой стороны, «Шаг» (каждый или через 1-3 рисунка), «Калька во время воспроизведения», «Соседние слои-рисунки… тоже», «Затухание», «Тонировать цветом» и «Out of Pegs». «Сбросить» возвращает исходные значения.|Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Neighboring drawing layers… too”, “Falloff”, “Tint with color” and “Out of Pegs”. “Reset” restores the defaults.
+Долгое нажатие на кнопку кальки: «Глубина» (0-4 рисунка до и после), «Прозрачность» и «Цвет» каждой стороны, «Шаг» (каждый или через 1-3 рисунка), «Калька во время воспроизведения», «Соседние слои-рисунки… тоже», «Затухание», «Тонировать цветом», «Out of Pegs» и раздел «Твиннинг» (калька для анимации по ключам). «Сбросить» - исходные значения.|Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Neighboring drawing layers… too”, “Falloff”, “Tint with color”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.
 долгое нажатие на кнопку кальки|long-press the onion skin button
 Проверьте в движении|Check it in motion
 «Играть»: рисунки сменяются со своими длинами, пустые промежутки пусты. Калька в Play видна, если включена «Калька во время воспроизведения». Экспорт GIF и MP4 показывает те же отрезки.|“Play”: drawings change with their own lengths, empty gaps stay empty. Onion skin is visible during playback if “Onion skin during playback” is on. GIF and MP4 export shows the same segments.
@@ -2141,7 +2140,7 @@ GIF импортируется по одному (анимация)|GIF files ar
 Открыть всё равно|Open anyway
 «Выделение ключей рамкой»: обведите ромбы ключей - появится строка действий. «Копировать» запоминает ключи, «Вырезать» запоминает и убирает, «Вставить» ставит их с кадра плейхеда, «Дублировать» - сразу после выделенных. «Кривые (Easing)» открывает график плавности: тяните узел и его усики. Подробно - урок про ключи и графики.|“Box-select keys”: draw around the key diamonds and an action row appears. “Copy” remembers the keys, “Cut” remembers and removes them, “Paste” places them starting at the playhead frame, “Duplicate” right after the selected ones. “Curves (Easing)” opens the smoothness graph: drag a node and its handles. Details are in the lesson on keys and graphs.
 «Дублировать» ставит копию выделенных ключей сразу после последнего выделенного кадра - удобно повторить движение. Скопированное раньше при этом остаётся: «Вставить» вставит прежние ключи. «Растянуть ×2», «Сжать ÷2» и «Реверс» меняют темп и направление выделенных ключей.|“Duplicate” places a copy of the selected keys right after the last selected frame, handy for repeating a motion. Whatever you copied before stays: “Paste” still inserts the earlier keys. “Stretch ×2”, “Compress ÷2” and “Reverse” change the tempo and direction of the selected keys.
-«Копировать кривую» запоминает плавность выделенного ключа, «Вставить кривую» даёт её всем выделенным ключам. В окне графика «Сохранить…» кладёт кривую в «Пресеты» → «Мои кривые» - она доступна во всех проектах.|“Copy curve” remembers the smoothness of the selected key, “Paste curve” gives it to all selected keys. In the graph window “Save…” puts the curve into “Presets” → “My curves”, available in every project.
+«Копировать кривую» запоминает плавность выделенного ключа, «Вставить кривую» даёт её всем выделенным ключам. В окне графика меню ⋮ в заголовке: «Копировать», «Вставить» и «Сохранить…» - кривая попадёт в «Пресеты» → «Мои кривые» и будет доступна во всех проектах.|“Copy curve” remembers the easing of the selected key, “Paste curve” gives it to all selected keys. In the graph window, the ⋮ menu in the title has “Copy”, “Paste” and “Save…” - the curve goes to “Presets” → “My curves” and is available in every project.
 «Копировать» запоминает выделенные ключи вместе со всеми свойствами слоя на этих кадрах. «Вырезать» запоминает и убирает их. Поставьте плейхед и нажмите «Вставить»: самый ранний ключ встанет на кадр плейхеда, расстояния между ключами сохранятся. Если на нужных кадрах уже есть ключи или вставка выходит за конец проекта, ничего не меняется и появляется подсказка.|“Copy” remembers the selected keys with all layer properties on those frames. “Cut” remembers and removes them. Place the playhead and tap “Paste”: the earliest key lands on the playhead frame and the spacing between keys is kept. If the target frames already have keys or the paste runs past the end of the project, nothing changes and a hint appears.
 Вставка на другой слой|Paste onto another layer
 Выберите фигуру, поставьте плейхед на первый кадр и нажмите «◆ Add Key». Передвиньте плейхед дальше, сдвиньте фигуру и снова нажмите «◆ Add Key». На дорожке слоя появятся ромбы - это ключи.|Select a shape, put the playhead on the first frame and tap “◆ Add Key”. Move the playhead further, move the shape and tap “◆ Add Key” again. Diamonds appear on the layer track: these are keys.
@@ -2168,4 +2167,359 @@ GIF импортируется по одному (анимация)|GIF files ar
 Узлы и усики на графике|Nodes and handles on the graph
 строка действий с ключами (над дорожками)|key action row (above the tracks)
 строка действий с ключами|key action row
+Кисть создана|Brush created
+Копия создана|Copy created
+Кисть удалена|Brush deleted
+Нет своих кистей для экспорта|No custom brushes to export
+Песочница заполнена: нажмите «Очистить»|Sandbox is full: tap Clear
+Кисть не найдена|Brush not found
+Скорость → толщина: {}|Speed → thickness: {}
+Скорость → толщина|Speed → thickness
+100 - выключено. Меньше 100 - быстрый штрих тоньше, больше 100 - толще. Ползунок до 200; в панели кисти («Скор.») можно задать до 500, для аэрографа и скринтона - до 1000. Скорость считается в dp экрана и не зависит от зума; нажим, наклон, стабилизация и интерполяция работают вместе с ней|100 is off. Below 100 a fast stroke gets thinner, above 100 thicker. The slider goes to 200; in the brush bar (Spd) you can set up to 500, or 1000 for airbrush and screentone. Speed is measured in screen dp and does not depend on zoom; pressure, tilt, stabilization and interpolation work together with it
+Скор.|Spd
+Конструктор кистей…|Brush studio…
+Конструктор кистей|Brush studio
+Конструктор кистей доступен в открытом проекте|The brush studio is available in an open project
+Удалить кисть?|Delete brush?
+Новая|New
+Импорт…|Import…
+Экспорт кисти…|Export brush…
+Экспорт всех…|Export all…
+Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек|No custom brushes yet: New creates a brush from the current settings
+Песочница: пробный холст|Sandbox: test canvas
+Проведите здесь, чтобы попробовать кисть|Draw here to try the brush
+Сбросить кисть|Reset brush
+Основные|Basic
+Форма|Shape
+Разброс|Jitter
+Тип кисти|Brush type
+Текстура узора|Pattern texture
+Динамика|Dynamics
+Толщина в начале|Start thickness
+Толщина в конце|End thickness
+Непрозрачность в начале|Start opacity
+Непрозрачность в конце|End opacity
+Длина начала|Start length
+Длина конца|End length
+Принудительное сужение|Forced taper
+Без него концы сужаются только у пальца; у пера толщину задаёт нажим|Without it only finger strokes taper; with a stylus pressure sets the thickness
+Кончик|Tip
+Инвертировать картинку|Invert image
+Сила кончика|Tip strength
+Начальный угол|Initial angle
+Поворот по штриху|Follow stroke rotation
+Соотношение сторон|Aspect ratio
+Сглаживание формы|Shape smoothing
+Жёсткость|Hardness
+Интервал|Spacing
+Положение поперёк|Sideways position
+Не дальше толщины кисти|Within brush thickness
+Оттенок|Hue
+Обычный штамп одним цветом|Plain single-colour stamp
+Края темнее середины, мазки накапливаются, как акварель|Edges darker than the centre, strokes build up like watercolour
+Вторая кисть: текстура узора проступает внутри каждого штампа (нужен узор)|Dual brush: the pattern texture shows inside every stamp (needs a pattern)
+Узор|Pattern
+По холсту|Canvas
+По штампу|Per stamp
+Непрозрачность узора|Pattern opacity
+Нижний предел|Lower limit
+Сглаживание узора|Pattern smoothing
+100 - как в общей настройке пера. Меньше 100 - быстрый штрих тоньше, больше - толще|100 uses the global stylus setting. Below 100 a fast stroke gets thinner, above it thicker
+Скорость → непрозрачность|Speed → opacity
+Скорость → размытие|Speed → blur
+Нажим → толщина|Pressure → thickness
+Нажим → непрозрачность|Pressure → opacity
+Нажим → размытие|Pressure → blur
+Подстройка нажима|Pressure adjustment
+Мин. толщина|Min thickness
+Макс. толщина|Max thickness
+Режим смешивания|Blend mode
+Ластик всегда стирает обычным способом|The eraser always erases normally
+Моно|Mono
+Акварель|Watercolor
+Двойная|Dual
+Сложение|Add
+Позади|Behind
+Выбрать картинку…|Choose image…
+Текстура не найдена: кисть рисует без неё|Texture not found: the brush draws without it
+Экран (смешивание)|Screen
+Текстура кисти повреждена: это не PNG|Brush texture is damaged: not a PNG
+Текстура кисти: неподдерживаемый PNG (нужен 8-битный, без чересстрочности)|Brush texture: unsupported PNG (8-bit, non-interlaced required)
+Текстура кисти слишком маленькая (нужно не меньше 4×4 px)|Brush texture is too small (at least 4×4 px required)
+Текстура кисти слишком большая (больше 2048×2048 px)|Brush texture is too large (over 2048×2048 px)
+Текстура кисти повреждена: данные PNG не читаются|Brush texture is damaged: PNG data cannot be read
+Текстура кисти пустая: на картинке нет формы|Brush texture is empty: the image has no shape
+Не хватает места для текстур кистей: удалите ненужные кисти или возьмите картинку меньше|Not enough room for brush textures: delete unused brushes or use a smaller image
+Файл слишком большой (больше 4 МБ)|File is too large (over 4 MB)
+Ландшафт|Landscape
+Портрет|Portrait
+Превью холста|Canvas preview
+Масштаб интерфейса: {}%|UI scale: {}%
+Масштаб интерфейса|UI scale
+Планшет: от 90 до 125%|Tablet: 90 to 125%
+Телефон, ландшафт: от 80 до 110%|Phone, landscape: 80 to 110%
+Телефон, портрет: от 85 до 120%|Phone, portrait: 85 to 120%
+Сейчас действует: {}% - больше не помещается на этом экране|Currently applied: {}% - more does not fit on this screen
+Скрывать рамку выделения при рисовании|Hide selection frame while drawing
+Жёлтая рамка выбранного слоя не мешает, пока выбрана кисть или ластик; выделение и история не меняются|The yellow frame of the selected layer stays hidden while the brush or eraser is active; selection and history are unchanged
+Выбор лассо|Lasso selection
+Чип «Лассо» над холстом: обведите пальцем слои руки - выберутся все видимые слои внутри контура, они подсветятся рамкой. Нажмите «Привязать (…)» - в скобках число выбранных слоёв; крестик рядом сбрасывает выбор.|The “Lasso” chip above the canvas: circle the arm layers with a finger - all visible layers inside the outline get selected and outlined. Tap “Bind (…)” - the number in brackets is how many layers are selected; the cross next to it clears the selection.
+Чип «Точечный выбор»: касайтесь конкретных слоёв, соседние не захватываются. Короткое касание добавляет слой или снимает его, долгое нажатие (удерживайте полсекунды) только добавляет - так выбор случайно не сбросить. Протяжка двигает холст. Затем «Привязать (…)».|The “Point select” chip: tap specific layers, neighbors are not picked up. A short tap adds or removes a layer, a long press (hold for half a second) only adds - so the selection cannot be cleared by accident. Dragging moves the canvas. Then “Bind (…)”.
+Привязка работает в режиме Bind Pose; кость выбирается инструментом «Кости».|Binding works in Bind Pose mode; the bone is selected with the “Bones” tool.
+Привязать (…)|Bind (…)
+чип над холстом при инструменте «Лассо»|chip above the canvas while the “Lasso” tool is active
+над холстом, когда выбраны слои|above the canvas when layers are selected
+Сейчас не видно: «{}» - {}|Not visible right now: “{}” - {}
+Лассо-заливка|Lasso fill
+Лассо-заливка: обведите область - при отпускании контур замкнётся и зальётся цветом кисти|Lasso fill: outline an area - on release the outline closes and fills with the brush color
+Цвет кисти|Brush color
+Стирать|Erase
+Предыдущая заливка ещё считается, повторите|The previous fill is still being calculated, try again
+Вид холста изменился во время обводки: заливка отменена|The canvas view changed while outlining: fill canceled
+Контур слишком мал или вне слоя: обведите область побольше|The outline is too small or outside the layer: outline a larger area
+Выключить звук|Mute sound
+Включить звук|Unmute sound
+Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»|Finger: no pressure - "Pressure → …" have no effect; stroke ends taper by "Start length" and "End length"
+Нужна картинка кончика: «Выбрать картинку…» выше|Needs a tip image: "Choose image…" above
+Нужна картинка узора: «Выбрать картинку…» выше|Needs a pattern image: "Choose image…" above
+Угол виден у кончика-картинки, квадрата или сплющенного штампа (Соотношение сторон меньше 100%)|The angle shows on an image tip, a square or a flattened stamp (Aspect ratio below 100%)
+Действует вместе с «Положение поперёк»|Works together with "Sideways position"
+Нажим есть только у пера: пальцем не действует|Only a pen has pressure: no effect with a finger
+Двойная кисть без узора рисует как моно: выберите картинку на вкладке «Текстура узора»|A dual brush without a pattern draws like mono: choose an image on the "Pattern texture" tab
+Кисть сохранена и выбрана: {}|Brush saved and selected: {}
+Конструктор кистей: от меню до файла .vtbrush|Brush studio: from the menu to a .vtbrush file
+Включите кисть|Turn on the brush
+Нажмите «Кисть» на панели инструментов: над холстом появится панель кисти - размер, непрозрачность и кнопка меню кистей. Урок идёт в учебном проекте, холст можно смело пачкать.|Tap "Brush" on the toolbar: the brush panel appears above the canvas - size, opacity and the brush menu button. The lesson runs in a practice project, so feel free to mess up the canvas.
+Меню кистей|Brush menu
+Кнопка с превью мазка на панели кисти открывает меню кистей: готовые кисти и свои. Урок откроет его сам.|The button with a stroke preview on the brush panel opens the brush menu: built-in and custom brushes. The lesson opens it for you.
+панель кисти над холстом, кнопка с превью мазка|brush panel above the canvas, the button with a stroke preview
+Свои кисти: значок ⋮|Custom brushes: the ⋮ icon
+В меню кистей справа вверху - значок ⋮. За ним свои кисти: сохранить текущую, импорт, экспорт и конструктор.|The brush menu has a ⋮ icon at the top right. Behind it are custom brushes: save current, import, export and the studio.
+меню кистей, значок ⋮ справа вверху|brush menu, the ⋮ icon at the top right
+В меню ⋮ выберите «Конструктор кистей…». Откроется окно: свои кисти, песочница для пробы и вкладки параметров.|In the ⋮ menu choose "Brush studio…". A window opens: custom brushes, a sandbox to try them and parameter tabs.
+меню ⋮ в меню кистей|the ⋮ menu in the brush menu
+Новая кисть|New brush
+«Новая» создаёт кисть из текущих настроек, «Дублировать» - копию выбранной, «Удалить» убирает её. Все правки остаются черновиком, пока не нажата «Сохранить».|"New" creates a brush from the current settings, "Duplicate" copies the selected one, "Delete" removes it. All edits stay a draft until you tap "Save".
+конструктор кистей, ряд кнопок сверху|brush studio, the button row at the top
+конструктор кистей, под песочницей|brush studio, below the sandbox
+Вкладка «Основные»: «Толщина», «Непрозрачность», «Размытие» и концы штриха - «Толщина в начале», «Длина начала», «Толщина в конце», «Длина конца». Концы сужаются и у пальца, и у пера; у пера сужение ещё и умножается на нажим.|The "Basic" tab: "Thickness", "Opacity", "Blur" and stroke ends - "Start thickness", "Start length", "End thickness", "End length". The ends taper with both a finger and a pen; with a pen the taper is also multiplied by pressure.
+вкладки конструктора кистей|brush studio tabs
+Параметры вкладки|Tab parameters
+конструктор кистей, под вкладками|brush studio, below the tabs
+Вкладка «Форма»: «Кончик» → «Выбрать картинку…» делает штамп из своей картинки, «Сила кончика» смешивает её с кругом. «Начальный угол» и «Поворот по штриху» поворачивают штамп, «Соотношение сторон» сплющивает, «Интервал» - шаг между штампами: меньше - сплошнее.|The "Shape" tab: "Tip" → "Choose image…" makes the stamp from your image, "Tip strength" blends it with a circle. "Initial angle" and "Follow stroke rotation" turn the stamp, "Aspect ratio" flattens it, "Spacing" is the step between stamps: smaller is more solid.
+Вкладка «Разброс»: случайные отклонения каждого штампа - «Положение поперёк» (с «Не дальше толщины кисти»), «Толщина», «Непрозрачность», «Интервал», «Угол» и цвет: «Оттенок», «Насыщенность», «Яркость».|The "Jitter" tab: random variation of each stamp - "Sideways position" (with "Within brush thickness"), "Thickness", "Opacity", "Spacing", "Angle" and color: "Hue", "Saturation", "Brightness".
+Вкладка «Тип кисти»: «Моно» - обычный штамп, «Акварель» - светлая середина и тёмная кайма, мазки копятся, «Двойная» - узор проступает внутри каждого штампа (нужна картинка узора).|The "Brush type" tab: "Mono" is a plain stamp, "Watercolor" has a light center and a dark rim and strokes build up, "Dual" shows the pattern inside each stamp (needs a pattern image).
+Вкладка «Текстура узора»: «Узор» → «Выбрать картинку…». «По холсту» - узор лежит на бумаге, «По штампу» - едет со штампом. «Непрозрачность узора», «Нижний предел», «Масштаб», «Угол», «Смещение X» и «Смещение Y» настраивают его вид.|The "Pattern texture" tab: "Pattern" → "Choose image…". "Canvas" keeps the pattern on the paper, "Per stamp" moves it with the stamp. "Pattern opacity", "Lower limit", "Scale", "Angle", "Offset X" and "Offset Y" tune its look.
+Вкладка «Динамика»: «Скорость → толщина», «Скорость → непрозрачность», «Скорость → размытие» зависят от быстроты штриха. «Нажим → толщина», «Нажим → непрозрачность» и «Подстройка нажима» действуют только у пера: у пальца нажима нет.|The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.
+Вкладка «Настройки»: «Мин. толщина» и «Макс. толщина» ограничивают штамп при любом нажиме и скорости; «Режим смешивания» - как мазок ложится на рисунок: «Обычный», «Сложение», «Экран (смешивание)», «Позади».|The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".
+Песочница|Sandbox
+Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию.|Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.
+конструктор кистей, белое поле|brush studio, the white area
+под песочницей|below the sandbox
+Сохраните и рисуйте|Save and draw
+«Сохранить» записывает кисть и сразу выбирает её для холста. Закройте окно кнопкой «Готово» и рисуйте: кисть появится и в меню кистей.|"Save" stores the brush and selects it for the canvas right away. Close the window with "Done" and draw: the brush also appears in the brush menu.
+конструктор кистей, справа от заголовка|brush studio, right of the title
+Файл .vtbrush|.vtbrush file
+«Экспорт кисти…» сохраняет выбранную кисть файлом .vtbrush вместе с картинками кончика и узора, «Экспорт всех…» - все свои кисти, «Импорт…» добавляет кисти из файла. Так кистями делятся и переносят их на другое устройство.|"Export brush…" saves the selected brush as a .vtbrush file with its tip and pattern images, "Export all…" saves all custom brushes, "Import…" adds brushes from a file. This is how you share brushes and move them to another device.
+Ползунок конструктора двигается только протяжкой вбок, если сначала задержать на нём палец: быстрый свайп в любую сторону прокручивает список параметров и значения не меняет.|A studio slider moves only when you rest your finger on it first and then drag sideways: a quick swipe in any direction scrolls the parameter list and does not change values.
+Подсказка под ползунком объясняет, почему он сейчас не влияет на штрих: нет картинки, круглый штамп или палец без нажима.|The hint under a slider explains why it does not affect the stroke right now: no image, a round stamp or a finger without pressure.
+Концы сужаются и у пальца, и у пера: у пера сужение умножается на нажим|The ends taper with both a finger and a pen: with a pen the taper is multiplied by pressure
+Перо: толщину и непрозрачность задаёт нажим, концы штриха сужаются по «Длина начала» и «Длина конца»|Pen: pressure sets thickness and opacity, the stroke ends taper by "Start length" and "End length"
+Выберите растровый слой с рисунком|Select a raster layer with a drawing
+Замок оси|Axis lock
+Нечего отзеркалить: слой пуст или отражение выходит за его края|Nothing to mirror: the layer is empty or the reflection falls outside it
+Ось закреплена: снимите замок, чтобы повернуть|The axis is locked: remove the lock to rotate it
+Ось симметрии закреплена|Symmetry axis locked
+Ось симметрии освобождена: в режиме правки её можно двигать и поворачивать|Symmetry axis unlocked: in edit mode you can move and rotate it
+Отзеркалить существующий слой|Mirror existing layer
+Поворот оси, °|Axis rotation, °
+Слой отзеркалён по оси симметрии|Layer mirrored about the symmetry axis
+Сначала включите симметрию: ось X, ось Y, обе или радиальную|Turn on symmetry first: X axis, Y axis, both or radial
+Включён «Замок прозрачности»: снимите его, чтобы отзеркалить слой|“Alpha lock” is on: turn it off to mirror the layer
+Базовые|Basic
+Плавность|Easing
+Перелёт|Overshoot
+Физика|Physics
+Безье|Bezier
+Синус: разгон|Sine: ease in
+Синус: торможение|Sine: ease out
+Синус: S-кривая|Sine: S-curve
+Квадрат: разгон|Quad: ease in
+Квадрат: торможение|Quad: ease out
+Квадрат: S-кривая|Quad: S-curve
+Куб: разгон|Cubic: ease in
+Куб: торможение|Cubic: ease out
+Куб: S-кривая|Cubic: S-curve
+Экспонента: разгон|Expo: ease in
+Экспонента: торможение|Expo: ease out
+Экспонента: S-кривая|Expo: S-curve
+Замах в начале|Anticipation at start
+Перелёт в конце|Overshoot at end
+Замах и перелёт|Anticipation and overshoot
+Отскок|Bounce
+Упругость|Elastic
+Пружина|Spring
+Колебания|Oscillation
+Действия с кривой|Curve actions
+Перелёт: +{}|Overshoot: +{}
+Замах: -{}|Anticipation: -{}
+Это физическая кривая: её форма считается по формуле. Чтобы двигать узлы вручную, превратите её в узлы.|This is a physics curve: its shape is computed by a formula. To move nodes by hand, convert it to nodes.
+Превратить в узлы|Convert to nodes
+Здесь появятся кривые, сохранённые через «Сохранить…» в меню окна|Curves saved with “Save…” in the window menu will appear here
+Колебания между двумя ключами считаются формулой - ключи дублировать не нужно.|Oscillation between two keys is computed by a formula - no need to duplicate keys.
+Выберите вид: кривая ключа заменится физической, параметры настраиваются ниже.|Pick a type: the key curve becomes a physics curve; tune the parameters below.
+Высота отскока|Bounce height
+Число отскоков|Number of bounces
+Частота (колебаний)|Frequency (oscillations)
+Затухание|Damping
+Сбросить параметры|Reset parameters
+Liquify: выберите слой и проведите пальцем; мазок отменяется кнопкой Undo|Liquify: pick a layer and drag; undo a stroke with the Undo button
+Перелёт и физика|Overshoot and physics
+Значение может уйти выше 100 % и ниже 0 % - это перелёт и замах, сетка подписана в процентах. Вкладка «Пресеты» - группы готовых форм, «Физика» - отскок, упругость, пружина и колебания между двумя ключами: амплитуда, частота и затухание настраиваются ползунками, ключи дублировать не нужно.|The value can go above 100 % and below 0 % - that is overshoot and anticipation; the grid is labeled in percent. The “Presets” tab has groups of ready shapes, “Physics” has bounce, elastic, spring and oscillation between two keys: amplitude, frequency and damping are set with sliders, no need to duplicate keys.
+На широком экране график слева, параметры справа; в портрете телефона параметры под графиком.|On a wide screen the graph is on the left and the parameters on the right; in phone portrait the parameters are below the graph.
+Кисть, ластик, заливка и симметрия|Brush, eraser, fill and symmetry
+Нажмите «Кисть» на левой панели и проведите по холсту. Над холстом появится «Панель кисти»: размер, непрозрачность, жёсткость и кружок цвета. Урок идёт в учебном проекте - холст можно смело пачкать.|Tap “Brush” on the left panel and draw on the canvas. The “Brush panel” appears above the canvas: size, opacity, hardness and the color circle. The lesson runs in a practice project - feel free to make a mess.
+Панель кисти|Brush panel
+над холстом, когда включена кисть или ластик|above the canvas when the brush or eraser is on
+Ластик и отмена|Eraser and undo
+«Ластик» стирает тем же жестом, что и кисть, а размер и жёсткость у него свои. Вернуться к рисованию - снова «Кисть». Лишний штрих убирает «Отменить» на верхней панели.|“Eraser” erases with the same gesture as the brush, with its own size and hardness. To draw again, tap “Brush”. “Undo” on the top bar removes an extra stroke.
+Заливка и лассо-заливка|Fill and lasso fill
+«Заливка» закрашивает замкнутую область цветом кисти одним касанием. «Лассо-заливка» заливает фигуру, которую вы обводите пальцем: при отпускании контур замкнётся сам. Удобно для плоских пятен цвета и теней.|“Fill” paints a closed area with the brush color in one tap. “Lasso fill” fills the shape you outline with your finger: the outline closes itself when you lift it. Handy for flat color areas and shadows.
+Смазка и пипетка|Smudge and color picker
+«Смазка» размазывает краску по ходу пальца, как мокрую. «Пипетка» берёт цвет с холста касанием - он сразу становится цветом кисти.|“Smudge” drags paint along your finger as if it were wet. “Color Picker” picks a color from the canvas with a tap - it becomes the brush color right away.
+Готовые и свои кисти|Ready-made and custom brushes
+Кнопка «Кисти» с превью мазка на панели кисти открывает готовые кисти и ваши собственные. Как собрать свою кисть с формой, текстурой и динамикой - в отдельном уроке „Своя кисть“.|The “Brushes” button with a stroke preview on the brush panel opens ready-made brushes and your own. How to build a brush with its own shape, texture and dynamics is covered in the separate “Custom brush” lesson.
+Симметрия по осям|Axis symmetry
+На панели кисти «Направляющие» открывают меню (урок раскроет его сам). «Симметрия: вертикальная ось» повторяет штрих зеркально слева и справа, «Симметрия: горизонтальная ось» - сверху и снизу, «Симметрия: обе оси» - на четыре стороны.|On the brush panel, “Guides” opens a menu (the lesson opens it for you). “Symmetry: vertical axis” mirrors the stroke left and right, “Symmetry: horizontal axis” - top and bottom, “Symmetry: both axes” - to four sides.
+панель кисти над холстом|brush panel above the canvas
+меню «Направляющие» на панели кисти|the “Guides” menu on the brush panel
+Замок и поворот оси|Axis lock and rotation
+С «Править направляющие» ось можно тянуть по холсту и поворачивать за ручку. «Замок оси» закрепляет её, чтобы случайно не сдвинуть, а «Поворот оси, °» задаёт угол точно. Если симметрия выключена, урок включит вертикальную ось.|With “Edit guides” you can drag the axis on the canvas and rotate it by its handle. “Axis lock” pins it so it can’t be moved by accident, and “Axis rotation, °” sets the exact angle. If symmetry is off, the lesson turns on the vertical axis.
+панель кисти, когда включена симметрия|brush panel, when symmetry is on
+панель кисти, когда ось не заблокирована|brush panel, when the axis is not locked
+Радиальная симметрия|Radial symmetry
+«Симметрия: радиальная» повторяет штрих по кругу вокруг центра - для мандал, цветов и снежинок. «Лучи» задают число повторов, от 2 до 12. Урок включит радиальную симметрию сам.|“Symmetry: radial” repeats the stroke in a circle around the center - for mandalas, flowers and snowflakes. “Rays” sets the number of copies, from 2 to 12. The lesson turns radial symmetry on for you.
+панель кисти, при радиальной симметрии|brush panel, with radial symmetry
+Отзеркалить готовый рисунок|Mirror an existing drawing
+«Отзеркалить существующий слой» переносит уже нарисованное на другую сторону оси - если половину персонажа нарисовали без симметрии. Это одно действие: его убирает одно «Отменить». Заблокированный и векторный слой не меняются.|“Mirror existing layer” copies what is already drawn to the other side of the axis - for when half a character was drawn without symmetry. It is one action: a single “Undo” removes it. Locked and vector layers are not changed.
+Сброс и что дальше|Reset and what’s next
+«Сбросить направляющие» выключает симметрию и сетки. Дальше - урок „Своя кисть“ про конструктор кистей и урок „Покадровая анимация“: как оживить нарисованное.|“Reset guides” turns off symmetry and grids. Next: the “Custom brush” lesson about the brush builder and the “Frame-by-frame animation” lesson on bringing drawings to life.
+панель кисти, когда включены направляющие или симметрия|brush panel, when guides or symmetry are on
+Размер, непрозрачность и жёсткость меняются протяжкой по полю на панели кисти; на телефоне сначала задержите палец на поле.|Size, opacity and hardness change by dragging the field on the brush panel; on a phone, hold your finger on the field first.
+Симметрия остаётся включённой, пока её не выключить: пункт Без симметрии в меню направляющих.|Symmetry stays on until you turn it off: the No symmetry item in the guides menu.
+Твиннинг (анимация по ключам)|Tweening (key animation)
+Калька для анимации по ключам|Onion skin for key animation
+Призраки:|Ghosts:
+Через N кадров|Every N frames
+На соседних ключах|On neighboring keys
+Кадров между призраками:|Frames between ghosts:
+Траектория движения и точки ключей|Motion path and key points
+Твиннинг: выберите слой или группу с ключами - призраки покажут, где объект будет через N кадров и где был N кадров назад (или на соседних ключах), с кривыми Безье, перелётом и физикой. Призрак - лёгкая копия без эффектов и деформаций: при Play и скраббинге FPS не падает. Касание призрака выбирает сам слой.|Tweening: select a layer or group with keys - ghosts show where the object will be in N frames and where it was N frames ago (or at neighboring keys), with Bezier curves, overshoot and physics. A ghost is a light copy without effects or deformations, so FPS does not drop during Play and scrubbing. Tapping a ghost selects the layer itself.
+Выберите фигуру с ключами и включите «Калька (Onion Skin)»: копии покажут, где она была (красным) и где будет (зелёным) - с кривыми и физикой. Долгое нажатие на кнопку: «Калька для анимации по ключам», «Через N кадров» или «На соседних ключах», «Глубина» и цвета. «Траектория движения и точки ключей» рисует путь с точками ключей.|Select a shape with keys and turn on “Onion skin”: copies show where it was (red) and where it will be (green) - with curves and physics. Long-press the button: “Onion skin for key animation”, “Every N frames” or “On neighboring keys”, “Depth” and colors. “Motion path and key points” draws the path with key points.
+панель воспроизведения; долгое нажатие - настройки|playback bar; long-press for settings
+Призрак - лёгкая копия без эффектов и деформаций: при скраббинге и Play FPS не падает. Касание призрака выбирает саму фигуру.|A ghost is a light copy without effects or deformations: FPS does not drop while scrubbing or during Play. Tapping a ghost selects the shape itself.
+Импортировано кистей: {}, пропущено с повреждённой текстурой: {}|Brushes imported: {}, skipped with a damaged texture: {}
+Выделение рисунков снято|Drawing selection cleared
+Выделено рисунков: {} - «Копировать» или «Вырезать»|Drawings selected: {} - “Copy” or “Cut”
+Копирование рисунков - на покадровом слое (у слоя-рисунка - «Дубль кадра»)|Copying drawings works on a frame-by-frame layer (for a drawing layer use “Duplicate frame”)
+Скопировано рисунков: {}|Drawings copied: {}
+Все рисунки вырезать нельзя: у слоя должен остаться хотя бы один|You cannot cut all drawings: the layer must keep at least one
+Вырезано рисунков: {}|Drawings cut: {}
+Буфер рисунков пуст: сначала «Копировать» или «Вырезать»|The drawing clipboard is empty: use “Copy” or “Cut” first
+Рисунки в буфере - из другого проекта|The drawings in the clipboard are from another project
+Вставка рисунков - на покадровом слое (у слоя-рисунка - «Дубль кадра»)|Pasting drawings works on a frame-by-frame layer (for a drawing layer use “Duplicate frame”)
+Нет места для вставки: достигнута наибольшая длительность проекта|No room to paste: the maximum project length is reached
+Слой изменился: рисунки не вставлены|The layer changed: drawings were not pasted
+Вставлено рисунков: {} с кадра {}|Drawings pasted: {} from frame {}
+Свойства: ползунки и числа|Properties: sliders and numbers
+Выберите фигуру и откройте «Свойства». Сверху ряд вкладок: «Трансформация», «Обрезка», «Эффекты»; если ряд не помещается, ведите по нему пальцем вбок. Параметр меняется протяжкой по его строке в любом месте: влево - меньше, вправо - больше, число справа обновляется сразу. Вертикальный свайп листает список и значений не трогает.|Select a shape and open “Properties”. At the top is a row of tabs: “Transform”, “Crop”, “Effects”; if the row does not fit, slide your finger sideways along it. To change a parameter, drag anywhere along its row: left for less, right for more, the number on the right updates at once. A vertical swipe scrolls the list and does not touch the values.
+ряд вкладок свойств, правая панель|properties tab row, right panel
+ряд вкладок свойств|properties tab row
+правая панель, под вкладками свойств|right panel, below the properties tabs
+Передвинуть рисунок|Move a drawing
+Тяните отрезок рисунка на дорожке слоя за середину. Рисунок под плейхедом едет сразу, другой - после короткого удержания пальца (быстрый свайп листает таймлайн). Узкие края отрезка меняют длину. Отпустите на начале другого рисунка - они поменяются местами. Перенос убирает одно «Отменить».|Drag a drawing’s segment on the layer track by its middle. The drawing under the playhead moves at once, any other one after a short hold (a quick swipe scrolls the timeline). The narrow edges of the segment change its length. Drop it on the start of another drawing to swap them. One “Undo” reverts the move.
+Копировать и вставить рисунки|Copy and paste drawings
+Долгое нажатие на рисунок без движения выделяет его голубым, повтор снимает; так выделяется несколько. «Копировать рисунки» запоминает выделенные или рисунок под плейхедом, «Вырезать рисунки» ещё и убирает их. «Вставить рисунки» ставит копии с плейхеда (внутри рисунка - сразу за ним), следующие сдвигаются.|A long press on a drawing without moving selects it in blue, another one deselects it; this way you can select several. “Copy drawings” stores the selected ones or the drawing under the playhead, “Cut drawings” also removes them. “Paste drawings” places copies at the playhead (inside a drawing - right after it), the following ones shift.
+Копировать рисунки|Copy drawings
+Вырезать рисунки|Cut drawings
+Вставить рисунки|Paste drawings
+строка рисунков, после «Удалить кадр»|drawings row, after “Delete frame”
+Вставка и вырезание отменяются одним «Отменить»; рисунки вставляются копиями, исходные не меняются.|Paste and cut are reverted with one “Undo”; drawings are pasted as copies, the originals stay unchanged.
+Сейчас не на экране: «{}» ({}) - {}|Not on screen now: “{}” ({}) - {}
+Стрелки к скрытым кнопкам в уроках|Arrows to hidden buttons in lessons
+Tutorial Arrows|Tutorial Arrows
+Урок показывает стрелку у края панели, если нужная кнопка за краем прокрутки; касания не перекрывает|The lesson shows an arrow at the panel edge when the button is scrolled out of view; it does not block touches
+Выделено: {} ✕|Selected: {} ✕
+«{}» правее, за краем панели «{}»: проведите по панели пальцем справа налево - кнопки уедут влево, и она появится|“{}” is further right, past the edge of the “{}”: swipe along the panel from right to left - the buttons move left and it appears
+«{}» левее, за краем панели «{}»: проведите по панели пальцем слева направо - кнопки уедут вправо, и она появится|“{}” is further left, past the edge of the “{}”: swipe along the panel from left to right - the buttons move right and it appears
+«{}» ниже, за краем панели «{}»: проведите по панели пальцем снизу вверх - список уедет вверх, и она появится|“{}” is further down, past the edge of the “{}”: swipe along the panel from bottom to top - the list moves up and it appears
+«{}» выше, за краем панели «{}»: проведите по панели пальцем сверху вниз - список уедет вниз, и она появится|“{}” is further up, past the edge of the “{}”: swipe along the panel from top to bottom - the list moves down and it appears
+переключите режим вверху на «Кости»|switch the mode at the top to “Bones”
+переключите режим вверху на «Сетка»|switch the mode at the top to “Mesh”
+откройте конструктор кистей: панель кисти над холстом → меню кистей → ⋮|open the brush studio: brush bar above the canvas → brush menu → ⋮
+выберите слой в списке или на таймлайне - строка рисунков появится над дорожками|select a layer in the list or on the timeline - the drawings row appears above the tracks
+выберите слой с ключами на таймлайне - строка появится над дорожками|select a layer with keys on the timeline - the row appears above the tracks
+выберите инструмент «Лассо» в левой панели|choose the “Lasso” tool in the left panel
+выберите инструмент «Кисть» в левой панели - панель кисти появится над холстом|choose the “Brush” tool in the left panel - the brush bar appears above the canvas
+откройте правую панель (кнопка «Правая панель» вверху или ручка у правого края холста) и нужную вкладку|open the right panel (the “Right panel” button at the top or the handle at the right edge of the canvas) and the needed tab
+откройте меню «Действия» (☰ вверху)|open the “Actions” menu (☰ at the top)
+разверните таймлайн (потяните его ручку вверх); на телефоне часть кнопок - под «Ещё» ⋮|expand the timeline (drag its handle up); on a phone some buttons are under “More” ⋮
+выберите слой на холсте или в списке слоёв|select a layer on the canvas or in the layers list
+Точная регулировка|Fine adjustment
+конструктор кистей|brush studio
+левая панель|left panel
+меню кистей|brush menu
+панель над холстом|bar above the canvas
+панель кисти|brush bar
+Цикл ×{}|Loop ×{}
+Без цикла|No loop
+Повтор|Repeat
+Туда-обратно|Ping-pong
+Со смещением|Offset
+Циклов|Cycles
+Без перелёта и замаха|No overshoot or anticipation
+Форма кривой повторяется на отрезке до следующего ключа - дублировать ключи не нужно. Узлы, пресеты и физика правят один цикл.|The curve shape repeats over the span up to the next key - no need to duplicate keys. Nodes, presets and physics edit one cycle.
+Повтор: каждый цикл заново от значения этого ключа до следующего - на стыках скачок назад (пила).|Repeat: every cycle starts again from this key's value to the next one - it jumps back at the seams (sawtooth).
+Туда-обратно: чётные циклы идут обратно по той же кривой - без скачков на стыках.|Ping-pong: even cycles run back along the same curve - no jumps at the seams.
+Со смещением: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к следующему ключу ступенями.|Offset: every cycle continues from where the previous one ended - the value moves to the next key in steps.
+Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно.|An even number of ping-pong cycles brings the motion back to the start: the value will jump at the next key. Choose an odd number to reach the next key smoothly.
+Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов.|The cyan line on the graph is the whole span with its cycles; dashes mark the cycle seams.
+выберите режим цикла: «Повтор», «Туда-обратно» или «Со смещением» - ползунок появится под ними|choose a loop mode: “Repeat”, “Ping-pong” or “Offset” - the slider appears below them
+откройте вкладку «Безье»; у физической кривой узлов нет - нажмите «Превратить в узлы»|open the “Bezier” tab; a physics curve has no nodes - tap “Convert to nodes”
+откройте окно графика: поставьте плейхед на ключ ◆ (или выделите ключи) и нажмите «Кривые (Easing)» на панели таймлайна (на телефоне - под «Ещё» ⋮)|open the graph window: put the playhead on a key ◆ (or select keys) and tap “Curves (Easing)” on the timeline toolbar (on a phone - under “More” ⋮)
+Окно графика|Graph window
+В окне «Кривая плавности» по горизонтали - время от этого ключа до следующего, по вертикали - значение: 0 % - значение этого ключа, 100 % - следующего. Сетка подписана в процентах. Над вкладками - быстрые формы: касание сразу меняет кривую. Всё применяется сразу, «Готово» просто закрывает окно.|In the “Easing curve” window the horizontal axis is time from this key to the next, the vertical axis is the value: 0 % is this key's value, 100 % is the next key's. The grid is labelled in percent. Quick shapes sit above the tabs: a tap changes the curve at once. Everything applies immediately; “Done” just closes the window.
+График|Graph
+окно графика: слева или сверху|graph window: on the left or at the top
+Быстрые формы|Quick shapes
+окно графика, над вкладками|graph window, above the tabs
+окно графика, внизу|graph window, at the bottom
+Кнопки этого и следующих шагов - в открытом окне графика: откройте его кнопкой «Кривые (Easing)» или «Общая кривая».|The buttons of this and the next steps are in the open graph window: open it with “Curves (Easing)” or “Shared curve”.
+Вкладка «Безье». Выбранный узел - жёлтый, у него красный усик (In) и синий (Out). Палец берёт ближайшую точку, и до отпускания двигается только она - соседние точки не сдвигаются. Двойной тап по линии - новый узел. Долгое нажатие на узел без движения и отпускание - удалить. Точные числа - поля X и Y под вкладками.|The “Bezier” tab. The selected node is yellow, with a red handle (In) and a blue one (Out). Your finger takes the nearest point and only it moves until you lift - neighbouring points stay put. Double-tap the line for a new node. Long-press a node without moving and release to delete it. Exact numbers - the X and Y fields under the tabs.
+окно графика, вкладки|graph window, tabs
+Поля X и Y|X and Y fields
+окно графика, вкладка «Безье»|graph window, “Bezier” tab
+Перелёт и замах|Overshoot and anticipation
+Потяните синий усик выше 100 % - движение проскочит следующий ключ и вернётся (перелёт); красный ниже 0 % - замах перед стартом. Строка над быстрыми формами показывает перелёт и замах в процентах. Пока палец на графике, окно стоит; после отпускания сетка плавно расширяется, и кривая видна целиком.|Pull the blue handle above 100 % - the motion shoots past the next key and comes back (overshoot); the red one below 0 % - a wind-up before the start (anticipation). The line above the quick shapes shows overshoot and anticipation in percent. While your finger is on the graph the window stays still; after you lift, the grid smoothly widens so the whole curve is visible.
+Строка перелёта|Overshoot line
+окно графика, над быстрыми формами|graph window, above the quick shapes
+Готовый перелёт - быстрая форма «Перелёт в конце».|A ready-made overshoot is the quick shape “Overshoot at end”.
+Вкладка «Физика»: «Отскок», «Упругость», «Пружина» и «Колебания» считаются формулой между двумя ключами - ключи дублировать не нужно. Ползунки задают амплитуду, частоту и затухание. Чтобы потом поправить форму вручную, на вкладке «Безье» нажмите «Превратить в узлы».|The “Physics” tab: “Bounce”, “Elastic”, “Spring” and “Oscillation” are computed by a formula between two keys - no need to duplicate keys. Sliders set amplitude, frequency and damping. To tweak the shape by hand later, tap “Convert to nodes” on the “Bezier” tab.
+Виды физики|Physics types
+окно графика, вкладка «Физика»|graph window, “Physics” tab
+Пресеты и свои кривые|Presets and your own curves
+Вкладка «Пресеты» - группы готовых форм: базовые, плавность, перелёт и физика. Меню ⋮ в заголовке окна: «Копировать», «Вставить», «Сохранить…» и «Сбросить». Сохранённая кривая появится в «Мои кривые» во всех проектах - вместе с циклом, если он включён.|The “Presets” tab holds groups of ready-made shapes: basic, easing, overshoot and physics. The ⋮ menu in the window header: “Copy”, “Paste”, “Save…” and “Reset”. A saved curve appears in “My curves” in every project - together with its loop, if one is on.
+окно графика, ⋮ в заголовке|graph window, ⋮ in the header
+Цикл между ключами|Loop between keys
+Вкладка «Цикл»: форма кривой повторяется на отрезке до следующего ключа - новые ключи не нужны. Узлы, пресеты и физика правят один цикл, а голубая линия на графике показывает весь отрезок, пунктир - стыки циклов. У ключа с циклом на таймлайне - маленькое голубое кольцо.|The “Loop” tab: the curve shape repeats over the span up to the next key - no new keys needed. Nodes, presets and physics edit one cycle, while the cyan line on the graph shows the whole span and dashes mark the cycle seams. A key with a loop gets a small cyan ring on the timeline.
+Чтобы зациклить движение на всю плашку, поставьте второй ключ в её конец и задайте число циклов.|To loop a motion over the whole clip, put the second key at its end and set the number of cycles.
+Режимы цикла|Loop modes
+«Повтор» - каждый цикл заново от этого ключа к следующему, на стыках скачок назад (пила). «Туда-обратно» - чётные циклы идут обратно по той же кривой, без скачков. «Со смещением» - каждый цикл продолжает с места, где закончился предыдущий: значение идёт к следующему ключу ступенями. «Без цикла» выключает цикл.|“Repeat” - every cycle starts again from this key to the next, jumping back at the seams (sawtooth). “Ping-pong” - even cycles run back along the same curve, with no jumps. “Offset” - every cycle continues from where the previous one ended: the value climbs to the next key in steps. “No loop” turns the loop off.
+Режим цикла|Loop mode
+окно графика, вкладка «Цикл»|graph window, “Loop” tab
+Число циклов|Number of cycles
+Ползунок «Циклов» - от 2 до 16, кнопки − и + меняют на один. Одно движение ползунка - одна запись «Отменить». У «Туда-обратно» нечётное число приводит точно к следующему ключу, чётное возвращает движение к началу - на ключе будет скачок, окно предупредит. Нажмите «Играть» и проверьте.|The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Play” and check.
+окно графика, вкладка «Цикл», под режимами|graph window, “Loop” tab, under the modes
+Ползунок появляется, когда выбран режим цикла.|The slider appears once a loop mode is chosen.
+окно графика|graph window
 """
