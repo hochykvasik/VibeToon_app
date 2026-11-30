@@ -1192,8 +1192,9 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         }
         guideMenu = com.vibetoon.domain.tutorial.CoachMenuTargets.needsGuidesMenu(coachTargets)
     }
+    val rowDesc = L("Панель кисти")
     Row(
-        Modifier.coachTarget("paint:row").semantics { contentDescription = L("Панель кисти") }.horizontalScroll(rowScroll).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.coachTarget("paint:row").semantics { contentDescription = rowDesc }.horizontalScroll(rowScroll).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Text(if (isEraser) "Ластик" else "Кисть", fontSize = 12.sp, maxLines = 1, softWrap = false)
