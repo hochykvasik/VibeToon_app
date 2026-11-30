@@ -62,6 +62,24 @@ object PathLayerMath {
     /** Первая фигура слоя, из которой получается путь. */
     fun pathOf(shapes: List<VectorShape>): Path? = shapes.firstNotNullOfOrNull { path(it) }
 
+    // 0.3.5: путь слоя-пути пересчитывался на каждой сборке сцены (каждый кадр Play/скраббинга): кривые Безье по 16 точек
+    // на сегмент, эллипс - 72 точки с тригонометрией. Фигуры неизменяемы (правка - новый список), поэтому готовый путь
+    // берётся из маленькой памяти по ссылке на список фигур.
+    private const val MEMO = 16
+    private val memoKeys = arrayOfNulls<List<VectorShape>>(MEMO)
+    private val memoVals = arrayOfNulls<Path>(MEMO)
+    private var memoNext = 0
+
+    /** Как [pathOf], но тот же список фигур (по ссылке) не пересчитывается. */
+    @Synchronized
+    fun pathOfCached(shapes: List<VectorShape>): Path? {
+        for (i in 0 until MEMO) if (memoKeys[i] === shapes) return memoVals[i]
+        val p = pathOf(shapes)
+        memoKeys[memoNext] = shapes; memoVals[memoNext] = p
+        memoNext = (memoNext + 1) % MEMO
+        return p
+    }
+
     private fun ellipse(cx: Float, cy: Float, rx: Float, ry: Float, n: Int = 72): FloatArray =
         FloatArray(n * 2) { k ->
             val a = (k / 2) * 2.0 * Math.PI / n - Math.PI / 2   // старт сверху, по часовой (ось y вниз)

@@ -26,7 +26,16 @@ data class OnionSettings(
     /** Спринт 51: калька видна и во время воспроизведения. */
     val playback: Boolean = true,
     /** Спринт 51: соседние рисунки - и отдельные слои (Рисунок 1, Рисунок 2...) со своими плашками на таймлайне. */
-    val layers: Boolean = true
+    val layers: Boolean = true,
+    /**
+     * 0.3.5: калька и для твиннинга (анимации по ключам): у выбранного анимированного слоя или группы без рисунков-кадров
+     * призраки - сам слой на соседних кадрах (см. [OnionTween]).
+     */
+    val tween: Boolean = true,
+    /** 0.3.5: призраки твиннинга - на соседних ключах (иначе через каждые [tweenGap] кадров). */
+    val tweenByKeys: Boolean = false,
+    /** 0.3.5: шаг призраков твиннинга в кадрах (1..24). */
+    val tweenGap: Int = OnionTween.DEFAULT_GAP
 )
 
 object OnionSkin {
@@ -54,7 +63,8 @@ object OnionSkin {
         afterAlpha = alphaOf(s.afterAlpha),
         beforeColor = s.beforeColor or 0xFF000000.toInt(),
         afterColor = s.afterColor or 0xFF000000.toInt(),
-        step = s.step.coerceIn(1, MAX_STEP)
+        step = s.step.coerceIn(1, MAX_STEP),
+        tweenGap = s.tweenGap.coerceIn(OnionTween.MIN_GAP, OnionTween.MAX_GAP)
     )
 
     private fun alphaOf(a: Float) = if (a.isFinite()) a.coerceIn(MIN_ALPHA, MAX_ALPHA) else DEFAULT_ALPHA
@@ -113,14 +123,18 @@ object OnionSkin {
     private fun ghost(slot: Int, before: Boolean, i: Int, c: FrameCell, color: Int, a: Float, tint: Boolean) =
         Ghost(slot, before, i, c, ((color shr 16) and 0xFF) / 255f, ((color shr 8) and 0xFF) / 255f, (color and 0xFF) / 255f, a, tint)
 
-    /** Строка для настроек: «v1;b=1;a=1;ba=35;aa=35;bc=FF3333;ac=33FF33;f=1;t=1;p=0;s=1;pl=1;ly=1» (непрозрачность в процентах; s, pl, ly - спринт 51, старые строки без них читаются). */
+    /**
+     * Строка для настроек: «v1;b=1;a=1;ba=35;aa=35;bc=FF3333;ac=33FF33;f=1;t=1;p=0;s=1;pl=1;ly=1;tw=1;tk=0;tg=3» (непрозрачность
+     * в процентах; s, pl, ly - спринт 51, tw, tk, tg - 0.3.5 (калька твиннинга); старые строки без них читаются).
+     */
     fun encode(settings: OnionSettings): String {
         val s = normalized(settings)
         fun pct(a: Float) = Math.round(a * 100)
         fun hex(c: Int) = "%06X".format(c and 0xFFFFFF)
         fun bit(b: Boolean) = if (b) 1 else 0
         return "v1;b=${s.before};a=${s.after};ba=${pct(s.beforeAlpha)};aa=${pct(s.afterAlpha)};bc=${hex(s.beforeColor)};ac=${hex(s.afterColor)};" +
-            "f=${bit(s.falloff)};t=${bit(s.tint)};p=${bit(s.outOfPegs)};s=${s.step};pl=${bit(s.playback)};ly=${bit(s.layers)}"
+            "f=${bit(s.falloff)};t=${bit(s.tint)};p=${bit(s.outOfPegs)};s=${s.step};pl=${bit(s.playback)};ly=${bit(s.layers)};" +
+            "tw=${bit(s.tween)};tk=${bit(s.tweenByKeys)};tg=${s.tweenGap}"
     }
 
     /** Разбор строки настроек; нет строки или мусор - значения по умолчанию, отдельные битые поля - их значения по умолчанию. */
@@ -137,7 +151,8 @@ object OnionSkin {
             beforeAlpha = pct("ba", d.beforeAlpha), afterAlpha = pct("aa", d.afterAlpha),
             beforeColor = color("bc", d.beforeColor), afterColor = color("ac", d.afterColor),
             falloff = bool("f", d.falloff), tint = bool("t", d.tint), outOfPegs = bool("p", d.outOfPegs),
-            step = int("s", d.step), playback = bool("pl", d.playback), layers = bool("ly", d.layers)
+            step = int("s", d.step), playback = bool("pl", d.playback), layers = bool("ly", d.layers),
+            tween = bool("tw", d.tween), tweenByKeys = bool("tk", d.tweenByKeys), tweenGap = int("tg", d.tweenGap)
         ))
     }
 

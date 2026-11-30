@@ -747,6 +747,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 52: состояние спринта 51 тоже не переходит в следующий проект (призраки кальки прошлого проекта
         // попадали в таблицу псевдонимов нового до первого обновления кальки)
         ghosts = emptyList(); heldCellIds = emptySet()
+        tweenGhosts = emptyList(); tweenGhostNodes = emptyMap(); tweenKeyMemo = null; tweenStamp = null; tweenSilent = emptySet()
         _cellMap.value = emptyMap(); _cellSpans.value = emptyMap(); _duplicateAsk.value = null
         _perspTool.value = false
         _perspOverlay.value = FloatArray(0)
@@ -3090,7 +3091,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val seq = tapSequence.incrementAndGet()
         RenderHost.view?.hitTest(x, y) { hit -> viewModelScope.launch {
             if (tapSequence.get() != seq) return@launch
-            val id = if (hit >= GHOST_BASE || (hit >= 0 && (isLockedId(hit) || layerProps[hit]?.visible == false || hit in symbolContextIds()))) -1 else hit   // закрытый и скрытый слои и контекст символа на холсте не выбираются
+            val h = tweenGhostOwner(hit) ?: hit   // 0.3.5: касание призрака твиннинга выбирает сам слой
+            val id = if (h >= GHOST_BASE || (h >= 0 && (isLockedId(h) || layerProps[h]?.visible == false || h in symbolContextIds()))) -1 else h   // закрытый и скрытый слои и контекст символа на холсте не выбираются
             val tapNow = SystemClock.uptimeMillis()
             val dbl = id >= 0 && id == lastTapId && tapNow - lastTapAt < 380
             lastTapId = id; lastTapAt = tapNow
@@ -3593,6 +3595,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (id in override.keys) if (node(id)) add(id)
             for (id in _animation.value.tracks.keys) if (node(id)) add(id)
             addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); addAll(ghosts.map { it.id })
+            addAll(tweenGhostNodes.keys)   // 0.3.5: узлы призраков твиннинга
         }
         val look = sceneLookNow()   // пакет 24: свои слои сцен и переходы
         ids.addAll(look.alpha.keys); ids.addAll(look.shiftX.keys)
@@ -3604,8 +3607,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val symHidden = symbolHidden(_editingSymbol.value)
         val ctxIds = symbolContextIds()
         val ctxAlpha = symbolContextAlpha()
-        return ids.filter { !(rest && it >= BONE_ID_BASE) }.associateWith { id ->
+        return ids.filter { !(rest && it >= BONE_ID_BASE && it < GHOST_BASE && !com.vibetoon.domain.project.OnionTween.isGhostId(it)) }.associateWith { id ->
             ghostById[id]?.let { g -> return@associateWith ghostTransform(g).let { o -> o.copy(opacity = o.opacity * g.alpha) } }   // призрак кальки идёт за своим слоем
+            tweenGhostTransform(id)?.let { return@associateWith it }   // 0.3.5: призрак твиннинга - узел на кадре t ± шаг
             val t0 = effective(id)
             val t = fxLayers[id]?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, _animation.value, _frame.value, _animation.value.settings.fps)) } ?: t0
             val c = _clips.value[id]
@@ -3675,22 +3679,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val deformCache = com.vibetoon.domain.render.DeformCache()
 
     private fun buildEditorSceneRaw(warpIds: Set<Int>, perspIds: Set<Int>, useGroups: Boolean, dense: Map<Int, com.vibetoon.domain.anim.DenseWarpGrid>): SceneData {
+        updateTweenGhosts()   // 0.3.5: калька твиннинга - призраки этого кадра (до transformsNow/fxNow/псевдонимов)
         val options = com.vibetoon.domain.render.SceneOptions.capture(media, layerProps)
         val inputs = com.vibetoon.domain.render.GroupSceneInputs.build(groupDeformationAnchors, warpIds, perspIds,
             _frame.value, base, _animation.value, _fx.value, warpGridSizes)
-        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, _links.value, boneHeads(), inputs.warps,
+        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, tweenLinks(), boneHeads(), inputs.warps,
             independentBones(), meshesNow(), inputs.perspectives, boneTails(), effectiveSkins(), turbNow(), fxNow(), cameraIdNow(),
-            options.nullIds, options.depths, groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = dense, leafPivots = pivotOverrides,
+            options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = dense, leafPivots = withTweenGhosts(pivotOverrides),
             stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxLayers, _animation.value, _frame.value),
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxLayers, _animation.value, _frame.value),
             layerMasks = options.layerMasks, maskSources = options.maskSources,
-            pathPlaces = options.pathPlaces { lid -> effective(com.vibetoon.domain.anim.PathLayerMath.progressId(lid)).dx },
+            pathPlaces = options.pathPlaces { lid -> effective(com.vibetoon.domain.anim.PathLayerMath.progressId(lid)).dx } + tweenPathPlaces(options),
             deformCache = deformCache, crops = cropTable())
+    }
+
+    /** 0.3.5: места на пути для призраков твиннинга - положение на пути на кадре призрака. */
+    private fun tweenPathPlaces(options: com.vibetoon.domain.render.SceneOptions): Map<Int, FloatArray> {
+        if (tweenGhostNodes.isEmpty() || options.attachments.isEmpty()) return emptyMap()
+        val att = withTweenGhosts(options.attachments).filterKeys { it in tweenGhostNodes }
+        if (att.isEmpty()) return emptyMap()
+        return options.copy(attachments = att).pathPlaces { gid ->
+            val (t, src) = tweenGhostNodes.getValue(gid)
+            transformAt(com.vibetoon.domain.anim.PathLayerMath.progressId(src), t.g.frame).dx
+        }
+    }
+
+    /**
+     * Привязки слоёв для сцены: у корня призрака твиннинга - привязка его слоя (призрак следует за родителем, как сам слой);
+     * дети призрака-группы наследуют её через дерево.
+     */
+    private fun tweenLinks(): Map<Int, Int> {
+        val l = _links.value
+        if (tweenGhosts.isEmpty()) return l
+        val owner = tweenGhosts[0].owner
+        val parent = l[owner] ?: return l
+        val out = HashMap(l)
+        for (t in tweenGhosts) t.ids[owner]?.let { out[it] = parent }
+        return out
     }
 
     /** Спринт 46: обрезка слоёв для сцены (и черновик рамки вкладки «Обрезка» - предпросмотр до «Применить»). */
     private fun cropTable(): Map<Int, com.vibetoon.domain.model.LayerCrop> =
-        com.vibetoon.domain.render.CropGeometry.table(layerProps, _cropDraft.value)
+        withTweenGhosts(com.vibetoon.domain.render.CropGeometry.table(layerProps, _cropDraft.value))   // 0.3.5: у призраков твиннинга - обрезка их слоя
 
     /** Спринт 46: рамка КАРТИНКИ слоя на холсте (у обрезанного - полная, видимая часть - selectionQuads): кисть, лассо, векторы. */
     private fun texQuad(id: Int): FloatArray? = scene?.texQuad(id)
@@ -3710,6 +3740,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (cacheable && cached == null) playScenes.put(_frame.value, sc0.shallowCopy())
+        if (cached != null && _onion.value) updateTweenGhosts()   // 0.3.5: псевдонимы призраков твиннинга - этого кадра (разогрев Play менял их)
         val sc = applySymbolContext(sc0)   // пакет 22: главная сцена вокруг открытого символа
         // формы символов едут вместе со сценой: на любом кадре экземпляр показывает форму именно этого кадра
         if (projectId != null && !appBackground) sc.aliases = buildAliases(_frame.value)
@@ -5072,13 +5103,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun buildAliases(f: Int): TextureAliases {
         val list = formInstances()
         val live = ghosts.filter { it.live }   // спринт 51: призраки слоёв-рисунков рисуются текстурой своего слоя
-        if (list.isEmpty() && live.isEmpty()) return TextureAliases.EMPTY
-        val n = list.size + live.size
+        val tw = tweenGhostNodes
+        if (list.isEmpty() && live.isEmpty() && tw.isEmpty()) return TextureAliases.EMPTY
+        val n = list.size + live.size + tw.size
         val ids = IntArray(n); val prim = IntArray(n); val fb = IntArray(n); val rects = FloatArray(n * 8)
         for ((j, g) in live.withIndex()) {
             val i = list.size + j
             ids[i] = g.id; prim[i] = g.owner; fb[i] = -1
             floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f).copyInto(rects, i * 8)
+        }
+        // 0.3.5: узлы призраков твиннинга рисуют текстуру своего узла; экземпляр символа - форму на кадре призрака
+        // (готовую в кэше форм, иначе ставится в очередь без спешки, а пока - текущую форму экземпляра)
+        val formOf: Map<Int, Pair<MediaItem, MediaItem>> = if (tw.isEmpty() || list.isEmpty()) emptyMap() else list.associateBy { it.first.id }
+        var k = list.size + live.size
+        for ((gid, p) in tw) {
+            val (t, src) = p
+            ids[k] = gid; fb[k] = -1
+            val inst = formOf[src]
+            val form = inst?.let { (im, def) ->
+                val key = formKey(im, def, t.g.frame)
+                formCache.fresh(key) ?: run { requestForm(key, urgent = false); formShown[im.id]?.let { formCache.any(it) } ?: formCache.any(key) }
+            }
+            if (form != null) { prim[k] = form.texId; form.rect.copyInto(rects, k * 8); form.rect.copyInto(rects, k * 8 + 4) }
+            else { prim[k] = src; floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f).copyInto(rects, k * 8) }
+            k++
         }
         for ((i, p) in list.withIndex()) {
             val (inst, def) = p
@@ -6124,7 +6172,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleOnion() {
         _onion.value = !_onion.value
-        _state.value = UiState.Message(if (_onion.value) "Калька включена: соседние рисунки слоя или соседние слои-рисунки; долгое нажатие - глубина, шаг, прозрачность и цвета" else "Калька выключена")
+        _state.value = UiState.Message(if (_onion.value) "Калька включена: соседние рисунки, слои-рисунки или анимация по ключам (t ± шаг); долгое нажатие - глубина, шаг, прозрачность и цвета" else "Калька выключена")
         refreshOnion()
     }
     fun setOnionDepth(d: Int) = setOnionSettings(_onionSettings.value.copy(before = d, after = d))
@@ -6143,6 +6191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Корни сцены: слои проекта и (если включена калька) призраки соседних рисунков выбранного покадрового слоя. */
     private fun sceneRoots(): List<com.vibetoon.domain.model.Node> {
+        val roots = withTweenRoots(this.roots)   // 0.3.5: калька твиннинга - копии слоя под ним
         if (ghosts.isEmpty()) return roots
         val extra = ghosts.mapNotNull { g ->
             val m = media.firstOrNull { it.id == g.owner } ?: return@mapNotNull null
@@ -6178,7 +6227,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ghosts = list
         val pid = projectId ?: return
         val need = list.filter { !it.live && ghostShown[it.id] != it.file }
-        if (same && need.isEmpty()) return   // ничего не поменялось: без корутины и пересборки сцены на каждом кадре
+        // 0.3.5: призраки твиннинга считаются при сборке сцены; здесь - только проверка, что сцена устарела (вкл./выкл.,
+        // настройки, другой слой). После setFrame сцена уже собрана с ними - второй пересборки нет.
+        val twSame = tweenStampNow().sameAs(tweenStamp) || tweenSignature(tweenGhostsNow()) == tweenSignature(tweenGhosts)
+        if (same && need.isEmpty() && twSame) return   // ничего не поменялось: без корутины и пересборки сцены на каждом кадре
+        if (same && need.isEmpty()) { pushScene(); RenderHost.view?.requestRender(); return }
         val tickets = need.associate { it.id to RenderNative.textureUploadTicket(it.id) }
         viewModelScope.launch {
             if (need.isNotEmpty()) {
@@ -6195,6 +6248,146 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!same || need.isNotEmpty()) { pushScene(); RenderHost.view?.requestRender() }
         }
     }
+
+    // ---- 0.3.5: калька твиннинга (анимация по ключам) ----
+    // Призрак - копия узла выбранного слоя/группы в дереве сцены (те же текстуры через таблицу псевдонимов), трансформации
+    // узлов вычислены на кадре призрака (кривые Безье, перелёт, физика, плашка). Список призраков - чистая функция
+    // состояния и считается при каждой сборке сцены (дёшево: без файлов и текстур), поэтому скраббинг и Play не делают
+    // лишних pushScene; ключи поддерева кэшируются, пока не изменились анимация, плашки и выбор.
+
+    private class TweenGhost(val g: com.vibetoon.domain.project.OnionTween.Ghost, val owner: Int, val ids: Map<Int, Int>)
+    private var tweenGhosts: List<TweenGhost> = emptyList()
+    /** id призрака -> (призрак, исходный узел). */
+    private var tweenGhostNodes: Map<Int, Pair<TweenGhost, Int>> = emptyMap()
+    private var tweenKeyMemo: Triple<List<Int>, Any, Any>? = null
+    private var tweenKeyFrames: List<Int> = emptyList()
+
+    /** Трансформация узла [id] на кадре [f] по ключам (без живой правки текущего кадра), с плашкой и видимостью. */
+    private fun transformAt(id: Int, f: Int): LayerTransform {
+        val anim = _animation.value
+        val c = _clips.value[id]
+        val t0 = c?.let { anim.evaluate(id, it.animFrame(f), base[id]) } ?: anim.evaluate(id, f, base[id])
+        val t = fxLayers[id]?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, anim, f, anim.settings.fps)) } ?: t0
+        return if (layerProps[id]?.visible == false || (c != null && !c.visibleAt(f))) t.copy(opacity = 0f) else t
+    }
+
+    /** Кадры ключей поддерева [ids] (трансформации и положение на пути) в кадрах проекта. */
+    private fun tweenKeysOf(ids: List<Int>): List<Int> {
+        val anim = _animation.value; val clips = _clips.value
+        val memo = tweenKeyMemo
+        if (memo != null && memo.first == ids && memo.second === anim && memo.third === clips) return tweenKeyFrames
+        val dur = anim.settings.durationFrames
+        val out = java.util.TreeSet<Int>()
+        for (id in ids) {
+            val clip = clips[id]
+            for (tid in intArrayOf(id, com.vibetoon.domain.anim.PathLayerMath.progressId(id))) {
+                val keys = anim.tracks[tid]?.keys ?: continue
+                if (keys.isNotEmpty()) out += com.vibetoon.domain.project.OnionTween.projectKeyFrames(keys.map { it.frame }, clip, dur)
+            }
+            if (out.size >= com.vibetoon.domain.project.OnionTween.MAX_KEY_FRAMES) break
+        }
+        tweenKeyFrames = out.toList()
+        tweenKeyMemo = Triple(ids, anim, clips)
+        return tweenKeyFrames
+    }
+
+    /** Призраки твиннинга выбранного слоя/группы на текущем кадре (пусто - калька выключена или слой не анимирован). */
+    private fun tweenGhostsNow(): List<TweenGhost> {
+        val st = _onionSettings.value
+        if (!st.tween || !com.vibetoon.domain.project.OnionSkin.activeNow(_onion.value, _playing.value, st)) return emptyList()
+        val sel = _selected.value ?: return emptyList()
+        if (sel >= BONE_ID_BASE || noTweenOnion(sel)) return emptyList()
+        val m = media.firstOrNull { it.id == sel }
+        if (m != null && (m.kind == MediaKind.CAMERA || m.kind == MediaKind.PATH || m.isRig || m.cells.size > 1)) return emptyList()   // рисунки-кадры - обычная калька
+        val node = com.vibetoon.domain.project.OnionTween.find(roots, sel) ?: return emptyList()
+        val ids = com.vibetoon.domain.project.OnionTween.subtree(node) ?: return emptyList()
+        val cam = cameraIdNow()
+        if (cam >= 0 && cam in ids) return emptyList()
+        val keys = tweenKeysOf(ids)
+        if (keys.isEmpty()) return emptyList()
+        val f = _frame.value
+        val plan = com.vibetoon.domain.project.OnionTween.limit(
+            com.vibetoon.domain.project.OnionTween.plan(f, keys, 0, (_animation.value.settings.durationFrames - 1).coerceAtLeast(0), st), ids.size)
+        if (plan.isEmpty()) return emptyList()
+        val now = ids.map { effective(it) }
+        val out = ArrayList<TweenGhost>(plan.size)
+        for (g in plan) {
+            val at = ids.map { transformAt(it, g.frame) }
+            if (at[0].opacity <= 0f) continue                       // слой на кадре призрака не виден (вне плашки)
+            if (ids.indices.all { com.vibetoon.domain.project.OnionTween.same(at[it], now[it]) }) continue   // совпал бы с самим слоем
+            val map = HashMap<Int, Int>(ids.size * 2)
+            ids.forEachIndexed { i, id -> map[id] = com.vibetoon.domain.project.OnionTween.ghostId(g.slot, i, com.vibetoon.domain.model.SceneDomain.isMedia(id)) }
+            out += TweenGhost(g, sel, map)
+        }
+        return out
+    }
+
+    /** Отпечаток списка призраков твиннинга (места, кадры, цвета, узлы): изменился - сцену нужно пересобрать. */
+    private fun tweenSignature(list: List<TweenGhost>): List<Any> = list.map { listOf(it.g, it.owner, it.ids) }
+
+    /** Скрытый слой, скрытое символом содержимое и слой-маска (сам не рисуется) - без кальки твиннинга. */
+    private fun noTweenOnion(id: Int): Boolean =
+        layerProps[id]?.visible == false || id in symbolHidden(_editingSymbol.value) || id in com.vibetoon.domain.model.LayerMasks.sources(layerProps)
+
+    /** Входы, от которых зависят призраки твиннинга (ссылки сравниваются по identity: без глубокого сравнения анимации). */
+    private class TweenStamp(val frame: Int, val sel: Int?, val st: com.vibetoon.domain.project.OnionSettings, val on: Boolean, val playing: Boolean,
+                             val anim: Any, val clips: Any, val roots: Any) {
+        fun sameAs(o: TweenStamp?): Boolean = o != null && frame == o.frame && sel == o.sel && st == o.st && on == o.on && playing == o.playing &&
+            anim === o.anim && clips === o.clips && roots === o.roots
+    }
+    private var tweenStamp: TweenStamp? = null
+    private fun tweenStampNow() = TweenStamp(_frame.value, _selected.value, _onionSettings.value, _onion.value, _playing.value, _animation.value, _clips.value, roots)
+
+    /** Пересчёт призраков твиннинга перед сборкой сцены. */
+    private fun updateTweenGhosts() {
+        val list = tweenGhostsNow()
+        tweenStamp = tweenStampNow()
+        tweenGhosts = list
+        tweenGhostNodes = if (list.isEmpty()) emptyMap() else HashMap<Int, Pair<TweenGhost, Int>>().apply {
+            for (t in list) for ((src, gid) in t.ids) put(gid, t to src)
+        }
+        tweenSilent = if (list.isEmpty()) emptySet() else {
+            val srcs = list[0].ids.keys
+            val rig = media.filter { it.isRig && it.id in srcs }.mapTo(HashSet()) { it.id }
+            rig + com.vibetoon.domain.model.LayerMasks.sources(layerProps).filter { it in srcs }
+        }
+    }
+    /** Узлы поддерева призрака, которые не рисуются (null-объекты, слои-маски). */
+    private var tweenSilent: Set<Int> = emptySet()
+
+    /** Таблица слоя [table] с записями и для призраков твиннинга (опорные точки, обрезка, глубина у копий - как у исходных). */
+    private fun <V> withTweenGhosts(table: Map<Int, V>): Map<Int, V> {
+        if (tweenGhostNodes.isEmpty() || table.isEmpty()) return table
+        var out: HashMap<Int, V>? = null
+        for ((gid, p) in tweenGhostNodes) {
+            val v = table[p.second] ?: continue
+            (out ?: HashMap(table).also { out = it })[gid] = v
+        }
+        return out ?: table
+    }
+
+    /** Корни сцены с копиями-призраками твиннинга под стопкой своего слоя (дальние - ниже ближних). */
+    private fun withTweenRoots(rs: List<com.vibetoon.domain.model.Node>): List<com.vibetoon.domain.model.Node> {
+        if (tweenGhosts.isEmpty()) return rs
+        val owner = tweenGhosts[0].owner
+        val node = com.vibetoon.domain.project.OnionTween.find(rs, owner) ?: return rs
+        val copies = tweenGhosts.sortedByDescending { it.g.index }.map { t -> com.vibetoon.domain.project.OnionTween.copy(node) { t.ids[it] ?: it } }
+        return com.vibetoon.domain.project.OnionTween.insert(rs, owner, copies)
+    }
+
+    /**
+     * Трансформация узла-призрака твиннинга или null: узел на кадре призрака; корень - с непрозрачностью кальки.
+     * null-объект и слой-маска внутри группы-призрака не рисуются (у копии нет их особых ролей в сцене).
+     */
+    private fun tweenGhostTransform(id: Int): LayerTransform? {
+        val (t, src) = tweenGhostNodes[id] ?: return null
+        val lt = transformAt(src, t.g.frame)
+        if (src in tweenSilent) return lt.copy(opacity = 0f)
+        return if (src == t.owner) lt.copy(opacity = lt.opacity * t.g.alpha) else lt
+    }
+
+    /** Кадр призрака твиннинга, которого коснулись на холсте: выбирается сам слой (призрак не выбирается). */
+    private fun tweenGhostOwner(hit: Int): Int? = tweenGhostNodes[hit]?.first?.owner
 
     private fun frameLayer(): MediaItem? {
         val id = _selected.value ?: return null
@@ -12819,10 +13012,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun fxNow(): Map<Int, List<FloatArray>> {
-        val base = sceneLookFx(fxRecords(fxLayers, _colors.value, _animation.value, _frame.value, _animation.value.settings.fps), sceneLookNow(), leafIdsForLook())
-        if (ghosts.isEmpty()) return base
+        // 0.3.5: список листьев для затемнения перехода сцены - только когда переход идёт (раньше - HashSet всех слоёв на каждом кадре)
+        val look = sceneLookNow()
+        val base = sceneLookFx(fxRecords(fxLayers, _colors.value, _animation.value, _frame.value, _animation.value.settings.fps), look, if (look.overlay > 0f) leafIdsForLook() else emptySet())
+        if (ghosts.isEmpty() && tweenGhostNodes.isEmpty()) return base
         val out = HashMap(base)
         for (g in ghosts) if (g.tint) out[g.id] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f))   // оттенок кадров-ориентиров (спринт 37: цвета до/после из настроек)
+        // 0.3.5: призраки твиннинга - только тонировка (эффекты слоя у ориентира не считаются: экономия проходов)
+        for ((gid, p) in tweenGhostNodes) if (p.first.g.tint) { val g = p.first.g; out[gid] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f)) }
         return out
     }
 
@@ -15014,7 +15211,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
-    private fun leafIdsForLook(): Set<Int> = layers.asSequence().filter { it.kind == LayerKind.LAYER && it.id < BONE_ID_BASE }.mapTo(HashSet()) { it.id }
+    private fun leafIdsForLook(): Set<Int> {
+        val ls = layers
+        leafLookMemo?.let { (k, v) -> if (k === ls) return v }
+        return ls.asSequence().filter { it.kind == LayerKind.LAYER && it.id < BONE_ID_BASE }.mapTo(HashSet()) { it.id }.also { leafLookMemo = ls to it }
+    }
+    private var leafLookMemo: Pair<List<LayerInfo>, Set<Int>>? = null
 
     /** Верхние узлы, которые можно сделать своими для сцены (без камеры и null-объектов): id и имя. */
     fun sceneLayerCandidates(): List<Pair<Int, String>> {
