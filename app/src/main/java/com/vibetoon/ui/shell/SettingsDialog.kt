@@ -170,7 +170,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
     }
     val backupIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && appSt != null) {
-            // спринт 63: файл больше 2 МБ (видео, архив, выбранные по ошибке) не читается в память целиком
+            // спринт 63 / 0.3.0: файл больше SettingsBackup.MAX_BYTES (8 МБ: видео, архив, выбранные по ошибке) не читается в память целиком
             val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { com.vibetoon.domain.project.SafeFiles.readCapped(it, com.vibetoon.domain.settings.SettingsBackup.MAX_BYTES)?.decodeToString() } }.getOrNull()
             notify(if (text != null && appSt.importBackup(text)) "Настройки восстановлены из копии" else "Это не файл настроек VibeToon")
         }

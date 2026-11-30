@@ -11,8 +11,12 @@ object SettingsBackup {
     const val FORMAT = "vibetoon-settings"
     const val VERSION = 1
     private val SKIP = setOf("onboarded")
-    /** Спринт 63: больше файл настроек не бывает (сотни ключей); всё крупнее - не файл настроек. */
-    const val MAX_BYTES = 2 * 1024 * 1024
+    /**
+     * Спринт 63: больше файл настроек не бывает (сотни ключей); всё крупнее - не файл настроек.
+     * 0.3.0: свои кисти с текстурами («custom_brushes», до [com.vibetoon.domain.paint.BrushExchange.MAX_BYTES]) лежат
+     * в настройках и экранируются ещё раз внутри копии, поэтому запас - 8 МБ: полная копия должна открываться обратно.
+     */
+    const val MAX_BYTES = 8 * 1024 * 1024
     /** Целые до 2^53 JSON (double) передаёт без потерь. */
     private const val MAX_EXACT_LONG = 9007199254740992.0
 

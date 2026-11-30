@@ -34,7 +34,7 @@ object BrushTextures {
     const val MAX_SIDE = 256
     const val MIN_SIDE = 4
     const val MAX_SOURCE_SIDE = 2048
-    /** Все текстуры своих кистей вместе (base64) - не больше 1 МБ: резервная копия настроек ограничена 2 МБ. */
+    /** Все текстуры своих кистей вместе (base64) - не больше 1 МБ: резервная копия настроек (до 8 МБ) должна открываться обратно. */
     const val BUDGET_BYTES = 1 shl 20
     private val SIG = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 0x0D, 0x0A, 0x1A, 0x0A)
 

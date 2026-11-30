@@ -397,6 +397,11 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
                         val a = Offset(line[i * 2], line[i * 2 + 1]); val b = Offset(line[i * 2 + 2], line[i * 2 + 3])
                         drawLine(dark, a, b, 4.dp.toPx()); drawLine(white, a, b, 2.dp.toPx())
                     }
+                    // 0.3.0: контур лассо-заливки показывается замкнутым - так он и зальётся при отпускании
+                    if (d.kind == 2 && d.closed && line.size >= 6) {
+                        val a = Offset(line[line.size - 2], line[line.size - 1]); val b = Offset(line[0], line[1])
+                        drawLine(dark, a, b, 4.dp.toPx()); drawLine(white.copy(alpha = 0.6f), a, b, 2.dp.toPx())
+                    }
                     if (d.kind == 3) drawBezierHandles(d, dark)
                     if (d.kind == 5 && p.size >= 2) {
                         drawCircle(Color(0xFF26C6DA).copy(alpha = .3f), 24.dp.toPx(), Offset(p[0], p[1]))
