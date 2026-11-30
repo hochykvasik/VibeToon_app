@@ -3,6 +3,13 @@
 package com.vibetoon.ui.timeline
 
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import com.vibetoon.ui.i18n.L
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Check
@@ -117,6 +124,8 @@ private val ROW_H = 28.dp
 private val RULER_H = 26.dp
 private val MARKER_H = 26.dp
 private val NAME_W = 156.dp
+/** 0.3.1: рамка рисунка под плейхедом у выбранного покадрового слоя. */
+private val SELECTED_CELL_COLOR = Color(0xFFE53935)
 private const val DEFAULT_FRAME_DP = 10f   // ширина одного кадра на линейке (меняется щипком)
 private const val MIN_FRAME_DP = 1.5f
 private const val MAX_FRAME_DP = 48f
@@ -153,6 +162,10 @@ fun TimelinePanel(
     val waves by vm.waveforms.collectAsStateWithLifecycle()
     // пакет 11: плёнка кадров и волна звука на полосах видео-клипов
     val stripVer by vm.filmstripVersion.collectAsStateWithLifecycle()
+    // 0.3.1: миниатюры рисунков покадровых слоёв (читается только в отрисовке полос) и кнопки звука у дорожек
+    val frameThumbVer by vm.frameThumbVersion.collectAsStateWithLifecycle()
+    val soundIds by vm.soundIds.collectAsStateWithLifecycle()
+    val mutedIds by vm.mutedIds.collectAsStateWithLifecycle()
     val videoIds = remember(rows) { vm.videoIds() }
     val timeKeyMap by vm.timeKeys.collectAsStateWithLifecycle()
     val multi by vm.multiSelect.collectAsStateWithLifecycle()
@@ -755,6 +768,8 @@ fun TimelinePanel(
                             .height(ROW_H)
                             .graphicsLayer { translationY = if (dragId == l.id) dragDy else 0f; alpha = if (dragId == l.id) 0.6f else 1f }
                             .background(if (l.id in selection) accent.copy(alpha = 0.25f) else Color.Transparent)
+                            // 0.3.1: выбранный слой обведён рамкой - его видно и на светлой, и на тёмной теме
+                            .then(if (l.id in selection) Modifier.border(1.5.dp, accent) else Modifier)
                             .combinedClickable(
                                 onClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) tapRow(l.id, r.isGroup) },
                                 onLongClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) longRow(l.id) })
@@ -788,6 +803,8 @@ fun TimelinePanel(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        // 0.3.1: у видео со звуком - кнопка «Без звука» прямо в строке
+                        if (l.id in soundIds) MuteButton(l.id in mutedIds) { vm.toggleMuted(l.id) }
                         // спринт 54: отступ между именем/миниатюрой и ручкой, узкая зона ручки
                         androidx.compose.foundation.layout.Spacer(Modifier.width(com.vibetoon.domain.input.HandleDragGate.GAP_DP.dp))
                         Box(
@@ -860,12 +877,17 @@ fun TimelinePanel(
                         Modifier
                             .width(NAME_W).height(ROW_H)
                             .background(if (a.id in selection) accent.copy(alpha = 0.25f) else Color.Transparent)
+                            .then(if (a.id in selection) Modifier.border(1.5.dp, accent) else Modifier)
                             .combinedClickable(onClick = { if (multi) vm.toggleSelect(a.id) else vm.selectLayer(a.id) }, onLongClick = { longRow(a.id) })
-                            .padding(start = 4.dp, end = 4.dp),
+                            .padding(start = 4.dp, end = 0.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.MusicNote, null, Modifier.size(14.dp))
-                        Text(a.name, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(a.name, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                            color = if (a.muted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else Color.Unspecified)
+                        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                        // 0.3.1: кнопка звука рядом с дорожкой (одна запись Undo, сохраняется в проекте)
+                        MuteButton(a.muted) { vm.toggleMuted(a.id) }
                     }
                 }
             }
@@ -1038,6 +1060,7 @@ fun TimelinePanel(
                         val isSelNow = rememberUpdatedState(isSel)
                         val spansNow = rememberUpdatedState(cellSpans[l.id].orEmpty())
                         val cellDragOn = cellSpans[l.id] != null && !selectMode && !playing
+                        val cellAspect = remember(l.id, rows) { if (cellSpans[l.id] != null) vm.cellAspect(l.id) else 1f }
                         Canvas(
                             Modifier
                                 .width(contentW)
@@ -1106,14 +1129,40 @@ fun TimelinePanel(
                                 // спринт 51: у каждого рисунка своя полоска [начало, конец): длина рисунка, а не «до конца таймлайна»
                                 val cy = size.height * 0.3f
                                 val ch = size.height * 0.4f
+                                // 0.3.1: плитки-миниатюры рисунков (как в Aseprite): только видимые и не уже MIN_TILE_DP, картинка - из кэша,
+                                // декод заказывается в фоне и не во время Play; прокрутка ничего не декодирует заново
+                                val tp = com.vibetoon.domain.perf.FrameThumbPolicy
+                                val tileTop = size.height * 0.14f
+                                val tileH = size.height * 0.72f
+                                val tileGap = 2.dp.toPx()
+                                val minTile = tp.MIN_TILE_DP.dp.toPx()
+                                val vis0 = hScroll.value.toFloat()
+                                val vis1 = vis0 + viewportPx
+                                val selCell = if (isSel) tp.spanAt(cs, frame) else null
                                 cs.forEach { sp ->
                                     val s = sp[0]
                                     val end = minOf(sp[1], bx1.div(frameWPx).toInt().coerceAtLeast(s + 1)).toFloat()
                                     val x0 = s * frameWPx
                                     val xe = (end * frameWPx).coerceAtLeast(x0 + frameWPx)
                                     drawRect(cellColor.copy(alpha = 0.25f), Offset(x0, cy), androidx.compose.ui.geometry.Size(xe - x0, ch))
-                                    drawRect(cellColor, Offset(x0, cy), androidx.compose.ui.geometry.Size(frameWPx.coerceAtLeast(6f), ch))
+                                    val tw = tp.tileWidth(xe - x0, tileH, cellAspect, tileGap)
+                                    if (frameThumbVer >= 0 && tp.drawable(x0, tw, minTile, vis0, vis1)) {
+                                        val tx = x0 + tileGap / 2f
+                                        drawRect(Color.White, Offset(tx, tileTop), androidx.compose.ui.geometry.Size(tw, tileH))
+                                        vm.frameThumb(l.id, s, decode = true)?.let { img ->
+                                            val f = tp.fit(img.width, img.height, tw, tileH)
+                                            drawImage(img, dstOffset = IntOffset((tx + f[0]).toInt(), (tileTop + f[1]).toInt()),
+                                                dstSize = IntSize(f[2].toInt().coerceAtLeast(1), f[3].toInt().coerceAtLeast(1)))
+                                        }
+                                        drawRect(cellColor, Offset(tx, tileTop), androidx.compose.ui.geometry.Size(tw, tileH), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                                    } else drawRect(cellColor, Offset(x0, cy), androidx.compose.ui.geometry.Size(frameWPx.coerceAtLeast(6f), ch))
                                     drawLine(cellColor, Offset(xe, cy), Offset(xe, cy + ch), strokeWidth = 1.5f)
+                                    // 0.3.1: рисунок под плейхедом у выбранного слоя - в красной рамке
+                                    if (selCell == s) {
+                                        val sw = 2.dp.toPx()
+                                        drawRect(SELECTED_CELL_COLOR, Offset(x0 + sw / 2f, tileTop - sw), androidx.compose.ui.geometry.Size((xe - x0 - sw).coerceAtLeast(sw), tileH + sw * 2f),
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+                                    }
                                 }
                                 // спринт 66: призрак перетаскиваемого рисунка на кадре, куда он встанет
                                 cellDrag?.takeIf { it[0] == l.id && it[1] != it[2] }?.let { d ->
@@ -1244,7 +1293,7 @@ fun TimelinePanel(
                                 while (x < vis1) {
                                     val amp = com.vibetoon.domain.project.WaveformMath.amplitude(pk, aclip, fps, x / frameWPx, (x + step) / frameWPx)
                                     val h = max(1f, amp * half)
-                                    drawLine(Color(0xFF26C6DA), Offset(x, mid - h), Offset(x, mid + h), strokeWidth = step * 0.75f)
+                                    drawLine(Color(0xFF26C6DA).copy(alpha = if (a.muted) 0.3f else 1f), Offset(x, mid - h), Offset(x, mid + h), strokeWidth = step * 0.75f)
                                     x += step
                                 }
                                 if (vis1 > vis0 && pk.isNotEmpty()) vm.waveformDrawn(a.id, pk)
@@ -1652,5 +1701,33 @@ private fun TlIcon(
             icon, com.vibetoon.ui.i18n.L(desc), modifier = Modifier.size(20.dp),
             tint = (if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current).copy(alpha = if (enabled) 1f else 0.38f)
         )
+    }
+}
+
+/**
+ * 0.3.1: кнопка «Без звука» рядом с дорожкой: значок динамика (перечёркнут - звук выключен), подпись для экранного
+ * диктора и подсказка по долгому нажатию - на языке приложения.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun MuteButton(muted: Boolean, onToggle: () -> Unit) {
+    val label = L(com.vibetoon.domain.project.AudioMute.actionLabel(muted))
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { androidx.compose.material3.Text(label) } },
+        state = rememberTooltipState()
+    ) {
+        Box(
+            Modifier.size(ROW_H).clip(androidx.compose.foundation.shape.CircleShape)
+                .combinedClickable(onClickLabel = label, onClick = onToggle),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                L(com.vibetoon.domain.project.AudioMute.actionLabel(muted)),
+                Modifier.size(16.dp),
+                tint = if (muted) SELECTED_CELL_COLOR else LocalContentColor.current.copy(alpha = 0.75f)
+            )
+        }
     }
 }

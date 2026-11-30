@@ -2278,4 +2278,6 @@ GIF импортируется по одному (анимация)|GIF files ar
 Предыдущая заливка ещё считается, повторите|The previous fill is still being calculated, try again
 Вид холста изменился во время обводки: заливка отменена|The canvas view changed while outlining: fill canceled
 Контур слишком мал или вне слоя: обведите область побольше|The outline is too small or outside the layer: outline a larger area
+Выключить звук|Mute sound
+Включить звук|Unmute sound
 """

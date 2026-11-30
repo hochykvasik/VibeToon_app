@@ -2278,6 +2278,8 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Предыдущая заливка ещё считается, повторите" to R.string.ui_the_previous_fill_is_still_being_cal,
     "Вид холста изменился во время обводки: заливка отменена" to R.string.ui_the_canvas_view_changed_while_outlin,
     "Контур слишком мал или вне слоя: обведите область побольше" to R.string.ui_the_outline_is_too_small_or_outside_,
+    "Выключить звук" to R.string.ui_mute_sound,
+    "Включить звук" to R.string.ui_unmute_sound,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
