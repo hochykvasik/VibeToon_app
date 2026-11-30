@@ -41,7 +41,7 @@ class Sprint51WiringTest {
     }
 
     @Test fun movingSelectionOffLayerDetachesPart() {
-        val up = body(vm, "fun selMoveUp(")
+        val up = body(vm, "fun selMoveRoute(")   // 0.3.9: маршрут вынесен из selMoveUp (живой перенос)
         assertTrue(up.contains("extractSelection(cut = true, partName = dn(\"часть\"), moveCanvas ="))
         assertTrue(up.contains("detachRejection(s.id) == null"))
         val ex = body(vm, "private fun extractSelection(cut: Boolean, partName: String, moveCanvas: Pair<Float, Float>? = null)")

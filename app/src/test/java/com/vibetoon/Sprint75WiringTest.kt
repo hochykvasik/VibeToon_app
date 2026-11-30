@@ -60,4 +60,32 @@ class Sprint75WiringTest {
         assertTrue(src("ui/theme/AppTheme.kt").contains("\"transform_handles\""))
         assertTrue(src("ui/shell/SettingsDialog.kt").contains("\"Transform Handles\""))
     }
+
+    /** Перенос выделения: фрагмент едет за пальцем, без пересчёта всего оверлея на каждое событие и без «телепорта». */
+    @Test fun selectionMoveIsLiveAndStaysVisible() {
+        val move = vm.substringAfter("private fun selMoveMove(").substringBefore("private fun selMoveUp(")
+        assertTrue(move.contains("SelectionFloat.moved("))
+        assertTrue(move.contains("publishLive(s)"))
+        assertFalse("на каждое движение не пересчитывается весь оверлей", move.contains("refreshSelOverlay()"))
+        val up = vm.substringAfter("private fun selMoveUp(").substringBefore("private fun selMoveRoute(")
+        assertTrue(up.contains("movePending = s"))
+        assertTrue(up.contains("awaitMoveResult(s)"))
+        assertTrue(vm.contains("fun updateSelectionGesture("))
+        assertTrue(screen.contains("vm.updateSelectionGesture("))
+        assertTrue(vm.contains("SelectionFloat.build(lp.bytes, 8, lp.w, lp.h, s.mask)"))
+        // протяжка рамки «Трансформ» - лёгкое обновление
+        assertTrue(vm.substringAfter("private fun selBoxMove(").substringBefore("fun selectAllPixels(").contains("refreshSelBox()"))
+        // мягкий край не теряется после переноса
+        assertTrue(vm.contains("SelectionFloat.shiftSoft(soft, s.w, s.h, patch.mask"))
+        assertTrue(vm.contains("change.selection, movedSoft)"))
+        // выделение не снимается, пока слой просто не виден; рамка текстуры как у layerPoint
+        val refresh = vm.substringAfter("private fun refreshSelOverlay()").substringBefore("fun clearSelection()")
+        assertTrue(refresh.contains("texQuad(s.id)"))
+        assertFalse(refresh.contains("selectionQuads?.get(s.id) ?: run { clearSelection()"))
+        // экран: фрагмент, «дыра», рамка, матрица следования
+        assertTrue(screen.contains("vm.selLive.collectAsStateWithLifecycle()"))
+        assertTrue(screen.contains("setPolyToPoly(frame, 0, live, 0, 4)"))
+        assertTrue(screen.contains("SelectionFloat.holeColor("))
+        assertTrue(screen.contains("SelectionFloat.FRAME"))
+    }
 }

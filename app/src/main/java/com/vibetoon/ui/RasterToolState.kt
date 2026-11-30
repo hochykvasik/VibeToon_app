@@ -16,7 +16,8 @@ data class SmudgeParams(val size: Float = 48f, val strength: Float = 0.6f)
 
 /** Выделение на экране: маска, нарисованная в слое, и три угла слоя на экране (левый верхний, правый верхний, левый нижний). */
 /** [outline] (0.3.9) - векторный контур выделения на экране: ломаные x0, y0, x1, y1, … */
-class SelOverlay(val bmp: ImageBitmap? = null, val corners: FloatArray = FloatArray(0), val outline: List<FloatArray> = emptyList())
+/** [frame] (0.3.9) - рамка выделения на экране: 4 угла по часовой, 8 чисел (пусто - рамки нет). */
+class SelOverlay(val bmp: ImageBitmap? = null, val corners: FloatArray = FloatArray(0), val outline: List<FloatArray> = emptyList(), val frame: FloatArray = FloatArray(0))
 
 /** Жест в процессе: 0 - прямоугольник, 1 - овал (2 точки), 2 - лассо (ломаная), 3 - контур пера (точки). Координаты - пиксели экрана. */
 /** kind 4 - узлы векторных примитивов (редактирование): [sel] - индекс выбранного узла в [pts]. */

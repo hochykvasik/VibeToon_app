@@ -97,6 +97,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -11167,6 +11168,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_pendingLasso.value || _selectionExtractBusy.value || _playing.value) return
         val b = com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: return
         selBox = com.vibetoon.domain.raster.TransformBox.initial(b); selBoxStart = null; selBoxHandle = null
+        beginLive(s)   // 0.3.9: фрагмент сразу показывается в рамке и меняется вместе с ней
         _state.value = UiState.Message("Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, снаружи - поворот; «Применить» переносит пиксели")
         refreshSelOverlay()
     }
@@ -11174,6 +11176,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         selBox = null; selBoxStart = null; selBoxFrom = null; selBoxHandle = null
         _selTransform.value = null
         if (rasterMode == 7) rasterMode = 0
+        if (movePending == null) dropLive()   // применённая рамка держит фрагмент до записи пикселей
     }
     fun setSelTransformMode(m: com.vibetoon.domain.raster.TransformBox.Mode) { _selTransformMode.value = m }
     fun toggleSelTransformProportional() { _selTransformProportional.value = !_selTransformProportional.value }
@@ -11195,8 +11198,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val b = selBox ?: return
         if (_selectionExtractBusy.value) { _state.value = UiState.Message("Подождите завершения операции"); return }
         if (!com.vibetoon.domain.raster.TransformBox.valid(b)) { _state.value = UiState.Message("Рамка вырождена, перекручена или слишком мала/велика: исправьте её или отмените"); return }
-        if (com.vibetoon.domain.raster.TransformBox.isIdentity(b)) { cancelSelectionTransform(); return }
+        if (com.vibetoon.domain.raster.TransformBox.isIdentity(b)) { cancelSelectionTransform(); refreshSelOverlay(); return }
+        movePending = s
         moveSelectionExpanded(s, 0, 0, warp = b)
+        awaitMoveResult(s)
     }
 
     private fun selBoxMove(sx: Float, sy: Float) {
@@ -11204,7 +11209,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val start = selBoxStart ?: return; val from = selBoxFrom ?: return; val handle = selBoxHandle ?: return
         val lp = layerPoint(s.id, sx, sy) ?: return
         selBox = com.vibetoon.domain.raster.TransformBox.drag(start, handle, _selTransformMode.value, from, com.vibetoon.domain.raster.TransformBox.P(lp.first.toDouble(), lp.second.toDouble()), _selTransformProportional.value)
-        refreshSelOverlay()
+        refreshSelBox()
     }
 
     /** Выделяет весь слой-картинку. */
@@ -11396,7 +11401,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Жест прерван вторым пальцем (камера). */
     fun rasterCancel() {
-        when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; refreshSelOverlay() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; refreshVecBoxOverlay(); previewVecBox(force = true) }; 9 -> lassoFillReset() }
+        when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; endLive() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; refreshVecBoxOverlay(); previewVecBox(force = true) }; 9 -> lassoFillReset() }
         rasterMode = 0
         cancelPendingLasso()
     }
@@ -11574,7 +11579,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val x = lp0.first.toInt(); val y = lp0.second.toInt()
             if (x in 0 until s.w && y in 0 until s.h && s.mask[y * s.w + x].toInt() != 0) {
                 // тянем внутри выделения: переносим его содержимое
+                if (movePending != null || _selectionExtractBusy.value) return true   // 0.3.9: прежний перенос ещё пишется
                 rasterMode = 2; selMoveStartL = lp0; selMoveStartS = sx to sy; lastMoveSx = sx; lastMoveSy = sy; selShiftX = 0f; selShiftY = 0f
+                beginLive(s)   // 0.3.9: фрагмент поднимается и едет за пальцем
                 return true
             }
         }
@@ -11674,18 +11681,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun selMoveMove(sx: Float, sy: Float) {
         lastMoveSx = sx; lastMoveSy = sy
-        selShiftX = sx - selMoveStartS.first; selShiftY = sy - selMoveStartS.second
-        refreshSelOverlay()   // контур едет за пальцем, пиксели переносятся при отпускании
+        // 0.3.9: на каждое событие - только 4 угла рамки (раньше пересчитывался весь оверлей с контуром - перенос тормозил);
+        // фрагмент, рамка и контур едут за пальцем, пиксели слоя переносятся один раз при отпускании
+        val s = sel ?: return; val start = selMoveStartL ?: return; val rect = liveRect ?: return
+        val lp = layerPoint(s.id, sx, sy) ?: return
+        liveCorners = com.vibetoon.domain.raster.SelectionFloat.moved(rect, (lp.first - start.first).toDouble(), (lp.second - start.second).toDouble())
+        publishLive(s)
     }
 
     private fun selMoveUp() {
-        val s = sel ?: return
-        val start = selMoveStartL ?: return
+        val s = sel ?: run { endLive(); return }
+        val start = selMoveStartL ?: run { endLive(); return }
         selShiftX = 0f; selShiftY = 0f
-        val end = layerPoint(s.id, selMoveStartS.first + (lastMoveSx - selMoveStartS.first), selMoveStartS.second + (lastMoveSy - selMoveStartS.second)) ?: run { refreshSelOverlay(); return }
+        val end = layerPoint(s.id, selMoveStartS.first + (lastMoveSx - selMoveStartS.first), selMoveStartS.second + (lastMoveSy - selMoveStartS.second)) ?: run { endLive(); return }
         val dx = Math.round(end.first - start.first); val dy = Math.round(end.second - start.second)
-        if (dx == 0 && dy == 0) { refreshSelOverlay(); return }
-        val box = com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: return
+        if (dx == 0 && dy == 0) { endLive(); return }
+        val box = com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: run { endLive(); return }
+        // 0.3.9: фрагмент остаётся там, где его отпустили (на целом пикселе), пока слой не запишет перенос - без «телепорта»
+        liveRect?.let { liveCorners = com.vibetoon.domain.raster.SelectionFloat.moved(it, dx.toDouble(), dy.toDouble()); publishLive(s) }
+        movePending = s
+        selMoveRoute(s, dx, dy, box)
+        awaitMoveResult(s)
+    }
+
+    private fun selMoveRoute(s: Sel, dx: Int, dy: Int, box: com.vibetoon.domain.raster.IRect) {
         val fits = com.vibetoon.domain.raster.RasterMath.moveFits(box, s.w, s.h, dx, dy)
         // спринт 64: маршрут по типу слоя - покадровый слой и слой с ключами меняют пиксели внутри текущего рисунка
         when (val route = selectionRoute(s.id)) {
@@ -11767,7 +11786,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     refreshSelOverlay(); return@launch
                 }
                 if (patch.changed && !commitRaster(s.id, patch.rect, patch.before, patch.after, readCell)) { refreshSelOverlay(); return@launch }
-                setSelection(Sel(s.id, s.w, s.h, patch.mask))
+                // 0.3.9: мягкий край лассо/овала едет вместе с пикселями (раньше терялся - контур снова «лесенкой»)
+                val soft = s.soft
+                val movedSoft = if (soft != null && op is com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Move)
+                    withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionFloat.shiftSoft(soft, s.w, s.h, patch.mask, s.w, s.h, op.dx, op.dy) } else null
+                setSelection(Sel(s.id, s.w, s.h, patch.mask, movedSoft))
                 if (patch.clipped) _state.value = UiState.Message("Часть фрагмента за краем рисунка обрезана (Undo вернёт)")
             } finally { _selectionExtractBusy.value = false }
         }
@@ -11787,22 +11810,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = texQuad(s.id)?.copyOf() ?: return false
         selectionGestureStart = SelectionGestureStart(s, com.vibetoon.domain.raster.FreeSelectionTransform.Point(a.first, a.second),
             com.vibetoon.domain.raster.FreeSelectionTransform.Point(b.first, b.second), q, camera, _frame.value, viewW, viewH)
-        selShiftX = 0f; selShiftY = 0f; refreshSelOverlay(); rasterMode = 0
+        selShiftX = 0f; selShiftY = 0f; rasterMode = 0
+        beginLive(s); refreshSelOverlay()
         return true
+    }
+
+    /** 0.3.9: живой показ жеста двумя пальцами - фрагмент поворачивается, масштабируется и едет, пока пальцы на экране. */
+    fun updateSelectionGesture(ax: Float, ay: Float, bx: Float, by: Float) {
+        val start = selectionGestureStart ?: return
+        val s = start.selection
+        if (sel !== s) return
+        val rect = liveRect ?: return
+        val a = layerPoint(s.id, ax, ay) ?: return; val b = layerPoint(s.id, bx, by) ?: return
+        val m = com.vibetoon.domain.raster.FreeSelectionTransform.matrix(com.vibetoon.domain.raster.FreeSelectionTransform.Gesture(start.a, start.b,
+            com.vibetoon.domain.raster.FreeSelectionTransform.Point(a.first, a.second), com.vibetoon.domain.raster.FreeSelectionTransform.Point(b.first, b.second))) ?: return
+        liveCorners = com.vibetoon.domain.raster.SelectionFloat.similar(rect, m.a, m.b, m.tx, m.ty)
+        publishLive(s)
     }
     fun endSelectionGesture(ax: Float, ay: Float, bx: Float, by: Float, cancel: Boolean) {
         val start = selectionGestureStart ?: return
         selectionGestureStart = null
         val s = start.selection
         if (cancel || sel !== s || camera != start.camera || _frame.value != start.frame || viewW != start.viewW || viewH != start.viewH ||
-            texQuad(s.id)?.contentEquals(start.quad) != true) return
-        val a = layerPoint(s.id, ax, ay) ?: return; val b = layerPoint(s.id, bx, by) ?: return
+            texQuad(s.id)?.contentEquals(start.quad) != true) { endLive(); return }
+        val a = layerPoint(s.id, ax, ay) ?: run { endLive(); return }; val b = layerPoint(s.id, bx, by) ?: run { endLive(); return }
         val gesture = com.vibetoon.domain.raster.FreeSelectionTransform.Gesture(start.a, start.b,
             com.vibetoon.domain.raster.FreeSelectionTransform.Point(a.first, a.second), com.vibetoon.domain.raster.FreeSelectionTransform.Point(b.first, b.second))
         val matrix = com.vibetoon.domain.raster.FreeSelectionTransform.matrix(gesture)
-        if (matrix == null) { _state.value = UiState.Message("Жест выделения отменён: недопустимый масштаб"); return }
-        if (kotlin.math.abs(matrix.a - 1.0) < .001 && kotlin.math.abs(matrix.b) < .001 && kotlin.math.abs(matrix.tx) < .25 && kotlin.math.abs(matrix.ty) < .25) return
+        if (matrix == null) { endLive(); _state.value = UiState.Message("Жест выделения отменён: недопустимый масштаб"); return }
+        if (kotlin.math.abs(matrix.a - 1.0) < .001 && kotlin.math.abs(matrix.b) < .001 && kotlin.math.abs(matrix.tx) < .25 && kotlin.math.abs(matrix.ty) < .25) { endLive(); return }
+        liveRect?.let { liveCorners = com.vibetoon.domain.raster.SelectionFloat.similar(it, matrix.a, matrix.b, matrix.tx, matrix.ty); publishLive(s) }
+        movePending = s
         moveSelectionExpanded(s, 0, 0, gesture = gesture)
+        awaitMoveResult(s)
     }
 
     private val EXPANDED_MOVE_ENABLED = true
@@ -11890,6 +11930,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 else com.vibetoon.domain.raster.ExpandedLayerSnapshot.prepareTrimmed(src, lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy, budget)
                             }
                         } catch (_: OutOfMemoryError) { null }
+                        // 0.3.9: мягкий край выделения переезжает вместе с пикселями (сдвиг - по рамкам масок до и после)
+                        val softBefore = s.soft
+                        val movedSoft = if (change != null && softBefore != null && selectionOperation == null && gesture == null && warp == null) withContext(Dispatchers.Default) {
+                            com.vibetoon.domain.raster.SelectionFloat.offset(s.mask, s.w, s.h, change.selection, change.after.width, change.after.height)?.let { (ox, oy) ->
+                                com.vibetoon.domain.raster.SelectionFloat.shiftSoft(softBefore, s.w, s.h, change.selection, change.after.width, change.after.height, ox, oy)
+                            }
+                        } else null
                         if (change == null) {
                             Log.i("VT/Sel", "expanded move rejected: source=${s.w}x${s.h}, dx=$dx dy=$dy, cpuBudget=$budget, withinSize=$withinSize")
                             _state.value = UiState.Message("Операция не выполнена: граница слоя, предел 2048 или недостаточно памяти; пиксели не изменены")
@@ -11923,7 +11970,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 if (undoStack.size > 50) undoStack.removeFirst()
                                 redoStack.clear(); lastCheckKey = null
                                 rebuildLayers(); pushScene()
-                                setSelection(Sel(s.id, change.after.width, change.after.height, change.selection))
+                                setSelection(Sel(s.id, change.after.width, change.after.height, change.selection, movedSoft))
                                 invalidateThumb(s.id); paintDirty += s.id
                                 markDirty(); updateHistoryFlags(); enforcePaintBudget()
                             },
@@ -11962,13 +12009,93 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun setSelection(s: Sel?) {
         cancelSelectionTransform()
+        // 0.3.9: новый результат уже в слое - поднятый фрагмент больше не нужен; заливка и контур прежнего выделения
+        // не показываются в новом месте (у расширенного слоя другая система пикселей) - до готовности нового рисунка
+        if (movePending != null) { movePending = null; dropLive() }
         sel = s
+        selBmp = null; selBmpSel = null
         _hasSel.value = s != null
         if (s == null) { _selOverlay.value = SelOverlay(); return }
+        refreshSelOverlay()
         viewModelScope.launch {
-            val bmp = withContext(Dispatchers.Default) { selBitmap(s) }
-            selBmp = bmp
+            val art = withContext(Dispatchers.Default) { selBitmap(s) }
+            if (sel !== s) return@launch
+            selBmp = art.bmp; selOutline = art.outline; selBmpBounds = art.bounds; selBmpSel = s
             refreshSelOverlay()
+        }
+    }
+
+    // ---------------------------------------------------------------- 0.3.9: живой перенос выделения
+    /** Рисунок поднятого фрагмента (пиксели под маской); null - ещё читается или переноса нет. */
+    private val _selFloat = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    val selFloat: StateFlow<androidx.compose.ui.graphics.ImageBitmap?> = _selFloat.asStateFlow()
+    /** Рамка фрагмента в новом месте на экране (4 угла по часовой, 8 чисел); null - фрагмент на месте. */
+    private val _selLive = MutableStateFlow<FloatArray?>(null)
+    val selLive: StateFlow<FloatArray?> = _selLive.asStateFlow()
+    /** Рамка выделения в пикселях слоя (углы) в начале переноса и её текущее положение. */
+    private var liveRect: DoubleArray? = null
+    private var liveCorners: DoubleArray? = null
+    /** Перенос отпущен и пишется в слой: фрагмент держится на месте отпускания до результата. */
+    private var movePending: Sel? = null
+    private var floatJob: kotlinx.coroutines.Job? = null
+    private var floatFor: Sel? = null
+    /** Рамка маски, посчитанная вместе с рисунком заливки ([selBmpSel] - для какого выделения). */
+    @Volatile private var selBmpBounds: com.vibetoon.domain.raster.IRect? = null
+    private var selBmpSel: Sel? = null
+
+    /** Начало переноса, жеста или рамки: рамка фрагмента и чтение его пикселей в фоне (одно чтение слоя на перенос). */
+    private fun beginLive(s: Sel) {
+        val b = (if (selBmpSel === s) selBmpBounds else null) ?: com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: return
+        liveRect = com.vibetoon.domain.raster.SelectionFloat.rectCorners(b.x.toDouble(), b.y.toDouble(), b.w.toDouble(), b.h.toDouble())
+        liveCorners = null
+        if (floatFor === s && (_selFloat.value != null || floatJob?.isActive == true)) return
+        floatJob?.cancel(); _selFloat.value = null; floatFor = s
+        floatJob = viewModelScope.launch {
+            val lp = readLayer(s.id) ?: return@launch
+            if (sel !== s || floatFor !== s || lp.w != s.w || lp.h != s.h) return@launch
+            val bmp = withContext(Dispatchers.Default) {
+                try {
+                    com.vibetoon.domain.raster.SelectionFloat.build(lp.bytes, 8, lp.w, lp.h, s.mask)?.let { p ->
+                        android.graphics.Bitmap.createBitmap(p.argb, p.bw, p.bh, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+                    }
+                } catch (_: OutOfMemoryError) { null }
+            } ?: return@launch
+            if (floatFor === s && sel === s) _selFloat.value = bmp
+        }
+    }
+
+    /** Углы фрагмента -> экран (тем же переводом слой -> экран, что у заливки). */
+    private fun publishLive(s: Sel) {
+        val corners = liveCorners ?: run { if (_selLive.value != null) _selLive.value = null; return }
+        val q = texQuad(s.id) ?: return
+        val c = floatArrayOf(toScreen(q[0], q[1]).first, toScreen(q[0], q[1]).second, toScreen(q[2], q[3]).first, toScreen(q[2], q[3]).second,
+            toScreen(q[6], q[7]).first, toScreen(q[6], q[7]).second)
+        _selLive.value = com.vibetoon.domain.raster.SelectionFloat.toScreen(corners, s.w, s.h, c)
+    }
+
+    private fun dropLive() {
+        floatJob?.cancel(); floatJob = null; floatFor = null
+        liveRect = null; liveCorners = null
+        _selFloat.value = null; _selLive.value = null
+    }
+
+    /** Конец показа: фрагмент исчезает, выделение снова рисуется на своём месте. */
+    private fun endLive() {
+        movePending = null
+        selShiftX = 0f; selShiftY = 0f
+        dropLive()
+        refreshSelOverlay()
+    }
+
+    /**
+     * Ждёт записи переноса: если пиксели не изменились (отказ, граница, другой слой) - фрагмент возвращается, выделение
+     * остаётся прежним; при успехе его снимает setSelection с новой маской.
+     */
+    private fun awaitMoveResult(s: Sel) {
+        if (!_selectionExtractBusy.value) { if (movePending === s) endLive(); return }
+        viewModelScope.launch {
+            _selectionExtractBusy.first { !it }
+            if (movePending === s) endLive()
         }
     }
 
@@ -11980,13 +12107,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * покрытию, в пикселях слоя (refreshSelOverlay переводит их на экран): раньше граница была «шагающими» пикселями
      * уменьшенной копии маски и давала лесенку.
      */
-    private fun selBitmap(s: Sel): androidx.compose.ui.graphics.ImageBitmap {
+    /** Рисунок заливки, контур и рамка одного выделения - считаются вместе и ставятся вместе (без смеси двух выделений). */
+    private class SelArt(val bmp: androidx.compose.ui.graphics.ImageBitmap, val outline: List<FloatArray>, val bounds: com.vibetoon.domain.raster.IRect?)
+
+    private fun selBitmap(s: Sel): SelArt {
         val g = com.vibetoon.domain.raster.SelectionEdge.grid(s.mask, s.soft, s.w, s.h)
-            ?: return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap().also { selOutline = emptyList() }
-        val bmp = android.graphics.Bitmap.createBitmap(com.vibetoon.domain.raster.SelectionEdge.overlayPixels(g, 0x443B82F6), g.w, g.h, android.graphics.Bitmap.Config.ARGB_8888)
-        selOutline = com.vibetoon.domain.raster.SelectionEdge.outline(g)
+            ?: return SelArt(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap(), emptyList(), null)
+        val bmp = android.graphics.Bitmap.createBitmap(com.vibetoon.domain.raster.SelectionEdge.overlayPixels(g, com.vibetoon.domain.raster.SelectionFloat.FILL), g.w, g.h, android.graphics.Bitmap.Config.ARGB_8888)
         selScaleX = s.w.toFloat() / g.w; selScaleY = s.h.toFloat() / g.h
-        return bmp.asImageBitmap()
+        return SelArt(bmp.asImageBitmap(), com.vibetoon.domain.raster.SelectionEdge.outline(g), com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h))
     }
     /** Контур выделения в пикселях слоя (ломаные x0, y0, …), считается вместе с [selBmp]. */
     @Volatile private var selOutline: List<FloatArray> = emptyList()
@@ -11998,15 +12127,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = sel
         val bmp = selBmp
         if (s == null || bmp == null || _rasterTool.value != RasterTool.SELECT) { if (_selOverlay.value.bmp != null) _selOverlay.value = SelOverlay(); _selTransform.value = null; return }
-        val q = scene?.selectionQuads?.get(s.id) ?: run { clearSelection(); return }   // слой удалён - выделение снимается
-        val box = selBox
-        _selTransform.value = if (box == null) null else FloatArray(10).also { out ->
-            (box.corners + box.pivot).forEachIndexed { i, pt ->
-                val u = (pt.x / s.w).toFloat(); val v = (pt.y / s.h).toFloat()
-                val cx = q[0] + u * (q[2] - q[0]) + v * (q[6] - q[0]); val cy = q[1] + u * (q[3] - q[1]) + v * (q[7] - q[1])
-                val sc = toScreen(cx, cy); out[i * 2] = sc.first; out[i * 2 + 1] = sc.second
-            }
+        if (selBmpSel !== s) { if (_selOverlay.value.bmp != null) _selOverlay.value = SelOverlay(); return }   // рисунок нового выделения ещё считается
+        // 0.3.9: рамка текстуры слоя (как у layerPoint): у обрезанного слоя видимая часть сдвинула бы заливку и контур.
+        // Слой есть, но в кадре не виден (скрыт, пустой кадр) - выделение не снимается, только не рисуется.
+        val q = texQuad(s.id) ?: run {
+            if (media.any { it.id == s.id } || layers.any { it.id == s.id }) { _selOverlay.value = SelOverlay(); _selTransform.value = null } else clearSelection()
+            return
         }
+        val box = selBox
+        _selTransform.value = if (box == null) null else selBoxScreen(s, q, box)
         val c = floatArrayOf(
             toScreen(q[0], q[1]).first + selShiftX, toScreen(q[0], q[1]).second + selShiftY,
             toScreen(q[2], q[3]).first + selShiftX, toScreen(q[2], q[3]).second + selShiftY,
@@ -12014,10 +12143,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         // 0.3.9: векторный контур - тем же аффинным переводом слой -> экран (без toScreen на каждую точку)
         val outline = com.vibetoon.domain.raster.SelectionOutlineMap.toScreen(selOutline, s.w, s.h, c)
-        _selOverlay.value = SelOverlay(bmp, c, outline)
+        // 0.3.9: рамка выделения - видна всегда, даже если заливка выключена или фрагмент маленький
+        val frame = selBmpBounds?.let { b -> com.vibetoon.domain.raster.SelectionFloat.toScreen(
+            com.vibetoon.domain.raster.SelectionFloat.rectCorners(b.x.toDouble(), b.y.toDouble(), b.w.toDouble(), b.h.toDouble()), s.w, s.h, c) } ?: FloatArray(0)
+        _selOverlay.value = SelOverlay(bmp, c, outline, frame)
+        if (box != null) liveCorners = boxCorners(box)
+        publishLive(s)
     }
 
-    fun clearSelection() { cancelPendingLasso(); cancelSelectionTransform(); sel = null; selBmp = null; _hasSel.value = false; _selOverlay.value = SelOverlay(); _toolDrag.value = null }
+    private fun boxCorners(box: com.vibetoon.domain.raster.TransformBox.Box) = DoubleArray(8) { i -> val p = box.corners[i / 2]; if (i % 2 == 0) p.x else p.y }
+
+    /** Рамка трансформации на экране: 4 угла и опорная точка (10 чисел). */
+    private fun selBoxScreen(s: Sel, q: FloatArray, box: com.vibetoon.domain.raster.TransformBox.Box): FloatArray = FloatArray(10).also { out ->
+        (box.corners + box.pivot).forEachIndexed { i, pt ->
+            val u = (pt.x / s.w).toFloat(); val v = (pt.y / s.h).toFloat()
+            val cx = q[0] + u * (q[2] - q[0]) + v * (q[6] - q[0]); val cy = q[1] + u * (q[3] - q[1]) + v * (q[7] - q[1])
+            val sc = toScreen(cx, cy); out[i * 2] = sc.first; out[i * 2 + 1] = sc.second
+        }
+    }
+
+    /** 0.3.9: протяжка рамки - только рамка и фрагмент (заливка и контур едут матрицей на экране, без пересчёта). */
+    private fun refreshSelBox() {
+        val s = sel ?: return; val box = selBox ?: return
+        if (selBmpSel !== s) { refreshSelOverlay(); return }
+        val q = texQuad(s.id) ?: return
+        _selTransform.value = selBoxScreen(s, q, box)
+        liveCorners = boxCorners(box)
+        publishLive(s)
+    }
+
+    fun clearSelection() { cancelPendingLasso(); movePending = null; cancelSelectionTransform(); dropLive(); sel = null; selBmp = null; selBmpSel = null; _hasSel.value = false; _selOverlay.value = SelOverlay(); _toolDrag.value = null }
 
     fun invertSelection() {
         val s = sel ?: return
