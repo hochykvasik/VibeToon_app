@@ -61,6 +61,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -374,8 +377,20 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBezierHandles(d
 private fun RasterOverlayLayer(vm: MainViewModel) {
     val so by vm.selOverlay.collectAsStateWithLifecycle()
     val drag by vm.toolDrag.collectAsStateWithLifecycle()
+    // 0.3.9: живой перенос - рамка фрагмента читается только при рисовании (без перекомпоновки на каждое движение пальца)
+    val liveState = vm.selLive.collectAsStateWithLifecycle()
+    val piece by vm.selFloat.collectAsStateWithLifecycle()
+    val projectBg by vm.projectBg.collectAsStateWithLifecycle()
     val bmp = if (com.vibetoon.ui.theme.LocalAppSettings.current?.selectionMaskVisible != false) so.bmp else null
-    if (bmp == null && drag == null && so.outline.isEmpty()) return
+    if (bmp == null && drag == null && so.outline.isEmpty() && so.frame.size < 8 && liveState.value == null) return
+    val piecePaints = androidx.compose.runtime.remember(projectBg) {
+        val hole = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+            // прежнее место фрагмента закрывается цветом фона проекта по форме самих пикселей - кусок «поднят»
+            colorFilter = android.graphics.PorterDuffColorFilter(com.vibetoon.domain.raster.SelectionFloat.holeColor(projectBg), android.graphics.PorterDuff.Mode.SRC_IN)
+            alpha = com.vibetoon.domain.raster.SelectionFloat.HOLE_ALPHA
+        }
+        hole to android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+    }
     // 0.3.9: путь контура собирается один раз на смену выделения/вида, а не на каждую перерисовку
     val outlinePath = androidx.compose.runtime.remember(so) {
         if (so.outline.isEmpty()) null else androidx.compose.ui.graphics.Path().apply {
@@ -387,6 +402,18 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
         }
     }
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        val live = liveState.value
+        val frame = so.frame
+        // перевод «рамка на месте -> рамка в новом месте» (перенос, поворот, масштаб, искажение рамкой - одной матрицей)
+        val follow = if (live != null && live.size >= 8 && frame.size >= 8) android.graphics.Matrix().takeIf { it.setPolyToPoly(frame, 0, live, 0, 4) } else null
+        val fb = piece
+        if (live != null && live.size >= 8 && fb != null) drawIntoCanvas { cv ->
+            val src = floatArrayOf(0f, 0f, fb.width.toFloat(), 0f, fb.width.toFloat(), fb.height.toFloat(), 0f, fb.height.toFloat())
+            val ab = fb.asAndroidBitmap()
+            if (frame.size >= 8) android.graphics.Matrix().takeIf { it.setPolyToPoly(src, 0, frame, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.first) }
+            android.graphics.Matrix().takeIf { it.setPolyToPoly(src, 0, live, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.second) }
+        }
+        drawIntoCanvas { cv -> cv.nativeCanvas.save(); follow?.let { cv.nativeCanvas.concat(it) } }
         if (bmp != null && so.corners.size >= 6) {
             val c = so.corners
             val ex = (c[2] - c[0]) / bmp.width; val ey = (c[3] - c[1]) / bmp.width
@@ -402,7 +429,20 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
                 drawPath(path, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round,
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
             }
+            // 0.3.9: рамка выделения (границы трансформации): тёмная подложка и синий пунктир, уголки - метки
+            if (frame.size >= 8) {
+                val fp = androidx.compose.ui.graphics.Path().apply { moveTo(frame[0], frame[1]); lineTo(frame[2], frame[3]); lineTo(frame[4], frame[5]); lineTo(frame[6], frame[7]); close() }
+                drawPath(fp, Color.Black.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f.dp.toPx()))
+                drawPath(fp, Color(com.vibetoon.domain.raster.SelectionFloat.FRAME), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))))
+                for (i in 0..3) {
+                    val o = Offset(frame[i * 2], frame[i * 2 + 1])
+                    drawCircle(Color.Black.copy(alpha = 0.6f), 4.5f.dp.toPx(), o)
+                    drawCircle(Color.White, 3f.dp.toPx(), o)
+                }
+            }
         }
+        drawIntoCanvas { cv -> cv.nativeCanvas.restore() }
         drag?.let { d ->
             val p = d.pts
             val white = Color.White; val dark = Color.Black.copy(alpha = 0.7f)
@@ -727,6 +767,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                             remaining = next.changes.any { it.pressed }
                                             if (a == null || b == null || next.changes.any { it.id != down.id && it.id != otherId && it.pressed }) { invalid = true; break }
                                             lastA = a.position; lastB = b.position
+                                            if (a.pressed && b.pressed) vm.updateSelectionGesture(lastA.x, lastA.y, lastB.x, lastB.y)   // 0.3.9: живой показ
                                             next.changes.forEach { it.consume() }
                                             if (!a.pressed || !b.pressed) break
                                         }
