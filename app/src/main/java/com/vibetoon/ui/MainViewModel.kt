@@ -8663,6 +8663,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_brushMenu.value) { reloadCustomBrushes(); requestBrushPreviews() }
     }
     fun closeBrushMenu() { _brushMenu.value = false }
+    /** 0.3.2: урок «Своя кисть» открывает меню кистей на шаге с «⋮» (если оно ещё закрыто). */
+    fun openBrushMenu() { if (!_brushMenu.value) toggleBrushMenu() }
 
     /** Пресеты для меню активного инструмента: кисти или ластики. */
     fun presetsForTool(): List<BrushPreset> {
@@ -8784,7 +8786,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _brushStudio = MutableStateFlow(false)
     val brushStudio: StateFlow<Boolean> = _brushStudio.asStateFlow()
     fun openBrushStudio() { if (!customBrushesLoaded) reloadCustomBrushes(); _brushMenu.value = false; _brushStudio.value = true; requestBrushPreviews() }
-    fun closeBrushStudio() { _brushStudio.value = false; sandboxClear() }
+    fun closeBrushStudio() { _brushStudio.value = false; sandboxClear(); sandboxBitmaps.fill(null) }   // 0.3.2: пара картинок песочницы - сборщику
 
     /** Итог операции конструктора: сохранить, обновить превью и активную кисть, если менялась она. */
     private fun applyStudio(r: com.vibetoon.domain.paint.BrushStudio.Result, done: String? = null): String? {
@@ -8805,8 +8807,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun studioDuplicate(id: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.duplicate(_customBrushes.value, _customTextures.value, id), "Копия создана")
     fun studioRename(id: String, title: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.rename(_customBrushes.value, _customTextures.value, id, title))
     fun studioDelete(id: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.delete(_customBrushes.value, _customTextures.value, id), "Кисть удалена")
-    fun studioSave(draft: BrushPreset, draftTextures: Map<String, com.vibetoon.domain.paint.BrushTexture>): String? =
-        applyStudio(com.vibetoon.domain.paint.BrushStudio.save(_customBrushes.value, _customTextures.value, draft, draftTextures), "Кисть сохранена: ${draft.title}")
+    /**
+     * Сохранение черновика. 0.3.2: сохранённая кисть сразу становится активной (кисть - кистью, ластик - ластиком):
+     * раньше после «Сохранить» холст рисовал прежней кистью, пока её не выберут в меню, - казалось, что настройки
+     * «не работают».
+     */
+    fun studioSave(draft: BrushPreset, draftTextures: Map<String, com.vibetoon.domain.paint.BrushTexture>): String? {
+        val id = applyStudio(com.vibetoon.domain.paint.BrushStudio.save(_customBrushes.value, _customTextures.value, draft, draftTextures)) ?: return null
+        val saved = _customBrushes.value.firstOrNull { it.id == id } ?: return id
+        if (saved.params.mode == StrokeMode.ERASE) _eraser.value = saved.params
+        else _brush.value = saved.params.copy(color = _brush.value.color)
+        _state.value = UiState.Message("Кисть сохранена и выбрана: ${saved.title}")
+        return id
+    }
 
     /** Картинка для кончика/узора: PNG/JPEG/WebP из галереи -> маска (оттенки серого, до 256 px). Результат - в главном потоке. */
     fun studioLoadTexture(uri: Uri, invert: Boolean, onResult: (com.vibetoon.domain.paint.TextureResult) -> Unit) {
@@ -8869,23 +8882,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val sandboxImage: StateFlow<androidx.compose.ui.graphics.ImageBitmap?> = _sandboxImage.asStateFlow()
     val sandboxSize: IntArray get() = intArrayOf(sandbox.width, sandbox.height)
 
+    /** 0.3.2: кривая нажима пера для мазков песочницы - та же, что на холсте (Настройки → Перо). */
+    private var sandboxCurve: com.vibetoon.domain.input.PressureCurve = com.vibetoon.domain.input.PressureCurve.LINEAR
+
+    private fun sandboxPressure(raw: Float, stylus: Boolean): Float =
+        if (!stylus) 1f else sandboxCurve.map(raw).coerceIn(com.vibetoon.domain.input.StylusSample.MIN_PRESSURE, 1f)
+
+    /**
+     * 0.3.2: размер цели песочницы - под поле на экране (пиксель в пиксель, не больше BrushSandbox.MAX_PIXELS):
+     * раньше 640x360 растягивались на плотном экране в «кашу». После поворота мазки перерисовываются на новом месте.
+     */
+    fun sandboxResize(viewW: Int, viewH: Int) {
+        val fit = com.vibetoon.domain.paint.BrushSandbox.fitSize(viewW.toFloat(), viewH.toFloat()) ?: return
+        if (!sandbox.resize(fit[0], fit[1])) return
+        sandboxStroker = null
+        val p = sandboxParams
+        if (p != null && sandbox.replayable) {
+            val curve = strokeCurve(); val unit = sandboxUnit
+            sandbox.replay { stylus, i -> DabStroker(p).also { it.curve = curve; it.pressureInput = stylus; it.speedUnit = unit; it.seed(com.vibetoon.domain.paint.BrushSandbox.seedFor(i)) } }
+            renderSandbox()
+        } else _sandboxImage.value = null
+    }
+
     fun sandboxDown(x: Float, y: Float, viewW: Float, viewH: Float, pressure: Float, stylus: Boolean, draft: BrushParams,
                     textures: Map<String, com.vibetoon.domain.paint.BrushTexture>) {
         val pt = sandbox.toSandbox(x, y, viewW, viewH) ?: return
         val p = com.vibetoon.domain.paint.SpeedThickness.apply(draft, speedSetting())
         sandboxParams = p; sandboxTextures = textures
+        sandboxCurve = com.vibetoon.domain.input.PressureCurve.decode(runCatching { stylusPrefs().getString("pressure_curve", null) }.getOrNull())
         val st = DabStroker(p)
         st.curve = strokeCurve()
         st.pressureInput = stylus
         st.speedUnit = com.vibetoon.domain.paint.SpeedThickness.speedUnit(sandbox.scale(viewW, viewH), getApplication<Application>().resources.displayMetrics.density)
+        sandboxUnit = st.speedUnit
+        st.seed(com.vibetoon.domain.paint.BrushSandbox.seedFor(sandbox.strokeCount))   // пересчёт даст те же штампы
         sandboxStroker = st
-        sandboxAdd(st.begin(pt.first, pt.second, if (stylus) pressure.coerceIn(0.01f, 1f) else 1f, SystemClock.uptimeMillis()))
+        _sandboxPen.value = stylus
+        sandbox.beginStroke()   // 0.3.2: каждый мазок запекается отдельно (непрозрачность штриха, режим смешивания)
+        val pr = sandboxPressure(pressure, stylus); val t = SystemClock.uptimeMillis()
+        sandbox.record(true, stylus, pt.first, pt.second, pr, t)
+        sandboxAdd(st.begin(pt.first, pt.second, pr, t))
     }
+
+    private val _sandboxPen = MutableStateFlow(false)
+    /** 0.3.2: последний пробный мазок - пером (у пера концы сужаются только с «Принудительное сужение»). */
+    val sandboxPen: StateFlow<Boolean> = _sandboxPen.asStateFlow()
 
     fun sandboxMove(x: Float, y: Float, viewW: Float, viewH: Float, pressure: Float, stylus: Boolean) {
         val st = sandboxStroker ?: return
         val pt = sandbox.toSandbox(x, y, viewW, viewH) ?: return
-        sandboxAdd(st.add(pt.first, pt.second, if (stylus) pressure.coerceIn(0.01f, 1f) else 1f, SystemClock.uptimeMillis()))
+        val pr = sandboxPressure(pressure, stylus); val t = SystemClock.uptimeMillis()
+        sandbox.record(false, stylus, pt.first, pt.second, pr, t)
+        sandboxAdd(st.add(pt.first, pt.second, pr, t))
     }
 
     fun sandboxUp() {
@@ -8900,11 +8948,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _sandboxImage.value = null
     }
 
+    /**
+     * 0.3.2: черновик изменился (ползунок, тумблер, текстура) - пробные мазки пересчитываются новой кистью по
+     * записанным точкам касания: сразу видно, что меняет параметр, без повторного рисования.
+     */
+    fun sandboxRestyle(draft: BrushParams, textures: Map<String, com.vibetoon.domain.paint.BrushTexture>) {
+        if (sandbox.count == 0 || sandboxStroker != null) return
+        val p = com.vibetoon.domain.paint.SpeedThickness.apply(draft, speedSetting())
+        if (p == sandboxParams && textures == sandboxTextures) return
+        sandboxParams = p; sandboxTextures = textures
+        val curve = strokeCurve()
+        val unit = sandboxUnit
+        sandbox.replay { stylus, i -> DabStroker(p).also { it.curve = curve; it.pressureInput = stylus; it.speedUnit = unit; it.seed(com.vibetoon.domain.paint.BrushSandbox.seedFor(i)) } }
+        renderSandbox()
+    }
+
+    /** Единица скорости последнего мазка песочницы (для пересчёта). */
+    private var sandboxUnit = 1f
+
     private fun sandboxAdd(d: FloatArray) {
         if (d.isEmpty()) return
         if (!sandbox.add(d) && sandbox.full) { _state.value = UiState.Message("Песочница заполнена: нажмите «Очистить»"); sandboxStroker = null }
         renderSandbox()
     }
+
+    /**
+     * RGBA premultiplied (строка 0 - верх) -> Bitmap без попиксельного цикла: порядок байт ARGB_8888 в памяти - RGBA.
+     * [reuse] - картинка того же размера, которую можно перезаписать (песочница: две картинки по очереди - показанная
+     * сейчас не трогается, а новые 6 МБ на каждый кадр мазка не выделяются).
+     */
+    private fun rgbaBitmap(bytes: ByteArray?, w: Int, h: Int, reuse: android.graphics.Bitmap? = null): android.graphics.Bitmap? {
+        if (bytes == null || w <= 0 || h <= 0 || bytes.size < w * h * 4) return null
+        return runCatching {
+            val bmp = reuse?.takeIf { !it.isRecycled && it.isMutable && it.width == w && it.height == h }
+                ?: android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            bmp.isPremultiplied = true
+            bmp.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(bytes, 0, w * h * 4))
+            bmp
+        }.getOrNull()
+    }
+
+    /** 0.3.2: две картинки песочницы по очереди (см. rgbaBitmap). */
+    private val sandboxBitmaps = arrayOfNulls<android.graphics.Bitmap>(2)
+    private var sandboxFlip = 0
 
     /** Перерисовка песочницы: не чаще одного запроса к GPU одновременно, последние штампы не теряются. */
     private fun renderSandbox() {
@@ -8915,24 +9001,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sandboxRendering = true; sandboxDirty = false
         val w = sandbox.width; val h = sandbox.height
         val dabs = sandbox.snapshot()
+        val starts = sandbox.strokeStarts()
         val c = p.color
-        view.brushPreview(
+        view.brushSandbox(
             p.mode.gl, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, p.shape.gl, p.hardness,
             p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
-            GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, w, h, gpu = com.vibetoon.domain.paint.BrushGpu.pack(p, sandboxTextures)
+            GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, starts, p.opacity, w, h, gpu = com.vibetoon.domain.paint.BrushGpu.pack(p, sandboxTextures)
         ) { bytes ->
-            val bmp = if (bytes != null && bytes.size >= w * h * 4) {
-                val px = IntArray(w * h)
-                for (i in px.indices) {
-                    val o = i * 4
-                    px[i] = ((bytes[o + 3].toInt() and 0xFF) shl 24) or ((bytes[o].toInt() and 0xFF) shl 16) or
-                        ((bytes[o + 1].toInt() and 0xFF) shl 8) or (bytes[o + 2].toInt() and 0xFF)
-                }
-                android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888).also { it.isPremultiplied = true }
-            } else null
             viewModelScope.launch {
                 sandboxRendering = false
-                if (bmp != null && sandbox.count > 0) _sandboxImage.value = bmp.asImageBitmap()
+                if (sandbox.count > 0 && sandbox.width == w && sandbox.height == h) {
+                    // запись в главном потоке: показанная картинка - другая из пары, её не трогаем
+                    val slot = sandboxFlip xor 1
+                    val bmp = rgbaBitmap(bytes, w, h, sandboxBitmaps[slot])
+                    if (bmp != null) { sandboxBitmaps[slot] = bmp; sandboxFlip = slot; _sandboxImage.value = bmp.asImageBitmap() }
+                }
                 if (sandboxDirty) renderSandbox()
             }
         }
@@ -8953,21 +9036,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (brushPreviews.containsKey(pr.id) || !previewPending.add(pr.id)) continue
             val p = pr.params
             val dabs = BrushPresets.previewDabs(p, w, h)
-            view.brushPreview(
+            // 0.3.2: превью тоже запекается с непрозрачностью штриха (кисть 30 % в списке - бледная, как на холсте)
+            view.brushSandbox(
                 p.mode.gl, 0f, 0f, 0f, p.shape.gl, p.hardness, p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
-                GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, w, h, gpu = gpuFor(p)
+                GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, null, p.opacity, w, h, gpu = gpuFor(p)
             ) { bytes ->
-                previewPending.remove(pr.id)
-                if (bytes == null || bytes.size < w * h * 4) return@brushPreview
-                val px = IntArray(w * h)
-                for (i in px.indices) {
-                    val o = i * 4
-                    px[i] = ((bytes[o + 3].toInt() and 0xFF) shl 24) or ((bytes[o].toInt() and 0xFF) shl 16) or
-                        ((bytes[o + 1].toInt() and 0xFF) shl 8) or (bytes[o + 2].toInt() and 0xFF)
-                }
-                val bmp = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
-                bmp.isPremultiplied = true
-                viewModelScope.launch { brushPreviews[pr.id] = bmp.asImageBitmap() }
+                val bmp = rgbaBitmap(bytes, w, h)
+                viewModelScope.launch { previewPending.remove(pr.id); if (bmp != null) brushPreviews[pr.id] = bmp.asImageBitmap() }
             }
         }
     }

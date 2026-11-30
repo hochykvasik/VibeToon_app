@@ -7,13 +7,16 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -24,7 +27,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,6 +69,7 @@ import kotlin.math.roundToInt
  * экспорт пакета .vtbrush), редактор черновика по группам параметров и песочница - пробный холст во временной
  * цели GPU. Черновик сохраняется только кнопкой «Сохранить»; песочница не трогает проект и очищается кнопкой.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrushStudioDialog(vm: MainViewModel) {
     val own by vm.customBrushes.collectAsState()
@@ -84,9 +87,10 @@ fun BrushStudioDialog(vm: MainViewModel) {
         selectedId = id
         draft = own.firstOrNull { it.id == id } ?: vm.customBrushes.value.firstOrNull { it.id == id }
         draftTex = emptyMap()
-        vm.sandboxClear()
+        // 0.3.2: пробные мазки остаются - они перерисуются выбранной кистью (удобно сравнивать кисти)
     }
-    fun edit(f: (BrushParams) -> BrushParams) { draft = draft?.let { it.copy(params = f(it.params)) } }
+    // 0.3.2: правка, которая сама ничего бы не изменила, включает парный параметр (BrushParamLinks.link)
+    fun edit(f: (BrushParams) -> BrushParams) { draft = draft?.let { it.copy(params = com.vibetoon.domain.paint.BrushParamLinks.link(it.params, f(it.params))) } }
     fun ext(f: (BrushExtras) -> BrushExtras) = edit { it.copy(ext = f(it.ext)) }
     val textures = stored + draftTex
 
@@ -116,36 +120,153 @@ fun BrushStudioDialog(vm: MainViewModel) {
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Отмена") } }
     )
 
-    AdaptiveDialog(
-        onDismissRequest = { vm.closeBrushStudio() }, title = "Конструктор кистей", maxWidth = 720.dp, scrollable = false,
-        buttons = { TextButton({ vm.closeBrushStudio() }) { Text("Готово") } }
-    ) {
-        // список своих кистей и действия
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton({ select(vm.studioCreate()) }) { Text("Новая", fontSize = 12.sp) }
-            OutlinedButton({ selectedId?.let { select(vm.studioDuplicate(it)) } }, enabled = selectedId != null) { Text("Дублировать", fontSize = 12.sp) }
-            OutlinedButton({ confirmDelete = true }, enabled = selectedId != null) { Text("Удалить", fontSize = 12.sp) }
-            OutlinedButton({ pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) }) { Text("Импорт…", fontSize = 12.sp) }
-            OutlinedButton({ pkgOut.launch("${draft?.title ?: "brush"}.vtbrush") }, enabled = selectedId != null) { Text("Экспорт кисти…", fontSize = 12.sp) }
-            OutlinedButton({ allOut.launch("vibetoon-brushes.vtbrush") }, enabled = own.isNotEmpty()) { Text("Экспорт всех…", fontSize = 12.sp) }
+    // параметры вкладки (Основные … Настройки) - общие для обеих раскладок
+    @Composable fun GroupParams(d: BrushPreset) {
+        val p = d.params
+        val e = p.ext
+        val penNow by vm.sandboxPen.collectAsState()
+        // почему параметр сейчас не меняет штрих (нет картинки, круглый штамп, палец без нажима)
+        @Composable fun Why(k: com.vibetoon.domain.paint.BrushParamLinks.Key) {
+            com.vibetoon.domain.paint.BrushParamLinks.inactive(k, p, textures.keys, penNow)?.let {
+                Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.tertiary)
+            }
+        }
+        when (group) {
+            0 -> {
+                OutlinedTextField(d.title, { t -> draft = d.copy(title = t.take(com.vibetoon.domain.paint.BrushExchange.MAX_TITLE)) },
+                    label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Param("Толщина", BrushMath.sliderFromSize(p.size), 0f..1f, "${p.size.roundToInt()} px") { v -> edit { it.copy(size = BrushMath.sizeFromSlider(v)) } }
+                Param("Непрозрачность", p.opacity, 0.01f..1f, pct(p.opacity)) { v -> edit { it.copy(opacity = v) } }
+                Param("Толщина в начале", e.startThickness, 0f..1f, pct(e.startThickness)) { v -> ext { it.copy(startThickness = v) } }
+                Param("Толщина в конце", e.endThickness, 0f..1f, pct(e.endThickness)) { v -> ext { it.copy(endThickness = v) } }
+                Param("Непрозрачность в начале", e.startOpacity, 0f..1f, pct(e.startOpacity)) { v -> ext { it.copy(startOpacity = v) } }
+                Param("Непрозрачность в конце", e.endOpacity, 0f..1f, pct(e.endOpacity)) { v -> ext { it.copy(endOpacity = v) } }
+                Param("Длина начала", e.startLengthPx, 0f..BrushExtras.MAX_TAPER_PX, "${e.startLengthPx.roundToInt()} px") { v -> ext { it.copy(startLengthPx = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.START_TAPER)
+                Param("Длина конца", e.endLengthPx, 0f..BrushExtras.MAX_END_TAPER_PX, "${e.endLengthPx.roundToInt()} px") { v -> ext { it.copy(endLengthPx = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.END_TAPER)
+                Toggle("Принудительное сужение", e.forcedTaper) { v -> ext { it.copy(forcedTaper = v) } }
+                Hint("Без него концы сужаются только у пальца; у пера толщину задаёт нажим")
+                Param("Размытие", e.blur, 0f..1f, pct(e.blur)) { v -> ext { it.copy(blur = v) } }
+            }
+            1 -> {
+                TextureRow("Кончик", e.tipId, textures, onPick = { pickTarget = 1; texIn.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }, onClear = { ext { it.copy(tipId = null) } })
+                Toggle("Инвертировать картинку", invert) { invert = it }
+                Param("Сила кончика", e.tipStrength, 0f..1f, pct(e.tipStrength)) { v -> ext { it.copy(tipStrength = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.TIP_STRENGTH)
+                Param("Начальный угол", e.initialAngleDeg, -180f..180f, "${e.initialAngleDeg.roundToInt()}°") { v -> ext { it.copy(initialAngleDeg = v) } }
+                Param("Поворот по штриху", e.rotationFollow, 0f..1f, pct(e.rotationFollow)) { v -> ext { it.copy(rotationFollow = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.ANGLE)
+                Param("Соотношение сторон", p.roundness, 0.05f..1f, pct(p.roundness)) { v -> edit { it.copy(roundness = v) } }
+                Param("Сглаживание формы", e.shapeSmoothing, 0f..1f, pct(e.shapeSmoothing)) { v -> ext { it.copy(shapeSmoothing = v) } }
+                Param("Жёсткость", p.hardness, 0f..1f, pct(p.hardness)) { v -> edit { it.copy(hardness = v) } }
+                Param("Интервал", p.spacing, 0.02f..2f, pct(p.spacing)) { v -> edit { it.copy(spacing = v) } }
+            }
+            2 -> {
+                Param("Положение поперёк", e.jitterVertical, 0f..2f, pct(e.jitterVertical)) { v -> ext { it.copy(jitterVertical = v) } }
+                Toggle("Не дальше толщины кисти", e.jitterVerticalLimit) { v -> ext { it.copy(jitterVerticalLimit = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.JITTER_VERTICAL_LIMIT)
+                Param("Толщина", e.jitterSize, 0f..1f, pct(e.jitterSize)) { v -> ext { it.copy(jitterSize = v) } }
+                Param("Непрозрачность", e.jitterOpacity, 0f..1f, pct(e.jitterOpacity)) { v -> ext { it.copy(jitterOpacity = v) } }
+                Param("Интервал", e.jitterSpacing, 0f..1f, pct(e.jitterSpacing)) { v -> ext { it.copy(jitterSpacing = v) } }
+                Param("Угол", e.jitterAngle, 0f..1f, pct(e.jitterAngle)) { v -> ext { it.copy(jitterAngle = v) } }
+                Param("Оттенок", e.jitterHue, 0f..1f, pct(e.jitterHue)) { v -> ext { it.copy(jitterHue = v) } }
+                Param("Насыщенность", e.jitterSaturation, 0f..1f, pct(e.jitterSaturation)) { v -> ext { it.copy(jitterSaturation = v) } }
+                Param("Яркость", e.jitterBrightness, 0f..1f, pct(e.jitterBrightness)) { v -> ext { it.copy(jitterBrightness = v) } }
+            }
+            3 -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (t in BrushType.values()) FilterChip(selected = e.type == t, onClick = { ext { it.copy(type = t) } }, label = { Text(typeTitle(t), fontSize = 12.sp) })
+                }
+                Hint(when (e.type) {
+                    BrushType.MONO -> "Обычный штамп одним цветом"
+                    BrushType.WATERCOLOR -> "Края темнее середины, мазки накапливаются, как акварель"
+                    BrushType.DUAL -> "Вторая кисть: текстура узора проступает внутри каждого штампа (нужен узор)"
+                })
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.DUAL)
+            }
+            4 -> {
+                TextureRow("Узор", e.patternId, textures, onPick = { pickTarget = 2; texIn.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }, onClear = { ext { it.copy(patternId = null) } })
+                Toggle("Инвертировать картинку", invert) { invert = it }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = e.patternMode == PatternMode.CANVAS, onClick = { ext { it.copy(patternMode = PatternMode.CANVAS) } }, label = { Text("По холсту", fontSize = 12.sp) })
+                    FilterChip(selected = e.patternMode == PatternMode.DAB, onClick = { ext { it.copy(patternMode = PatternMode.DAB) } }, label = { Text("По штампу", fontSize = 12.sp) })
+                }
+                Param("Непрозрачность узора", e.patternStrength, 0f..1f, pct(e.patternStrength)) { v -> ext { it.copy(patternStrength = v) } }
+                Param("Нижний предел", e.patternLower, 0f..1f, pct(e.patternLower)) { v -> ext { it.copy(patternLower = v) } }
+                Param("Масштаб", e.patternScale, 0.1f..10f, pct(e.patternScale)) { v -> ext { it.copy(patternScale = v) } }
+                Param("Угол", e.patternAngleDeg, -180f..180f, "${e.patternAngleDeg.roundToInt()}°") { v -> ext { it.copy(patternAngleDeg = v) } }
+                Param("Смещение X", e.patternOffsetX, -512f..512f, "${e.patternOffsetX.roundToInt()} px") { v -> ext { it.copy(patternOffsetX = v) } }
+                Param("Смещение Y", e.patternOffsetY, -512f..512f, "${e.patternOffsetY.roundToInt()} px") { v -> ext { it.copy(patternOffsetY = v) } }
+                Param("Сглаживание узора", e.patternSmoothing, 0f..1f, pct(e.patternSmoothing)) { v -> ext { it.copy(patternSmoothing = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.PATTERN)
+            }
+            5 -> {
+                val speedMax = SpeedThickness.maxFor(p).toFloat()
+                Param("Скорость → толщина", e.speedSize.toFloat(), SpeedThickness.MIN.toFloat()..speedMax, "${e.speedSize}") { v -> ext { it.copy(speedSize = v.roundToInt()) } }
+                Hint("100 - как в общей настройке пера. Меньше 100 - быстрый штрих тоньше, больше - толще")
+                Param("Скорость → непрозрачность", e.speedOpacity.toFloat(), SpeedThickness.MIN.toFloat()..SpeedThickness.SLIDER_MAX.toFloat(), "${e.speedOpacity}") { v -> ext { it.copy(speedOpacity = v.roundToInt()) } }
+                Param("Скорость → размытие", e.speedBlur, 0f..1f, pct(e.speedBlur)) { v -> ext { it.copy(speedBlur = v) } }
+                Param("Нажим → толщина", 1f - p.minSizePercent, 0f..1f, pct(1f - p.minSizePercent)) { v -> edit { it.copy(minSizePercent = 1f - v) } }
+                Param("Нажим → непрозрачность", e.pressureOpacity, 0f..1f, pct(e.pressureOpacity)) { v -> ext { it.copy(pressureOpacity = v) } }
+                Param("Нажим → размытие", e.pressureBlur, 0f..1f, pct(e.pressureBlur)) { v -> ext { it.copy(pressureBlur = v) } }
+                Param("Подстройка нажима", e.pressureGamma, 0.2f..5f, "%.2f".format(java.util.Locale.ROOT, e.pressureGamma)) { v -> ext { it.copy(pressureGamma = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.PRESSURE)
+            }
+            else -> {
+                Param("Мин. толщина", BrushMath.sliderFromSize(e.minSizePx), 0f..1f, "${e.minSizePx.roundToInt()} px") { v -> ext { it.copy(minSizePx = BrushMath.sizeFromSlider(v)) } }
+                Param("Макс. толщина", BrushMath.sliderFromSize(e.maxSizePx), 0f..1f, "${e.maxSizePx.roundToInt()} px") { v -> ext { it.copy(maxSizePx = BrushMath.sizeFromSlider(v)) } }
+                Text("Режим смешивания", fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (b in BrushBlend.values()) FilterChip(selected = e.blend == b, onClick = { ext { it.copy(blend = b) } }, label = { Text(blendTitle(b), fontSize = 12.sp) })
+                }
+                Hint("Ластик всегда стирает обычным способом")
+            }
+        }
+    }
+
+    val pen by vm.sandboxPen.collectAsState()
+    // 0.3.2: урок «Своя кисть» переключает вкладку на ту, о которой шаг
+    val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+    androidx.compose.runtime.LaunchedEffect(coachTargets) {
+        com.vibetoon.domain.ui.StudioLayout.tabForCoach(coachTargets, GROUPS.size)?.let { group = it }
+    }
+    // 0.3.2: любой ползунок/тумблер - пробные мазки пересчитываются новой кистью (видно, что меняет параметр)
+    androidx.compose.runtime.LaunchedEffect(draft, draftTex, stored) {
+        val dd = draft ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(60)
+        vm.sandboxRestyle(dd.params, stored + draftTex)
+    }
+
+    @Composable fun Actions() {
+        // FlowRow: кнопки переносятся на следующую строку и не обрезаются на узком экране
+        FlowRow(Modifier.fillMaxWidth().coachTarget("studio:actions"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedButton({ select(vm.studioCreate()) }, contentPadding = CHIP_PAD) { Text("Новая", fontSize = 12.sp) }
+            OutlinedButton({ selectedId?.let { select(vm.studioDuplicate(it)) } }, enabled = selectedId != null, contentPadding = CHIP_PAD) { Text("Дублировать", fontSize = 12.sp) }
+            OutlinedButton({ confirmDelete = true }, enabled = selectedId != null, contentPadding = CHIP_PAD) { Text("Удалить", fontSize = 12.sp) }
+            OutlinedButton({ pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) }, contentPadding = CHIP_PAD,
+                modifier = Modifier.coachTarget("studio:import")) { Text("Импорт…", fontSize = 12.sp) }
+            OutlinedButton({ pkgOut.launch("${draft?.title ?: "brush"}.vtbrush") }, enabled = selectedId != null, contentPadding = CHIP_PAD,
+                modifier = Modifier.coachTarget("studio:export")) { Text("Экспорт кисти…", fontSize = 12.sp) }
+            OutlinedButton({ allOut.launch("vibetoon-brushes.vtbrush") }, enabled = own.isNotEmpty(), contentPadding = CHIP_PAD,
+                modifier = Modifier.coachTarget("studio:exportall")) { Text("Экспорт всех…", fontSize = 12.sp) }
         }
         if (own.isEmpty()) Text("Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек", fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 6.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+        else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (b in own) FilterChip(selected = b.id == selectedId, onClick = { select(b.id) }, label = { Text(b.title, fontSize = 12.sp, maxLines = 1) })
         }
-        val d = draft
-        if (d != null) {
+    }
 
-        // песочница: пробные мазки (проект не меняется)
-        var box by remember { mutableStateOf(IntSize.Zero) }
+    @Composable fun Sandbox(mod: Modifier, dd: BrushPreset) {
         val sandboxDesc = L("Песочница: пробный холст")
-        val cur by androidx.compose.runtime.rememberUpdatedState(d)
+        val cur by androidx.compose.runtime.rememberUpdatedState(dd)
         val curTex by androidx.compose.runtime.rememberUpdatedState(textures)
         Box(
-            Modifier.fillMaxWidth().aspectRatio(vm.sandboxSize[0].toFloat() / vm.sandboxSize[1]).heightIn(max = 220.dp)
-                .clip(RoundedCornerShape(8.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                .onSizeChanged { box = it }
+            mod.clip(RoundedCornerShape(8.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                .coachTarget("studio:sandbox")
+                // 0.3.2: цель GPU - под размер поля в пикселях экрана (не 640x360 с растяжкой)
+                .onSizeChanged { if (it.width > 0 && it.height > 0) vm.sandboxResize(it.width, it.height) }
                 .semantics { contentDescription = sandboxDesc }
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -165,112 +286,86 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 }
         ) {
             val img = image
-            if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            else Text("Проведите здесь, чтобы попробовать кисть", fontSize = 12.sp, color = Color(0xFF888888), modifier = Modifier.align(Alignment.Center))
+            if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+            else Text("Проведите здесь, чтобы попробовать кисть", fontSize = 12.sp, color = Color(0xFF888888), modifier = Modifier.align(Alignment.Center).padding(8.dp))
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TextButton({ vm.sandboxClear() }) { Text("Очистить", fontSize = 12.sp) }
-            Box(Modifier.weight(1f))
-            TextButton({ edit { BrushStudio.reset(it) } }) { Text("Сбросить кисть", fontSize = 12.sp) }
-            OutlinedButton({ vm.studioSave(d, draftTex)?.let { id -> selectedId = id; draft = vm.customBrushes.value.firstOrNull { it.id == id } ?: d; draftTex = emptyMap() } }) { Text("Сохранить", fontSize = 12.sp) }
-        }
+    }
 
-        // группы параметров
-        val groups = listOf("Основные", "Форма", "Разброс", "Тип кисти", "Текстура узора", "Динамика", "Настройки")
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            groups.forEachIndexed { i, g -> FilterChip(selected = group == i, onClick = { group = i }, label = { Text(g, fontSize = 12.sp) }) }
+    @Composable fun SandboxBar(dd: BrushPreset) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            TextButton({ vm.sandboxClear() }, contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:clear")) { Text("Очистить", fontSize = 12.sp) }
+            TextButton({ edit { BrushStudio.resetAll(it) } }, contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:reset")) { Text("Сбросить кисть", fontSize = 12.sp) }
+            OutlinedButton({ vm.studioSave(dd, draftTex)?.let { id -> selectedId = id; draft = vm.customBrushes.value.firstOrNull { it.id == id } ?: dd; draftTex = emptyMap() } },
+                contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:save")) { Text("Сохранить", fontSize = 12.sp) }
         }
-        val p = d.params
-        val e = p.ext
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
-            when (group) {
-                0 -> {
-                    OutlinedTextField(d.title, { t -> draft = d.copy(title = t.take(com.vibetoon.domain.paint.BrushExchange.MAX_TITLE)) },
-                        label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Param("Толщина", BrushMath.sliderFromSize(p.size), 0f..1f, "${p.size.roundToInt()} px") { v -> edit { it.copy(size = BrushMath.sizeFromSlider(v)) } }
-                    Param("Непрозрачность", p.opacity, 0.01f..1f, pct(p.opacity)) { v -> edit { it.copy(opacity = v) } }
-                    Param("Толщина в начале", e.startThickness, 0f..1f, pct(e.startThickness)) { v -> ext { it.copy(startThickness = v) } }
-                    Param("Толщина в конце", e.endThickness, 0f..1f, pct(e.endThickness)) { v -> ext { it.copy(endThickness = v) } }
-                    Param("Непрозрачность в начале", e.startOpacity, 0f..1f, pct(e.startOpacity)) { v -> ext { it.copy(startOpacity = v) } }
-                    Param("Непрозрачность в конце", e.endOpacity, 0f..1f, pct(e.endOpacity)) { v -> ext { it.copy(endOpacity = v) } }
-                    Param("Длина начала", e.startLengthPx, 0f..BrushExtras.MAX_TAPER_PX, "${e.startLengthPx.roundToInt()} px") { v -> ext { it.copy(startLengthPx = v) } }
-                    Param("Длина конца", e.endLengthPx, 0f..BrushExtras.MAX_END_TAPER_PX, "${e.endLengthPx.roundToInt()} px") { v -> ext { it.copy(endLengthPx = v) } }
-                    Toggle("Принудительное сужение", e.forcedTaper) { v -> ext { it.copy(forcedTaper = v) } }
-                    Hint("Без него концы сужаются только у пальца; у пера толщину задаёт нажим")
-                    Param("Размытие", e.blur, 0f..1f, pct(e.blur)) { v -> ext { it.copy(blur = v) } }
-                }
-                1 -> {
-                    TextureRow("Кончик", e.tipId, textures, onPick = { pickTarget = 1; texIn.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }, onClear = { ext { it.copy(tipId = null) } })
-                    Toggle("Инвертировать картинку", invert) { invert = it }
-                    Param("Сила кончика", e.tipStrength, 0f..1f, pct(e.tipStrength)) { v -> ext { it.copy(tipStrength = v) } }
-                    Param("Начальный угол", e.initialAngleDeg, -180f..180f, "${e.initialAngleDeg.roundToInt()}°") { v -> ext { it.copy(initialAngleDeg = v) } }
-                    Param("Поворот по штриху", e.rotationFollow, 0f..1f, pct(e.rotationFollow)) { v -> ext { it.copy(rotationFollow = v) } }
-                    Param("Соотношение сторон", p.roundness, 0.05f..1f, pct(p.roundness)) { v -> edit { it.copy(roundness = v) } }
-                    Param("Сглаживание формы", e.shapeSmoothing, 0f..1f, pct(e.shapeSmoothing)) { v -> ext { it.copy(shapeSmoothing = v) } }
-                    Param("Жёсткость", p.hardness, 0f..1f, pct(p.hardness)) { v -> edit { it.copy(hardness = v) } }
-                    Param("Интервал", p.spacing, 0.02f..2f, pct(p.spacing)) { v -> edit { it.copy(spacing = v) } }
-                }
-                2 -> {
-                    Param("Положение поперёк", e.jitterVertical, 0f..2f, pct(e.jitterVertical)) { v -> ext { it.copy(jitterVertical = v) } }
-                    Toggle("Не дальше толщины кисти", e.jitterVerticalLimit) { v -> ext { it.copy(jitterVerticalLimit = v) } }
-                    Param("Толщина", e.jitterSize, 0f..1f, pct(e.jitterSize)) { v -> ext { it.copy(jitterSize = v) } }
-                    Param("Непрозрачность", e.jitterOpacity, 0f..1f, pct(e.jitterOpacity)) { v -> ext { it.copy(jitterOpacity = v) } }
-                    Param("Интервал", e.jitterSpacing, 0f..1f, pct(e.jitterSpacing)) { v -> ext { it.copy(jitterSpacing = v) } }
-                    Param("Угол", e.jitterAngle, 0f..1f, pct(e.jitterAngle)) { v -> ext { it.copy(jitterAngle = v) } }
-                    Param("Оттенок", e.jitterHue, 0f..1f, pct(e.jitterHue)) { v -> ext { it.copy(jitterHue = v) } }
-                    Param("Насыщенность", e.jitterSaturation, 0f..1f, pct(e.jitterSaturation)) { v -> ext { it.copy(jitterSaturation = v) } }
-                    Param("Яркость", e.jitterBrightness, 0f..1f, pct(e.jitterBrightness)) { v -> ext { it.copy(jitterBrightness = v) } }
-                }
-                3 -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (t in BrushType.values()) FilterChip(selected = e.type == t, onClick = { ext { it.copy(type = t) } }, label = { Text(typeTitle(t), fontSize = 12.sp) })
-                    }
-                    Hint(when (e.type) {
-                        BrushType.MONO -> "Обычный штамп одним цветом"
-                        BrushType.WATERCOLOR -> "Края темнее середины, мазки накапливаются, как акварель"
-                        BrushType.DUAL -> "Вторая кисть: текстура узора проступает внутри каждого штампа (нужен узор)"
-                    })
-                }
-                4 -> {
-                    TextureRow("Узор", e.patternId, textures, onPick = { pickTarget = 2; texIn.launch(arrayOf("image/png", "image/jpeg", "image/webp")) }, onClear = { ext { it.copy(patternId = null) } })
-                    Toggle("Инвертировать картинку", invert) { invert = it }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = e.patternMode == PatternMode.CANVAS, onClick = { ext { it.copy(patternMode = PatternMode.CANVAS) } }, label = { Text("По холсту", fontSize = 12.sp) })
-                        FilterChip(selected = e.patternMode == PatternMode.DAB, onClick = { ext { it.copy(patternMode = PatternMode.DAB) } }, label = { Text("По штампу", fontSize = 12.sp) })
-                    }
-                    Param("Непрозрачность узора", e.patternStrength, 0f..1f, pct(e.patternStrength)) { v -> ext { it.copy(patternStrength = v) } }
-                    Param("Нижний предел", e.patternLower, 0f..1f, pct(e.patternLower)) { v -> ext { it.copy(patternLower = v) } }
-                    Param("Масштаб", e.patternScale, 0.1f..10f, pct(e.patternScale)) { v -> ext { it.copy(patternScale = v) } }
-                    Param("Угол", e.patternAngleDeg, -180f..180f, "${e.patternAngleDeg.roundToInt()}°") { v -> ext { it.copy(patternAngleDeg = v) } }
-                    Param("Смещение X", e.patternOffsetX, -512f..512f, "${e.patternOffsetX.roundToInt()} px") { v -> ext { it.copy(patternOffsetX = v) } }
-                    Param("Смещение Y", e.patternOffsetY, -512f..512f, "${e.patternOffsetY.roundToInt()} px") { v -> ext { it.copy(patternOffsetY = v) } }
-                    Param("Сглаживание узора", e.patternSmoothing, 0f..1f, pct(e.patternSmoothing)) { v -> ext { it.copy(patternSmoothing = v) } }
-                }
-                5 -> {
-                    val speedMax = SpeedThickness.maxFor(p).toFloat()
-                    Param("Скорость → толщина", e.speedSize.toFloat(), SpeedThickness.MIN.toFloat()..speedMax, "${e.speedSize}") { v -> ext { it.copy(speedSize = v.roundToInt()) } }
-                    Hint("100 - как в общей настройке пера. Меньше 100 - быстрый штрих тоньше, больше - толще")
-                    Param("Скорость → непрозрачность", e.speedOpacity.toFloat(), SpeedThickness.MIN.toFloat()..SpeedThickness.SLIDER_MAX.toFloat(), "${e.speedOpacity}") { v -> ext { it.copy(speedOpacity = v.roundToInt()) } }
-                    Param("Скорость → размытие", e.speedBlur, 0f..1f, pct(e.speedBlur)) { v -> ext { it.copy(speedBlur = v) } }
-                    Param("Нажим → толщина", 1f - p.minSizePercent, 0f..1f, pct(1f - p.minSizePercent)) { v -> edit { it.copy(minSizePercent = 1f - v) } }
-                    Param("Нажим → непрозрачность", e.pressureOpacity, 0f..1f, pct(e.pressureOpacity)) { v -> ext { it.copy(pressureOpacity = v) } }
-                    Param("Нажим → размытие", e.pressureBlur, 0f..1f, pct(e.pressureBlur)) { v -> ext { it.copy(pressureBlur = v) } }
-                    Param("Подстройка нажима", e.pressureGamma, 0.2f..5f, "%.2f".format(java.util.Locale.ROOT, e.pressureGamma)) { v -> ext { it.copy(pressureGamma = v) } }
-                }
-                else -> {
-                    Param("Мин. толщина", BrushMath.sliderFromSize(e.minSizePx), 0f..1f, "${e.minSizePx.roundToInt()} px") { v -> ext { it.copy(minSizePx = BrushMath.sizeFromSlider(v)) } }
-                    Param("Макс. толщина", BrushMath.sliderFromSize(e.maxSizePx), 0f..1f, "${e.maxSizePx.roundToInt()} px") { v -> ext { it.copy(maxSizePx = BrushMath.sizeFromSlider(v)) } }
-                    Text("Режим смешивания", fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (b in BrushBlend.values()) FilterChip(selected = e.blend == b, onClick = { ext { it.copy(blend = b) } }, label = { Text(blendTitle(b), fontSize = 12.sp) })
-                    }
-                    Hint("Ластик всегда стирает обычным способом")
+        Hint(if (pen) "Перо: толщину и непрозрачность задаёт нажим; концы сужаются только с «Принудительное сужение»"
+             else "Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»")
+    }
+
+    @Composable fun Tabs(mod: Modifier) {
+        Column(mod) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                GROUPS.forEachIndexed { i, g ->
+                    FilterChip(selected = group == i, onClick = { group = i }, label = { Text(g, fontSize = 12.sp) }, modifier = tabCoach(i))
                 }
             }
+            val dd = draft
+            if (dd != null) Column(Modifier.weight(1f, fill = false).fillMaxWidth().coachTarget("studio:params").verticalScroll(rememberScrollState()).padding(top = 4.dp)) {
+                GroupParams(dd)
+            }
         }
+    }
+
+    AdaptiveDialog(
+        onDismissRequest = { vm.closeBrushStudio() }, title = "Конструктор кистей", maxWidth = 1000.dp, scrollable = false,
+        headerActions = { TextButton({ vm.closeBrushStudio() }, modifier = Modifier.coachTarget("studio:done")) { Text("Готово") } },
+        overlay = { if (Coach.session != null) CoachOverlay(dialog = true) }
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            val wDp = maxWidth.value
+            val hDp = if (constraints.hasBoundedHeight) maxHeight.value else 640f
+            val boxH = if (constraints.hasBoundedHeight) maxHeight else 640.dp
+            val two = com.vibetoon.domain.ui.StudioLayout.mode(wDp, hDp) == com.vibetoon.domain.ui.StudioLayout.Mode.TWO_COLUMNS
+            val d = draft
+            if (d == null) Column(Modifier.fillMaxWidth()) { Actions() }
+            else if (two) Row(Modifier.fillMaxWidth().height(boxH), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // альбомная/широкая: слева песочница на всю высоту, справа список, вкладки и параметры
+                Column(Modifier.weight(com.vibetoon.domain.ui.StudioLayout.LEFT_FRACTION).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Sandbox(Modifier.fillMaxWidth().weight(1f), d)
+                    SandboxBar(d)
+                }
+                Column(Modifier.weight(1f - com.vibetoon.domain.ui.StudioLayout.LEFT_FRACTION).fillMaxHeight()) {
+                    Actions()
+                    Tabs(Modifier.weight(1f).fillMaxWidth())
+                }
+            } else Column(Modifier.fillMaxWidth().height(boxH)) {
+                // портрет: песочница сверху (не выше трети окна), параметрам всегда остаётся место
+                Actions()
+                val sbH = com.vibetoon.domain.ui.StudioLayout.sandboxHeightDp(wDp, hDp, chromeDp = 150f)
+                Sandbox(Modifier.fillMaxWidth().height(sbH.dp), d)
+                SandboxBar(d)
+                Tabs(Modifier.weight(1f).fillMaxWidth())
+            }
         }
     }
 }
+
+/** Цели урока «Своя кисть» для вкладок (StudioLayout.TAB_PREFIX + номер); литералы - их проверяет тест уроков. */
+private fun tabCoach(i: Int): Modifier = when (i) {
+    0 -> Modifier.coachTarget("studio:tab:0")
+    1 -> Modifier.coachTarget("studio:tab:1")
+    2 -> Modifier.coachTarget("studio:tab:2")
+    3 -> Modifier.coachTarget("studio:tab:3")
+    4 -> Modifier.coachTarget("studio:tab:4")
+    5 -> Modifier.coachTarget("studio:tab:5")
+    6 -> Modifier.coachTarget("studio:tab:6")
+    else -> Modifier
+}
+
+private val GROUPS = listOf("Основные", "Форма", "Разброс", "Тип кисти", "Текстура узора", "Динамика", "Настройки")
+
+private val CHIP_PAD = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
 
 private fun pct(v: Float) = "${(v * 100).roundToInt()}%"
 
@@ -285,8 +380,8 @@ private fun Param(label: String, value: Float, range: ClosedFloatingPointRange<F
         Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
         androidx.compose.material3.Text(shown, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = desc })
+    // 0.3.2: прокрутка списка параметров больше не сдвигает ползунок (SafeSlider: решение жеста до изменения значения)
+    com.vibetoon.ui.inspector.SafeSlider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, description = desc)
 }
 
 @Composable

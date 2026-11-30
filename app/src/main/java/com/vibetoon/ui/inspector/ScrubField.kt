@@ -81,23 +81,24 @@ internal fun Modifier.scrubGesture(
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = true)
+        val stylus = down.type == androidx.compose.ui.input.pointer.PointerType.Stylus
         val t0 = down.uptimeMillis
         var decision = com.vibetoon.domain.ui.ScrubGesture.Decision.PENDING
         var last = down.position
         var lastTime = t0
         while (decision == com.vibetoon.domain.ui.ScrubGesture.Decision.PENDING) {
             val wait = (com.vibetoon.domain.ui.ScrubGesture.HOLD_MS - (lastTime - t0)).coerceAtLeast(1L)
-            val ev = if (mode == com.vibetoon.domain.ui.ScrubGesture.Mode.HOLD) withTimeoutOrNull(wait) { awaitPointerEvent() } else awaitPointerEvent()
+            val ev = if (com.vibetoon.domain.ui.ScrubGesture.waitsForHold(mode)) withTimeoutOrNull(wait) { awaitPointerEvent() } else awaitPointerEvent()
             if (ev == null) {
                 lastTime = t0 + com.vibetoon.domain.ui.ScrubGesture.HOLD_MS
-                decision = com.vibetoon.domain.ui.ScrubGesture.decide(mode, last.x - down.position.x, last.y - down.position.y, lastTime - t0, false, slop)
+                decision = com.vibetoon.domain.ui.ScrubGesture.decide(mode, last.x - down.position.x, last.y - down.position.y, lastTime - t0, false, slop, stylus)
                 continue
             }
             val c = ev.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
             // другой обработчик (прокрутка, второй палец) уже забрал жест - поле в стороне
             if (c.isConsumed || ev.changes.count { it.pressed } > 1) return@awaitEachGesture
             last = c.position; lastTime = c.uptimeMillis
-            decision = com.vibetoon.domain.ui.ScrubGesture.decide(mode, last.x - down.position.x, last.y - down.position.y, lastTime - t0, !c.pressed, slop)
+            decision = com.vibetoon.domain.ui.ScrubGesture.decide(mode, last.x - down.position.x, last.y - down.position.y, lastTime - t0, !c.pressed, slop, stylus)
             // решающий сдвиг поглощаем сразу: прокрутка-родитель (она получает событие после поля) его уже не возьмёт
             if (decision == com.vibetoon.domain.ui.ScrubGesture.Decision.SCRUB || decision == com.vibetoon.domain.ui.ScrubGesture.Decision.TAP) c.consume()
         }
@@ -124,6 +125,9 @@ internal fun Modifier.scrubGesture(
     }
 }
 
+/** 0.3.2: поле «потяни» лежит в строке, которая сейчас прокручивается (содержимое шире видимой части). */
+val LocalToolRowScrolls = androidx.compose.runtime.compositionLocalOf { false }
+
 /**
  * Компактное поле «потяни»: подпись и число, горизонтальный свайп по нему меняет значение.
  * [log] = true - множитель (для радиусов: одинаково удобно от 30 до 2000), иначе линейно на [perPx] за пиксель.
@@ -136,7 +140,9 @@ fun ScrubBox(label: String, value: Float, min: Float, max: Float, onValue: (Floa
     val hold by rememberUpdatedState(onHold)
     val step by rememberUpdatedState(onStep)
     // спринт 62: на телефоне строка инструментов прокручивается - свайп по полю листает её, регулировка - после удержания
-    val mode = com.vibetoon.domain.ui.ScrubGesture.modeFor(com.vibetoon.ui.shell.LocalPhone.current)
+    val phoneMode = com.vibetoon.domain.ui.ScrubGesture.modeFor(com.vibetoon.ui.shell.LocalPhone.current)
+    // 0.3.2: планшет, строка инструментов прокручивается - быстрый свайп листает строку (GUARDED), а не сбивает значение
+    val mode = if (phoneMode == com.vibetoon.domain.ui.ScrubGesture.Mode.DIRECT && LocalToolRowScrolls.current) com.vibetoon.domain.ui.ScrubGesture.Mode.GUARDED else phoneMode
     var holding by remember { mutableStateOf(false) }
     var start by remember { mutableFloatStateOf(value) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -151,7 +157,7 @@ fun ScrubBox(label: String, value: Float, min: Float, max: Float, onValue: (Floa
                 mode, listOf(min, max, log, perPx),
                 onHold = { on ->
                     holding = on
-                    if (on) { start = cur; if (mode == com.vibetoon.domain.ui.ScrubGesture.Mode.HOLD) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) }
+                    if (on) { start = cur; if (com.vibetoon.domain.ui.ScrubGesture.waitsForHold(mode)) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) }
                     hold?.invoke(on)
                 },
                 onTap = { x, w ->
