@@ -30,7 +30,7 @@ class Sprint64WiringTest {
         val g = body("fun beginSelectionGesture(")
         assertTrue(g.contains("SelectionRoute.transformable(selectionRoute(s.id))"))
         assertFalse(g.contains("safeSelectionSource"))
-        val up = body("private fun selMoveUp()")
+        val up = body("private fun selMoveRoute(")   // 0.3.9: маршрут вынесен из selMoveUp (живой перенос)
         assertTrue(up.contains("InPlaceSelectionTransform.Op.Move(dx, dy), clip = true"))
         val t = body("private fun transformSelectionInPlace(")
         assertTrue(t.contains("commitRaster(s.id, patch.rect, patch.before, patch.after, readCell)"))

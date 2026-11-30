@@ -143,7 +143,9 @@ object LassoFill {
      */
     fun apply(
         px: ByteArray, off: Int, w: Int, h: Int, cov: Coverage, colorArgb: Int, opacity: Float,
-        erase: Boolean = false, alphaLock: Boolean = false, selection: ByteArray? = null
+        erase: Boolean = false, alphaLock: Boolean = false, selection: ByteArray? = null,
+        /** 0.3.9: покрытие мягкого края выделения 0..255 (вместо двоичной [selection]); null - только [selection]. */
+        selectionCoverage: ByteArray? = null
     ): RasterMath.FillResult? {
         val op = if (opacity.isNaN()) 0f else opacity.coerceIn(0f, 1f)
         if (op <= 0f) return null
@@ -156,7 +158,8 @@ object LassoFill {
         val before = ByteArray(rw * rh * 4); val after = ByteArray(rw * rh * 4)
         val ca = ((colorArgb ushr 24) and 0xFF) / 255f
         val cr = ((colorArgb shr 16) and 0xFF) / 255f; val cg = ((colorArgb shr 8) and 0xFF) / 255f; val cb = (colorArgb and 0xFF) / 255f
-        val useSel = selection != null && selection.size >= w * h
+        val soft = selectionCoverage?.takeIf { it.size >= w * h }
+        val useSel = soft == null && selection != null && selection.size >= w * h
         var changed = false
         for (yy in 0 until rh) for (xx in 0 until rw) {
             val lx = x0 + xx; val ly = y0 + yy
@@ -164,7 +167,9 @@ object LassoFill {
             val di = (yy * rw + xx) * 4
             for (c in 0..3) { before[di + c] = px[si + c]; after[di + c] = px[si + c] }
             if (useSel && selection!![ly * w + lx].toInt() == 0) continue
-            val k = (cov.a[(ly - cov.y) * cov.w + (lx - cov.x)].toInt() and 0xFF) / 255f * op
+            val edge = if (soft != null) (soft[ly * w + lx].toInt() and 0xFF) / 255f else 1f
+            if (edge <= 0f) continue
+            val k = (cov.a[(ly - cov.y) * cov.w + (lx - cov.x)].toInt() and 0xFF) / 255f * op * edge
             if (k <= 0f) continue
             val dr = (px[si].toInt() and 0xFF) / 255f; val dg = (px[si + 1].toInt() and 0xFF) / 255f
             val db = (px[si + 2].toInt() and 0xFF) / 255f; val da = (px[si + 3].toInt() and 0xFF) / 255f
