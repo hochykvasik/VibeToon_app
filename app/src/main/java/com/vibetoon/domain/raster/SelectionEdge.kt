@@ -80,19 +80,32 @@ object SelectionEdge {
     fun clearSoft(px: ByteArray, off: Int, w: Int, h: Int, cov: ByteArray): RasterMath.FillResult? {
         if (w <= 0 || h <= 0 || cov.size < w * h || off < 0 || off.toLong() + w.toLong() * h * 4 > px.size) return null
         val b = bounds(cov, w, h) ?: return null
+        val rowBytes = b.w * 4
         val before = ByteArray(b.w * b.h * 4)
-        val after = ByteArray(b.w * b.h * 4)
+        for (yy in 0 until b.h) System.arraycopy(px, off + ((b.y + yy) * w + b.x) * 4, before, yy * rowBytes, rowBytes)
+        val after = before.copyOf()
         var changed = false
-        for (yy in 0 until b.h) for (xx in 0 until b.w) {
-            val k = (b.y + yy) * w + (b.x + xx)
-            val di = (yy * b.w + xx) * 4
-            val keep = 255 - (cov[k].toInt() and 0xFF)
-            for (c in 0..3) {
-                val v = px[off + k * 4 + c].toInt() and 0xFF
-                before[di + c] = v.toByte()
-                val nv = (v * keep + 127) / 255
-                after[di + c] = nv.toByte()
-                if (nv != v) changed = true
+        // 0.3.9 perf: строки копируются целиком, меняются только пиксели под выделением; полное покрытие - сразу ноль
+        for (yy in 0 until b.h) {
+            val rowCov = (b.y + yy) * w + b.x
+            val rowOut = yy * rowBytes
+            for (xx in 0 until b.w) {
+                val cv = cov[rowCov + xx].toInt() and 0xFF
+                if (cv == 0) continue
+                val di = rowOut + xx * 4
+                if (cv == 255) {
+                    if (after[di].toInt() or after[di + 1].toInt() or after[di + 2].toInt() or after[di + 3].toInt() != 0) {
+                        after[di] = 0; after[di + 1] = 0; after[di + 2] = 0; after[di + 3] = 0; changed = true
+                    }
+                    continue
+                }
+                val keep = 255 - cv
+                for (c in 0..3) {
+                    val v = after[di + c].toInt() and 0xFF
+                    if (v == 0) continue
+                    val nv = (v * keep + 127) / 255
+                    if (nv != v) { after[di + c] = nv.toByte(); changed = true }
+                }
             }
         }
         return if (changed) RasterMath.FillResult(IRect(b.x, b.y, b.w, b.h), before, after) else null
