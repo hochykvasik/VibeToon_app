@@ -133,6 +133,12 @@ class AppSettings(context: Context) {
     var quickDeleteDrawing by mutableStateOf(p.getBoolean("quick_delete_drawing", false))
     var selectionMaskVisible by mutableStateOf(p.getBoolean("selection_mask_visible", true))
     var boneColors by mutableStateOf(p.getBoolean("bone_colors", false))
+    /** 0.3.0: скрывать жёлтую рамку выделения, пока выбрана кисть или ластик (только отображение). */
+    var hideFramePainting by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, false))
+    /** 0.3.0: масштаб интерфейса в процентах (пределы по устройству и ориентации - UiScale.effective). */
+    var uiScalePercent by mutableStateOf(com.vibetoon.domain.ui.UiScale.sanitize(p.getInt(com.vibetoon.domain.ui.UiScale.PREF, com.vibetoon.domain.ui.UiScale.DEFAULT)))
+    fun saveRelease030() { p.edit().putBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, hideFramePainting).putInt(com.vibetoon.domain.ui.UiScale.PREF, com.vibetoon.domain.ui.UiScale.sanitize(uiScalePercent)).apply() }
+    init { if (!p.contains(com.vibetoon.domain.ui.UiScale.PREF)) saveRelease030() }   // 0.3.0: ключи попадают в Manual Backup
     fun saveSprint67() { p.edit().putBoolean("auto_keyframes", autoKeyframes).putBoolean("step_frames", stepFrames).putBoolean("quick_delete_drawing", quickDeleteDrawing).putBoolean("selection_mask_visible", selectionMaskVisible).putBoolean("bone_colors", boneColors).apply() }
     /** Касание двумя пальцами - Undo, тремя - Redo (по умолчанию выключено, чтобы не мешать жестам камеры). */
     /** Пакет 10: «Import Images as Symbols» - «+ Изображение» сразу создаёт символ с экземпляром. */
@@ -186,15 +192,15 @@ class AppSettings(context: Context) {
         p.edit().putString("lang", lang).putString("theme", theme).putInt("accent", accent).putBoolean("onboarded", onboarded).putBoolean("left", leftHanded).apply()
     }
 
-    fun reset() { lang = ""; theme = "system"; accent = 0; save() }
+    fun reset() { lang = ""; theme = "system"; accent = 0; save(); uiScalePercent = com.vibetoon.domain.ui.UiScale.DEFAULT; saveRelease030() }
 
     /** Пакет 10: «Reset» во вкладке «Отображение» - значения отображения по умолчанию. */
     fun resetDisplay() {
         leftHanded = false; showGrid = false; gridCells = com.vibetoon.domain.render.CanvasGrid.density(16)
-        checkerThumbnails = false; selectionMaskVisible = true; boneColors = false
+        checkerThumbnails = false; selectionMaskVisible = true; boneColors = false; hideFramePainting = false
         symbolContext = true; symbolContextOpacity = com.vibetoon.domain.render.SymbolContext.DEFAULT_OPACITY_PERCENT
         uiAnimations = true
-        save(); saveGrid(); savePlaybackAndDisplay(); saveSprint67(); saveSymbolContext(); saveMotion()
+        save(); saveGrid(); savePlaybackAndDisplay(); saveSprint67(); saveSymbolContext(); saveMotion(); saveRelease030()
     }
 
     /** Пакет 10: резервная копия всех настроек (JSON) для «Manual Backup». */
@@ -280,6 +286,8 @@ class AppSettings(context: Context) {
         quickDeleteDrawing = p.getBoolean("quick_delete_drawing", false)
         selectionMaskVisible = p.getBoolean("selection_mask_visible", true)
         boneColors = p.getBoolean("bone_colors", false)
+        hideFramePainting = p.getBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, false)
+        uiScalePercent = com.vibetoon.domain.ui.UiScale.sanitize(p.getInt(com.vibetoon.domain.ui.UiScale.PREF, com.vibetoon.domain.ui.UiScale.DEFAULT))
         importImagesAsSymbols = p.getBoolean("import_images_as_symbols", false)
         resolutionLimit = p.getBoolean("import_resolution_limit", false)
         autoExtendMedia = p.getBoolean("auto_extend_media", true)
@@ -297,6 +305,9 @@ class AppSettings(context: Context) {
 }
 
 val LocalAppSettings = compositionLocalOf<AppSettings?> { null }
+
+/** 0.3.0: настоящий размер окна в dp (ширина, высота) - до масштаба интерфейса; для пределов масштаба в настройках. */
+val LocalRealScreenDp = compositionLocalOf { 0 to 0 }
 
 private fun mix(a: Color, b: Color, t: Float) = lerp(a, b, t)
 

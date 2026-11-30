@@ -341,14 +341,18 @@ object ProjectMath {
     fun durationSeconds(frames: Int, fps: Int): Double = if (fps > 0) frames.toDouble() / fps else 0.0
 
     /**
-     * Размещение картинки или кадра видео на холсте: по центру, целиком внутри [factor] холста,
-     * без увеличения сверх исходного размера. Возвращает [x, y, w, h] в пикселях холста.
+     * 0.3.0: единое вписывание картинки (PNG/JPEG/WebP) и кадра видео (MP4) в холст: пропорции сохраняются, медиа целиком
+     * помещается в холст и стоит по центру; маленькие картинки увеличиваются до холста, большие уменьшаются.
+     * Портрет в ландшафтном холсте получает поля слева и справа, ландшафт в портретном - сверху и снизу.
+     * Возвращает [x, y, w, h] в пикселях холста; неверные размеры - нули (вызывающий код не создаёт слой нулевого размера).
      */
-    fun fitInside(srcW: Int, srcH: Int, canvasW: Int, canvasH: Int, factor: Float = 0.8f): FloatArray {
-        if (srcW <= 0 || srcH <= 0) return floatArrayOf(0f, 0f, 0f, 0f)
-        val s = min(1f, min(canvasW * factor / srcW, canvasH * factor / srcH))
-        val w = srcW * s
-        val h = srcH * s
+    fun fitInside(srcW: Int, srcH: Int, canvasW: Int, canvasH: Int): FloatArray {
+        if (srcW <= 0 || srcH <= 0 || canvasW <= 0 || canvasH <= 0) return floatArrayOf(0f, 0f, 0f, 0f)
+        val s = min(canvasW.toDouble() / srcW, canvasH.toDouble() / srcH)
+        // точная сторона без накопленной ошибки float: та, что упирается в холст, равна стороне холста
+        val byWidth = canvasW.toDouble() / srcW <= canvasH.toDouble() / srcH
+        val w = if (byWidth) canvasW.toFloat() else (srcW * s).toFloat()
+        val h = if (byWidth) (srcH * s).toFloat() else canvasH.toFloat()
         return floatArrayOf((canvasW - w) / 2f, (canvasH - h) / 2f, w, h)
     }
 

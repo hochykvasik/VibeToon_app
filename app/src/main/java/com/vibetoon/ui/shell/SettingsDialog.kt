@@ -28,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibetoon.ui.MainViewModel
@@ -102,7 +104,8 @@ private val RU: Map<String, String> = mapOf(
     "Pipette (Long Press)" to "Пипетка (долгое нажатие)",
     "Shape Assist" to "Помощь с фигурами",
     "Import Backup" to "Импортировать копию",
-    "Manual Backup" to "Резервная копия вручную"
+    "Manual Backup" to "Резервная копия вручную",
+    "Hide Selection Frame While Drawing" to "Скрывать рамку выделения при рисовании"
 )
 private fun ru(t: String) = RU[t] ?: t
 
@@ -125,7 +128,7 @@ private val TABS: List<Pair<String, List<Item>>> = listOf(
     "Display" to listOf<Item>(
         Toggle("Left Handed"), Toggle("Show Grid"), Toggle("Show Symbol Context"),
         Toggle("Symbol Context Opacity"), Toggle("Checker Pattern in Thumbnails"), Toggle("Selection Mask Visibility"),
-        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Action("Reset")
+        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Toggle("Hide Selection Frame While Drawing"), Action("Reset")
     ),
     "Gestures" to toggles(
         "Finger Drawing", "Rotate Canvas 2 Fingers", "Pinch to Refocus", "Double Tap & Drag for Multi-select",
@@ -187,6 +190,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                     if (TABS[tab].first == APPEARANCE) {
                         com.vibetoon.ui.theme.LocalAppSettings.current?.let { st ->
                             com.vibetoon.ui.theme.AppearanceControls(st)
+                            UiScaleControl(st)
                             OutlinedButton(onClick = { st.reset() }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Сбросить внешний вид", fontSize = 13.sp) }
                             Text("Язык интерфейса меняется сразу.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), modifier = Modifier.padding(top = 4.dp))
                         }
@@ -219,11 +223,12 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                         when (item) {
                             is Toggle -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val st = com.vibetoon.ui.theme.LocalAppSettings.current
-                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys")
+                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys", "Hide Selection Frame While Drawing")
                                 Column(Modifier.weight(1f)) {
                                     Text(ru(item.title), fontSize = 14.sp)
                                     if (!available) Text("В разработке", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     else when (item.title) {
+                                        "Hide Selection Frame While Drawing" -> Text("Жёлтая рамка выбранного слоя не мешает, пока выбрана кисть или ластик; выделение и история не меняются", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Quick Selection" -> Text("Касание выбирает слой под пальцем сразу, минуя группы; выделение пикселей не меняется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Auto-Add Keyframes" -> Text("Слои, кости в режиме анимации и эффекты: первая правка на кадре > 0 ставит исходный ключ на кадре 0. Деформации Mesh/Warp/перспективы/пинов ключуются всегда, когда включена анимация (FX); ретайминг не поддерживается", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Bone Chain Keys" -> Text("«Добавить ключ» и автоключ кости фиксируют позу всей цепочки (например, плечо, предплечье и кисть) и других выбранных костей", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -270,6 +275,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                 else if (item.title == "Reset Frame After Pause" && st != null) Switch(checked = st.resetFrameAfterPause, onCheckedChange = { st.resetFrameAfterPause = it; st.savePlaybackAndDisplay() })
                                 else if (item.title == "Checker Pattern in Thumbnails" && st != null) Switch(checked = st.checkerThumbnails, onCheckedChange = { st.checkerThumbnails = it; st.savePlaybackAndDisplay() })
                                 else if (item.title == "Auto-Add Keyframes" && st != null) Switch(checked = st.autoKeyframes, onCheckedChange = { st.autoKeyframes = it; st.saveSprint67() })
+                                else if (item.title == "Hide Selection Frame While Drawing" && st != null) Switch(checked = st.hideFramePainting, onCheckedChange = { st.hideFramePainting = it; st.saveRelease030() })
                                 else if (item.title == "Shape Assist" && st != null) Switch(checked = st.shapeAssist, onCheckedChange = { st.shapeAssist = it; st.saveSprint68() })
                                 else if (item.title == "Touch Detection" && st != null) Switch(checked = st.touchDetection, onCheckedChange = { st.touchDetection = it; st.saveSprint68() })
                                 else if (item.title == "Double Tap & Drag for Multi-select" && st != null) Switch(checked = st.doubleTapMultiSelect, onCheckedChange = { st.doubleTapMultiSelect = it; st.saveSprint68() })
@@ -364,4 +370,29 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                 }
             }
     }
+}
+
+/**
+ * 0.3.0: «Масштаб интерфейса»: ползунок в пределах текущего устройства и ориентации (UiScale.range), сохранение при
+ * отпускании; подпись показывает действующий масштаб (его может ограничить место на экране).
+ */
+@Composable
+private fun UiScaleControl(st: com.vibetoon.ui.theme.AppSettings) {
+    val real = com.vibetoon.ui.theme.LocalRealScreenDp.current
+    val tablet = com.vibetoon.domain.ui.UiScale.isTablet(minOf(real.first, real.second))
+    val range = com.vibetoon.domain.ui.UiScale.range(tablet, real.first > real.second)
+    val effective = (com.vibetoon.domain.ui.UiScale.effective(st.uiScalePercent, real.first, real.second) * 100).roundToInt()
+    var draft by remember(st.uiScalePercent) { mutableStateOf(st.uiScalePercent.coerceIn(range.first, range.last)) }
+    Text("Масштаб интерфейса: $draft%", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+    val desc = com.vibetoon.ui.i18n.L("Масштаб интерфейса")
+    androidx.compose.material3.Slider(
+        value = draft.toFloat(), valueRange = range.first.toFloat()..range.last.toFloat(),
+        steps = ((range.last - range.first) / com.vibetoon.domain.ui.UiScale.STEP - 1).coerceAtLeast(0),
+        onValueChange = { draft = com.vibetoon.domain.ui.UiScale.sanitize(it.roundToInt()).coerceIn(range.first, range.last) },
+        onValueChangeFinished = { st.uiScalePercent = draft; st.saveRelease030() },
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = desc }
+    )
+    Text(if (tablet) "Планшет: от 90 до 125%" else if (real.first > real.second) "Телефон, ландшафт: от 80 до 110%" else "Телефон, портрет: от 85 до 120%",
+        fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (effective != draft) Text("Сейчас действует: $effective% - больше не помещается на этом экране", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

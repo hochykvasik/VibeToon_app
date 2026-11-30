@@ -72,7 +72,7 @@ class Sprint39WiringTest {
 
     @Test fun brushAndPaletteExchangeIsWired() {
         assertTrue(vm.contains("fun importBrushesFrom(uri: Uri)") && vm.contains("fun exportBrushesTo(uri: Uri)"))
-        assertTrue(vm.contains("BrushExchange.decode(text, cur.map { it.id }.toSet())"))
+        assertTrue("0.3.0: пакет .vtbrush или JSON", vm.contains("BrushPackage.read(bytes, cur.map { it.id }.toSet())"))
         assertTrue(vm.contains("for (pr in BrushPresets.all() + _customBrushes.value)"))
         assertTrue(vm.contains("putString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY"))
         assertTrue(shell.contains("vm.importBrushesFrom(uri)") && shell.contains("vm.exportBrushesTo(uri)"))

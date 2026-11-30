@@ -28,7 +28,7 @@ class Sprint40WiringTest {
         assertTrue(vm.contains("fun paintTilt(tiltRadians: Float, orientationRadians: Float, first: Boolean = false)"))
         assertTrue(vm.contains("com.vibetoon.domain.input.TiltMath.PREF_MODE"))
         assertTrue(vm.contains("st.setTilt("))
-        assertTrue(vm.contains("val params = tiltParams(paintParams())"))
+        assertTrue("0.3.0: наклон, затем скорость", vm.contains("val params = com.vibetoon.domain.paint.SpeedThickness.apply(tiltParams(paintParams()), speedSetting())"))
         assertTrue(vm.contains("applyTilt(st)"))
         // палец и мышь - без изменений
         assertTrue(vm.contains("private fun tiltActive(): Boolean = strokeStylus && tiltSettings.active"))
