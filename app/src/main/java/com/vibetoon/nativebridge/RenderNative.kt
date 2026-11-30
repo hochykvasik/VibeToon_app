@@ -90,8 +90,14 @@ object RenderNative {
         renderer: Long, mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float,
         grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int, w: Int, h: Int
     ): ByteArray?
-    /** [count] штампов по 4 float: x, y, радиус (пиксели слоя), непрозрачность штампа. */
+    /** [count] штампов по DabStroker.STRIDE float: x, y, радиус (пиксели слоя), непрозрачность, поворот, размытие, сдвиги HSV. */
     external fun paintDabs(renderer: Long, dabs: FloatArray, count: Int)
+    /**
+     * 0.3.0: расширенные параметры своей кисти (BrushGpu.pack, null - как в 0.2) и маски кончика/узора (w x h байт, ключ -
+     * хэш содержимого) для следующего paintBegin/brushPreview. Только из GL-потока, в том же событии.
+     */
+    external fun stageBrushExt(renderer: Long, ext: FloatArray?, tipKey: Long, tip: ByteArray?, tipW: Int, tipH: Int,
+                               patKey: Long, pattern: ByteArray?, patW: Int, patH: Int)
     external fun paintGradient(renderer: Long, layerId: Int, geometry: FloatArray): Boolean
     /** Конец штриха: 16 байт (x, y, w, h int32 LE) + пиксели "до" + пиксели "после" (RGBA premultiplied); null - отмена или пустой штрих. */
     external fun paintEnd(renderer: Long, commit: Boolean): ByteArray?

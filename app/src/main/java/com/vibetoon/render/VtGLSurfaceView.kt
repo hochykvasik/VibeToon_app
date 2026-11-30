@@ -200,6 +200,12 @@ class VtRenderer(
                      grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int, w: Int, h: Int): ByteArray? =
         if (handle == 0L) null else RenderNative.brushPreview(handle, mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, w, h)
     fun paintDabs(dabs: FloatArray, count: Int) { if (handle != 0L) RenderNative.paintDabs(handle, dabs, count) }
+    /** 0.3.0: кончик/узор/режим своей кисти для следующего paintBegin/brushPreview; null - кисть как в 0.2. */
+    fun stageBrushExt(gpu: com.vibetoon.domain.paint.BrushGpu.Gpu?) {
+        if (handle == 0L) return
+        RenderNative.stageBrushExt(handle, gpu?.ext, gpu?.tipKey ?: 0L, gpu?.tip?.gray, gpu?.tip?.w ?: 0, gpu?.tip?.h ?: 0,
+            gpu?.patternKey ?: 0L, gpu?.pattern?.gray, gpu?.pattern?.w ?: 0, gpu?.pattern?.h ?: 0)
+    }
     fun paintGradient(layerId: Int, geometry: FloatArray): Boolean = handle != 0L && RenderNative.paintGradient(handle, layerId, geometry)
     fun paintEnd(commit: Boolean): ByteArray? = if (handle == 0L) null else RenderNative.paintEnd(handle, commit)
     fun paintEndAsync(layerId: Int): Boolean = handle != 0L && RenderNative.paintEndAsync(handle, layerId)
@@ -623,20 +629,22 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     /** Начало штриха; [callback] получает успех ИЗ GL-потока. */
     fun paintBegin(
         layerId: Int, mode: Int, opacity: Float, alphaLock: Boolean, r: Float, g: Float, b: Float, shape: Int, hardness: Float,
-        grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, callback: (Boolean) -> Unit
+        grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?,
+        gpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null, callback: (Boolean) -> Unit
     ) {
-        queueEvent { callback(vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)); requestRender() }
+        queueEvent { vtRenderer.stageBrushExt(gpu); callback(vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)); requestRender() }
     }
 
     /** Превью кисти w x h (см. RenderNative.brushPreview); callback ИЗ GL-потока. */
     fun brushPreview(
         mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float, grainKind: Int, grainMode: Int,
-        grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int, w: Int, h: Int, callback: (ByteArray?) -> Unit
+        grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int, w: Int, h: Int,
+        gpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null, callback: (ByteArray?) -> Unit
     ) {
-        queueEvent { callback(vtRenderer.brushPreview(mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, w, h)) }
+        queueEvent { vtRenderer.stageBrushExt(gpu); callback(vtRenderer.brushPreview(mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, w, h)) }
     }
 
-    /** Пакет штампов (x, y, радиус, непрозрачность); превью сразу запекается в слой. */
+    /** Пакет штампов (DabStroker.STRIDE float на штамп); превью сразу запекается в слой. */
     fun paintDabs(dabs: FloatArray, count: Int) {
         queueEvent { vtRenderer.paintDabs(dabs, count) }
         requestRender()

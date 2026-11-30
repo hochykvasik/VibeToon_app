@@ -210,6 +210,11 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                         OutlinedButton(onClick = { canvasDialog = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Обрезать холст (Crop)", fontSize = 13.sp) }
                         Text("Resize масштабирует слои вместе с холстом, Crop оставляет выбранную рамку. Эти действия нельзя отменить через Undo.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
                     }
+                    // 0.3.0: свои кисти - конструктор с песочницей (нужен открытый проект: песочница рисует через GPU редактора)
+                    if (TABS[tab].first == "Tools") {
+                        if (vm != null) OutlinedButton(onClick = { vm.openBrushStudio() }, modifier = Modifier.fillMaxWidth()) { Text("Конструктор кистей…", fontSize = 13.sp) }
+                        else Text("Конструктор кистей доступен в открытом проекте", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     for (item in TABS[tab].second) {
                         when (item) {
                             is Toggle -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

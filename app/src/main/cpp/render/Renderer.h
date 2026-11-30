@@ -11,6 +11,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "render/BrushExtPolicy.h"
 #include "render/LayerBounds.h"
 #include "render/MaskPolicy.h"
 #include "render/GroupCachePolicy.h"
@@ -91,8 +92,19 @@ public:
         float grainContrast = 1.f;
         float roundness = 1.f;   // сплющивание штампа по Y (квадратный маркер 0.4)
         int curve = 0;           // 1 - двойной smoothstep по краю
+        // 0.3.0: свои кисти - кончик и узор (текстуры R8 из кэша brushTex_), тип, режим смешивания, разброс цвета
+        brushext::Ext ext;
+        GLuint tipTex = 0, patTex = 0;
+        uint64_t tipKey = 0, patKey = 0;
+        float tipAspX = 1.f, tipAspY = 1.f, patW = 1.f, patH = 1.f;
     };
-    static constexpr int kDabStride = 5;     // float на штамп: x, y, радиус, непрозрачность, поворот
+    // float на штамп: x, y, радиус, непрозрачность, поворот, размытие, сдвиг тона, насыщенности, яркости (DabStroker.STRIDE)
+    static constexpr int kDabStride = 9;
+    // 0.3.0: расширенные параметры и текстуры для СЛЕДУЮЩЕГО paintBegin/brushPreview (тот же вызов GL-потока).
+    // v - kCount float (BrushGpu.pack) или null (кисть как в 0.2); tip/pat - маски w x h по байту, ключ - хэш содержимого.
+    void stageBrushExt(const float* v, int n, uint64_t tipKey, const uint8_t* tip, int tw, int th,
+                       uint64_t patKey, const uint8_t* pat, int pw, int ph);
+    void applyStagedExt(BrushPreset& p);
     static constexpr int kGrainKinds = 8;    // 0 - нет, 1..6 - виды зерна
     static constexpr int kGrainSize = 256;   // текстуры зерна: 256 x 256, один байт на пиксель
 
@@ -106,7 +118,8 @@ public:
     // mode: 0 - CAP_OPACITY (GL_MAX по 4 каналам, маркер), 1 - ACCUMULATE (premultiplied ADD, аэрограф), 2 - ластик.
     // shape: 0 - круг (мягкий край по hardness), 1 - квадрат (бинарная отсечка).
     bool paintBegin(int layerId, int mode, float opacity, bool alphaLock, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain);
-    // count штампов по 5 float: x, y (пиксели слоя), радиус (пиксели), непрозрачность штампа 0..1, поворот (радианы).
+    // count штампов по kDabStride float: x, y (пиксели слоя), радиус (пиксели), непрозрачность 0..1, поворот (радианы),
+    // размытие края 0..1, сдвиги тона/насыщенности/яркости (разброс цвета своей кисти).
     void paintDabs(const float* dabs, int count);
     // Gradient in screen-space affine layer coordinates; writes into the active paint transaction.
     bool paintGradient(int layerId, const float* geometry);
@@ -315,6 +328,18 @@ private:
     GLint uDabSize_ = -1, uDabColor_ = -1, uDabHard_ = -1, uDabShape_ = -1, uDabErase_ = -1;
     GLint uDabRound_ = -1, uDabCurve_ = -1, uDabGrainMode_ = -1, uDabGrain_ = -1, uDabGrainScale_ = -1, uDabGrainContrast_ = -1, uDabGrainSize_ = -1;
     GLuint grainTex_[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    // 0.3.0: текстуры кончиков/узоров (ключ - хэш*2 + повтор), вытесняются по давности (brushext::pickEvict)
+    struct BrushTex { GLuint id = 0; int w = 0, h = 0; uint64_t lastUse = 0; };
+    std::unordered_map<uint64_t, BrushTex> brushTex_;
+    uint64_t brushTexClock_ = 0;
+    GLuint brushTexture(uint64_t key, bool repeat, const uint8_t* bytes, int w, int h, int& outW, int& outH);
+    void freeBrushTextures(bool deleteGl);
+    BrushPreset staged_;
+    bool stagedSet_ = false;
+    struct DabExtUniforms {
+        GLint tip = -1, tipStrength = -1, tipAspect = -1, shapeSmooth = -1, pat = -1, patMode = -1, patStrength = -1, patLower = -1;
+        GLint patScale = -1, patAngle = -1, patSmooth = -1, patOff = -1, patSize = -1, type = -1, hsv = -1;
+    } uDabX_;
     BrushPreset paintPreset_;
     bool paintInit();
     GLuint grainTexture(int kind, const uint8_t* bytes);
