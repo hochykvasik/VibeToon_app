@@ -218,6 +218,17 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     val curveClip by vm.curveClipboard.collectAsStateWithLifecycle()
     val curveSettings = com.vibetoon.ui.theme.LocalAppSettings.current
     // спринт 49: «Копировать»/«Вставить» и свои кривые («Сохранить…», «Пресеты» → «Мои кривые», удаление)
+    // 0.3.8: урок «Ключи и графики» открывает окно графика на шагах про него и закрывает, если открыл сам
+    val curveCoach = com.vibetoon.ui.shell.Coach.session?.steps?.getOrNull(com.vibetoon.ui.shell.Coach.index)?.targets
+    var curveByCoach by remember { mutableStateOf(false) }
+    LaunchedEffect(curveCoach) {
+        val need = curveCoach?.any { com.vibetoon.domain.tutorial.CurveCoach.inDialog(it) } == true
+        if (need && !vm.curveEditor.value) { vm.openCurveEditor(true); curveByCoach = vm.curveEditor.value }
+        else if (!need && curveByCoach) {
+            if (com.vibetoon.ui.shell.Coach.session != null && vm.curveEditor.value) vm.openCurveEditor(false)
+            curveByCoach = false
+        }
+    }
     if (curveOpen) com.vibetoon.ui.timeline.CurveEditorDialog(
         vm.currentCurve(), onChange = { c, first -> vm.setCurve(c, first) }, title = curveTitle, note = curveNote,
         clipboard = curveClip, onCopy = vm::copyCurve,
