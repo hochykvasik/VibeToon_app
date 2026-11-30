@@ -84,7 +84,7 @@ class CurveTest {
             val back = com.vibetoon.domain.anim.Curve.parse(c.toList())!!
             org.junit.Assert.assertEquals(c.eval(0.37f), back.eval(0.37f), 1e-5f)    // формат хранения обратим
         }
-        val elastic = com.vibetoon.domain.anim.Curve.PRESETS.first { it.first == "Elastic" }.second()
+        val elastic = com.vibetoon.domain.anim.Curve.PRESETS.first { it.first == "Упругость" }.second()
         org.junit.Assert.assertTrue((1..49).any { elastic.eval(it / 50f) > 1.02f })  // пружина перелетает
     }
 }

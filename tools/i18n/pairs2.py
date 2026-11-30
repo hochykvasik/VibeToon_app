@@ -203,7 +203,6 @@ FX вкл: правки точек пишутся в ключевые кадры
 FX выкл (Bind Pose): правки меняют базовую форму|FX off (Bind Pose): edits change the base shape
 Warp слоя сброшен|Layer warp reset
 Перспектива слоя сброшена|Layer perspective reset
-Liquify: выберите слой и проведите пальцем (правка необратимо меняет пиксели слоя)|Liquify: select a layer and drag (the edit permanently changes the layer's pixels)
 Не удалось открыть картинку|Could not open the image
 Слой готовится, повторите мазок|The layer is getting ready, repeat the stroke
 Liquify: выберите один слой (картинка или слой PSD)|Liquify: select one layer (image or PSD layer)
@@ -2141,7 +2140,7 @@ GIF импортируется по одному (анимация)|GIF files ar
 Открыть всё равно|Open anyway
 «Выделение ключей рамкой»: обведите ромбы ключей - появится строка действий. «Копировать» запоминает ключи, «Вырезать» запоминает и убирает, «Вставить» ставит их с кадра плейхеда, «Дублировать» - сразу после выделенных. «Кривые (Easing)» открывает график плавности: тяните узел и его усики. Подробно - урок про ключи и графики.|“Box-select keys”: draw around the key diamonds and an action row appears. “Copy” remembers the keys, “Cut” remembers and removes them, “Paste” places them starting at the playhead frame, “Duplicate” right after the selected ones. “Curves (Easing)” opens the smoothness graph: drag a node and its handles. Details are in the lesson on keys and graphs.
 «Дублировать» ставит копию выделенных ключей сразу после последнего выделенного кадра - удобно повторить движение. Скопированное раньше при этом остаётся: «Вставить» вставит прежние ключи. «Растянуть ×2», «Сжать ÷2» и «Реверс» меняют темп и направление выделенных ключей.|“Duplicate” places a copy of the selected keys right after the last selected frame, handy for repeating a motion. Whatever you copied before stays: “Paste” still inserts the earlier keys. “Stretch ×2”, “Compress ÷2” and “Reverse” change the tempo and direction of the selected keys.
-«Копировать кривую» запоминает плавность выделенного ключа, «Вставить кривую» даёт её всем выделенным ключам. В окне графика «Сохранить…» кладёт кривую в «Пресеты» → «Мои кривые» - она доступна во всех проектах.|“Copy curve” remembers the smoothness of the selected key, “Paste curve” gives it to all selected keys. In the graph window “Save…” puts the curve into “Presets” → “My curves”, available in every project.
+«Копировать кривую» запоминает плавность выделенного ключа, «Вставить кривую» даёт её всем выделенным ключам. В окне графика меню ⋮ в заголовке: «Копировать», «Вставить» и «Сохранить…» - кривая попадёт в «Пресеты» → «Мои кривые» и будет доступна во всех проектах.|“Copy curve” remembers the easing of the selected key, “Paste curve” gives it to all selected keys. In the graph window, the ⋮ menu in the title has “Copy”, “Paste” and “Save…” - the curve goes to “Presets” → “My curves” and is available in every project.
 «Копировать» запоминает выделенные ключи вместе со всеми свойствами слоя на этих кадрах. «Вырезать» запоминает и убирает их. Поставьте плейхед и нажмите «Вставить»: самый ранний ключ встанет на кадр плейхеда, расстояния между ключами сохранятся. Если на нужных кадрах уже есть ключи или вставка выходит за конец проекта, ничего не меняется и появляется подсказка.|“Copy” remembers the selected keys with all layer properties on those frames. “Cut” remembers and removes them. Place the playhead and tap “Paste”: the earliest key lands on the playhead frame and the spacing between keys is kept. If the target frames already have keys or the paste runs past the end of the project, nothing changes and a hint appears.
 Вставка на другой слой|Paste onto another layer
 Выберите фигуру, поставьте плейхед на первый кадр и нажмите «◆ Add Key». Передвиньте плейхед дальше, сдвиньте фигуру и снова нажмите «◆ Add Key». На дорожке слоя появятся ромбы - это ключи.|Select a shape, put the playhead on the first frame and tap “◆ Add Key”. Move the playhead further, move the shape and tap “◆ Add Key” again. Diamonds appear on the layer track: these are keys.
@@ -2337,4 +2336,75 @@ GIF импортируется по одному (анимация)|GIF files ar
 Слой отзеркалён по оси симметрии|Layer mirrored about the symmetry axis
 Сначала включите симметрию: ось X, ось Y, обе или радиальную|Turn on symmetry first: X axis, Y axis, both or radial
 Включён «Замок прозрачности»: снимите его, чтобы отзеркалить слой|“Alpha lock” is on: turn it off to mirror the layer
+Базовые|Basic
+Плавность|Easing
+Перелёт|Overshoot
+Физика|Physics
+Безье|Bezier
+Синус: разгон|Sine: ease in
+Синус: торможение|Sine: ease out
+Синус: S-кривая|Sine: S-curve
+Квадрат: разгон|Quad: ease in
+Квадрат: торможение|Quad: ease out
+Квадрат: S-кривая|Quad: S-curve
+Куб: разгон|Cubic: ease in
+Куб: торможение|Cubic: ease out
+Куб: S-кривая|Cubic: S-curve
+Экспонента: разгон|Expo: ease in
+Экспонента: торможение|Expo: ease out
+Экспонента: S-кривая|Expo: S-curve
+Замах в начале|Anticipation at start
+Перелёт в конце|Overshoot at end
+Замах и перелёт|Anticipation and overshoot
+Отскок|Bounce
+Упругость|Elastic
+Пружина|Spring
+Колебания|Oscillation
+Действия с кривой|Curve actions
+Перелёт: +{}|Overshoot: +{}
+Замах: -{}|Anticipation: -{}
+Это физическая кривая: её форма считается по формуле. Чтобы двигать узлы вручную, превратите её в узлы.|This is a physics curve: its shape is computed by a formula. To move nodes by hand, convert it to nodes.
+Превратить в узлы|Convert to nodes
+Здесь появятся кривые, сохранённые через «Сохранить…» в меню окна|Curves saved with “Save…” in the window menu will appear here
+Колебания между двумя ключами считаются формулой - ключи дублировать не нужно.|Oscillation between two keys is computed by a formula - no need to duplicate keys.
+Выберите вид: кривая ключа заменится физической, параметры настраиваются ниже.|Pick a type: the key curve becomes a physics curve; tune the parameters below.
+Высота отскока|Bounce height
+Число отскоков|Number of bounces
+Частота (колебаний)|Frequency (oscillations)
+Затухание|Damping
+Сбросить параметры|Reset parameters
+Liquify: выберите слой и проведите пальцем; мазок отменяется кнопкой Undo|Liquify: pick a layer and drag; undo a stroke with the Undo button
+Перелёт и физика|Overshoot and physics
+Значение может уйти выше 100 % и ниже 0 % - это перелёт и замах, сетка подписана в процентах. Вкладка «Пресеты» - группы готовых форм, «Физика» - отскок, упругость, пружина и колебания между двумя ключами: амплитуда, частота и затухание настраиваются ползунками, ключи дублировать не нужно.|The value can go above 100 % and below 0 % - that is overshoot and anticipation; the grid is labeled in percent. The “Presets” tab has groups of ready shapes, “Physics” has bounce, elastic, spring and oscillation between two keys: amplitude, frequency and damping are set with sliders, no need to duplicate keys.
+На широком экране график слева, параметры справа; в портрете телефона параметры под графиком.|On a wide screen the graph is on the left and the parameters on the right; in phone portrait the parameters are below the graph.
+Кисть, ластик, заливка и симметрия|Brush, eraser, fill and symmetry
+Нажмите «Кисть» на левой панели и проведите по холсту. Над холстом появится «Панель кисти»: размер, непрозрачность, жёсткость и кружок цвета. Урок идёт в учебном проекте - холст можно смело пачкать.|Tap “Brush” on the left panel and draw on the canvas. The “Brush panel” appears above the canvas: size, opacity, hardness and the color circle. The lesson runs in a practice project - feel free to make a mess.
+Панель кисти|Brush panel
+над холстом, когда включена кисть или ластик|above the canvas when the brush or eraser is on
+Ластик и отмена|Eraser and undo
+«Ластик» стирает тем же жестом, что и кисть, а размер и жёсткость у него свои. Вернуться к рисованию - снова «Кисть». Лишний штрих убирает «Отменить» на верхней панели.|“Eraser” erases with the same gesture as the brush, with its own size and hardness. To draw again, tap “Brush”. “Undo” on the top bar removes an extra stroke.
+Заливка и лассо-заливка|Fill and lasso fill
+«Заливка» закрашивает замкнутую область цветом кисти одним касанием. «Лассо-заливка» заливает фигуру, которую вы обводите пальцем: при отпускании контур замкнётся сам. Удобно для плоских пятен цвета и теней.|“Fill” paints a closed area with the brush color in one tap. “Lasso fill” fills the shape you outline with your finger: the outline closes itself when you lift it. Handy for flat color areas and shadows.
+Смазка и пипетка|Smudge and color picker
+«Смазка» размазывает краску по ходу пальца, как мокрую. «Пипетка» берёт цвет с холста касанием - он сразу становится цветом кисти.|“Smudge” drags paint along your finger as if it were wet. “Color Picker” picks a color from the canvas with a tap - it becomes the brush color right away.
+Готовые и свои кисти|Ready-made and custom brushes
+Кнопка «Кисти» с превью мазка на панели кисти открывает готовые кисти и ваши собственные. Как собрать свою кисть с формой, текстурой и динамикой - в отдельном уроке „Своя кисть“.|The “Brushes” button with a stroke preview on the brush panel opens ready-made brushes and your own. How to build a brush with its own shape, texture and dynamics is covered in the separate “Custom brush” lesson.
+Симметрия по осям|Axis symmetry
+На панели кисти «Направляющие» открывают меню (урок раскроет его сам). «Симметрия: вертикальная ось» повторяет штрих зеркально слева и справа, «Симметрия: горизонтальная ось» - сверху и снизу, «Симметрия: обе оси» - на четыре стороны.|On the brush panel, “Guides” opens a menu (the lesson opens it for you). “Symmetry: vertical axis” mirrors the stroke left and right, “Symmetry: horizontal axis” - top and bottom, “Symmetry: both axes” - to four sides.
+панель кисти над холстом|brush panel above the canvas
+меню «Направляющие» на панели кисти|the “Guides” menu on the brush panel
+Замок и поворот оси|Axis lock and rotation
+С «Править направляющие» ось можно тянуть по холсту и поворачивать за ручку. «Замок оси» закрепляет её, чтобы случайно не сдвинуть, а «Поворот оси, °» задаёт угол точно. Если симметрия выключена, урок включит вертикальную ось.|With “Edit guides” you can drag the axis on the canvas and rotate it by its handle. “Axis lock” pins it so it can’t be moved by accident, and “Axis rotation, °” sets the exact angle. If symmetry is off, the lesson turns on the vertical axis.
+панель кисти, когда включена симметрия|brush panel, when symmetry is on
+панель кисти, когда ось не заблокирована|brush panel, when the axis is not locked
+Радиальная симметрия|Radial symmetry
+«Симметрия: радиальная» повторяет штрих по кругу вокруг центра - для мандал, цветов и снежинок. «Лучи» задают число повторов, от 2 до 12. Урок включит радиальную симметрию сам.|“Symmetry: radial” repeats the stroke in a circle around the center - for mandalas, flowers and snowflakes. “Rays” sets the number of copies, from 2 to 12. The lesson turns radial symmetry on for you.
+панель кисти, при радиальной симметрии|brush panel, with radial symmetry
+Отзеркалить готовый рисунок|Mirror an existing drawing
+«Отзеркалить существующий слой» переносит уже нарисованное на другую сторону оси - если половину персонажа нарисовали без симметрии. Это одно действие: его убирает одно «Отменить». Заблокированный и векторный слой не меняются.|“Mirror existing layer” copies what is already drawn to the other side of the axis - for when half a character was drawn without symmetry. It is one action: a single “Undo” removes it. Locked and vector layers are not changed.
+Сброс и что дальше|Reset and what’s next
+«Сбросить направляющие» выключает симметрию и сетки. Дальше - урок „Своя кисть“ про конструктор кистей и урок „Покадровая анимация“: как оживить нарисованное.|“Reset guides” turns off symmetry and grids. Next: the “Custom brush” lesson about the brush builder and the “Frame-by-frame animation” lesson on bringing drawings to life.
+панель кисти, когда включены направляющие или симметрия|brush panel, when guides or symmetry are on
+Размер, непрозрачность и жёсткость меняются протяжкой по полю на панели кисти; на телефоне сначала задержите палец на поле.|Size, opacity and hardness change by dragging the field on the brush panel; on a phone, hold your finger on the field first.
+Симметрия остаётся включённой, пока её не выключить: пункт Без симметрии в меню направляющих.|Symmetry stays on until you turn it off: the No symmetry item in the guides menu.
 """
