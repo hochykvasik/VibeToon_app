@@ -2471,4 +2471,17 @@ Tutorial Arrows|Tutorial Arrows
 меню кистей|brush menu
 панель над холстом|bar above the canvas
 панель кисти|brush bar
+Цикл ×{}|Loop ×{}
+Без цикла|No loop
+Повтор|Repeat
+Туда-обратно|Ping-pong
+Со смещением|Offset
+Циклов|Cycles
+Без перелёта и замаха|No overshoot or anticipation
+Форма кривой повторяется на отрезке до следующего ключа - дублировать ключи не нужно. Узлы, пресеты и физика правят один цикл.|The curve shape repeats over the span up to the next key - no need to duplicate keys. Nodes, presets and physics edit one cycle.
+Повтор: каждый цикл заново от значения этого ключа до следующего - на стыках скачок назад (пила).|Repeat: every cycle starts again from this key's value to the next one - it jumps back at the seams (sawtooth).
+Туда-обратно: чётные циклы идут обратно по той же кривой - без скачков на стыках.|Ping-pong: even cycles run back along the same curve - no jumps at the seams.
+Со смещением: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к следующему ключу ступенями.|Offset: every cycle continues from where the previous one ended - the value moves to the next key in steps.
+Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно.|An even number of ping-pong cycles brings the motion back to the start: the value will jump at the next key. Choose an odd number to reach the next key smoothly.
+Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов.|The cyan line on the graph is the whole span with its cycles; dashes mark the cycle seams.
 """
