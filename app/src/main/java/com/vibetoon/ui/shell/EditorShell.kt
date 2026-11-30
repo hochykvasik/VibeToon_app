@@ -434,6 +434,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsBrushMenu(brushCoach)) {
                                         if (paintOn == null) tool = ToolId.BRUSH.name   // шаг «Кисть» пропущен - кисть включает урок
                                         else vm.openBrushMenu()
+                                    } else if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsPaintRow(brushCoach) && paintOn == null) {
+                                        tool = ToolId.BRUSH.name   // 0.3.4: урок «Рисование» - шаг про панель кисти (симметрия, направляющие)
                                     }
                                 }
                                 // спринт 39: файлы кистей - лаунчеры живут вне Popup, чтобы результат выбора файла не терялся
@@ -1178,8 +1180,20 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
     // 0.3.2: строка прокручивается (не помещается) - поля размера/непрозрачности не ловят свайп строки (LocalToolRowScrolls)
     val rowScroll = rememberScrollState()
     androidx.compose.runtime.CompositionLocalProvider(com.vibetoon.ui.inspector.LocalToolRowScrolls provides (rowScroll.maxValue > 0)) {
+    // 0.3.4: урок «Рисование» сам раскрывает меню «Направляющие» на шаге про оси симметрии и включает симметрию, если
+    // шаг говорит о замке, повороте, лучах или зеркалировании слоя (иначе этих элементов нет на панели)
+    val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+    val guidesNow by vm.guides.collectAsStateWithLifecycle()
+    var guideMenu by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(coachTargets) {
+        if (coachTargets == null) return@LaunchedEffect
+        com.vibetoon.domain.tutorial.CoachMenuTargets.symmetryFor(coachTargets, guidesNow.symmetry.name)?.let {
+            vm.setSymmetry(com.vibetoon.domain.paint.DrawingGuides.Symmetry.valueOf(it))
+        }
+        guideMenu = com.vibetoon.domain.tutorial.CoachMenuTargets.needsGuidesMenu(coachTargets)
+    }
     Row(
-        Modifier.horizontalScroll(rowScroll).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.coachTarget("paint:row").semantics { contentDescription = L("Панель кисти") }.horizontalScroll(rowScroll).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Text(if (isEraser) "Ластик" else "Кисть", fontSize = 12.sp, maxLines = 1, softWrap = false)
@@ -1209,9 +1223,8 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         // Sprint 33: направляющие рисования и симметрия
         val guides by vm.guides.collectAsStateWithLifecycle()
         val guideEdit by vm.guideEdit.collectAsStateWithLifecycle()
-        var guideMenu by remember { mutableStateOf(false) }
         Box {
-            OutlinedButton(onClick = { guideMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            OutlinedButton(onClick = { guideMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("paint:guides")) {
                 com.vibetoon.ui.DropText("Направляющие")
             }
             androidx.compose.material3.DropdownMenu(expanded = guideMenu, onDismissRequest = { guideMenu = false }) {
@@ -1230,26 +1243,34 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.HORIZONTAL to "Симметрия: горизонтальная ось",
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.BOTH to "Симметрия: обе оси",
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.RADIAL to "Симметрия: радиальная"
-                )) androidx.compose.material3.DropdownMenuItem(text = { Text((if (guides.symmetry == symmetry) "✓ " else "") + com.vibetoon.ui.i18n.L(title)) }, onClick = { guideMenu = false; vm.setSymmetry(symmetry) })
+                )) androidx.compose.material3.DropdownMenuItem(text = { Text((if (guides.symmetry == symmetry) "✓ " else "") + com.vibetoon.ui.i18n.L(title)) }, onClick = { guideMenu = false; vm.setSymmetry(symmetry) },
+                    // 0.3.4: пункты осей - цели урока «Рисование» (рамка рисуется в самом пункте меню)
+                    modifier = when (symmetry) {
+                        com.vibetoon.domain.paint.DrawingGuides.Symmetry.VERTICAL -> Modifier.coachTarget("guides:sym:v")
+                        com.vibetoon.domain.paint.DrawingGuides.Symmetry.HORIZONTAL -> Modifier.coachTarget("guides:sym:h")
+                        com.vibetoon.domain.paint.DrawingGuides.Symmetry.BOTH -> Modifier.coachTarget("guides:sym:both")
+                        com.vibetoon.domain.paint.DrawingGuides.Symmetry.RADIAL -> Modifier.coachTarget("guides:sym:radial")
+                        else -> Modifier
+                    })
             }
         }
         if (guides.active) {
-            androidx.compose.material3.FilterChip(selected = guideEdit, onClick = vm::toggleGuideEdit, label = { Text("Править направляющие", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            androidx.compose.material3.FilterChip(selected = guideEdit, onClick = vm::toggleGuideEdit, label = { Text("Править направляющие", fontSize = 12.sp, maxLines = 1, softWrap = false) }, modifier = Modifier.coachTarget("paint:guideedit"))
             if (guides.kind != com.vibetoon.domain.paint.DrawingGuides.Kind.OFF) androidx.compose.material3.FilterChip(selected = guides.snap, onClick = vm::toggleGuideSnap, label = { Text("Притяжение", fontSize = 12.sp, maxLines = 1, softWrap = false) })
             if (guides.symmetry == com.vibetoon.domain.paint.DrawingGuides.Symmetry.RADIAL)
-                com.vibetoon.ui.inspector.ScrubBox("Лучи", guides.radial.toFloat(), com.vibetoon.domain.paint.DrawingGuides.MIN_RADIAL.toFloat(), com.vibetoon.domain.paint.DrawingGuides.MAX_RADIAL.toFloat(), { v -> vm.setRadialCount(Math.round(v)) }, perPx = 0.05f)
+                com.vibetoon.ui.inspector.ScrubBox("Лучи", guides.radial.toFloat(), com.vibetoon.domain.paint.DrawingGuides.MIN_RADIAL.toFloat(), com.vibetoon.domain.paint.DrawingGuides.MAX_RADIAL.toFloat(), { v -> vm.setRadialCount(Math.round(v)) }, modifier = Modifier.coachTarget("paint:rays"), perPx = 0.05f)
             // 0.3.3: ось симметрии - замок, поворот и зеркалирование уже нарисованного
             if (guides.symmetry != com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF) {
                 androidx.compose.material3.FilterChip(selected = guides.symLocked, onClick = vm::toggleSymmetryLock,
                     leadingIcon = { Icon(if (guides.symLocked) Icons.Default.Lock else Icons.Default.LockOpen, null, Modifier.size(16.dp)) },
-                    label = { Text("Замок оси", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                    label = { Text("Замок оси", fontSize = 12.sp, maxLines = 1, softWrap = false) }, modifier = Modifier.coachTarget("paint:symlock"))
                 if (!guides.symLocked) com.vibetoon.ui.inspector.ScrubBox("Поворот оси, °", Math.toDegrees(guides.symAngle.toDouble()).toFloat(), -180f, 180f,
-                    { v -> vm.setSymmetryAngle(v) }, perPx = 0.5f)
-                OutlinedButton(onClick = vm::mirrorLayerBySymmetry, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+                    { v -> vm.setSymmetryAngle(v) }, modifier = Modifier.coachTarget("paint:symangle"), perPx = 0.5f)
+                OutlinedButton(onClick = vm::mirrorLayerBySymmetry, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("paint:mirror")) {
                     Text("Отзеркалить существующий слой", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
             }
-            OutlinedButton(onClick = vm::resetGuides, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Сбросить направляющие", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = vm::resetGuides, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("paint:guidesreset")) { Text("Сбросить направляющие", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
         var shapeMenu by remember { mutableStateOf(false) }
         Box {
@@ -1330,14 +1351,15 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
 @Composable
 private fun LiquifyToolRow(vm: MainViewModel) {
     val radius by vm.liqRadius.collectAsStateWithLifecycle()
-    val undo by vm.liqUndoCount.collectAsStateWithLifecycle()
+    // 0.3.4: мазки Liquify - в общей истории: кнопка - тот же Undo, что в верхней панели (и наоборот)
+    val undo by vm.canUndo.collectAsStateWithLifecycle()
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Liquify: проведите по картинке · кисть ${radius.toInt()}", fontSize = 12.sp, maxLines = 1, softWrap = false)
         com.vibetoon.ui.inspector.ScrubBox("R", radius, 20f, 600f, { vm.setLiqRadius(it) }, log = true)
-        OutlinedButton(onClick = vm::liquifyUndo, enabled = undo > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+        OutlinedButton(onClick = vm::liquifyUndo, enabled = undo, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
             Text("Откатить мазок", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
     }

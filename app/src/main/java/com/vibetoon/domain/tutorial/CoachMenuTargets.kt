@@ -15,12 +15,44 @@ object CoachMenuTargets {
      * 0.3.2: цели внутри Popup меню кистей (урок «Своя кисть»): «⋮» и пункт «Конструктор кистей…». У Popup своё окно -
      * рамка рисуется в самом элементе (coachTarget), видимость - по факту показа элемента.
      */
-    val POPUP: Set<String> = setOf("brush:more", "brush:studio")
+    val BRUSH_POPUP: Set<String> = setOf("brush:more", "brush:studio")
+
+    /**
+     * 0.3.4: пункты симметрии в выпадающем меню «Направляющие» панели кисти (урок «Рисование»): вертикальная ось,
+     * горизонтальная, обе, радиальная. Меню - тоже Popup: рамка в самом пункте, меню урок открывает сам.
+     */
+    val GUIDES_POPUP: List<String> = listOf("guides:sym:v", "guides:sym:h", "guides:sym:both", "guides:sym:radial")
+
+    val POPUP: Set<String> = BRUSH_POPUP + GUIDES_POPUP
+
+    /** Элементы панели кисти, на которые указывает урок «Рисование» (панель видна только при включённой кисти/ластике). */
+    val PAINT_ROW: List<String> = listOf("paint:row", "paint:guides", "paint:guideedit", "paint:symlock", "paint:symangle", "paint:rays", "paint:mirror", "paint:guidesreset")
+
+    /** Цели, которые видны только при включённой симметрии (урок включает вертикальную ось, если симметрия выключена). */
+    val NEEDS_SYMMETRY: Set<String> = setOf("paint:guideedit", "paint:symlock", "paint:symangle", "paint:mirror", "paint:guidesreset")
 
     fun inPopup(target: String?): Boolean = target != null && target in POPUP
 
     /** Нужно ли уроку открыть меню кистей на этом шаге (цели шага - внутри него). */
-    fun needsBrushMenu(targets: List<String>?): Boolean = targets?.any { inPopup(it) } == true
+    fun needsBrushMenu(targets: List<String>?): Boolean = targets?.any { it in BRUSH_POPUP } == true
+
+    /** 0.3.4: нужно ли раскрыть меню «Направляющие» (шаг указывает на пункт симметрии). */
+    fun needsGuidesMenu(targets: List<String>?): Boolean = targets?.any { it in GUIDES_POPUP } == true
+
+    /** 0.3.4: нужна ли на шаге панель кисти (урок включает кисть, если не включён ни один инструмент рисования). */
+    fun needsPaintRow(targets: List<String>?): Boolean = targets?.any { it in PAINT_ROW || it in GUIDES_POPUP || it == "brush:menu" } == true
+
+    /**
+     * 0.3.4: какую симметрию урок включает на шаге, чтобы названные элементы появились на панели: «Лучи» - радиальную,
+     * замок / поворот / зеркалирование / сброс - вертикальную ось, если симметрия выключена. null - не трогать.
+     * [current] - имя текущей симметрии (`DrawingGuides.Symmetry.name`).
+     */
+    fun symmetryFor(targets: List<String>?, current: String): String? = when {
+        targets == null -> null
+        "paint:rays" in targets -> if (current == "RADIAL") null else "RADIAL"
+        targets.any { it in NEEDS_SYMMETRY } -> if (current == "OFF") "VERTICAL" else null
+        else -> null
+    }
 
     /** Нужно ли раскрыть подменю «⋮» меню кистей (шаг указывает на пункт «Конструктор кистей…»). */
     fun needsBrushMore(targets: List<String>?): Boolean = targets?.contains("brush:studio") == true

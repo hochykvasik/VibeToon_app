@@ -4099,7 +4099,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun historyBusy() = com.vibetoon.domain.paint.HistoryGate.Busy(
         pendingEntries = pendingHistoryEntries.get(),
-        stroke = stroker != null || vecLayer >= 0 || smudgeCh != null,
+        stroke = stroker != null || vecLayer >= 0 || smudgeCh != null || liqLast != null,
         rasterTransaction = _selectionExtractBusy.value || mergeDownBusy || rasterBusy,
         cellSwap = cellBusy.isNotEmpty(),
         pixelRestore = historyPixelBusy
@@ -4132,6 +4132,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 historySteps.poll()
                 val pixels = if (next == com.vibetoon.domain.paint.HistoryStepQueue.Step.UNDO) undoNow() else redoNow()
                 pixels?.join()
+                liqAfterHistory()   // 0.3.4: рабочий буфер Liquify берётся заново из текстуры (в ней уже итог шага)
             }
         }
     }
@@ -8177,8 +8178,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _liqRadius = MutableStateFlow(90f)
     /** Радиус кисти Liquify в пикселях экрана. */
     val liqRadius: StateFlow<Float> = _liqRadius.asStateFlow()
-    private val _liqUndoCount = MutableStateFlow(0)
-    val liqUndoCount: StateFlow<Int> = _liqUndoCount.asStateFlow()
     private val LIQ_GRAB = 40_000
     private var liqLayer = -1
     private var liqW = 0
@@ -8188,7 +8187,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var liqFile: java.io.File? = null
     private var liqLast: Pair<Float, Float>? = null
     private var liqDirty = false
-    private val liqUndo = ArrayDeque<IntArray>()
+    /** Буфер слоя до текущего мазка: по нему в конце мазка считаются прямоугольник и патч Undo. */
+    private var liqStrokeBefore: IntArray? = null
 
     /** Пиксели слоя PSD, прочитанные из текстуры (слой, ширина, высота, ARGB без premultiply); готовятся заранее из GL-потока. */
     private class LiqPsdPixels(val id: Int, val w: Int, val h: Int, val px: IntArray)
@@ -8200,7 +8200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _liquifyTool.value = on
         if (!on) { liqRelease(); liqPsdCache = null }
         else {
-            _state.value = UiState.Message("Liquify: выберите слой и проведите пальцем (правка необратимо меняет пиксели слоя)")
+            _state.value = UiState.Message("Liquify: выберите слой и проведите пальцем; мазок отменяется кнопкой Undo")
             liqPrefetch()
         }
     }
@@ -8211,8 +8211,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         liqSave()
         liqBmp?.recycle(); liqBmp = null
         liqPx = IntArray(0); liqLayer = -1; liqFile = null
-        liqUndo.clear(); _liqUndoCount.value = 0
+        liqStrokeBefore = null
     }
+
+    /**
+     * 0.3.4: после шага Undo/Redo рабочий буфер Liquify устарел (шаг мог вернуть пиксели слоя). Буфер сбрасывается без
+     * записи в файл (мазки уже в истории и в текстуре), следующий мазок читает пиксели слоя из текстуры.
+     */
+    private fun liqAfterHistory() {
+        if (liqBmp == null && liqPsdCache == null) return
+        if (liqLast != null) return
+        if (liqDirty) liqSave()
+        liqBmp?.recycle(); liqBmp = null
+        liqPx = IntArray(0); liqLayer = -1; liqFile = null; liqStrokeBefore = null
+        liqPsdCache = null
+        liqPrefetch()
+    }
+
+    /** Текстура слоя новее файла (мазки и шаги истории ещё не записаны): пиксели для Liquify - из текстуры. */
+    private fun liqFromTexture(tg: LiqTarget) = (tg.psd && !tg.file.exists()) || tg.id in paintDirty
 
     /** Цель Liquify: слой-картинка (файл проекта) или слой PSD (файл правки assets/liq_<id>.png). */
     private class LiqTarget(val id: Int, val file: java.io.File, val psd: Boolean)
@@ -8233,7 +8250,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun liqPrefetch() {
         if (!_liquifyTool.value) return
         val tg = liqTarget() ?: return
-        if (!tg.psd || tg.file.exists() || liqPsdCache?.id == tg.id || liqPsdPending == tg.id) return
+        if (!liqFromTexture(tg) || liqPsdCache?.id == tg.id || liqPsdPending == tg.id) return
         val view = RenderHost.view ?: return
         liqPsdPending = tg.id
         view.layerPixels(tg.id) { bytes ->
@@ -8262,7 +8279,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (liqLayer == tg.id && liqBmp != null) return true
         liqRelease()
         var w: Int; var h: Int; var px: IntArray
-        if (tg.file.exists()) {
+        if (tg.file.exists() && !liqFromTexture(tg)) {
             val d = try { importer.decodeImage(tg.file) } catch (e: Exception) { _state.value = UiState.Message("Не удалось открыть картинку"); return false }
             w = d.bitmap.width; h = d.bitmap.height
             px = IntArray(w * h)
@@ -8270,7 +8287,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             d.bitmap.recycle()
         } else {
             val c = liqPsdCache
-            if (!tg.psd || c == null || c.id != tg.id) {
+            if (c == null || c.id != tg.id) {
                 _state.value = UiState.Message("Слой готовится, повторите мазок")
                 liqPrefetch()
                 return false
@@ -8291,9 +8308,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = unitOf(q, toCanvas(sx, sy)) ?: return false
         liqLast = p
         liqDirty = false
-        liqUndo.addLast(liqPx.copyOf())
-        while (liqUndo.size > 3) liqUndo.removeFirst()
-        _liqUndoCount.value = liqUndo.size
+        liqStrokeBefore = liqPx.copyOf()
         grab = LIQ_GRAB
         swallowTap = true
         return true
@@ -8335,18 +8350,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun finishLiquify() { liqLast = null; liqSave() }
-
-    /** Откатывает последний мазок Liquify (до 3 мазков). */
-    fun liquifyUndo() {
-        val prev = liqUndo.removeLastOrNull() ?: return
-        if (liqBmp == null || prev.size != liqW * liqH) return
-        liqPx = prev
-        liqDirty = true
-        liqUpload()
+    /**
+     * Конец мазка: 0.3.4 - мазок становится записью общей истории (патч «до/после» изменённого прямоугольника, как штрих
+     * кисти): верхний Undo/Redo отменяет и возвращает его, слой помечается изменённым и сохраняется вместе с проектом.
+     * Если записать мазок в историю нельзя (нет GL), пиксели по-прежнему пишутся в файл напрямую.
+     */
+    private fun finishLiquify() {
+        liqLast = null
+        val before = liqStrokeBefore
+        liqStrokeBefore = null
+        if (liqDirty && before != null && liqLayer >= 0 && commitLiquifyStroke(before)) { liqDirty = false; return }
         liqSave()
-        _liqUndoCount.value = liqUndo.size
     }
+
+    private fun commitLiquifyStroke(before: IntArray): Boolean {
+        val id = liqLayer
+        val r = com.vibetoon.domain.anim.LiquifyHistory.changedRect(before, liqPx, liqW, liqH) ?: return false
+        if (RenderHost.view == null) return false
+        val op = try {
+            PaintOp(id, r.x, r.y, r.w, r.h,
+                com.vibetoon.domain.anim.LiquifyHistory.premulRgba(before, liqW, r),
+                com.vibetoon.domain.anim.LiquifyHistory.premulRgba(liqPx, liqW, r))
+        } catch (e: OutOfMemoryError) { Log.w("VT/Edit", "liquify undo patch: out of memory"); return false }
+        op.cellFile = cellShown[id]
+        // текстура слоя - загруженная картинка Liquify целиком: её размер и есть размер патча
+        paintSizes[id] = intArrayOf(liqW, liqH)
+        op.texW = liqW; op.texH = liqH
+        finishPaintEntry(reservePaintEntry(), op)
+        viewModelScope.launch(Dispatchers.Default) {
+            op.compress()
+            withContext(Dispatchers.Main) { enforcePaintBudget() }
+        }
+        return true
+    }
+
+    /** «Отменить мазок» на панели Liquify: тот же общий Undo (мазки Liquify - в истории редактора). */
+    fun liquifyUndo() = undo()
 
     // ---------------------------------------------------------------- Рисование (Кисть и Ластик)
 
@@ -8801,6 +8840,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- 0.3.3: активная кисть и ластик сохраняются (см. ActiveBrush) ----
+    /** 0.3.4: последние записанные самим редактором строки активной кисти/ластика (чужая запись - восстановление копии). */
+    private var ownActiveBrush: String? = null
+    private var ownActiveEraser: String? = null
     private fun restoreActiveBrush() {
         runCatching {
             val prefs = appPrefs()
@@ -8817,13 +8859,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _brush.drop(1).collectLatest { p ->
                 delay(400)
-                runCatching { appPrefs().edit().putString(com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH, com.vibetoon.domain.paint.ActiveBrush.encode(p)).apply() }
+                val json = com.vibetoon.domain.paint.ActiveBrush.encode(p)
+                ownActiveBrush = json
+                runCatching { appPrefs().edit().putString(com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH, json).apply() }
             }
         }
         viewModelScope.launch {
             _eraser.drop(1).collectLatest { p ->
                 delay(400)
-                runCatching { appPrefs().edit().putString(com.vibetoon.domain.paint.ActiveBrush.PREF_ERASER, com.vibetoon.domain.paint.ActiveBrush.encode(p)).apply() }
+                val json = com.vibetoon.domain.paint.ActiveBrush.encode(p)
+                ownActiveEraser = json
+                runCatching { appPrefs().edit().putString(com.vibetoon.domain.paint.ActiveBrush.PREF_ERASER, json).apply() }
             }
         }
     }
@@ -10142,8 +10188,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val vb = com.vibetoon.domain.vector.VectorBrush.Style.of(p.getString(com.vibetoon.domain.vector.VectorBrush.PREF, null))
             if (_vecBrush.value != vb) _vecBrush.value = vb
         }
+        var brushesChanged = false
         if ((key == null || key == com.vibetoon.domain.paint.BrushExchange.PREF_KEY) && customBrushesLoaded &&
-            p.getString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, null) != ownBrushesJson) reloadCustomBrushes()
+            p.getString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, null) != ownBrushesJson) { reloadCustomBrushes(); brushesChanged = true }
+        // 0.3.4: после «Import Backup» активная кисть и ластик из копии применяются сразу (раньше - только после перезапуска),
+        // а своя активная кисть берёт свежие параметры из восстановленного списка
+        val brushPref = com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH
+        val eraserPref = com.vibetoon.domain.paint.ActiveBrush.PREF_ERASER
+        val foreignActive = (key == brushPref && p.getString(brushPref, null).let { it != null && it != ownActiveBrush }) ||
+            (key == eraserPref && p.getString(eraserPref, null).let { it != null && it != ownActiveEraser })
+        if (foreignActive || brushesChanged) restoreActiveBrush()
     }
     fun toggleVecFill() { _vecFill.value = !_vecFill.value }
 
