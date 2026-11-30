@@ -26,7 +26,7 @@ data class SceneOptions(
     companion object {
         fun capture(media: List<MediaItem>, properties: Map<Int, LayerProps>): SceneOptions {
             val paths = HashMap<Int, PathLayerMath.Path>()
-            for (m in media) if (m.kind == MediaKind.PATH) PathLayerMath.pathOf(m.vectors)?.let { paths[m.id] = it }
+            for (m in media) if (m.kind == MediaKind.PATH) PathLayerMath.pathOfCached(m.vectors)?.let { paths[m.id] = it }   // 0.3.5: без пересчёта каждый кадр
             val pathIds = media.filter { it.kind == MediaKind.PATH }.mapTo(HashSet()) { it.id }
             return SceneOptions(
                 media.filter { it.isRig }.mapTo(HashSet()) { it.id },

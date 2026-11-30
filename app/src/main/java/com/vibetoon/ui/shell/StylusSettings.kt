@@ -242,6 +242,18 @@ fun StylusSettingsSection(st: AppSettings) {
         )
         Text("1 - почти сырой штрих, 10 - сильное сглаживание для чистого лайнарта. При отпускании хвост линии догоняет перо, конец не теряется. Работает с кистью, ластиком, направляющими и симметрией", fontSize = 11.sp, color = muted)
 
+        // 0.3.0: «Скорость → толщина» - быстрый штрих тоньше (меньше 100) или толще (больше 100)
+        Text("Скорость → толщина: ${st.speedThickness}", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        val speedDesc = L("Скорость → толщина")
+        Slider(
+            value = st.speedThickness.toFloat().coerceIn(com.vibetoon.domain.paint.SpeedThickness.MIN.toFloat(), com.vibetoon.domain.paint.SpeedThickness.SLIDER_MAX.toFloat()),
+            valueRange = com.vibetoon.domain.paint.SpeedThickness.MIN.toFloat()..com.vibetoon.domain.paint.SpeedThickness.SLIDER_MAX.toFloat(), steps = 29,
+            onValueChange = { st.speedThickness = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(Math.round(it)) },
+            onValueChangeFinished = { st.saveStylus() },
+            modifier = Modifier.semantics { contentDescription = speedDesc }
+        )
+        Text("100 - выключено. Меньше 100 - быстрый штрих тоньше, больше 100 - толще. Ползунок до 200; в панели кисти («Скор.») можно задать до 500, для аэрографа и скринтона - до 1000. Скорость считается в dp экрана и не зависит от зума; нажим, наклон, стабилизация и интерполяция работают вместе с ней", fontSize = 11.sp, color = muted)
+
         // спринт 66: интерполяция штриха между точками касания (StrokeCurve, DabStroker.curve), хранится в настройках приложения
         Text("Интерполяция штриха", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -405,6 +405,7 @@ Java_com_vibetoon_nativebridge_RenderNative_paintBegin(JNIEnv* env, jobject, jlo
     p.grainScale = grainScale; p.grainContrast = grainContrast; p.roundness = roundness; p.curve = curve;
     jbyte* gb = nullptr;
     if (grain && env->GetArrayLength(grain) >= vt::Renderer::kGrainSize * vt::Renderer::kGrainSize) gb = env->GetByteArrayElements(grain, nullptr);
+    R(h)->applyStagedExt(p);   // 0.3.0: кончик/узор/режим своей кисти (stageBrushExt в том же событии GL-потока)
     const bool ok = R(h)->paintBegin(layerId, mode, opacity, alphaLock == JNI_TRUE, r, g, b, p, reinterpret_cast<const uint8_t*>(gb));
     if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT);
     return ok ? JNI_TRUE : JNI_FALSE;
@@ -421,7 +422,9 @@ Java_com_vibetoon_nativebridge_RenderNative_brushPreview(JNIEnv* env, jobject, j
     p.grainScale = grainScale; p.grainContrast = grainContrast; p.roundness = roundness; p.curve = curve;
     jbyte* gb = nullptr;
     if (grain && env->GetArrayLength(grain) >= vt::Renderer::kGrainSize * vt::Renderer::kGrainSize) gb = env->GetByteArrayElements(grain, nullptr);
+    R(h)->applyStagedExt(p);
     jfloat* d = env->GetFloatArrayElements(dabs, nullptr);
+    if (!d) { if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT); return nullptr; }
     std::vector<uint8_t> px;
     const bool ok = R(h)->brushPreview(mode, r, g, b, p, reinterpret_cast<const uint8_t*>(gb), d, count, w, hh, px);
     env->ReleaseFloatArrayElements(dabs, d, JNI_ABORT);
@@ -433,7 +436,95 @@ Java_com_vibetoon_nativebridge_RenderNative_brushPreview(JNIEnv* env, jobject, j
     return out;
 }
 
-// count штампов по 4 float: x, y, радиус, непрозрачность
+// 0.3.2: песочница конструктора кистей: мазки (starts - первый штамп каждого мазка) запекаются по одному с
+// непрозрачностью штриха и режимом смешивания; RGBA premultiplied w x h или null.
+JNIEXPORT jbyteArray JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_brushSandbox(JNIEnv* env, jobject, jlong h, jint mode, jfloat r, jfloat g, jfloat b,
+                                                        jint shape, jfloat hardness, jint grainKind, jint grainMode, jfloat grainScale,
+                                                        jfloat grainContrast, jfloat roundness, jint curve, jbyteArray grain, jfloatArray dabs, jint count,
+                                                        jintArray starts, jfloat opacity, jint w, jint hh) {
+    if (!dabs || count <= 0 || env->GetArrayLength(dabs) < count * vt::Renderer::kDabStride) return nullptr;
+    if (w <= 0 || hh <= 0 || static_cast<long long>(w) * hh > 4096LL * 4096LL) return nullptr;
+    vt::Renderer::BrushPreset p;
+    p.shape = shape; p.hardness = hardness; p.grainKind = grainKind; p.grainMode = grainMode;
+    p.grainScale = grainScale; p.grainContrast = grainContrast; p.roundness = roundness; p.curve = curve;
+    R(h)->applyStagedExt(p);
+    std::vector<int> st;
+    if (starts) {
+        const jsize n = env->GetArrayLength(starts);
+        if (n > 0 && n <= 65536) { st.resize(static_cast<size_t>(n)); env->GetIntArrayRegion(starts, 0, n, reinterpret_cast<jint*>(st.data())); }
+    }
+    jbyte* gb = nullptr;
+    if (grain && env->GetArrayLength(grain) >= vt::Renderer::kGrainSize * vt::Renderer::kGrainSize) gb = env->GetByteArrayElements(grain, nullptr);
+    jfloat* d = env->GetFloatArrayElements(dabs, nullptr);
+    if (!d) { if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT); return nullptr; }
+    std::vector<uint8_t> px;
+    const bool ok = R(h)->brushSandbox(mode, r, g, b, p, reinterpret_cast<const uint8_t*>(gb), d, count,
+                                       st.empty() ? nullptr : st.data(), static_cast<int>(st.size()), opacity, w, hh, px);
+    env->ReleaseFloatArrayElements(dabs, d, JNI_ABORT);
+    if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT);
+    if (!ok) return nullptr;
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(px.size()));
+    if (!out) return nullptr;
+    env->SetByteArrayRegion(out, 0, static_cast<jsize>(px.size()), reinterpret_cast<const jbyte*>(px.data()));
+    return out;
+}
+
+// 0.3.3: живой мазок песочницы: только новые штампы; результат - [x, y, w, h] в rect и пиксели прямоугольника
+// (RGBA premultiplied, строка 0 - верх) или null (нечего показывать / ошибка; rect тогда нулевой).
+JNIEXPORT jbyteArray JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_brushSandboxLive(JNIEnv* env, jobject, jlong h, jint mode, jfloat r, jfloat g, jfloat b,
+                                                            jint shape, jfloat hardness, jint grainKind, jint grainMode, jfloat grainScale,
+                                                            jfloat grainContrast, jfloat roundness, jint curve, jbyteArray grain, jfloatArray dabs, jint count,
+                                                            jint flags, jfloat opacity, jint w, jint hh, jintArray rectOut) {
+    if (w <= 0 || hh <= 0 || static_cast<long long>(w) * hh > 4096LL * 4096LL) return nullptr;
+    if (count < 0 || (count > 0 && (!dabs || env->GetArrayLength(dabs) < count * vt::Renderer::kDabStride))) return nullptr;
+    vt::Renderer::BrushPreset p;
+    p.shape = shape; p.hardness = hardness; p.grainKind = grainKind; p.grainMode = grainMode;
+    p.grainScale = grainScale; p.grainContrast = grainContrast; p.roundness = roundness; p.curve = curve;
+    R(h)->applyStagedExt(p);
+    jbyte* gb = nullptr;
+    if (grain && env->GetArrayLength(grain) >= vt::Renderer::kGrainSize * vt::Renderer::kGrainSize) gb = env->GetByteArrayElements(grain, nullptr);
+    jfloat* d = count > 0 ? env->GetFloatArrayElements(dabs, nullptr) : nullptr;
+    if (count > 0 && !d) { if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT); return nullptr; }
+    std::vector<uint8_t> px;
+    int rect[4] = {0, 0, 0, 0};
+    const bool ok = R(h)->brushSandboxLive(mode, r, g, b, p, reinterpret_cast<const uint8_t*>(gb), d, count, flags, opacity, w, hh, rect, px);
+    if (d) env->ReleaseFloatArrayElements(dabs, d, JNI_ABORT);
+    if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT);
+    if (rectOut && env->GetArrayLength(rectOut) >= 4) {
+        const jint rr[4] = {rect[0], rect[1], rect[2], rect[3]};
+        env->SetIntArrayRegion(rectOut, 0, 4, rr);
+    }
+    if (!ok || px.empty()) return nullptr;
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(px.size()));
+    if (!out) return nullptr;
+    env->SetByteArrayRegion(out, 0, static_cast<jsize>(px.size()), reinterpret_cast<const jbyte*>(px.data()));
+    return out;
+}
+
+// 0.3.0: расширенные параметры своей кисти для следующего paintBegin/brushPreview. ext - kCount float или null (как в 0.2);
+// tip/pattern - маски w x h (по байту на пиксель) или null, ключ - 64 бита хэша содержимого (кэш текстур в GPU).
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_stageBrushExt(JNIEnv* env, jobject, jlong h, jfloatArray ext, jlong tipKey, jbyteArray tip, jint tw, jint th,
+                                                         jlong patKey, jbyteArray pat, jint pw, jint ph) {
+    float v[vt::brushext::kCount] = {};
+    int n = 0;
+    if (ext && env->GetArrayLength(ext) >= vt::brushext::kCount) { env->GetFloatArrayRegion(ext, 0, vt::brushext::kCount, v); n = vt::brushext::kCount; }
+    std::vector<uint8_t> tb, pb;
+    if (tip && vt::brushext::validTexture(tw, th, env->GetArrayLength(tip))) {
+        tb.resize(static_cast<size_t>(tw) * th);
+        env->GetByteArrayRegion(tip, 0, static_cast<jsize>(tb.size()), reinterpret_cast<jbyte*>(tb.data()));
+    }
+    if (pat && vt::brushext::validTexture(pw, ph, env->GetArrayLength(pat))) {
+        pb.resize(static_cast<size_t>(pw) * ph);
+        env->GetByteArrayRegion(pat, 0, static_cast<jsize>(pb.size()), reinterpret_cast<jbyte*>(pb.data()));
+    }
+    R(h)->stageBrushExt(n ? v : nullptr, n, static_cast<uint64_t>(tipKey), tb.empty() ? nullptr : tb.data(), tw, th,
+                        static_cast<uint64_t>(patKey), pb.empty() ? nullptr : pb.data(), pw, ph);
+}
+
+// count штампов по kDabStride float (DabStroker.STRIDE): x, y, радиус, непрозрачность, поворот, размытие, сдвиги HSV
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_paintDabs(JNIEnv* env, jobject, jlong h, jfloatArray dabs, jint count) {
     if (!dabs || count <= 0 || env->GetArrayLength(dabs) < count * vt::Renderer::kDabStride) return;

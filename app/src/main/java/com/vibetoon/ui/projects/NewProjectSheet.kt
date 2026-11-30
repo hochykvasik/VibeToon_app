@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,6 +104,7 @@ fun NewProjectSheet(defaultName: String, onDismiss: () -> Unit, onCreate: (NewPr
             ProjectName(form)
             AspectPicker(form)
             ResolutionFields(form)
+            CanvasPreviewBox(form)
             FpsPicker(form)
             BackgroundPicker(form)
             CreateButton(form, onCreate)
@@ -217,4 +222,30 @@ private fun CreateButton(form: NewProjectState, onCreate: (NewProjectSpec) -> Un
         enabled = form.sizeValid && form.fpsValid,
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp)
     ) { Text("Создать") }
+}
+
+/** 0.3.0: живое превью пропорций холста - меняется при вводе размеров и выборе пресета; цвет - выбранный фон. */
+@Composable
+private fun CanvasPreviewBox(form: NewProjectState) {
+    val w = com.vibetoon.domain.project.CanvasPreview.parse(form.width)
+    val h = com.vibetoon.domain.project.CanvasPreview.parse(form.height)
+    val outline = MaterialTheme.colorScheme.primary
+    val fill = if (form.background == 0L) Color(0xFFF2F2F2) else Color(form.background.toInt())
+    val muted = MaterialTheme.colorScheme.outline
+    val desc = com.vibetoon.ui.i18n.L("Превью холста")
+    Box(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = desc }) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val r = com.vibetoon.domain.project.CanvasPreview.rect(w, h, size.width, size.height)
+            if (r.w <= 0f) return@Canvas
+            val tl = androidx.compose.ui.geometry.Offset(r.x, r.y)
+            val sz = androidx.compose.ui.geometry.Size(r.w, r.h)
+            if (r.valid) drawRect(fill, tl, sz)
+            drawRect(if (r.valid) outline else muted, tl, sz,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(),
+                    pathEffect = if (r.valid) null else androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 8f))))
+        }
+    }
+    val o = com.vibetoon.domain.project.CanvasPreview.orientation(w, h)
+    if (o != null) Text(o, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
 }

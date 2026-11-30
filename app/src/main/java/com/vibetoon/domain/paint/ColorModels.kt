@@ -17,7 +17,7 @@ object ColorModels {
     const val MODE_RGB = 1
     const val MODE_HSB = 2
     val MODES = listOf(MODE_WHEEL, MODE_RGB, MODE_HSB)
-    fun modeLabel(mode: Int): String = when (mode) { MODE_RGB -> "RGB"; MODE_HSB -> "HSB"; else -> "Круг HSV" }
+    fun modeLabel(mode: Int): String = when (mode) { MODE_RGB -> "RGB"; MODE_HSB -> "HSB"; else -> "HSV" }   // 0.3.1: короткая подпись вкладки (круг виден всегда)
 
     fun hsbToRgb(h: Float, s: Float, v: Float): Rgb {
         val hh = (if (h.isFinite()) ((h % 360f) + 360f) % 360f else 0f) / 60f

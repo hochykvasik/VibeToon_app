@@ -58,6 +58,12 @@ int main() {
     assert(!entryAllowed(1080, 1200, 1080, 1920));
     assert(!entryAllowed(0, 10, 1080, 1920));
 
+    // 0.3.5: призраки кальки не кэшируются; обычные слои, PSD и медиа - кэшируются.
+    assert(onionGhost(900000) && onionGhost(900007) && onionGhost(899000) && onionGhost(899255));
+    assert(onionGhost(99000) && onionGhost(99255) && onionGhost(99767));
+    assert(!onionGhost(100000) && !onionGhost(5) && !onionGhost(98999) && !onionGhost(99768) && !onionGhost(200001));
+    assert(!onionGhost(1000000) && !onionGhost(-1));
+
     std::puts("FxCachePolicyTest OK");
     return 0;
 }

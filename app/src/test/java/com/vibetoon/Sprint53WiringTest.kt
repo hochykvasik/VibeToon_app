@@ -34,7 +34,7 @@ class Sprint53WiringTest {
         val steps = Regex("""TutorialStep\("([^"]+)"""").findAll(block).toList()
         return steps.mapIndexed { i, m ->
             val part = block.substring(m.range.first, steps.getOrNull(i + 1)?.range?.first ?: block.length)
-            val b = Regex("""UiButton\((?:null|Icons\.Default\.\w+), "([^"]+)", "[^"]*"([^)]*)\)""").find(part)
+            val b = Regex("""UiButton\((?:null|Icons\.Default\.\w+|(?:com\.vibetoon\.ui\.)?VtIcons\.\w+), "([^"]+)", "[^"]*"([^)]*)\)""").find(part)
             val target = b?.let {
                 val label = it.groupValues[1]
                 val chip = it.groupValues[2].contains("chip = true")
@@ -56,7 +56,7 @@ class Sprint53WiringTest {
         val ids = HashSet<String>()
         val all = sources.joinToString("\n") { it.readText() }
         Regex("""coachTarget\("([^"]+)"\)""").findAll(all).forEach { ids += it.groupValues[1] }
-        Regex("""(?:TlIcon|RepeatIcon|BarIcon|RailButton|RailItem)\(Icons\.Default\.\w+, "([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1] }
+        Regex("""(?:TlIcon|RepeatIcon|BarIcon|RailButton|RailItem)\((?:Icons\.Default|(?:com\.vibetoon\.ui\.)?VtIcons)\.\w+, "([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1] }
         // подпись меняется с состоянием: «Свернуть таймлайн» / «Развернуть таймлайн»
         Regex("""TlIcon\(Icons\.Default\.\w+, if \([^)]*\) "([^"]+)" else "([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1]; ids += it.groupValues[2] }
         val toolEnum = kt("ui/shell/EditorShell.kt").let { s -> s.substring(s.indexOf("enum class ToolId")).let { it.substring(0, it.indexOf("\n}")) } }

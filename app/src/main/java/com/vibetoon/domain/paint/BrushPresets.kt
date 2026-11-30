@@ -89,29 +89,8 @@ object BrushPresets {
     fun byId(id: String): BrushPreset? = all().firstOrNull { it.id == id }
 
     /**
-     * S-образный мазок для превью: точки вдоль кривой Безье с имитацией давления (в начале 0.1, в середине 1.0, в конце 0.0+).
-     * Координаты - в пикселях области [w] x [h]. Возвращает штампы ([DabStroker.STRIDE] чисел на штамп).
+     * S-образный мазок для превью: точки вдоль кривой с имитацией давления (в начале 0.05, в середине 1.0).
+     * 0.3.3: кисть масштабируется целиком (размер, пределы толщины, сужения) - см. [BrushPreviewPlan].
      */
-    fun previewDabs(p: BrushParams, w: Int, h: Int): FloatArray {
-        // размер в превью ограничен, чтобы штрих помещался: зерно при этом не масштабируется (видна реальная текстура)
-        val pr = p.copy(size = p.size.coerceIn(6f, h * 0.42f))
-        val s = DabStroker(pr)
-        val out = ArrayList<Float>()
-        fun take(a: FloatArray) { for (v in a) out.add(v) }
-        val x0 = w * 0.08f; val x1 = w * 0.92f
-        val n = 48
-        fun pt(i: Int): Triple<Float, Float, Float> {
-            val t = i.toFloat() / n
-            val x = x0 + (x1 - x0) * t
-            // S: синусоида с затуханием у краёв
-            val y = h * 0.5f + kotlin.math.sin((t * 2f - 1f) * Math.PI.toFloat() * 1.0f) * -h * 0.28f
-            val pressure = (kotlin.math.sin(t * Math.PI.toFloat()) * 0.95f + 0.05f).coerceIn(0.05f, 1f)
-            return Triple(x, y, pressure)
-        }
-        val f = pt(0)
-        take(s.begin(f.first, f.second, f.third))
-        for (i in 1..n) { val q = pt(i); take(s.add(q.first, q.second, q.third)) }
-        take(s.end())
-        return out.toFloatArray()
-    }
+    fun previewDabs(p: BrushParams, w: Int, h: Int): FloatArray = BrushPreviewPlan.dabs(p, w, h)
 }

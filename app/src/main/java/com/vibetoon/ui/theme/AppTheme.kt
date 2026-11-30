@@ -91,6 +91,8 @@ class AppSettings(context: Context) {
     var doubleTapMultiSelect by mutableStateOf(p.getBoolean("double_tap_multi_select", false))
     var manualSelectionClose by mutableStateOf(p.getBoolean("manual_selection_close", false))
     var showMotionPath by mutableStateOf(p.getBoolean("show_motion_path", false))
+    /** 0.3.6: стрелки у края панели к кнопке урока, которая за краем прокрутки. */
+    var coachArrows by mutableStateOf(p.getBoolean("coach_arrows", true))
     var refocusButton by mutableStateOf(p.getBoolean("refocus_button", false))
     var followCamera by mutableStateOf(p.getBoolean("follow_camera", false))
     var longPressPicker by mutableStateOf(p.getBoolean("long_press_picker", false))
@@ -99,12 +101,14 @@ class AppSettings(context: Context) {
     var cursorHoverPreview by mutableStateOf(p.getBoolean("cursor_hover_preview", false))
     var quickSelection by mutableStateOf(p.getBoolean("quick_selection", false))
     var selectLayersOnCanvas by mutableStateOf(p.getBoolean("select_layers_canvas", true))
-    fun saveSprint68() { p.edit().putBoolean("shape_assist", shapeAssist).putBoolean("touch_detection", touchDetection).putBoolean("double_tap_multi_select", doubleTapMultiSelect).putBoolean("manual_selection_close", manualSelectionClose).putBoolean("show_motion_path", showMotionPath).putBoolean("refocus_button", refocusButton).putBoolean("follow_camera", followCamera).putBoolean("long_press_picker", longPressPicker).putBoolean("finger_drawing", fingerDrawing).putBoolean("cursor_enabled", cursorEnabled).putBoolean("cursor_hover_preview", cursorHoverPreview).putBoolean("select_layers_canvas", selectLayersOnCanvas).putBoolean("quick_selection", quickSelection).apply() }
+    fun saveSprint68() { p.edit().putBoolean("shape_assist", shapeAssist).putBoolean("touch_detection", touchDetection).putBoolean("double_tap_multi_select", doubleTapMultiSelect).putBoolean("manual_selection_close", manualSelectionClose).putBoolean("show_motion_path", showMotionPath).putBoolean("coach_arrows", coachArrows).putBoolean("refocus_button", refocusButton).putBoolean("follow_camera", followCamera).putBoolean("long_press_picker", longPressPicker).putBoolean("finger_drawing", fingerDrawing).putBoolean("cursor_enabled", cursorEnabled).putBoolean("cursor_hover_preview", cursorHoverPreview).putBoolean("select_layers_canvas", selectLayersOnCanvas).putBoolean("quick_selection", quickSelection).apply() }
     /** Stylus sprint: кривая нажима пера (строка PressureCurve), стабилизация 1–10, ластик на обратном конце пера, индикатор нажима на холсте. */
     var pressureCurve by mutableStateOf(com.vibetoon.domain.input.PressureCurve.decode(p.getString("pressure_curve", null)).encode())
     var stabilization by mutableStateOf(p.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL).coerceIn(1, 10))
     /** Спринт 66: интерполяция штриха между точками касания (StrokeCurve: 0 - отрезки, 1 - мягкая, 2 - сильная). */
     var strokeInterpolation by mutableStateOf(com.vibetoon.domain.paint.StrokeCurve.sanitize(p.getInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.DEFAULT)))
+    /** 0.3.0: «Скорость → толщина» -100..1000 (100 - выкл; предел кисти 500, аэрограф/скринтон 1000), см. SpeedThickness. */
+    var speedThickness by mutableStateOf(com.vibetoon.domain.paint.SpeedThickness.sanitizePref(p.getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL)))
     var stylusEraserTip by mutableStateOf(p.getBoolean("stylus_eraser_tip", true))
     var pressureHud by mutableStateOf(p.getBoolean("pressure_hud", false))
     /** Спринт 40: наклон пера меняет кисть (TiltMath.Mode: 0 - не влияет, 1 - толщина, 2 - штриховка, 3 - плоское перо) и сила 0..100. */
@@ -112,12 +116,13 @@ class AppSettings(context: Context) {
     var stylusTiltStrength by mutableStateOf(p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100))
     /** Спринт 44: кнопка на корпусе пера (StylusButtons.Action: 0 - не использовать, 1 - ластик, пока зажата, 2 - пипетка). */
     var stylusButton by mutableStateOf(com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id)
-    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).apply() }
+    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).putInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.sanitizePref(speedThickness)).apply() }
     fun resetStylus() {
         pressureCurve = com.vibetoon.domain.input.PressureCurve.DEFAULT_ENCODED; stabilization = com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
         stylusEraserTip = true; pressureHud = false
         stylusTilt = 0; stylusTiltStrength = com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT
+        speedThickness = com.vibetoon.domain.paint.SpeedThickness.NEUTRAL
         stylusButton = com.vibetoon.domain.input.StylusButtons.DEFAULT.id; saveStylus()
     }
     // ключи пера всегда есть в настройках, чтобы «Manual Backup» сохранял их и с типами по умолчанию
@@ -125,10 +130,17 @@ class AppSettings(context: Context) {
     init { if (!p.contains("stylus_tilt")) saveStylus() }   // спринт 40: ключи наклона тоже попадают в Manual Backup
     init { if (!p.contains(com.vibetoon.domain.input.StylusButtons.PREF)) saveStylus() }   // спринт 44: и кнопка пера
     init { if (!p.contains(com.vibetoon.domain.paint.StrokeCurve.PREF)) saveStylus() }   // спринт 66: и интерполяция штриха (Manual Backup)
+    init { if (!p.contains(com.vibetoon.domain.paint.SpeedThickness.PREF)) saveStylus() }   // 0.3.0: и «Скорость → толщина»
     var stepFrames by mutableStateOf(p.getBoolean("step_frames", true))
     var quickDeleteDrawing by mutableStateOf(p.getBoolean("quick_delete_drawing", false))
     var selectionMaskVisible by mutableStateOf(p.getBoolean("selection_mask_visible", true))
     var boneColors by mutableStateOf(p.getBoolean("bone_colors", false))
+    /** 0.3.0: скрывать жёлтую рамку выделения, пока выбрана кисть или ластик (только отображение). */
+    var hideFramePainting by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, false))
+    /** 0.3.0: масштаб интерфейса в процентах (пределы по устройству и ориентации - UiScale.effective). */
+    var uiScalePercent by mutableStateOf(com.vibetoon.domain.ui.UiScale.sanitize(p.getInt(com.vibetoon.domain.ui.UiScale.PREF, com.vibetoon.domain.ui.UiScale.DEFAULT)))
+    fun saveRelease030() { p.edit().putBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, hideFramePainting).putInt(com.vibetoon.domain.ui.UiScale.PREF, com.vibetoon.domain.ui.UiScale.sanitize(uiScalePercent)).apply() }
+    init { if (!p.contains(com.vibetoon.domain.ui.UiScale.PREF)) saveRelease030() }   // 0.3.0: ключи попадают в Manual Backup
     fun saveSprint67() { p.edit().putBoolean("auto_keyframes", autoKeyframes).putBoolean("step_frames", stepFrames).putBoolean("quick_delete_drawing", quickDeleteDrawing).putBoolean("selection_mask_visible", selectionMaskVisible).putBoolean("bone_colors", boneColors).apply() }
     /** Касание двумя пальцами - Undo, тремя - Redo (по умолчанию выключено, чтобы не мешать жестам камеры). */
     /** Пакет 10: «Import Images as Symbols» - «+ Изображение» сразу создаёт символ с экземпляром. */
@@ -182,15 +194,15 @@ class AppSettings(context: Context) {
         p.edit().putString("lang", lang).putString("theme", theme).putInt("accent", accent).putBoolean("onboarded", onboarded).putBoolean("left", leftHanded).apply()
     }
 
-    fun reset() { lang = ""; theme = "system"; accent = 0; save() }
+    fun reset() { lang = ""; theme = "system"; accent = 0; save(); uiScalePercent = com.vibetoon.domain.ui.UiScale.DEFAULT; saveRelease030() }
 
     /** Пакет 10: «Reset» во вкладке «Отображение» - значения отображения по умолчанию. */
     fun resetDisplay() {
         leftHanded = false; showGrid = false; gridCells = com.vibetoon.domain.render.CanvasGrid.density(16)
-        checkerThumbnails = false; selectionMaskVisible = true; boneColors = false
+        checkerThumbnails = false; selectionMaskVisible = true; boneColors = false; hideFramePainting = false
         symbolContext = true; symbolContextOpacity = com.vibetoon.domain.render.SymbolContext.DEFAULT_OPACITY_PERCENT
         uiAnimations = true
-        save(); saveGrid(); savePlaybackAndDisplay(); saveSprint67(); saveSymbolContext(); saveMotion()
+        save(); saveGrid(); savePlaybackAndDisplay(); saveSprint67(); saveSymbolContext(); saveMotion(); saveRelease030()
     }
 
     /** Пакет 10: резервная копия всех настроек (JSON) для «Manual Backup». */
@@ -255,6 +267,7 @@ class AppSettings(context: Context) {
         doubleTapMultiSelect = p.getBoolean("double_tap_multi_select", false)
         manualSelectionClose = p.getBoolean("manual_selection_close", false)
         showMotionPath = p.getBoolean("show_motion_path", false)
+        coachArrows = p.getBoolean("coach_arrows", true)
         refocusButton = p.getBoolean("refocus_button", false)
         followCamera = p.getBoolean("follow_camera", false)
         longPressPicker = p.getBoolean("long_press_picker", false)
@@ -267,6 +280,7 @@ class AppSettings(context: Context) {
         stylusTiltStrength = p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100)
         stylusButton = com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.sanitize(p.getInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.DEFAULT))
+        speedThickness = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(p.getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL))
         cursorEnabled = p.getBoolean("cursor_enabled", true)
         cursorHoverPreview = p.getBoolean("cursor_hover_preview", false)
         quickSelection = p.getBoolean("quick_selection", false)
@@ -275,6 +289,8 @@ class AppSettings(context: Context) {
         quickDeleteDrawing = p.getBoolean("quick_delete_drawing", false)
         selectionMaskVisible = p.getBoolean("selection_mask_visible", true)
         boneColors = p.getBoolean("bone_colors", false)
+        hideFramePainting = p.getBoolean(com.vibetoon.domain.ui.SelectionFrameVisibility.PREF, false)
+        uiScalePercent = com.vibetoon.domain.ui.UiScale.sanitize(p.getInt(com.vibetoon.domain.ui.UiScale.PREF, com.vibetoon.domain.ui.UiScale.DEFAULT))
         importImagesAsSymbols = p.getBoolean("import_images_as_symbols", false)
         resolutionLimit = p.getBoolean("import_resolution_limit", false)
         autoExtendMedia = p.getBoolean("auto_extend_media", true)
@@ -292,6 +308,9 @@ class AppSettings(context: Context) {
 }
 
 val LocalAppSettings = compositionLocalOf<AppSettings?> { null }
+
+/** 0.3.0: настоящий размер окна в dp (ширина, высота) - до масштаба интерфейса; для пределов масштаба в настройках. */
+val LocalRealScreenDp = compositionLocalOf { 0 to 0 }
 
 private fun mix(a: Color, b: Color, t: Float) = lerp(a, b, t)
 

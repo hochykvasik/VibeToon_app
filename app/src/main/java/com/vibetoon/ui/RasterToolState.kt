@@ -3,7 +3,7 @@ package com.vibetoon.ui
 import androidx.compose.ui.graphics.ImageBitmap
 
 /** Растровые инструменты левой панели: заливка, пипетка, выделение, смазка, перо (контур). */
-enum class RasterTool { FILL, PIPETTE, SELECT, SMUDGE, PATH }
+enum class RasterTool { FILL, PIPETTE, SELECT, SMUDGE, PATH, LASSO_FILL }
 
 /** Способ выделения: прямоугольник, овал, лассо, волшебная палочка. */
 enum class SelMode { RECT, OVAL, LASSO, WAND }

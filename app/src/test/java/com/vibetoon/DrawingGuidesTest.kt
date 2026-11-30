@@ -98,7 +98,7 @@ class DrawingGuidesTest {
         val imgs = DrawingGuides.mirrorImages(radial, Point(60f, 50f))
         assertEquals(4, imgs.size)
         near(50f, imgs[1].x); near(60f, imgs[1].y); near(40f, imgs[2].x); near(40f, imgs[3].y)
-        assertEquals(16, DrawingGuides.mirrorCount(DrawingGuides.withRadial(radial, 99)))
+        assertEquals(12, DrawingGuides.mirrorCount(DrawingGuides.withRadial(radial, 99)))   // 0.3.3: до 12 лучей
         assertEquals(2, DrawingGuides.mirrorCount(DrawingGuides.withRadial(radial, 0)))
         assertEquals(1, DrawingGuides.mirrorCount(off))
     }

@@ -18,7 +18,7 @@ class Sprint59WiringTest {
         // шапка развёрнутого окна и вся свёрнутая полоска перетаскиваются
         assertEquals(2, Regex("""\.coachDrag\(geo\)""").findAll(coach).count())
         assertTrue(coach.contains("Coach.moveTo(CoachWindow.moveBy(cur, drag.x, drag.y, geo.w, geo.h, geo.areaW, geo.areaH))"))
-        assertTrue(coach.contains("if (compact) CoachCompactBar(s, step, geo) else CoachCard(s, step, targetHidden, geo)"))
+        assertTrue(coach.contains("if (compact) CoachCompactBar(s, step, geo) else CoachCard(s, step, targetHidden, geo, hiddenHints)"))
         for (s in listOf("L(\"Свернуть подсказку\")", "L(\"Развернуть подсказку\")", "L(\"Закрыть урок\")", "\"Шаг \${Coach.index + 1} из \${s.steps.size}: \${step.title}\""))
             assertTrue(s, coach.contains(s))
         // ручки размера нет: ширина из CoachWindow, высота по тексту с прокруткой
@@ -32,8 +32,9 @@ class Sprint59WiringTest {
     }
 
     @Test fun stepChecksAndTargetsAreUntouched() {
-        assertTrue(coach.contains("CoachMenuTargets.inActionsMenu(step.target)"))
-        assertTrue(coach.contains("val targetHidden = step.target != null && (if (popupTarget) !Coach.popupTargetVisible else rect == null)"))
+        // 0.3.0: подсвечиваются все кнопки шага; «кнопка не видна» - когда не видно ни одной (CoachTargets.status)
+        assertTrue(coach.contains("CoachTargets.status(step.targets, ::onScreen, Coach.popupTargetVisible)"))
+        assertTrue(coach.contains("val targetHidden = status.allHidden"))
         assertTrue(coach.contains("Кнопка сейчас не видна: выберите слой"))
         assertTrue(coach.contains("onGloballyPositioned { Coach.bounds[id] = it.boundsInWindow() }"))
         // кнопки «Пропустить / Назад / Далее» остаются (о них говорят тексты уроков)

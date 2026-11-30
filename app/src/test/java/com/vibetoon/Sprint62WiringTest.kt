@@ -90,7 +90,8 @@ class Sprint62WiringTest {
         assertTrue(picker.contains("putString(ColorMemory.PREF_KEY, ColorMemory.encode(memo()))"))
         assertFalse("тап по кругу больше не ставит яркость 100 %", picker.contains("if (value < 0.05f) value = 1f"))
         assertTrue(picker.contains("ColorMemory.pickWheel(memo()"))
-        assertTrue(picker.contains("{ setValue(it / 100f); push() }") && picker.contains("{ setValue(it); push() }"))
+        // 0.3.1: прежний ползунок «Яркость» круга стал ползунком V вкладки HSV - тоже через setValue (память яркости)
+        assertTrue(Regex(Regex.escape("{ setValue(it / 100f); push() }")).findAll(picker).count() >= 2)
     }
 
     // ---- 4. поля «потяни» ----
