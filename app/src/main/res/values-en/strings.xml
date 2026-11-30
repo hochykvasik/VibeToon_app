@@ -735,7 +735,7 @@
     <string name="ui_turn_on_bind_pose_to_move_bones_with">Turn on Bind Pose to move bones without distorting the image and fit the skeleton to the character.</string>
     <string name="ui_toggle_at_the_top_left_of_the_canvas">toggle at the top left of the canvas</string>
     <string name="ui_bind_layers">Bind layers</string>
-    <string name="ui_auto_bind_binds_layers_by_itself_for">“Auto bind” binds layers by itself. For manual binding: “Lasso” the arm layers, select a bone and tap “Bind”.</string>
+    <string name="ui_auto_bind_binds_layers_by_itself_for">“Auto bind” binds layers by itself. For manual binding, select a bone with the “Bones” tool, then the “Lasso” tool - the ways to pick layers appear at the top.</string>
     <string name="ui_floating_panel_on_the_canvas">floating panel on the canvas</string>
     <string name="ui_animate">Animate</string>
     <string name="ui_switch_the_toggle_to_animation_choos">Switch the toggle to Animation, choose the “Bones” tool and drag the end of a bone.</string>
@@ -2230,7 +2230,7 @@
     <string name="ui_the_properties_tab_position_scale_ro">The “Properties” tab: position, scale, rotation, color, “Crop” and “Effects” (blur, glow, Turbulent). Opacity “Opac.” and the blend mode (Multiply, Screen…) are below the layer list for the selected layer.</string>
     <string name="ui_select_an_object_put_the_playhead_on_2">Select an object, put the playhead on a frame, change the object and tap “◆ Add Key”. Motion between keys is computed automatically; “Curves (Easing)” on the timeline toolbar sets the smoothness.</string>
     <string name="ui_frame_by_frame_animation">Frame-by-frame animation</string>
-    <string name="ui_select_a_layer_or_animation_frame_by_2">Select a layer (or ⊕ → “Animation (frame-by-frame)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” - you can drag this chip with a finger. “Length:” − / + changes the drawing length (hold for faster). “Onion skin” shows neighboring drawings: past ones in red, future ones in green. Details are in the “Frame-by-frame animation” lesson.</string>
+    <string name="ui_select_a_layer_or_animation_frame_by_2">Select a layer (or ⊕ → “Animation (frame-by-frame)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” (you can drag the chip). “Length:” − / + changes the drawing length. “Onion skin” shows past drawings in red and future ones in green. Details are in the “Frame-by-frame animation” lesson.</string>
     <string name="ui_drawings_row_below_the_playback_bar_">drawings row below the playback bar (for the selected layer)</string>
     <string name="ui_in_the_mesh_mode_select_a_layer_and_">In the “Mesh” mode select a layer and tap “Auto mesh” - or touch the layer with the “+Pin” tool and the mesh is built automatically. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.</string>
     <string name="ui_each_topic_in_detail_is_in_the_cards_2">Each topic in detail is in the cards below: canvas, text, frame-by-frame animation, bones, mesh, layers, lip sync, timeline.</string>
@@ -2257,7 +2257,7 @@
     <string name="ui_frame_and_frame_jump_to_the_previous">“&lt; Frame” and “Frame &gt;” jump to the previous and next drawing. The “Previous frame” and “Next frame” arrows on the playback bar step one frame at a time; in “Settings” the “Forward/Backward: frames (otherwise drawings)” option switches them to jumping between drawings.</string>
     <string name="ui_drawings_row_on_the_left">drawings row, on the left</string>
     <string name="ui_drawings_as_separate_layers">Drawings as separate layers</string>
-    <string name="ui_you_can_keep_each_drawing_on_its_own">You can keep each drawing on its own layer with its own clip (Drawing 1, Drawing 2… staggered). If the selected image has no drawings of its own but has a clip, “+ Frame” creates a new drawing layer right above it: its clip starts where the current clip ends. “Duplicate frame” copies the layer right after it, “Length:” − / + change the clip length, “&lt; Frame” and “Frame &gt;” select the neighboring drawing layer.</string>
+    <string name="ui_each_drawing_can_live_on_its_own_lay">Each drawing can live on its own layer with its own clip (Drawing 1, Drawing 2… staggered). If the image has no drawings of its own, “+ Frame” creates a drawing layer above it, and its clip starts where the current one ends. “Duplicate frame” copies the layer right after it, “Length:” − / + change the clip length, “&lt; Frame” and “Frame &gt;” select the neighboring drawing layer.</string>
     <string name="ui_turn_on_onion_skin_on_the_playback_b">Turn on “Onion skin” on the playback bar: neighboring drawings are shown semi-transparent - previous ones in red, next ones in green, the nearest one brighter. It works both on a layer with drawings and on drawing layers of one group.</string>
     <string name="ui_onion_skin_settings">Onion skin settings</string>
     <string name="ui_long_press_the_onion_skin_button_dep">Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Neighboring drawing layers… too”, “Falloff”, “Tint with color” and “Out of Pegs”. “Reset” restores the defaults.</string>
@@ -2587,4 +2587,19 @@
     <string name="ui_currently_applied_more_does_not_fit_">Currently applied: {}% - more does not fit on this screen</string>
     <string name="ui_hide_selection_frame_while_drawing">Hide selection frame while drawing</string>
     <string name="ui_the_yellow_frame_of_the_selected_lay">The yellow frame of the selected layer stays hidden while the brush or eraser is active; selection and history are unchanged</string>
+    <string name="ui_lasso_selection">Lasso selection</string>
+    <string name="ui_the_lasso_chip_above_the_canvas_circ">The “Lasso” chip above the canvas: circle the arm layers with a finger - all visible layers inside the outline get selected and outlined. Tap “Bind (…)” - the number in brackets is how many layers are selected; the cross next to it clears the selection.</string>
+    <string name="ui_the_point_select_chip_tap_specific_l">The “Point select” chip: tap specific layers, neighbors are not picked up. A short tap adds or removes a layer, a long press (hold for half a second) only adds - so the selection cannot be cleared by accident. Dragging moves the canvas. Then “Bind (…)”.</string>
+    <string name="ui_binding_works_in_bind_pose_mode_the_">Binding works in Bind Pose mode; the bone is selected with the “Bones” tool.</string>
+    <string name="ui_bind_2">Bind (…)</string>
+    <string name="ui_chip_above_the_canvas_while_the_lass">chip above the canvas while the “Lasso” tool is active</string>
+    <string name="ui_above_the_canvas_when_layers_are_sel">above the canvas when layers are selected</string>
+    <string name="ui_not_visible_right_now">Not visible right now: “{}” - {}</string>
+    <string name="ui_lasso_fill">Lasso fill</string>
+    <string name="ui_lasso_fill_outline_an_area_on_releas">Lasso fill: outline an area - on release the outline closes and fills with the brush color</string>
+    <string name="ui_brush_color">Brush color</string>
+    <string name="ui_erase">Erase</string>
+    <string name="ui_the_previous_fill_is_still_being_cal">The previous fill is still being calculated, try again</string>
+    <string name="ui_the_canvas_view_changed_while_outlin">The canvas view changed while outlining: fill canceled</string>
+    <string name="ui_the_outline_is_too_small_or_outside_">The outline is too small or outside the layer: outline a larger area</string>
 </resources>

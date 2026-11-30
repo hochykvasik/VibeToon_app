@@ -196,6 +196,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 ToolId.SELECTION.name -> RasterTool.SELECT
                 ToolId.SMUDGE.name -> RasterTool.SMUDGE
                 ToolId.PATH.name -> RasterTool.PATH
+                ToolId.LASSO_FILL.name -> RasterTool.LASSO_FILL
                 else -> null
             }
         )
@@ -339,7 +340,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     when (t) {
                         ToolId.TEXT -> add.text()
                         ToolId.TRANSFORM, ToolId.WARP, ToolId.PERSPECTIVE, ToolId.LIQUIFY, ToolId.BRUSH, ToolId.ERASER,
-                        ToolId.FILL, ToolId.PIPETTE, ToolId.SELECTION, ToolId.SMUDGE, ToolId.PATH -> tool = t.name
+                        ToolId.FILL, ToolId.LASSO_FILL, ToolId.PIPETTE, ToolId.SELECTION, ToolId.SMUDGE, ToolId.PATH -> tool = t.name
                         else -> {
                             tool = t.name
                             if (again && t in BRUSH_LIKE) stub("Настройки инструмента «${t.title}»") else stub("Инструмент «${t.title}»")
@@ -1008,6 +1009,13 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 com.vibetoon.ui.inspector.ScrubBox("Зазор", fp.gap.toFloat(), 0f, 8f, { v -> vm.setFillParams { it.copy(gap = v.toInt()) } }, perPx = 0.05f)
             }
             RasterTool.PIPETTE -> Text("Пипетка: коснитесь холста, чтобы взять цвет", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            RasterTool.LASSO_FILL -> {
+                // 0.3.0: лассо-заливка рисует, а не выделяет; цвет и непрозрачность - текущей кисти
+                val lf by vm.lassoFillErase.collectAsStateWithLifecycle()
+                Text("Лассо-заливка", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                androidx.compose.material3.FilterChip(selected = !lf, onClick = { vm.setLassoFillErase(false) }, label = { Text("Цвет кисти", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                androidx.compose.material3.FilterChip(selected = lf, onClick = { vm.setLassoFillErase(true) }, label = { Text("Стирать", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            }
             RasterTool.SELECT -> if (transformBox != null) {
                 // Sprint 33: рамка свободной трансформации
                 Text("Трансформ", fontSize = 12.sp, maxLines = 1, softWrap = false)
@@ -1453,22 +1461,22 @@ private fun BoneToolRow(vm: MainViewModel) {
     ) {
         // спринт 49: как выбирать слои для привязки - обвести область или касаться конкретных слоёв
         if (boneTool == com.vibetoon.ui.BoneTool.LASSO) {
-            FilterChip(selected = selectMode == com.vibetoon.domain.input.BoneSelectMode.LASSO,
+            FilterChip(modifier = Modifier.coachTarget("bones:lasso"), selected = selectMode == com.vibetoon.domain.input.BoneSelectMode.LASSO,
                 onClick = { vm.setBoneSelectMode(com.vibetoon.domain.input.BoneSelectMode.LASSO) },
                 label = { Text("Лассо", fontSize = 12.sp, maxLines = 1, softWrap = false) })
-            FilterChip(selected = selectMode == com.vibetoon.domain.input.BoneSelectMode.POINT,
+            FilterChip(modifier = Modifier.coachTarget("bones:point"), selected = selectMode == com.vibetoon.domain.input.BoneSelectMode.POINT,
                 onClick = { vm.setBoneSelectMode(com.vibetoon.domain.input.BoneSelectMode.POINT) },
                 label = { Text("Точечный выбор", fontSize = 12.sp, maxLines = 1, softWrap = false) })
         }
         if (lasso.isNotEmpty()) {
-            Button(onClick = vm::bindLassoToBone, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            Button(onClick = vm::bindLassoToBone, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("bones:bind")) {
                 Text("Привязать (${lasso.size})", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
             OutlinedButton(onClick = vm::clearLasso, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
                 Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Сбросить"), Modifier.size(16.dp))
             }
         }
-        OutlinedButton(onClick = vm::autoBind, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+        OutlinedButton(onClick = vm::autoBind, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Автопривязка")) {
             Text("Автопривязка", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         OutlinedButton(onClick = vm::detachBone, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
@@ -1476,7 +1484,7 @@ private fun BoneToolRow(vm: MainViewModel) {
         }
         Text("Animation", fontSize = 12.sp, maxLines = 1, softWrap = false,
             color = if (!bindPose) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-        Switch(checked = bindPose, onCheckedChange = vm::setBindPose, modifier = Modifier.height(28.dp))
+        Switch(checked = bindPose, onCheckedChange = vm::setBindPose, modifier = Modifier.height(28.dp).coachTarget("Bind Pose"))   // 0.3.0: цель урока костей
         Text("Bind Pose", fontSize = 12.sp, maxLines = 1, softWrap = false,
             color = if (bindPose) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
     }
@@ -1491,6 +1499,7 @@ enum class ToolId(val title: String, val icon: ImageVector) {
     ERASER("Ластик", Icons.Default.Backspace),
     SMUDGE("Смазка", Icons.Default.Gesture),
     FILL("Заливка", Icons.Default.FormatColorFill),
+    LASSO_FILL("Лассо-заливка", Icons.Default.FormatPaint),
     PIPETTE("Пипетка", Icons.Default.Colorize),
     TEXT("Текст", Icons.Default.TextFields),
     PATH("Путь", Icons.Default.Timeline),
@@ -1503,7 +1512,7 @@ enum class ToolId(val title: String, val icon: ImageVector) {
 private val BRUSH_LIKE = setOf(ToolId.BRUSH, ToolId.ERASER, ToolId.SMUDGE)
 
 /** Пакет 12: инструменты с панелью настроек над холстом - повторный тап прячет/показывает её. */
-private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.FILL, ToolId.PIPETTE, ToolId.PATH, ToolId.WARP, ToolId.PERSPECTIVE, ToolId.LIQUIFY)
+private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.FILL, ToolId.LASSO_FILL, ToolId.PIPETTE, ToolId.PATH, ToolId.WARP, ToolId.PERSPECTIVE, ToolId.LIQUIFY)
 
 /** Один значок на левой панели; обычные инструменты и контекстные (кости, сетка) рисуются одинаково. */
 @Composable

@@ -68,7 +68,15 @@ import kotlin.math.roundToInt
 /** Учебный проект: после создания в нём автоматически появляются три фигуры на отдельных слоях. */
 object Lesson { @Volatile var pending = false }
 
-class CoachStep(val title: String, val text: String, val target: String?)
+/**
+ * [target] - главная цель (по ней ставится окно и открывается меню «Действия»); [targets] - все кнопки шага, их
+ * подсвечивают одновременно (0.3.0); [hints] - подпись и место каждой цели для подсказки о скрытой кнопке.
+ */
+class CoachStep(
+    val title: String, val text: String, val target: String?,
+    val targets: List<String> = listOfNotNull(target),
+    val hints: Map<String, Pair<String, String>> = emptyMap()
+)
 
 /** Подсказки поверх редактора (coachmarks): пульсирующая обводка кнопки и карточка с текстом внизу. */
 object Coach {
@@ -133,21 +141,29 @@ fun CoachOverlay() {
     val pulse = rememberInfiniteTransition(label = "coach")
     val k by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "k")
     // Координаты отдельного Popup нельзя смешивать с координатами окна редактора.
-    val popupTarget = com.vibetoon.domain.tutorial.CoachMenuTargets.inActionsMenu(step.target)   // спринт 57: пункты меню «Действия»
-    val rect = if (popupTarget) null else step.target?.let { Coach.bounds[it] }?.let { CoachGeometry.visible(it, origin, viewport) }
-    // автопроверка шага: цель не на экране - в окне подсказка, где её искать
-    val targetHidden = step.target != null && (if (popupTarget) !Coach.popupTargetVisible else rect == null)
+    // 0.3.0: подсвечиваются все кнопки шага; окно подсказки ставится по первой видимой
+    fun onScreen(id: String) = Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
+    val status = com.vibetoon.domain.tutorial.CoachTargets.status(step.targets, ::onScreen, Coach.popupTargetVisible)
+    val rects = status.shown.filterNot { com.vibetoon.domain.tutorial.CoachMenuTargets.inActionsMenu(it) }
+        .mapNotNull { id -> Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } }
+    val rect = rects.firstOrNull()
+    // автопроверка шага: ни одной цели не на экране - в окне подсказка, где их искать
+    val targetHidden = status.allHidden
+    // часть кнопок видна, часть - в другом режиме или подменю: подсказка с местом каждой скрытой
+    val hiddenHints = if (targetHidden) emptyList() else status.hidden.mapNotNull { step.hints[it] }
     val geo = remember { CoachGeo() }
     Box(Modifier.fillMaxSize().onGloballyPositioned {
         origin = it.positionInWindow()
         viewport = Size(it.size.width.toFloat(), it.size.height.toFloat())
     }) {
-        if (rect != null) Canvas(Modifier.fillMaxSize()) {
+        if (rects.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
             val grow = 4f + 10f * k
-            val tl = rect.topLeft - Offset(grow, grow)
-            val sz = Size(rect.width + grow * 2, rect.height + grow * 2)
-            drawRoundRect(s.color.copy(alpha = 0.25f + 0.2f * k), tl, sz, CornerRadius(18f), style = Stroke(width = 14f))
-            drawRoundRect(s.color, tl, sz, CornerRadius(18f), style = Stroke(width = 5f))
+            for (r in rects) {
+                val tl = r.topLeft - Offset(grow, grow)
+                val sz = Size(r.width + grow * 2, r.height + grow * 2)
+                drawRoundRect(s.color.copy(alpha = 0.25f + 0.2f * k), tl, sz, CornerRadius(18f), style = Stroke(width = 14f))
+                drawRoundRect(s.color, tl, sz, CornerRadius(18f), style = Stroke(width = 5f))
+            }
         }
         // спринт 53: подсвеченная кнопка внизу (таймлайн, строка рисунков) - карточка уходит наверх, чтобы не закрывать её
         val cardOnTop = rect != null && com.vibetoon.domain.tutorial.CoachPlacement.cardOnTop(rect.center.y, viewport.height)
@@ -160,7 +176,7 @@ fun CoachOverlay() {
                     color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, shadowElevation = 8.dp,
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    if (compact) CoachCompactBar(s, step, geo) else CoachCard(s, step, targetHidden, geo)
+                    if (compact) CoachCompactBar(s, step, geo) else CoachCard(s, step, targetHidden, geo, hiddenHints)
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -182,7 +198,7 @@ fun CoachOverlay() {
 
 /** Развёрнутое окно: шапка (перетаскивание, свернуть, закрыть), текст шага с прокруткой, «Пропустить / Назад / Далее». */
 @Composable
-private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, geo: CoachGeo) {
+private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, geo: CoachGeo, hiddenHints: List<Pair<String, String>> = emptyList()) {
     Column(Modifier.padding(start = 12.dp, end = 6.dp, top = 2.dp, bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth().height(36.dp).coachDrag(geo), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.DragIndicator, L("Перетащите, чтобы передвинуть подсказку"), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
@@ -200,6 +216,9 @@ private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, 
             Text(step.text, fontSize = 13.sp, lineHeight = 18.sp)
             if (targetHidden)
                 Text("Кнопка сейчас не видна: выберите слой или откройте нужную панель или режим (на телефоне часть кнопок таймлайна - под «Ещё» ⋮).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            // 0.3.0: остальные кнопки шага, которых сейчас нет на экране, - где их найти
+            for ((label, where) in hiddenHints)
+                Text("Сейчас не видно: «${L(label)}» - ${L(where)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = Coach::stop) { Text("Пропустить") }

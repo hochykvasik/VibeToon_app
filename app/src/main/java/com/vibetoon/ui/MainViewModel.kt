@@ -10196,6 +10196,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 RasterTool.PIPETTE -> "Пипетка: коснитесь холста, чтобы взять цвет"
                 RasterTool.SELECT -> "Выделение: обведите область или коснитесь палочкой; внутри выделения тяните, чтобы перенести"
                 RasterTool.SMUDGE -> "Смазка: проведите по рисунку слоя-картинки"
+                RasterTool.LASSO_FILL -> "Лассо-заливка: обведите область - при отпускании контур замкнётся и зальётся цветом кисти"
                 RasterTool.PATH -> "Перо: тапами ставьте точки на векторном слое, протяжка от новой точки вытягивает ручки кривой, «Готово» завершает контур, тап по первой точке замыкает"
             })
         }
@@ -10310,23 +10311,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             RasterTool.FILL -> { fillAt(id, sx, sy); true }
             RasterTool.SMUDGE -> pxSmudgeDown(id, sx, sy)
             RasterTool.SELECT -> selDown(id, sx, sy)
+            RasterTool.LASSO_FILL -> lassoFillDown(id, sx, sy)
             else -> false
         }
     }
 
     fun rasterMove(sx: Float, sy: Float) {
         if (rasterMode == 5 && kotlin.math.hypot(sx - closeTapX, sy - closeTapY) > 12f * getApplication<Application>().resources.displayMetrics.density) closeTapMoved = true
-        when (rasterMode) { 1 -> selDrawMove(sx, sy); 2 -> selMoveMove(sx, sy); 3 -> pxSmudgeMove(sx, sy); 4 -> vecNodeMove(sx, sy); 6 -> penDragMove(sx, sy); 7 -> selBoxMove(sx, sy); 8 -> vecBoxMove(sx, sy) }
+        when (rasterMode) { 1 -> selDrawMove(sx, sy); 2 -> selMoveMove(sx, sy); 3 -> pxSmudgeMove(sx, sy); 4 -> vecNodeMove(sx, sy); 6 -> penDragMove(sx, sy); 7 -> selBoxMove(sx, sy); 8 -> vecBoxMove(sx, sy); 9 -> lassoFillMove(sx, sy) }
     }
 
     fun rasterUp() {
-        when (rasterMode) { 1 -> selDrawUp(); 2 -> selMoveUp(); 3 -> pxSmudgeUp(); 4 -> vecNodeUp(); 5 -> if (!closeTapMoved) finishPendingLasso(); 7 -> { selBoxStart = null; selBoxHandle = null }; 8 -> { vecBoxStart = null; vecBoxHandle = null } }
+        when (rasterMode) { 1 -> selDrawUp(); 2 -> selMoveUp(); 3 -> pxSmudgeUp(); 4 -> vecNodeUp(); 5 -> if (!closeTapMoved) finishPendingLasso(); 7 -> { selBoxStart = null; selBoxHandle = null }; 8 -> { vecBoxStart = null; vecBoxHandle = null }; 9 -> lassoFillUp() }
         rasterMode = 0
     }
 
     /** Жест прерван вторым пальцем (камера). */
     fun rasterCancel() {
-        when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; refreshSelOverlay() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; refreshVecBoxOverlay(); previewVecBox(force = true) } }
+        when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; refreshSelOverlay() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; refreshVecBoxOverlay(); previewVecBox(force = true) }; 9 -> lassoFillReset() }
         rasterMode = 0
         cancelPendingLasso()
     }
@@ -10349,6 +10351,73 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.vibetoon.domain.raster.RasterMath.fillResult(lp.bytes, 8, lp.w, lp.h, region, color, fp.expand, fp.gap)
                 }
                 if (res == null) _state.value = UiState.Message("Здесь нечего заливать: область уже этого цвета или точка попала на линию")
+                else commitRaster(id, res.rect, res.before, res.after, readCell)
+            } finally { rasterBusy = false }
+        }
+    }
+
+    // ---- 0.3.0: лассо-заливка (рисование контуром, как Lasso Fill в Krita) ----
+
+    private val _lassoFillErase = MutableStateFlow(false)
+    /** true - лассо-заливка стирает область вместо заливки цветом. */
+    val lassoFillErase: StateFlow<Boolean> = _lassoFillErase.asStateFlow()
+    fun setLassoFillErase(on: Boolean) { _lassoFillErase.value = on }
+    private val lassoScreen = ArrayList<Float>()
+    private val lassoLayer = ArrayList<Float>()
+    private var lassoId = -1
+    private var lassoQuad: FloatArray? = null
+
+    private fun lassoFillReset() {
+        lassoScreen.clear(); lassoLayer.clear(); lassoId = -1; lassoQuad = null
+        _toolDrag.value = null
+    }
+
+    private fun lassoFillDown(id: Int, sx: Float, sy: Float): Boolean {
+        if (rasterBusy) { _state.value = UiState.Message("Предыдущая заливка ещё считается, повторите"); return true }
+        val lp = layerPoint(id, sx, sy) ?: return false
+        lassoFillReset()
+        lassoId = id; lassoQuad = texQuad(id)?.copyOf()
+        lassoScreen += sx; lassoScreen += sy; lassoLayer += lp.first; lassoLayer += lp.second
+        rasterMode = 9
+        return true
+    }
+
+    private fun lassoFillMove(sx: Float, sy: Float) {
+        val n = lassoScreen.size
+        if (n < 2 || n >= com.vibetoon.domain.raster.LassoFill.MAX_POINTS * 2) return
+        if (kotlin.math.hypot(sx - lassoScreen[n - 2], sy - lassoScreen[n - 1]) < 3f) return
+        // точка за краем слоя тоже нужна контуру ([layerPoint] не отсекает), лишнее срежет растеризация
+        val lp = layerPoint(lassoId, sx, sy) ?: return
+        lassoScreen += sx; lassoScreen += sy; lassoLayer += lp.first; lassoLayer += lp.second
+        _toolDrag.value = ToolDrag(2, lassoScreen.toFloatArray(), closed = true)
+    }
+
+    private fun lassoFillUp() {
+        val id = lassoId
+        val pts = lassoLayer.toFloatArray()
+        val quad = lassoQuad
+        lassoFillReset()
+        if (id < 0 || pts.size < 6) return
+        // камера/кадр сменились во время жеста - контур относится к старому виду, заливку не делаем
+        if (quad == null || !quad.contentEquals(texQuad(id))) { _state.value = UiState.Message("Вид холста изменился во время обводки: заливка отменена"); return }
+        if (rasterBusy) return
+        val size = paintSizes[id] ?: return
+        val erase = _lassoFillErase.value
+        val brush = _brush.value
+        val color = brush.color or (0xFF shl 24)
+        val opacity = brush.opacity
+        val alphaLock = layerProps[id]?.alphaLock == true
+        val selMask = sel?.takeIf { it.id == id && it.w == size[0] && it.h == size[1] }?.mask
+        val readCell = cellShown[id]
+        rasterBusy = true
+        viewModelScope.launch {
+            try {
+                val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                val res = withContext(Dispatchers.Default) {
+                    val cov = com.vibetoon.domain.raster.LassoFill.coverage(pts, lp.w, lp.h) ?: return@withContext null
+                    com.vibetoon.domain.raster.LassoFill.apply(lp.bytes, 8, lp.w, lp.h, cov, color, opacity, erase, alphaLock, selMask)
+                }
+                if (res == null) _state.value = UiState.Message("Контур слишком мал или вне слоя: обведите область побольше")
                 else commitRaster(id, res.rect, res.before, res.after, readCell)
             } finally { rasterBusy = false }
         }

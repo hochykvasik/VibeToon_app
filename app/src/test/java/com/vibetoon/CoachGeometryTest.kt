@@ -19,7 +19,8 @@ class CoachGeometryTest {
     @Test fun popupHighlightIsLocalToMenuInsteadOfUsingEditorWindowCoordinates() {
         val coach = java.io.File("src/main/java/com/vibetoon/ui/shell/Coach.kt").readText()
         val menu = java.io.File("src/main/java/com/vibetoon/ui/shell/EditorShell.kt").readText()
-        assertTrue(coach.contains("if (popupTarget) null"))
+        // 0.3.0: пункты меню «Действия» не переводятся в координаты окна редактора (их рамку рисует само меню)
+        assertTrue(coach.contains("status.shown.filterNot { com.vibetoon.domain.tutorial.CoachMenuTargets.inActionsMenu(it) }"))
         assertTrue(menu.contains("Modifier.bringIntoViewRequester(requester).onGloballyPositioned"))
         assertFalse(menu.contains("Modifier.coachTarget(\"Тестовый PSD\")"))
     }
