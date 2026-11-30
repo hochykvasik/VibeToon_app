@@ -90,6 +90,16 @@ object RenderNative {
         renderer: Long, mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float,
         grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?, dabs: FloatArray, count: Int, w: Int, h: Int
     ): ByteArray?
+    /**
+     * 0.3.2: песочница конструктора кистей w x h: мазки ([starts] - первый штамп каждого мазка; null - один мазок)
+     * запекаются по одному с непрозрачностью штриха [opacity] и режимом смешивания кисти. RGBA premultiplied, строка 0 -
+     * верх; null - не удалось. Только из GL-потока.
+     */
+    external fun brushSandbox(
+        renderer: Long, mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float,
+        grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?,
+        dabs: FloatArray, count: Int, starts: IntArray?, opacity: Float, w: Int, h: Int
+    ): ByteArray?
     /** [count] штампов по DabStroker.STRIDE float: x, y, радиус (пиксели слоя), непрозрачность, поворот, размытие, сдвиги HSV. */
     external fun paintDabs(renderer: Long, dabs: FloatArray, count: Int)
     /**

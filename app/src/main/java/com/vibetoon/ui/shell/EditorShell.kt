@@ -428,6 +428,14 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp)) { LiquifyToolRow(vm) }
                                 }
                                 val brushMenuOpen by vm.brushMenu.collectAsStateWithLifecycle()
+                                // 0.3.2: урок «Своя кисть» сам открывает меню кистей на шаге с «⋮» (кисть выбрана)
+                                val brushCoach = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+                                androidx.compose.runtime.LaunchedEffect(brushCoach, paintOn) {
+                                    if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsBrushMenu(brushCoach)) {
+                                        if (paintOn == null) tool = ToolId.BRUSH.name   // шаг «Кисть» пропущен - кисть включает урок
+                                        else vm.openBrushMenu()
+                                    }
+                                }
                                 // спринт 39: файлы кистей - лаунчеры живут вне Popup, чтобы результат выбора файла не терялся
                                 val brushesOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportBrushesTo(uri) }
                                 val brushesIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBrushesFrom(uri) }
@@ -600,6 +608,18 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     if (showSettings) SettingsDialog(vm) { showSettings = false }
     // 0.3.0: конструктор своих кистей (из меню кистей «⋮» и из Настроек → Инструменты)
     val brushStudioOpen by vm.brushStudio.collectAsStateWithLifecycle()
+    // 0.3.2: урок «Своя кисть» открывает конструктор на шагах про него и закрывает, если открыл сам, при возврате назад
+    val studioCoach = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+    var studioByCoach by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(studioCoach) {
+        val need = studioCoach?.any { com.vibetoon.domain.ui.StudioLayout.inStudio(it) } == true
+        if (need && !vm.brushStudio.value) { vm.openBrushStudio(); studioByCoach = true }
+        else if (!need && studioByCoach) {
+            // урок закончился - конструктор остаётся открытым: в нём можно продолжать
+            if (Coach.session != null && vm.brushStudio.value) vm.closeBrushStudio()
+            studioByCoach = false
+        }
+    }
     if (brushStudioOpen) BrushStudioDialog(vm)
     com.vibetoon.ui.timeline.DuplicateAnimationDialog(vm)   // спринт 51: дубль слоя с ключами - с анимацией или без
     if (showColor) com.vibetoon.ui.inspector.ColorPickerDialog(
@@ -929,6 +949,9 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
     val current = if (tool == MainViewModel.PaintTool.ERASER) eraser.presetId else brush.presetId
     val items = remember(tool, own) { vm.presetsForTool() }
     var more by remember { mutableStateOf(false) }
+    // 0.3.2: урок «Своя кисть» раскрывает «⋮» на шаге с пунктом «Конструктор кистей…»
+    val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+    androidx.compose.runtime.LaunchedEffect(coachTargets) { if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsBrushMore(coachTargets)) more = true }
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), shape = RoundedCornerShape(12.dp),
         tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = Modifier.width(300.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp)
@@ -938,10 +961,11 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                 Text(if (tool == MainViewModel.PaintTool.ERASER) "Ластики" else "Кисти", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
                 // спринт 39: свои кисти - сохранить текущую, импорт и экспорт файлом (.json)
                 Box {
-                    Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Свои кисти"), modifier = Modifier.clickable { more = true }.padding(6.dp).size(22.dp))
+                    Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Свои кисти"), modifier = Modifier.coachTarget("brush:more").clickable { more = true }.padding(6.dp).size(22.dp))
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                         DropdownMenuItem(text = { Text("Сохранить текущую как свою") }, leadingIcon = { Icon(Icons.Default.BookmarkAdd, null) }, onClick = { more = false; vm.saveCurrentBrush() })
-                        DropdownMenuItem(text = { Text("Конструктор кистей…") }, leadingIcon = { Icon(Icons.Default.Tune, null) }, onClick = { more = false; vm.openBrushStudio() })
+                        DropdownMenuItem(text = { Text("Конструктор кистей…") }, leadingIcon = { Icon(Icons.Default.Tune, null) }, onClick = { more = false; vm.openBrushStudio() },
+                            modifier = Modifier.coachTarget("brush:studio"))
                         DropdownMenuItem(text = { Text("Импорт кистей…") }, leadingIcon = { Icon(Icons.Default.FileOpen, null) }, onClick = { more = false; onImport() })
                         DropdownMenuItem(text = { Text("Экспорт кистей…") }, leadingIcon = { Icon(Icons.Default.Save, null) }, onClick = { more = false; onExport() })
                     }
@@ -1122,8 +1146,11 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
     val eraser by vm.eraser.collectAsStateWithLifecycle()
     val isEraser = tool == MainViewModel.PaintTool.ERASER
     val p = if (isEraser) eraser else brush
+    // 0.3.2: строка прокручивается (не помещается) - поля размера/непрозрачности не ловят свайп строки (LocalToolRowScrolls)
+    val rowScroll = rememberScrollState()
+    androidx.compose.runtime.CompositionLocalProvider(com.vibetoon.ui.inspector.LocalToolRowScrolls provides (rowScroll.maxValue > 0)) {
     Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
+        Modifier.horizontalScroll(rowScroll).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Text(if (isEraser) "Ластик" else "Кисть", fontSize = 12.sp, maxLines = 1, softWrap = false)
@@ -1223,7 +1250,7 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         }
         // выезжающая панель кистей: пресет с превью мазка
         val cur = vm.presetById(p.presetId)   // спринт 39: и свои кисти
-        OutlinedButton(onClick = vm::toggleBrushMenu, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(36.dp)) {
+        OutlinedButton(onClick = vm::toggleBrushMenu, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(36.dp).coachTarget("brush:menu")) {
             val prev = vm.brushPreviews[p.presetId]
             if (prev != null) androidx.compose.foundation.Image(prev, null, modifier = Modifier.height(24.dp).width(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             com.vibetoon.ui.DropText(cur?.title ?: "Кисти", 12.sp, Modifier.padding(start = 6.dp))
@@ -1255,6 +1282,7 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
                 .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                 .clickable(onClick = onColor)
         )
+    }
     }
 }
 

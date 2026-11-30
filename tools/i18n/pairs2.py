@@ -2280,4 +2280,50 @@ GIF импортируется по одному (анимация)|GIF files ar
 Контур слишком мал или вне слоя: обведите область побольше|The outline is too small or outside the layer: outline a larger area
 Выключить звук|Mute sound
 Включить звук|Unmute sound
+Перо: толщину и непрозрачность задаёт нажим; концы сужаются только с «Принудительное сужение»|Pen: pressure sets thickness and opacity; ends taper only with "Forced taper"
+Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»|Finger: no pressure - "Pressure → …" have no effect; stroke ends taper by "Start length" and "End length"
+Нужна картинка кончика: «Выбрать картинку…» выше|Needs a tip image: "Choose image…" above
+Нужна картинка узора: «Выбрать картинку…» выше|Needs a pattern image: "Choose image…" above
+Угол виден у кончика-картинки, квадрата или сплющенного штампа (Соотношение сторон меньше 100%)|The angle shows on an image tip, a square or a flattened stamp (Aspect ratio below 100%)
+Действует вместе с «Положение поперёк»|Works together with "Sideways position"
+Нажим есть только у пера: пальцем не действует|Only a pen has pressure: no effect with a finger
+У пера концы сужаются только с «Принудительное сужение»|With a pen, ends taper only with "Forced taper"
+Двойная кисть без узора рисует как моно: выберите картинку на вкладке «Текстура узора»|A dual brush without a pattern draws like mono: choose an image on the "Pattern texture" tab
+Кисть сохранена и выбрана: {}|Brush saved and selected: {}
+Конструктор кистей: от меню до файла .vtbrush|Brush studio: from the menu to a .vtbrush file
+Включите кисть|Turn on the brush
+Нажмите «Кисть» на панели инструментов: над холстом появится панель кисти - размер, непрозрачность и кнопка меню кистей. Урок идёт в учебном проекте, холст можно смело пачкать.|Tap "Brush" on the toolbar: the brush panel appears above the canvas - size, opacity and the brush menu button. The lesson runs in a practice project, so feel free to mess up the canvas.
+Меню кистей|Brush menu
+Кнопка с превью мазка на панели кисти открывает меню кистей: готовые кисти и свои. Урок откроет его сам.|The button with a stroke preview on the brush panel opens the brush menu: built-in and custom brushes. The lesson opens it for you.
+панель кисти над холстом, кнопка с превью мазка|brush panel above the canvas, the button with a stroke preview
+Свои кисти: значок ⋮|Custom brushes: the ⋮ icon
+В меню кистей справа вверху - значок ⋮. За ним свои кисти: сохранить текущую, импорт, экспорт и конструктор.|The brush menu has a ⋮ icon at the top right. Behind it are custom brushes: save current, import, export and the studio.
+меню кистей, значок ⋮ справа вверху|brush menu, the ⋮ icon at the top right
+В меню ⋮ выберите «Конструктор кистей…». Откроется окно: свои кисти, песочница для пробы и вкладки параметров.|In the ⋮ menu choose "Brush studio…". A window opens: custom brushes, a sandbox to try them and parameter tabs.
+меню ⋮ в меню кистей|the ⋮ menu in the brush menu
+Новая кисть|New brush
+«Новая» создаёт кисть из текущих настроек, «Дублировать» - копию выбранной, «Удалить» убирает её. Все правки остаются черновиком, пока не нажата «Сохранить».|"New" creates a brush from the current settings, "Duplicate" copies the selected one, "Delete" removes it. All edits stay a draft until you tap "Save".
+конструктор кистей, ряд кнопок сверху|brush studio, the button row at the top
+конструктор кистей, под песочницей|brush studio, below the sandbox
+Вкладка «Основные»: «Толщина», «Непрозрачность», «Размытие» и концы штриха - «Толщина в начале», «Длина начала», «Толщина в конце», «Длина конца». Пальцем концы сужаются сами, пером - только с «Принудительное сужение».|The "Basic" tab: "Thickness", "Opacity", "Blur" and stroke ends - "Start thickness", "Start length", "End thickness", "End length". With a finger the ends taper by themselves, with a pen only with "Forced taper".
+вкладки конструктора кистей|brush studio tabs
+Параметры вкладки|Tab parameters
+конструктор кистей, под вкладками|brush studio, below the tabs
+Вкладка «Форма»: «Кончик» → «Выбрать картинку…» делает штамп из своей картинки, «Сила кончика» смешивает её с кругом. «Начальный угол» и «Поворот по штриху» поворачивают штамп, «Соотношение сторон» сплющивает, «Интервал» - шаг между штампами: меньше - сплошнее.|The "Shape" tab: "Tip" → "Choose image…" makes the stamp from your image, "Tip strength" blends it with a circle. "Initial angle" and "Follow stroke rotation" turn the stamp, "Aspect ratio" flattens it, "Spacing" is the step between stamps: smaller is more solid.
+Вкладка «Разброс»: случайные отклонения каждого штампа - «Положение поперёк» (с «Не дальше толщины кисти»), «Толщина», «Непрозрачность», «Интервал», «Угол» и цвет: «Оттенок», «Насыщенность», «Яркость».|The "Jitter" tab: random variation of each stamp - "Sideways position" (with "Within brush thickness"), "Thickness", "Opacity", "Spacing", "Angle" and color: "Hue", "Saturation", "Brightness".
+Вкладка «Тип кисти»: «Моно» - обычный штамп, «Акварель» - светлая середина и тёмная кайма, мазки копятся, «Двойная» - узор проступает внутри каждого штампа (нужна картинка узора).|The "Brush type" tab: "Mono" is a plain stamp, "Watercolor" has a light center and a dark rim and strokes build up, "Dual" shows the pattern inside each stamp (needs a pattern image).
+Вкладка «Текстура узора»: «Узор» → «Выбрать картинку…». «По холсту» - узор лежит на бумаге, «По штампу» - едет со штампом. «Непрозрачность узора», «Нижний предел», «Масштаб», «Угол», «Смещение X» и «Смещение Y» настраивают его вид.|The "Pattern texture" tab: "Pattern" → "Choose image…". "Canvas" keeps the pattern on the paper, "Per stamp" moves it with the stamp. "Pattern opacity", "Lower limit", "Scale", "Angle", "Offset X" and "Offset Y" tune its look.
+Вкладка «Динамика»: «Скорость → толщина», «Скорость → непрозрачность», «Скорость → размытие» зависят от быстроты штриха. «Нажим → толщина», «Нажим → непрозрачность» и «Подстройка нажима» действуют только у пера: у пальца нажима нет.|The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.
+Вкладка «Настройки»: «Мин. толщина» и «Макс. толщина» ограничивают штамп при любом нажиме и скорости; «Режим смешивания» - как мазок ложится на рисунок: «Обычный», «Сложение», «Экран (смешивание)», «Позади».|The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".
+Песочница|Sandbox
+Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию.|Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.
+конструктор кистей, белое поле|brush studio, the white area
+под песочницей|below the sandbox
+Сохраните и рисуйте|Save and draw
+«Сохранить» записывает кисть и сразу выбирает её для холста. Закройте окно кнопкой «Готово» и рисуйте: кисть появится и в меню кистей.|"Save" stores the brush and selects it for the canvas right away. Close the window with "Done" and draw: the brush also appears in the brush menu.
+конструктор кистей, справа от заголовка|brush studio, right of the title
+Файл .vtbrush|.vtbrush file
+«Экспорт кисти…» сохраняет выбранную кисть файлом .vtbrush вместе с картинками кончика и узора, «Экспорт всех…» - все свои кисти, «Импорт…» добавляет кисти из файла. Так кистями делятся и переносят их на другое устройство.|"Export brush…" saves the selected brush as a .vtbrush file with its tip and pattern images, "Export all…" saves all custom brushes, "Import…" adds brushes from a file. This is how you share brushes and move them to another device.
+Ползунок конструктора двигается только протяжкой вбок: вертикальный свайп прокручивает список параметров.|A studio slider moves only when you drag sideways: a vertical swipe scrolls the parameter list.
+Подсказка под ползунком объясняет, почему он сейчас не влияет на штрих: нет картинки, круглый штамп или палец без нажима.|The hint under a slider explains why it does not affect the stroke right now: no image, a round stamp or a finger without pressure.
 """

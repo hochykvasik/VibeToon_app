@@ -132,6 +132,9 @@ class DabStroker(private val params: BrushParams) {
     private var speedFk = 1f
     private var speedB = 0f
     private var spacingK = 1f
+    /** 0.3.2: последний уже отданный штамп (сужение конца досевает штампы от него к удержанным). */
+    private val lastOut = FloatArray(STRIDE)
+    private var hasLast = false
 
     private val endTaper: Boolean get() = ext.hasEndTaper && (ext.forcedTaper || !pressureInput)
     private val startTaper: Boolean get() = ext.hasStartTaper && (ext.forcedTaper || !pressureInput)
@@ -183,8 +186,8 @@ class DabStroker(private val params: BrushParams) {
     private fun emit(x: Float, y: Float, pressure: Float, sk: Float = 1f, fk: Float = 1f, angle: Float = Float.NaN) {
         if ((n + 1) * STRIDE > out.size) out = out.copyOf(out.size * 2)
         if (n + 1 > dist.size) dist = dist.copyOf(dist.size * 2)
-        var r = radiusOf(pressure, sk)
-        if (params.taperPx > 0f) r = max(0.5f, r * (0.2f + 0.8f * min(1f, traveled / params.taperPx)))
+        // 0.3.2: сужение начала и пределы толщины - в shapeRadius (по нему же считается шаг)
+        var r = shapeRadius(pressure, sk)
         var flow = params.flow * fk
         var cx = x; var cy = y
         var rot = if (angle.isFinite()) angle else rotationNow()
@@ -192,7 +195,6 @@ class DabStroker(private val params: BrushParams) {
         if (!plain) {
             if (startTaper) {
                 val t = min(1f, traveled / ext.startLengthPx)
-                r *= ext.startThickness + (1f - ext.startThickness) * t
                 flow *= ext.startOpacity + (1f - ext.startOpacity) * t
             }
             if (ext.pressureOpacity > 0f) flow *= 1f - ext.pressureOpacity * (1f - pressure.coerceIn(0f, 1f))
@@ -246,17 +248,56 @@ class DabStroker(private val params: BrushParams) {
                 out[o + 2] = max(0.5f, out[o + 2] * (ext.endThickness + (1f - ext.endThickness) * t))
                 out[o + 3] = (out[o + 3] * (ext.endOpacity + (1f - ext.endOpacity) * t)).coerceIn(0f, 1f)
             }
-            val r = out.copyOf(n * STRIDE)
+            val r = densifyTail(out, n)
             n = 0
             return r
         }
         var k = 0
         while (k < n && dist[k] <= traveled - ext.endLengthPx) k++
+        if (k > 0) { System.arraycopy(out, (k - 1) * STRIDE, lastOut, 0, STRIDE); hasLast = true }
         val r = out.copyOf(k * STRIDE)
         System.arraycopy(out, k * STRIDE, out, 0, (n - k) * STRIDE)
         System.arraycopy(dist, k, dist, 0, n - k)
         n -= k
         return r
+    }
+
+    /**
+     * 0.3.2: суженный конец штриха. Удержанные штампы стояли с шагом полной кисти, а после спада становились
+     * маленькими - хвост распадался на точки. Между соседними штампами (и от последнего отданного) досеваются
+     * промежуточные с шагом по меньшему радиусу; все поля штампа интерполируются, поворот берётся от ближнего.
+     */
+    private fun densifyTail(src: FloatArray, count: Int): FloatArray {
+        if (count == 0) return FloatArray(0)
+        var res = FloatArray(count * STRIDE * 2)
+        var m = 0
+        fun put(v: FloatArray, o: Int) {
+            if ((m + 1) * STRIDE > res.size) res = res.copyOf(res.size * 2)
+            System.arraycopy(v, o, res, m * STRIDE, STRIDE); m++
+        }
+        val tmp = FloatArray(STRIDE)
+        var prev: FloatArray? = if (hasLast) lastOut else null
+        var po = 0
+        for (i in 0 until count) {
+            val o = i * STRIDE
+            val p = prev
+            if (p != null) {
+                val d = hypot(src[o] - p[po], src[o + 1] - p[po + 1])
+                val step = stepFor(min(p[po + 2], src[o + 2]))
+                if (d > step * 1.01f) {
+                    val k = (ceil(d / step).toInt() - 1).coerceIn(0, 256)
+                    for (j in 1..k) {
+                        val u = j.toFloat() / (k + 1)
+                        for (f in 0 until STRIDE) tmp[f] = p[po + f] + (src[o + f] - p[po + f]) * u
+                        tmp[ROT] = if (u < 0.5f) p[po + ROT] else src[o + ROT]
+                        put(tmp, 0)
+                    }
+                }
+            }
+            put(src, o)
+            prev = src; po = o
+        }
+        return res.copyOf(m * STRIDE)
     }
 
     /** Радиус штампа с множителем наклона (не больше половины максимального размера кисти). */
@@ -265,14 +306,33 @@ class DabStroker(private val params: BrushParams) {
         return if (sk == 1f) r else max(0.5f, min(BrushMath.MAX_SIZE / 2f, r * sk))
     }
 
+    /**
+     * 0.3.2: радиус штампа до разброса - нажим, наклон и скорость, сужение начала (Ink Pen и своя кисть) и пределы
+     * «Мин./Макс. толщина». Раньше шаг считался по полному радиусу кисти: в суженном начале штампы были маленькими,
+     * а шаг - как у полной кисти, и штрих начинался цепочкой точек; при «Макс. толщина» меньше размера кисти -
+     * точками весь штрих. Теперь и штамп, и шаг до следующего считаются по одному радиусу.
+     */
+    private fun shapeRadius(pressure: Float, sk: Float): Float {
+        var r = radiusOf(pressure, sk)
+        if (params.taperPx > 0f) r = max(0.5f, r * (0.2f + 0.8f * min(1f, traveled / params.taperPx)))
+        if (!plain) {
+            if (startTaper) r *= ext.startThickness + (1f - ext.startThickness) * min(1f, traveled / ext.startLengthPx)
+            r = r.coerceIn(max(0.5f, ext.minSizePx / 2f), max(0.5f, ext.maxSizePx / 2f))
+        }
+        return r
+    }
+
     private fun stepAt(pressure: Float, sk: Float = 1f): Float {
-        val r = radiusOf(pressure, sk)
+        val r = shapeRadius(pressure, sk)
         return max(2f * r * BrushMath.effectiveSpacing(params.spacing, r) * spacingK, 1f)
     }
 
+    /** Шаг между штампами радиуса [r] без разброса (досев штампов в суженном конце). */
+    private fun stepFor(r: Float): Float = max(2f * r * BrushMath.effectiveSpacing(params.spacing, r), 1f)
+
     /** Первая точка штриха: сразу даёт штамп (тап рисует точку). [timeMs] - время точки (мс) для динамики скорости. */
     fun begin(x: Float, y: Float, pressure: Float, timeMs: Long = -1L): FloatArray {
-        ctrl.clear(); residual = 0f; n = 0; started = true; traveled = 0f; dirAngle = 0f
+        ctrl.clear(); residual = 0f; n = 0; started = true; traveled = 0f; dirAngle = 0f; hasLast = false
         speedK = 1f; speedFk = 1f; speedB = 0f; spacingK = 1f
         if (timeMs >= 0) speed.reset(timeMs)
         val first = pt(x, y, pressure)
@@ -339,13 +399,16 @@ class DabStroker(private val params: BrushParams) {
             val cs = p1.s + (p2.s - p1.s) * u
             val cf = p1.f + (p2.f - p1.f) * u
             var seg = hypot(cx - px, cy - py)
-            while (seg > 1e-6f && residual + seg >= stepAt(pp, ps)) {
-                val need = stepAt(pp, ps) - residual           // сколько пройти до следующего штампа
+            while (seg > 1e-6f) {
+                // 0.3.2: шаг считается один раз до штампа (по суженному радиусу); пройденный путь - точное расстояние
+                // от прошлого штампа. Шаг меньше накопленного остатка (нажим ослаб) - штамп сразу, без шага назад.
+                val need = max(0f, stepAt(pp, ps) - residual)  // сколько пройти до следующего штампа
+                if (need > seg) break
                 val f = need / seg
                 px += (cx - px) * f; py += (cy - py) * f
                 pp += (cp - pp) * f
                 ps += (cs - ps) * f; pf += (cf - pf) * f
-                traveled += stepAt(pp, ps)
+                traveled += residual + need
                 emit(px, py, pp, ps, pf, angle)
                 seg -= need
                 residual = 0f

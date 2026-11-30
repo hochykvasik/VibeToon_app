@@ -21,8 +21,18 @@ object ScrubGesture {
     const val HOLD_MS = 280L
     /** Доля ширины поля слева/справа, где касание - шаг ‹ / ›; середина - без действия. */
     const val STEP_ZONE = 0.34f
+    /** 0.3.2 (GUARDED): сдвиг за первые FLICK_MS мс - свайп строки, а не регулировка. */
+    const val FLICK_MS = 140L
+    /** 0.3.2 (GUARDED, SLIDER): регулировка - только если сдвиг по горизонтали во столько раз больше вертикального. */
+    const val DOMINANCE = 1.5f
 
-    enum class Mode { DIRECT, HOLD }
+    /**
+     * DIRECT - планшет, строка помещается целиком: протяжка сразу. HOLD - телефон: регулировка после удержания.
+     * 0.3.2: GUARDED - планшет, строка инструментов прокручивается: быстрый свайп листает строку, медленная
+     * протяжка (палец сначала лёг, потом повёл) или удержание - регулировка; перо регулирует сразу.
+     * SLIDER - ползунок внутри вертикального списка (конструктор кистей): только явно горизонтальная протяжка.
+     */
+    enum class Mode { DIRECT, HOLD, GUARDED, SLIDER }
     enum class Decision { PENDING, SCRUB, SCROLL, TAP }
 
     /**
@@ -31,10 +41,22 @@ object ScrubGesture {
      * DIRECT: сдвиг вбок дальше порога [slop] - сразу регулировка. HOLD: сдвиг до [HOLD_MS] - прокрутка (отдаём
      * строке), удержание без сдвига - регулировка; отпускание без сдвига - касание (шаг).
      */
-    fun decide(mode: Mode, dx: Float, dy: Float, elapsed: Long, up: Boolean, slop: Float): Decision {
+    fun decide(mode: Mode, dx: Float, dy: Float, elapsed: Long, up: Boolean, slop: Float, stylus: Boolean = false): Decision {
         val finite = dx.isFinite() && dy.isFinite()
         val moved = !finite || kotlin.math.hypot(dx, dy) > max(0f, slop)
         val vertical = finite && abs(dy) > abs(dx)
+        if (mode == Mode.GUARDED || mode == Mode.SLIDER) {
+            val horizontal = finite && abs(dx) > abs(dy) * DOMINANCE
+            return when {
+                moved && !horizontal -> Decision.SCROLL                       // вертикально или по диагонали - прокрутка
+                moved && mode == Mode.SLIDER -> Decision.SCRUB
+                moved && (stylus || elapsed >= FLICK_MS) -> Decision.SCRUB      // перо или осознанная протяжка
+                moved -> Decision.SCROLL                                        // быстрый свайп пальцем - листает строку
+                up -> Decision.TAP
+                mode == Mode.GUARDED && elapsed >= HOLD_MS -> Decision.SCRUB
+                else -> Decision.PENDING
+            }
+        }
         return when {
             moved && (vertical || !finite) -> Decision.SCROLL
             mode == Mode.DIRECT && moved -> Decision.SCRUB
@@ -47,6 +69,20 @@ object ScrubGesture {
 
     /** Режим полей: телефон (короткая сторона окна < 600 dp - строка инструментов прокручивается) - HOLD. */
     fun modeFor(phone: Boolean): Mode = if (phone) Mode.HOLD else Mode.DIRECT
+
+    /**
+     * 0.3.2: режим поля в строке инструментов. Телефон - HOLD; планшет - GUARDED, если строка сейчас прокручивается
+     * ([rowScrolls]: содержимое шире видимой части), иначе DIRECT. Так свайп по верхней панели кисти на планшете
+     * листает её, а не сбивает непрозрачность и размер.
+     */
+    fun modeFor(phone: Boolean, rowScrolls: Boolean): Mode = when {
+        phone -> Mode.HOLD
+        rowScrolls -> Mode.GUARDED
+        else -> Mode.DIRECT
+    }
+
+    /** Нужен ли таймер удержания (решение может прийти без движения пальца). */
+    fun waitsForHold(mode: Mode): Boolean = mode == Mode.HOLD || mode == Mode.GUARDED
 
     /** Шаг касания по координате [x] на поле шириной [width]: -1 (левая треть), +1 (правая), 0 (середина). */
     fun tapStep(x: Float, width: Float): Int {

@@ -111,6 +111,12 @@ public:
     // Превью кисти: те же штампы рисуются в Offscreen FBO w x h; out - RGBA premultiplied, строка 0 - верх. Только из GL-потока.
     bool brushPreview(int mode, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain,
                       const float* dabs, int count, int w, int h, std::vector<uint8_t>& out);
+    // 0.3.2: песочница конструктора - мазки (starts: первый штамп каждого мазка, strokeCount штук; null - один мазок)
+    // запекаются по одному с непрозрачностью штриха и режимом смешивания кисти; out - RGBA premultiplied, строка 0 - верх.
+    bool brushSandbox(int mode, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain,
+                      const float* dabs, int count, const int* starts, int strokeCount, float opacity,
+                      int w, int h, std::vector<uint8_t>& out);
+    void sandboxFree();
 
     // --- Рисование слоя (только из GL-потока) ---
     // Штрих копится в Stroke FBO (тот же размер, что и текстура слоя); на каждый пакет штампов превью запекается в текстуру слоя
@@ -358,6 +364,8 @@ private:
     bool paintEnsureTargets(int w, int h);
     void paintBake(int x, int y, int w, int h);
     void paintFreeTargets();
+    GLuint sandCanvasTex_ = 0, sandCanvasFbo_ = 0, sandStrokeTex_ = 0, sandStrokeFbo_ = 0;   // 0.3.2: цели песочницы
+    int sandW_ = 0, sandH_ = 0;
     GLuint progFx_ = 0;
     GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1;
     std::unordered_map<int, std::vector<std::array<float, 10>>> effects_;

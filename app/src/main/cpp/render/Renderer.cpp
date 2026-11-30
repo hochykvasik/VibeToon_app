@@ -2522,6 +2522,7 @@ void Renderer::release() {
     releaseTargets();
     releaseEditorTarget();
     paintFreeTargets();
+    sandboxFree();   // 0.3.2: цели песочницы конструктора кистей
     for (GLuint& gt : grainTex_) { if (gt) glDeleteTextures(1, &gt); gt = 0; }
     freeBrushTextures(true);
     if (layerFbo_) glDeleteFramebuffers(1, &layerFbo_);

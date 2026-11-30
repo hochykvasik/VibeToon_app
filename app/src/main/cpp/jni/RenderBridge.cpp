@@ -436,6 +436,40 @@ Java_com_vibetoon_nativebridge_RenderNative_brushPreview(JNIEnv* env, jobject, j
     return out;
 }
 
+// 0.3.2: песочница конструктора кистей: мазки (starts - первый штамп каждого мазка) запекаются по одному с
+// непрозрачностью штриха и режимом смешивания; RGBA premultiplied w x h или null.
+JNIEXPORT jbyteArray JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_brushSandbox(JNIEnv* env, jobject, jlong h, jint mode, jfloat r, jfloat g, jfloat b,
+                                                        jint shape, jfloat hardness, jint grainKind, jint grainMode, jfloat grainScale,
+                                                        jfloat grainContrast, jfloat roundness, jint curve, jbyteArray grain, jfloatArray dabs, jint count,
+                                                        jintArray starts, jfloat opacity, jint w, jint hh) {
+    if (!dabs || count <= 0 || env->GetArrayLength(dabs) < count * vt::Renderer::kDabStride) return nullptr;
+    if (w <= 0 || hh <= 0 || static_cast<long long>(w) * hh > 4096LL * 4096LL) return nullptr;
+    vt::Renderer::BrushPreset p;
+    p.shape = shape; p.hardness = hardness; p.grainKind = grainKind; p.grainMode = grainMode;
+    p.grainScale = grainScale; p.grainContrast = grainContrast; p.roundness = roundness; p.curve = curve;
+    R(h)->applyStagedExt(p);
+    std::vector<int> st;
+    if (starts) {
+        const jsize n = env->GetArrayLength(starts);
+        if (n > 0 && n <= 65536) { st.resize(static_cast<size_t>(n)); env->GetIntArrayRegion(starts, 0, n, reinterpret_cast<jint*>(st.data())); }
+    }
+    jbyte* gb = nullptr;
+    if (grain && env->GetArrayLength(grain) >= vt::Renderer::kGrainSize * vt::Renderer::kGrainSize) gb = env->GetByteArrayElements(grain, nullptr);
+    jfloat* d = env->GetFloatArrayElements(dabs, nullptr);
+    if (!d) { if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT); return nullptr; }
+    std::vector<uint8_t> px;
+    const bool ok = R(h)->brushSandbox(mode, r, g, b, p, reinterpret_cast<const uint8_t*>(gb), d, count,
+                                       st.empty() ? nullptr : st.data(), static_cast<int>(st.size()), opacity, w, hh, px);
+    env->ReleaseFloatArrayElements(dabs, d, JNI_ABORT);
+    if (gb) env->ReleaseByteArrayElements(grain, gb, JNI_ABORT);
+    if (!ok) return nullptr;
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(px.size()));
+    if (!out) return nullptr;
+    env->SetByteArrayRegion(out, 0, static_cast<jsize>(px.size()), reinterpret_cast<const jbyte*>(px.data()));
+    return out;
+}
+
 // 0.3.0: расширенные параметры своей кисти для следующего paintBegin/brushPreview. ext - kCount float или null (как в 0.2);
 // tip/pattern - маски w x h (по байту на пиксель) или null, ключ - 64 бита хэша содержимого (кэш текстур в GPU).
 JNIEXPORT void JNICALL

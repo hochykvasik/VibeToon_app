@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -92,6 +93,8 @@ object Coach {
     val bounds = mutableStateMapOf<String, Rect>()
     /** Popup имеет собственное окно; подсветку для него рисуем внутри самого Popup. */
     var popupTargetVisible by mutableStateOf(false)
+    /** 0.3.2: показанные сейчас цели внутри Popup меню кистей (CoachMenuTargets.POPUP). */
+    val popupShown = mutableStateMapOf<String, Boolean>()
 
     /** Спринт 59: окно подсказки, сдвинутое пользователем (px окна редактора); null - авторазмещение сверху или снизу. */
     var customPos by mutableStateOf<CoachWindow.Pos?>(null)
@@ -108,10 +111,25 @@ object Coach {
     fun prev() { if (index > 0) index-- }
 }
 
-/** Помечает элемент как цель подсказки: его границы сохраняются, пока он на экране. */
+/**
+ * Помечает элемент как цель подсказки: его границы сохраняются, пока он на экране. 0.3.2: цель внутри Popup меню кистей
+ * (CoachMenuTargets.POPUP) подсвечивается рамкой в самом элементе - окно Popup лежит выше слоя подсказок редактора.
+ */
 fun Modifier.coachTarget(id: String): Modifier = composed {
-    DisposableEffect(id) { onDispose { Coach.bounds.remove(id) } }
-    onGloballyPositioned { Coach.bounds[id] = it.boundsInWindow() }
+    val popup = com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(id)
+    DisposableEffect(id) { onDispose { Coach.bounds.remove(id); Coach.popupShown.remove(id) } }
+    val base = onGloballyPositioned { Coach.bounds[id] = it.boundsInWindow() }
+        .then(if (popup) Modifier.onGloballyPositioned { if (Coach.popupShown[id] != true) Coach.popupShown[id] = true } else Modifier)
+    val lit = popup && Coach.session?.steps?.getOrNull(Coach.index)?.targets?.contains(id) == true
+    if (!lit) base else {
+        val pulse = rememberInfiniteTransition(label = "coach-popup")
+        val a by pulse.animateFloat(0.45f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "coach-popup-a")
+        val color = Coach.session?.color ?: Color(0xFF26A69A)
+        base.then(Modifier.drawWithContent {
+            drawContent()
+            drawRoundRect(color.copy(alpha = a), cornerRadius = CornerRadius(12f), style = Stroke(width = 5f))
+        })
+    }
 }
 
 /** Спринт 59: последние размеры окна подсказки и области (px) - для перетаскивания между перерисовками; не состояние. */
@@ -132,8 +150,12 @@ private fun Modifier.coachDrag(geo: CoachGeo): Modifier = pointerInput(Unit) {
     }
 }
 
+/**
+ * [dialog] = true - слой подсказок внутри окна конструктора кистей (0.3.2): у диалога своё окно, поэтому здесь
+ * подсвечиваются только его цели («studio:…»), а слой редактора их не рисует (у них координаты другого окна).
+ */
 @Composable
-fun CoachOverlay() {
+fun CoachOverlay(dialog: Boolean = false) {
     val s = Coach.session ?: return
     val step = s.steps.getOrNull(Coach.index) ?: return
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -142,9 +164,14 @@ fun CoachOverlay() {
     val k by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "k")
     // Координаты отдельного Popup нельзя смешивать с координатами окна редактора.
     // 0.3.0: подсвечиваются все кнопки шага; окно подсказки ставится по первой видимой
-    fun onScreen(id: String) = Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
+    fun onScreen(id: String): Boolean {
+        if (com.vibetoon.domain.ui.StudioLayout.inStudio(id) != dialog) return false
+        if (com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(id)) return Coach.popupShown[id] == true
+        return Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
+    }
     val status = com.vibetoon.domain.tutorial.CoachTargets.status(step.targets, ::onScreen, Coach.popupTargetVisible)
     val rects = status.shown.filterNot { com.vibetoon.domain.tutorial.CoachMenuTargets.inActionsMenu(it) }
+        .filterNot { com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(it) }   // 0.3.2: рамка - в самом Popup
         .mapNotNull { id -> Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } }
     val rect = rects.firstOrNull()
     // автопроверка шага: ни одной цели не на экране - в окне подсказка, где их искать

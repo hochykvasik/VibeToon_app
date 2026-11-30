@@ -185,9 +185,14 @@ class Release030BrushEngineTest {
         assertEquals(0.5f, tip.r, 0.6f)
         assertEquals(0.25f, tip.flow, 0.06f)
         assertTrue(last.zipWithNext().all { (p, q) -> q.r <= p.r + 1e-3f })
-        // штампы не теряются и не дублируются
+        // штампы не теряются; 0.3.2: суженный хвост досеивается - без разрывов в точки (шаг по меньшему радиусу)
         val (_, plain) = stroke(base)
-        assertEquals(plain.size, all.size)
+        assertTrue(all.size >= plain.size)
+        for ((p, q) in last.zipWithNext()) {
+            val gap = kotlin.math.hypot(q.x - p.x, q.y - p.y)
+            val step = maxOf(1f, 2f * minOf(p.r, q.r) * BrushMath.effectiveSpacing(base.spacing, minOf(p.r, q.r)))
+            assertTrue("разрыв хвоста $gap > $step", gap <= step * 1.05f + 1e-3f)
+        }
     }
 
     @Test fun taperIsSkippedForPenUnlessForced() {
