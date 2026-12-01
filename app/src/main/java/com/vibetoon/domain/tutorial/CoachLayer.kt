@@ -50,13 +50,16 @@ object CoachLayer {
         val w = where.lowercase()
         return when {
             "⋯" in w -> MORE_CLEAN
-            ("⋮" in w || "«ещё»" in w) && (TIMELINE.containsMatchIn(w)) -> MORE_TIMELINE
-            "⋮" in w && "верхн" in w -> MORE_TOP
+            ("⋮" in w || MORE_WORD.containsMatchIn(w)) && TIMELINE.containsMatchIn(w) -> MORE_TIMELINE
+            "⋮" in w && TOP.containsMatchIn(w) -> MORE_TOP
             else -> null
         }
     }
 
-    private val TIMELINE = Regex("таймлайн|воспроизведения|easing|кривые")
+    // Служебные шаблоны поиска по русскому месту шага (не текст интерфейса; «^» - признак служебной строки для словаря).
+    private val TIMELINE = Regex("^.*(таймлайн|воспроизведения|easing|кривые)", RegexOption.DOT_MATCHES_ALL)
+    private val MORE_WORD = Regex("^.*«ещё»", RegexOption.DOT_MATCHES_ALL)
+    private val TOP = Regex("^.*верхн", RegexOption.DOT_MATCHES_ALL)
 
     /** Кнопки «Ещё», к которым на шаге нужны стрелки: по местам ([wheres]) скрытых целей; без повторов, по порядку. */
     fun moreTargets(wheres: List<String>): List<String> = wheres.mapNotNull(::moreFor).distinct()
