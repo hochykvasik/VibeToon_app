@@ -284,3 +284,73 @@ fun StylusSettingsSection(st: AppSettings) {
         OutlinedButton(onClick = { st.resetStylus(); curve = PressureCurve.LINEAR }, modifier = Modifier.fillMaxWidth()) { Text("Сбросить настройки пера", fontSize = 13.sp) }
     }
 }
+
+/**
+ * 0.4.4: быстрые настройки пера рядом со стабилизатором (панель «Стабилизатор» чистого холста и кнопка «Стилус» на панели
+ * кисти). Те же общие настройки, что во вкладке «Стилус» (AppSettings, Manual Backup): правка здесь сразу видна там.
+ * Набор пунктов и их порядок - [com.vibetoon.domain.ui.StylusQuick].
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (showStabilizer) {
+            Text("Стабилизация: ${st.stabilization}", fontSize = 13.sp)
+            val stabDesc = L("Стабилизация")
+            Slider(
+                value = st.stabilization.toFloat(), valueRange = StrokeStabilizer.MIN_LEVEL.toFloat()..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 8,
+                onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
+                onValueChangeFinished = { st.saveStylus() },
+                modifier = Modifier.semantics { contentDescription = stabDesc }
+            )
+        }
+        // кривая нажима: пресеты и маленький график текущей кривой
+        Text("Чувствительность стилуса", fontSize = 13.sp)
+        val curve = PressureCurve.decode(st.pressureCurve)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PressureCurveGraph(curve, null, Modifier.widthIn(max = 84.dp).fillMaxWidth().aspectRatio(1.3f))
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val active = curve.preset()
+                PressureCurve.Preset.entries.forEach { pr ->
+                    FilterChip(selected = active == pr, onClick = { st.pressureCurve = pr.curve.encode(); st.saveStylus() },
+                        label = { Text(pr.title, fontSize = 11.sp) })
+                }
+            }
+        }
+        Text("Интерполяция штриха", fontSize = 13.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            com.vibetoon.domain.ui.StylusQuick.INTERPOLATION.forEach { (id, label) ->
+                FilterChip(selected = st.strokeInterpolation == id, onClick = { st.strokeInterpolation = id; st.saveStylus() }, label = { Text(label, fontSize = 11.sp) })
+            }
+        }
+        Text("Скорость → толщина: ${st.speedThickness}", fontSize = 13.sp)
+        val speedDesc = L("Скорость → толщина")
+        Slider(
+            value = st.speedThickness.toFloat().coerceIn(com.vibetoon.domain.paint.SpeedThickness.MIN.toFloat(), com.vibetoon.domain.paint.SpeedThickness.SLIDER_MAX.toFloat()),
+            valueRange = com.vibetoon.domain.paint.SpeedThickness.MIN.toFloat()..com.vibetoon.domain.paint.SpeedThickness.SLIDER_MAX.toFloat(), steps = 29,
+            onValueChange = { st.speedThickness = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(Math.round(it)) },
+            onValueChangeFinished = { st.saveStylus() },
+            modifier = Modifier.semantics { contentDescription = speedDesc }
+        )
+        Text("Наклон пера", fontSize = 13.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            com.vibetoon.domain.input.TiltMath.Mode.values().forEach { m ->
+                FilterChip(selected = st.stylusTilt == m.id, onClick = { st.stylusTilt = m.id; st.saveStylus() }, label = { Text(m.ru, fontSize = 11.sp) })
+            }
+        }
+        QuickSwitch("Ластик на обратном конце пера", st.stylusEraserTip) { st.stylusEraserTip = it; st.saveStylus() }
+        QuickSwitch("Определение касаний", st.touchDetection) { st.touchDetection = it; st.saveSprint68() }
+        QuickSwitch("Рисование пальцем", st.fingerDrawing) { st.fingerDrawing = it; st.saveSprint68() }
+        QuickSwitch("Показывать нажим при рисовании", st.pressureHud) { st.pressureHud = it; st.saveStylus() }
+        Text("Кривая, кнопка пера и тестовая площадка - в «Настройки» → «Стилус»", fontSize = 11.sp, color = muted)
+    }
+}
+
+@Composable
+private fun QuickSwitch(title: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}

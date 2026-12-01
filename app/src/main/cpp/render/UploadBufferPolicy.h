@@ -35,6 +35,19 @@ inline int bestFit(const std::vector<size_t>& capacities, size_t need) {
     return best;
 }
 
+// 0.4.0: то же по самому пулу - без временного вектора ёмкостей (выделения памяти под mutex на каждую загрузку).
+template <typename Pool>
+inline int bestFitIn(const Pool& pool, size_t need) {
+    int best = -1;
+    size_t bestCap = 0;
+    for (size_t i = 0; i < pool.size(); ++i) {
+        const size_t cap = pool[i].capacity();
+        if (!reusable(cap, need)) continue;
+        if (best < 0 || cap < bestCap) { best = static_cast<int>(i); bestCap = cap; }
+    }
+    return best;
+}
+
 // Возвращать ли освободившийся буфер в пул (иначе память отдаётся системе сразу).
 inline bool keep(size_t poolCount, size_t poolBytes, size_t capacity) {
     return capacity > 0 && capacity <= kMaxSingleBytes && poolCount < kMaxBuffers &&

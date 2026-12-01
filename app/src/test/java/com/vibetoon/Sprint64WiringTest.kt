@@ -69,6 +69,6 @@ class Sprint64WiringTest {
         assertTrue(c.contains("CellSync.commitAllowed(readCell, cellShown[id], id in cellBusy)"))
         val u = body("private fun updateCells(")
         assertTrue(u.contains("paintSizes[m.id] = intArrayOf(cellW, cellH)"))
-        assertTrue(u.contains("CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], act.file)"))
+        assertTrue(u.contains("CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], actFile)"))
     }
 }

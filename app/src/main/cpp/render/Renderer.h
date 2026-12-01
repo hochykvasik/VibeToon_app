@@ -14,6 +14,7 @@
 #include "render/BrushExtPolicy.h"
 #include "render/LayerBounds.h"
 #include "render/MaskPolicy.h"
+#include "render/PaintClipPolicy.h"
 #include "render/GroupCachePolicy.h"
 #include "render/TextureBudgetPolicy.h"
 #include "render/TexTombstones.h"
@@ -133,10 +134,15 @@ public:
     // размытие края 0..1, сдвиги тона/насыщенности/яркости (разброс цвета своей кисти).
     void paintDabs(const float* dabs, int count);
     // Gradient in screen-space affine layer coordinates; writes into the active paint transaction.
+    // 0.4.5: geometry - 11 чисел (g[10] != 0 - радиальный); режим ластика - стирающий градиент.
     bool paintGradient(int layerId, const float* geometry);
     // Конец штриха. commit = true: в out кладутся x, y, w, h (int32 LE) и два буфера RGBA premultiplied (до, после) для Undo;
     // false - возвращает слой к состоянию до штриха. Результат true, если штрих что-то изменил.
     bool paintEnd(bool commit, std::vector<uint8_t>& out);
+    // 0.4.4: выделение как маска рисования (см. PaintClipPolicy.h). key 0 - маски нет. cov - покрытие w x h (R8,
+    // строка 0 - строка 0 слоя), нужен только при paintClipNeedsData; bounds - охват x0, y0, x1, y1. Только из GL-потока.
+    bool paintClipNeedsData(uint64_t key) const;
+    bool paintSetClip(int layerId, uint64_t key, int w, int h, const int bounds[4], const uint8_t* cov);
     // Асинхронный конец штриха: чтение "до"/"после" идёт в PBO без остановки GPU (на больших штрихах синхронный glReadPixels
     // замораживал рендер на сотни мс). paintEndAsync ставит чтение в очередь, paintPoll отдаёт готовый результат в том же формате,
     // что и paintEnd: 1 - готово (out заполнен), 0 - ещё читается, -1 - очередь пуста / ошибка.
@@ -164,6 +170,7 @@ public:
     void clearShadows();
     // Идёт жест камеры: результаты эффектов можно переиспользовать с преобразованием вида.
     void setInteractive(bool on);
+    void setPlayback(bool on) { playback_ = on; }   // 0.4.0: см. UploadBudgetPolicy
     // Формы символов: слой-экземпляр [ids[i]] рисуется текстурой формы prim[i] (или fallback[i], пока основная не загружена)
     // в под-прямоугольнике своего квадрата rects[8*i..] (x, y, w, h для основной и для запасной; доли квадрата).
     // Список задаётся вместе со сценой, поэтому картинка формы и кадр сцены меняются в одном кадре GL.
@@ -248,9 +255,9 @@ private:
     void touchTex(int layerId) { ++texGen_[layerId]; }
 
     void restoreCanvasScissor();
-    void uploadPending();                        // не более kUploadBytesPerFrame за кадр
+    void uploadPending();                        // предел за кадр - UploadBudgetPolicy (при Play больше)
     void uploadShadows();                        // все теневые загрузки (снимок символа)
-    bool makeTexture(const PendingUpload& up, size_t bytes, Tex& t);
+    bool makeTexture(PendingUpload& up, size_t bytes, Tex& t);   // 0.4.0: забирает готовую альфу из up
     bool uploadViaPbo(const PendingUpload& up);  // Спринт 31: запись в привязанную текстуру через PBO
     GLuint uploadPbo_[2] = {0, 0};
     int uploadPboNext_ = 0;
@@ -369,6 +376,15 @@ private:
     bool paintEnsureTargets(int w, int h);
     void paintBake(int x, int y, int w, int h);
     void paintFreeTargets();
+    // 0.4.4: маска выделения для кисти/ластика/градиента
+    paintclip::Clip clip_;
+    GLuint clipTex_ = 0, progClip_ = 0;
+    uint64_t clipTexKey_ = 0;
+    int clipTexW_ = 0, clipTexH_ = 0;
+    GLint uClipStroke_ = -1, uClipMask_ = -1, uClipOpacity_ = -1;
+    bool paintClipOn_ = false;   // текущий штрих запекается через маску
+    bool clipProgram();
+    void freeClip(bool deleteGl);
     // 0.3.2: цели песочницы; 0.3.3: отдельно - цели превью списка кистей и цель вывода живого мазка
     struct SandTargets {
         GLuint canvasTex = 0, canvasFbo = 0, strokeTex = 0, strokeFbo = 0, outTex = 0, outFbo = 0;
@@ -396,6 +412,14 @@ private:
     GLuint meshVao_ = 0, meshVbo_ = 0, meshIbo_ = 0;
     GLint uSolidMvp_ = -1, uSolidColor_ = -1;
     GLint uTexMvp_ = -1, uTexOpacity_ = -1, uTexSampler_ = -1, uTexLod_ = -1, uBlLod_ = -1;
+    // 0.4.7: анизотропия слоёв-картинок (SamplingPolicy.h): аппаратная - на mip-текстурах, иначе выборки в шейдере
+    GLint uTexAniso_ = -1, uBlAniso_ = -1;
+    float aniso_ = 1.f;
+    int anisoTaps_ = 1;
+    static constexpr GLenum kGlTextureMaxAnisotropy = 0x84FE;      // GL_TEXTURE_MAX_ANISOTROPY_EXT
+    static constexpr GLenum kGlMaxTextureMaxAnisotropy = 0x84FF;   // GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT
+    // Для привязанной mip-текстуры слоя: аппаратная анизотропия, если она есть (вызывать после MIN_FILTER).
+    void applyAnisotropy() const { if (aniso_ > 1.f) glTexParameterf(GL_TEXTURE_2D, kGlTextureMaxAnisotropy, aniso_); }
     GLint uBlMvp_ = -1, uBlOpacity_ = -1, uBlTex_ = -1, uBlBackdrop_ = -1, uBlMode_ = -1, uBlClip_ = -1;
 
     GLuint curFbo_ = 0;
@@ -442,6 +466,7 @@ private:
     uint32_t texSalt_ = 0;                       // смена всех текстур разом (новый контекст, смена проекта)
     uint64_t epoch_ = 1;                         // любая смена сцены/текстур/размера делает кэш эффектов устаревшим
     bool interactive_ = false;
+    bool playback_ = false;
     std::vector<Item> scene_;
 };
 

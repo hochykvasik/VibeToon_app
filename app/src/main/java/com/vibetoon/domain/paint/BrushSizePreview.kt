@@ -58,6 +58,26 @@ object BrushSizePreview {
 
     fun roundnessOf(r: Float): Float = if (r.isFinite()) r.coerceIn(0.05f, 1f) else 1f
 
+    /** 0.4.4: подпись под кружком - размер в пикселях рисунка («12 px»; меньше 10 - с десятыми, как в поле «Размер»). */
+    fun label(size: Float): String {
+        if (!size.isFinite() || size <= 0f) return "0 px"
+        return if (size < 10f) "${Math.round(size * 10f) / 10f} px" else "${Math.round(size)} px"
+    }
+
+    /** Точка подписи: середина контура по X и его нижний край по Y (экран); null - контур пуст или с NaN. */
+    fun labelAnchor(outline: FloatArray): Pair<Float, Float>? {
+        if (outline.size < 6) return null
+        var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
+        var i = 0
+        while (i + 1 < outline.size) {
+            val x = outline[i]; val y = outline[i + 1]
+            if (!x.isFinite() || !y.isFinite()) return null
+            if (x < minX) minX = x; if (x > maxX) maxX = x; if (y > maxY) maxY = y
+            i += 2
+        }
+        return (minX + maxX) / 2f to maxY
+    }
+
     /**
      * Контур кружка вокруг ([cx], [cy]) - экранные точки x0, y0, x1, y1... ([segments] штук). Пустой массив - размер
      * не задан или кружок меньше [MIN_RADIUS_PX].

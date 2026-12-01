@@ -65,8 +65,12 @@ data class Animation(
 
 /** Часы воспроизведения: кадр по прошедшему времени (не по числу вызовов), цикл по длительности. */
 object PlaybackMath {
-    fun frameAt(elapsedNanos: Long, fps: Int, startFrame: Int, durationFrames: Int, loop: Boolean = true): Int {
-        val advanced = elapsedNanos * fps / 1_000_000_000L
+    fun frameAt(elapsedNanos: Long, fps: Int, startFrame: Int, durationFrames: Int, loop: Boolean = true): Int =
+        frameAfter(elapsedNanos * fps / 1_000_000_000L, startFrame, durationFrames, loop)
+
+    /** 0.4.0: то же по числу прошедших кадров (его считает [PlaybackSync.elapsedFrames] с запасом на дрожание vsync). */
+    fun frameAfter(advanced: Long, startFrame: Int, durationFrames: Int, loop: Boolean = true): Int {
+        if (durationFrames <= 0) return 0
         return if (loop) ((startFrame + advanced) % durationFrames).toInt()
         else minOf(startFrame + advanced, (durationFrames - 1).toLong()).toInt()   // без цикла: остановка на последнем кадре
     }

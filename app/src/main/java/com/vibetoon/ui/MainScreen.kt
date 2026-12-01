@@ -79,6 +79,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
@@ -381,7 +382,10 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
     val liveState = vm.selLive.collectAsStateWithLifecycle()
     val piece by vm.selFloat.collectAsStateWithLifecycle()
     val projectBg by vm.projectBg.collectAsStateWithLifecycle()
-    val bmp = if (com.vibetoon.ui.theme.LocalAppSettings.current?.selectionMaskVisible != false) so.bmp else null
+    // 0.4.4: с кистью/ластиком/заливкой выделение - маска рисования: виден только контур, без заливки поверх штрихов
+    val selTool by vm.rasterTool.collectAsStateWithLifecycle()
+    val fillOn = com.vibetoon.domain.raster.SelectionClip.showFill(selTool == RasterTool.SELECT)
+    val bmp = if (fillOn && com.vibetoon.ui.theme.LocalAppSettings.current?.selectionMaskVisible != false) so.bmp else null
     if (bmp == null && drag == null && so.outline.isEmpty() && so.frame.size < 8 && liveState.value == null) return
     val piecePaints = androidx.compose.runtime.remember(projectBg) {
         val hole = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
@@ -1189,6 +1193,7 @@ private fun RulerGuideLayer(vm: MainViewModel) {
     val guide by vm.rulerGuide.collectAsStateWithLifecycle()
     val mode by vm.rulerMode.collectAsStateWithLifecycle()
     val gradient by vm.gradientMode.collectAsStateWithLifecycle()
+    val radial by vm.gradientRadial.collectAsStateWithLifecycle()
     if (guide.size != 4) return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val a = Offset(guide[0], guide[1]); val b = Offset(guide[2], guide[3])
@@ -1197,7 +1202,13 @@ private fun RulerGuideLayer(vm: MainViewModel) {
         if (mode == com.vibetoon.domain.paint.RulerPath.Mode.COMPASS) {
             drawCircle(color, radius, a, style = Stroke(2.dp.toPx()))
             drawLine(color.copy(alpha = .7f), a, b, strokeWidth = 1.dp.toPx())
-        } else if (gradient || mode == com.vibetoon.domain.paint.RulerPath.Mode.LINE) {
+        } else if (gradient && radial) {
+            // 0.4.5: радиальный градиент - центр в точке касания, край круга под пальцем
+            drawCircle(Color.Black, radius, a, style = Stroke(4.dp.toPx()))
+            drawCircle(color, radius, a, style = Stroke(2.dp.toPx()))
+            drawLine(color.copy(alpha = .7f), a, b, strokeWidth = 1.dp.toPx())
+            drawCircle(color, 4.dp.toPx(), a)
+                } else if (gradient || mode == com.vibetoon.domain.paint.RulerPath.Mode.LINE) {
             drawLine(Color.Black, a, b, strokeWidth = 4.dp.toPx())
             drawLine(color, a, b, strokeWidth = 2.dp.toPx())
         }
@@ -1499,7 +1510,22 @@ private fun BrushSizePreviewLayer(vm: MainViewModel) {
     val pts by vm.sizePreview.collectAsStateWithLifecycle()
     val p = pts ?: return
     if (p.size < 6) return
+    // 0.4.4: под кружком - число: размер кисти/ластика в пикселях рисунка
+    val tool by vm.paintTool.collectAsStateWithLifecycle()
+    val brushNow by vm.brush.collectAsStateWithLifecycle()
+    val eraserNow by vm.eraser.collectAsStateWithLifecycle()
+    val sizeNow = if (tool == MainViewModel.PaintTool.ERASER) eraserNow.size else brushNow.size
+    val label = com.vibetoon.domain.paint.BrushSizePreview.label(sizeNow)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        com.vibetoon.domain.paint.BrushSizePreview.labelAnchor(p)?.let { (lx, ly) ->
+            val layout = measurer.measure(label, androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp))
+            val tl = Offset(lx - layout.size.width / 2f, (ly + 6.dp.toPx()).coerceAtMost(size.height - layout.size.height - 2f))
+            drawRoundRect(Color.Black.copy(alpha = 0.55f), tl - Offset(6.dp.toPx(), 2.dp.toPx()),
+                androidx.compose.ui.geometry.Size(layout.size.width + 12.dp.toPx(), layout.size.height + 4.dp.toPx()),
+                androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
+            drawText(layout, topLeft = tl)
+        }
         val path = androidx.compose.ui.graphics.Path().apply {
             moveTo(p[0], p[1])
             var i = 2

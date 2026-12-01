@@ -63,7 +63,7 @@ class Sprint60WiringTest {
     }
 
     @Test fun shellUsesWindowClassLayout() {
-        assertTrue(shell.contains("com.vibetoon.domain.ui.EditorLayout.of(maxWidth.value, maxHeight.value, leftHanded)"))
+        assertTrue(shell.contains("com.vibetoon.domain.ui.EditorLayout.of(maxWidth.value, maxHeight.value, leftHanded, phoneOverride = phoneNow)"))
         assertFalse("старый порог по ширине", shell.contains("PHONE_MAX"))
         assertTrue(shell.contains("CompositionLocalProvider(LocalPhone provides spec.phone)"))
         assertTrue(shell.contains("EditorLayout.timelineHeight(spec, maxHdp, userTimelineDp)"))

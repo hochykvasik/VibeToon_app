@@ -185,6 +185,17 @@ static jboolean uploadBitmap(JNIEnv* env, jint layerId, jobject bitmap, bool che
         }
     }
     AndroidBitmap_unlockPixels(env, bitmap);
+    // 0.4.0: альфа-канал для hit-test считается здесь (поток загрузчика), а не проходом по всем пикселям на GL-потоке;
+    // не хватило памяти - GL-поток посчитает его сам, как раньше
+    if (!shadow) {
+        try {
+            const size_t px = static_cast<size_t>(info.width) * info.height;
+            up.alpha.resize(px);
+            const uint8_t* rgba = up.rgba.data();
+            uint8_t* a = up.alpha.data();
+            for (size_t i = 0; i < px; ++i) a[i] = rgba[i * 4 + 3];
+        } catch (const std::bad_alloc&) { up.alpha = std::vector<uint8_t>(); }
+    }
     if (shadow) { vt::uploadQueue::pushShadow(std::move(up)); return JNI_TRUE; }
     if (checked) {
         // pushIfCurrent при отказе буфер не забирает: устаревший кадр возвращает память в пул
@@ -230,6 +241,12 @@ Java_com_vibetoon_nativebridge_RenderNative_pendingUploadBytes(JNIEnv*, jobject)
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setInteractive(JNIEnv*, jobject, jlong h, jboolean on) {
     R(h)->setInteractive(on == JNI_TRUE);
+}
+
+// 0.4.0: идёт Play - рисунки кадра загружаются в текстуры за один кадр GL (UploadBudgetPolicy).
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_setPlayback(JNIEnv*, jobject, jlong h, jboolean on) {
+    R(h)->setPlayback(on == JNI_TRUE);
 }
 
 // Формы символов для экземпляров: применяется вместе со сценой (тот же кадр GL).
@@ -524,6 +541,28 @@ Java_com_vibetoon_nativebridge_RenderNative_stageBrushExt(JNIEnv* env, jobject, 
                         static_cast<uint64_t>(patKey), pb.empty() ? nullptr : pb.data(), pw, ph);
 }
 
+// 0.4.4: маска выделения для следующих штрихов слоя layerId (key 0 - снять). Покрытие cov (w*h байт) читается из
+// Java, только если такой маски на GPU ещё нет: повторные штрихи в том же выделении не копируют мегабайты.
+JNIEXPORT jboolean JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_paintClip(JNIEnv* env, jobject, jlong h, jint layerId, jlong key, jint w, jint hh,
+                                                     jintArray bounds, jbyteArray cov) {
+    const uint64_t k = static_cast<uint64_t>(key);
+    if (k == 0 || !bounds || env->GetArrayLength(bounds) < 4) return R(h)->paintSetClip(layerId, 0, 0, 0, nullptr, nullptr) ? JNI_TRUE : JNI_FALSE;
+    jint b[4]; env->GetIntArrayRegion(bounds, 0, 4, b);
+    const int bi[4] = {b[0], b[1], b[2], b[3]};
+    if (!R(h)->paintClipNeedsData(k)) return R(h)->paintSetClip(layerId, k, w, hh, bi, nullptr) ? JNI_TRUE : JNI_FALSE;
+    size_t n = 0;
+    if (!cov || !vt::paintclip::maskBytes(w, hh, n) || static_cast<size_t>(env->GetArrayLength(cov)) < n) {
+        R(h)->paintSetClip(layerId, 0, 0, 0, nullptr, nullptr);
+        return JNI_FALSE;
+    }
+    jbyte* c = env->GetByteArrayElements(cov, nullptr);
+    if (!c) return JNI_FALSE;
+    const bool ok = R(h)->paintSetClip(layerId, k, w, hh, bi, reinterpret_cast<const uint8_t*>(c));
+    env->ReleaseByteArrayElements(cov, c, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
 // count штампов по kDabStride float (DabStroker.STRIDE): x, y, радиус, непрозрачность, поворот, размытие, сдвиги HSV
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_paintDabs(JNIEnv* env, jobject, jlong h, jfloatArray dabs, jint count) {
@@ -536,8 +575,10 @@ Java_com_vibetoon_nativebridge_RenderNative_paintDabs(JNIEnv* env, jobject, jlon
 
 JNIEXPORT jboolean JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_paintGradient(JNIEnv* env, jobject, jlong h, jint layerId, jfloatArray geometry) {
-    if (!geometry || env->GetArrayLength(geometry) != 10) return JNI_FALSE;
-    float g[10]; env->GetFloatArrayRegion(geometry, 0, 10, g);
+    // 0.4.5: 10 чисел - линейный градиент (как раньше), 11-е - признак радиального
+    const jsize n = geometry ? env->GetArrayLength(geometry) : 0;
+    if (n != 10 && n != 11) return JNI_FALSE;
+    float g[11] = {0.f}; env->GetFloatArrayRegion(geometry, 0, n, g);
     return R(h)->paintGradient(layerId, g) ? JNI_TRUE : JNI_FALSE;
 }
 

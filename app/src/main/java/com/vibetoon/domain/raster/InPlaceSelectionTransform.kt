@@ -119,6 +119,13 @@ object InPlaceSelectionTransform {
             outMask[y * width + x] = 1; count++
         }
         val acc = DoubleArray(4)
+        val at = DoubleArray(6)
+        // 0.4.7: ½/2× и жест - цвет билинейно/по площади (RasterSampler), как в SelectionMirror/FreeSelectionTransform
+        fun putSampled(x: Int, y: Int) {
+            val d = ((y - uy) * uw + (x - ux)) * 4
+            RasterSampler.over(after, d, acc)
+            outMask[y * width + x] = 1; count++
+        }
         for (y in ct until cb) for (x in cl until cr) {
             when (op) {
                 is Op.Move -> {
@@ -139,47 +146,30 @@ object InPlaceSelectionTransform {
                             (((u + .5f) * b.w / outW).toInt().coerceAtMost(b.w - 1)) to (((v + .5f) * b.h / outH).toInt().coerceAtMost(b.h - 1))
                     }
                     val k = (b.y + sy) * width + b.x + sx
-                    if (mask[k].toInt() != 0) put(x, y, k)
+                    if (mask[k].toInt() == 0) continue
+                    val o = op.operation
+                    if (o == SelectionMirror.Operation.SCALE_HALF || o == SelectionMirror.Operation.SCALE_DOUBLE) {
+                        SelectionMirror.scaleColor(rgba, offset, width, height, mask, b, outW, outH, u, v, k, acc)
+                        putSampled(x, y)
+                    } else put(x, y, k)
                 }
                 is Op.Gesture -> {
                     val m = matrix!!
                     val d = m.a * m.a + m.b * m.b
                     val dx = x + .5 - m.tx; val dy = y + .5 - m.ty
-                    val sx = floor((m.a * dx + m.b * dy) / d).toInt(); val sy = floor((-m.b * dx + m.a * dy) / d).toInt()
+                    val fx = (m.a * dx + m.b * dy) / d; val fy = (-m.b * dx + m.a * dy) / d
+                    val sx = floor(fx).toInt(); val sy = floor(fy).toInt()
                     if (sx !in 0 until width || sy !in 0 until height) continue
                     val k = sy * width + sx
-                    if (mask[k].toInt() != 0) put(x, y, k)
+                    if (mask[k].toInt() == 0) continue
+                    FreeSelectionTransform.sampleGesture(m, d, rgba, width, height, mask, fx, fy, k, acc, offset)
+                    putSampled(x, y)
                 }
                 is Op.Warp -> {
-                    val inv = inverse!!; val src = op.box.src
-                    val X = x + .5; val Y = y + .5
-                    val w = inv[6] * X + inv[7] * Y + inv[8]
-                    if (w <= 1e-12 || !w.isFinite()) continue
-                    val u = (inv[0] * X + inv[1] * Y + inv[2]) / w
-                    val v = (inv[3] * X + inv[4] * Y + inv[5]) / w
-                    if (u < 0 || u > 1 || v < 0 || v > 1) continue
-                    val sx = src.x + u * src.w - .5; val sy = src.y + v * src.h - .5
-                    val x0 = floor(sx).toInt(); val y0 = floor(sy).toInt()
-                    val fx = sx - x0; val fy = sy - y0
-                    var cover = 0.0
-                    acc.fill(0.0)
-                    for (j in 0..1) for (i in 0..1) {
-                        val px = x0 + i; val py = y0 + j
-                        if (px !in 0 until width || py !in 0 until height || mask[py * width + px].toInt() == 0) continue
-                        val wt = (if (i == 0) 1 - fx else fx) * (if (j == 0) 1 - fy else fy)
-                        if (wt <= 0) continue
-                        cover += wt
-                        val k = offset + (py * width + px) * 4
-                        for (c in 0..3) acc[c] += wt * (rgba[k + c].toInt() and 255)
-                    }
+                    if (!RasterSampler.warpAt(inverse!!, op.box.src, x + .5, y + .5, at)) continue
+                    val cover = RasterSampler.sample(rgba, offset, width, height, mask, at[0], at[1], at[2], at[3], at[4], at[5], acc)
                     if (cover < .5) continue
-                    val d = ((y - uy) * uw + (x - ux)) * 4
-                    outMask[y * width + x] = 1; count++
-                    val sa = (acc[3] / cover).toInt().coerceIn(0, 255); val inv255 = 255 - sa
-                    for (c in 0..3) {
-                        val s = (acc[c] / cover).toInt().coerceIn(0, 255)
-                        after[d + c] = min(255, s + (after[d + c].toInt() and 255) * inv255 / 255).toByte()
-                    }
+                    putSampled(x, y)
                 }
             }
         }

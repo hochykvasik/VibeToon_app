@@ -24,6 +24,16 @@ object FreeSelectionTransform {
         if (!scale.isFinite() || scale !in .25..4.0) return null
         return Matrix(a, b, g.endA.x - a*g.a.x + b*g.a.y, g.endA.y - b*g.a.x - a*g.a.y)
     }
+    /**
+     * 0.4.7: цвет для точки (fx, fy) исходного слоя при жесте [t]: билинейно, при уменьшении - по площади следа
+     * (якобиан обратного подобия: 1/масштаб). Если рядом нет выделенных отсчётов - цвет пикселя [source].
+     */
+    internal fun sampleGesture(t: Matrix, d: Double, rgba: ByteArray, width: Int, height: Int, mask: ByteArray,
+                               fx: Double, fy: Double, source: Int, acc: DoubleArray, offset: Int = 0) {
+        val c = RasterSampler.sample(rgba, offset, width, height, mask, fx, fy, t.a / d, -t.b / d, t.b / d, t.a / d, acc)
+        if (c <= 0.0) for (k in 0..3) acc[k] = (rgba[offset + source * 4 + k].toInt() and 255).toDouble()
+    }
+
     fun prepare(media: MediaItem, rgba: ByteArray, offset: Int, width: Int, height: Int, mask: ByteArray,
                 gesture: Gesture, budget: Long): ExpandedLayerSnapshot.Change? {
         val n = width.toLong() * height
@@ -42,16 +52,19 @@ object FreeSelectionTransform {
         val before = rgba.copyOfRange(offset, offset + n.toInt() * 4); val after = before.copyOf(); val outMask = ByteArray(mask.size)
         for (i in mask.indices) if (mask[i].toInt() != 0) for (c in 0..3) after[i * 4 + c] = 0
         val d = t.a*t.a + t.b*t.b
+        val acc = DoubleArray(4)
         var count = 0
         for (y in top.toInt() until bottom.toInt()) for (x in left.toInt() until right.toInt()) {
             val dx = x + .5 - t.tx; val dy = y + .5 - t.ty
-            val sx = floor((t.a*dx + t.b*dy) / d).toInt(); val sy = floor((-t.b*dx + t.a*dy) / d).toInt()
+            val fx = (t.a*dx + t.b*dy) / d; val fy = (-t.b*dx + t.a*dy) / d
+            val sx = floor(fx).toInt(); val sy = floor(fy).toInt()
             if (sx !in 0 until width || sy !in 0 until height) continue
             val source = sy * width + sx
             if (mask[source].toInt() == 0) continue
             val target = y * width + x; outMask[target] = 1; count++
-            val alpha = before[source * 4 + 3].toInt() and 255; val inv = 255 - alpha
-            for (c in 0..3) after[target * 4 + c] = minOf(255, (before[source * 4 + c].toInt() and 255) + (after[target * 4 + c].toInt() and 255) * inv / 255).toByte()
+            // 0.4.7: форма выделения - как раньше (ближайший пиксель), цвет - билинейно/по площади вместо «кубиков»
+            sampleGesture(t, d, before, width, height, mask, fx, fy, source, acc)
+            RasterSampler.over(after, target * 4, acc)
         }
         if (count == 0) return null
         return ExpandedLayerSnapshot.Change(ExpandedLayerSnapshot.State(media, width, height, before),

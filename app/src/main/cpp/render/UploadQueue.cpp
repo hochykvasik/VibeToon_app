@@ -124,10 +124,8 @@ std::vector<uint8_t> acquireBuffer(size_t bytes) {
     std::vector<uint8_t> out;
     {
         std::lock_guard<std::mutex> l(g_poolMu);
-        std::vector<size_t> caps;
-        caps.reserve(g_pool.size());
-        for (const auto& b : g_pool) caps.push_back(b.capacity());
-        const int i = uploadbuf::bestFit(caps, bytes);
+        // 0.4.0: выбор без временного вектора ёмкостей (раньше - выделение памяти под mutex на каждую загрузку)
+        const int i = uploadbuf::bestFitIn(g_pool, bytes);
         if (i >= 0) {
             out = std::move(g_pool[static_cast<size_t>(i)]);
             g_pool.erase(g_pool.begin() + i);

@@ -22,7 +22,9 @@ data class FrameParams(
     /** Спринт 42: видимая область холста на поверхности (см. ViewRectFit) или null - вся поверхность. */
     val viewRect: FloatArray? = null,
     /** Спринт 42: область плавно меняется (выезд панели) - кэш эффектов рисуется с преобразованием, как при жесте. */
-    val viewRectMoving: Boolean = false
+    val viewRectMoving: Boolean = false,
+    /** 0.4.0: идёт Play - загрузки рисунков кадра не делятся между кадрами GL. */
+    val playback: Boolean = false
 )
 
 /** Адаптер колбэков GLSurfaceView -> C++. Работает на GL-потоке. */
@@ -107,6 +109,7 @@ class VtRenderer(
             lastScene?.canvasWidth ?: 0, lastScene?.canvasHeight ?: 0)
         RenderNative.setCamera(handle, cam.zoom, cam.panX, cam.panY, cam.rotDeg, cam.flipX, cam.flipY)
         RenderNative.setInteractive(handle, p.interactive || p.viewRectMoving)
+        RenderNative.setPlayback(handle, p.playback)
         RenderNative.setSelection(handle, p.selectionQuad)
         RenderNative.setBackground(handle, lastScene?.backgroundOverride ?: p.background)
         val t0 = if (RenderMetrics.enabled) System.nanoTime() else 0L
@@ -209,6 +212,8 @@ class VtRenderer(
                          flags: Int, opacity: Float, w: Int, h: Int, rect: IntArray): ByteArray? =
         if (handle == 0L) null else RenderNative.brushSandboxLive(handle, mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, flags, opacity, w, h, rect)
     fun paintDabs(dabs: FloatArray, count: Int) { if (handle != 0L) RenderNative.paintDabs(handle, dabs, count) }
+    fun paintClip(layerId: Int, key: Long, w: Int, h: Int, bounds: IntArray?, cov: ByteArray?): Boolean =
+        handle != 0L && RenderNative.paintClip(handle, layerId, key, w, h, bounds, cov)
     /** 0.3.0: кончик/узор/режим своей кисти для следующего paintBegin/brushPreview; null - кисть как в 0.2. */
     fun stageBrushExt(gpu: com.vibetoon.domain.paint.BrushGpu.Gpu?) {
         if (handle == 0L) return
@@ -343,7 +348,9 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     var onContextRecreated: (() -> Unit)? = null
     /** Пакет 29: события памяти текстур (пары [вид, id], см. TextureEvents); вызывается ИЗ GL-потока. */
     var onTextureEvents: ((IntArray) -> Unit)? = null
-    private val vtRenderer = VtRenderer({ pendingScene.getAndSet(null) }, { params.get() }, { requestRender() }, { rendererReady.complete(Unit) },
+    // 0.4.0: новая сцена забирается, когда рисунки её кадра поставлены в очередь загрузки (ScenePresentFence):
+    // сцена и рисунки покадровых слоёв появляются в одном кадре GL
+    private val vtRenderer = VtRenderer({ takePresentableScene() }, { params.get() }, { requestRender() }, { rendererReady.complete(Unit) },
         { onContextRecreated?.invoke() }, ::computeTextureBudget, { ev -> onTextureEvents?.invoke(ev) })
 
     /** Пакет 29: бюджет текстур по памяти устройства (ActivityManager) и возможностям GPU. */
@@ -527,6 +534,24 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
+    /** GL-поток: сцена, если барьер показа снят; иначе null (кадр рисуется с прежней сценой) и перепроверка по таймауту. */
+    private fun takePresentableScene(): SceneData? {
+        val fence = RenderHost.presentFence
+        if (pendingScene.get() == null) return null
+        if (!fence.settled()) {
+            val waitMs = (fence.remainingNanos() / 1_000_000L).coerceIn(1L, 100L)
+            postDelayed({ requestRender() }, waitMs)
+            return null
+        }
+        return pendingScene.getAndSet(null)
+    }
+
+    /** 0.4.0: идёт Play - рендерер грузит рисунки кадра за один vsync (UploadBudgetPolicy), а не частями. */
+    fun setPlayback(on: Boolean) {
+        val prev = params.getAndUpdate { it.copy(playback = on) }
+        if (prev.playback != on) requestRender()
+    }
+
     /** Из любого потока: новая сцена применится на ближайшем кадре. */
     fun setScene(scene: SceneData) {
         pendingScene.set(scene)
@@ -641,7 +666,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?,
         gpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null, callback: (Boolean) -> Unit
     ) {
-        queueEvent { vtRenderer.stageBrushExt(gpu); callback(vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)); requestRender() }
+        queueEvent { flushDabs(); vtRenderer.stageBrushExt(gpu); callback(vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)); requestRender() }
     }
 
     /** Превью кисти w x h (см. RenderNative.brushPreview); callback ИЗ GL-потока. */
@@ -676,15 +701,38 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         }
     }
 
-    /** Пакет штампов (DabStroker.STRIDE float на штамп); превью сразу запекается в слой. */
+    /**
+     * 0.4.4: маска выделения для следующих штрихов (ставится в очередь GL перед paintBegin). [clip] null - маски нет.
+     */
+    fun paintClip(layerId: Int, clip: com.vibetoon.domain.raster.SelectionClip.Gpu?) {
+        queueEvent {
+            if (clip == null) vtRenderer.paintClip(layerId, 0L, 0, 0, null, null)
+            else vtRenderer.paintClip(layerId, clip.key, clip.w, clip.h, clip.bounds, clip.coverage)
+        }
+    }
+
+    /**
+     * Пакет штампов (DabStroker.STRIDE float на штамп); превью запекается в слой. 0.4.5: штампы копятся в [dabBatch] и
+     * уходят в native одной задачей на кадр GL (одно запекание и одни mip-уровни вместо запекания на каждую точку пера).
+     */
     fun paintDabs(dabs: FloatArray, count: Int) {
-        queueEvent { vtRenderer.paintDabs(dabs, count) }
-        requestRender()
+        if (dabBatch.add(dabs, count)) {
+            queueEvent { flushDabs() }
+            requestRender()
+        }
+    }
+
+    private val dabBatch = com.vibetoon.domain.paint.DabBatch()
+
+    /** Только GL-поток: накопленные штампы - в native одним пакетом (перед концом/отменой штриха - обязательно). */
+    private fun flushDabs() {
+        val d = dabBatch.take() ?: return
+        vtRenderer.paintDabs(d, d.size / com.vibetoon.domain.paint.DabStroker.STRIDE)
     }
 
     /** Конец штриха; [callback] получает пиксели "до" и "после" (см. RenderNative.paintEnd) ИЗ GL-потока. */
     fun paintEnd(commit: Boolean, callback: (ByteArray?) -> Unit) {
-        queueEvent { callback(vtRenderer.paintEnd(commit)); requestRender() }
+        queueEvent { flushDabs(); callback(vtRenderer.paintEnd(commit)); requestRender() }
     }
 
     /**
@@ -693,6 +741,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
      */
     fun paintEndSoft(layerId: Int, callback: (ByteArray?) -> Unit) {
         queueEvent {
+            flushDabs()
             if (!vtRenderer.paintEndAsync(layerId)) { paintReady(callback, vtRenderer.paintEnd(true)); requestRender(); return@queueEvent }
             paintReads.enqueueAsync(callback)
             pumpPaintReads()
@@ -702,6 +751,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     /** One GL queue operation: failed gradients are cancelled, never committed without history. */
     fun paintGradientEnd(layerId: Int, geometry: FloatArray, callback: (ByteArray?) -> Unit) {
         queueEvent {
+            flushDabs()
             if (!vtRenderer.paintGradient(layerId, geometry)) {
                 vtRenderer.paintEnd(false); paintReady(callback, null); requestRender(); return@queueEvent
             }
@@ -882,6 +932,9 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
 object RenderHost {
     @Volatile
     var view: VtGLSurfaceView? = null
+
+    /** 0.4.0: барьер показа сцены кадра вместе с его рисунками; переживает пересоздание вида. */
+    val presentFence = com.vibetoon.domain.render.ScenePresentFence().apply { onSettled = { view?.requestRender() } }
 
     /** Спринт 42: последняя видимая область холста (x, y, w, h) - переживает пересоздание вида. */
     @Volatile

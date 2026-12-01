@@ -16,6 +16,8 @@ class Mesh(val verts: FloatArray, val tris: IntArray) {
 object MeshMath {
     const val MAX_VERTS = 1024
     const val ID_BASE = 100_000_000
+    /** 0.4.2: ячейка «Сетки по альфе» остаётся, если в ней есть пиксель с альфой больше этого (шум ниже - пусто). */
+    const val ALPHA_CELL_MIN = 2
 
     fun vertexId(layerId: Int, k: Int) = ID_BASE + layerId * MAX_VERTS + k
     fun isVertexId(id: Int) = id >= ID_BASE
@@ -52,6 +54,16 @@ object MeshMath {
 
     /** Все id вершин сетки слоя (для очистки данных). */
     fun ids(layerId: Int, mesh: Mesh): Set<Int> = (0 until mesh.count).mapTo(HashSet()) { vertexId(layerId, it) }
+
+    /**
+     * 0.4.2: все возможные id вершин слоя (0 until [MAX_VERTS]). Новая сетка чистит именно их, а не только вершины прежней
+     * сетки: «осиротевшие» смещения (сетка не загрузилась из проекта, ключи скопированного слоя) иначе сразу сдвигали бы
+     * вершины только что созданной сетки - картинка искажалась до первого касания узлов.
+     */
+    fun allIds(layerId: Int): Set<Int> = (0 until MAX_VERTS).mapTo(HashSet(MAX_VERTS * 2)) { vertexId(layerId, it) }
+
+    /** 0.4.2: сетка в исходном положении рисует слой без искажений - все смещения нулевые и конечные. */
+    fun isRest(offsets: FloatArray): Boolean = offsets.all { it == 0f }
 
     /**
      * Равномерная сетка: около [density] ячеек по длинной стороне слоя w x h (пиксели), вершин не больше MAX_VERTS.
@@ -283,7 +295,8 @@ object MeshMath {
 
     /**
      * Сетка по контуру: ячейки обычной сетки (как в [generate]) остаются, если в них есть непрозрачные пиксели
-     * (альфа > 20 в карте alpha размером aw x ah). null, если слой полностью прозрачен.
+     * (альфа > [ALPHA_CELL_MIN] в карте alpha размером aw x ah; 0.4.2: было > 20 - мягкий край кисти и свечение
+     * в почти прозрачных ячейках обрезались сразу после создания сетки). null, если слой полностью прозрачен.
      */
     fun fromAlpha(w: Int, h: Int, alpha: ByteArray, aw: Int, ah: Int, density: Int): Mesh? {
         if (aw <= 0 || ah <= 0 || alpha.size < aw * ah) return null
@@ -300,7 +313,7 @@ object MeshMath {
             val x0 = (i * aw) / cols; val x1 = (((i + 1) * aw + cols - 1) / cols).coerceAtMost(aw)
             val y0 = (j * ah) / rows; val y1 = (((j + 1) * ah + rows - 1) / rows).coerceAtMost(ah)
             var solid = false
-            loop@ for (y in y0 until y1) for (x in x0 until x1) if ((alpha[y * aw + x].toInt() and 0xFF) > 20) { solid = true; break@loop }
+            loop@ for (y in y0 until y1) for (x in x0 until x1) if ((alpha[y * aw + x].toInt() and 0xFF) > ALPHA_CELL_MIN) { solid = true; break@loop }
             if (!solid) continue
             val a = vid(i, j); val b = vid(i + 1, j); val c = vid(i, j + 1); val d = vid(i + 1, j + 1)
             tris.add(a); tris.add(b); tris.add(c); tris.add(b); tris.add(d); tris.add(c)
@@ -407,8 +420,14 @@ object MeshMath {
                 return false
             }
             fun add(x: Float, y: Float) { grid.getOrPut(cell(x) * 100003L + cell(y)) { ArrayList() }.add(px.size / 2); px.add(x); px.add(y) }
+            // 0.4.2: фигура упирается в край слоя - точки контура ложатся ровно на край (раньше - в центр крайнего пикселя
+            // карты, и полоска шириной в полпикселя карты, до 8 px слоя, пропадала: сетка «съедала» край рисунка сразу
+            // после создания). Углы слоя, занятые фигурой, ставятся первыми.
+            fun ex(x: Int) = if (x == 0) 0f else if (x == aw - 1) aw.toFloat() else x + 0.5f
+            fun ey(y: Int) = if (y == 0) 0f else if (y == ah - 1) ah.toFloat() else y + 0.5f
+            for ((cx, cy) in listOf(0 to 0, aw - 1 to 0, 0 to ah - 1, aw - 1 to ah - 1)) if (inM(cx, cy)) add(ex(cx), ey(cy))
             for (b in boundary) {
-                val x = (b % aw) + 0.5f; val y = (b / aw) + 0.5f
+                val x = ex(b % aw); val y = ey(b / aw)
                 if (!near(x, y, s * 0.6f)) add(x, y)
             }
             val si = s * 1.7f

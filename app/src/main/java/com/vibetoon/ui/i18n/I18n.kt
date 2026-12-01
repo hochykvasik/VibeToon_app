@@ -96,15 +96,18 @@ private val resCache = HashMap<String, Resources>()
 private fun stringsFor(ctx: Context, lang: String): Resources = synchronized(resCache) {
     resCache.getOrPut(lang) {
         val cfg = Configuration(ctx.applicationContext.resources.configuration)
-        cfg.setLocale(Locale(lang))
+        cfg.setLocale(localeFor(lang))
         ctx.applicationContext.createConfigurationContext(cfg).resources
     }
 }
 
-/** Контекст с локалью [lang] ("ru" или "en"): ресурсы строк берутся из соответствующей папки values. */
+/** 0.4.2: локаль языка приложения: «zh» -> zh-CN (values-zh-rCN), «ru»/«en» - без региона. */
+fun localeFor(lang: String): Locale = com.vibetoon.domain.settings.AppLanguage.localeParts(lang).let { (l, r) -> if (r.isEmpty()) Locale(l) else Locale(l, r) }
+
+/** Контекст с локалью [lang] ("ru", "en" или "zh"): ресурсы строк берутся из соответствующей папки values. */
 fun localizedContext(base: Context, lang: String): Context {
     val cfg = Configuration(base.resources.configuration)
-    cfg.setLocale(Locale(lang))
+    cfg.setLocale(localeFor(lang))
     val res: Resources = base.createConfigurationContext(cfg).resources
     return object : ContextWrapper(base) {
         override fun getResources(): Resources = res

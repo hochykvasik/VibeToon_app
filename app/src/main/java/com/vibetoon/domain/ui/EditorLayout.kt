@@ -52,10 +52,41 @@ object EditorLayout {
         val labelMaxChars: Int
     )
 
-    fun of(widthDp: Float, heightDp: Float, leftHanded: Boolean): Spec {
+    /**
+     * 0.3.9.1: телефон становится планшетом от [PHONE_SHORT_SIDE_DP], а планшет телефоном - только ниже этого порога
+     * (запас против дрожания у границы: окно 601 dp, на миг ставшее 590, остаётся планшетом).
+     */
+    const val TABLET_TO_PHONE_DP = 560f
+
+    /**
+     * 0.3.9.1: класс окна (телефон или планшет) по ПОЛНОМУ размеру окна редактора - без отступов системных панелей.
+     * Раньше класс считался по месту ПОСЛЕ отступов: у Galaxy Tab A7 Lite (около 1007 x 601 dp) открытое меню «+» на
+     * правой панели выводило панель задач Samsung, высота падала примерно до 553 dp, редактор на миг становился
+     * «телефоном» и закрывал правую панель вместе с меню. [wasPhone] - прежний класс (null - первый расчёт).
+     */
+    fun phoneClass(fullWidthDp: Float, fullHeightDp: Float, wasPhone: Boolean?): Boolean {
+        val w = if (fullWidthDp.isFinite()) max(0f, fullWidthDp) else 0f
+        val h = if (fullHeightDp.isFinite()) max(0f, fullHeightDp) else 0f
+        val short = min(w, h)
+        if (short <= 0f) return wasPhone ?: true   // окно ещё не измерено - класс не меняется
+        return if (wasPhone == false) short < TABLET_TO_PHONE_DP else short < PHONE_SHORT_SIDE_DP
+    }
+
+    /**
+     * 0.3.9.1: правая панель при смене класса окна. Вход в телефон закрывает её (холст на всю ширину) и запоминает,
+     * была ли она открыта; возврат в планшет возвращает запомненное. Раньше панель закрывалась навсегда.
+     * Возвращает (открыта ли панель, что запомнить); [saved] null - запоминать нечего.
+     */
+    fun sidePanelOnClassChange(phone: Boolean, open: Boolean, saved: Boolean?): Pair<Boolean, Boolean?> = when {
+        phone -> false to (saved ?: open)
+        saved != null -> saved to null
+        else -> open to null
+    }
+
+    fun of(widthDp: Float, heightDp: Float, leftHanded: Boolean, phoneOverride: Boolean? = null): Spec {
         val w = if (widthDp.isFinite()) max(0f, widthDp) else 0f
         val h = if (heightDp.isFinite()) max(0f, heightDp) else 0f
-        val phone = min(w, h) < PHONE_SHORT_SIDE_DP
+        val phone = phoneOverride ?: (min(w, h) < PHONE_SHORT_SIDE_DP)
         val portrait = h >= w
         val wide = !phone && w >= WIDE_DP
         val toolbarBottom = phone && portrait

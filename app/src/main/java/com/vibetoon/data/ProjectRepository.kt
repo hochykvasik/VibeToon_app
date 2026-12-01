@@ -107,7 +107,8 @@ class ProjectRepository(context: Context) {
         return data.meta
     }
 
-    fun save(data: ProjectData) = writeJson(data.meta.id, ProjectJson.encode(data))
+    // 0.4.4: project.json пишется потоком (ProjectJson.encodeTo) - без строки и копии в байтах на весь файл
+    fun save(data: ProjectData) = writeJsonStream(data.meta.id) { w -> ProjectJson.encodeTo(data, w) }
 
     /**
      * Атомарная запись project.json. Спринт 52: под общей блокировкой - быстрый перенос в папку и обратно (или перенос
@@ -118,6 +119,12 @@ class ProjectRepository(context: Context) {
         // На Android rename в одном каталоге атомарно заменяет цель. При ошибке старый JSON не трогается, а
         // спринт 63: недописанный project.json.tmp удаляется (раньше оставался после «нет места»)
         com.vibetoon.domain.project.SafeFiles.writeAtomically(jsonFile(id), File(dir(id), "project.json.tmp"), text.toByteArray(Charsets.UTF_8))
+    }
+
+    /** 0.4.4: то же, что [writeJson], но текст пишется прямо в project.json.tmp (UTF-8, буфер 64 КБ). */
+    private fun writeJsonStream(id: String, write: (java.io.Writer) -> Unit) = synchronized(writeLock) {
+        dir(id).mkdirs()
+        com.vibetoon.domain.project.SafeFiles.writeAtomicallyStreaming(jsonFile(id), File(dir(id), "project.json.tmp"), write = write)
     }
 
     private companion object {
@@ -162,7 +169,7 @@ class ProjectRepository(context: Context) {
         else {
             Log.w(TAG, "meta patch fallback for $id")
             val data = load(id).getOrNull() ?: return null
-            writeJson(id, ProjectJson.encode(data.copy(meta = now)))
+            writeJsonStream(id) { w -> ProjectJson.encodeTo(data.copy(meta = now), w) }
         }
         val stamp1 = f.lastModified() to f.length()
         metaCache[id] = stamp1 to now
