@@ -2994,6 +2994,41 @@ gradient settings row|渐变设置行
 Long-press a layer row in the “Layers” panel: the “Layer name” window opens. Type a new name and tap Done - the name changes in the list and in the regular layers tab. Renaming is a separate history step: undo brings back the old name, redo the new one. The lesson opens the panel itself.|在“图层”面板中长按图层行：会打开“图层名称”窗口。输入新名称并点按完成 - 名称会在列表和常规图层标签页中同时更改。重命名是单独的历史步骤：撤销恢复原名称，重做恢复新名称。课程会自动打开面板。
 The studio opens on the brush you are drawing with (a built-in one becomes a copy). “New” creates a brush from the current settings, “Duplicate” copies the selected one, “Delete” removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|画笔工作室会打开你正在使用的画笔（内置画笔会变成副本）。“新建”用当前设置创建画笔，“复制”复制所选画笔，“删除”将其移除。修改是草稿：“保存”写入修改，“完成”也会保存未保存的内容并关闭窗口。
 “Save” writes the brush with all its settings (scatter, pattern, dynamics) and selects it at once. “Done” saves unsaved edits and closes the window. On the canvas and in the brush menu preview the stroke looks the same as in the sandbox.|“保存”会写入画笔的全部设置（散布、纹理、动态）并立即选中它。“完成”会保存未保存的修改并关闭窗口。画布上和画笔菜单预览中的笔触与沙盒中完全一致。
+Drawing and clean canvas|绘画与干净画布
+“Brush” on the left panel draws right on the canvas; a selection limits the brush, eraser, fill and gradient. “Full screen” hides the panels: the clean canvas has its own drawing bar. More in the “Drawing”, “Custom brush” and “Vectors” lessons.|左侧面板的“画笔”直接在画布上绘画；选区会限制画笔、橡皮擦、填充和渐变的范围。“全屏”隐藏所有面板：干净画布有自己的绘画栏。详见“绘画”“自定义画笔”和“矢量”课程。
+On the brush bar, “Gradient” turns a drag into a smooth fill, with its settings next to it: “Linear” runs the color from touch to lift, “Radial” - the touch sets the center and the drag sets the radius, “Erase” fades the drawing smoothly to transparency. Everything stays inside the selection. The lesson turns the gradient on itself.|在画笔栏中，“渐变”把拖动变成平滑填充，旁边是它的设置：“线性”让颜色从按下处延伸到抬起处，“径向”——按下确定中心，拖动确定半径，“擦除”让绘画平滑过渡到透明。一切都只在选区内生效。课程会自动开启渐变。
+brush bar above the canvas when the brush is on|画笔开启时画布上方的画笔栏
+brush bar, right of “Gradient”|画笔栏，“渐变”右侧
+A long press on a layer row opens its menu: “Rename” - type a name and tap “Done”. Renaming is a separate step, “Undo” brings back the old name. On the clean canvas the name window opens with a long press on a row in the large layers panel.|长按图层行会打开菜单：“重命名”——输入名称并点按“完成”。重命名是单独的步骤，“撤销”恢复原名称。在干净画布上，长按大图层面板中的行即可打开名称窗口。
+layer menu (long press on a row)|图层菜单（长按图层行）
+A “Vector” layer stores lines as curves: you can edit them without losing quality. Text, pictures, video and sound are added from the “Actions” menu and become layers too. More about vectors in the “Vectors” lesson.|“矢量”图层把线条保存为曲线：编辑时不会损失画质。文字、图片、视频和声音从“操作”菜单添加，也会成为图层。矢量详见“矢量”课程。
+“Reset guides” turns off symmetry and grids. Next: the “Custom brush” lesson about the brush builder, the “Vectors” lesson about lines and shapes without quality loss, and the “Frame-by-frame animation” lesson on bringing drawings to life.|“重置参考线”关闭对称和网格。下一步：介绍画笔构建器的“自定义画笔”课程，介绍无损线条和形状的“矢量”课程，以及让绘画动起来的“逐帧动画”课程。
+Vectors|矢量
+Vector layer: shapes, pen, nodes and SVG|矢量图层：形状、钢笔、节点和 SVG
+A vector layer keeps lines and shapes as curves: you can scale them, drag their nodes and recolor them without losing sharpness. The ⊕ button above the layer list → “Vector”. On the brush and pen steps the lesson selects a vector layer itself or creates one.|矢量图层把线条和形状保存为曲线：可以放大、拖动节点、重新着色而不损失清晰度。图层列表上方的 ⊕ 按钮 → “矢量”。在画笔和钢笔步骤中，课程会自动选中或新建矢量图层。
+The brush draws shapes|画笔绘制形状
+Turn on the “Brush” on a vector layer: the brush bar shows “Path” (freehand line), “Line”, “Rectangle” and “Ellipse” - each gesture becomes a separate shape. “Fill” fills new closed shapes with the brush color, the outline width is the brush size. The lesson turns the brush on itself.|在矢量图层上开启“画笔”：画笔栏会出现“路径”（手绘线）、“直线”“矩形”和“椭圆”——每个手势都会成为单独的形状。“填充”用画笔颜色填充新的闭合形状，描边粗细就是画笔大小。课程会自动开启画笔。
+brush bar of a vector layer|矢量图层的画笔栏
+Vector brushes|矢量画笔
+While “Path” is selected, stroke styles sit next to it: “Uniform” - one width, “By pressure” - width from pen pressure and tilt, “Ink” - pressure plus tapered ends, “Calligraphy” - a flat nib at 45° that works with a finger too. The stroke stays a vector: you can move its nodes with the pen later.|选中“路径”时，旁边是笔触样式：“均匀”——粗细一致，“按压力”——粗细随触控笔压力和倾斜变化，“墨水”——压力加两端渐细，“书法”——45° 扁平笔尖，手指也能用。笔触仍是矢量：之后可以用钢笔移动它的节点。
+Ready shapes and editing|现成形状与编辑
+“Shapes” on the brush bar add a circle, star, heart, arrow, speech bubble and more to the vector layer. “Remove last” takes off the last shape, “Clear” removes all shapes of the layer. “Color/width” recolors the shape selected with the pen using the brush color and size. Everything can be undone with “Undo”.|画笔栏中的“形状”向矢量图层添加圆形、星形、心形、箭头、对话气泡等。“删除最后一个”去掉最后一个形状，“清除”去掉图层的所有形状。“颜色/宽度”用画笔的颜色和大小重新设置钢笔选中的形状。一切都可以用“撤销”撤回。
+Pen: precise outlines|钢笔：精确轮廓
+The “Path” tool on the left panel is the pen. Tap to place points, dragging from a new point pulls out curve handles. “Done” finishes the outline, a tap on the first point or “Close” closes it, “Remove point” takes off the last one, “Cancel” drops the outline in progress. The lesson turns the pen on itself.|左侧面板的“路径”工具就是钢笔。点按放置节点，从新节点拖动可拉出曲线手柄。“完成”结束轮廓，点按第一个节点或“关闭”使其闭合，“删除点”去掉最后一个，“取消”放弃正在绘制的轮廓。课程会自动开启钢笔。
+pen bar above the canvas|画布上方的钢笔栏
+Nodes and handles|节点与手柄
+When no outline is in progress, the pen edits finished shapes: touch a node and drag it or its handle. “Smooth node” makes a soft bend, “Corner” makes a sharp one, “Independent handles” splits the node handles, “Smooth path” smooths the whole outline. “Delete node” removes the selected node.|没有正在绘制的轮廓时，钢笔可以编辑已有形状：触摸节点并拖动它或它的手柄。“平滑节点”产生柔和弯曲，“角点”产生折角，“独立控制柄”分开节点的两个手柄，“平滑路径”平滑整个轮廓。“删除节点”删除选中的节点。
+Union and subtract|合并与减去
+Draw two closed shapes one over the other and touch a node of the top one with the pen. “Union” joins them, “Subtract” cuts the top one out of the bottom one, “Intersect” keeps the shared part, “Exclude” keeps everything except it. “Release” splits the result back into two shapes.|画两个上下重叠的闭合形状，用钢笔触摸上方形状的节点。“联合”把它们连成一体，“减去”从下方形状中挖去上方形状，“相交”保留公共部分，“排除”保留公共部分以外的一切。“释放”把结果重新分成两个形状。
+Skew and distort|倾斜与扭曲
+“Skew/distort shape” puts a frame around the selected shape, “All layer shapes” around the whole drawing. Drag the corners and sides: “Free”, “Skew”, “Distortion” and “Proportional” change how the frame behaves, “Numbers…” sets exact values. “Apply” keeps the result, “Cancel” restores it.|“倾斜/扭曲形状”在选中形状周围放置边框，“图层所有形状”则包围整幅绘画。拖动角和边：“自由”“倾斜”“扭曲”和“等比例”改变边框的行为，“数值…”输入精确值。“应用”保留结果，“取消”恢复原样。
+SVG, animation and export|SVG、动画与导出
+“Actions” → “SVG into current project (vector layers)” brings an SVG drawing in as vector layers. A vector layer is animated with “◆ Add Key” keys like any layer and is kept in the project and in exports. On the clean canvas a vector layer is added from the ⋮ menu of the layers panel.|“操作”→“SVG 导入当前项目（矢量图层）”把 SVG 绘画导入为矢量图层。矢量图层像其他图层一样用“◆ Add Key”关键帧制作动画，并保存在项目和导出中。在干净画布上，从图层面板的 ⋮ 菜单添加矢量图层。
+Turn on “Fill” before you draw a shape: fill applies to new closed shapes.|在绘制形状之前开启“填充”：填充作用于新的闭合形状。
+Every vector edit - a shape, a node, a boolean operation or a skew - is undone with one “Undo”.|每次矢量编辑——形状、节点、布尔运算或倾斜——都可以用一次“撤销”撤回。
+pen bar above the canvas, after two points|画布上方的钢笔栏，放置两个节点后
+pen bar above the canvas, after three points|画布上方的钢笔栏，放置三个节点后
+Gradient on the brush bar|画笔栏中的渐变
 """
 
 ZH_BY_RU = r"""

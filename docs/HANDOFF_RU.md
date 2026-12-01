@@ -58,6 +58,7 @@ Android-редактор 2D-анимации: Kotlin + Jetpack Compose (UI), C++
 - **project.json (с 0.4.4):** сохранение потоком (`ProjectJson.encodeTo` + `SafeFiles.writeAtomicallyStreaming`); массовые записи (ключи, `base`, сетки) — `MiniJson.Compact` + ленивые представления, разбор — `MiniJson.Reviver`. Новые многочисленные поля писать так же, иначе большие проекты снова упрутся в память.
 - **Свои кисти (с 0.4.5):** конструктор открывается на активной кисти (`StudioDraft.initial`), правки сохраняются сами (`flush()` перед «Готово», закрытием, сменой кисти, экспортом). Новый параметр кисти: добавить в `BrushParams`/`BrushExtras`, `paramsToMap`/`extFromMap`, `BrushQr.compactParams` и `BrushExtras.sanitize` — круговой проход проверяет `Release045Test.everyParameterSurvivesLocalListVtbrushAndQr`.
 - **Штампы пера (с 0.4.5):** `VtGLSurfaceView.paintDabs` копит штампы в `DabBatch` (одна задача GL на кадр). Новая операция штриха в очереди GL должна начинаться с `flushDabs()`.
+- **Урок «Векторы» (с 0.4.6):** новая кнопка панели вектора, о которой говорит урок, — `coachTarget("vec:…")` + id в `CoachMenuTargets.VECTOR_BRUSH`/`VECTOR_PEN` (инструмент урок выбирает по ним, `vectorToolFor`); `Release046Test` проверяет, что каждая цель зарегистрирована ровно один раз и показана хотя бы на одном шаге.
 
 ## Что делать дальше
 1. Спросить, пушить ли этап 2 и собирать ли APK.
