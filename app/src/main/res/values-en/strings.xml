@@ -2996,4 +2996,12 @@
     <string name="ui_color_burn">Color burn</string>
     <string name="ui_alpha">Alpha</string>
     <string name="ui_clip_2">Clip</string>
+    <string name="ui_mesh_panel_above_the_canvas">mesh panel above the canvas</string>
+    <string name="ui_layer_order">Layer order</string>
+    <string name="ui_drag_a_row_by_the_handle_on_the_righ_2">Drag a row by the “≡” handle on the right: up or down changes the order, dropping it on a folder puts the layer inside. At the top and bottom edge the list scrolls by itself. A new layer appears right above the selected one, and the list scrolls to it. The lesson opens the panel itself.</string>
+    <string name="ui_layers_panel_on_the_clean_canvas_on_">“Layers” panel on the clean canvas, on the right of a layer row</string>
+    <string name="ui_put_the_playhead_on_a_key_and_tap_cu_2">Put the playhead on a key and tap “Curves (Easing)” in the timeline toolbar (on a phone the lesson opens the row under the ⋮ button itself). “Easing curve” opens: time to the next key runs to the right, the value goes up. “Presets” offer ready curves: Ease In (soft start), Ease Out (soft stop), Ease In-Out, Bounce, Elastic (spring).</string>
+    <string name="ui_the_cycles_slider_goes_from_2_to_16__2">The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one undo entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and “Play”.</string>
+    <string name="ui_drag_the_edge_of_the_last_clip_or_dr_2">Drag the edge of the last clip or drawing past the end of the timeline, or move the whole clip to the right, and the project gets longer; at the window edge the timeline scrolls by itself. Shorten the clip at the end and the project shrinks. The length in the header changes at once, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.</string>
+    <string name="ui_properties_tab_of_the_selected_layer">“Properties” tab of the selected layer</string>
 </resources>

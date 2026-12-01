@@ -71,7 +71,10 @@ class StylusTracker {
         tiltRadians = StylusSample.tiltAxis(ev.getAxisValue(MotionEvent.AXIS_TILT, idx), ax?.get(0))
         orientationRadians = if (ax == null || ax[1]) ev.getOrientation(idx) else Float.NaN
         val n = ev.historySize
-        historicalPressure = if (n > 0) FloatArray(n) { h -> ev.getHistoricalPressure(idx, h) } else FloatArray(0)
+        // 0.4.3: буфер того же размера используется снова (обычно 0-3 точки истории) - без нового массива на каждое событие пера
+        val buf = historicalPressure?.takeIf { it.size == n } ?: FloatArray(n)
+        for (h in 0 until n) buf[h] = ev.getHistoricalPressure(idx, h)
+        historicalPressure = buf
         eventTime = ev.eventTime
     }
 

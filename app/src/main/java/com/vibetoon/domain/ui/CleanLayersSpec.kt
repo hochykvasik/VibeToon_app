@@ -21,6 +21,22 @@ object CleanLayersSpec {
     /** Кнопка глаза и кнопки действий - не меньше минимального касания. */
     const val BUTTON_DP = CleanDrawLayout.MIN_TOUCH_DP + 4f
 
+    /** 0.4.3: промежуток между строками, ширина ручки ≡, зона автопрокрутки у края списка и наибольший шаг за кадр. */
+    const val ROW_GAP_DP = 4f
+    const val HANDLE_DP = 36f
+    const val DRAG_EDGE_DP = 48f
+    const val DRAG_STEP_DP = 16f
+
+    /**
+     * 0.4.3: над каким слоем встаёт новый: над выбранным (та же папка, соседнее место - сразу видно, где он), если выбранный
+     * есть в списке [ids]; иначе null - наверх списка (там, где начинается видимая часть).
+     */
+    fun addAbove(selected: Int?, ids: List<Int>): Int? = selected?.takeIf { it in ids }
+
+    /** 0.4.3: строку [offset]..[offset]+[size] нужно докрутить в окно [viewStart]..[viewEnd] (null - строка вне экрана). */
+    fun needsScroll(offset: Int?, size: Int, viewStart: Int, viewEnd: Int): Boolean =
+        offset == null || offset < viewStart || offset + size > viewEnd
+
     enum class Add { DRAWING, VECTOR, FRAMES, FOLDER }
     enum class Action { UP, DOWN, DUPLICATE, MERGE_DOWN, CLEAR, DELETE }
 

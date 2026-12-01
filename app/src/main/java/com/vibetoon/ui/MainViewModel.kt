@@ -4543,15 +4543,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = clipOf(id)
         // выделено несколько слоёв: все их клипы двигаются на одинаковое число кадров
         val group = if (id in _selection.value && _selection.value.size > 1) _selection.value else setOf(id)
-        var delta = newStart - c.start
-        for (g in group) {
-            val gc = clipOf(g)
-            delta = delta.coerceIn(-gc.start, (duration() - gc.end).coerceAtLeast(-gc.start))
+        // 0.4.3: с «Авто-длиной таймлайна» плашка (и плашка, растянутая до конца проекта) едет вправо за конец -
+        // проект удлиняется вживую, пока палец тянет; плашка, стоявшая у конца, уехав влево, укорачивает проект до
+        // остального содержимого (как правый край в [setClip]). Длина, плашки и сцены - в той же записи Undo «clipmove».
+        val auto = autoLengthOn()
+        val before = group.associateWith { clipOf(it) }
+        val delta = com.vibetoon.domain.anim.TimelineAutoLength.clampMove(before.values, newStart - c.start, duration(), TimeFormat.MAX_DURATION_FRAMES, auto)
+        val oldEnd = before.values.maxOf { it.end }
+        if (delta == 0) return   // палец не ушёл на другой кадр - без пересборки сцены (плавность)
+        if (auto) {
+            val d0 = duration()
+            val d = com.vibetoon.domain.anim.TimelineAutoLength.resolve(d0, oldEnd, oldEnd + delta, contentEndExcept(group), TimeFormat.MAX_DURATION_FRAMES)
+            if (d != d0) applyContentDuration(d)   // плашки у конца тянутся за ним - ниже двигаемые ставятся из снимка [before]
         }
-        for (g in group) {
-            val gc = clipOf(g)
-            storeClip(g, gc.copy(start = gc.start + delta, end = gc.end + delta))
-        }
+        for ((g, gc) in before) storeClip(g, gc.copy(start = gc.start + delta, end = gc.end + delta))
         pushScene()
         markDirty()
     }
@@ -8117,10 +8122,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .getBoolean(com.vibetoon.domain.anim.TimelineAutoLength.PREF, true)
     }.getOrDefault(true)
 
-    /** 0.4.1: последний ключ всех дорожек, кроме дорожек слоя [id] (-1 - ключей нет). */
-    private fun lastKeyExcept(id: Int): Int {
+    /** 0.4.1: последний ключ всех дорожек, кроме дорожек слоёв [ids] (-1 - ключей нет). */
+    private fun lastKeyExcept(ids: Set<Int>): Int {
         val tracks = _animation.value.tracks
-        val skip = com.vibetoon.domain.anim.TrackGroups.ids(id, tracks).toHashSet()
+        val skip = HashSet<Int>()
+        for (id in ids) skip += com.vibetoon.domain.anim.TrackGroups.ids(id, tracks)
         var last = -1
         for ((tid, tr) in tracks) {
             if (tid in skip) continue
@@ -8130,10 +8136,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 0.4.1: самое длинное содержимое проекта, кроме слоя [id] (его плашки, рисунков и ключей). */
-    private fun contentEndExcept(id: Int): Int = com.vibetoon.domain.anim.TimelineAutoLength.othersEnd(
-        duration(), _clips.value.filterKeys { it != id }.values,
-        media.filter { it.id != id && it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.map { it.cells },
-        lastKeyExcept(id), _scenes.value)
+    private fun contentEndExcept(id: Int): Int = contentEndExcept(setOf(id))
+
+    /** 0.4.3: то же для нескольких слоёв сразу (перенос плашек выделенных слоёв). */
+    private fun contentEndExcept(ids: Set<Int>): Int = com.vibetoon.domain.anim.TimelineAutoLength.othersEnd(
+        duration(), _clips.value.filterKeys { it !in ids }.values,
+        media.filter { it.id !in ids && it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.map { it.cells },
+        lastKeyExcept(ids), _scenes.value)
 
     /**
      * 0.4.1: новая длина проекта из-за правки содержимого (без отдельной записи Undo - вызывать после checkpoint).
@@ -10215,11 +10224,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         RenderHost.view?.paintDabs(d, d.size / DabStroker.STRIDE)
     }
 
+    /**
+     * 0.4.3 (оптимизация штриха): масштаб «пиксель слоя → экран» для кружка кисти считается заново только когда сменились
+     * рамка слоя [q], ширина буфера, вид (камера, размер окна) - а не на каждой точке штриха (раньше 4 вызова toScreen
+     * с парами и hypot на каждую историческую точку пера 120-240 Гц).
+     */
+    private var cursorQ: FloatArray? = null
+    private var cursorKey: Camera? = null
+    private var cursorView = 0L
+    private var cursorW = 0
+    private var cursorScale = 1f
+
     private fun updatePaintCursor(sx: Float, sy: Float, q: FloatArray, params: BrushParams) {
         val w = strokeSize[0].coerceAtLeast(1)
-        val ex = toScreen(q[2], q[3]).first - toScreen(q[0], q[1]).first; val ey = toScreen(q[2], q[3]).second - toScreen(q[0], q[1]).second
-        val scale = kotlin.math.hypot(ex, ey) / w
-        _paintCursor.value = floatArrayOf(sx, sy, (params.size / 2f * scale).coerceAtLeast(2f))
+        val view = (viewW.toRawBits().toLong() shl 32) or (viewH.toRawBits().toLong() and 0xffffffffL)
+        if (q !== cursorQ || camera !== cursorKey || w != cursorW || view != cursorView) {
+            val a = toScreen(q[0], q[1]); val b = toScreen(q[2], q[3])
+            cursorScale = kotlin.math.hypot(b.first - a.first, b.second - a.second) / w
+            cursorQ = q; cursorKey = camera; cursorW = w; cursorView = view
+        }
+        _paintCursor.value = floatArrayOf(sx, sy, (params.size / 2f * cursorScale).coerceAtLeast(2f))
     }
 
     /** Наведение пера: только отображение контура, без создания штриха или изменения слоя. */
@@ -10980,8 +11004,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushScene()
     }
 
-    /** «Новый слой»: пустая прозрачная картинка размером с холст (не больше 2048 по длинной стороне), на ней можно рисовать. */
-    fun addPaintLayer() {
+    /**
+     * «Новый слой»: пустая прозрачная картинка размером с холст (не больше 2048 по длинной стороне), на ней можно рисовать.
+     * 0.4.3: [above] - слой, над которым встаёт новый (та же группа; панель слоёв чистого холста передаёт выбранный слой),
+     * null - как раньше, наверх корня.
+     */
+    fun addPaintLayer(above: Int? = null) {
         val pid = projectId ?: return
         val scale = minOf(1f, 2048f / maxOf(canvasW, canvasH))
         val bw = (canvasW * scale).toInt().coerceAtLeast(1)
@@ -11004,6 +11032,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 checkpoint("add", force = true)
                 media += item
                 rebuildLayers()
+                placeNewAbove(item.id, above)
                 pushScene()
                 selectLayer(item.id)
                 markDirty()
@@ -11052,11 +11081,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 rebuildLayers()
                 // спринт 51: слой-рисунок «+ Кадр» - своя короткая плашка, та же группа, прямо над текущим рисунком
                 if (clip != null) storeClip(item.id, clip)
-                if (above != null && layers.any { it.id == above }) {
-                    val parent = layers.first { it.id == above }.parentId
-                    if (parent != -1) { regroup = regroup.filter { it.first != item.id } + (item.id to parent); rebuildLayers() }
-                    com.vibetoon.domain.model.StackOrder.place(layers, stackOrder, item.id, above, above = true)?.let { stackOrder = it; rebuildLayers() }
-                }
+                placeNewAbove(item.id, above)
                 // пакет 25: фон - под всеми слоями, и под слоями PSD тоже (явный порядок корня)
                 if (atBottom && (layers.any { it.parentId == -1 && it.id < MEDIA_ID_BASE } || stackOrder.containsKey(-1))) {
                     stackOrder = com.vibetoon.domain.model.StackOrder.bottom(layers, stackOrder, item.id)
@@ -11083,8 +11108,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addAnimationLayer() = addBlankLayer("Анимация", animated = true)
-    fun addVectorLayer() = addBlankLayer("Вектор", vector = true)
+    /**
+     * Новый слой [id] встаёт прямо над [above] - в ту же группу и на соседнее место (спринт 51: «+ Кадр»; 0.4.3: новые слои
+     * панели чистого холста - рядом с выбранным, а не в конце списка вне видимой части). Вызывать после checkpoint и
+     * rebuildLayers: перенос в группу и порядок входят в ту же запись Undo.
+     */
+    private fun placeNewAbove(id: Int, above: Int?) {
+        if (above == null || above == id) return
+        val target = layers.firstOrNull { it.id == above } ?: return
+        if (target.parentId != -1) { regroup = regroup.filter { it.first != id } + (id to target.parentId); rebuildLayers() }
+        com.vibetoon.domain.model.StackOrder.place(layers, stackOrder, id, above, above = true)?.let { stackOrder = it; rebuildLayers() }
+    }
+
+    fun addAnimationLayer(above: Int? = null) = addBlankLayer("Анимация", animated = true, above = above)
+    fun addVectorLayer(above: Int? = null) = addBlankLayer("Вектор", vector = true, above = above)
     /** Фон: сплошная заливка цветом фона проекта (прозрачный фон - белым), на самом дне и под замком. */
     fun addBackgroundLayer() {
         val bg = meta?.background ?: 0L
@@ -11092,13 +11129,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Пустая группа: контейнер, в который слои переносятся ручкой ≡ (бросок слоя на группу). */
-    fun addEmptyGroup() {
+    fun addEmptyGroup(above: Int? = null) {
         if (projectId == null || _editingSymbol.value != null) return
         val id = nextMediaId()
         val n = media.count { it.kind == MediaKind.GROUP && it.symDur == 0 } + 1
         checkpoint("group", force = true)
         media += MediaItem(id, MediaKind.GROUP, dn("Группа $n"), "")
-        rebuildLayers(); pushScene(); selectLayer(id); markDirty()
+        rebuildLayers()
+        placeNewAbove(id, above)   // 0.4.3: папка из панели чистого холста - над выбранным слоем
+        pushScene(); selectLayer(id); markDirty()
         _state.value = UiState.Message("Пустая группа «Группа $n»: перетащите в неё слои ручкой ≡")
     }
 
