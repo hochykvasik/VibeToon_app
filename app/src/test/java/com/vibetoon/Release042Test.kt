@@ -133,7 +133,7 @@ class Release042Test {
         assertTrue(CleanLayersSpec.Add.VECTOR in CleanLayersSpec.ADD)
         assertTrue(CleanLayersSpec.Add.FOLDER in CleanLayersSpec.ADD)
         val panel = kt("ui/shell/CleanLayersPanel.kt")
-        for (s in listOf("vm.addVectorLayer()", "vm.toggleLocked(l.id)", "coachTarget(\"clean:blend\")", "coachTarget(\"clean:alphalock\")",
+        for (s in listOf("vm.addVectorLayer(", "vm.toggleLocked(l.id)", "coachTarget(\"clean:blend\")", "coachTarget(\"clean:alphalock\")",
             "coachTarget(\"clean:clip\")", "it.copy(alphaLock = !it.alphaLock)", "it.copy(clip = !it.clip)", "it.copy(blend = key)", "CleanLayersSpec.BLEND_MODES"))
             assertTrue("CleanLayersPanel: $s", s in panel)
         // обычная вкладка «Слои» показывает те же режимы и переводимые названия

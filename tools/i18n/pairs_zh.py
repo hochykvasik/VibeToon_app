@@ -2965,6 +2965,14 @@ Lighten|变亮
 Soft light|柔光
 Color dodge|颜色减淡
 Color burn|颜色加深
+mesh panel above the canvas|画布上方的网格面板
+Layer order|图层顺序
+Drag a row by the “≡” handle on the right: up or down changes the order, dropping it on a folder puts the layer inside. At the top and bottom edge the list scrolls by itself. A new layer appears right above the selected one, and the list scrolls to it. The lesson opens the panel itself.|按住右侧的“≡”手柄拖动行：向上或向下改变顺序，拖到文件夹上会把图层放进去。拖到列表顶部或底部边缘时，列表会自动滚动。新图层出现在所选图层正上方，列表会自动滚动到它。课程会自动打开面板。
+“Layers” panel on the clean canvas, on the right of a layer row|干净画布上的“图层”面板，图层行右侧
+Put the playhead on a key and tap “Curves (Easing)” in the timeline toolbar (on a phone the lesson opens the row under the ⋮ button itself). “Easing curve” opens: time to the next key runs to the right, the value goes up. “Presets” offer ready curves: Ease In (soft start), Ease Out (soft stop), Ease In-Out, Bounce, Elastic (spring).|把播放头放在关键帧上，点按时间轴工具栏中的“曲线（缓动）”（手机上课程会自动展开 ⋮ 按钮下的那一行）。会打开“缓动曲线”：到下一个关键帧的时间向右延伸，数值向上。“预设”提供现成曲线：缓入（柔和开始）、缓出（柔和停止）、缓入缓出、弹跳、弹性（弹簧）。
+The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one undo entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and “Play”.|“周期”滑块从 2 到 16；− 和 + 按钮每次改变 1。滑块的一次移动对应一条撤销记录。对于“往返”，奇数正好落在下一个关键帧上，偶数会让运动回到起点 - 关键帧处会跳变，窗口会提醒你。点按“完成”和“播放”。
+Drag the edge of the last clip or drawing past the end of the timeline, or move the whole clip to the right, and the project gets longer; at the window edge the timeline scrolls by itself. Shorten the clip at the end and the project shrinks. The length in the header changes at once, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.|把最后一个片段或绘画的边缘拖过时间轴结尾，或把整个片段向右移动，项目就会变长；拖到窗口边缘时时间轴会自动滚动。在结尾缩短片段，项目就变短。标题中的长度会立即变化，“撤销”可恢复原长度。可在“时长和 FPS”→“自动时间轴长度”中关闭。
+“Properties” tab of the selected layer|所选图层的“属性”标签页
 """
 
 ZH_BY_RU = r"""

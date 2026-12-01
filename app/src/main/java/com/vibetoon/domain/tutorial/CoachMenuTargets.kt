@@ -7,7 +7,9 @@ package com.vibetoon.domain.tutorial
  */
 object CoachMenuTargets {
     /** Пункты меню «Действия», на которые умеют указывать уроки (подписи - как в интерфейсе). */
-    val ACTIONS_MENU: List<String> = listOf("Тестовый PSD", "Окно референса…")
+    val ACTIONS_MENU: List<String> = listOf("Тестовый PSD", "Окно референса…",
+        // 0.4.3: уроки «Камера: Pan и Zoom», «Основы работы с холстом», «Ключи и траектория» показывают пункт прямо в меню
+        "Камера (Pan & Zoom)", "Сбросить вид холста", "Настройки")
 
     fun inActionsMenu(target: String?): Boolean = target != null && target in ACTIONS_MENU
 
@@ -77,7 +79,9 @@ object CoachMenuTargets {
         "clean:sliders:opacity", "clean:addlayer",
         // 0.4.2: свойства слоя (режим наложения, Alpha Lock, Clip), окно «Кисти», «Кисть ↔ Ластик», градиент, «⋯»
         "clean:blend", "clean:alphalock", "clean:clip", "clean:picker", "clean:picker:size", "clean:picker:reset",
-        "clean:swap", "clean:gradient", "clean:more"
+        "clean:swap", "clean:gradient", "clean:more",
+        // 0.4.3: ручка ≡ перетаскивания слоя в панели «Слои»
+        "clean:drag"
     )
 
     /**
@@ -86,7 +90,7 @@ object CoachMenuTargets {
      * Панель, открытую уроком, он же закрывает, когда шаг сменился.
      */
     enum class CleanPanel { TOOLS, BRUSH, LAYERS }
-    val CLEAN_LAYER_ITEMS: Set<String> = setOf("clean:addlayer", "clean:blend", "clean:alphalock", "clean:clip")
+    val CLEAN_LAYER_ITEMS: Set<String> = setOf("clean:addlayer", "clean:blend", "clean:alphalock", "clean:clip", "clean:drag")
     fun cleanPanelFor(targets: List<String>?): CleanPanel? = when {
         targets == null -> null
         targets.any { it.startsWith("clean:picker") } -> CleanPanel.BRUSH
@@ -114,4 +118,40 @@ object CoachMenuTargets {
         CleanMode.VIEW -> true to drawing
         null -> if (openedByCoach) false to false else null
     }
+
+    /** Открыть (true), закрыть (false, если открыл урок) или не трогать (null) панель, нужную шагу. */
+    fun openAction(needed: Boolean, openedByCoach: Boolean): Boolean? = when {
+        needed -> true
+        openedByCoach -> false
+        else -> null
+    }
+
+    /**
+     * 0.4.3: цели в правой панели (вкладки «Слои» и «Свойства»). На телефоне панель по умолчанию закрыта - урок открывает
+     * её сам на таком шаге (и закрывает, если открыл сам, когда шаг ушёл на другое место): иначе кнопка шага не видна.
+     */
+    val SIDE_LAYERS_TAB: Set<String> = setOf("Добавить слой", "Мультивыбор")
+    val SIDE_PROPS_TAB: Set<String> = setOf("Пивот в центр")
+    fun inSidePanel(id: String): Boolean = id == "Свойства" || id in SIDE_LAYERS_TAB || id in SIDE_PROPS_TAB ||
+        id.startsWith("props:") || id.startsWith("layer:")
+    fun needsSidePanel(targets: List<String>?): Boolean = targets?.any(::inSidePanel) == true
+
+    /** Вкладка правой панели для шага: 0 - «Слои», 1 - «Свойства», null - оставить как есть (вкладку выбирает пользователь). */
+    fun sideTabFor(targets: List<String>?): Int? = when {
+        targets == null -> null
+        targets.any { it in SIDE_LAYERS_TAB || it.startsWith("layer:") } -> 0
+        targets.any { it in SIDE_PROPS_TAB || it.startsWith("props:") } -> 1
+        else -> null
+    }
+
+    /**
+     * 0.4.3: кнопки второй строки инструментов таймлайна. На телефоне строка спрятана за «Ещё ⋮» - урок раскрывает её сам
+     * на шаге с такой кнопкой (и сворачивает, если раскрыл сам).
+     */
+    val TIMELINE_TOOLS: Set<String> = setOf(
+        "Магнит", "Иерархия трансформаций", "Режим ключей", "Список ключей", "Кривые (Easing)", "Плашка: флажки и плейхед",
+        "Расширить клип", "Разрезать клип", "Дублировать слой", "Лесенка", "Предыдущий маркер", "Маркер кадра", "Следующий маркер",
+        "Сбросить трансформацию", "Сцены", "Длительность и FPS"
+    )
+    fun needsTimelineTools(targets: List<String>?): Boolean = targets?.any { it in TIMELINE_TOOLS } == true
 }

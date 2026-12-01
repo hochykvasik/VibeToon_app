@@ -424,7 +424,7 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
             NumberField("Пивот Y", s.pivotY, "px", on, { vm.setPivot(s.id, s.pivotX, it) }, Modifier.weight(1f), perPx = 1f)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = vm::pivotToCenter, enabled = on, modifier = Modifier.weight(1f).height(36.dp)) {
+            OutlinedButton(onClick = vm::pivotToCenter, enabled = on, modifier = Modifier.weight(1f).height(36.dp).coachTarget("Пивот в центр")) {   // 0.4.3: цель урока
                 Text("Пивот в центр", fontSize = 12.sp, maxLines = 1)
             }
             OutlinedButton(onClick = vm::pivotReset, enabled = on, modifier = Modifier.weight(1f).height(36.dp)) {

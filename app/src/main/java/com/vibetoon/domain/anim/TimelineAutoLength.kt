@@ -41,6 +41,18 @@ object TimelineAutoLength {
     }
 
     /**
+     * 0.4.3: сдвиг плашек [clips] (переносятся вместе) на [want] кадров: начало не левее 0, конец не правее конца проекта
+     * [duration] - или, с авто-длиной ([auto]), не правее [maxDuration]: плашка, растянутая до конца, едет вправо, а
+     * проект растёт вслед ([resolve] с концом самой дальней плашки).
+     */
+    fun clampMove(clips: Collection<Clip>, want: Int, duration: Int, maxDuration: Int, auto: Boolean = true): Int {
+        val limit = if (auto) maxOf(duration, maxDuration) else duration
+        var delta = want
+        for (c in clips) delta = delta.coerceIn(-c.start, (limit - c.end).coerceAtLeast(-c.start))
+        return delta
+    }
+
+    /**
      * Конец содержимого рисунков слоя, который держит длину проекта: последний рисунок со своей длиной - его конец,
      * без длины (тянется до конца проекта) - кадр после его начала.
      */

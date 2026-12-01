@@ -286,8 +286,18 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     rightOpen = open; rightOpenBeforePhone = saved
                 }
                 // 0.3.6: шаг урока про вкладки и ползунки «Свойств» сам открывает правую панель (вкладку выбирает пользователь)
-                val propsStep = Coach.session?.steps?.getOrNull(Coach.index)?.targets?.any { it.startsWith("props:") } == true
-                androidx.compose.runtime.LaunchedEffect(propsStep) { if (propsStep) rightOpen = true }
+                // 0.4.3: и на любом шаге с кнопкой правой панели («Свойства», ⊕, «Мультивыбор», «Непр.», «Пивот в центр»…):
+                // на телефоне панель закрыта по умолчанию - урок открывает её сам и закрывает, если открыл сам, когда шаг сменился
+                val sideStep = com.vibetoon.domain.tutorial.CoachMenuTargets.needsSidePanel(Coach.session?.steps?.getOrNull(Coach.index)?.targets)
+                var sideByCoach by remember { mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(sideStep, Coach.session) {
+                    if (Coach.session == null) { if (sideByCoach && phone) rightOpen = false; sideByCoach = false; return@LaunchedEffect }
+                    when (com.vibetoon.domain.tutorial.CoachMenuTargets.openAction(sideStep, sideByCoach)) {
+                        true -> if (!rightOpen) { rightOpen = true; sideByCoach = true }
+                        false -> { rightOpen = false; sideByCoach = false }
+                        null -> Unit
+                    }
+                }
                 // Режим левши: Row ниже раскладывается справа налево, правая панель оказывается у левого края
                 // Спринт 57: правая панель планшета - выезжающий слой поверх края (SidePanelSlide): место в строке занято
                 // только у полностью открытой панели, холст отодвигается по тому же ходу - без серого поля и скачка таймлайна
@@ -821,7 +831,7 @@ private fun TopBar(
                 BarIcon(Icons.Default.Menu, "Действия") { actions = true }
                 DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
                     DropdownMenuItem(text = { Text("Экспорт…") }, onClick = { actions = false; onExport() })
-                    DropdownMenuItem(text = { Text("Настройки") }, onClick = { actions = false; onSettings() })
+                    CoachMenuItem("Настройки", highlight = coachTarget == "Настройки") { actions = false; onSettings() }   // 0.4.3: цель урока «Ключи и траектория»
                     HorizontalDivider()
                     DropdownMenuItem(text = { Text("PSD-файл") }, onClick = { actions = false; add.psd() })
                     DropdownMenuItem(text = { Text("PSD в текущий проект") }, onClick = { actions = false; add.psdInsert() })
@@ -834,11 +844,11 @@ private fun TopBar(
                     DropdownMenuItem(text = { Text("Видео как символ") }, onClick = { actions = false; add.videoAsSymbol() })
                     DropdownMenuItem(text = { Text("Аудио (MP3, WAV)") }, onClick = { actions = false; add.audio() })
                     DropdownMenuItem(text = { Text("Текст") }, onClick = { actions = false; add.text() })
-                    DropdownMenuItem(text = { Text("Камера (Pan & Zoom)") }, onClick = { actions = false; vm.addCameraLayer() })
+                    CoachMenuItem("Камера (Pan & Zoom)", highlight = coachTarget == "Камера (Pan & Zoom)") { actions = false; vm.addCameraLayer() }   // 0.4.3: цель урока «Камера: Pan и Zoom»
                     // спринт 56: картинка-образец в плавающем окне (в проект и экспорт не попадает)
                     CoachMenuItem("Окно референса…", highlight = coachTarget == "Окно референса…") { actions = false; add.reference() }
                     HorizontalDivider()
-                    DropdownMenuItem(text = { Text("Сбросить вид холста") }, onClick = { actions = false; vm.resetCamera() })
+                    CoachMenuItem("Сбросить вид холста", highlight = coachTarget == "Сбросить вид холста") { actions = false; vm.resetCamera() }   // 0.4.3: цель урока о холсте
                     DropdownMenuItem(text = { Text("Повернуть холст на 90°") }, onClick = { actions = false; vm.rotateCamera90() })
                     DropdownMenuItem(text = { Text("Сбросить поворот холста (0°)") }, onClick = { actions = false; vm.resetCameraRotation() })
                     DropdownMenuItem(text = { Text("Отразить холст по горизонтали") }, onClick = { actions = false; vm.flipCameraX() })
@@ -1551,11 +1561,11 @@ private fun MeshToolRow(vm: MainViewModel) {
         val high by vm.meshHigh.collectAsStateWithLifecycle()
         androidx.compose.material3.FilterChip(selected = !high, onClick = { vm.setMeshHigh(false) }, label = { Text("Стандарт", fontSize = 12.sp) })
         androidx.compose.material3.FilterChip(selected = high, onClick = { vm.setMeshHigh(true) }, label = { Text("Высокая", fontSize = 12.sp) })
-        Button(onClick = vm::generateMeshContour, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+        Button(onClick = vm::generateMeshContour, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Авто-сетка")) {
             Text("Авто-сетка", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         val skinned by vm.skinned.collectAsStateWithLifecycle()
-        OutlinedButton(onClick = vm::toggleSkin, enabled = overlay.points.isNotEmpty(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+        OutlinedButton(onClick = vm::toggleSkin, enabled = overlay.points.isNotEmpty(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("mesh:bones")) {
             if (skinned) com.vibetoon.ui.IconText(Icons.Default.Check, "Кости") else Text("Кости", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         OutlinedButton(
@@ -1775,6 +1785,10 @@ private fun BottomToolStrip(items: List<RailItem>, spec: com.vibetoon.domain.ui.
 private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val stub = LocalStub.current
     var tab by rememberSaveable { mutableStateOf(0) }
+    // 0.4.3: шаг урока с кнопкой вкладки «Слои» (⊕, «Мультивыбор», «Непр.», «Alpha», «Clip») или «Свойства» («Пивот в центр»)
+    // сам переключает вкладку - иначе кнопка шага спрятана на соседней вкладке
+    val tabCoach = com.vibetoon.domain.tutorial.CoachMenuTargets.sideTabFor(Coach.session?.steps?.getOrNull(Coach.index)?.targets)
+    androidx.compose.runtime.LaunchedEffect(tabCoach) { if (tabCoach != null) tab = tabCoach }
     // спринт 49: поля инспектора прокручиваются над клавиатурой, холст рядом не сжимается
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = modifier.keyboardInsetPanel()) {
         Column(Modifier.fillMaxSize()) {
@@ -2341,7 +2355,8 @@ private fun LayerPropsPanel(vm: MainViewModel, id: Int, isGroup: Boolean, all: M
     val p = all[id] ?: vm.layerPropsOf(id)
     var blendMenu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // 0.4.3: цели уроков («Непр.», режим наложения, «Alpha», «Clip») - урок сам открывает правую панель на вкладке «Слои»
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.coachTarget("layer:opacity")) {
             Text("Непр.", fontSize = 11.sp, modifier = Modifier.width(38.dp))
             androidx.compose.material3.Slider(
                 value = p.opacity, onValueChange = { v -> vm.updateLayerProps(id) { it.copy(opacity = v) } },
@@ -2351,7 +2366,7 @@ private fun LayerPropsPanel(vm: MainViewModel, id: Int, isGroup: Boolean, all: M
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box {
-                OutlinedButton(onClick = { blendMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
+                OutlinedButton(onClick = { blendMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp).coachTarget("layer:blend")) {
                     Text(com.vibetoon.domain.ui.CleanLayersSpec.blendTitle(p.blend), fontSize = 11.sp, maxLines = 1)
                 }
                 // 0.4.2: те же режимы и порядок, что в панели слоёв чистого холста (названия переводятся на RU/EN/zh-CN)
@@ -2365,13 +2380,13 @@ private fun LayerPropsPanel(vm: MainViewModel, id: Int, isGroup: Boolean, all: M
                     selected = p.alphaLock, onClick = { vm.updateLayerProps(id) { it.copy(alphaLock = !it.alphaLock) } },
                     label = { Text("Alpha", fontSize = 11.sp) },
                     leadingIcon = { Icon(Icons.Default.GridOn, com.vibetoon.ui.i18n.L("Замок прозрачности"), modifier = Modifier.size(14.dp)) },
-                    modifier = Modifier.height(30.dp)
+                    modifier = Modifier.height(30.dp).coachTarget("layer:alpha")
                 )
                 FilterChip(
                     selected = p.clip, onClick = { vm.updateLayerProps(id) { it.copy(clip = !it.clip) } },
                     label = { Text("Clip", fontSize = 11.sp) },
                     leadingIcon = { Icon(Icons.Default.SubdirectoryArrowRight, com.vibetoon.ui.i18n.L("Обтравочная маска"), modifier = Modifier.size(14.dp)) },
-                    modifier = Modifier.height(30.dp)
+                    modifier = Modifier.height(30.dp).coachTarget("layer:clip")
                 )
             }
         }

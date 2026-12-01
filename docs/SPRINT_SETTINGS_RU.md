@@ -213,6 +213,15 @@
 - «Общая кривая» для ключей времени и выделенных маркеров — выбор общего перехода.
 - Кроссфейд/морфинг между разными формами не делается намеренно (смена формы резкая, как в ToonSquid); плавный переход работает внутри одной анимированной формы. (Спринт 47: переходы кроме Hold растворяют форму в следующую.)
 
+### 0.4.3: перетаскивание слоёв на чистом холсте, новый слой над выбранным, перенос плашки с авто-длиной, подсветка уроков
+
+- **Новых настроек нет.** Перенос плашки за конец проекта работает при «Авто-длина таймлайна» (`vt_app`, `TimelineAutoLength.PREF`, по умолчанию вкл.); выкл. — перенос упирается в конец проекта, как раньше.
+- **Перенос плашки (`MainViewModel.moveClipTo`, `TimelineAutoLength.clampMove`):** сдвиг ограничен кадром 0 слева и концом проекта справа, с авто-длиной — `TimeFormat.MAX_DURATION_FRAMES`. Длина — `TimelineAutoLength.resolve(d0, конец самой дальней плашки, он же + сдвиг, contentEndExcept(группа), MAX)`; `applyContentDuration` тянет плашки у конца, двигаемые ставятся из снимка до смены длины. Одна запись Undo `clipmove<id>`; сдвиг 0 — без `pushScene`.
+- **Автопрокрутка таймлайна (`clipGestures` → `edgeScroll`):** зона 48 dp у края окна, до 18 dp за кадр; позиция пальца — абсолютная координата в содержимом (`fingerX`), прокрутка добавляет пройденный путь; пересчёт только при смене кадра под пальцем.
+- **Слои чистого холста (`CleanLayersSpec`, `CleanLayersPanel`):** ручка ≡ `HANDLE_DP` = 36 dp, промежуток строк `ROW_GAP_DP` = 4 dp, автопрокрутка `DRAG_EDGE_DP` = 48 dp / `DRAG_STEP_DP` = 16 dp (`EdgeAutoScroll.velocity`), цель — `EdgeAutoScroll.targetIndex`, бросок — `dropLayer` (на слой — его место, на папку — внутрь). Новый слой — `addAbove(selected, ids)` → `addPaintLayer/addVectorLayer/addAnimationLayer/addEmptyGroup(above)` → `placeNewAbove` (та же группа через `regroup`, место через `StackOrder.place`), докрутка — `needsScroll` + `animateScrollToItem`. Цель урока `clean:drag`.
+- **Урок (`CoachMenuTargets`):** `ACTIONS_MENU` + «Камера (Pan & Zoom)», «Сбросить вид холста», «Настройки» (`CoachMenuItem`); `needsSidePanel`/`sideTabFor` — правая панель и вкладка («Слои» — ⊕, «Мультивыбор», `layer:*`; «Свойства» — «Пивот в центр», `props:*`); `needsTimelineTools` — строка инструментов таймлайна на телефоне; `openAction` — открыть / закрыть открытое уроком / не трогать. Новые цели: `layer:opacity`, `layer:blend`, `layer:alpha`, `layer:clip`, `mesh:bones`, «Авто-сетка», «Пивот в центр».
+- **Штрих:** `updatePaintCursor` кэширует масштаб по (рамка слоя, камера, ширина буфера, размер вида); `StylusTracker` переиспользует буфер истории нажима того же размера.
+
 ### 0.4.2: zh-CN, слои с режимами наложения, окно «Кисти», «Кисть ↔ Ластик», градиент, Mesh, верхний слой урока
 
 - **Язык (`vt_app`, ключ `lang`):** значения `ru`, `en`, **`zh`** (`AppLanguage.SUPPORTED`). Пусто — по языку системы: `ru` → ru, `zh` → zh, иначе en (`AppLanguage.effective`). Локаль ресурсов — `localeFor`: `zh` → `zh-CN` (`values-zh-rCN`), т. к. `Locale("zh")` папку с регионом не выбирает. Входит в Manual Backup.

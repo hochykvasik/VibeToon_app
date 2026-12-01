@@ -140,9 +140,9 @@ class Release041CleanLayersTest {
 
     @Test fun panelIsWiredToRealLayerActions() {
         val p = kt("ui/shell/CleanLayersPanel.kt")
-        for (s in listOf("vm.addPaintLayer()", "vm.addAnimationLayer()", "vm.addEmptyGroup()", "vm.toggleVisible(l.id)", "vm.selectLayer(l.id)",
+        for (s in listOf("vm.addPaintLayer(", "vm.addAnimationLayer(", "vm.addEmptyGroup(", "vm.toggleVisible(l.id)", "vm.selectLayer(l.id)",
             "vm.moveLayerStep(selected, up = true)", "vm.mergeDown(selected)", "vm.clearLayer(selected)", "vm.deleteSelected()",
-            "CleanLayersSpec.opacityStep(it.opacity, -1)", "vm.requestThumb(l.id)", "LazyColumn(", "items(rows, key = { it.layer.id })",
+            "CleanLayersSpec.opacityStep(it.opacity, -1)", "vm.requestThumb(l.id)", "LazyColumn(", "itemsIndexed(rows, key = { _, it -> it.layer.id })",
             "CleanLayersSpec.sideBySide(maxHeight.value + CleanLayersSpec.HEADER_DP, tablet)"))
             assertTrue(s, p.contains(s))
         assertTrue(kt("ui/shell/EditorShell.kt").contains("layers = { tablet -> CleanLayersPanel(vm, tablet) }"))

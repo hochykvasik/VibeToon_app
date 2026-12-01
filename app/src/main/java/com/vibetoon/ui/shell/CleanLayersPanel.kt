@@ -19,6 +19,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -83,6 +102,11 @@ import com.vibetoon.ui.thumbnailChecker
  * и крупные действия с подписями. Сверху одна большая кнопка «Слой для рисования» и «Ещё» (покадровая анимация, папка).
  * Список ленивый (LazyColumn): в проектах на десятки слоёв строятся только видимые строки; миниатюры - общий кэш
  * [MainViewModel.thumbs] (48 px), запрос - только для показанных строк.
+ *
+ * 0.4.3: строка перетаскивается за ручку ≡ (как в обычной панели слоёв: бросок на слой - на его место, на папку - внутрь,
+ * через [MainViewModel.dropLayer] с Undo); палец у верхнего или нижнего края списка - список прокручивается сам
+ * ([com.vibetoon.domain.input.EdgeAutoScroll]), строка остаётся под пальцем. Новый слой (рисунок, вектор, покадровый,
+ * папка) встаёт прямо над выбранным ([CleanLayersSpec.addAbove]), список доезжает до него - он не теряется вне экрана.
  */
 @Composable
 internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
@@ -95,12 +119,34 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     val rowDp = CleanLayersSpec.rowDp(tablet)
     val thumbDp = CleanLayersSpec.thumbDp(tablet)
     val selected = selection.singleOrNull() ?: selection.firstOrNull()
+    val listState = rememberLazyListState()
+    // 0.4.3: перетаскивание за ≡ - состояние жеста (строка едет за пальцем через graphicsLayer, без пересборки списка)
+    var dragId by remember { mutableStateOf<Int?>(null) }
+    var dragDy by remember { mutableFloatStateOf(0f) }
+    var dragStart by remember { mutableIntStateOf(-1) }
+    val dragScope = rememberCoroutineScope()
+    val rowsNow = rememberUpdatedState(rows)
+    val density = LocalDensity.current
+    val stepPx = with(density) { (rowDp + CleanLayersSpec.ROW_GAP_DP).dp.toPx() }
+    val edgePx = with(density) { CleanLayersSpec.DRAG_EDGE_DP.dp.toPx() }
+    val maxStepPx = with(density) { CleanLayersSpec.DRAG_STEP_DP.dp.toPx() }
+    val dropIndex by remember { derivedStateOf {
+        if (dragId == null) -1 else com.vibetoon.domain.input.EdgeAutoScroll.targetIndex(dragStart, dragDy, stepPx, rowsNow.value.size)
+    } }
+    // 0.4.3: выбранный слой (в том числе только что добавленный) всегда в видимой части списка
+    LaunchedEffect(selected, rows.size) {
+        val idx = rows.indexOfFirst { it.layer.id == selected }
+        if (idx < 0 || dragId != null) return@LaunchedEffect
+        val info = listState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == idx }
+        if (CleanLayersSpec.needsScroll(item?.offset, item?.size ?: 0, info.viewportStartOffset, info.viewportEndOffset)) listState.animateScrollToItem(idx)
+    }
     Column(Modifier.fillMaxSize()) {
         // ---- заголовок: «Слои», большая кнопка добавления и «Ещё»
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Слои", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Button(
-                onClick = { vm.addPaintLayer() }, enabled = !playing,
+                onClick = { vm.addPaintLayer(CleanLayersSpec.addAbove(selected, rows.map { it.layer.id })) }, enabled = !playing,
                 modifier = Modifier.height(CleanLayersSpec.BUTTON_DP.dp).coachTarget("clean:addlayer")
             ) {
                 Icon(Icons.Default.Add, null, Modifier.size(20.dp))
@@ -122,11 +168,12 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                         },
                         onClick = {
                             more = false
+                            val above = CleanLayersSpec.addAbove(selected, rows.map { it.layer.id })
                             when (a) {
-                                CleanLayersSpec.Add.DRAWING -> vm.addPaintLayer()
-                                CleanLayersSpec.Add.VECTOR -> vm.addVectorLayer()
-                                CleanLayersSpec.Add.FRAMES -> vm.addAnimationLayer()
-                                CleanLayersSpec.Add.FOLDER -> vm.addEmptyGroup()
+                                CleanLayersSpec.Add.DRAWING -> vm.addPaintLayer(above)
+                                CleanLayersSpec.Add.VECTOR -> vm.addVectorLayer(above)
+                                CleanLayersSpec.Add.FRAMES -> vm.addAnimationLayer(above)
+                                CleanLayersSpec.Add.FOLDER -> vm.addEmptyGroup(above)
                             }
                         }
                     )
@@ -140,19 +187,23 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
             // ---- список: большие строки-карточки
             if (rows.isEmpty()) Text("Слоёв пока нет: нажмите «Слой для рисования»", fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(12.dp))
-            LazyColumn(listModifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(rows, key = { it.layer.id }) { r ->
+            LazyColumn(listModifier, state = listState, verticalArrangement = Arrangement.spacedBy(CleanLayersSpec.ROW_GAP_DP.dp)) {
+                itemsIndexed(rows, key = { _, it -> it.layer.id }) { index, r ->
                     val l = r.layer
                     val sel = l.id in selection
+                    val isDrag = dragId == l.id
+                    val isDrop = dragId != null && !isDrag && index == dropIndex
                     val p = lprops[l.id]
                     val visible = p?.visible != false
                     val locked = p?.locked == true
                     val badges = CleanLayersSpec.badges(p?.alphaLock == true, p?.clip == true, p?.blend ?: "norm")
                     val type = CleanLayersSpec.friendlyType(vm.layerType(l.id), cellMap.containsKey(l.id))
                     Row(
-                        Modifier.fillMaxWidth().height(rowDp.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.zIndex(if (isDrag) 1f else 0f)
+                            .graphicsLayer { translationY = if (isDrag) dragDy else 0f; alpha = if (isDrag) 0.8f else 1f }
+                            .fillMaxWidth().height(rowDp.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                            .then(if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
+                            .then(if (sel || isDrop) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDrop) 0.6f else 1f), RoundedCornerShape(10.dp)) else Modifier)
                             .clickable { if (r.isGroup && sel) vm.toggleGroup(l.id) else vm.selectLayer(l.id) }
                             .padding(start = (6 + 12 * r.depth).dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -190,6 +241,44 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                             Icon(if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"),
                                 tint = if (visible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
                         }
+                        // 0.4.3: ручка ≡ - перетаскивание слоя вверх/вниз (касание забирается сразу: строка не выделяется)
+                        val dragDesc = L("Перетащить слой")
+                        if (!playing) Box(
+                            Modifier.width(CleanLayersSpec.HANDLE_DP.dp).fillMaxHeight().semantics { contentDescription = dragDesc }
+                                .then(if (index == 0) Modifier.coachTarget("clean:drag") else Modifier)
+                                .pointerInput(l.id) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        down.consume()
+                                        val list = rowsNow.value
+                                        val start = list.indexOfFirst { it.layer.id == l.id }
+                                        if (start < 0) return@awaitEachGesture
+                                        dragId = l.id; dragDy = 0f; dragStart = start
+                                        val rowTop = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == start }?.offset?.toFloat() ?: 0f
+                                        val downY = down.position.y
+                                        var scrolled = 0f
+                                        // палец у края окна списка - список едет сам, строка остаётся под пальцем
+                                        val auto = dragScope.launch {
+                                            while (true) {
+                                                kotlinx.coroutines.delay(16)
+                                                val pos = rowTop + downY + dragDy - scrolled
+                                                val v = com.vibetoon.domain.input.EdgeAutoScroll.velocity(pos, listState.layoutInfo.viewportSize.height, edgePx, maxStepPx,
+                                                    listState.canScrollBackward, listState.canScrollForward)
+                                                if (v != 0f) {
+                                                    val used = listState.scrollBy(v)
+                                                    if (used != 0f) { scrolled += used; dragDy += used }
+                                                }
+                                            }
+                                        }
+                                        val lifted = try { drag(down.id) { ch -> dragDy += ch.positionChange().y; ch.consume() } } finally { auto.cancel() }
+                                        val t = com.vibetoon.domain.input.EdgeAutoScroll.targetIndex(start, dragDy, stepPx, list.size)
+                                        val target = list.getOrNull(t)?.layer?.id
+                                        dragId = null; dragDy = 0f; dragStart = -1
+                                        if (lifted && t != start && target != null && target != l.id) vm.dropLayer(l.id, target)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) { androidx.compose.material3.Text("≡", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)) }
                     }
                 }
             }
