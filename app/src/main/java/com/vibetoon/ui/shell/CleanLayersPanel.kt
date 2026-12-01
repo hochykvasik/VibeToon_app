@@ -1,0 +1,249 @@
+package com.vibetoon.ui.shell
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FormatColorReset
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vibetoon.domain.ui.CleanLayersSpec
+import com.vibetoon.ui.MainViewModel
+import com.vibetoon.ui.i18n.L
+import com.vibetoon.ui.i18n.Text
+import com.vibetoon.ui.thumbnailChecker
+
+/**
+ * 0.4.1: «Слои» в рисовании поверх чистого холста ([CleanLayersSpec]) - как в ibisPaint: крупные строки с миниатюрой,
+ * именем и типом простыми словами, глазом и непрозрачностью; внизу - непрозрачность выбранного слоя (ползунок, «−/+»)
+ * и крупные действия с подписями. Сверху одна большая кнопка «Слой для рисования» и «Ещё» (покадровая анимация, папка).
+ * Список ленивый (LazyColumn): в проектах на десятки слоёв строятся только видимые строки; миниатюры - общий кэш
+ * [MainViewModel.thumbs] (48 px), запрос - только для показанных строк.
+ */
+@Composable
+internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
+    val rows by vm.rows.collectAsStateWithLifecycle()
+    val selection by vm.selection.collectAsStateWithLifecycle()
+    val lprops by vm.layerPropsState.collectAsStateWithLifecycle()
+    val cellMap by vm.cellMap.collectAsStateWithLifecycle()
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    var more by remember { mutableStateOf(false) }
+    val rowDp = CleanLayersSpec.rowDp(tablet)
+    val thumbDp = CleanLayersSpec.thumbDp(tablet)
+    val selected = selection.singleOrNull() ?: selection.firstOrNull()
+    Column(Modifier.fillMaxSize()) {
+        // ---- заголовок: «Слои», большая кнопка добавления и «Ещё»
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Слои", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Button(
+                onClick = { vm.addPaintLayer() }, enabled = !playing,
+                modifier = Modifier.height(CleanLayersSpec.BUTTON_DP.dp).coachTarget("clean:addlayer")
+            ) {
+                Icon(Icons.Default.Add, null, Modifier.size(20.dp))
+                Text(CleanLayersSpec.addTitle(CleanLayersSpec.Add.DRAWING), fontSize = 14.sp, maxLines = 1, softWrap = false,
+                    modifier = Modifier.padding(start = 4.dp))
+            }
+            Box {
+                IconButton(onClick = { more = true }, enabled = !playing, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp)) {
+                    Icon(Icons.Default.MoreVert, L("Ещё"))
+                }
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    for (a in CleanLayersSpec.ADD) DropdownMenuItem(
+                        leadingIcon = { Icon(addIcon(a), null) },
+                        text = {
+                            Column {
+                                Text(CleanLayersSpec.addTitle(a), fontSize = 14.sp)
+                                Text(CleanLayersSpec.addHint(a), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            }
+                        },
+                        onClick = {
+                            more = false
+                            when (a) {
+                                CleanLayersSpec.Add.DRAWING -> vm.addPaintLayer()
+                                CleanLayersSpec.Add.FRAMES -> vm.addAnimationLayer()
+                                CleanLayersSpec.Add.FOLDER -> vm.addEmptyGroup()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+        // 0.4.1: в низком окне (телефон в альбомной) управление выбранным слоем - справа от списка, иначе под ним
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val side = CleanLayersSpec.sideBySide(maxHeight.value + CleanLayersSpec.HEADER_DP, tablet)
+            val list: @Composable (Modifier) -> Unit = { listModifier ->
+            // ---- список: большие строки-карточки
+            if (rows.isEmpty()) Text("Слоёв пока нет: нажмите «Слой для рисования»", fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(12.dp))
+            LazyColumn(listModifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(rows, key = { it.layer.id }) { r ->
+                    val l = r.layer
+                    val sel = l.id in selection
+                    val p = lprops[l.id]
+                    val visible = p?.visible != false
+                    val type = CleanLayersSpec.friendlyType(vm.layerType(l.id), cellMap.containsKey(l.id))
+                    Row(
+                        Modifier.fillMaxWidth().height(rowDp.dp).clip(RoundedCornerShape(10.dp))
+                            .background(if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                            .then(if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
+                            .clickable { if (r.isGroup && sel) vm.toggleGroup(l.id) else vm.selectLayer(l.id) }
+                            .padding(start = (6 + 12 * r.depth).dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(thumbDp.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surface)
+                                .thumbnailChecker(true),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val thumb = vm.thumbs[l.id]
+                            if (!r.isGroup && thumb == null) LaunchedEffect(l.id) {
+                                var tries = 0
+                                while (vm.thumbs[l.id] == null && tries < 20) { vm.requestThumb(l.id); kotlinx.coroutines.delay(800); tries++ }
+                            }
+                            if (thumb != null) Image(thumb, L(type), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            else Icon(if (r.isGroup) Icons.Default.Folder else Icons.Default.Layers, L(type), Modifier.size(22.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                            Text(l.name, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(type, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        }
+                        Text(CleanLayersSpec.percent(p?.opacity ?: 1f), fontSize = 13.sp, maxLines = 1, softWrap = false)
+                        IconButton(onClick = { vm.toggleVisible(l.id) }, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp)) {
+                            Icon(if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"),
+                                tint = if (visible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                        }
+                    }
+                }
+            }
+            }
+            val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
+                Column(controlsModifier) {
+                // ---- выбранный слой: непрозрачность и действия
+                val selRow = rows.firstOrNull { it.layer.id == selected }
+                if (selected != null && selRow != null) {
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    val op = lprops[selected]?.opacity ?: 1f
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(CleanLayersSpec.percent(op), fontSize = 13.sp, modifier = Modifier.width(44.dp), maxLines = 1, softWrap = false)
+                        RoundStep(Icons.Default.Remove, "Меньше") { vm.updateLayerProps(selected) { it.copy(opacity = CleanLayersSpec.opacityStep(it.opacity, -1)) } }
+                        Slider(value = op.coerceIn(0f, 1f), onValueChange = { v -> vm.updateLayerProps(selected) { it.copy(opacity = v) } },
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+                        RoundStep(Icons.Default.Add, "Больше") { vm.updateLayerProps(selected) { it.copy(opacity = CleanLayersSpec.opacityStep(it.opacity, 1)) } }
+                    }
+                    // рядом со списком - по 3 действия в ряд, под списком - все в один ряд
+                    val perRow = if (side) 3 else CleanLayersSpec.ACTIONS.size
+                    for (chunk in CleanLayersSpec.actionsFor(selRow.isGroup).chunked(perRow)) Row(Modifier.fillMaxWidth()) {
+                        for (a in chunk) LabeledAction(actionIcon(a), CleanLayersSpec.actionTitle(a), enabled = !playing, modifier = Modifier.weight(1f)) {
+                            when (a) {
+                                CleanLayersSpec.Action.UP -> vm.moveLayerStep(selected, up = true)
+                                CleanLayersSpec.Action.DOWN -> vm.moveLayerStep(selected, up = false)
+                                CleanLayersSpec.Action.DUPLICATE -> vm.requestDuplicate(selected, selected)
+                                CleanLayersSpec.Action.MERGE_DOWN -> vm.mergeDown(selected)
+                                CleanLayersSpec.Action.CLEAR -> vm.clearLayer(selected)
+                                CleanLayersSpec.Action.DELETE -> vm.deleteSelected()
+                            }
+                        }
+                        repeat(perRow - chunk.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                }
+            }
+            if (side) Row(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxHeight()) { list(Modifier.weight(1f).fillMaxWidth()) }
+                controls(Modifier.width(CleanLayersSpec.SIDE_CONTROLS_DP.dp).fillMaxHeight().padding(start = 8.dp).verticalScroll(rememberScrollState()))
+            } else Column(Modifier.fillMaxSize()) {
+                list(Modifier.weight(1f).fillMaxWidth())
+                controls(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+private fun addIcon(a: CleanLayersSpec.Add): ImageVector = when (a) {
+    CleanLayersSpec.Add.DRAWING -> Icons.Default.Add
+    CleanLayersSpec.Add.FRAMES -> Icons.Default.Movie
+    CleanLayersSpec.Add.FOLDER -> Icons.Default.Folder
+}
+
+private fun actionIcon(a: CleanLayersSpec.Action): ImageVector = when (a) {
+    CleanLayersSpec.Action.UP -> Icons.Default.ArrowUpward
+    CleanLayersSpec.Action.DOWN -> Icons.Default.ArrowDownward
+    CleanLayersSpec.Action.DUPLICATE -> Icons.Default.ContentCopy
+    CleanLayersSpec.Action.MERGE_DOWN -> Icons.Default.MergeType
+    CleanLayersSpec.Action.CLEAR -> Icons.Default.FormatColorReset
+    CleanLayersSpec.Action.DELETE -> Icons.Default.Delete
+}
+
+@Composable
+private fun RoundStep(icon: ImageVector, desc: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(CleanLayersSpec.BUTTON_DP.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { Icon(icon, L(desc), Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun LabeledAction(icon: ImageVector, title: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.height(CleanLayersSpec.BUTTON_DP.dp + 8.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, null, Modifier.size(24.dp), tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+        Text(title, fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}

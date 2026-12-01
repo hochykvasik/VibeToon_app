@@ -72,7 +72,9 @@ object CoachMenuTargets {
     val CLEAN_VIEW: Set<String> = setOf("clean:draw", "clean:fullexit")
     val CLEAN_DRAW: Set<String> = setOf(
         "clean:bar", "clean:tools", "clean:brush", "clean:color", "clean:collapse", "clean:layers", "clean:exit",
-        "clean:top", "clean:undo", "clean:ruler", "clean:sliders"
+        "clean:top", "clean:undo", "clean:ruler", "clean:sliders",
+        // 0.4.1: ползунок непрозрачности в одной строке с панелью (телефон, альбомная) и кнопка «Слой для рисования»
+        "clean:sliders:opacity", "clean:addlayer"
     )
 
     /** Режим чистого холста на шаге: [CleanMode.DRAW], [CleanMode.VIEW] или null - шаг не о нём. */

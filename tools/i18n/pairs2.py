@@ -134,7 +134,7 @@ GIF {}×{}, {} кадров|GIF {}×{}, {} frames
 Добавлено: {}|Added: {}
 Камера уже есть: выберите её в списке слоёв|The camera already exists: select it in the layer list
 Камера|Camera
-Камера: X/Y - смещение кадра, Scale - приближение, Rotation - поворот; ключи на таймлайне|Camera: X/Y - frame offset, Scale - zoom, Rotation - roll; keys on the timeline
+Камера: X/Y - смещение кадра, Scale - приближение, Rotation - поворот; ключи на таймлайне. Сцена в кадре едет в обратную сторону - так работает камера|Camera: X/Y - frame offset, Scale - zoom, Rotation - roll; keys on the timeline. The scene in the frame moves the opposite way - that is how a camera works
 Добавлен текст|Text added
 Не удалось добавить текст|Could not add text
 Не удалось передать изображение в графику|Could not send the image to the renderer
@@ -1890,7 +1890,7 @@ Hold - резкая смена формы. Остальные переходы �
 Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью|Import PSD, images, video or audio from “Actions” (top left); you can start drawing with the brush right away
 PSD проекта уже разложен на слои: выберите другой PSD или «Действия» → «PSD в текущий проект»|The project PSD is already split into layers: pick another PSD or “Actions” → “PSD into current project”
 Слой костей создан: режим «Кости» и «+Кость» рисуют кости этого слоя|Bone layer created: the “Bones” mode and “+Bone” draw bones of this layer
-Выберите слой (или ⊕ → «Анимационный (покадровый)») - на нём ведётся покадровая анимация|Select a layer (or ⊕ → “Animation (frame-by-frame)”): frame-by-frame animation lives on it
+Выберите слой (или ⊕ → «Покадровая анимация (лесенка)») - на нём ведётся покадровая анимация|Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): frame-by-frame animation lives on it
 Анимационный слой «{}»: рисуйте, «+ Кадр» ставит следующий рисунок|Animation layer “{}”: draw, “+ Frame” creates the next drawing
 Сначала создайте сетку: «Авто-сетка» или «+Пин» по слою|Create a mesh first: “Auto mesh” or “+Pin” on the layer
 Сетка: выберите слой и нажмите «Авто-сетка» или коснитесь его инструментом «+Пин»|Mesh: select a layer and tap “Auto mesh”, or touch it with the “+Pin” tool
@@ -1900,18 +1900,18 @@ PSD проекта уже разложен на слои: выберите др�
 Сверху слева: импорт PSD, SVG, картинок, секвенций, видео и звука, текст, камера, вид холста, экспорт и настройки. Рядом - «Отменить» и «Повторить».|Top left: import PSD, SVG, images, sequences, video and sound, text, camera, canvas view, export and settings. Next to it are “Undo” and “Redo”.
 «Трансформ» двигает, вращает и масштабирует; ниже - Выделение, Кисть, Ластик, Смазка, Заливка, Пипетка, Текст, Путь, Warp, Перспектива и Liquify. В режимах «Кости» и «Сетка» сверху появляются их инструменты.|“Transform” moves, rotates and scales; below it are Selection, Brush, Eraser, Smudge, Fill, Color Picker, Text, Path, Warp, Perspective and Liquify. In the “Bones” and “Mesh” modes their own tools appear at the top.
 «Объект» - обычная работа со слоями, «Кости» - скелет персонажа, «Сетка» - Mesh и пины для мягкой деформации картинки.|“Object” is regular layer work, “Bones” is the character skeleton, “Mesh” is a mesh with pins for soft image deformation.
-Вкладка «Слои» справа: глаз скрывает, замок блокирует, ручка ≡ справа в строке меняет порядок и кладёт слой в группу. Зажмите строку - меню слоя. Кнопка ⊕ над списком добавляет новый слой: пиксельный, покадровый, векторный, группу, фон.|The “Layers” tab on the right: the eye hides, the lock locks, the ≡ handle on the right of a row reorders and drops the layer into a group. Press and hold a row for the layer menu. The ⊕ button above the list adds a new layer: pixel, frame-by-frame, vector, group, background.
+Вкладка «Слои» справа: глаз скрывает, замок блокирует, ручка ≡ справа в строке меняет порядок и кладёт слой в группу. Зажмите строку - меню слоя. Кнопка ⊕ над списком добавляет новый слой: «Слой для рисования», покадровую анимацию, векторный слой, группу, фон.|The “Layers” tab on the right: the eye hides, the lock locks, the ≡ handle on the right of a row reorders and puts the layer into a group. Hold a row for the layer menu. The ⊕ button above the list adds a new layer: “Drawing layer”, frame-by-frame animation, vector layer, group, background.
 над списком слоёв|above the layer list
 Вкладка «Свойства»: положение, масштаб, поворот, цвет, «Обрезка» и «Эффекты» (размытие, свечение, Turbulent). Прозрачность «Непр.» и режим наложения (Multiply, Screen…) - под списком слоёв у выбранного слоя.|The “Properties” tab: position, scale, rotation, color, “Crop” and “Effects” (blur, glow, Turbulent). Opacity “Opac.” and the blend mode (Multiply, Screen…) are below the layer list for the selected layer.
 Выберите объект, поставьте плейхед на кадр, измените объект и нажмите «◆ Add Key». Между ключами движение считается само; «Кривые (Easing)» на панели инструментов таймлайна задают плавность.|Select an object, put the playhead on a frame, change the object and tap “◆ Add Key”. Motion between keys is computed automatically; “Curves (Easing)” on the timeline toolbar sets the smoothness.
 Покадровая анимация|Frame-by-frame animation
-Выберите слой (или ⊕ → «Анимационный (покадровый)»): под панелью воспроизведения появится строка рисунков. «+ Кадр» ставит следующий чистый рисунок длиной «Новый кадр: N» (плашку можно тянуть). «Длина:» − / + меняет длину рисунка. «Калька (Onion Skin)» показывает прошлые рисунки красным, будущие зелёным. Подробно - урок «Покадровая анимация».|Select a layer (or ⊕ → “Animation (frame-by-frame)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” (you can drag the chip). “Length:” − / + changes the drawing length. “Onion skin” shows past drawings in red and future ones in green. Details are in the “Frame-by-frame animation” lesson.
+Выберите слой (или ⊕ → «Покадровая анимация (лесенка)»): под панелью воспроизведения появится строка рисунков. «+ Кадр» ставит следующий чистый рисунок длиной «Новый кадр: N» (плашку можно тянуть). «Длина:» − / + меняет длину рисунка. «Калька (Onion Skin)» показывает прошлые рисунки красным, будущие зелёным. Подробно - урок «Покадровая анимация».|Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” (you can drag the chip). “Length:” − / + changes the drawing length. “Onion skin” shows past drawings in red and future ones in green. Details are in the “Frame-by-frame animation” lesson.
 строка рисунков под панелью воспроизведения (у выбранного слоя)|drawings row below the playback bar (for the selected layer)
 В режиме «Сетка» выберите слой и нажмите «Авто-сетка» - или инструментом «+Пин» коснитесь слоя, сетка построится сама. Пины гнут картинку плавно, как резину: «+Пин» ставит пин, «Пин» тянет его.|In the “Mesh” mode select a layer and tap “Auto mesh” - or touch the layer with the “+Pin” tool and the mesh is built automatically. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.
 Каждая тема подробно - в карточках ниже: холст, текст, покадровая анимация, кости, Mesh, слои, липсинг, таймлайн.|Each topic in detail is in the cards below: canvas, text, frame-by-frame animation, bones, mesh, layers, lip sync, timeline.
 Рисунки, длина кадра и калька|Drawings, frame length and onion skin
 Покадровый слой|Frame-by-frame layer
-Нажмите ⊕ над списком слоёв и выберите «Анимационный (покадровый)». Пока слой выбран, под панелью воспроизведения видна строка рисунков: «< Кадр», «Кадр >», «+ Кадр», «Дубль кадра», «Удалить кадр», «Длина:» − / + и «Новый кадр: N».|Tap ⊕ above the layer list and choose “Animation (frame-by-frame)”. While the layer is selected, the drawings row is visible below the playback bar: “< Frame”, “Frame >”, “+ Frame”, “Duplicate frame”, “Delete frame”, “Length:” − / + and “New frame: N”.
+Нажмите ⊕ над списком слоёв и выберите «Покадровая анимация (лесенка)». Пока слой выбран, под панелью воспроизведения видна строка рисунков: «< Кадр», «Кадр >», «+ Кадр», «Дубль кадра», «Удалить кадр», «Длина:» − / + и «Новый кадр: N».|Tap ⊕ above the layer list and choose “Frame-by-frame animation (stepped)”. While the layer is selected, the drawings row is visible below the playback bar: “< Frame”, “Frame >”, “+ Frame”, “Duplicate frame”, “Delete frame”, “Length:” − / + and “New frame: N”.
 меню кнопки ⊕|⊕ button menu
 Первый рисунок|First drawing
 Выберите «Кисть» и нарисуйте первую фазу прямо на холсте.|Choose “Brush” and draw the first pose right on the canvas.
@@ -2595,4 +2595,54 @@ QR-код кисти|Brush QR code
 Поделиться…|Share…
 Выбрать картинку|Choose a picture
 нижняя панель рисования|drawing bar at the bottom
+{} · проект укорочен до {} кадров|{} · project shortened to {} frames
+Камера: двигаете камеру вправо - сцена в кадре едет влево, приближаете - всё становится крупнее. Это логика камеры, а не ошибка: сцена стоит, двигается взгляд|Camera: move the camera right and the scene in the frame moves left; zoom in and everything gets bigger. This is camera logic, not a bug: the scene stays, the view moves
+Слои и ползунки|Layers and sliders
+«Слои» открывают крупную панель: у каждого слоя миниатюра, глаз и непрозрачность в процентах, внизу ползунок с − и + и действия: выше, ниже, копия, слить вниз. «Слой для рисования» добавляет пустой слой. На телефоне в альбомной ориентации ползунки размера и непрозрачности стоят в одной строке с нижней панелью.|“Layers” opens a large panel: every layer has a thumbnail, an eye and its opacity in percent; at the bottom there is a slider with − and + and the actions up, down, copy, merge down. “Drawing layer” adds an empty layer. On a phone in landscape the size and opacity sliders sit in one row with the bottom bar.
+Слой для рисования|Drawing layer
+панель «Слои» на чистом холсте, сверху|“Layers” panel on the clean canvas, top
+Типы слоёв и слой Камера|Layer types and the Camera layer
+Какой слой выбрать и как работает камера|Which layer to pick and how the camera works
+Где добавить слой|Where to add a layer
+Кнопка ⊕ над списком слоёв открывает меню типов. Новичку обычно нужен только «Слой для рисования»: пустой прозрачный слой для кисти и ластика.|The ⊕ button above the layer list opens the menu of types. A beginner usually needs only “Drawing layer”: an empty transparent layer for the brush and eraser.
+Рисунок и покадровая анимация|Drawing and frame-by-frame animation
+Слой для рисования хранит один рисунок, его двигают ключами. «Покадровая анимация (лесенка)» - слой, где у каждого кадра свой рисунок: «+ Кадр» на таймлайне, длина кадра, калька. Подробно - урок „Покадровая анимация“.|A drawing layer holds one drawing, you move it with keys. “Frame-by-frame animation (stepped)” is a layer where every frame has its own drawing: “+ Frame” on the timeline, frame length, onion skin. Details - the “Frame-by-frame animation” lesson.
+Покадровая анимация (лесенка)|Frame-by-frame animation (stepped)
+строка рисунков под панелью воспроизведения|drawings row under the playback bar
+Векторный слой, текст и картинки|Vector layer, text and pictures
+«Векторный» слой хранит линии как кривые: их можно править без потери качества. Текст, картинки, видео и звук добавляются из меню «Действия» и тоже становятся слоями.|A “Vector” layer stores lines as curves: you can edit them without losing quality. Text, pictures, video and sound are added from the “Actions” menu and become layers too.
+Группы и символы|Groups and symbols
+«Группа» (папка) собирает слои: их можно двигать, прятать и анимировать вместе. «Создать символ» в меню слоя превращает слои в символ - повторяемый объект со своим временем, например рот для липсинга.|A “Group” (folder) gathers layers: you can move, hide and animate them together. “Create symbol” in the layer menu turns layers into a symbol - a reusable object with its own time, for example a mouth for lip sync.
+долгое нажатие на строку слоя|long press on a layer row
+Маски и обтравка|Masks and clipping
+«Добавить маску слоя» прячет часть слоя: ластик на маске скрывает, кисть возвращает. Обтравка «Clip» показывает слой только там, где нарисован слой под ним - удобно для теней и бликов.|“Add layer mask” hides part of a layer: the eraser on the mask hides, the brush brings it back. “Clip” shows a layer only where the layer below is painted - handy for shadows and highlights.
+под списком слоёв, когда выбран один слой|under the layer list when one layer is selected
+Служебные слои|Helper layers
+«Слой-путь (Path)» задаёт траекторию для других слоёв, «Слой костей (Bones)» - скелет для персонажа, «Transform Layer (null)» - невидимый держатель: привязанные к нему слои повторяют его движение. Эти слои не рисуются в экспорте.|“Path layer” sets a trajectory for other layers, “Bone layer (Bones)” is a skeleton for a character, “Transform Layer (null)” is an invisible holder: layers linked to it repeat its motion. These layers are not drawn in the export.
+Слой Камера|Camera layer
+«Камера (Pan & Zoom)» - это взгляд зрителя на сцену. Она не рисуется: в кадр попадает то, что видит камера. В проекте одна камера; X и Y двигают её, Scale приближает, Rotation поворачивает.|“Camera (Pan & Zoom)” is the viewer's look at the scene. It is not drawn: the frame shows what the camera sees. A project has one camera; X and Y move it, Scale zooms, Rotation rolls it.
+меню кнопки ⊕ или «Действия»|⊕ button menu or “Actions”
+Почему сцена едет обратно|Why the scene moves the other way
+Двигаете камеру вправо - сцена в кадре едет влево; вверх - сцена уходит вниз; приближаете - всё становится крупнее. Это логика камеры, а не ошибка и не инверсия: сцена стоит на месте, двигается взгляд. Так снимают и в кино: чтобы герой оказался левее в кадре, камеру ведут вправо.|Move the camera right and the scene in the frame moves left; move it up and the scene goes down; zoom in and everything gets bigger. This is camera logic, not a bug or an inversion: the scene stays in place, the view moves. Films are shot the same way: to put the hero further left in the frame, the camera pans right.
+правая панель, рядом с вкладкой «Слои»|right panel, next to the “Layers” tab
+Как анимировать камеру|How to animate the camera
+Выберите камеру, на кадре 0 нажмите «◆ Add Key», перейдите на другой кадр, измените X, Y или Scale во вкладке «Свойства» и снова поставьте ключ. Между ключами камера плавно проедет; плавность настраивается в «Кривые (Easing)».|Select the camera, press “◆ Add Key” on frame 0, go to another frame, change X, Y or Scale in the “Properties” tab and add a key again. The camera glides smoothly between the keys; the smoothness is set in “Curves (Easing)”.
+Подсказка у камеры во вкладке «Свойства» напоминает: сцена в кадре едет в обратную сторону - так и должно быть.|The camera hint in the “Properties” tab reminds you: the scene in the frame moves the opposite way - that is how it should be.
+Движение вида пальцами по холсту не двигает камеру и не меняет экспорт - это только ваш взгляд в редакторе.|Moving the view with your fingers on the canvas does not move the camera and does not change the export - it is only your view in the editor.
+Кнопка ⊕ над списком: «Слой для рисования», «Покадровая анимация (лесенка)», векторный слой, группа, фон, камера, слой-путь и слой костей.|The ⊕ button above the list: “Drawing layer”, “Frame-by-frame animation (stepped)”, vector layer, group, background, camera, path layer and bone layer.
+Авто-длина таймлайна|Auto timeline length
+Длина проекта следует за последним рисунком или слоем: удлинили его за конец - проект растёт, укоротили у конца - сжимается. Undo отменяет и то, и другое|The project length follows the last drawing or layer: extend it past the end and the project grows, shorten it at the end and it shrinks. Undo reverts both
+Папка для слоёв|Folder for layers
+Пустой прозрачный слой: рисуйте кистью, стирайте ластиком|An empty transparent layer: paint with the brush, erase with the eraser
+Слой, где у каждого кадра свой рисунок: «+ Кадр» на таймлайне|A layer where every frame has its own drawing: “+ Frame” on the timeline
+Группа: соберите в неё слои, чтобы двигать и прятать их вместе|A group: put layers into it to move and hide them together
+Копия|Copy
+Покадровый|Frame-by-frame
+Папка|Folder
+Слоёв пока нет: нажмите «Слой для рисования»|No layers yet: press “Drawing layer”
+Длина проекта сама|Project length follows by itself
+Потяните край последней плашки или рисунка за конец таймлайна - проект удлинится; укоротите его у конца - сожмётся. Длина в шапке меняется сразу, пока вы тянете, «Отменить» возвращает прежнюю. Выключается в «Длительность и FPS» → «Авто-длина таймлайна».|Drag the edge of the last clip or drawing past the end of the timeline and the project gets longer; shorten it at the end and it shrinks. The length in the header changes right while you drag, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.
+окно «Длительность и FPS»|“Duration and FPS” window
+панель «Слои» на чистом холсте|“Layers” panel on the clean canvas
+под списком слоёв|under the layer list
 """

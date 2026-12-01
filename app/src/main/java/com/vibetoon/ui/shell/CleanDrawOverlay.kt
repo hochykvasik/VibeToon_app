@@ -87,7 +87,8 @@ internal fun CleanDrawOverlay(
     onColor: () -> Unit,
     onExit: () -> Unit,
     toolSettings: @Composable () -> Unit,
-    layers: @Composable () -> Unit
+    /** 0.4.1: панель слоёв режима ([CleanLayersPanel]); аргумент - планшет (крупнее строки). */
+    layers: @Composable (Boolean) -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val spec = remember(maxWidth, maxHeight, simplified) { CleanDrawLayout.of(maxWidth.value, maxHeight.value, simplified) }
@@ -149,24 +150,20 @@ internal fun CleanDrawOverlay(
             val avail = CleanDrawLayout.bottomPanelMaxHeight(spec)
             PanelCard(
                 Modifier.align(align).padding(start = CleanDrawLayout.EDGE_DP.dp, end = CleanDrawLayout.bottomPanelEndInset(spec).dp, bottom = (spec.bottomReserveDp + CleanDrawLayout.GAP_DP).dp),
-                if (wide) CleanDrawLayout.wideCardWidth(spec) else spec.panelWidthDp,
+                // 0.4.1: слои - шире обычных панелей (крупные строки, как в ibisPaint)
+                if (wide) CleanDrawLayout.wideCardWidth(spec) else if (bottomPanel == Panel.LAYERS) com.vibetoon.domain.ui.CleanLayersSpec.panelWidth(spec) else spec.panelWidthDp,
                 avail,
                 scroll = bottomPanel != Panel.LAYERS && !wide
             ) {
                 when (bottomPanel) {
                     Panel.TOOLS -> ToolsPanel(vm, tool, spec.toolColumns, onTool = { t -> panel = null; onTool(t) }, onText = { panel = null; onText() })
                     Panel.BRUSH -> toolSettings()
-                    Panel.LAYERS -> Box(Modifier.fillMaxWidth().height(CleanDrawLayout.layersHeight(spec).dp)) { layers() }
+                    Panel.LAYERS -> Box(Modifier.fillMaxWidth().height(CleanDrawLayout.layersHeight(spec).dp)) { layers(minOf(spec.widthDp, spec.heightDp) >= 600f) }
                     else -> {}
                 }
             }
         }
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = CleanDrawLayout.EDGE_DP.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(CleanDrawLayout.GAP_DP.dp)
-        ) {
-            if (spec.showSliders) BrushSliders(vm, CleanDrawLayout.slidersWidth(spec))
+        val barContent: @Composable () -> Unit = {
             Surface(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), shape = RoundedCornerShape(50),
                 shadowElevation = 4.dp, modifier = Modifier.width(spec.barWidthDp.dp).height(spec.barHeightDp.dp).opaque().coachTarget("clean:bar")
@@ -183,6 +180,24 @@ internal fun CleanDrawOverlay(
                     }
                 }
             }
+        }
+        if (spec.showSliders && spec.slidersInline) Row(
+            // 0.4.1: низкий ландшафт - размер слева от панели, непрозрачность справа, всё в одной строке
+            Modifier.align(Alignment.BottomCenter).padding(bottom = CleanDrawLayout.EDGE_DP.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(CleanDrawLayout.GAP_DP.dp)
+        ) {
+            BrushSliders(vm, spec.inlineSliderDp, part = SliderPart.SIZE)
+            barContent()
+            BrushSliders(vm, spec.inlineSliderDp, part = SliderPart.OPACITY)
+        }
+        else Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = CleanDrawLayout.EDGE_DP.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(CleanDrawLayout.GAP_DP.dp)
+        ) {
+            if (spec.showSliders) BrushSliders(vm, CleanDrawLayout.slidersWidth(spec))
+            barContent()
         }
     }
 }
@@ -249,34 +264,42 @@ private fun ColorWheel(color: Long, sizeDp: Float, onClick: () -> Unit) {
     }
 }
 
-/** Размер (логарифмически) и непрозрачность текущей кисти или ластика - над панелью, как в ibisPaint. */
+/** 0.4.1: какие ползунки показать: оба (строка над панелью) или один (по бокам панели в низком ландшафте). */
+private enum class SliderPart { BOTH, SIZE, OPACITY }
+
+/** Размер (логарифмически) и непрозрачность текущей кисти или ластика - над панелью или (0.4.1) по бокам от неё. */
 @Composable
-private fun BrushSliders(vm: MainViewModel, widthDp: Float) {
+private fun BrushSliders(vm: MainViewModel, widthDp: Float, part: SliderPart = SliderPart.BOTH) {
     val tool by vm.paintTool.collectAsStateWithLifecycle()
     val brush by vm.brush.collectAsStateWithLifecycle()
     val eraser by vm.eraser.collectAsStateWithLifecycle()
     val p = if (tool == MainViewModel.PaintTool.ERASER) eraser else brush
+    val target = when (part) { SliderPart.OPACITY -> "clean:sliders:opacity"; else -> "clean:sliders" }
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), shape = RoundedCornerShape(22.dp),
-        modifier = Modifier.width(widthDp.dp).height(CleanDrawLayout.SLIDERS_H_DP.dp).opaque().coachTarget("clean:sliders")
+        modifier = Modifier.width(widthDp.dp).height(CleanDrawLayout.SLIDERS_H_DP.dp).opaque().coachTarget(target)
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Default.LineWeight, L("Размер"), Modifier.size(18.dp))
-            Slider(
-                value = com.vibetoon.domain.ui.CleanDrawSliders.sizeToSlider(p.size),
-                onValueChange = { v -> vm.updatePaint { it.copy(size = com.vibetoon.domain.ui.CleanDrawSliders.sliderToSize(v)) } },
-                onValueChangeFinished = { vm.pulseSizePreview() },
-                modifier = Modifier.weight(1f)
-            )
-            Text("${Math.round(p.size)}", fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(34.dp))
-            Icon(Icons.Default.Opacity, L("Непрозрачность"), Modifier.size(18.dp))
-            Slider(
-                value = p.opacity.coerceIn(0.01f, 1f),
-                onValueChange = { v -> vm.updatePaint { it.copy(opacity = v.coerceIn(0.01f, 1f)) } },
-                valueRange = 0.01f..1f,
-                modifier = Modifier.weight(1f)
-            )
-            Text("${Math.round(p.opacity * 100)}%", fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(34.dp))
+            if (part != SliderPart.OPACITY) {
+                Icon(Icons.Default.LineWeight, L("Размер"), Modifier.size(18.dp))
+                Slider(
+                    value = com.vibetoon.domain.ui.CleanDrawSliders.sizeToSlider(p.size),
+                    onValueChange = { v -> vm.updatePaint { it.copy(size = com.vibetoon.domain.ui.CleanDrawSliders.sliderToSize(v)) } },
+                    onValueChangeFinished = { vm.pulseSizePreview() },
+                    modifier = Modifier.weight(1f)
+                )
+                Text("${Math.round(p.size)}", fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(34.dp))
+            }
+            if (part != SliderPart.SIZE) {
+                Icon(Icons.Default.Opacity, L("Непрозрачность"), Modifier.size(18.dp))
+                Slider(
+                    value = p.opacity.coerceIn(0.01f, 1f),
+                    onValueChange = { v -> vm.updatePaint { it.copy(opacity = v.coerceIn(0.01f, 1f)) } },
+                    valueRange = 0.01f..1f,
+                    modifier = Modifier.weight(1f)
+                )
+                Text("${Math.round(p.opacity * 100)}%", fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(34.dp))
+            }
         }
     }
 }
