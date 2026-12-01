@@ -11160,6 +11160,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addAnimationLayer(above: Int? = null) = addBlankLayer("Анимация", animated = true, above = above)
     fun addVectorLayer(above: Int? = null) = addBlankLayer("Вектор", vector = true, above = above)
+
+    /** 0.4.6: урок «Векторы» - слой на шагах про векторную кисть и перо: выбранный векторный, верхний векторный или новый. */
+    private var coachVectorAddedAt = 0L
+    fun coachVectorLayer() {
+        if (selectedVectorId() != null) return
+        media.lastOrNull { it.vector && !isLockedId(it.id) }?.let { selectLayer(it.id); return }
+        val now = SystemClock.uptimeMillis()
+        if (now - coachVectorAddedAt < 2000L) return   // слой создаётся асинхронно - второй не нужен
+        coachVectorAddedAt = now
+        addVectorLayer()
+    }
     /** Фон: сплошная заливка цветом фона проекта (прозрачный фон - белым), на самом дне и под замком. */
     fun addBackgroundLayer() {
         val bg = meta?.background ?: 0L

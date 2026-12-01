@@ -470,11 +470,13 @@ private fun TextureRow(label: String, id: String?, textures: Map<String, BrushTe
         Text(label, fontSize = 13.sp, modifier = Modifier.widthIn(min = 64.dp))
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))) {
             if (t != null) {
+                // 0.4.6: уменьшенная миниатюра вместо картинки во весь размер текстуры (TextureThumb)
                 val bmp = remember(t) {
-                    val px = IntArray(t.w * t.h) { i -> val a = t.gray[i].toInt() and 0xFF; (a shl 24) }
-                    android.graphics.Bitmap.createBitmap(px, t.w, t.h, android.graphics.Bitmap.Config.ARGB_8888)
+                    com.vibetoon.domain.paint.TextureThumb.alpha(t.gray, t.w, t.h)?.let { th ->
+                        android.graphics.Bitmap.createBitmap(th.argb, th.w, th.h, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+                    }
                 }
-                androidx.compose.foundation.Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
         }
         OutlinedButton(onPick) { Text("Выбрать картинку…", fontSize = 12.sp) }

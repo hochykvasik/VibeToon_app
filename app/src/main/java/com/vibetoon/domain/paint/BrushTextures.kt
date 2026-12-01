@@ -12,8 +12,12 @@ import java.util.zip.Inflater
  */
 class BrushTexture(val w: Int, val h: Int, val gray: ByteArray) {
     val id: String by lazy { TextureId.of(w, h, gray) }
-    override fun equals(other: Any?): Boolean = other is BrushTexture && other.w == w && other.h == h && other.gray.contentEquals(gray)
-    override fun hashCode(): Int = (w * 31 + h) * 31 + gray.contentHashCode()
+    // 0.4.6: тот же объект - без сравнения пикселей (Compose сравнивает ключи remember на каждой перерисовке окна кисти),
+    // хэш считается один раз
+    override fun equals(other: Any?): Boolean = this === other ||
+        (other is BrushTexture && other.w == w && other.h == h && other.hash == hash && other.gray.contentEquals(gray))
+    private val hash: Int by lazy(LazyThreadSafetyMode.PUBLICATION) { (w * 31 + h) * 31 + gray.contentHashCode() }
+    override fun hashCode(): Int = hash
 }
 
 /** Ошибки текстуры (ru - сообщение; перевод - таблица i18n). */

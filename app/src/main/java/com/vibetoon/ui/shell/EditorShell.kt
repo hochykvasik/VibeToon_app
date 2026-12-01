@@ -523,6 +523,19 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                         tool = ToolId.BRUSH.name   // 0.3.4: урок «Рисование» - шаг про панель кисти (симметрия, направляющие)
                                     }
                                 }
+                                // 0.4.6: урок «Векторы» сам выбирает (или создаёт) векторный слой и включает кисть или перо; урок
+                                // «Рисование» на шаге про градиент сам включает градиент, чтобы его строка настроек была видна
+                                androidx.compose.runtime.LaunchedEffect(brushCoach) {
+                                    val vecTool = com.vibetoon.domain.tutorial.CoachMenuTargets.vectorToolFor(brushCoach)
+                                    if (vecTool != null) {
+                                        vm.coachVectorLayer()
+                                        tool = if (vecTool == com.vibetoon.domain.tutorial.CoachMenuTargets.VectorTool.PEN) ToolId.PATH.name else ToolId.BRUSH.name
+                                        if (brushCoach?.contains("vec:brush") == true) vm.setVecKind(com.vibetoon.domain.vector.VecKind.PATH)
+                                    }
+                                    if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsPaintGradient(brushCoach) && !vm.gradientMode.value) {
+                                        tool = ToolId.BRUSH.name; vm.setPaintTool(MainViewModel.PaintTool.BRUSH); vm.toggleGradient()
+                                    }
+                                }
                                 // спринт 39: файлы кистей - лаунчеры живут вне Popup, чтобы результат выбора файла не терялся
                                 val brushesOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportBrushesTo(uri) }
                                 val brushesIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBrushesFrom(uri) }
@@ -835,7 +848,7 @@ private fun TopBar(
                     HorizontalDivider()
                     DropdownMenuItem(text = { Text("PSD-файл") }, onClick = { actions = false; add.psd() })
                     DropdownMenuItem(text = { Text("PSD в текущий проект") }, onClick = { actions = false; add.psdInsert() })
-                    DropdownMenuItem(text = { Text("SVG в текущий проект (векторные слои)") }, onClick = { actions = false; add.svgInsert() })
+                    CoachMenuItem("SVG в текущий проект (векторные слои)", highlight = coachTarget == "SVG в текущий проект (векторные слои)") { actions = false; add.svgInsert() }   // 0.4.6: цель урока «Векторы»
                     DropdownMenuItem(text = { Text("Изображение (PNG, JPG)") }, onClick = { actions = false; add.image() })
                     DropdownMenuItem(text = { Text("Изображение как символ") }, onClick = { actions = false; add.imageAsSymbol() })
                     DropdownMenuItem(text = { Text("Секвенция картинок (покадровый слой)") }, onClick = { actions = false; add.sequence(false) })
@@ -1229,25 +1242,25 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 Button(onClick = vm::applyVectorTransform, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Применить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 OutlinedButton(onClick = vm::cancelVectorTransform, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Отмена", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             } else {
-                Text("Перо", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                Text("Перо", fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.coachTarget("vec:pen"))
                 androidx.compose.material3.FilterChip(selected = fillOn, onClick = { vm.toggleVecFill() }, label = { Text("Заливка", fontSize = 12.sp, maxLines = 1, softWrap = false) })
                 if (pen >= 2) OutlinedButton(onClick = { vm.penFinish(false) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Готово", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen >= 3) OutlinedButton(onClick = { vm.penFinish(true) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Замкнуть", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen >= 1) OutlinedButton(onClick = vm::penUndoPoint, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Убрать точку", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen == 0) OutlinedButton(onClick = vm::restyleSelectedVector, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Цвет и толщина кисти", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                if (pen == 0) OutlinedButton(onClick = vm::deleteVectorNode, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Удалить узел", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                if (pen == 0) OutlinedButton(onClick = vm::deleteVectorNode, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("vec:nodes")) { Text("Удалить узел", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen == 0) OutlinedButton(onClick = vm::deleteVectorShape, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Удалить примитив", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 // спринт 36: наклон / искажение выбранной фигуры или всех фигур слоя
-                if (pen == 0) OutlinedButton(onClick = { vm.beginVectorTransform(false) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Наклон/искажение фигуры", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                if (pen == 0) OutlinedButton(onClick = { vm.beginVectorTransform(false) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("vec:transform")) { Text("Наклон/искажение фигуры", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen == 0) OutlinedButton(onClick = { vm.beginVectorTransform(true) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Все фигуры слоя", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 // пакет 19: узлы Безье контуров пера
                 if (pen == 0) for ((a, t) in listOf(0 to "Сгладить узел", 1 to "Острый угол", 3 to "Независимые ручки", 2 to "Сгладить контур"))
-                    OutlinedButton(onClick = { vm.bezierVectorNode(a) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    OutlinedButton(onClick = { vm.bezierVectorNode(a) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).then(if (a == 0) Modifier.coachTarget("vec:bezier") else Modifier)) { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 // пакет 18: булевы операции выбранной фигуры с фигурой под ней
                 if (pen == 0) for ((op, t) in listOf(
                     com.vibetoon.domain.vector.VectorBool.UNION to "Объединить", com.vibetoon.domain.vector.VectorBool.SUBTRACT to "Вычесть",
                     com.vibetoon.domain.vector.VectorBool.INTERSECT to "Пересечь", com.vibetoon.domain.vector.VectorBool.EXCLUDE to "Исключить"
-                )) OutlinedButton(onClick = { vm.booleanVector(op) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                )) OutlinedButton(onClick = { vm.booleanVector(op) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).then(if (op == com.vibetoon.domain.vector.VectorBool.UNION) Modifier.coachTarget("vec:bool") else Modifier)) { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen == 0) OutlinedButton(onClick = vm::releaseVectorShape, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Разобрать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen >= 1) OutlinedButton(onClick = vm::penCancel, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Отмена", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             }
@@ -1294,9 +1307,10 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         }
         if (!isEraser) {
             val gradient by vm.gradientMode.collectAsStateWithLifecycle()
-            androidx.compose.material3.FilterChip(selected = gradient, onClick = vm::toggleGradient, label = { Text("Градиент", fontSize = 12.sp) })
-            // 0.4.5: линейный/радиальный, стирающий, «По альфе рисунка»
-            if (gradient) GradientOptions(vm)
+            androidx.compose.material3.FilterChip(selected = gradient, onClick = vm::toggleGradient, label = { Text("Градиент", fontSize = 12.sp) },
+                modifier = Modifier.coachTarget("paint:gradient"))
+            // 0.4.5: линейный/радиальный, стирающий, «По альфе рисунка» (урок «Рисование» подсвечивает всю строку)
+            if (gradient) Row(Modifier.coachTarget("paint:gradientopts"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { GradientOptions(vm) }
         }
         val ruler by vm.rulerMode.collectAsStateWithLifecycle()
         var rulerMenu by remember { mutableStateOf(false) }
@@ -1366,7 +1380,7 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         }
         var shapeMenu by remember { mutableStateOf(false) }
         Box {
-            OutlinedButton(onClick = { shapeMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            OutlinedButton(onClick = { shapeMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("vec:shapes")) {
                 com.vibetoon.ui.DropText("Фигуры")
             }
             androidx.compose.material3.DropdownMenu(expanded = shapeMenu, onDismissRequest = { shapeMenu = false }) {
@@ -1380,24 +1394,30 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         if (selId?.let { vm.isVectorLayer(it) } == true) {
             val vk by vm.vecKind.collectAsStateWithLifecycle()
             val vf by vm.vecFill.collectAsStateWithLifecycle()
-            for ((k, t) in listOf(
-                com.vibetoon.domain.vector.VecKind.PATH to "Путь", com.vibetoon.domain.vector.VecKind.LINE to "Линия",
-                com.vibetoon.domain.vector.VecKind.RECT to "Прямоугольник", com.vibetoon.domain.vector.VecKind.ELLIPSE to "Эллипс"
-            )) androidx.compose.material3.FilterChip(selected = vk == k, onClick = { vm.setVecKind(k) }, label = { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) })
-            androidx.compose.material3.FilterChip(selected = vf, onClick = { vm.toggleVecFill() }, label = { Text("Заливка", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            // 0.4.6: урок «Векторы» подсвечивает ряд видов фигуры, заливку, стили кисти и правку (vec:*)
+            Row(Modifier.coachTarget("vec:kind"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                for ((k, t) in listOf(
+                    com.vibetoon.domain.vector.VecKind.PATH to "Путь", com.vibetoon.domain.vector.VecKind.LINE to "Линия",
+                    com.vibetoon.domain.vector.VecKind.RECT to "Прямоугольник", com.vibetoon.domain.vector.VecKind.ELLIPSE to "Эллипс"
+                )) androidx.compose.material3.FilterChip(selected = vk == k, onClick = { vm.setVecKind(k) }, label = { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            }
+            androidx.compose.material3.FilterChip(selected = vf, onClick = { vm.toggleVecFill() }, label = { Text("Заливка", fontSize = 12.sp, maxLines = 1, softWrap = false) },
+                modifier = Modifier.coachTarget("vec:fill"))
             // спринт 40: векторные кисти - толщина штриха «Путь» по нажиму/наклону, тушь с сужением, каллиграфия
             if (vk == com.vibetoon.domain.vector.VecKind.PATH) {
                 val vb by vm.vecBrush.collectAsStateWithLifecycle()
-                for (style in com.vibetoon.domain.vector.VectorBrush.Style.values())
-                    androidx.compose.material3.FilterChip(selected = vb == style, onClick = { vm.setVecBrush(style) }, label = { Text(style.ru, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                Row(Modifier.coachTarget("vec:brush"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    for (style in com.vibetoon.domain.vector.VectorBrush.Style.values())
+                        androidx.compose.material3.FilterChip(selected = vb == style, onClick = { vm.setVecBrush(style) }, label = { Text(style.ru, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                }
             }
-            OutlinedButton(onClick = vm::removeLastVector, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            OutlinedButton(onClick = vm::removeLastVector, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("vec:undo")) {
                 Text("Убрать последнюю", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
-            OutlinedButton(onClick = vm::clearVectors, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            OutlinedButton(onClick = vm::clearVectors, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("vec:clear")) {
                 Text("Очистить", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
-            OutlinedButton(onClick = vm::restyleSelectedVector, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            OutlinedButton(onClick = vm::restyleSelectedVector, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("vec:restyle")) {
                 Text("Цвет/толщина", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
         }

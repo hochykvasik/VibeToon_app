@@ -9,7 +9,9 @@ object CoachMenuTargets {
     /** Пункты меню «Действия», на которые умеют указывать уроки (подписи - как в интерфейсе). */
     val ACTIONS_MENU: List<String> = listOf("Тестовый PSD", "Окно референса…",
         // 0.4.3: уроки «Камера: Pan и Zoom», «Основы работы с холстом», «Ключи и траектория» показывают пункт прямо в меню
-        "Камера (Pan & Zoom)", "Сбросить вид холста", "Настройки")
+        "Камера (Pan & Zoom)", "Сбросить вид холста", "Настройки",
+        // 0.4.6: урок «Векторы» - импорт SVG
+        "SVG в текущий проект (векторные слои)")
 
     fun inActionsMenu(target: String?): Boolean = target != null && target in ACTIONS_MENU
 
@@ -29,7 +31,23 @@ object CoachMenuTargets {
 
     /** Элементы панели кисти, на которые указывает урок «Рисование» (панель видна только при включённой кисти/ластике). */
     val PAINT_ROW: List<String> = listOf("paint:row", "paint:guides", "paint:guideedit", "paint:symlock", "paint:symangle", "paint:rays", "paint:mirror", "paint:guidesreset",
-        "paint:size", "paint:stab", "paint:pen", "paint:deselect")   // 0.4.4: размер, стабилизатор, быстрые настройки пера и «Снять выделение»
+        "paint:size", "paint:stab", "paint:pen", "paint:deselect",   // 0.4.4: размер, стабилизатор, быстрые настройки пера и «Снять выделение»
+        "paint:gradient", "paint:gradientopts")   // 0.4.6: градиент и его строка (линейный/радиальный/стирающий)
+
+    /**
+     * 0.4.6: урок «Векторы». [VECTOR_BRUSH] - элементы панели кисти у векторного слоя (виды фигуры, заливка, стили векторной
+     * кисти, «Фигуры», «Убрать последнюю», «Цвет/толщина»), [VECTOR_PEN] - панель пера (инструмент «Путь»): узлы, ручки
+     * Безье, булевы операции, наклон/искажение. Урок сам выбирает векторный слой (или создаёт его) и включает инструмент.
+     */
+    val VECTOR_BRUSH: List<String> = listOf("vec:kind", "vec:fill", "vec:brush", "vec:shapes", "vec:undo", "vec:clear", "vec:restyle")
+    val VECTOR_PEN: List<String> = listOf("vec:pen", "vec:nodes", "vec:bezier", "vec:bool", "vec:transform")
+    enum class VectorTool { BRUSH, PEN }
+    fun vectorToolFor(targets: List<String>?): VectorTool? = when {
+        targets == null -> null
+        targets.any { it in VECTOR_PEN } -> VectorTool.PEN
+        targets.any { it in VECTOR_BRUSH } -> VectorTool.BRUSH
+        else -> null
+    }
 
     /** Цели, которые видны только при включённой симметрии (урок включает вертикальную ось, если симметрия выключена). */
     val NEEDS_SYMMETRY: Set<String> = setOf("paint:guideedit", "paint:symlock", "paint:symangle", "paint:mirror", "paint:guidesreset",
@@ -90,6 +108,9 @@ object CoachMenuTargets {
 
     /** 0.4.5: шаг о настройках градиента - урок сам включает «Градиент», чтобы строка настроек была на экране. */
     fun needsGradient(targets: List<String>?): Boolean = targets?.contains("clean:gradientopts") == true
+
+    /** 0.4.6: шаг урока «Рисование» о градиенте в обычном режиме - урок включает градиент на панели кисти. */
+    fun needsPaintGradient(targets: List<String>?): Boolean = targets?.contains("paint:gradientopts") == true
 
     /**
      * 0.4.2: какую панель режима рисования урок открывает сам на шаге: окно «Кисти» (его ползунки и «Сброс»),
