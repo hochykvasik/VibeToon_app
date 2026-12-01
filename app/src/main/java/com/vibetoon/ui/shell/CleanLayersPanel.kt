@@ -32,6 +32,12 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FormatColorReset
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Polyline
+import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MoreVert
@@ -39,6 +45,9 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -115,6 +124,7 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                             more = false
                             when (a) {
                                 CleanLayersSpec.Add.DRAWING -> vm.addPaintLayer()
+                                CleanLayersSpec.Add.VECTOR -> vm.addVectorLayer()
                                 CleanLayersSpec.Add.FRAMES -> vm.addAnimationLayer()
                                 CleanLayersSpec.Add.FOLDER -> vm.addEmptyGroup()
                             }
@@ -136,6 +146,8 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                     val sel = l.id in selection
                     val p = lprops[l.id]
                     val visible = p?.visible != false
+                    val locked = p?.locked == true
+                    val badges = CleanLayersSpec.badges(p?.alphaLock == true, p?.clip == true, p?.blend ?: "norm")
                     val type = CleanLayersSpec.friendlyType(vm.layerType(l.id), cellMap.containsKey(l.id))
                     Row(
                         Modifier.fillMaxWidth().height(rowDp.dp).clip(RoundedCornerShape(10.dp))
@@ -145,6 +157,9 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                             .padding(start = (6 + 12 * r.depth).dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // 0.4.2: слой с обтравкой - стрелка «↳» к слою под ним (как в ibisPaint)
+                        if (p?.clip == true) Icon(Icons.Default.SubdirectoryArrowRight, L("Обтравочная маска"), Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary)
                         Box(
                             Modifier.size(thumbDp.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surface)
                                 .thumbnailChecker(true),
@@ -160,9 +175,17 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                         }
                         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                             Text(l.name, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(type, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            // тип и значки (α - замок прозрачности, ◐ - режим наложения) + название режима, если он не «Обычный»
+                            val blendKey = p?.blend ?: "norm"
+                            val sub = (if (blendKey != "norm") L(type) + " · " + L(CleanLayersSpec.blendTitle(blendKey)) else L(type)) + (if (badges.isNotEmpty()) "  $badges" else "")
+                            androidx.compose.material3.Text(sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
                         Text(CleanLayersSpec.percent(p?.opacity ?: 1f), fontSize = 13.sp, maxLines = 1, softWrap = false)
+                        // 0.4.2: замок слоя прямо на строке (закрытый слой не рисуется и не двигается)
+                        IconButton(onClick = { vm.toggleLocked(l.id) }, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp)) {
+                            Icon(if (locked) Icons.Default.Lock else Icons.Default.LockOpen, L("Замок слоя"), Modifier.size(20.dp),
+                                tint = if (locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
+                        }
                         IconButton(onClick = { vm.toggleVisible(l.id) }, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp)) {
                             Icon(if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"),
                                 tint = if (visible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f))
@@ -185,6 +208,8 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                             modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
                         RoundStep(Icons.Default.Add, "Больше") { vm.updateLayerProps(selected) { it.copy(opacity = CleanLayersSpec.opacityStep(it.opacity, 1)) } }
                     }
+                    // 0.4.2: режим наложения (список как в ibisPaint), замок прозрачности и обтравочная маска
+                    BlendAndProps(vm, selected, selRow.isGroup, lprops[selected], side, !playing)
                     // рядом со списком - по 3 действия в ряд, под списком - все в один ряд
                     val perRow = if (side) 3 else CleanLayersSpec.ACTIONS.size
                     for (chunk in CleanLayersSpec.actionsFor(selRow.isGroup).chunked(perRow)) Row(Modifier.fillMaxWidth()) {
@@ -216,6 +241,7 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
 
 private fun addIcon(a: CleanLayersSpec.Add): ImageVector = when (a) {
     CleanLayersSpec.Add.DRAWING -> Icons.Default.Add
+    CleanLayersSpec.Add.VECTOR -> Icons.Default.Polyline
     CleanLayersSpec.Add.FRAMES -> Icons.Default.Movie
     CleanLayersSpec.Add.FOLDER -> Icons.Default.Folder
 }
@@ -245,5 +271,60 @@ private fun LabeledAction(icon: ImageVector, title: String, enabled: Boolean, mo
     ) {
         Icon(icon, null, Modifier.size(24.dp), tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
         Text(title, fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * 0.4.2: строка свойств выбранного слоя - выпадающий список режимов наложения (порядок и названия как в ibisPaint) и
+ * переключатели «Замок прозрачности» / «Обтравочная маска». Рядом со списком (низкий ландшафт) режим - отдельной строкой,
+ * переключатели - строкой ниже; под списком - всё в одну строку. Подписи в одну строку с многоточием - длинный перевод
+ * не наезжает на соседние кнопки.
+ */
+@Composable
+private fun BlendAndProps(vm: MainViewModel, id: Int, isGroup: Boolean, p: com.vibetoon.domain.model.LayerProps?, side: Boolean, enabled: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    val blend = p?.blend ?: "norm"
+    val blendBox: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
+            OutlinedButton(
+                onClick = { open = true }, enabled = enabled, contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().height(CleanLayersSpec.BUTTON_DP.dp).coachTarget("clean:blend")
+            ) {
+                Text(CleanLayersSpec.blendTitle(blend), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Icon(Icons.Default.ArrowDropDown, L("Режим наложения"), Modifier.size(18.dp))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                for ((key, title) in CleanLayersSpec.BLEND_MODES) DropdownMenuItem(
+                    text = { Text(title, fontSize = 14.sp, fontWeight = if (key == blend) FontWeight.Bold else FontWeight.Normal) },
+                    onClick = { open = false; vm.updateLayerProps(id) { it.copy(blend = key) } }
+                )
+            }
+        }
+    }
+    val chips: @Composable (Modifier) -> Unit = { m ->
+        for (pr in CleanLayersSpec.propsFor(isGroup)) {
+            val on = when (pr) { CleanLayersSpec.Prop.ALPHA_LOCK -> p?.alphaLock == true; CleanLayersSpec.Prop.CLIP -> p?.clip == true }
+            FilterChip(
+                selected = on, enabled = enabled,
+                onClick = {
+                    when (pr) {
+                        CleanLayersSpec.Prop.ALPHA_LOCK -> vm.updateLayerProps(id) { it.copy(alphaLock = !it.alphaLock) }
+                        CleanLayersSpec.Prop.CLIP -> vm.updateLayerProps(id) { it.copy(clip = !it.clip) }
+                    }
+                },
+                label = { Text(CleanLayersSpec.propTitle(pr), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(if (pr == CleanLayersSpec.Prop.ALPHA_LOCK) Icons.Default.GridOn else Icons.Default.SubdirectoryArrowRight, null, Modifier.size(16.dp)) },
+                modifier = m.height(CleanLayersSpec.BUTTON_DP.dp).padding(horizontal = 2.dp)
+                    .then(if (pr == CleanLayersSpec.Prop.ALPHA_LOCK) Modifier.coachTarget("clean:alphalock") else Modifier.coachTarget("clean:clip"))
+            )
+        }
+    }
+    if (side) {
+        blendBox(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth()) { chips(Modifier.weight(1f)) }
+    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        blendBox(Modifier.weight(1f))
+        chips(Modifier.weight(1f))
+        if (isGroup) Spacer(Modifier.weight(2f))
     }
 }

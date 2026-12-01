@@ -121,7 +121,8 @@ class Release036CoachTest {
         assertTrue("стрелка рисуется в dp (масштаб интерфейса)", coach.contains("val arm = 12.dp.toPx()"))
         assertTrue("стрелки отключаются", coach.contains("LocalAppSettings.current?.coachArrows != false"))
         // слой стрелок и рамок - Canvas без обработчика касаний
-        val canvas = coach.substring(coach.indexOf("if (rects.isNotEmpty() || arrows.isNotEmpty()) Canvas("), coach.indexOf("val cardOnTop"))
+        // 0.4.2: рисунок подсветки - общая функция drawLayer (окно редактора в диалогах и верхнее окно урока)
+        val canvas = coach.substring(coach.indexOf("val drawLayer: androidx.compose.ui.graphics.drawscope.DrawScope.(Offset) -> Unit"), coach.indexOf("val hasDrawing"))
         assertFalse(canvas.contains("pointerInput"))
         // геометрия очищается вместе с целью; сессия закончилась - стрелок нет (CoachOverlay не рисуется без шага)
         assertTrue(coach.contains("Coach.geometry.remove(id)"))

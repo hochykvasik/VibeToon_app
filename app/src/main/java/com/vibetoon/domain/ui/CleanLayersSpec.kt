@@ -8,7 +8,11 @@ package com.vibetoon.domain.ui
  * Добавление слоя - одна большая кнопка «Слой для рисования» (раньше в быстром меню было «Пиксельный», и новичок
  * не понимал, какой слой выбрать); рядом «Ещё» - покадровая анимация и папка, тоже простыми словами.
  *
- * Чистая логика (размеры, порядок, подписи, шаг непрозрачности), unit-тесты ([com.vibetoon.Release041CleanLayersTest]).
+ * 0.4.2: художникам нужны профессиональные функции и здесь - вернулись замок прозрачности (Alpha Lock), обтравочная маска
+ * (Clip), список режимов наложения как в ibisPaint, замок слоя на строке и добавление векторного слоя и группы.
+ *
+ * Чистая логика (размеры, порядок, подписи, шаг непрозрачности), unit-тесты ([com.vibetoon.Release041CleanLayersTest],
+ * [com.vibetoon.Release042Test]).
  */
 object CleanLayersSpec {
     /** Высота строки-карточки: не меньше 56 dp (миниатюра 44+ dp и глаз 44 dp помещаются с отступами). */
@@ -17,21 +21,23 @@ object CleanLayersSpec {
     /** Кнопка глаза и кнопки действий - не меньше минимального касания. */
     const val BUTTON_DP = CleanDrawLayout.MIN_TOUCH_DP + 4f
 
-    enum class Add { DRAWING, FRAMES, FOLDER }
+    enum class Add { DRAWING, VECTOR, FRAMES, FOLDER }
     enum class Action { UP, DOWN, DUPLICATE, MERGE_DOWN, CLEAR, DELETE }
 
     /** Большая кнопка - первая; остальные - в «Ещё». */
-    val ADD = listOf(Add.DRAWING, Add.FRAMES, Add.FOLDER)
+    val ADD = listOf(Add.DRAWING, Add.VECTOR, Add.FRAMES, Add.FOLDER)
     val ACTIONS = listOf(Action.UP, Action.DOWN, Action.DUPLICATE, Action.MERGE_DOWN, Action.CLEAR, Action.DELETE)
 
     fun addTitle(a: Add): String = when (a) {
         Add.DRAWING -> "Слой для рисования"
+        Add.VECTOR -> "Векторный слой"
         Add.FRAMES -> "Покадровая анимация (лесенка)"
-        Add.FOLDER -> "Папка для слоёв"
+        Add.FOLDER -> "Группа (папка)"
     }
 
     fun addHint(a: Add): String = when (a) {
         Add.DRAWING -> "Пустой прозрачный слой: рисуйте кистью, стирайте ластиком"
+        Add.VECTOR -> "Линии и фигуры остаются гладкими при любом увеличении"
         Add.FRAMES -> "Слой, где у каждого кадра свой рисунок: «+ Кадр» на таймлайне"
         Add.FOLDER -> "Группа: соберите в неё слои, чтобы двигать и прятать их вместе"
     }
@@ -57,6 +63,35 @@ object CleanLayersSpec {
         else -> type
     }
 
+    /**
+     * 0.4.2: режимы наложения в порядке и с названиями как в ibisPaint (ключи - те же 4-символьные ключи PSD, что в обычной
+     * вкладке «Слои» и в рендере, см. LayerBlend). Названия русские: перевод EN/zh-CN - через таблицу строк.
+     */
+    val BLEND_MODES: List<Pair<String, String>> = listOf(
+        "norm" to "Обычный", "mul " to "Умножение", "lddg" to "Сложение", "over" to "Перекрытие",
+        "dark" to "Затенение", "lite" to "Осветление", "scrn" to "Экран (смешивание)", "sLit" to "Мягкий свет",
+        "div " to "Осветление основы", "idiv" to "Затемнение основы"
+    )
+
+    fun blendTitle(key: String): String = BLEND_MODES.firstOrNull { it.first == key }?.second ?: "Обычный"
+
+    /** 0.4.2: переключатели выбранного слоя (как в ibisPaint): замок прозрачности и обтравочная маска; у папки их нет. */
+    enum class Prop { ALPHA_LOCK, CLIP }
+
+    fun propsFor(isGroup: Boolean): List<Prop> = if (isGroup) emptyList() else listOf(Prop.ALPHA_LOCK, Prop.CLIP)
+
+    fun propTitle(p: Prop): String = when (p) {
+        Prop.ALPHA_LOCK -> "Замок прозрачности"
+        Prop.CLIP -> "Обтравочная маска"
+    }
+
+    /** Короткая метка на строке слоя (значки: α - замок прозрачности, ↳ - обтравка, режим - если не «Обычный»). */
+    fun badges(alphaLock: Boolean, clip: Boolean, blend: String): String = buildList {
+        if (clip) add("↳")
+        if (alphaLock) add("α")
+        if (blend != "norm" && BLEND_MODES.any { it.first == blend }) add("◐")
+    }.joinToString(" ")
+
     /** «−/+» у ползунка непрозрачности: шаг 1 %, 0..100 %. */
     fun opacityStep(opacity: Float, deltaPercent: Int): Float {
         val cur = if (opacity.isFinite()) Math.round(opacity.coerceIn(0f, 1f) * 100f) else 100
@@ -76,8 +111,11 @@ object CleanLayersSpec {
 
     /** Шапка панели: кнопка «Слой для рисования» и «Ещё». */
     const val HEADER_DP = BUTTON_DP + 6f
-    /** Управление выбранным слоем под списком: разделитель, строка непрозрачности, строка действий. */
-    const val CONTROLS_DP = 8f + BUTTON_DP + BUTTON_DP + 8f
+    /**
+     * Управление выбранным слоем под списком: разделитель, строка непрозрачности, строка режима наложения с замком
+     * прозрачности и обтравкой (0.4.2), строка действий.
+     */
+    const val CONTROLS_DP = 8f + BUTTON_DP + BUTTON_DP + BUTTON_DP + 8f
     /** Колонка управления справа от списка (низкий ландшафт): 3 действия в ряд по 72 dp + отступы. */
     const val SIDE_CONTROLS_DP = 3 * 72f + 24f
     const val SIDE_PANEL_MAX_DP = 600f

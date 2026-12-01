@@ -1,4 +1,4 @@
-"""Генератор строк интерфейса: pairs.py + pairs2.py (русский|английский) -> res/values/strings.xml, res/values-en/strings.xml, ui/i18n/I18nTable.kt.
+"""Генератор строк интерфейса: pairs.py + pairs2.py (русский|английский) + pairs_zh.py (китайский) -> res/values/strings.xml, res/values-en/strings.xml, res/values-zh-rCN/strings.xml, ui/i18n/I18nTable.kt.
 Запуск: python tools/i18n/gen.py. В pairs2 {} - подставляемое значение (шаблон), \\n - перевод строки."""
 import os
 import re
@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from pairs import PAIRS
 from pairs2 import PAIRS2
+from pairs_zh import ZH, ZH_BY_RU
 
 R = os.path.join(HERE, '..', '..', 'app', 'src', 'main')
 
@@ -50,6 +51,35 @@ def write(path, items, ru_side):
 items = list(seen.items())
 write(os.path.join(R, 'res', 'values', 'strings.xml'), items, True)
 write(os.path.join(R, 'res', 'values-en', 'strings.xml'), items, False)
+
+# zh-CN: перевод ищется по русскому ключу (ZH_BY_RU), затем по английскому тексту (ZH). Пропуск - ошибка генерации:
+# недостающая строка в values-zh-rCN показала бы китайскому пользователю русский текст из res/values.
+zh_en, zh_ru = {}, {}
+for block, dst in ((ZH, zh_en), (ZH_BY_RU, zh_ru)):
+    for line in block.strip().split('\n'):
+        a, b = line.split('|', 1)
+        dst[a.replace('\\n', '\n')] = b.replace('\\n', '\n')
+zh_items, zh_missing = [], []
+for ru, en in items:
+    t = zh_ru.get(ru, zh_en.get(en))
+    if t is None:
+        zh_missing.append(en)
+        continue
+    if t.count('{}') != en.count('{}'):
+        zh_missing.append('{} mismatch: ' + en)
+    zh_items.append((ru, t))
+if zh_missing:
+    print('zh-CN: нет перевода для', len(zh_missing), 'строк:', file=sys.stderr)
+    for m in zh_missing[:40]:
+        print('  ' + m.replace('\n', '\\n'), file=sys.stderr)
+    sys.exit(1)
+zp = os.path.join(R, 'res', 'values-zh-rCN', 'strings.xml')
+os.makedirs(os.path.dirname(zp), exist_ok=True)
+out = ['<?xml version="1.0" encoding="utf-8"?>', '<!-- zh-CN: 简体中文界面 (генерируется tools/i18n/gen.py из pairs_zh.py) -->', '<resources>']
+for ru, t in zh_items:
+    out.append(f'    <string name="{keys[ru]}">{esc(t)}</string>')
+out.append('</resources>')
+open(zp, 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
 
 
 def kq(t):

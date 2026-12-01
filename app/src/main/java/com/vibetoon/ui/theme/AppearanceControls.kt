@@ -33,8 +33,11 @@ fun AppearanceControls(s: AppSettings) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Язык", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))
-            for ((code, title) in listOf("ru" to "Русский", "en" to "English"))
-                FilterChip(selected = s.effectiveLang == code, onClick = { s.lang = code; s.save() }, label = { Text(title) })
+            // 0.4.2: + упрощённый китайский; названия языков - на самих языках (не переводятся), строка прокручивается
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((code, title) in com.vibetoon.domain.settings.AppLanguage.SUPPORTED)
+                    FilterChip(selected = s.effectiveLang == code, onClick = { s.lang = code; s.save() }, label = { androidx.compose.material3.Text(title, maxLines = 1, softWrap = false) })
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Тема", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))

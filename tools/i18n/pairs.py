@@ -318,7 +318,6 @@ English|English
 Розовый|Pink
 Голубой|Sky blue
 Графитовый|Graphite
-Язык интерфейса меняется сразу. Туториалы и подсказки пока на русском.|The interface language changes instantly. Tutorials and hints are still in Russian.
 Сбросить внешний вид|Reset appearance
 Обучение|Tutorials
 Новый проект|New project

@@ -74,8 +74,26 @@ object CoachMenuTargets {
         "clean:bar", "clean:tools", "clean:brush", "clean:color", "clean:collapse", "clean:layers", "clean:exit",
         "clean:top", "clean:undo", "clean:ruler", "clean:sliders",
         // 0.4.1: ползунок непрозрачности в одной строке с панелью (телефон, альбомная) и кнопка «Слой для рисования»
-        "clean:sliders:opacity", "clean:addlayer"
+        "clean:sliders:opacity", "clean:addlayer",
+        // 0.4.2: свойства слоя (режим наложения, Alpha Lock, Clip), окно «Кисти», «Кисть ↔ Ластик», градиент, «⋯»
+        "clean:blend", "clean:alphalock", "clean:clip", "clean:picker", "clean:picker:size", "clean:picker:reset",
+        "clean:swap", "clean:gradient", "clean:more"
     )
+
+    /**
+     * 0.4.2: какую панель режима рисования урок открывает сам на шаге: окно «Кисти» (его ползунки и «Сброс»),
+     * «Слои» (кнопка добавления, режим наложения, Alpha Lock, Clip) или «Инструменты» (градиент); null - не трогать.
+     * Панель, открытую уроком, он же закрывает, когда шаг сменился.
+     */
+    enum class CleanPanel { TOOLS, BRUSH, LAYERS }
+    val CLEAN_LAYER_ITEMS: Set<String> = setOf("clean:addlayer", "clean:blend", "clean:alphalock", "clean:clip")
+    fun cleanPanelFor(targets: List<String>?): CleanPanel? = when {
+        targets == null -> null
+        targets.any { it.startsWith("clean:picker") } -> CleanPanel.BRUSH
+        targets.any { it in CLEAN_LAYER_ITEMS } -> CleanPanel.LAYERS
+        targets.any { it == "clean:gradient" } -> CleanPanel.TOOLS
+        else -> null
+    }
 
     /** Режим чистого холста на шаге: [CleanMode.DRAW], [CleanMode.VIEW] или null - шаг не о нём. */
     enum class CleanMode { VIEW, DRAW }

@@ -2555,10 +2555,8 @@ MP4 не хранит прозрачность: прозрачный фон пр
 Упростить панель|Simplify bar
 Чем больше, тем плавнее линия и сильнее отставание от пальца|Higher values give smoother lines but more lag behind your finger
 Чистый холст|Clean canvas
-«Полный экран» на верхней панели прячет все панели редактора: остаётся только холст, его можно свободно вращать и масштабировать двумя пальцами. Так удобно рассмотреть рисунок целиком - и рисовать прямо в этом виде.|“Full screen” on the top bar hides all editor panels: only the canvas stays, and you can freely rotate and zoom it with two fingers. Handy for viewing the whole drawing - and for drawing right in this view.
 В правом верхнем углу чистого холста - две круглые кнопки. «Рисовать поверх холста» включает панель рисования, повторное нажатие возвращает простой просмотр. «Выйти из полного экрана» возвращает все панели редактора. Урок откроет чистый холст сам.|The top right corner of the clean canvas has two round buttons. “Draw over the canvas” turns on the drawing bar; tapping it again returns to plain viewing. “Exit full screen” brings back all editor panels. The lesson opens the clean canvas for you.
 Внизу: «Инструменты» (заливка, лассо, палец, пипетка, текст), «Настройки инструмента», круг «Цвет» по центру и «Слои». Сверху: «Отменить» и «Линейка и симметрия». Кисти, симметрия и слои те же, что в обычном режиме.|At the bottom: “Tools” (fill, lasso, finger, color picker, text), “Tool settings”, the “Color” wheel in the center and “Layers”. At the top: “Undo” and “Ruler and symmetry”. Brushes, symmetry and layers are the same as in the normal mode.
-Стрелка «Упростить панель» оставляет внизу только кисть, цвет и выход - холсту больше места; стрелка вверх возвращает полную панель. «Закончить рисование» убирает панель и возвращает простой просмотр чистого холста.|The “Simplify bar” arrow leaves only the brush, color and exit at the bottom - more room for the canvas; the up arrow brings the full bar back. “Finish drawing” hides the bar and returns to plain viewing of the clean canvas.
 На чистом холсте два пальца вращают и масштабируют вид, а рисует один палец или перо - как в обычном режиме.|On the clean canvas two fingers rotate and zoom the view, while one finger or the stylus draws - just like in the normal mode.
 верхние круглые кнопки при рисовании поверх холста|top round buttons while drawing over the canvas
 верхняя панель, справа (на телефоне - в меню ⋮)|top bar, on the right (on a phone - in the ⋮ menu)
@@ -2598,7 +2596,6 @@ QR-код кисти|Brush QR code
 {} · проект укорочен до {} кадров|{} · project shortened to {} frames
 Камера: двигаете камеру вправо - сцена в кадре едет влево, приближаете - всё становится крупнее. Это логика камеры, а не ошибка: сцена стоит, двигается взгляд|Camera: move the camera right and the scene in the frame moves left; zoom in and everything gets bigger. This is camera logic, not a bug: the scene stays, the view moves
 Слои и ползунки|Layers and sliders
-«Слои» открывают крупную панель: у каждого слоя миниатюра, глаз и непрозрачность в процентах, внизу ползунок с − и + и действия: выше, ниже, копия, слить вниз. «Слой для рисования» добавляет пустой слой. На телефоне в альбомной ориентации ползунки размера и непрозрачности стоят в одной строке с нижней панелью.|“Layers” opens a large panel: every layer has a thumbnail, an eye and its opacity in percent; at the bottom there is a slider with − and + and the actions up, down, copy, merge down. “Drawing layer” adds an empty layer. On a phone in landscape the size and opacity sliders sit in one row with the bottom bar.
 Слой для рисования|Drawing layer
 панель «Слои» на чистом холсте, сверху|“Layers” panel on the clean canvas, top
 Типы слоёв и слой Камера|Layer types and the Camera layer
@@ -2645,4 +2642,35 @@ QR-код кисти|Brush QR code
 окно «Длительность и FPS»|“Duration and FPS” window
 панель «Слои» на чистом холсте|“Layers” panel on the clean canvas
 под списком слоёв|under the layer list
+«Полный экран» на верхней панели прячет все панели редактора: остаётся только холст, его можно свободно вращать и масштабировать двумя пальцами. Так удобно рассмотреть рисунок целиком - и рисовать прямо в этом виде. На телефоне кнопка спрятана в меню ⋮ - урок покажет его пульсирующей стрелкой.|“Full screen” on the top bar hides all editor panels: only the canvas stays, and you can freely rotate and zoom it with two fingers. Handy for viewing the whole drawing - and for drawing right in this view. On a phone the button hides in the ⋮ menu - the lesson points at it with a pulsing arrow.
+«Слои» открывают крупную панель: у каждого слоя миниатюра, глаз, замок и непрозрачность в процентах, внизу ползунок с − и + и действия. «Слой для рисования» добавляет пустой слой, меню ⋮ рядом - векторный слой и группу (папку). На телефоне в альбомной ориентации ползунки размера и непрозрачности стоят в одной строке с нижней панелью. Урок откроет панель сам.|“Layers” opens a large panel: every layer has a thumbnail, an eye, a lock and its opacity in percent; at the bottom there is a slider with − and + and the actions. “Drawing layer” adds an empty layer, the ⋮ menu next to it adds a vector layer and a group (folder). On a phone in landscape the size and opacity sliders sit in one row with the bottom bar. The lesson opens the panel itself.
+Стрелка «Упростить панель» оставляет внизу только кисть, смену на ластик, цвет и выход - холсту больше места; стрелка вверх возвращает полную панель. «Закончить рисование» убирает панель и возвращает простой просмотр чистого холста.|The “Simplify bar” arrow leaves only the brush, the eraser swap, color and exit at the bottom - more room for the canvas; the up arrow brings the full bar back. “Finish drawing” hides the bar and returns to plain viewing of the clean canvas.
+Наложение, Alpha Lock и Clip|Blending, Alpha Lock and Clip
+Под списком слоёв: «Режим наложения» (Обычный, Умножение, Перекрытие, Затенение, Осветление и другие), «Замок прозрачности» - кисть рисует только по уже нарисованному, «Обтравочная маска» - слой виден только внутри слоя под ним. Сначала выберите слой. Урок откроет панель слоёв сам.|Under the layer list: “Blend mode” (Normal, Multiply, Overlay, Darken, Lighten and more), “Alpha lock” - the brush paints only over what is already drawn, “Clipping mask” - the layer shows only inside the layer below it. Select a layer first. The lesson opens the layers panel itself.
+панель «Слои» на чистом холсте, под списком|“Layers” panel on the clean canvas, under the list
+Окно кистей|Brush window
+У кисти и ластика «Настройки инструмента» открывают окно «Кисти»: список кистей с превью мазка и ползунки размера, непрозрачности, жёсткости, сглаживания и скорости → толщины. Кнопки − и + подстраивают точно, «Сброс» возвращает настройки выбранной кисти. Урок откроет окно сам.|For the brush and the eraser “Tool settings” opens the “Brushes” window: a brush list with stroke previews and sliders for size, opacity, hardness, smoothing and speed → thickness. The − and + buttons fine-tune, “Reset” restores the settings of the chosen brush. The lesson opens the window itself.
+окно поверх чистого холста|window over the clean canvas
+окно «Кисти»|“Brushes” window
+окно «Кисти», под ползунками|“Brushes” window, under the sliders
+Ластик и градиент|Eraser and gradient
+«Кисть ↔ Ластик» на нижней панели одним касанием меняет кисть на ластик и обратно. «Градиент» в меню «Инструменты»: проведите линию - цвет кисти плавно уходит в прозрачность от начала к концу. Урок откроет меню сам.|“Brush ↔ Eraser” on the bottom bar swaps the brush for the eraser and back with one tap. “Gradient” in the “Tools” menu: draw a line - the brush color fades smoothly to transparent from start to end. The lesson opens the menu itself.
+нижняя панель рисования, справа от кнопки кисти|drawing bar at the bottom, right of the brush button
+меню «Инструменты» на чистом холсте|“Tools” menu on the clean canvas
+Кисть ↔ Ластик|Brush ↔ Eraser
+Сглаживание|Smoothing
+Тонкая настройка…|Fine-tune…
+Векторный слой|Vector layer
+Группа (папка)|Group (folder)
+Линии и фигуры остаются гладкими при любом увеличении|Lines and shapes stay smooth at any zoom
+Замок слоя|Layer lock
+Режим наложения|Blend mode
+Перекрытие|Overlay
+Затенение|Darken
+Осветление|Lighten
+Мягкий свет|Soft light
+Осветление основы|Color dodge
+Затемнение основы|Color burn
+Alpha|Alpha
+Clip|Clip
 """
