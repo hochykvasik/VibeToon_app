@@ -180,6 +180,24 @@ void main() {
 }
 )";
 
+// 0.4.4: запекание штриха через маску выделения. Цель - текстура слоя того же размера, что и штрих и маска:
+// пиксель (x, y) цели берёт пиксель (x, y) штриха, умноженный на покрытие выделения (0..1).
+const char* kClipVert = R"(#version 300 es
+layout(location=0) in vec2 aPos;
+void main() { gl_Position = vec4(aPos * 2.0 - 1.0, 0.0, 1.0); }
+)";
+const char* kClipFrag = R"(#version 300 es
+precision highp float;
+uniform sampler2D uStroke;
+uniform sampler2D uClip;
+uniform float uOpacity;
+out vec4 outColor;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    outColor = texelFetch(uStroke, p, 0) * (uOpacity * texelFetch(uClip, p, 0).r);
+}
+)";
+
 // Единичный квадрат -> вся цель (NDC); строка 0 текстуры остаётся строкой 0.
 const GLfloat kPaintFull[9] = {2.f, 0.f, 0.f, 0.f, 2.f, 0.f, -1.f, -1.f, 1.f};
 
@@ -455,6 +473,73 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     glActiveTexture(GL_TEXTURE0);
 }
 
+bool Renderer::clipProgram() {
+    if (progClip_) return true;
+    progClip_ = buildProgram(kClipVert, kClipFrag);
+    if (!progClip_) return false;
+    uClipStroke_ = glGetUniformLocation(progClip_, "uStroke");
+    uClipMask_ = glGetUniformLocation(progClip_, "uClip");
+    uClipOpacity_ = glGetUniformLocation(progClip_, "uOpacity");
+    return true;
+}
+
+void Renderer::freeClip(bool deleteGl) {
+    if (deleteGl) {
+        if (clipTex_) glDeleteTextures(1, &clipTex_);
+        if (progClip_) glDeleteProgram(progClip_);
+    }
+    clipTex_ = progClip_ = 0;
+    clipTexKey_ = 0; clipTexW_ = clipTexH_ = 0;
+    clip_ = paintclip::Clip();
+    paintClipOn_ = false;
+}
+
+bool Renderer::paintClipNeedsData(uint64_t key) const {
+    return paintclip::needsUpload(clipTexKey_, clipTex_ != 0, key);
+}
+
+bool Renderer::paintSetClip(int layerId, uint64_t key, int w, int h, const int bounds[4], const uint8_t* cov) {
+    if (key == 0 || !bounds || !paintclip::validBounds(w, h, bounds[0], bounds[1], bounds[2], bounds[3])) {
+        // выделение снято: маска больше не действует, текстура освобождается (до w*h байт видеопамяти)
+        if (clipTex_) glDeleteTextures(1, &clipTex_);
+        clipTex_ = 0; clipTexKey_ = 0; clipTexW_ = clipTexH_ = 0;
+        clip_ = paintclip::Clip();
+        return key == 0;
+    }
+    if (paintclip::needsUpload(clipTexKey_, clipTex_ != 0, key)) {
+        size_t n = 0;
+        if (!cov || !paintclip::maskBytes(w, h, n)) return false;
+        GlSave save;
+        if (clipTex_ && (clipTexW_ != w || clipTexH_ != h)) { glDeleteTextures(1, &clipTex_); clipTex_ = 0; }
+        if (!clipTex_) {
+            glGenTextures(1, &clipTex_);
+            glBindTexture(GL_TEXTURE_2D, clipTex_);
+            glTexStorage2D(GL_TEXTURE_2D, 1, GL_R8, w, h);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            clipTexW_ = w; clipTexH_ = h;
+        } else {
+            glBindTexture(GL_TEXTURE_2D, clipTex_);
+        }
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_BYTE, cov);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        if (!checkGl("paintSetClip")) {
+            glDeleteTextures(1, &clipTex_);
+            clipTex_ = 0; clipTexKey_ = 0; clipTexW_ = clipTexH_ = 0;
+            clip_ = paintclip::Clip();
+            return false;
+        }
+        clipTexKey_ = key;
+    }
+    clip_.key = key; clip_.layer = layerId; clip_.w = w; clip_.h = h;
+    clip_.bx0 = bounds[0]; clip_.by0 = bounds[1]; clip_.bx1 = bounds[2]; clip_.by1 = bounds[3];
+    return true;
+}
+
 bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain) {
     bumpEpoch();   // текстура слоя меняется на месте: кэш эффектов устарел
     touchTex(layerId);   // пакет 27: и кэш групп с этим слоем
@@ -494,6 +579,8 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
     paintPreset_.hardness = std::min(1.f, std::max(0.f, preset.hardness));
     paintColor_[0] = r; paintColor_[1] = g; paintColor_[2] = b;
     pbx0_ = w; pby0_ = h; pbx1_ = 0; pby1_ = 0;
+    // 0.4.4: выделение на этом слое - штрих запекается только внутри него
+    paintClipOn_ = paintclip::applies(clip_, layerId, w, h) && clipTex_ != 0 && clipTexKey_ == clip_.key && clipProgram();
     paintActive_ = true;
     return checkGl("paintBegin");
 }
@@ -531,23 +618,36 @@ void Renderer::paintBake(int x, int y, int w, int h) {
         glBlendEquation(GL_FUNC_ADD);
         glBlendFuncSeparate(gf(fn.srcRgb), gf(fn.dstRgb), gf(fn.srcA), gf(fn.dstA));
     }
-    glUseProgram(progTex_);
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, strokeTex_);
-    glUniform1i(uTexSampler_, 0);
-    glUniformMatrix3fv(uTexMvp_, 1, GL_FALSE, kPaintFull);
-    glUniform1f(uTexOpacity_, paintOpacity_);
-    glUniform1i(uTexMesh_, 0);
-    glUniform1i(uTexPersp_, 0);
-    glUniform1i(uTexWarp_, 0);
-    glUniform4f(uTexTurb_, 0.f, 0.f, 0.f, 0.f);
-    // спринт 66: штрих запекается всей текстурой 1:1 - без обрезки/рамки и смещения mip последнего слоя
-    glUniform4f(uTexCrop_, 0.f, 0.f, 0.f, 0.f);
-    glUniform4f(uTexUv_, 0.f, 0.f, 0.f, 0.f);
-    glUniform1f(uTexLod_, 0.f);
+    if (paintClipOn_ && progClip_ && clipTex_) {
+        // 0.4.4: маска выделения - за выделением штрих не ложится (мягкий край лассо/овала - частично)
+        glUseProgram(progClip_);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, clipTex_);
+        glUniform1i(uClipMask_, 1);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, strokeTex_);
+        glUniform1i(uClipStroke_, 0);
+        glUniform1f(uClipOpacity_, paintOpacity_);
+    } else {
+        glUseProgram(progTex_);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, strokeTex_);
+        glUniform1i(uTexSampler_, 0);
+        glUniformMatrix3fv(uTexMvp_, 1, GL_FALSE, kPaintFull);
+        glUniform1f(uTexOpacity_, paintOpacity_);
+        glUniform1i(uTexMesh_, 0);
+        glUniform1i(uTexPersp_, 0);
+        glUniform1i(uTexWarp_, 0);
+        glUniform4f(uTexTurb_, 0.f, 0.f, 0.f, 0.f);
+        // спринт 66: штрих запекается всей текстурой 1:1 - без обрезки/рамки и смещения mip последнего слоя
+        glUniform4f(uTexCrop_, 0.f, 0.f, 0.f, 0.f);
+        glUniform4f(uTexUv_, 0.f, 0.f, 0.f, 0.f);
+        glUniform1f(uTexLod_, 0.f);
+    }
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glDisable(GL_SCISSOR_TEST);
+    if (paintClipOn_) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0); }
 
     glBindTexture(GL_TEXTURE_2D, t->second.id);
     glGenerateMipmap(GL_TEXTURE_2D);
@@ -572,6 +672,7 @@ void Renderer::paintDabs(const float* dabs, int count) {
     x0 = std::max(0, x0); y0 = std::max(0, y0);
     x1 = std::min(paintW_, x1); y1 = std::min(paintH_, y1);
     if (x1 <= x0 || y1 <= y0) return;
+    if (paintClipOn_ && !paintclip::clampRect(clip_, x0, y0, x1, y1)) return;   // 0.4.4: штамп целиком за выделением
     pbx0_ = std::min(pbx0_, x0); pby0_ = std::min(pby0_, y0);
     pbx1_ = std::max(pbx1_, x1); pby1_ = std::max(pby1_, y1);
     paintBake(x0, y0, x1 - x0, y1 - y0);
@@ -601,8 +702,9 @@ bool Renderer::paintGradient(int layerId, const float* g) {
     glDeleteProgram(program);
     if (!checkGl("paintGradient")) return false;
     pbx0_ = 0; pby0_ = 0; pbx1_ = paintW_; pby1_ = paintH_;
+    if (paintClipOn_) paintclip::clampRect(clip_, pbx0_, pby0_, pbx1_, pby1_);   // 0.4.4: градиент - только в выделении
     glBlendEquation(GL_FUNC_ADD);
-    paintBake(0, 0, paintW_, paintH_);
+    paintBake(pbx0_, pby0_, pbx1_ - pbx0_, pby1_ - pby0_);
     if (!checkGl("paintGradientBake")) { std::vector<uint8_t> discarded; paintEnd(false, discarded); return false; }
     return true;
 }

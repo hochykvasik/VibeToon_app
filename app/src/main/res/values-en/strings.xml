@@ -3004,4 +3004,14 @@
     <string name="ui_the_cycles_slider_goes_from_2_to_16__2">The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and check Play.</string>
     <string name="ui_drag_the_edge_of_the_last_clip_or_dr_2">Drag the edge of the last clip or drawing past the end of the timeline, or move the whole clip to the right, and the project gets longer; at the window edge the timeline scrolls by itself. Shorten the clip at the end and the project shrinks. The length in the header changes at once, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.</string>
     <string name="ui_properties_tab_of_the_selected_layer">“Properties” tab of the selected layer</string>
+    <string name="ui_fill_is_outside_the_selection_tap_in">Fill is outside the selection: tap inside the selected area</string>
+    <string name="ui_selection_as_a_mask">Selection as a mask</string>
+    <string name="ui_outline_an_area_with_the_selection_t">Outline an area with the “Selection” tool (lasso, rectangle, oval or magic wand) and turn on “Brush”: the brush, eraser, fill and smudge paint only inside the selection, the soft lasso edge partly. One stroke is one “Undo”. “Deselect” on the brush panel opens the whole layer again.</string>
+    <string name="ui_brush_panel_while_a_selection_exists">brush panel, while a selection exists</string>
+    <string name="ui_brush_size_and_stylus">Brush size and stylus</string>
+    <string name="ui_while_you_drag_the_size_field_on_the">While you drag the “Size” field on the brush panel, a circle of the future stroke shows in the middle of the canvas. The “Stylus” button next to “Stab.” opens quick pen settings: stabilization, pressure curve, interpolation, speed → thickness, tilt, eraser on the back end and palm rejection - the same as in the settings tab of the same name.</string>
+    <string name="ui_brush_panel_right_of_stab">brush panel, right of “Stab.”</string>
+    <string name="ui_stabilizer_stylus_and_selection">Stabilizer, stylus and selection</string>
+    <string name="ui_stabilizer_at_the_top_the_smoothing_">“Stabilizer” at the top: the smoothing slider and quick pen settings (pressure, tilt, eraser on the pen end, palm rejection). “Selection” at the top: lasso, rectangle, oval, magic wand and deselecting; while a selection exists, the brush paints only inside it. The size slider at the bottom shows the brush circle on the canvas.</string>
+    <string name="ui_curve_editing_pen_button_and_test_pa">Curve editing, pen button and test pad: “Settings” → “Stylus”</string>
 </resources>

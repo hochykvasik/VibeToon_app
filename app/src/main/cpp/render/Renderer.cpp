@@ -603,6 +603,7 @@ int Renderer::initGL() {
     paintActive_ = false;
     for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)
     freeBrushTextures(false);               // 0.3.0: текстуры кончиков/узоров прошлого контекста
+    freeClip(false);                        // 0.4.4: маска выделения прошлого контекста (Kotlin пришлёт её заново)
     curFbo_ = 0;
     return checkGl("initGL") ? maxTex : -1;
 }
@@ -2542,6 +2543,7 @@ void Renderer::release() {
     sandboxFree();   // 0.3.2: цели песочницы конструктора кистей
     for (GLuint& gt : grainTex_) { if (gt) glDeleteTextures(1, &gt); gt = 0; }
     freeBrushTextures(true);
+    freeClip(true);
     if (layerFbo_) glDeleteFramebuffers(1, &layerFbo_);
     if (dabVbo_) glDeleteBuffers(1, &dabVbo_);
     if (dabVao_) glDeleteVertexArrays(1, &dabVao_);

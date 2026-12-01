@@ -13,6 +13,26 @@ object SafeFiles {
      * Атомарная запись: во временный [tmp] (с fsync), затем переименование в [target]. При ошибке временный файл
      * удаляется, а старый [target] остаётся нетронутым.
      */
+    /**
+     * 0.4.4: атомарная запись текста потоком: [write] пишет в project.json.tmp через буфер (UTF-8), затем fsync и
+     * rename. Ошибка на любом шаге - недописанный tmp удаляется, прежний [target] не тронут (как у [writeAtomically]).
+     */
+    fun writeAtomicallyStreaming(target: File, tmp: File, sync: Boolean = true, write: (java.io.Writer) -> Unit) {
+        try {
+            tmp.parentFile?.mkdirs()
+            java.io.FileOutputStream(tmp).use { s ->
+                val w = java.io.BufferedWriter(java.io.OutputStreamWriter(s, Charsets.UTF_8), 64 * 1024)
+                write(w)
+                w.flush()
+                if (sync) s.fd.sync()
+            }
+            if (!tmp.renameTo(target)) throw IOException("rename ${tmp.name} -> ${target.name} failed")
+        } catch (t: Throwable) {
+            runCatching { tmp.delete() }
+            throw t
+        }
+    }
+
     fun writeAtomically(target: File, tmp: File, bytes: ByteArray, sync: Boolean = true) {
         try {
             tmp.parentFile?.mkdirs()

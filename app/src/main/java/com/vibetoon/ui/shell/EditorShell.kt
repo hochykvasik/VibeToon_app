@@ -1285,6 +1285,10 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Text(if (isEraser) "Ластик" else "Кисть", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        // 0.4.4: выделение ограничивает кисть и ластик - снять его можно прямо отсюда
+        val selActive by vm.hasSel.collectAsStateWithLifecycle()
+        if (selActive) androidx.compose.material3.FilterChip(selected = true, onClick = vm::clearSelection,
+            label = { Text("Снять выделение", fontSize = 12.sp, maxLines = 1, softWrap = false) }, modifier = Modifier.coachTarget("paint:deselect"))
         OutlinedButton(onClick = vm::addPaintLayer, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
             Text("Новый слой", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
@@ -1405,8 +1409,10 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
             com.vibetoon.ui.DropText(cur?.title ?: "Кисти", 12.sp, Modifier.padding(start = 6.dp))
         }
         // спринт 62: пока размер меняется (удержание поля или шаг ‹ ›), на холсте виден кружок этого размера
+        Box(Modifier.coachTarget("paint:size")) {   // 0.4.4: цель урока «Размер кисти и стилус»
         com.vibetoon.ui.inspector.ScrubBox("Размер", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,
             onHold = vm::holdSizePreview, onStep = vm::pulseSizePreview)
+        }
         com.vibetoon.ui.inspector.ScrubBox("Непр.", p.opacity * 100f, 1f, 100f, { v -> vm.updatePaint { it.copy(opacity = v / 100f) } }, perPx = 0.35f)
         com.vibetoon.ui.inspector.ScrubBox("Жёстк.", p.hardness * 100f, 0f, 100f, { v -> vm.updatePaint { it.copy(hardness = v / 100f) } }, perPx = 0.35f)
         // Stylus sprint: стабилизация 1–10 общая для кисти и ластика (хранится в настройках и резервной копии)
@@ -1414,7 +1420,19 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
             com.vibetoon.ui.inspector.ScrubBox("Стаб.", stab.stabilization.toFloat(), 1f, 10f, { v ->
                 val level = Math.round(v).coerceIn(1, 10)
                 if (level != stab.stabilization) { stab.stabilization = level; stab.saveStylus() }
-            }, perPx = 0.04f)
+            }, modifier = Modifier.coachTarget("paint:stab"), perPx = 0.04f)
+        }
+        // 0.4.4: быстрые настройки пера рядом со стабилизатором (те же, что во вкладке «Стилус»)
+        com.vibetoon.ui.theme.LocalAppSettings.current?.let { st ->
+            var penMenu by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { penMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("paint:pen")) {
+                    com.vibetoon.ui.DropText("Стилус")
+                }
+                androidx.compose.material3.DropdownMenu(expanded = penMenu, onDismissRequest = { penMenu = false }) {
+                    Box(Modifier.width(320.dp).padding(horizontal = 12.dp, vertical = 4.dp)) { StylusQuickSettings(st, showStabilizer = true) }
+                }
+            }
         }
         // 0.3.0: «Скорость → толщина» (общая настройка пера; своя кисть со своим значением - главнее)
         com.vibetoon.ui.theme.LocalAppSettings.current?.let { st ->

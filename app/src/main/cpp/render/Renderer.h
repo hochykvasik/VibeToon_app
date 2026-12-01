@@ -14,6 +14,7 @@
 #include "render/BrushExtPolicy.h"
 #include "render/LayerBounds.h"
 #include "render/MaskPolicy.h"
+#include "render/PaintClipPolicy.h"
 #include "render/GroupCachePolicy.h"
 #include "render/TextureBudgetPolicy.h"
 #include "render/TexTombstones.h"
@@ -137,6 +138,10 @@ public:
     // Конец штриха. commit = true: в out кладутся x, y, w, h (int32 LE) и два буфера RGBA premultiplied (до, после) для Undo;
     // false - возвращает слой к состоянию до штриха. Результат true, если штрих что-то изменил.
     bool paintEnd(bool commit, std::vector<uint8_t>& out);
+    // 0.4.4: выделение как маска рисования (см. PaintClipPolicy.h). key 0 - маски нет. cov - покрытие w x h (R8,
+    // строка 0 - строка 0 слоя), нужен только при paintClipNeedsData; bounds - охват x0, y0, x1, y1. Только из GL-потока.
+    bool paintClipNeedsData(uint64_t key) const;
+    bool paintSetClip(int layerId, uint64_t key, int w, int h, const int bounds[4], const uint8_t* cov);
     // Асинхронный конец штриха: чтение "до"/"после" идёт в PBO без остановки GPU (на больших штрихах синхронный glReadPixels
     // замораживал рендер на сотни мс). paintEndAsync ставит чтение в очередь, paintPoll отдаёт готовый результат в том же формате,
     // что и paintEnd: 1 - готово (out заполнен), 0 - ещё читается, -1 - очередь пуста / ошибка.
@@ -370,6 +375,15 @@ private:
     bool paintEnsureTargets(int w, int h);
     void paintBake(int x, int y, int w, int h);
     void paintFreeTargets();
+    // 0.4.4: маска выделения для кисти/ластика/градиента
+    paintclip::Clip clip_;
+    GLuint clipTex_ = 0, progClip_ = 0;
+    uint64_t clipTexKey_ = 0;
+    int clipTexW_ = 0, clipTexH_ = 0;
+    GLint uClipStroke_ = -1, uClipMask_ = -1, uClipOpacity_ = -1;
+    bool paintClipOn_ = false;   // текущий штрих запекается через маску
+    bool clipProgram();
+    void freeClip(bool deleteGl);
     // 0.3.2: цели песочницы; 0.3.3: отдельно - цели превью списка кистей и цель вывода живого мазка
     struct SandTargets {
         GLuint canvasTex = 0, canvasFbo = 0, strokeTex = 0, strokeFbo = 0, outTex = 0, outFbo = 0;

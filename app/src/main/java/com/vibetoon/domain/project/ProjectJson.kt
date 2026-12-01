@@ -17,7 +17,20 @@ object ProjectJson {
     private const val LEGACY_VERSION = 1
     const val FORMAT = "vibetoon-project"
 
-    fun encode(d: ProjectData): String {
+    fun encode(d: ProjectData): String = MiniJson.stringify(tree(d))
+
+    /**
+     * 0.4.4: проект сразу в [out] (файл) - без строки в сотни МБ у больших проектов с анимированными сетками.
+     * Текст тот же, что у [encode].
+     */
+    fun encodeTo(d: ProjectData, out: Appendable) = MiniJson.writeTo(out, tree(d))
+
+    /**
+     * Дерево project.json. 0.4.4: самые многочисленные записи (ключи анимации, ручные смещения, вершины сеток) - ленивые
+     * представления: объект ключа создаётся в момент записи и сразу уходит в мусор, а не держится всем деревом, и
+     * пишется в одну строку ([MiniJson.Compact]) с короткой записью Float.
+     */
+    private fun tree(d: ProjectData): Map<String, Any?> {
         val m = d.meta
         val root = LinkedHashMap<String, Any?>()
         root["format"] = FORMAT
@@ -109,11 +122,31 @@ object ProjectJson {
             id.toString() to m.entries.associate { (b, s) -> b.toString() to s.toDouble() }
         }
         if (d.meshes.isNotEmpty()) root["meshes"] = d.meshes.entries.associate { (id, m) ->
-            id.toString() to linkedMapOf<String, Any?>("v" to m.verts.map { it.toDouble() }, "t" to m.tris.toList())
+            id.toString() to linkedMapOf<String, Any?>("v" to MiniJson.Compact(m.verts.asList()), "t" to MiniJson.Compact(m.tris.asList()))
         }
-        root["base"] = d.base.entries.associate { (id, t) -> id.toString() to transformToMap(t) }
-        root["tracks"] = d.tracks.entries.associate { (id, track) -> id.toString() to track.keys.map(::keyToMap) }
-        return MiniJson.stringify(root)
+        root["base"] = LazyValues(d.base) { MiniJson.Compact(transformToMap(it)) }
+        root["tracks"] = LazyValues(d.tracks) { track -> LazyList(track.keys) { MiniJson.Compact(keyToMap(it)) } }
+        return root
+    }
+
+    /** 0.4.4: список-представление: элемент [f] (src[i]) строится при чтении, ничего не копируется. */
+    private class LazyList<T>(private val src: List<T>, private val f: (T) -> Any?) : AbstractList<Any?>() {
+        override val size: Int get() = src.size
+        override fun get(index: Int): Any? = f(src[index])
+    }
+
+    /** 0.4.4: словарь-представление «id строкой -> [f] (значение)», в порядке исходного словаря. */
+    private class LazyValues<K, V>(private val src: Map<K, V>, private val f: (V) -> Any?) : AbstractMap<String, Any?>() {
+        override val entries: Set<Map.Entry<String, Any?>> = object : AbstractSet<Map.Entry<String, Any?>>() {
+            override val size: Int get() = src.size
+            override fun iterator(): Iterator<Map.Entry<String, Any?>> {
+                val it = src.entries.iterator()
+                return object : Iterator<Map.Entry<String, Any?>> {
+                    override fun hasNext() = it.hasNext()
+                    override fun next(): Map.Entry<String, Any?> { val e = it.next(); return java.util.AbstractMap.SimpleImmutableEntry(e.key.toString(), f(e.value)) }
+                }
+            }
+        }
     }
 
     /** Заголовок проекта из полей верхнего уровня (общий для [decode] и [decodeMeta]). */
@@ -201,7 +234,7 @@ object ProjectJson {
 
     fun decode(text: String): Result<ProjectData> = try {
         @Suppress("UNCHECKED_CAST")
-        val root = MiniJson.parse(text) as? Map<String, Any?> ?: throw JsonException("Ожидался объект")
+        val root = MiniJson.parse(text, decodeReviver) as? Map<String, Any?> ?: throw JsonException("Ожидался объект")
         val version = root.int("version", 1)
         if (version > VERSION) {
             Result.failure(IllegalStateException("Проект создан в более новой версии приложения (v$version)"))
@@ -215,16 +248,12 @@ object ProjectJson {
                 val i = key.toIntOrNull()
                 @Suppress("UNCHECKED_CAST")
                 val o = v as? Map<String, Any?>
-                if (i != null && o != null) base[i] = transformFromMap(o)
+                if (i != null) (v as? LayerTransform ?: o?.let(::transformFromMap))?.let { base[i] = it }
             }
             val tracks = HashMap<Int, AnimationTrack>()
             root.obj("tracks")?.forEach { (key, v) ->
                 val i = key.toIntOrNull() ?: return@forEach
-                var track = AnimationTrack(i)
-                (v as? List<*>)?.forEach { item ->
-                    @Suppress("UNCHECKED_CAST")
-                    (item as? Map<String, Any?>)?.let { track = track.upsert(keyFromMap(it)) }
-                }
+                val track = trackOf(i, (v as? List<*>).orEmpty())
                 if (!track.isEmpty()) tracks[i] = track
             }
             val media = (root["media"] as? List<*>).orEmpty().mapNotNull { item ->
@@ -574,10 +603,11 @@ object ProjectJson {
         "s" to c.start, "e" to c.end, "speed" to c.speed.toDouble(), "rev" to c.reverse, "freeze" to c.freeze, "off" to c.offset, "loop" to c.loop
     ).also { if (c.keySpeed != 1f) it["kspeed"] = c.keySpeed.toDouble() }
 
+    // 0.4.4: Float пишется коротко (MiniJson.floatText), читается как прежде - через Double в тот же Float
     private fun transformToMap(t: LayerTransform) = linkedMapOf<String, Any?>(
-        "dx" to t.dx.toDouble(), "dy" to t.dy.toDouble(),
-        "sx" to t.scaleX.toDouble(), "sy" to t.scaleY.toDouble(),
-        "rot" to t.rotation.toDouble(), "op" to t.opacity.toDouble()
+        "dx" to t.dx, "dy" to t.dy,
+        "sx" to t.scaleX, "sy" to t.scaleY,
+        "rot" to t.rotation, "op" to t.opacity
     )
 
     private fun transformFromMap(o: Map<String, Any?>) = LayerTransform(
@@ -589,14 +619,46 @@ object ProjectJson {
         opacity = o.dbl("op", 1.0).toFloat()
     )
 
+    // 0.4.4: "curve" - только у ключей со своей кривой (раньше у каждого ключа было "curve": null)
     private fun keyToMap(k: Keyframe) = linkedMapOf<String, Any?>(
         "f" to k.frame,
-        "dx" to k.dx.toDouble(), "dy" to k.dy.toDouble(),
-        "sx" to k.scaleX.toDouble(), "sy" to k.scaleY.toDouble(),
-        "rot" to k.rotation.toDouble(), "op" to k.opacity.toDouble(),
-        "ease" to k.easing.name,
-        "curve" to k.curve?.map { it.toDouble() }
-    )
+        "dx" to k.dx, "dy" to k.dy,
+        "sx" to k.scaleX, "sy" to k.scaleY,
+        "rot" to k.rotation, "op" to k.opacity,
+        "ease" to k.easing.name
+    ).also { m -> k.curve?.let { c -> m["curve"] = c } }
+
+    private val easingByName: Map<String, EasingType> = EasingType.entries.associateBy { it.name }
+
+    /**
+     * 0.4.4: ключи анимации и ручные смещения превращаются в объекты прямо при разборе (см. [MiniJson.Reviver]) -
+     * словари полей сотен тысяч ключей не копятся до конца файла.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private val decodeReviver = MiniJson.Reviver { section, depth, obj ->
+        when {
+            section == "tracks" && depth == 4 -> keyFromMap(obj)
+            section == "base" && depth == 3 -> transformFromMap(obj)
+            else -> obj
+        }
+    }
+
+    /**
+     * Дорожка из записей файла: на кадр один ключ (последний в файле, как прежний upsert), по возрастанию кадра.
+     * 0.4.4: одна сортировка на дорожку - раньше каждый ключ пересобирал и сортировал весь список (O(n²) на длинных
+     * дорожках с ключом на каждом кадре).
+     */
+    internal fun trackOf(id: Int, items: List<*>): AnimationTrack {
+        if (items.isEmpty()) return AnimationTrack(id)
+        val byFrame = LinkedHashMap<Int, Keyframe>(items.size * 2)
+        for (item in items) {
+            @Suppress("UNCHECKED_CAST")
+            val k = item as? Keyframe ?: (item as? Map<String, Any?>)?.let(::keyFromMap) ?: continue
+            byFrame.remove(k.frame)
+            byFrame[k.frame] = k
+        }
+        return AnimationTrack(id, byFrame.values.sortedBy { it.frame })
+    }
 
     private fun keyFromMap(o: Map<String, Any?>) = Keyframe(
         frame = o.int("f", 0),
@@ -607,7 +669,7 @@ object ProjectJson {
         rotation = o.dbl("rot", 0.0).toFloat(),
         opacity = o.dbl("op", 1.0).toFloat(),
         // неизвестный тип плавности (из будущей версии) читаем как линейный
-        easing = EasingType.values().firstOrNull { it.name == o.str("ease", "") } ?: EasingType.LINEAR,
+        easing = easingByName[o.str("ease", "")] ?: EasingType.LINEAR,
         curve = (o["curve"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { com.vibetoon.domain.anim.Curve.parse(it) != null }
     )
 }

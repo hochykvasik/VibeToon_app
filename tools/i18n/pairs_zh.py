@@ -2973,6 +2973,16 @@ Put the playhead on a key and tap “Curves (Easing)” in the timeline toolbar 
 The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and check Play.|“周期”滑块从 2 到 16；− 和 + 按钮每次改变 1。滑块的一次移动对应一条“撤销”记录。对于“往返”，奇数正好落在下一个关键帧上，偶数会让运动回到起点 - 关键帧处会跳变，窗口会提醒你。点按“完成”并用播放检查。
 Drag the edge of the last clip or drawing past the end of the timeline, or move the whole clip to the right, and the project gets longer; at the window edge the timeline scrolls by itself. Shorten the clip at the end and the project shrinks. The length in the header changes at once, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.|把最后一个片段或绘画的边缘拖过时间轴结尾，或把整个片段向右移动，项目就会变长；拖到窗口边缘时时间轴会自动滚动。在结尾缩短片段，项目就变短。标题中的长度会立即变化，“撤销”可恢复原长度。可在“时长和 FPS”→“自动时间轴长度”中关闭。
 “Properties” tab of the selected layer|所选图层的“属性”标签页
+Fill is outside the selection: tap inside the selected area|填充在选区之外：请点按选区内部
+Selection as a mask|选区作为蒙版
+Outline an area with the “Selection” tool (lasso, rectangle, oval or magic wand) and turn on “Brush”: the brush, eraser, fill and smudge paint only inside the selection, the soft lasso edge partly. One stroke is one “Undo”. “Deselect” on the brush panel opens the whole layer again.|用“选区”工具圈出一个区域（套索、矩形、椭圆或魔棒），然后打开“画笔”：画笔、橡皮擦、填充和涂抹只在选区内部生效，套索的柔和边缘部分生效。一笔对应一次“撤销”。画笔面板上的“取消选择”会重新放开整个图层。
+brush panel, while a selection exists|画笔面板，有选区时
+Brush size and stylus|画笔大小和触控笔
+While you drag the “Size” field on the brush panel, a circle of the future stroke shows in the middle of the canvas. The “Stylus” button next to “Stab.” opens quick pen settings: stabilization, pressure curve, interpolation, speed → thickness, tilt, eraser on the back end and palm rejection - the same as in the settings tab of the same name.|在画笔面板上拖动“大小”字段时，画布中央会显示即将画出的笔触圆圈。“防抖”旁边的“触控笔”按钮打开触控笔快速设置：防抖、压感曲线、插值、速度 → 粗细、倾斜、笔尾橡皮擦和防误触 - 与设置中同名标签页相同。
+brush panel, right of “Stab.”|画笔面板，“防抖”右侧
+Stabilizer, stylus and selection|防抖、触控笔和选区
+“Stabilizer” at the top: the smoothing slider and quick pen settings (pressure, tilt, eraser on the pen end, palm rejection). “Selection” at the top: lasso, rectangle, oval, magic wand and deselecting; while a selection exists, the brush paints only inside it. The size slider at the bottom shows the brush circle on the canvas.|顶部的“防抖”：平滑滑块和触控笔快速设置（压感、倾斜、笔尾橡皮擦、防误触）。顶部的“选区”：套索、矩形、椭圆、魔棒和取消选择；有选区时，画笔只在选区内部绘画。底部的大小滑块会在画布上显示画笔圆圈。
+Curve editing, pen button and test pad: “Settings” → “Stylus”|曲线编辑、笔按钮和测试区：“设置”→“触控笔”
 """
 
 ZH_BY_RU = r"""
