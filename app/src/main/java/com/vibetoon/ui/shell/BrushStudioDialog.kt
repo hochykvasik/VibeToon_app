@@ -112,6 +112,31 @@ fun BrushStudioDialog(vm: MainViewModel) {
         if (uri != null) vm.importBrushesFrom(uri)
     }
 
+    // 0.4.0: кисть через QR-код - показ/отправка QR черновика и чтение QR с фото камеры или картинки
+    var qrShown by remember { mutableStateOf<BrushPreset?>(null) }
+    var qrImport by remember { mutableStateOf(false) }
+    var qrShot by remember { mutableStateOf<android.net.Uri?>(null) }
+    val qrImageIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importBrushQrFrom(uri)
+    }
+    val qrCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+        val shot = qrShot
+        if (ok && shot != null) vm.importBrushQrFrom(shot)
+    }
+    qrShown?.let { p ->
+        val enc = remember(p, draftTex) { vm.brushQrFor(p, draftTex) }
+        BrushQrDialog(vm, p.title, enc, onDismiss = { qrShown = null })
+    }
+    if (qrImport) BrushQrImportDialog(
+        onCamera = {
+            qrImport = false
+            runCatching { vm.qrCaptureUri().also { qrShot = it; qrCamera.launch(it) } }
+                .onFailure { qrImageIn.launch(arrayOf("image/*")) }   // камеры нет - выбор картинки
+        },
+        onImage = { qrImport = false; qrImageIn.launch(arrayOf("image/*")) },
+        onDismiss = { qrImport = false }
+    )
+
     if (confirmDelete) com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Удалить кисть?") },
@@ -249,6 +274,10 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 modifier = Modifier.coachTarget("studio:export")) { Text("Экспорт кисти…", fontSize = 12.sp) }
             OutlinedButton({ allOut.launch("vibetoon-brushes.vtbrush") }, enabled = own.isNotEmpty(), contentPadding = CHIP_PAD,
                 modifier = Modifier.coachTarget("studio:exportall")) { Text("Экспорт всех…", fontSize = 12.sp) }
+            OutlinedButton({ qrShown = draft }, enabled = draft != null, contentPadding = CHIP_PAD,
+                modifier = Modifier.coachTarget("studio:qr")) { Text("QR-код…", fontSize = 12.sp) }
+            OutlinedButton({ qrImport = true }, contentPadding = CHIP_PAD,
+                modifier = Modifier.coachTarget("studio:qrin")) { Text("Из QR-кода…", fontSize = 12.sp) }
         }
         if (own.isEmpty()) Text("Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))

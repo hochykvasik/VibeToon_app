@@ -86,6 +86,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.annotation:annotation:1.9.1")
+    // 0.4.0: чтение QR-кодов кистей с фото/скриншота (генератор QR - свой, domain/qr)
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
 }
