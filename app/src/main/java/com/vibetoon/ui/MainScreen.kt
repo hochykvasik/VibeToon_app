@@ -1193,6 +1193,7 @@ private fun RulerGuideLayer(vm: MainViewModel) {
     val guide by vm.rulerGuide.collectAsStateWithLifecycle()
     val mode by vm.rulerMode.collectAsStateWithLifecycle()
     val gradient by vm.gradientMode.collectAsStateWithLifecycle()
+    val radial by vm.gradientRadial.collectAsStateWithLifecycle()
     if (guide.size != 4) return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val a = Offset(guide[0], guide[1]); val b = Offset(guide[2], guide[3])
@@ -1201,7 +1202,13 @@ private fun RulerGuideLayer(vm: MainViewModel) {
         if (mode == com.vibetoon.domain.paint.RulerPath.Mode.COMPASS) {
             drawCircle(color, radius, a, style = Stroke(2.dp.toPx()))
             drawLine(color.copy(alpha = .7f), a, b, strokeWidth = 1.dp.toPx())
-        } else if (gradient || mode == com.vibetoon.domain.paint.RulerPath.Mode.LINE) {
+        } else if (gradient && radial) {
+            // 0.4.5: радиальный градиент - центр в точке касания, край круга под пальцем
+            drawCircle(Color.Black, radius, a, style = Stroke(4.dp.toPx()))
+            drawCircle(color, radius, a, style = Stroke(2.dp.toPx()))
+            drawLine(color.copy(alpha = .7f), a, b, strokeWidth = 1.dp.toPx())
+            drawCircle(color, 4.dp.toPx(), a)
+                } else if (gradient || mode == com.vibetoon.domain.paint.RulerPath.Mode.LINE) {
             drawLine(Color.Black, a, b, strokeWidth = 4.dp.toPx())
             drawLine(color, a, b, strokeWidth = 2.dp.toPx())
         }

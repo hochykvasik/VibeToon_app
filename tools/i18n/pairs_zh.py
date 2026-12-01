@@ -2983,6 +2983,17 @@ brush panel, right of “Stab.”|画笔面板，“防抖”右侧
 Stabilizer, stylus and selection|防抖、触控笔和选区
 “Stabilizer” at the top: the smoothing slider and quick pen settings (pressure, tilt, eraser on the pen end, palm rejection). “Selection” at the top: lasso, rectangle, oval, magic wand and deselecting; while a selection exists, the brush paints only inside it. The size slider at the bottom shows the brush circle on the canvas.|顶部的“防抖”：平滑滑块和触控笔快速设置（压感、倾斜、笔尾橡皮擦、防误触）。顶部的“选区”：套索、矩形、椭圆、魔棒和取消选择；有选区时，画笔只在选区内部绘画。底部的大小滑块会在画布上显示画笔圆圈。
 Curve editing, pen button and test pad: “Settings” → “Stylus”|曲线编辑、笔按钮和测试区：“设置”→“触控笔”
+Copy of the current brush: your edits will be saved as a custom brush|当前画笔的副本：你的修改将保存为自定义画笔
+There are unsaved edits: “Done” will save them|有未保存的修改：“完成”会保存它们
+Radial|径向
+Rename layer|重命名图层
+Radial and eraser gradient|径向渐变和擦除渐变
+While “Gradient” is on, its settings show above the bottom bar. “Linear” runs the color from where you touch to where you lift. “Radial”: the first touch sets the center, dragging sets the radius. “Erase” erases the drawing from 100% to 0% for a soft fade to transparency. Any gradient stays inside the selection. The lesson turns the gradient on itself.|开启“渐变”时，底部栏上方会显示它的设置。“线性”让颜色从按下处延伸到抬起处。“径向”：第一次触摸确定中心，拖动确定半径。“擦除”把绘画从 100% 擦到 0%，柔和地过渡到透明。任何渐变都只在选区内部生效。课程会自动开启渐变。
+row above the bottom drawing bar|底部绘画栏上方的一行
+gradient settings row|渐变设置行
+Long-press a layer row in the “Layers” panel: the “Layer name” window opens. Type a new name and tap Done - the name changes in the list and in the regular layers tab. Renaming is a separate history step: undo brings back the old name, redo the new one. The lesson opens the panel itself.|在“图层”面板中长按图层行：会打开“图层名称”窗口。输入新名称并点按完成 - 名称会在列表和常规图层标签页中同时更改。重命名是单独的历史步骤：撤销恢复原名称，重做恢复新名称。课程会自动打开面板。
+The studio opens on the brush you are drawing with (a built-in one becomes a copy). “New” creates a brush from the current settings, “Duplicate” copies the selected one, “Delete” removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|画笔工作室会打开你正在使用的画笔（内置画笔会变成副本）。“新建”用当前设置创建画笔，“复制”复制所选画笔，“删除”将其移除。修改是草稿：“保存”写入修改，“完成”也会保存未保存的内容并关闭窗口。
+“Save” writes the brush with all its settings (scatter, pattern, dynamics) and selects it at once. “Done” saves unsaved edits and closes the window. On the canvas and in the brush menu preview the stroke looks the same as in the sandbox.|“保存”会写入画笔的全部设置（散布、纹理、动态）并立即选中它。“完成”会保存未保存的修改并关闭窗口。画布上和画笔菜单预览中的笔触与沙盒中完全一致。
 """
 
 ZH_BY_RU = r"""

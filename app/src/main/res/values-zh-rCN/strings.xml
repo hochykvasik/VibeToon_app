@@ -3014,4 +3014,17 @@
     <string name="ui_stabilizer_stylus_and_selection">防抖、触控笔和选区</string>
     <string name="ui_stabilizer_at_the_top_the_smoothing_">顶部的“防抖”：平滑滑块和触控笔快速设置（压感、倾斜、笔尾橡皮擦、防误触）。顶部的“选区”：套索、矩形、椭圆、魔棒和取消选择；有选区时，画笔只在选区内部绘画。底部的大小滑块会在画布上显示画笔圆圈。</string>
     <string name="ui_curve_editing_pen_button_and_test_pa">曲线编辑、笔按钮和测试区：“设置”→“触控笔”</string>
+    <string name="ui_copy_of_the_current_brush_your_edits">当前画笔的副本：你的修改将保存为自定义画笔</string>
+    <string name="ui_there_are_unsaved_edits_done_will_sa">有未保存的修改：“完成”会保存它们</string>
+    <string name="ui_linear_3">线性</string>
+    <string name="ui_radial">径向</string>
+    <string name="ui_erase_2">擦除</string>
+    <string name="ui_rename_layer">重命名图层</string>
+    <string name="ui_radial_and_eraser_gradient">径向渐变和擦除渐变</string>
+    <string name="ui_while_gradient_is_on_its_settings_sh">开启“渐变”时，底部栏上方会显示它的设置。“线性”让颜色从按下处延伸到抬起处。“径向”：第一次触摸确定中心，拖动确定半径。“擦除”把绘画从 100% 擦到 0%，柔和地过渡到透明。任何渐变都只在选区内部生效。课程会自动开启渐变。</string>
+    <string name="ui_row_above_the_bottom_drawing_bar">底部绘画栏上方的一行</string>
+    <string name="ui_gradient_settings_row">渐变设置行</string>
+    <string name="ui_long_press_a_layer_row_in_the_layers">在“图层”面板中长按图层行：会打开“图层名称”窗口。输入新名称并点按完成 - 名称会在列表和常规图层标签页中同时更改。重命名是单独的历史步骤：撤销恢复原名称，重做恢复新名称。课程会自动打开面板。</string>
+    <string name="ui_the_studio_opens_on_the_brush_you_ar">画笔工作室会打开你正在使用的画笔（内置画笔会变成副本）。“新建”用当前设置创建画笔，“复制”复制所选画笔，“删除”将其移除。修改是草稿：“保存”写入修改，“完成”也会保存未保存的内容并关闭窗口。</string>
+    <string name="ui_save_writes_the_brush_with_all_its_s">“保存”会写入画笔的全部设置（散布、纹理、动态）并立即选中它。“完成”会保存未保存的修改并关闭窗口。画布上和画笔菜单预览中的笔触与沙盒中完全一致。</string>
 </resources>

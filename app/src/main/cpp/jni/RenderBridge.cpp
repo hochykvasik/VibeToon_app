@@ -575,8 +575,10 @@ Java_com_vibetoon_nativebridge_RenderNative_paintDabs(JNIEnv* env, jobject, jlon
 
 JNIEXPORT jboolean JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_paintGradient(JNIEnv* env, jobject, jlong h, jint layerId, jfloatArray geometry) {
-    if (!geometry || env->GetArrayLength(geometry) != 10) return JNI_FALSE;
-    float g[10]; env->GetFloatArrayRegion(geometry, 0, 10, g);
+    // 0.4.5: 10 чисел - линейный градиент (как раньше), 11-е - признак радиального
+    const jsize n = geometry ? env->GetArrayLength(geometry) : 0;
+    if (n != 10 && n != 11) return JNI_FALSE;
+    float g[11] = {0.f}; env->GetFloatArrayRegion(geometry, 0, n, g);
     return R(h)->paintGradient(layerId, g) ? JNI_TRUE : JNI_FALSE;
 }
 

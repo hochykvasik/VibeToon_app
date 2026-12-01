@@ -4779,7 +4779,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleVisible(id: Int) = updateLayerProps(id) { it.copy(visible = !it.visible) }
     fun toggleLocked(id: Int) = updateLayerProps(id) { it.copy(locked = !it.locked) }
-    fun renameLayer(id: Int, name: String) = updateLayerProps(id) { it.copy(name = name) }
+    /**
+     * 0.4.5: имя слоя (окно «Имя слоя» в обычной панели и долгое нажатие на строку в рисовании): отдельный шаг Undo/Redo
+     * (два переименования подряд не склеиваются в один шаг), пустое или то же имя ничего не меняет.
+     */
+    fun renameLayer(id: Int, name: String) {
+        val clean = com.vibetoon.domain.ui.CleanLayersSpec.renamed(name, layerNameOrNull(id)) ?: return
+        val cur = layerPropsOf(id)
+        val next = cur.copy(name = clean).normalized()
+        if (next == cur) return
+        checkpoint("rename$id", force = true)
+        setProps(layerProps + (id to next))
+        rebuildLayers()
+        pushScene()
+        markDirty()
+    }
     fun layerNameOrNull(id: Int): String? = layers.firstOrNull { it.id == id }?.name
 
     private var layerClipboard: Int? = null
@@ -9067,6 +9081,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_gradientMode.value) _rulerMode.value = com.vibetoon.domain.paint.RulerPath.Mode.OFF
     }
     fun toggleGradientAlpha() { if (stroker != null) paintCancel(); _gradientAlpha.value = !_gradientAlpha.value }
+    // 0.4.5: радиальный (центр - первое касание, радиус - протяжка) и стирающий (альфа 100 % -> 0 %) градиент
+    private val _gradientRadial = MutableStateFlow(false)
+    val gradientRadial = _gradientRadial.asStateFlow()
+    private val _gradientErase = MutableStateFlow(false)
+    val gradientErase = _gradientErase.asStateFlow()
+    fun setGradientRadial(on: Boolean) { if (stroker != null) paintCancel(); _gradientRadial.value = on }
+    fun setGradientErase(on: Boolean) { if (stroker != null) paintCancel(); _gradientErase.value = on }
 
     private val _rulerMode = MutableStateFlow(com.vibetoon.domain.paint.RulerPath.Mode.OFF)
     val rulerMode = _rulerMode.asStateFlow()
@@ -9716,6 +9737,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return r.selected
     }
 
+    /**
+     * 0.4.5: черновик при открытии конструктора - активная кисть (своя как есть, встроенная - несохранённой копией),
+     * а не первая своя кисть списка. См. StudioDraft.
+     */
+    fun studioStartDraft(): com.vibetoon.domain.paint.StudioDraft.Start {
+        if (!customBrushesLoaded) reloadCustomBrushes()
+        return com.vibetoon.domain.paint.StudioDraft.initial(paintParams(), _customBrushes.value)
+    }
+
     fun studioCreate(): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.create(_customBrushes.value, _customTextures.value, paintParams()), "Кисть создана")
     fun studioDuplicate(id: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.duplicate(_customBrushes.value, _customTextures.value, id), "Копия создана")
     fun studioRename(id: String, title: String): String? = applyStudio(com.vibetoon.domain.paint.BrushStudio.rename(_customBrushes.value, _customTextures.value, id, title))
@@ -10010,6 +10040,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     previewPending.remove(pr.id)
                     if (bmp != null) { brushPreviews[pr.id] = bmp.asImageBitmap(); previewKeys[pr.id] = key }
                     else Log.w("VT/Brush", "preview ${pr.id} not rendered")
+                    // 0.4.5: кисть успели изменить, пока строилось превью (сохранение в конструкторе) - строим ещё раз
+                    // по новым параметрам, иначе в меню оставался мини-мазок прежней кисти
+                    val now = presetById(pr.id)?.params
+                    if (bmp != null && now != null && com.vibetoon.domain.paint.BrushPreviewPlan.key(now, _customTextures.value) != key) requestBrushPreviews()
                 }
             }
         }
@@ -10576,7 +10610,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = params.color
         sendPaintClip(view, id)   // 0.4.4: выделение ограничивает кисть, ластик и градиент (превью и запись)
         view.paintBegin(
-            id, if (_gradientMode.value) 0 else params.mode.gl, params.opacity, layerProps[id]?.alphaLock == true || (_gradientMode.value && _gradientAlpha.value),
+            id, if (_gradientMode.value) com.vibetoon.domain.paint.GradientGeometry.paintMode(_gradientErase.value) else params.mode.gl, params.opacity,
+            if (_gradientMode.value) com.vibetoon.domain.paint.GradientGeometry.alphaLock(layerProps[id]?.alphaLock == true, _gradientAlpha.value, _gradientErase.value)
+            else layerProps[id]?.alphaLock == true,
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
             params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain),
             gpu = gpuFor(params)
@@ -10645,7 +10681,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (_gradientMode.value) {
                 if (!valid || guide.any { !it.isFinite() } || kotlin.math.hypot(guide[2] - guide[0], guide[3] - guide[1]) < 2f) { paintCancel(); return }
                 val screenQuad = FloatArray(8) { index -> if (index % 2 == 0) toScreen(q[index], q[index + 1]).first else toScreen(q[index - 1], q[index]).second }
-                val geometry = com.vibetoon.domain.paint.GradientGeometry.create(screenQuad, guide[0], guide[1], guide[2], guide[3])
+                val geometry = com.vibetoon.domain.paint.GradientGeometry.create(screenQuad, guide[0], guide[1], guide[2], guide[3], radial = _gradientRadial.value)
                     ?: run { paintCancel(); return }
                 clearRulerGesture(); clearShapeAssist(); stroker = null; _paintCursor.value = null
                 val cellAtStroke = cellShown[layer]
