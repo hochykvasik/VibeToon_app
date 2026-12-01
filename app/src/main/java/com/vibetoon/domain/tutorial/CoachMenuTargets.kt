@@ -28,10 +28,12 @@ object CoachMenuTargets {
     val POPUP: Set<String> = BRUSH_POPUP + GUIDES_POPUP
 
     /** Элементы панели кисти, на которые указывает урок «Рисование» (панель видна только при включённой кисти/ластике). */
-    val PAINT_ROW: List<String> = listOf("paint:row", "paint:guides", "paint:guideedit", "paint:symlock", "paint:symangle", "paint:rays", "paint:mirror", "paint:guidesreset")
+    val PAINT_ROW: List<String> = listOf("paint:row", "paint:guides", "paint:guideedit", "paint:symlock", "paint:symangle", "paint:rays", "paint:mirror", "paint:guidesreset",
+        "paint:size", "paint:stab", "paint:pen", "paint:deselect")   // 0.4.4: размер, стабилизатор, быстрые настройки пера и «Снять выделение»
 
     /** Цели, которые видны только при включённой симметрии (урок включает вертикальную ось, если симметрия выключена). */
-    val NEEDS_SYMMETRY: Set<String> = setOf("paint:guideedit", "paint:symlock", "paint:symangle", "paint:mirror", "paint:guidesreset")
+    val NEEDS_SYMMETRY: Set<String> = setOf("paint:guideedit", "paint:symlock", "paint:symangle", "paint:mirror", "paint:guidesreset",
+        "paint:size", "paint:stab", "paint:pen", "paint:deselect")   // 0.4.4: размер, стабилизатор, быстрые настройки пера и «Снять выделение»
 
     fun inPopup(target: String?): Boolean = target != null && target in POPUP
 

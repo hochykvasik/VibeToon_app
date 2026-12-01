@@ -212,6 +212,8 @@ class VtRenderer(
                          flags: Int, opacity: Float, w: Int, h: Int, rect: IntArray): ByteArray? =
         if (handle == 0L) null else RenderNative.brushSandboxLive(handle, mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, flags, opacity, w, h, rect)
     fun paintDabs(dabs: FloatArray, count: Int) { if (handle != 0L) RenderNative.paintDabs(handle, dabs, count) }
+    fun paintClip(layerId: Int, key: Long, w: Int, h: Int, bounds: IntArray?, cov: ByteArray?): Boolean =
+        handle != 0L && RenderNative.paintClip(handle, layerId, key, w, h, bounds, cov)
     /** 0.3.0: кончик/узор/режим своей кисти для следующего paintBegin/brushPreview; null - кисть как в 0.2. */
     fun stageBrushExt(gpu: com.vibetoon.domain.paint.BrushGpu.Gpu?) {
         if (handle == 0L) return
@@ -696,6 +698,16 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
             val rect = IntArray(4)
             val px = vtRenderer.brushSandboxLive(mode, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain, dabs, count, flags, opacity, w, h, rect)
             callback(rect, px)
+        }
+    }
+
+    /**
+     * 0.4.4: маска выделения для следующих штрихов (ставится в очередь GL перед paintBegin). [clip] null - маски нет.
+     */
+    fun paintClip(layerId: Int, clip: com.vibetoon.domain.raster.SelectionClip.Gpu?) {
+        queueEvent {
+            if (clip == null) vtRenderer.paintClip(layerId, 0L, 0, 0, null, null)
+            else vtRenderer.paintClip(layerId, clip.key, clip.w, clip.h, clip.bounds, clip.coverage)
         }
     }
 

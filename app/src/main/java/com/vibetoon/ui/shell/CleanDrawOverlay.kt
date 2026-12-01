@@ -254,8 +254,8 @@ private fun TopButton(t: CleanDrawLayout.Top, sizeDp: Float, panel: Panel?, canU
     when (t) {
         CleanDrawLayout.Top.UNDO -> RoundButton(Icons.Default.Undo, "Отменить", sizeDp, enabled = canUndo, modifier = Modifier.coachTarget("clean:undo")) { vm.undo() }
         CleanDrawLayout.Top.REDO -> RoundButton(Icons.Default.Redo, "Повторить", sizeDp, enabled = canRedo) { vm.redo() }
-        CleanDrawLayout.Top.SELECTION -> RoundButton(Icons.Default.HighlightAlt, "Выделение", sizeDp, active = panel == Panel.SELECTION) { open(Panel.SELECTION) }
-        CleanDrawLayout.Top.STABILIZER -> RoundButton(com.vibetoon.ui.VtIcons.Stabilizer, "Стабилизатор", sizeDp, active = panel == Panel.STABILIZER) { open(Panel.STABILIZER) }
+        CleanDrawLayout.Top.SELECTION -> RoundButton(Icons.Default.HighlightAlt, "Выделение", sizeDp, active = panel == Panel.SELECTION, modifier = Modifier.coachTarget("clean:selection")) { open(Panel.SELECTION) }
+        CleanDrawLayout.Top.STABILIZER -> RoundButton(com.vibetoon.ui.VtIcons.Stabilizer, "Стабилизатор", sizeDp, active = panel == Panel.STABILIZER, modifier = Modifier.coachTarget("clean:stab")) { open(Panel.STABILIZER) }
         CleanDrawLayout.Top.SHAPE -> RoundButton(Icons.Default.Category, "Фигуры", sizeDp, active = panel == Panel.SHAPE) { open(Panel.SHAPE) }
         CleanDrawLayout.Top.RULER -> RoundButton(com.vibetoon.ui.VtIcons.RulerSymmetry, "Линейка и симметрия", sizeDp, active = panel == Panel.RULER, modifier = Modifier.coachTarget("clean:ruler")) { open(Panel.RULER) }
     }
@@ -301,6 +301,8 @@ private fun BrushSliders(vm: MainViewModel, widthDp: Float, part: SliderPart = S
     val eraser by vm.eraser.collectAsStateWithLifecycle()
     val p = if (tool == MainViewModel.PaintTool.ERASER) eraser else brush
     val target = when (part) { SliderPart.OPACITY -> "clean:sliders:opacity"; else -> "clean:sliders" }
+    var sizeDrag by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (sizeDrag) vm.holdSizePreview(false) } }
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), shape = RoundedCornerShape(22.dp),
         modifier = Modifier.width(widthDp.dp).height(CleanDrawLayout.SLIDERS_H_DP.dp).opaque().coachTarget(target)
@@ -310,8 +312,12 @@ private fun BrushSliders(vm: MainViewModel, widthDp: Float, part: SliderPart = S
                 Icon(Icons.Default.LineWeight, L("Размер"), Modifier.size(18.dp))
                 Slider(
                     value = com.vibetoon.domain.ui.CleanDrawSliders.sizeToSlider(p.size),
-                    onValueChange = { v -> vm.updatePaint { it.copy(size = com.vibetoon.domain.ui.CleanDrawSliders.sliderToSize(v)) } },
-                    onValueChangeFinished = { vm.pulseSizePreview() },
+                    // 0.4.4: кружок размера виден на холсте всё время, пока палец двигает ползунок, и ещё миг после
+                    onValueChange = { v ->
+                        if (!sizeDrag) { sizeDrag = true; vm.holdSizePreview(true) }
+                        vm.updatePaint { it.copy(size = com.vibetoon.domain.ui.CleanDrawSliders.sliderToSize(v)) }
+                    },
+                    onValueChangeFinished = { sizeDrag = false; vm.holdSizePreview(false); vm.pulseSizePreview() },
                     modifier = Modifier.weight(1f)
                 )
                 Text("${Math.round(p.size)}", fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(34.dp))
@@ -437,6 +443,10 @@ private fun StabilizerPanel() {
     }
     Text("Чем больше, тем плавнее линия и сильнее отставание от пальца", fontSize = 11.sp,
         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+    // 0.4.4: быстрые настройки пера - те же, что во вкладке «Стилус» (правка здесь сразу действует и там)
+    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+    PanelTitle("Стилус")
+    StylusQuickSettings(st, showStabilizer = false)
 }
 
 @Composable

@@ -9284,6 +9284,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         view.paintEnd(false) { }
         val c = params.color
+        sendPaintClip(view, layer)
         view.paintBegin(layer, params.mode.gl, params.opacity, layerProps[layer]?.alphaLock == true,
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
             params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain), gpu = gpuFor(params)) { }
@@ -10281,7 +10282,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = media.firstOrNull { it.id == id } ?: return false
         val deformed = id in warpLayers || id in meshLayers || id in perspLayers || id in pinLayers || denseWarps.containsKey(id) || layerDeforms(id)
         if (com.vibetoon.domain.raster.LayerCanvasCover.rejection(m, deformed, cropTable().containsKey(id)) != null) return false
-        if (sel?.id == id) return false   // маска выделения привязана к размеру текстуры: при активном выделении - прежние границы
+        if (sel?.id == id || selClipFor(id) != null) return false   // маска выделения привязана к размеру текстуры: при активном выделении - прежние границы (0.4.4: кисть всё равно не выйдет за выделение)
         val pad = com.vibetoon.domain.raster.LayerCanvasCover.plan(q, size[0], size[1], canvasW, canvasH) ?: return false
         val grown = com.vibetoon.domain.raster.LayerCanvasCover.grownMedia(m, size[0], size[1], pad) ?: return false
         val replay = GrowReplay(id, floatArrayOf(sx, sy, pressure))
@@ -10573,6 +10574,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prepStroker(st)
         stroker = st
         val c = params.color
+        sendPaintClip(view, id)   // 0.4.4: выделение ограничивает кисть, ластик и градиент (превью и запись)
         view.paintBegin(
             id, if (_gradientMode.value) 0 else params.mode.gl, params.opacity, layerProps[id]?.alphaLock == true || (_gradientMode.value && _gradientAlpha.value),
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
@@ -11552,13 +11554,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rasterToolActive(): Boolean = _rasterTool.value != null && !_playing.value
 
+    /** 0.4.4: уход с инструмента выделения не снимает выделение - отменяются только черновики (контур, рамка). */
+    private fun leaveSelectTool() {
+        cancelPendingLasso()
+        cancelSelectionTransform()
+        selPts.clear(); selLayerPts.clear(); _toolDrag.value = null
+    }
+
     fun setRasterTool(t: RasterTool?) {
         if (_rasterTool.value == t) return
-        if (_rasterTool.value == RasterTool.SELECT) clearSelection()
+        // 0.4.4: выделение остаётся маской для кисти, ластика и заливки (как в ibisPaint); снимается кнопкой «Снять».
+        // Незамкнутый контур и рамка трансформации - только черновики инструмента выделения: они отменяются.
+        if (_rasterTool.value == RasterTool.SELECT) leaveSelectTool()
         if (_rasterTool.value == RasterTool.PATH) penCancel()
         rasterCancel()
         cancelVectorTransform()
         _rasterTool.value = t
+        refreshSelOverlay()
         if (t != null) {
             ensurePixelTarget()?.let { requestPaintSize(it) }
             _state.value = UiState.Message(when (t) {
@@ -11712,16 +11724,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val fp = _fillParams.value
         val color = _brush.value.color or (0xFF shl 24)
         val readCell = cellShown[id]
+        val clipSel = selClipFor(id)
         viewModelScope.launch {
             try {
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // тяжёлая часть (flood fill, расширение) - в фоновом потоке, интерфейс не ждёт
                 val res = withContext(Dispatchers.Default) {
                     val region = com.vibetoon.domain.raster.RasterMath.floodRegion(lp.bytes, 8, lp.w, lp.h, pt.first.toInt(), pt.second.toInt(), fp.threshold, fp.gap)
-                    com.vibetoon.domain.raster.RasterMath.fillResult(lp.bytes, 8, lp.w, lp.h, region, color, fp.expand, fp.gap)
+                    val full = com.vibetoon.domain.raster.RasterMath.fillResult(lp.bytes, 8, lp.w, lp.h, region, color, fp.expand, fp.gap)
+                    // 0.4.4: заливка не выходит за выделение (мягкий край - частично)
+                    val cov = clipSel?.takeIf { it.w == lp.w && it.h == lp.h }?.clip()?.coverage
+                    if (full == null || cov == null) full to false
+                    else com.vibetoon.domain.raster.SelectionClip.clipResult(full, cov, lp.w) to true
                 }
-                if (res == null) _state.value = UiState.Message("Здесь нечего заливать: область уже этого цвета или точка попала на линию")
-                else commitRaster(id, res.rect, res.before, res.after, readCell)
+                val fill = res.first
+                if (fill == null) _state.value = UiState.Message(if (res.second) "Заливка вне выделения: коснитесь внутри выделенной области" else "Здесь нечего заливать: область уже этого цвета или точка попала на линию")
+                else commitRaster(id, fill.rect, fill.before, fill.after, readCell)
             } finally { rasterBusy = false }
         }
     }
@@ -11777,7 +11795,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val color = brush.color or (0xFF shl 24)
         val opacity = brush.opacity
         val alphaLock = layerProps[id]?.alphaLock == true
-        val selNow = sel?.takeIf { it.id == id && it.w == size[0] && it.h == size[1] }
+        val selNow = selClipFor(id)?.takeIf { it.w == size[0] && it.h == size[1] }   // 0.4.4: и выделение соседнего слоя того же места
         val selMask = selNow?.mask
         val selSoft = selNow?.soft   // 0.3.9: заливка в выделении с мягким краем
         val readCell = cellShown[id]
@@ -11798,8 +11816,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- выделение ----
 
     /** [mask] - двоичная маска (переносы, трансформации, касания); [soft] - 0.3.9: покрытие 0..255 края лассо/овала или null. */
-    private class Sel(val id: Int, val w: Int, val h: Int, var mask: ByteArray, val soft: ByteArray? = null)
+    private class Sel(val id: Int, val w: Int, val h: Int, val mask: ByteArray, val soft: ByteArray? = null) {   // 0.4.4: mask - val, кэш clip() не устаревает
+        /** 0.4.4: ключ выделения для GPU-маски кисти (новое выделение - новый ключ, текстура грузится один раз). */
+        val key: Long = selKeys.incrementAndGet()
+        @Volatile private var gpu: com.vibetoon.domain.raster.SelectionClip.Gpu? = null
+        @Volatile private var gpuDone = false
+        /** Покрытие и охват для маски рисования; считается один раз (в фоне после выделения), null - пустое. */
+        fun clip(): com.vibetoon.domain.raster.SelectionClip.Gpu? {
+            if (gpuDone) return gpu
+            synchronized(this) {
+                if (!gpuDone) {
+                    val cov = com.vibetoon.domain.raster.SelectionClip.coverage(mask, soft)
+                    gpu = com.vibetoon.domain.raster.SelectionClip.bounds(cov, w, h)?.let { com.vibetoon.domain.raster.SelectionClip.Gpu(key, w, h, it, cov) }
+                    gpuDone = true
+                }
+            }
+            return gpu
+        }
+        companion object { val selKeys = java.util.concurrent.atomic.AtomicLong(0L) }
+    }
     @Volatile private var sel: Sel? = null
+
+    /**
+     * 0.4.4: выделение как маска рисования. Действует на слой выделения и на слой с тем же размером текстуры и тем же
+     * положением на холсте (рисование на соседнем слое тоже не выходит за выделение). null - рисование без маски.
+     */
+    private fun selClipFor(id: Int): Sel? {
+        val s = sel ?: return null
+        val size = paintSizes[id] ?: return null
+        if (com.vibetoon.domain.raster.SelectionClip.applies(s.id, s.w, s.h, id, size[0], size[1])) return s
+        if (s.w != size[0] || s.h != size[1]) return null
+        val a = texQuad(s.id) ?: return null
+        val b = texQuad(id) ?: return null
+        return if (a.contentEquals(b)) s else null
+    }
+
+    /** Маска выделения уходит в GL перед началом штриха (та же очередь, что и paintBegin). */
+    private fun sendPaintClip(view: com.vibetoon.render.VtGLSurfaceView, id: Int) {
+        view.paintClip(id, selClipFor(id)?.clip())
+    }
+
+    /** Есть ли выделение, ограничивающее рисование на текущем слое (для подсказок интерфейса). */
+    fun selectionClipsPaint(): Boolean = paintTargetId()?.let { selClipFor(it) != null } == true
     private val selPts = ArrayList<Float>()       // экранные точки лассо / рамки
     private val selLayerPts = ArrayList<Float>()  // те же точки в пикселях слоя
     private var selDragId = -1
@@ -12315,7 +12373,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (s == null) { _selOverlay.value = SelOverlay(); return }
         refreshSelOverlay()
         viewModelScope.launch {
-            val art = withContext(Dispatchers.Default) { selBitmap(s) }
+            val art = withContext(Dispatchers.Default) { s.clip(); selBitmap(s) }   // 0.4.4: маска кисти готова до первого штриха
             if (sel !== s) return@launch
             selBmp = art.bmp; selOutline = art.outline; selBmpBounds = art.bounds; selBmpSel = s
             refreshSelOverlay()
@@ -12423,7 +12481,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun refreshSelOverlay() {
         val s = sel
         val bmp = selBmp
-        if (s == null || bmp == null || _rasterTool.value != RasterTool.SELECT) { if (_selOverlay.value.bmp != null) _selOverlay.value = SelOverlay(); _selTransform.value = null; return }
+        // 0.4.4: выделение видно и с кистью/ластиком/заливкой - оно ограничивает рисование
+        if (s == null || bmp == null) { if (_selOverlay.value.bmp != null) _selOverlay.value = SelOverlay(); _selTransform.value = null; return }
         if (selBmpSel !== s) { if (_selOverlay.value.bmp != null) _selOverlay.value = SelOverlay(); return }   // рисунок нового выделения ещё считается
         // 0.3.9: рамка текстуры слоя (как у layerPoint): у обрезанного слоя видимая часть сдвинула бы заливку и контур.
         // Слой есть, но в кадре не виден (скрыт, пустой кадр) - выделение не снимается, только не рисуется.
@@ -12858,6 +12917,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sp = _smudgeParams.value
         val view = RenderHost.view
         val smudgeCell = cellShown[id]
+        val smudgeSel = selClipFor(id)   // 0.4.4: смазка меняет пиксели только внутри выделения
         pendingEntryBegin()   // спринт 64: Undo ждёт, пока смаз запишется в историю
         viewModelScope.launch {
           try {
@@ -12873,6 +12933,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val out = ByteArray(rc.w * rc.h * 4)
                 for (yy in 0 until rc.h) System.arraycopy(src, 8 + ((rc.y + yy) * lp.w + rc.x) * 4, out, yy * rc.w * 4, rc.w * 4)
                 return out
+            }
+            val smudgeCov = smudgeSel?.takeIf { it.w == lp.w && it.h == lp.h }?.let { withContext(Dispatchers.Default) { it.clip()?.coverage } }
+            // рабочий буфер смазки не обрезается (краска подхватывается и из-за края), в слой и в Undo - только внутри выделения
+            fun shownBytes(rc: com.vibetoon.domain.raster.IRect): ByteArray {
+                val raw = rectBytes(lp.bytes, rc)
+                return if (smudgeCov == null) raw else com.vibetoon.domain.raster.SelectionClip.blend(rectBytes(orig, rc), raw, rc, smudgeCov, lp.w)
             }
             // обработка точек идёт в фоне: палец пишет в очередь, интерфейс ничего не считает
             withContext(Dispatchers.Default) {
@@ -12892,14 +12958,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val d = dirty
                     if (d != null && now - lastPush > 45) {
                         lastPush = now
-                        view?.paintRestore(id, d.x, d.y, d.w, d.h, rectBytes(lp.bytes, d)) { }
+                        view?.paintRestore(id, d.x, d.y, d.w, d.h, shownBytes(d)) { }
                         pushed = d
                     }
                 }
             }
             val d = dirty
             if (d != null) {
-                val after = withContext(Dispatchers.Default) { rectBytes(lp.bytes, d) }
+                val after = withContext(Dispatchers.Default) { shownBytes(d) }
                 val before = withContext(Dispatchers.Default) { rectBytes(orig, d) }
                 commitRaster(id, d, before, after, smudgeCell)
             }

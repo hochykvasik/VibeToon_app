@@ -541,6 +541,28 @@ Java_com_vibetoon_nativebridge_RenderNative_stageBrushExt(JNIEnv* env, jobject, 
                         static_cast<uint64_t>(patKey), pb.empty() ? nullptr : pb.data(), pw, ph);
 }
 
+// 0.4.4: маска выделения для следующих штрихов слоя layerId (key 0 - снять). Покрытие cov (w*h байт) читается из
+// Java, только если такой маски на GPU ещё нет: повторные штрихи в том же выделении не копируют мегабайты.
+JNIEXPORT jboolean JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_paintClip(JNIEnv* env, jobject, jlong h, jint layerId, jlong key, jint w, jint hh,
+                                                     jintArray bounds, jbyteArray cov) {
+    const uint64_t k = static_cast<uint64_t>(key);
+    if (k == 0 || !bounds || env->GetArrayLength(bounds) < 4) return R(h)->paintSetClip(layerId, 0, 0, 0, nullptr, nullptr) ? JNI_TRUE : JNI_FALSE;
+    jint b[4]; env->GetIntArrayRegion(bounds, 0, 4, b);
+    const int bi[4] = {b[0], b[1], b[2], b[3]};
+    if (!R(h)->paintClipNeedsData(k)) return R(h)->paintSetClip(layerId, k, w, hh, bi, nullptr) ? JNI_TRUE : JNI_FALSE;
+    size_t n = 0;
+    if (!cov || !vt::paintclip::maskBytes(w, hh, n) || static_cast<size_t>(env->GetArrayLength(cov)) < n) {
+        R(h)->paintSetClip(layerId, 0, 0, 0, nullptr, nullptr);
+        return JNI_FALSE;
+    }
+    jbyte* c = env->GetByteArrayElements(cov, nullptr);
+    if (!c) return JNI_FALSE;
+    const bool ok = R(h)->paintSetClip(layerId, k, w, hh, bi, reinterpret_cast<const uint8_t*>(c));
+    env->ReleaseByteArrayElements(cov, c, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
 // count штампов по kDabStride float (DabStroker.STRIDE): x, y, радиус, непрозрачность, поворот, размытие, сдвиги HSV
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_paintDabs(JNIEnv* env, jobject, jlong h, jfloatArray dabs, jint count) {

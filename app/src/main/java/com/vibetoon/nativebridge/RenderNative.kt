@@ -110,6 +110,12 @@ object RenderNative {
     ): ByteArray?
     /** [count] штампов по DabStroker.STRIDE float: x, y, радиус (пиксели слоя), непрозрачность, поворот, размытие, сдвиги HSV. */
     external fun paintDabs(renderer: Long, dabs: FloatArray, count: Int)
+
+    /**
+     * 0.4.4: маска выделения для штрихов слоя [layerId]: [key] 0 - снять; [bounds] - охват x0, y0, x1, y1 (x1/y1 не
+     * включены); [cov] - покрытие 0..255 размером w*h (читается, только если этой маски ещё нет на GPU). Только из GL-потока.
+     */
+    external fun paintClip(renderer: Long, layerId: Int, key: Long, w: Int, h: Int, bounds: IntArray?, cov: ByteArray?): Boolean
     /**
      * 0.3.0: расширенные параметры своей кисти (BrushGpu.pack, null - как в 0.2) и маски кончика/узора (w x h байт, ключ -
      * хэш содержимого) для следующего paintBegin/brushPreview. Только из GL-потока, в том же событии.

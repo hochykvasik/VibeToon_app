@@ -3004,4 +3004,14 @@
     <string name="ui_the_cycles_slider_goes_from_2_to_16__2">“周期”滑块从 2 到 16；− 和 + 按钮每次改变 1。滑块的一次移动对应一条“撤销”记录。对于“往返”，奇数正好落在下一个关键帧上，偶数会让运动回到起点 - 关键帧处会跳变，窗口会提醒你。点按“完成”并用播放检查。</string>
     <string name="ui_drag_the_edge_of_the_last_clip_or_dr_2">把最后一个片段或绘画的边缘拖过时间轴结尾，或把整个片段向右移动，项目就会变长；拖到窗口边缘时时间轴会自动滚动。在结尾缩短片段，项目就变短。标题中的长度会立即变化，“撤销”可恢复原长度。可在“时长和 FPS”→“自动时间轴长度”中关闭。</string>
     <string name="ui_properties_tab_of_the_selected_layer">所选图层的“属性”标签页</string>
+    <string name="ui_fill_is_outside_the_selection_tap_in">填充在选区之外：请点按选区内部</string>
+    <string name="ui_selection_as_a_mask">选区作为蒙版</string>
+    <string name="ui_outline_an_area_with_the_selection_t">用“选区”工具圈出一个区域（套索、矩形、椭圆或魔棒），然后打开“画笔”：画笔、橡皮擦、填充和涂抹只在选区内部生效，套索的柔和边缘部分生效。一笔对应一次“撤销”。画笔面板上的“取消选择”会重新放开整个图层。</string>
+    <string name="ui_brush_panel_while_a_selection_exists">画笔面板，有选区时</string>
+    <string name="ui_brush_size_and_stylus">画笔大小和触控笔</string>
+    <string name="ui_while_you_drag_the_size_field_on_the">在画笔面板上拖动“大小”字段时，画布中央会显示即将画出的笔触圆圈。“防抖”旁边的“触控笔”按钮打开触控笔快速设置：防抖、压感曲线、插值、速度 → 粗细、倾斜、笔尾橡皮擦和防误触 - 与设置中同名标签页相同。</string>
+    <string name="ui_brush_panel_right_of_stab">画笔面板，“防抖”右侧</string>
+    <string name="ui_stabilizer_stylus_and_selection">防抖、触控笔和选区</string>
+    <string name="ui_stabilizer_at_the_top_the_smoothing_">顶部的“防抖”：平滑滑块和触控笔快速设置（压感、倾斜、笔尾橡皮擦、防误触）。顶部的“选区”：套索、矩形、椭圆、魔棒和取消选择；有选区时，画笔只在选区内部绘画。底部的大小滑块会在画布上显示画笔圆圈。</string>
+    <string name="ui_curve_editing_pen_button_and_test_pa">曲线编辑、笔按钮和测试区：“设置”→“触控笔”</string>
 </resources>
