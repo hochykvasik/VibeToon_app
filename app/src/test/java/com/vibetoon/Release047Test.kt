@@ -152,7 +152,7 @@ class Release047Test {
         assertEquals(2, Regex("""glUniform1i\(uTexAniso_, 1\);""").findAll(paint).count())
         assertTrue(policy.contains("kMaxAnisotropy = 8.f") && policy.contains("exportMode ? -0.5f : -0.25f"))
         val ci = repo(".github/workflows/android-build.yml").readText()
-        assertTrue(ci.contains("SamplingPolicyTest.cpp") && ci.contains("UploadBudgetPolicyTest SamplingPolicyTest; do"))
+        assertTrue(ci.contains("SamplingPolicyTest.cpp") && ci.contains("for t in SamplingPolicyTest TextureBudgetPolicyTest"))
     }
 
     @Test fun cleanCanvasInsertsImageAsLayerOrReferenceBelow() {
