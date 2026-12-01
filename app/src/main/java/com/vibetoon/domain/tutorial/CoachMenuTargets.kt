@@ -63,4 +63,35 @@ object CoachMenuTargets {
         openedByCoach -> false
         else -> null
     }
+
+    /**
+     * 0.4.0: цели урока «Рисование» в режиме чистого холста. [CLEAN_VIEW] видны в полном экране (круглые кнопки в правом
+     * верхнем углу), [CLEAN_DRAW] - только когда включено рисование поверх холста (нижняя панель и верхние кнопки).
+     * Урок сам включает нужный режим на шаге и возвращает обычный вид, когда ушёл на другой шаг.
+     */
+    val CLEAN_VIEW: Set<String> = setOf("clean:draw", "clean:fullexit")
+    val CLEAN_DRAW: Set<String> = setOf(
+        "clean:bar", "clean:tools", "clean:brush", "clean:color", "clean:collapse", "clean:layers", "clean:exit",
+        "clean:top", "clean:undo", "clean:ruler", "clean:sliders"
+    )
+
+    /** Режим чистого холста на шаге: [CleanMode.DRAW], [CleanMode.VIEW] или null - шаг не о нём. */
+    enum class CleanMode { VIEW, DRAW }
+    fun cleanModeFor(targets: List<String>?): CleanMode? = when {
+        targets == null -> null
+        targets.any { it in CLEAN_DRAW } -> CleanMode.DRAW
+        targets.any { it in CLEAN_VIEW } -> CleanMode.VIEW
+        else -> null
+    }
+
+    /**
+     * Что сделать редактору при смене шага: (полный экран, рисование поверх холста) или null - не трогать.
+     * [openedByCoach] - режим включил урок: на шаге не о чистом холсте он возвращает обычный вид.
+     * На шаге VIEW рисование не выключается (пользователь мог включить его сам кнопкой кисти).
+     */
+    fun cleanAction(targets: List<String>?, openedByCoach: Boolean, drawing: Boolean): Pair<Boolean, Boolean>? = when (cleanModeFor(targets)) {
+        CleanMode.DRAW -> true to true
+        CleanMode.VIEW -> true to drawing
+        null -> if (openedByCoach) false to false else null
+    }
 }

@@ -161,6 +161,11 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     var tool by rememberSaveable { mutableStateOf(ToolId.TRANSFORM.name) }
     var mesh by rememberSaveable { mutableStateOf(false) }
     var full by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }   // спринт 60: переживает поворот и пересоздание
+    // 0.4.0: рисование поверх чистого холста (круглая кнопка кисти рядом с выходом из полного экрана)
+    var drawOnFull by rememberSaveable { mutableStateOf(false) }
+    var drawSimple by rememberSaveable { mutableStateOf(false) }
+    var toolBeforeDraw by rememberSaveable { mutableStateOf<String?>(null) }
+    val drawOn = com.vibetoon.domain.ui.CleanDrawLayout.drawOn(full, drawOnFull)
     var showExportChooser by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(0xFFE53935L) }
     var showColor by remember { mutableStateOf(false) }
@@ -211,7 +216,35 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     val view = LocalView.current
     // Полный экран: прячутся панели самого VibeToon (верхняя, инструменты, таймлайн, правая), остаётся холст и кнопка выхода;
     // системными панелями Android управляет Immersive Sticky в MainActivity
-    fun toggleFullscreen() { full = !full }
+    // 0.4.0: рисование поверх чистого холста - инструмент рисования на время режима, при выходе - прежний инструмент
+    fun enterDraw() {
+        if (drawOnFull) return
+        if (mesh) mesh = false
+        if (boneMode) vm.setBoneMode(false)
+        toolBeforeDraw = tool
+        tool = com.vibetoon.domain.ui.CleanDrawLayout.toolOnEnter(tool)
+        drawOnFull = true
+    }
+    fun exitDraw() {
+        if (!drawOnFull) return
+        drawOnFull = false
+        vm.closeBrushMenu()
+        tool = com.vibetoon.domain.ui.CleanDrawLayout.restore(toolBeforeDraw, tool)
+        toolBeforeDraw = null
+    }
+    fun toggleFullscreen() { if (full) exitDraw(); full = !full }
+    // 0.4.0: урок «Рисование» сам открывает чистый холст и панель рисования на шагах про них (и закрывает, если открыл сам)
+    val cleanCoach = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+    var cleanByCoach by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(cleanCoach) {
+        val act = com.vibetoon.domain.tutorial.CoachMenuTargets.cleanAction(cleanCoach, cleanByCoach, drawOnFull) ?: return@LaunchedEffect
+        val (wantFull, wantDraw) = act
+        if (wantFull && !full) { full = true; cleanByCoach = true }
+        if (wantDraw && !drawOnFull) { enterDraw(); cleanByCoach = true }
+        if (!wantDraw && drawOnFull) exitDraw()
+        if (!wantFull && full) full = false
+        if (!wantFull) cleanByCoach = false
+    }
     val boneSelectNow by vm.boneSelectMode.collectAsStateWithLifecycle()
     val toolTitle = when {
         boneMode -> when (boneToolNow) {
@@ -340,6 +373,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 }
                 val tallScreen = !spec.modesInTopBar
                 val maxHdp = maxHeight.value
+                val maxWdp = maxWidth.value   // 0.4.0: размеры области редактора для раскладки рисования поверх холста
                 // спринт 60: высота таймлайна по классу окна; холсту всегда остаётся не меньше 30 % высоты (EditorLayout)
                 val timelineH = com.vibetoon.domain.ui.EditorLayout.timelineHeight(spec, maxHdp, userTimelineDp).dp
                 val tlRange = com.vibetoon.domain.ui.EditorLayout.timelineDragRange(spec)
@@ -426,11 +460,33 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f), shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier.align(if (spec.toolbarBottom) Alignment.BottomEnd else Alignment.TopEnd).padding(6.dp)
                                 ) { Text(com.vibetoon.domain.ui.EditorLayout.shortLabel(com.vibetoon.ui.i18n.L(toolTitle), spec.labelMaxChars), fontSize = if (phone) 11.sp else 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = if (phone) 8.dp else 10.dp, vertical = 2.dp)) }
+                                // 0.4.0: поверх холста - панель рисования (тот же движок: кисти, лассо-заливка, симметрия, слои, отмена)
+                                if (drawOn) CleanDrawOverlay(
+                                    vm, tool, color, drawSimple, onSimplified = { drawSimple = it },
+                                    onTool = { t -> toolRowHidden = false; tool = t.name },
+                                    onText = { add.text() },
+                                    onColor = { showColor = true },
+                                    onExit = ::exitDraw,
+                                    toolSettings = {
+                                        when {
+                                            paintOn != null -> PaintToolRow(vm) { showColor = true }
+                                            rasterOn != null -> RasterToolRow(vm, rasterOn)
+                                            else -> Text("У этого инструмента нет настроек: жесты - прямо на холсте", fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                                        }
+                                    },
+                                    layers = { LayersTab(vm, add) }
+                                )
                                 if (full) IconButton(
                                     onClick = ::toggleFullscreen,
-                                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(40.dp)
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(40.dp).coachTarget("clean:fullexit")
                                         .clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f))
                                 ) { Icon(Icons.Default.FullscreenExit, com.vibetoon.ui.i18n.L("Выйти из полного экрана")) }
+                                // 0.4.0: круглая кнопка кисти - в том же стиле слева от выхода: включает и выключает рисование поверх холста
+                                if (full) RoundButton(
+                                    Icons.Default.Brush, if (drawOn) "Закончить рисование" else "Рисовать поверх холста", com.vibetoon.domain.ui.CleanDrawLayout.CORNER_BUTTON_DP,
+                                    active = drawOn,
+                                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = (com.vibetoon.domain.ui.CleanDrawLayout.EDGE_DP + com.vibetoon.domain.ui.CleanDrawLayout.CORNER_BUTTON_DP + com.vibetoon.domain.ui.CleanDrawLayout.GAP_DP).dp).coachTarget("clean:draw")
+                                ) { if (drawOn) exitDraw() else enterDraw() }
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = warpOn && !full && !toolRowHidden, modifier = Modifier.align(Alignment.TopStart),
                                     enter = com.vibetoon.ui.motion.Motions.toolbarEnter(),
@@ -459,7 +515,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 // спринт 39: файлы кистей - лаунчеры живут вне Popup, чтобы результат выбора файла не терялся
                                 val brushesOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportBrushesTo(uri) }
                                 val brushesIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBrushesFrom(uri) }
-                                if (brushMenuOpen && paintOn != null && !full && !boneMode && !mesh) {
+                                if (brushMenuOpen && paintOn != null && (!full || drawOn) && !boneMode && !mesh) {
                                     // Popup не обрезается холстом: на низком экране список кистей виден целиком
                                     val off = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.IntOffset(6.dp.roundToPx(), 56.dp.roundToPx()) }
                                     androidx.compose.ui.window.Popup(
@@ -527,7 +583,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                         }
                                     }
                                 }
-                                Box(Modifier.align(Alignment.BottomStart).padding(6.dp)) {
+                                // 0.4.0: при рисовании поверх холста строка состояния - над нижней панелью и ползунками
+                                val statusBottom = if (drawOn) com.vibetoon.domain.ui.CleanDrawLayout.of(maxWdp, maxHdp, drawSimple).bottomReserveDp + 6f else 6f
+                                Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = statusBottom.dp)) {
                                     StatusLine(vm)
                                 }
                             }

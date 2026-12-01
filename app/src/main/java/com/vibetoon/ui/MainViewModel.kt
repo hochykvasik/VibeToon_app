@@ -9471,6 +9471,107 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- 0.4.0: кисть через QR-код (BrushQr: компактный JSON кисти в QR, текстуры - внутри, если помещаются, иначе ссылкой) ----
+    /** QR-строка кисти [preset]; [extra] - ещё не сохранённые текстуры черновика конструктора. null - не помещается. */
+    fun brushQrFor(preset: BrushPreset, extra: Map<String, com.vibetoon.domain.paint.BrushTexture> = emptyMap()): com.vibetoon.domain.paint.BrushQr.Encoded? {
+        if (!customBrushesLoaded) reloadCustomBrushes()
+        return runCatching { com.vibetoon.domain.paint.BrushQr.encode(preset, _customTextures.value + extra) }.getOrNull()
+    }
+
+    /** QR текущей кисти/ластика (из меню кистей; своих кистей может не быть). */
+    fun currentBrushQr(): com.vibetoon.domain.paint.BrushQr.Encoded? {
+        if (!customBrushesLoaded) reloadCustomBrushes()
+        val p = paintParams()
+        val title = presetById(if (p.mode == StrokeMode.ERASE) _eraser.value.presetId else _brush.value.presetId)?.title
+            ?: com.vibetoon.domain.paint.BrushExchange.suggestName(p, _customBrushes.value)
+        return brushQrFor(com.vibetoon.domain.paint.BrushExchange.fromCurrent(p, title, emptySet()))
+    }
+
+    private fun qrDir(): java.io.File = java.io.File(getApplication<Application>().cacheDir, "qr").apply { mkdirs() }
+
+    /** Временный файл для снимка QR системной камерой (разрешение CAMERA приложению не нужно). */
+    fun qrCaptureUri(): Uri {
+        val ctx = getApplication<Application>()
+        val f = java.io.File(qrDir(), "scan.jpg")
+        return androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", f)
+    }
+
+    private fun qrPng(enc: com.vibetoon.domain.paint.BrushQr.Encoded): ByteArray {
+        val bmp = com.vibetoon.data.QrImages.render(enc.qr())
+        try {
+            val bos = java.io.ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bos)
+            return bos.toByteArray()
+        } finally { bmp.recycle() }
+    }
+
+    /** Картинка QR для экрана (матрица в Bitmap - в фоне). */
+    suspend fun brushQrBitmap(enc: com.vibetoon.domain.paint.BrushQr.Encoded, px: Int): android.graphics.Bitmap? =
+        withContext(Dispatchers.Default) { runCatching { com.vibetoon.data.QrImages.render(enc.qr(), px) }.getOrNull() }
+
+    /** Сохранить картинку QR кисти в выбранный файл (PNG). */
+    fun saveBrushQrTo(uri: Uri, enc: com.vibetoon.domain.paint.BrushQr.Encoded) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { val png = qrPng(enc); getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(png) } != null }.getOrDefault(false)
+            }
+            _state.value = UiState.Message(if (ok) "QR-код кисти сохранён" else "Не удалось сохранить QR-код")
+        }
+    }
+
+    /** Поделиться картинкой QR кисти (мессенджер, почта): PNG во временной папке, ссылка через FileProvider. */
+    fun shareBrushQr(enc: com.vibetoon.domain.paint.BrushQr.Encoded, title: String) {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    val safe = title.replace(Regex("[^\\p{L}\\p{N}_ -]"), "_").trim().ifEmpty { "brush" }.take(40)
+                    java.io.File(qrDir(), "$safe-qr.png").also { it.writeBytes(qrPng(enc)) }
+                }.getOrNull()
+            }
+            if (file == null) { _state.value = UiState.Message("Не удалось сохранить QR-код"); return@launch }
+            runCatching {
+                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                ctx.startActivity(android.content.Intent.createChooser(send, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { _state.value = UiState.Message("Не удалось сохранить QR-код") }
+        }
+    }
+
+    /** Импорт кисти с картинки QR (фото камеры, скриншот, файл). */
+    fun importBrushQrFrom(uri: Uri) {
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.Default) {
+                runCatching { com.vibetoon.data.QrImages.decodeUri(getApplication(), uri) }.getOrNull()
+            }
+            if (text == null) { _state.value = UiState.Message(com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru); return@launch }
+            importBrushQrText(text)
+        }
+    }
+
+    /** Строка QR -> своя кисть: новая запись (существующие не затираются), текстуры - из QR или свои по id-хешу. */
+    fun importBrushQrText(text: String) {
+        if (!customBrushesLoaded) reloadCustomBrushes()
+        val cur = _customBrushes.value
+        val q = com.vibetoon.domain.paint.BrushQr.decode(text, cur.map { it.id }.toSet(), _customTextures.value)
+        val r = q.result
+        if (!q.ok || r == null) { _state.value = UiState.Message(com.vibetoon.domain.paint.BrushQr.report(q)); return }
+        val merged = com.vibetoon.domain.paint.BrushExchange.merge(cur, r.items)
+        if (merged.size == cur.size) { _state.value = UiState.Message("Своих кистей уже 100: удалите ненужные"); return }
+        val tex = _customTextures.value + r.textures
+        val usedTex = com.vibetoon.domain.paint.BrushExchange.referencedTextures(merged).mapNotNull { tex[it] }
+        if (com.vibetoon.domain.paint.BrushTextures.encodedSize(usedTex) > com.vibetoon.domain.paint.BrushTextures.BUDGET_BYTES) {
+            _state.value = UiState.Message(com.vibetoon.domain.paint.TextureError.BUDGET.ru); return
+        }
+        storeCustomBrushes(merged, tex)
+        requestBrushPreviews()
+        _state.value = UiState.Message(com.vibetoon.domain.paint.BrushQr.report(q))
+    }
+
     // ---- 0.3.0: конструктор кистей (экран «Свои кисти»: создать, дублировать, переименовать, удалить, импорт/экспорт, песочница) ----
     private val _brushStudio = MutableStateFlow(false)
     val brushStudio: StateFlow<Boolean> = _brushStudio.asStateFlow()

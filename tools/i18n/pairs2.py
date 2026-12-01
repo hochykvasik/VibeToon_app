@@ -2540,4 +2540,59 @@ MP4 не хранит прозрачность: прозрачный фон пр
 Свой цвет фона…|Custom background color…
 Добавить слой «Фон» (можно рисовать текстуру)|Add a “Background” layer (you can paint a texture)
 Фон меняется сразу на холсте и в экспорте и сохраняется в проекте (.tsproj). Прозрачный фон: PNG, GIF и MOV сохраняют прозрачность, MP4 и JPEG заливают его выбранным цветом. Изменение можно отменить через Undo.|The background changes immediately on the canvas and in export and is saved in the project (.tsproj). Transparent background: PNG, GIF and MOV keep transparency; MP4 and JPEG fill it with the chosen color. You can undo the change.
+Закончить рисование|Finish drawing
+Круглая кнопка кисти|Round brush button
+Линейка и симметрия|Ruler and symmetry
+Настройка недоступна|Setting unavailable
+Настройки инструмента|Tool settings
+Палец (смазка)|Finger (smudge)
+Панель рисования|Drawing bar
+Полная панель|Full bar
+Рисовать поверх холста|Draw over the canvas
+Стабилизатор|Stabilizer
+У этого инструмента нет настроек: жесты - прямо на холсте|This tool has no settings: use gestures right on the canvas
+Упростить и закончить|Simplify and finish
+Упростить панель|Simplify bar
+Чем больше, тем плавнее линия и сильнее отставание от пальца|Higher values give smoother lines but more lag behind your finger
+Чистый холст|Clean canvas
+«Полный экран» на верхней панели прячет все панели редактора: остаётся только холст, его можно свободно вращать и масштабировать двумя пальцами. Так удобно рассмотреть рисунок целиком - и рисовать прямо в этом виде.|“Full screen” on the top bar hides all editor panels: only the canvas stays, and you can freely rotate and zoom it with two fingers. Handy for viewing the whole drawing - and for drawing right in this view.
+В правом верхнем углу чистого холста - две круглые кнопки. «Рисовать поверх холста» включает панель рисования, повторное нажатие возвращает простой просмотр. «Выйти из полного экрана» возвращает все панели редактора. Урок откроет чистый холст сам.|The top right corner of the clean canvas has two round buttons. “Draw over the canvas” turns on the drawing bar; tapping it again returns to plain viewing. “Exit full screen” brings back all editor panels. The lesson opens the clean canvas for you.
+Внизу: «Инструменты» (заливка, лассо, палец, пипетка, текст), «Настройки инструмента», круг «Цвет» по центру и «Слои». Сверху: «Отменить» и «Линейка и симметрия». Кисти, симметрия и слои те же, что в обычном режиме.|At the bottom: “Tools” (fill, lasso, finger, eyedropper, text), “Tool settings”, the “Color” wheel in the center and “Layers”. At the top: “Undo” and “Ruler and symmetry”. Brushes, symmetry and layers are the same as in the normal mode.
+Стрелка «Упростить панель» оставляет внизу только кисть, цвет и выход - холсту больше места; стрелка вверх возвращает полную панель. «Закончить рисование» убирает панель и возвращает простой просмотр чистого холста.|The “Simplify bar” arrow leaves only the brush, color and exit at the bottom - more room for the canvas; the up arrow brings the full bar back. “Finish drawing” hides the bar and returns to plain viewing of the clean canvas.
+На чистом холсте два пальца вращают и масштабируют вид, а рисует один палец или перо - как в обычном режиме.|On the clean canvas two fingers rotate and zoom the view, while one finger or the stylus draws - just like in the normal mode.
+верхние круглые кнопки при рисовании поверх холста|top round buttons while drawing over the canvas
+верхняя панель, справа (на телефоне - в меню ⋮)|top bar, on the right (on a phone - in the ⋮ menu)
+включите полный экран (кнопка «Полный экран» вверху), затем круглую кнопку кисти в правом верхнем углу|turn on full screen (the “Full screen” button at the top), then the round brush button in the top right corner
+включите полный экран кнопкой «Полный экран» на верхней панели (на телефоне - под «Ещё» ⋮)|turn on full screen with the “Full screen” button on the top bar (on a phone - under “More” ⋮)
+нижняя панель рисования, по центру|drawing bar at the bottom, center
+нижняя панель рисования, слева|drawing bar at the bottom, left
+нижняя панель рисования, слева от круга цвета|drawing bar at the bottom, left of the color wheel
+нижняя панель рисования, справа|drawing bar at the bottom, right
+нижняя панель рисования, справа от круга цвета|drawing bar at the bottom, right of the color wheel
+нижняя панель рисования, у правого края|drawing bar at the bottom, at the right edge
+правый верхний угол в полном экране|top right corner in full screen
+Это не QR-код кисти VibeToon|This is not a VibeToon brush QR code
+QR-код кисти повреждён: отсканируйте ещё раз|The brush QR code is damaged: scan it again
+QR-код из более новой версии VibeToon: обновите приложение|The QR code is from a newer VibeToon version: update the app
+На картинке не найден QR-код: снимите его крупнее и ровнее|No QR code found in the picture: shoot it larger and straighter
+Кисть «{}» импортирована без текстуры: её нет в QR-коде и на этом устройстве. Загрузите пакет .vtbrush с этой кистью, чтобы получить текстуру|Brush “{}” was imported without its texture: it is neither in the QR code nor on this device. Load the .vtbrush package with this brush to get the texture
+Кисть из QR-кода добавлена: {}|Brush from QR code added: {}
+QR-код кисти сохранён|Brush QR code saved
+Не удалось сохранить QR-код|Could not save the QR code
+Кисть через QR-код|Brush via QR code
+«QR-код…» показывает QR-код выбранной кисти: другое устройство сканирует его прямо с экрана, картинку можно отправить или сохранить. «Из QR-кода…» читает QR снимком камеры или с картинки. Большая текстура в QR-код не помещается - кисть с ней переносит файл .vtbrush.|“QR code…” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code…” reads a QR code from a camera shot or a picture. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.
+QR-код…|QR code…
+Из QR-кода…|From QR code…
+QR-код кисти|Brush QR code
+Кисть не помещается в QR-код: перенесите её пакетом .vtbrush|The brush does not fit in a QR code: transfer it as a .vtbrush package
+Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Из QR-кода…»|Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”
+Текстура не поместилась в QR-код ({}): получатель увидит кисть без неё. Чтобы передать кисть с текстурой, отправьте пакет .vtbrush|The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package
+Сохранить PNG…|Save PNG…
+Кисть из QR-кода|Brush from QR code
+Снимите QR-код камерой крупно и ровно или выберите картинку с ним (скриншот, присланный PNG)|Shoot the QR code large and straight with the camera, or pick a picture with it (a screenshot, a received PNG)
+Снять камерой|Take a photo
+Кисть добавляется к своим, существующие не меняются|The brush is added to your own; existing ones stay unchanged
+Поделиться…|Share…
+Выбрать картинку|Choose a picture
+нижняя панель рисования|drawing bar at the bottom
 """

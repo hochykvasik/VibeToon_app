@@ -127,6 +127,10 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
         }
     }
 
+    /** Глубина предзагрузки на слой для рисунков размера [width]x[height]. */
+    fun prefetchDepth(width: Int, height: Int, layers: Int): Int =
+        if (!prefetchEnabled) 0 else CellCachePolicy.prefetchDepth(CellCachePolicy.bitmapBytes(width, height), lru.budgetBytes, layers)
+
     /** onTrimMemory: бюджет уменьшается или кэш очищается; при возврате на передний план бюджет восстанавливается. */
     fun trim(level: Int) {
         lru.resize(CellCachePolicy.trimmedBudget(baseBudget, level))
