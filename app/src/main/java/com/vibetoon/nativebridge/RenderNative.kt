@@ -47,6 +47,8 @@ object RenderNative {
     external fun pendingUploadBytes(): Long
     /** Идёт жест камеры: результаты эффектов слоёв переиспользуются с преобразованием вида (после жеста - точный пересчёт). */
     external fun setInteractive(renderer: Long, on: Boolean)
+    /** 0.4.0: идёт Play - все загрузки рисунков кадра за один кадр GL (UploadBudgetPolicy). */
+    external fun setPlayback(renderer: Long, on: Boolean)
     /** Формы символов (см. SceneData.aliasIds); вызывается вместе со сценой из GL-потока. */
     external fun setTextureAliases(renderer: Long, ids: IntArray, primary: IntArray, fallback: IntArray, rects: FloatArray)
     /** Спринт 45: обрезка слоёв - [rects] по 4 числа (l, t, r, b в долях текстуры) на каждый id из [ids]. */

@@ -6610,10 +6610,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val file = FrameMath.shownFile(m.cells, f, m.file, cellShown[m.id]) ?: continue
             val plain = m.cells.isEmpty()
             if (plain && cellShown[m.id] == m.file) { cellShown.remove(m.id); continue }
-            val act = FrameCell(0, file)
-            if (cellShown[m.id] == act.file || m.id in cellBusy) continue
+            // 0.4.0: без промежуточного FrameCell на каждый кадр - нужен только файл
+            val actFile = file
+            if (cellShown[m.id] == actFile || m.id in cellBusy) continue
             cellBusy += m.id
             val ticket = RenderNative.textureUploadTicket(m.id)
+            // 0.4.0: подмена держит барьер показа сцены этого кадра (ScenePresentFence), пока загрузка не в очереди GL
+            val presentHold = RenderHost.presentFence.hold()
             viewModelScope.launch {
                 try {
                     if (!flushPaintWithRetry()) {
@@ -6622,24 +6625,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (lastPaintFailureTransient) viewModelScope.launch { delay(1200); if (!appBackground) updateCells(_frame.value) }
                         return@launch
                     } // не подменяем рисунок, пока прежний не сохранён
-                    // Спринт 31: рисунок из кэша (предзагружен) или декод на пуле потоков: слои не ждут друг друга
-                    val d = withContext(cellCache.dispatcher) { cellCache.load(projects.fileOf(pid, act.file)) }
-                    val cellW = d.bitmap.width; val cellH = d.bitmap.height
-                    val uploaded = RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket)
-                    if (d.owned) d.bitmap.recycle()   // закэшированный Bitmap не освобождается: он нужен следующему показу
-                    if (!uploaded) return@launch
+                    // Спринт 31: рисунок из кэша (предзагружен) или декод на пуле потоков: слои не ждут друг друга.
+                    // 0.4.0: копия пикселей в очередь GL - тоже на пуле (раньше memcpy кадра 2048² шёл на UI-потоке и
+                    // ждал возврата на него); барьер показа отпускается сразу после постановки в очередь
+                    val up = withContext(cellCache.dispatcher) {
+                        val d = cellCache.load(projects.fileOf(pid, actFile))
+                        val w = d.bitmap.width; val h = d.bitmap.height
+                        val ok = RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket)
+                        if (d.owned) d.bitmap.recycle()   // закэшированный Bitmap не освобождается: он нужен следующему показу
+                        presentHold?.release()
+                        if (ok) RenderHost.view?.requestRender()
+                        com.vibetoon.domain.perf.CellUpload(w, h, ok)
+                    }
+                    val cellW = up.width; val cellH = up.height
+                    if (!up.uploaded) return@launch
                     // спринт 65: «показан» - только когда рисунок лёг в текстуру. Иначе Undo-патч или чтение для сохранения,
                     // выполненные GL-потоком раньше загрузки, попадали в прежний рисунок (шаг пропадал / файл кадра портился)
                     if (com.vibetoon.domain.project.CellUploadCheck.shouldWait(_playing.value)) {
                         val verdict = awaitCellTexture(m.id, cellW, cellH)
                         if (verdict == com.vibetoon.domain.project.CellUploadCheck.Verdict.REJECTED) {
-                            Log.w("VT/Frames", "cell ${act.file} rejected by GL (memory/size): layer ${m.id} keeps ${cellShown[m.id]}")
+                            Log.w("VT/Frames", "cell $actFile rejected by GL (memory/size): layer ${m.id} keeps ${cellShown[m.id]}")
                             _state.value = UiState.Message("Рисунок кадра не загружен: не хватает памяти видеокарты. Слой показывает прежний рисунок")
                             return@launch
                         }
                     }
                     // обычный слой (без кадров) дальше рисуется в свой файл: запись о показанном кадре не нужна
-                    if (plain) cellShown.remove(m.id) else cellShown[m.id] = act.file
+                    if (plain) cellShown.remove(m.id) else cellShown[m.id] = actFile
                     // спринт 64: размер текстуры - размер показанного рисунка (кисть, выделение и перенос считают по нему)
                     paintSizes[m.id] = intArrayOf(cellW, cellH)
                     invalidateThumb(m.id)
@@ -6647,15 +6658,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } catch (t: kotlinx.coroutines.CancellationException) {
                     throw t
                 } catch (t: Throwable) {
-                    Log.w("VT/Frames", "cell ${act.file} not shown: ${t.message}")
+                    Log.w("VT/Frames", "cell $actFile not shown: ${t.message}")
                 } finally {
+                    presentHold?.release()
                     cellBusy -= m.id
                 }
                 // спринт 64: пока шла подмена, Undo/Redo мог поменять нужный рисунок на ТОМ ЖЕ кадре (повторный вызов
                 // пропускался из-за занятости) - тогда на слое оставался чужой рисунок и следующий штрих портил его файл
                 val now = media.firstOrNull { it.id == m.id }
                 if (_frame.value != f || (now != null && projectId == pid &&
-                        com.vibetoon.domain.project.CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], act.file))) updateCells(_frame.value)
+                        com.vibetoon.domain.project.CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], actFile))) updateCells(_frame.value)
             }
         }
         prefetchCells(pid, f)
@@ -16296,15 +16308,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cancelPendingLasso()
         override.clear()
         _frame.value = f
-        pushForFrame = true
-        try { pushScene() } finally { pushForFrame = false }
-        followSelectionDuringPlayback()
-        updateVideoFrames(f)
-        updateTextFx(f)
-        updateCells(f)
+        // 0.4.0: сцена кадра и рисунки его покадровых слоёв показываются вместе (ScenePresentFence): GL заберёт новую
+        // сцену, когда подмены рисунков, начатые в updateCells, поставят загрузки в очередь (или выйдет таймаут)
+        val build = RenderHost.presentFence.arm(presentTimeoutNanos())
+        try {
+            pushForFrame = true
+            try { pushScene() } finally { pushForFrame = false }
+            followSelectionDuringPlayback()
+            updateVideoFrames(f)
+            updateTextFx(f)
+            updateCells(f)
+        } finally {
+            build.release()
+        }
         refreshOnion()
         if (t0 != 0L) recordFrameMetrics((System.nanoTime() - t0) / 1e6f)
     }
+
+    /** 0.4.0: сколько сцена кадра может ждать рисунки: при Play - полтора кадра, при перемотке - до 80 мс. */
+    private fun presentTimeoutNanos(): Long =
+        if (_playing.value) com.vibetoon.domain.anim.PlaybackSync.maxHoldNanos(_animation.value.settings.fps) else 80_000_000L
 
     // ---- метрики производительности (Настройки -> «Панель метрик»): время сборки кадра на UI-потоке и счётчики GL
 
@@ -16419,11 +16442,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pid = projectId ?: return
         val fps = _animation.value.settings.fps
         val playing = _playing.value
-        val visible = media.filter { it.kind == MediaKind.VIDEO && clipOf(it.id).visibleAt(f) }
+        // 0.4.0: без нового списка на каждом кадре Play (проект без видео - сразу выход)
+        var visibleCount = 0
+        for (m in media) if (m.kind == MediaKind.VIDEO && clipOf(m.id).visibleAt(f)) visibleCount++
+        if (visibleCount == 0) return
         // спринт 31: при нескольких видео сразу кадр при воспроизведении меньше - декод не отстаёт
-        val side = com.vibetoon.domain.perf.VideoDecodePolicy.maxSide(playing, visible.size)
-        for (m in visible) {
+        val side = com.vibetoon.domain.perf.VideoDecodePolicy.maxSide(playing, visibleCount)
+        for (m in media) {
+            if (m.kind != MediaKind.VIDEO) continue
             val clip = clipOf(m.id)
+            if (!clip.visibleAt(f)) continue
             videoFrames.request(
                 m.id, projects.mediaFile(pid, m.file.removePrefix("assets/")), videoSourceMs(clip, f, fps),
                 m.srcWidth, m.srcHeight, side, playing   // спринт 46: последовательный декодер, при Play - быстрый перевод кадра
@@ -16440,8 +16468,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // скраббинг звука: короткий фрагмент на новом кадре (не чаще раза в 45 мс)
         val now = SystemClock.uptimeMillis()
         val f = _frame.value
-        if (getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
-                .getBoolean("audio_while_scrubbing", true) && f != lastScrubFrame && now - lastScrubAt >= 45) {
+        // 0.4.0: настройка читается только когда фрагмент действительно нужен (не на каждом шаге скраббинга)
+        if (f != lastScrubFrame && now - lastScrubAt >= 45 && appPrefs().getBoolean("audio_while_scrubbing", true)) {
             lastScrubAt = now; lastScrubFrame = f
             audioEngine.scrub(f, _animation.value.settings.fps, ::clipOf)
         }
@@ -16489,16 +16517,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val lastFrame = if (scene != null) scene.end - 1 else settings.durationFrames - 1
         playbackStartFrame = startFrame
         var startNanos = -1L
-        var lastF = startFrame
+        var lastTarget = startFrame
+        var heldSince = -1L
+        val firstPlay = scene?.start ?: 0
+        // 0.4.0: период vsync - запас на дрожание вызова Choreographer (PlaybackSync.elapsedFrames)
+        val vsyncNanos = (1_000_000_000.0 / (RenderHost.view?.display?.refreshRate?.takeIf { it >= 20f } ?: 60f)).toLong()
         val cb = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 if (!_playing.value) return
                 if (startNanos < 0) startNanos = frameTimeNanos
-                val f = if (scene != null) com.vibetoon.domain.anim.SceneMath.playFrame((frameTimeNanos - startNanos) * settings.fps / 1_000_000_000L, startFrame, scene, looping)
-                    else PlaybackMath.frameAt(frameTimeNanos - startNanos, settings.fps, startFrame, settings.durationFrames, looping)
-                if (f < lastF) audioEngine.play(f, settings.fps, ::clipOf, lastFrame + 1)   // цикл: звук с начала
-                lastF = f
-                if (f != _frame.value) {
+                val advanced = com.vibetoon.domain.anim.PlaybackSync.elapsedFrames(frameTimeNanos - startNanos, settings.fps, vsyncNanos)
+                // кадр часов (по нему идёт звук)
+                val target = if (scene != null) com.vibetoon.domain.anim.SceneMath.playFrame(advanced, startFrame, scene, looping)
+                    else PlaybackMath.frameAfter(advanced, startFrame, settings.durationFrames, looping)
+                if (target < lastTarget) audioEngine.play(target, settings.fps, ::clipOf, lastFrame + 1)   // цикл: звук с начала
+                lastTarget = target
+                // 0.4.0: показ - кадрами подряд, пока отставание небольшое; кадр ждёт свои рисунки не дольше полутора кадров
+                val shown = _frame.value
+                val ready = RenderHost.presentFence.settled()
+                val held = if (ready || heldSince < 0) 0L else frameTimeNanos - heldSince
+                val f = com.vibetoon.domain.anim.PlaybackSync.next(target, shown, ready, held, settings.fps, firstPlay, lastFrame, looping)
+                heldSince = if (f == shown && target != shown && !ready) (if (heldSince < 0) frameTimeNanos else heldSince) else -1L
+                if (f != shown) {
                     setFrame(f)
                     if (f % settings.fps == 0) Log.i("VT/Anim", "play frame $f")
                 }
@@ -16528,6 +16568,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Log.i("VT/Anim", "play warmup ${SystemClock.uptimeMillis() - t0} ms, scenes ${pre.size - left}")
             if (_frame.value != startFrame) setFrame(startFrame)
             audioEngine.play(startFrame, settings.fps, ::clipOf, lastFrame + 1)
+            RenderHost.view?.setPlayback(true)   // 0.4.0: рисунки кадра грузятся в GL за один vsync
             frameCallback = cb
             Choreographer.getInstance().postFrameCallback(cb)
             Log.i("VT/Anim", "play from frame $startFrame")
@@ -16553,6 +16594,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_playing.value && frameCallback == null) return
         _playing.value = false
         audioEngine.pause()
+        RenderHost.view?.setPlayback(false)
         frameCallback?.let { Choreographer.getInstance().removeFrameCallback(it) }
         frameCallback = null
         playSession++

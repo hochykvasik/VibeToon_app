@@ -9,7 +9,6 @@ import com.vibetoon.domain.perf.CellCacheKey
 import com.vibetoon.domain.perf.CellCachePolicy
 import kotlinx.coroutines.asCoroutineDispatcher
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -46,7 +45,9 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
         Thread(r, "vt-cells-prefetch").also { it.isDaemon = true; it.priority = Thread.NORM_PRIORITY - 2 }
     }
     private val lru = BudgetLru<CellCacheKey, Bitmap>(baseBudget, { it.allocationByteCount.toLong() })
-    private val prefetching = ConcurrentHashMap.newKeySet<String>()
+    /** 0.4.0: последний заказ предзагрузки (более ранний, ещё не начатый, заменяется) и идёт ли разбор очереди. */
+    private val nextBatch = java.util.concurrent.atomic.AtomicReference<List<File>?>(null)
+    private val prefetchRunning = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var generation = 0
 
     /** Декодированный рисунок; [owned] - не в кэше, вызывающий освобождает его сам (recycle) после загрузки. */
@@ -88,35 +89,43 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
      * в очереди пропускаются; при смене проекта ([clear]) недоделанные задачи ничего не кладут.
      */
     fun prefetch(files: List<File>) {
-        if (!prefetchEnabled) return
-        val gen = generation
-        for (f in files) {
-            val path = f.absolutePath
-            if (prefetching.size >= MAX_QUEUED) break
-            if (has(f) || !prefetching.add(path)) continue
-            try {
-                prefetchExecutor.execute {
+        if (!prefetchEnabled || files.isEmpty()) return
+        // 0.4.0: проверка файлов (isFile, время изменения, размер - обращения к диску) и декод - целиком на потоке
+        // предзагрузки. Раньше проверка шла на UI-потоке для каждого файла на каждом кадре Play. Заказ «последний
+        // главнее»: устаревший список (плейхед уже ушёл) не декодируется после нового.
+        nextBatch.set(files)
+        schedulePrefetch()
+    }
+
+    private fun schedulePrefetch() {
+        if (!prefetchRunning.compareAndSet(false, true)) return
+        try { prefetchExecutor.execute(::drainPrefetch) } catch (t: java.util.concurrent.RejectedExecutionException) { prefetchRunning.set(false) }
+    }
+
+    private fun drainPrefetch() {
+        try {
+            while (true) {
+                val batch = nextBatch.getAndSet(null) ?: break
+                val gen = generation
+                var decoded = 0
+                for (f in batch) {
+                    if (gen != generation || nextBatch.get() != null || decoded >= MAX_QUEUED) break   // новый заказ главнее
+                    val key = keyOf(f) ?: continue
+                    if (lru.contains(key)) continue
                     try {
-                        if (gen != generation) return@execute
-                        val key = keyOf(f) ?: return@execute
-                        if (lru.contains(key)) return@execute
                         val bmp = importer.decodeImage(f).bitmap
+                        decoded++
                         if (gen != generation || !remember(f, key, bmp)) bmp.recycle()   // никому не отдан - можно освободить
                     } catch (t: Throwable) {
                         Log.w("VT/Frames", "prefetch ${f.name} failed: ${t.message}")
-                    } finally {
-                        prefetching.remove(path)
                     }
                 }
-            } catch (t: java.util.concurrent.RejectedExecutionException) {
-                prefetching.remove(path)
             }
+        } finally {
+            prefetchRunning.set(false)
+            if (nextBatch.get() != null) schedulePrefetch()
         }
     }
-
-    /** Глубина предзагрузки на слой для рисунков размера [width]x[height]. */
-    fun prefetchDepth(width: Int, height: Int, layers: Int): Int =
-        if (!prefetchEnabled) 0 else CellCachePolicy.prefetchDepth(CellCachePolicy.bitmapBytes(width, height), lru.budgetBytes, layers)
 
     /** onTrimMemory: бюджет уменьшается или кэш очищается; при возврате на передний план бюджет восстанавливается. */
     fun trim(level: Int) {
