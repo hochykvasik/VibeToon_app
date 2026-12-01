@@ -3000,7 +3000,6 @@ On the brush bar, “Gradient” turns a drag into a smooth fill, with its setti
 brush bar above the canvas when the brush is on|画笔开启时画布上方的画笔栏
 brush bar, right of “Gradient”|画笔栏，“渐变”右侧
 A long press on a layer row opens its menu: “Rename” - type a name and tap “Done”. Renaming is a separate step, “Undo” brings back the old name. On the clean canvas the name window opens with a long press on a row in the large layers panel.|长按图层行会打开菜单：“重命名”——输入名称并点按“完成”。重命名是单独的步骤，“撤销”恢复原名称。在干净画布上，长按大图层面板中的行即可打开名称窗口。
-layer menu (long press on a row)|图层菜单（长按图层行）
 A “Vector” layer stores lines as curves: you can edit them without losing quality. Text, pictures, video and sound are added from the “Actions” menu and become layers too. More about vectors in the “Vectors” lesson.|“矢量”图层把线条保存为曲线：编辑时不会损失画质。文字、图片、视频和声音从“操作”菜单添加，也会成为图层。矢量详见“矢量”课程。
 “Reset guides” turns off symmetry and grids. Next: the “Custom brush” lesson about the brush builder, the “Vectors” lesson about lines and shapes without quality loss, and the “Frame-by-frame animation” lesson on bringing drawings to life.|“重置参考线”关闭对称和网格。下一步：介绍画笔构建器的“自定义画笔”课程，介绍无损线条和形状的“矢量”课程，以及让绘画动起来的“逐帧动画”课程。
 Vectors|矢量

@@ -3033,7 +3033,6 @@
     <string name="ui_brush_bar_above_the_canvas_when_the_">画笔开启时画布上方的画笔栏</string>
     <string name="ui_brush_bar_right_of_gradient">画笔栏，“渐变”右侧</string>
     <string name="ui_a_long_press_on_a_layer_row_opens_it">长按图层行会打开菜单：“重命名”——输入名称并点按“完成”。重命名是单独的步骤，“撤销”恢复原名称。在干净画布上，长按大图层面板中的行即可打开名称窗口。</string>
-    <string name="ui_layer_menu_long_press_on_a_row">图层菜单（长按图层行）</string>
     <string name="ui_a_vector_layer_stores_lines_as_curve_2">“矢量”图层把线条保存为曲线：编辑时不会损失画质。文字、图片、视频和声音从“操作”菜单添加，也会成为图层。矢量详见“矢量”课程。</string>
     <string name="ui_reset_guides_turns_off_symmetry_and__2">“重置参考线”关闭对称和网格。下一步：介绍画笔构建器的“自定义画笔”课程，介绍无损线条和形状的“矢量”课程，以及让绘画动起来的“逐帧动画”课程。</string>
     <string name="ui_vectors">矢量</string>
