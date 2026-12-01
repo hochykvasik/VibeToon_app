@@ -3061,4 +3061,13 @@
     <string name="ui_pen_bar_above_the_canvas_after_two_p">画布上方的钢笔栏，放置两个节点后</string>
     <string name="ui_pen_bar_above_the_canvas_after_three">画布上方的钢笔栏，放置三个节点后</string>
     <string name="ui_gradient_on_the_brush_bar">画笔栏中的渐变</string>
+    <string name="ui_image_png_jpeg">图片（PNG/JPEG）</string>
+    <string name="ui_reference_below_layer">图层下方的参考图</string>
+    <string name="ui_a_new_layer_above_the_selected_one_t">在所选图层上方新建图层：图片自动适应画布，用“变换”框调整位置</string>
+    <string name="ui_a_pose_reference_below_the_selected_">放在所选图层下方的姿势参考图，不透明度 50%：在上方图层上描线</string>
+    <string name="ui_reference_is_below_the_layer_place_i">参考图“{}”已放在图层下方：用“变换”框调整位置，在上方图层上绘画</string>
+    <string name="ui_image_fits_the_canvas_place_it_with_">图片“{}”已适应画布：用“变换”框调整位置</string>
+    <string name="ui_image_and_reference">图片与参考图</string>
+    <string name="ui_the_menu_in_the_layers_panel_image_p">“图层”面板中的 ⋮ 菜单：“图片（PNG/JPEG）”把文件作为新图层添加到所选图层上方，“图层下方的参考图”把它放到下方并设为 50% 不透明度，方便描摹姿势。图片会自动适应画布，并立即开启“变换”：用变换框移动、缩放和旋转图片，清晰度不会下降。一次“撤销”即可移除插入的图片。</string>
+    <string name="ui_layers_panel_on_the_clean_canvas_men">干净画布上的“图层”面板，⋮ 菜单</string>
 </resources>

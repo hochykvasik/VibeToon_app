@@ -646,6 +646,7 @@ void Renderer::paintBake(int x, int y, int w, int h) {
         glUniform4f(uTexCrop_, 0.f, 0.f, 0.f, 0.f);
         glUniform4f(uTexUv_, 0.f, 0.f, 0.f, 0.f);
         glUniform1f(uTexLod_, 0.f);
+        glUniform1i(uTexAniso_, 1);   // 0.4.7: запекание 1:1 - одна выборка
     }
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -960,6 +961,7 @@ void Renderer::sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w,
     glUniform4f(uTexCrop_, 0.f, 0.f, 0.f, 0.f);
     glUniform4f(uTexUv_, 0.f, 0.f, 0.f, 0.f);
     glUniform1f(uTexLod_, 0.f);
+    glUniform1i(uTexAniso_, 1);
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glDisable(GL_SCISSOR_TEST);

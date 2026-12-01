@@ -51,6 +51,8 @@ import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.FormatColorReset
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.GridOn
@@ -118,6 +120,15 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     val cellMap by vm.cellMap.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
     var more by remember { mutableStateOf(false) }
+    // 0.4.7: вставка PNG/JPEG в режиме рисования - новый слой над выбранным или референс под ним
+    // 0.4.7: переживают пересоздание Activity, пока открыт системный выбор файла
+    var pendingImage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<CleanLayersSpec.Add?>(null) }
+    var pendingNear by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
+    val pickImage = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val place = pendingImage?.let { CleanLayersSpec.placement(it) }
+        if (uri != null && place != null) vm.insertImageLayer(uri, pendingNear, place.below, place.opacity)
+        pendingImage = null
+    }
     // 0.4.5: переименование слоя долгим нажатием на строку
     var renameFor by remember { mutableStateOf<Int?>(null) }
     val renameLabel = L("Переименовать слой")
@@ -178,7 +189,7 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                     modifier = Modifier.padding(start = 4.dp))
             }
             Box {
-                IconButton(onClick = { more = true }, enabled = !playing, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp)) {
+                IconButton(onClick = { more = true }, enabled = !playing, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp).coachTarget("clean:layersmore")) {
                     Icon(Icons.Default.MoreVert, L("Ещё"))
                 }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
@@ -198,6 +209,10 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                                 CleanLayersSpec.Add.VECTOR -> vm.addVectorLayer(above)
                                 CleanLayersSpec.Add.FRAMES -> vm.addAnimationLayer(above)
                                 CleanLayersSpec.Add.FOLDER -> vm.addEmptyGroup(above)
+                                CleanLayersSpec.Add.IMAGE, CleanLayersSpec.Add.REFERENCE -> {
+                                    pendingImage = a; pendingNear = above
+                                    pickImage.launch(CleanLayersSpec.IMAGE_TYPES)
+                                }
                             }
                         }
                     )
@@ -362,6 +377,8 @@ private fun addIcon(a: CleanLayersSpec.Add): ImageVector = when (a) {
     CleanLayersSpec.Add.VECTOR -> Icons.Default.Polyline
     CleanLayersSpec.Add.FRAMES -> Icons.Default.Movie
     CleanLayersSpec.Add.FOLDER -> Icons.Default.Folder
+    CleanLayersSpec.Add.IMAGE -> Icons.Default.Image
+    CleanLayersSpec.Add.REFERENCE -> Icons.Default.Wallpaper
 }
 
 private fun actionIcon(a: CleanLayersSpec.Action): ImageVector = when (a) {

@@ -95,10 +95,10 @@ internal fun CleanDrawOverlay(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val spec = remember(maxWidth, maxHeight, simplified) { CleanDrawLayout.of(maxWidth.value, maxHeight.value, simplified) }
-        var panel by remember { mutableStateOf<Panel?>(null) }
+        var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Panel?>(null) }   // 0.4.7: панель открыта и после пересоздания (выбор файла)
         // 0.4.2: урок сам открывает окно «Кисти», «Слои» или «Инструменты» на своём шаге и закрывает их после
         val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
-        var panelByCoach by remember { mutableStateOf(false) }
+        var panelByCoach by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         androidx.compose.runtime.LaunchedEffect(coachTargets) {
             when (com.vibetoon.domain.tutorial.CoachMenuTargets.cleanPanelFor(coachTargets)) {
                 com.vibetoon.domain.tutorial.CoachMenuTargets.CleanPanel.BRUSH -> {

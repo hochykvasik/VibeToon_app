@@ -3061,4 +3061,13 @@
     <string name="ui_pen_bar_above_the_canvas_after_two_p">панель пера над холстом, после двух точек</string>
     <string name="ui_pen_bar_above_the_canvas_after_three">панель пера над холстом, после трёх точек</string>
     <string name="ui_gradient_on_the_brush_bar">Градиент на панели кисти</string>
+    <string name="ui_image_png_jpeg">Картинка (PNG/JPEG)</string>
+    <string name="ui_reference_below_layer">Референс под слоем</string>
+    <string name="ui_a_new_layer_above_the_selected_one_t">Новый слой над выбранным: картинка вписывается в холст, разместите её рамкой «Трансформ»</string>
+    <string name="ui_a_pose_reference_below_the_selected_">Образец позы под выбранным слоем, прозрачность 50%: обводите на слое выше</string>
+    <string name="ui_reference_is_below_the_layer_place_i">Референс «{}» под слоем: разместите рамкой «Трансформ», рисуйте на слое выше</string>
+    <string name="ui_image_fits_the_canvas_place_it_with_">Картинка «{}» вписана в холст: разместите её рамкой «Трансформ»</string>
+    <string name="ui_image_and_reference">Картинка и референс</string>
+    <string name="ui_the_menu_in_the_layers_panel_image_p">Меню ⋮ в панели «Слои»: «Картинка (PNG/JPEG)» добавляет файл новым слоем над выбранным, «Референс под слоем» - под ним с прозрачностью 50 %, чтобы обводить позу. Картинка вписывается в холст, и сразу включается «Трансформ»: двигайте, масштабируйте и поворачивайте её рамкой без потери чёткости. Вставку убирает одно «Отменить».</string>
+    <string name="ui_layers_panel_on_the_clean_canvas_men">панель «Слои» на чистом холсте, меню ⋮</string>
 </resources>

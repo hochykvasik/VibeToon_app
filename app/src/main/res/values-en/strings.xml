@@ -3061,4 +3061,13 @@
     <string name="ui_pen_bar_above_the_canvas_after_two_p">pen bar above the canvas, after two points</string>
     <string name="ui_pen_bar_above_the_canvas_after_three">pen bar above the canvas, after three points</string>
     <string name="ui_gradient_on_the_brush_bar">Gradient on the brush bar</string>
+    <string name="ui_image_png_jpeg">Image (PNG/JPEG)</string>
+    <string name="ui_reference_below_layer">Reference below layer</string>
+    <string name="ui_a_new_layer_above_the_selected_one_t">A new layer above the selected one: the image fits the canvas, place it with the “Transform” frame</string>
+    <string name="ui_a_pose_reference_below_the_selected_">A pose reference below the selected layer at 50% opacity: trace it on the layer above</string>
+    <string name="ui_reference_is_below_the_layer_place_i">Reference “{}” is below the layer: place it with the “Transform” frame, draw on the layer above</string>
+    <string name="ui_image_fits_the_canvas_place_it_with_">Image “{}” fits the canvas: place it with the “Transform” frame</string>
+    <string name="ui_image_and_reference">Image and reference</string>
+    <string name="ui_the_menu_in_the_layers_panel_image_p">The ⋮ menu in the “Layers” panel: “Image (PNG/JPEG)” adds a file as a new layer above the selected one, “Reference below layer” puts it underneath at 50% opacity so you can trace a pose. The image fits the canvas and “Transform” turns on right away: move, scale and rotate it with the frame without losing sharpness. One “Undo” removes the insert.</string>
+    <string name="ui_layers_panel_on_the_clean_canvas_men">“Layers” panel on the clean canvas, ⋮ menu</string>
 </resources>

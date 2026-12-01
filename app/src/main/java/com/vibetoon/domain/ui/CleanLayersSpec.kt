@@ -49,11 +49,27 @@ object CleanLayersSpec {
         return t.takeIf { it.isNotEmpty() && it != current }
     }
 
-    enum class Add { DRAWING, VECTOR, FRAMES, FOLDER }
+    enum class Add { DRAWING, VECTOR, FRAMES, FOLDER, IMAGE, REFERENCE }
     enum class Action { UP, DOWN, DUPLICATE, MERGE_DOWN, CLEAR, DELETE }
 
     /** Большая кнопка - первая; остальные - в «Ещё». */
-    val ADD = listOf(Add.DRAWING, Add.VECTOR, Add.FRAMES, Add.FOLDER)
+    val ADD = listOf(Add.DRAWING, Add.VECTOR, Add.FRAMES, Add.FOLDER, Add.IMAGE, Add.REFERENCE)
+
+    /**
+     * 0.4.7: вставка PNG/JPEG прямо в режиме рисования. Картинка - новый слой: вписывается в холст целиком (пропорции,
+     * по центру), затем включается «Трансформ» для размещения. «Референс» встаёт ПОД выбранный слой с прозрачностью
+     * [REFERENCE_OPACITY] - поза/образец просвечивает, а рисуете на слое выше. Одна запись Undo на вставку.
+     */
+    data class ImagePlacement(val below: Boolean, val opacity: Float)
+    const val REFERENCE_OPACITY = 0.5f
+    /** Типы файлов окна выбора: PNG (с прозрачностью) и JPEG. */
+    val IMAGE_TYPES = arrayOf("image/png", "image/jpeg")
+    fun isImage(a: Add): Boolean = a == Add.IMAGE || a == Add.REFERENCE
+    fun placement(a: Add): ImagePlacement? = when (a) {
+        Add.IMAGE -> ImagePlacement(below = false, opacity = 1f)
+        Add.REFERENCE -> ImagePlacement(below = true, opacity = REFERENCE_OPACITY)
+        else -> null
+    }
     val ACTIONS = listOf(Action.UP, Action.DOWN, Action.DUPLICATE, Action.MERGE_DOWN, Action.CLEAR, Action.DELETE)
 
     fun addTitle(a: Add): String = when (a) {
@@ -61,6 +77,8 @@ object CleanLayersSpec {
         Add.VECTOR -> "Векторный слой"
         Add.FRAMES -> "Покадровая анимация (лесенка)"
         Add.FOLDER -> "Группа (папка)"
+        Add.IMAGE -> "Картинка (PNG/JPEG)"
+        Add.REFERENCE -> "Референс под слоем"
     }
 
     fun addHint(a: Add): String = when (a) {
@@ -68,6 +86,8 @@ object CleanLayersSpec {
         Add.VECTOR -> "Линии и фигуры остаются гладкими при любом увеличении"
         Add.FRAMES -> "Слой, где у каждого кадра свой рисунок: «+ Кадр» на таймлайне"
         Add.FOLDER -> "Группа: соберите в неё слои, чтобы двигать и прятать их вместе"
+        Add.IMAGE -> "Новый слой над выбранным: картинка вписывается в холст, разместите её рамкой «Трансформ»"
+        Add.REFERENCE -> "Образец позы под выбранным слоем, прозрачность 50%: обводите на слое выше"
     }
 
     fun actionTitle(a: Action): String = when (a) {

@@ -412,6 +412,14 @@ private:
     GLuint meshVao_ = 0, meshVbo_ = 0, meshIbo_ = 0;
     GLint uSolidMvp_ = -1, uSolidColor_ = -1;
     GLint uTexMvp_ = -1, uTexOpacity_ = -1, uTexSampler_ = -1, uTexLod_ = -1, uBlLod_ = -1;
+    // 0.4.7: анизотропия слоёв-картинок (SamplingPolicy.h): аппаратная - на mip-текстурах, иначе выборки в шейдере
+    GLint uTexAniso_ = -1, uBlAniso_ = -1;
+    float aniso_ = 1.f;
+    int anisoTaps_ = 1;
+    static constexpr GLenum kGlTextureMaxAnisotropy = 0x84FE;      // GL_TEXTURE_MAX_ANISOTROPY_EXT
+    static constexpr GLenum kGlMaxTextureMaxAnisotropy = 0x84FF;   // GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT
+    // Для привязанной mip-текстуры слоя: аппаратная анизотропия, если она есть (вызывать после MIN_FILTER).
+    void applyAnisotropy() const { if (aniso_ > 1.f) glTexParameterf(GL_TEXTURE_2D, kGlTextureMaxAnisotropy, aniso_); }
     GLint uBlMvp_ = -1, uBlOpacity_ = -1, uBlTex_ = -1, uBlBackdrop_ = -1, uBlMode_ = -1, uBlClip_ = -1;
 
     GLuint curFbo_ = 0;

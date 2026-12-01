@@ -29,39 +29,17 @@ object SelectionWarp {
         val after = before.copyOf()
         val outMask = ByteArray(mask.size)
         for (i in mask.indices) if (mask[i].toInt() != 0) for (c in 0..3) after[i * 4 + c] = 0
-        fun sel(x: Int, y: Int): Boolean = x in 0 until width && y in 0 until height && mask[y * width + x].toInt() != 0
         val acc = DoubleArray(4)
+        val at = DoubleArray(6)
         var count = 0
         for (y in top.toInt() until bottom.toInt()) for (x in left.toInt() until right.toInt()) {
-            val X = x + .5; val Y = y + .5
-            val w = inv[6] * X + inv[7] * Y + inv[8]
-            if (w <= 1e-12 || !w.isFinite()) continue
-            val u = (inv[0] * X + inv[1] * Y + inv[2]) / w
-            val v = (inv[3] * X + inv[4] * Y + inv[5]) / w
-            if (u < 0 || u > 1 || v < 0 || v > 1) continue
-            // центр исходного пикселя -> билинейные соседи
-            val sx = src.x + u * src.w - .5; val sy = src.y + v * src.h - .5
-            val x0 = floor(sx).toInt(); val y0 = floor(sy).toInt()
-            val fx = sx - x0; val fy = sy - y0
-            var cover = 0.0
-            acc.fill(0.0)
-            for (j in 0..1) for (i in 0..1) {
-                val px = x0 + i; val py = y0 + j
-                if (!sel(px, py)) continue
-                val wt = (if (i == 0) 1 - fx else fx) * (if (j == 0) 1 - fy else fy)
-                if (wt <= 0) continue
-                cover += wt
-                val k = (py * width + px) * 4
-                for (c in 0..3) acc[c] += wt * (before[k + c].toInt() and 255)
-            }
+            // 0.4.7: билинейно, при уменьшении - усреднение по следу пикселя (RasterSampler), без «лесенок»
+            if (!RasterSampler.warpAt(inv, src, x + .5, y + .5, at)) continue
+            val cover = RasterSampler.sample(before, 0, width, height, mask, at[0], at[1], at[2], at[3], at[4], at[5], acc)
             if (cover < .5) continue
             val t = y * width + x
             outMask[t] = 1; count++
-            val sa = (acc[3] / cover).toInt().coerceIn(0, 255); val inv255 = 255 - sa
-            for (c in 0..3) {
-                val s = (acc[c] / cover).toInt().coerceIn(0, 255)
-                after[t * 4 + c] = minOf(255, s + (after[t * 4 + c].toInt() and 255) * inv255 / 255).toByte()
-            }
+            RasterSampler.over(after, t * 4, acc)
         }
         if (count == 0) return null
         return ExpandedLayerSnapshot.Change(ExpandedLayerSnapshot.State(media, width, height, before),

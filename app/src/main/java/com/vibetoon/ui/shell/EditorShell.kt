@@ -166,6 +166,11 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     var drawSimple by rememberSaveable { mutableStateOf(false) }
     var toolBeforeDraw by rememberSaveable { mutableStateOf<String?>(null) }
     val drawOn = com.vibetoon.domain.ui.CleanDrawLayout.drawOn(full, drawOnFull)
+    // 0.4.7: картинка, вставленная из панели «Слои» режима рисования, сразу получает рамку «Трансформ» для размещения
+    val placeImage by vm.placeImage.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(placeImage, drawOn) {
+        if (placeImage != null) { if (drawOn) tool = ToolId.TRANSFORM.name; vm.consumePlaceImage() }
+    }
     var showExportChooser by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(0xFFE53935L) }
     var showColor by remember { mutableStateOf(false) }
