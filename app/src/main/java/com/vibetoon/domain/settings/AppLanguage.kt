@@ -8,8 +8,20 @@ object AppLanguage {
     const val PREFS = "vt_app"
     const val KEY = "lang"
 
+    /** 0.4.2: упрощённый китайский (values-zh-rCN). */
+    const val ZH = "zh"
+    /** Языки интерфейса: код - название на самом языке (кнопки выбора в настройках). */
+    val SUPPORTED: List<Pair<String, String>> = listOf("ru" to "Русский", "en" to "English", ZH to "简体中文")
+
     fun effective(saved: String?, systemLanguage: String): String =
-        saved.orEmpty().ifEmpty { if (systemLanguage == "ru") "ru" else "en" }
+        saved.orEmpty().takeIf { s -> SUPPORTED.any { it.first == s } }
+            ?: when (systemLanguage) { "ru" -> "ru"; ZH -> ZH; else -> "en" }
+
+    /**
+     * Язык и регион локали ресурсов: «zh» - Китай (папка values-zh-rCN; Locale("zh") без региона её не выбирает),
+     * остальные - без региона (values / values-en).
+     */
+    fun localeParts(lang: String): Pair<String, String> = if (lang == ZH) ZH to "CN" else lang to ""
 }
 
 /**

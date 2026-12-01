@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Gradient
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.HighlightAlt
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -93,6 +95,20 @@ internal fun CleanDrawOverlay(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val spec = remember(maxWidth, maxHeight, simplified) { CleanDrawLayout.of(maxWidth.value, maxHeight.value, simplified) }
         var panel by remember { mutableStateOf<Panel?>(null) }
+        // 0.4.2: урок сам открывает окно «Кисти», «Слои» или «Инструменты» на своём шаге и закрывает их после
+        val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+        var panelByCoach by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(coachTargets) {
+            when (com.vibetoon.domain.tutorial.CoachMenuTargets.cleanPanelFor(coachTargets)) {
+                com.vibetoon.domain.tutorial.CoachMenuTargets.CleanPanel.BRUSH -> {
+                    if (!com.vibetoon.domain.ui.BrushPickerSpec.opensPicker(tool)) onTool(ToolId.BRUSH)
+                    panel = Panel.BRUSH; panelByCoach = true
+                }
+                com.vibetoon.domain.tutorial.CoachMenuTargets.CleanPanel.LAYERS -> { panel = Panel.LAYERS; panelByCoach = true }
+                com.vibetoon.domain.tutorial.CoachMenuTargets.CleanPanel.TOOLS -> { panel = Panel.TOOLS; panelByCoach = true }
+                null -> if (panelByCoach) { panel = null; panelByCoach = false }
+            }
+        }
         val canUndo by vm.canUndo.collectAsStateWithLifecycle()
         val canRedo by vm.canRedo.collectAsStateWithLifecycle()
         // открытая панель: тап по холсту закрывает её (как в ibisPaint), а не рисует
@@ -104,7 +120,7 @@ internal fun CleanDrawOverlay(
             for (t in topItems) {
                 // узкий экран: кнопки из «⋯» подсвечиваются уроком на самой «⋯» (через неё они и открываются)
                 if (t == null) RoundButton(Icons.Default.MoreHoriz, "Ещё", spec.topButtonDp, active = panel == Panel.MORE,
-                    modifier = Modifier
+                    modifier = Modifier.coachTarget(com.vibetoon.domain.tutorial.CoachLayer.MORE_CLEAN)
                         .then(if (CleanDrawLayout.Top.RULER in spec.topOverflow) Modifier.coachTarget("clean:ruler") else Modifier)
                         .then(if (CleanDrawLayout.Top.UNDO in spec.topOverflow) Modifier.coachTarget("clean:undo") else Modifier)
                 ) { panel = toggle(panel, Panel.MORE) }
@@ -140,7 +156,9 @@ internal fun CleanDrawOverlay(
         }
 
         // ---- низ: всплывающая панель (инструменты / настройки кисти / слои), ползунки, сама панель
-        val bottomPanel = panel?.takeIf { !it.top }
+        // 0.4.2: у кисти и ластика кнопка открывает окно «Кисти» (модально, поверх всего режима), у других - их настройки
+        val picker = panel == Panel.BRUSH && com.vibetoon.domain.ui.BrushPickerSpec.opensPicker(tool)
+        val bottomPanel = panel?.takeIf { !it.top && !picker }
         if (bottomPanel != null) {
             val align = when (bottomPanel) {
                 Panel.LAYERS -> Alignment.BottomEnd
@@ -168,10 +186,14 @@ internal fun CleanDrawOverlay(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), shape = RoundedCornerShape(50),
                 shadowElevation = 4.dp, modifier = Modifier.width(spec.barWidthDp.dp).height(spec.barHeightDp.dp).opaque().coachTarget("clean:bar")
             ) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxSize().padding(horizontal = spec.barPadDp.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     for (slot in spec.bar) when (slot) {
                         CleanDrawLayout.Slot.TOOLS -> SlotButton(com.vibetoon.ui.VtIcons.ToolsMenu, "Инструменты", spec.slotDp, panel == Panel.TOOLS, Modifier.coachTarget("clean:tools")) { panel = toggle(panel, Panel.TOOLS) }
                         CleanDrawLayout.Slot.BRUSH -> SlotButton(runCatching { ToolId.valueOf(tool).icon }.getOrDefault(ToolId.BRUSH.icon), "Настройки инструмента", spec.slotDp, panel == Panel.BRUSH, Modifier.coachTarget("clean:brush")) { panel = toggle(panel, Panel.BRUSH) }
+                        // 0.4.2: одно касание - кисть ↔ ластик (подсвечена, пока включён ластик)
+                        CleanDrawLayout.Slot.SWAP -> SlotButton(Icons.Default.SwapHoriz, "Кисть ↔ Ластик", spec.slotDp, tool == ToolId.ERASER.name, Modifier.coachTarget("clean:swap")) {
+                            onTool(ToolId.valueOf(com.vibetoon.domain.ui.BrushPickerSpec.swapTarget(tool)))
+                        }
                         CleanDrawLayout.Slot.COLOR -> ColorWheel(color, spec.colorDp) { panel = null; onColor() }
                         CleanDrawLayout.Slot.COLLAPSE -> SlotButton(if (simplified) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             if (simplified) "Полная панель" else "Упростить панель", spec.slotDp, false, Modifier.coachTarget("clean:collapse")) { panel = null; onSimplified(!simplified) }
@@ -199,8 +221,12 @@ internal fun CleanDrawOverlay(
             if (spec.showSliders) BrushSliders(vm, CleanDrawLayout.slidersWidth(spec))
             barContent()
         }
+        if (picker) CleanBrushPicker(vm, tool, onTool = { t -> onTool(t) }, onClose = { panel = null })
     }
 }
+
+/** 0.4.2: пункт «Градиент» в меню инструментов режима рисования. */
+private const val GRADIENT = "Градиент"
 
 private enum class Panel(val top: Boolean) { SELECTION(true), STABILIZER(true), SHAPE(true), RULER(true), MORE(true), TOOLS(false), BRUSH(false), LAYERS(false) }
 
@@ -328,13 +354,17 @@ private fun PanelAction(text: String, enabled: Boolean = true, onClick: () -> Un
 @Composable
 private fun ToolsPanel(vm: MainViewModel, tool: String, columns: Int, onTool: (ToolId) -> Unit, onText: () -> Unit) {
     val selMode by vm.selMode.collectAsStateWithLifecycle()
+    val gradient by vm.gradientMode.collectAsStateWithLifecycle()
     PanelTitle("Инструменты")
     val items: List<Triple<ImageVector, String, () -> Unit>> = listOf(
-        Triple(ToolId.BRUSH.icon, ToolId.BRUSH.title) { onTool(ToolId.BRUSH) },
+        Triple(ToolId.BRUSH.icon, ToolId.BRUSH.title) { if (gradient) vm.toggleGradient(); onTool(ToolId.BRUSH) },
         Triple(ToolId.ERASER.icon, ToolId.ERASER.title) { onTool(ToolId.ERASER) },
         Triple(ToolId.SMUDGE.icon, "Палец (смазка)") { onTool(ToolId.SMUDGE) },
         Triple(ToolId.FILL.icon, ToolId.FILL.title) { onTool(ToolId.FILL) },
         Triple(ToolId.LASSO_FILL.icon, ToolId.LASSO_FILL.title) { onTool(ToolId.LASSO_FILL) },
+        // 0.4.2: градиент - кисть в режиме «Градиент» (от точки касания к точке отпускания); сначала кисть, потом режим:
+        // смена инструмента выключает градиент
+        Triple(Icons.Default.Gradient, GRADIENT) { onTool(ToolId.BRUSH); vm.setPaintTool(MainViewModel.PaintTool.BRUSH); if (!vm.gradientMode.value) vm.toggleGradient() },
         Triple(ToolId.SELECTION.icon, ToolId.SELECTION.title) { if (selMode == SelMode.LASSO) vm.setSelMode(SelMode.RECT); onTool(ToolId.SELECTION) },
         Triple(Icons.Default.Polyline, "Лассо") { vm.setSelMode(SelMode.LASSO); onTool(ToolId.SELECTION) },
         Triple(ToolId.PIPETTE.icon, ToolId.PIPETTE.title) { onTool(ToolId.PIPETTE) },
@@ -346,6 +376,8 @@ private fun ToolsPanel(vm: MainViewModel, tool: String, columns: Int, onTool: (T
         "Лассо" -> tool == ToolId.SELECTION.name && selMode == SelMode.LASSO
         ToolId.SELECTION.title -> tool == ToolId.SELECTION.name && selMode != SelMode.LASSO
         "Палец (смазка)" -> tool == ToolId.SMUDGE.name
+        GRADIENT -> tool == ToolId.BRUSH.name && gradient
+        ToolId.BRUSH.title -> tool == ToolId.BRUSH.name && !gradient
         else -> ToolId.values().firstOrNull { it.title == title }?.name == tool
     }
     for (row in items.chunked(columns)) {
@@ -353,7 +385,7 @@ private fun ToolsPanel(vm: MainViewModel, tool: String, columns: Int, onTool: (T
             for ((icon, title, act) in row) {
                 val on = isOn(title)
                 Column(
-                    Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp))
+                    Modifier.weight(1f).heightIn(min = 56.dp).then(if (title == GRADIENT) Modifier.coachTarget("clean:gradient") else Modifier).clip(RoundedCornerShape(10.dp))
                         .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         .clickable(onClick = act).padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center

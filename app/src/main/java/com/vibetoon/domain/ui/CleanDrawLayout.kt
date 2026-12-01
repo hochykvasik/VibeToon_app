@@ -30,12 +30,18 @@ object CleanDrawLayout {
     const val INLINE_MAX_DP = 300f
 
     enum class Top { UNDO, REDO, SELECTION, STABILIZER, SHAPE, RULER }
-    enum class Slot { TOOLS, BRUSH, COLOR, COLLAPSE, LAYERS, EXIT }
+    /** 0.4.2: [SWAP] - быстрая смена «Кисть ↔ Ластик» одним касанием (между кистью и цветом). */
+    enum class Slot { TOOLS, BRUSH, SWAP, COLOR, COLLAPSE, LAYERS, EXIT }
 
     /** Порядок слотов нижней панели слева направо: цвет в центре, настройки кисти слева от него, меню ещё левее. */
-    val FULL_BAR = listOf(Slot.TOOLS, Slot.BRUSH, Slot.COLOR, Slot.COLLAPSE, Slot.LAYERS, Slot.EXIT)
-    /** Упрощённая панель: кисть, цвет, стрелка «развернуть», выход. */
-    val SIMPLE_BAR = listOf(Slot.BRUSH, Slot.COLOR, Slot.COLLAPSE, Slot.EXIT)
+    val FULL_BAR = listOf(Slot.TOOLS, Slot.BRUSH, Slot.SWAP, Slot.COLOR, Slot.COLLAPSE, Slot.LAYERS, Slot.EXIT)
+    /** Упрощённая панель: кисть, «кисть ↔ ластик», цвет, стрелка «развернуть», выход. */
+    val SIMPLE_BAR = listOf(Slot.BRUSH, Slot.SWAP, Slot.COLOR, Slot.COLLAPSE, Slot.EXIT)
+    /** 0.4.2: плотная панель (узкий телефон / ползунки в строке): промежуток и поля меньше, касания не меньше 44 dp. */
+    const val BAR_GAP_DP = 4f
+    const val BAR_PAD_DP = 8f
+    const val BAR_GAP_TIGHT_DP = 2f
+    const val BAR_PAD_TIGHT_DP = 4f
 
     data class Spec(
         val widthDp: Float,
@@ -61,7 +67,9 @@ object CleanDrawLayout {
         /** Всплывающие панели (слои, инструменты, настройки кисти) - не шире и не выше этого. */
         val panelWidthDp: Float,
         val panelMaxHeightDp: Float,
-        val toolColumns: Int
+        val toolColumns: Int,
+        /** 0.4.2: поля панели по бокам (dp); промежутки между слотами раскладка делит сама (SpaceBetween). */
+        val barPadDp: Float = BAR_PAD_DP
     ) {
         /** Всё, что внизу (панель + ползунки + отступы). */
         val bottomReserveDp: Float get() = EDGE_DP + barHeightDp + (if (showSliders && !slidersInline) SLIDERS_H_DP + GAP_DP else 0f) + EDGE_DP
@@ -79,16 +87,23 @@ object CleanDrawLayout {
         val tablet = shortSide >= 600f
         val slot = if (tablet) 52f else 48f
         val color = if (tablet) 64f else 56f
-        val bar = if (simplified) SIMPLE_BAR else FULL_BAR
-        // панель: слоты + круг цвета + промежутки; на узком экране слоты сжимаются до минимального касания
-        val pad = 8f
-        fun barWidth(s: Float) = (bar.size - 1) * s + color + (bar.size - 1) * 4f + 2 * pad
-        var slotDp = slot
-        while (barWidth(slotDp) > w - 2 * EDGE_DP && slotDp > MIN_TOUCH_DP) slotDp -= 1f
-        val barH = color + 8f
+        var bar = if (simplified) SIMPLE_BAR else FULL_BAR
         val showSliders = !simplified
         val landscape = w > h
         val topVertical = landscape && h < 520f
+        // панель: слоты + круг цвета + промежутки; на узком экране слоты сжимаются до минимального касания
+        var pad = BAR_PAD_DP
+        var gap = BAR_GAP_DP
+        fun barWidth(s: Float) = (bar.size - 1) * s + color + (bar.size - 1) * gap + 2 * pad
+        val limit = w - 2 * EDGE_DP
+        // 0.4.2: в низком ландшафте панель ужимается и ради ползунков в одной строке (если без этого они не влезают)
+        fun inlineOk(s: Float) = !(showSliders && topVertical) || (w - barWidth(s)) / 2f - EDGE_DP - GAP_DP >= INLINE_MIN_DP
+        var slotDp = slot
+        while ((barWidth(slotDp) > limit || !inlineOk(slotDp)) && slotDp > MIN_TOUCH_DP) slotDp -= 1f
+        if (barWidth(slotDp) > limit || !inlineOk(slotDp)) { gap = BAR_GAP_TIGHT_DP; pad = BAR_PAD_TIGHT_DP }
+        // совсем узкий экран (около 320 dp): быстрая смена уходит из панели (кисть и ластик есть в окне кистей)
+        if (barWidth(slotDp) > limit && Slot.SWAP in bar) bar = bar - Slot.SWAP
+        val barH = color + 8f
         // 0.4.1: низкий ландшафт - ползунки по бокам панели в той же строке, если с каждой стороны хватает места
         val barW = barWidth(slotDp).coerceAtMost(w - 2 * EDGE_DP)
         val side = ((w - barW) / 2f - EDGE_DP - GAP_DP).coerceAtMost(INLINE_MAX_DP)
@@ -124,7 +139,7 @@ object CleanDrawLayout {
             slidersWidthDp = minOf(w - 2 * EDGE_DP, SLIDERS_MAX_W_DP),
             slidersInline = inline, inlineSliderDp = if (inline) side else 0f,
             panelWidthDp = panelW, panelMaxHeightDp = panelH,
-            toolColumns = cols
+            toolColumns = cols, barPadDp = pad
         )
     }
 

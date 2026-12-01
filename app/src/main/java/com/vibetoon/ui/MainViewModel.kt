@@ -14299,7 +14299,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun generateMesh() {
         val l = meshTargetLayer() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
         checkpoint("mesh-gen", force = true)
-        meshLayers[l.id]?.let { old -> clearMeshOffsets(MeshMath.ids(l.id, old)) }
+        prepareFreshMesh(l.id)
         meshLayers = meshLayers + (l.id to MeshMath.generate(l.width, l.height, _meshDensity.value))
         meshActive = -1
         pushScene()
@@ -14321,6 +14321,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushScene()
         markDirty()
         _state.value = UiState.Message("Сетка слоя удалена")
+    }
+
+    /**
+     * 0.4.2: перед новой сеткой слоя - чистый лист: смещения и ключи ВСЕХ возможных вершин слоя (не только прежней сетки),
+     * привязка к костям и кэш ARAP. Новая сетка в исходном положении рисует слой ровно как без сетки - до первого
+     * движения узлов (раньше «осиротевшие» смещения или старая поза костей сразу искажали картинку).
+     */
+    private fun prepareFreshMesh(id: Int) {
+        clearMeshOffsets(MeshMath.allIds(id))
+        // пины слоя тоже сбрасываются (как в «Сбросить сетку»): сдвинутый пин сразу согнул бы новую сетку; «Отменить» их вернёт
+        dropPinData(setOf(id))
+        if (id in skinLayers) { skinLayers = skinLayers - id; if (warpTarget() == id) _skinned.value = false }
+        arapMemo.remove(id)
+        brushLive = null
     }
 
     private fun clearMeshOffsets(ids: Set<Int>) {
@@ -14631,9 +14645,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val mesh = MeshMath.fromContourAuto(lw, lh, bytes.copyOfRange(8, bytes.size), aw, ah, _meshHigh.value)
                 if (mesh == null) { _state.value = UiState.Message("Слой полностью прозрачен"); return@launch }
                 checkpoint("mesh-gen-contour", force = true)
-                meshLayers[l.id]?.let { old -> clearMeshOffsets(MeshMath.ids(l.id, old)) }
+                prepareFreshMesh(l.id)
                 meshLayers = meshLayers + (l.id to mesh)
-                skinLayers = skinLayers - l.id
                 meshActive = -1
                 pushScene()
                 markDirty()
@@ -14657,7 +14670,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val mesh = MeshMath.fromAlpha(lw, lh, bytes.copyOfRange(8, bytes.size), aw, ah, density)
                 if (mesh == null) { _state.value = UiState.Message("Слой полностью прозрачен"); return@launch }
                 checkpoint("mesh-gen-alpha", force = true)
-                meshLayers[l.id]?.let { old -> clearMeshOffsets(MeshMath.ids(l.id, old)) }
+                prepareFreshMesh(l.id)
                 meshLayers = meshLayers + (l.id to mesh)
                 meshActive = -1
                 pushScene()

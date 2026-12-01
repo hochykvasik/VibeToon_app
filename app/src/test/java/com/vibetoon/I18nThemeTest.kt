@@ -30,6 +30,21 @@ class I18nThemeTest {
         assertTrue("используйте Color Picker: $oldTerms", oldTerms.isEmpty())
     }
 
+    /** 0.4.2: упрощённый китайский - те же ключи и столько же подстановок {}, без кириллицы (кроме эндонима «Русский»). */
+    @Test fun simplifiedChineseHasSameKeysAndPlaceholders() {
+        val ru = keys("src/main/res/values/strings.xml")
+        val zh = keys("src/main/res/values-zh-rCN/strings.xml")
+        assertEquals(ru.keys, zh.keys)
+        for (key in ru.keys) {
+            assertEquals("Placeholder count differs for $key", Regex("\\{\\}").findAll(ru.getValue(key)).count(), Regex("\\{\\}").findAll(zh.getValue(key)).count())
+        }
+        val leaked = zh.filter { (_, v) -> v != "Русский" && Regex("\\p{IsCyrillic}").containsMatchIn(v) }
+        assertTrue("кириллица в values-zh-rCN: $leaked", leaked.isEmpty())
+        // большинство строк реально переведено (иероглифы), а не скопировано с английского
+        val han = zh.values.count { v -> v.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN } }
+        assertTrue("мало китайских строк: $han из ${zh.size}", han > zh.size * 9 / 10)
+    }
+
     @Test fun brushAndStarterShapeNamesHaveEnglishResources() {
         val ru = keys("src/main/res/values/strings.xml")
         val en = keys("src/main/res/values-en/strings.xml")

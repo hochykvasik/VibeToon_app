@@ -351,7 +351,8 @@ fun TimelinePanel(
                 modifier = Modifier.coachTarget("◆ Add Key")   // спринт 45: цель вводного тура
             ) { Text(if (hasKey) "◇ Delete Key" else "◆ Add Key", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             TlIcon(Icons.Default.HighlightAlt, "Выделение ключей рамкой", active = selectMode) { selectMode = !selectMode; if (!selectMode) vm.clearKeySelection() }
-            if (phone) TlIcon(Icons.Default.MoreVert, "Ещё", active = toolsOpen) { toolsOpen = !toolsOpen }
+            // 0.4.2: стрелка урока к «Ещё ⋮» таймлайна (кнопка шага спрятана под ней на телефоне)
+            if (phone) Box(Modifier.coachTarget(com.vibetoon.domain.tutorial.CoachLayer.MORE_TIMELINE)) { TlIcon(Icons.Default.MoreVert, "Ещё", active = toolsOpen) { toolsOpen = !toolsOpen } }
             TlIcon(Icons.Default.Eject, if (collapsed) "Развернуть таймлайн" else "Свернуть таймлайн", active = collapsed) { onToggleCollapse() }
         }
         // ---- Выделение ключей: копировать / вырезать / вставить / удалить пачкой ----

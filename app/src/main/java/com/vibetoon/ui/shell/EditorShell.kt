@@ -876,7 +876,7 @@ private fun TopBar(
                     add { BarIcon(Icons.Default.ViewSidebar, "Правая панель", active = rightOpen, onClick = onToggleRight) }
                 } else add {
                     // телефон: второстепенное прячется в меню "Ещё"
-                    Box {
+                    Box(Modifier.coachTarget(com.vibetoon.domain.tutorial.CoachLayer.MORE_TOP)) {   // 0.4.2: стрелка урока к «⋮»
                         BarIcon(Icons.Default.MoreVert, "Ещё") { more = true }
                         DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                             if (compact) DropdownMenuItem(text = { Text("Библиотека") }, onClick = { more = false; showLibrary = true })
@@ -1023,7 +1023,7 @@ private fun DeselectZone(vm: MainViewModel, modifier: Modifier = Modifier) {
  * BrushPreviewPlan, толщина - по масштабу кисти, сужение концов - по её настройкам.
  */
 @Composable
-private fun BrushStrokeSketch(p: com.vibetoon.domain.paint.BrushParams, modifier: Modifier) {
+internal fun BrushStrokeSketch(p: com.vibetoon.domain.paint.BrushParams, modifier: Modifier) {
     androidx.compose.foundation.Canvas(modifier) {
         val w = 256; val h = 64
         val fit = com.vibetoon.domain.paint.BrushPreviewPlan.fit(p, w, h)
@@ -2022,11 +2022,14 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                                 Text(l.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             val lp = lprops[l.id]
+                            // 0.4.2: названия режима и значков - через таблицу строк (RU/EN/zh-CN), как в панели чистого холста
+                            val blendName = if (lp != null && lp.blend != "norm") L(com.vibetoon.domain.ui.CleanLayersSpec.blendTitle(lp.blend)) else ""
+                            val alphaName = L("Alpha"); val clipName = L("Clip")
                             val extra = (if (lp == null) "" else buildString {
-                                if (lp.blend != "norm") append(" · ${LayerBlend.title(lp.blend)}")
+                                if (blendName.isNotEmpty()) append(" · $blendName")
                                 if (lp.opacity < 0.995f) append(" · ${(lp.opacity * 100).toInt()}%")
-                                if (lp.alphaLock) append(" · Alpha Lock")
-                                if (lp.clip) append(" · Clip")
+                                if (lp.alphaLock) append(" · $alphaName")
+                                if (lp.clip) append(" · $clipName")
                                 // спринт 38: маска слоя и прикрепление к пути видны в строке слоя
                                 if (lp.mask >= 0) append(" · " + com.vibetoon.ui.i18n.L(if (lp.maskOff) "Маска выкл." else if (lp.maskInvert) "Маска (инверсия)" else "Маска"))
                                 if (lp.path >= 0) append(" · " + com.vibetoon.ui.i18n.L("На пути"))
@@ -2349,10 +2352,11 @@ private fun LayerPropsPanel(vm: MainViewModel, id: Int, isGroup: Boolean, all: M
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box {
                 OutlinedButton(onClick = { blendMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
-                    Text(LayerBlend.title(p.blend), fontSize = 11.sp)
+                    Text(com.vibetoon.domain.ui.CleanLayersSpec.blendTitle(p.blend), fontSize = 11.sp, maxLines = 1)
                 }
+                // 0.4.2: те же режимы и порядок, что в панели слоёв чистого холста (названия переводятся на RU/EN/zh-CN)
                 DropdownMenu(expanded = blendMenu, onDismissRequest = { blendMenu = false }) {
-                    for ((key, title) in LayerBlend.modes)
+                    for ((key, title) in com.vibetoon.domain.ui.CleanLayersSpec.BLEND_MODES)
                         DropdownMenuItem(text = { Text(title) }, onClick = { blendMenu = false; vm.updateLayerProps(id) { it.copy(blend = key) } })
                 }
             }
