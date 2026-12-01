@@ -3028,6 +3028,15 @@ Every vector edit - a shape, a node, a boolean operation or a skew - is undone w
 pen bar above the canvas, after two points|画布上方的钢笔栏，放置两个节点后
 pen bar above the canvas, after three points|画布上方的钢笔栏，放置三个节点后
 Gradient on the brush bar|画笔栏中的渐变
+Image (PNG/JPEG)|图片（PNG/JPEG）
+Reference below layer|图层下方的参考图
+A new layer above the selected one: the image fits the canvas, place it with the “Transform” frame|在所选图层上方新建图层：图片自动适应画布，用“变换”框调整位置
+A pose reference below the selected layer at 50% opacity: trace it on the layer above|放在所选图层下方的姿势参考图，不透明度 50%：在上方图层上描线
+Reference “{}” is below the layer: place it with the “Transform” frame, draw on the layer above|参考图“{}”已放在图层下方：用“变换”框调整位置，在上方图层上绘画
+Image “{}” fits the canvas: place it with the “Transform” frame|图片“{}”已适应画布：用“变换”框调整位置
+Image and reference|图片与参考图
+The ⋮ menu in the “Layers” panel: “Image (PNG/JPEG)” adds a file as a new layer above the selected one, “Reference below layer” puts it underneath at 50% opacity so you can trace a pose. The image fits the canvas and “Transform” turns on right away: move, scale and rotate it with the frame without losing sharpness. One “Undo” removes the insert.|“图层”面板中的 ⋮ 菜单：“图片（PNG/JPEG）”把文件作为新图层添加到所选图层上方，“图层下方的参考图”把它放到下方并设为 50% 不透明度，方便描摹姿势。图片会自动适应画布，并立即开启“变换”：用变换框移动、缩放和旋转图片，清晰度不会下降。一次“撤销”即可移除插入的图片。
+“Layers” panel on the clean canvas, ⋮ menu|干净画布上的“图层”面板，⋮ 菜单
 """
 
 ZH_BY_RU = r"""

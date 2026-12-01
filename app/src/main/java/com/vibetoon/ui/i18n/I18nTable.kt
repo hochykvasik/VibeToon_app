@@ -2718,6 +2718,13 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "панель пера над холстом, после двух точек" to R.string.ui_pen_bar_above_the_canvas_after_two_p,
     "панель пера над холстом, после трёх точек" to R.string.ui_pen_bar_above_the_canvas_after_three,
     "Градиент на панели кисти" to R.string.ui_gradient_on_the_brush_bar,
+    "Картинка (PNG/JPEG)" to R.string.ui_image_png_jpeg,
+    "Референс под слоем" to R.string.ui_reference_below_layer,
+    "Новый слой над выбранным: картинка вписывается в холст, разместите её рамкой «Трансформ»" to R.string.ui_a_new_layer_above_the_selected_one_t,
+    "Образец позы под выбранным слоем, прозрачность 50%: обводите на слое выше" to R.string.ui_a_pose_reference_below_the_selected_,
+    "Картинка и референс" to R.string.ui_image_and_reference,
+    "Меню ⋮ в панели «Слои»: «Картинка (PNG/JPEG)» добавляет файл новым слоем над выбранным, «Референс под слоем» - под ним с прозрачностью 50 %, чтобы обводить позу. Картинка вписывается в холст, и сразу включается «Трансформ»: двигайте, масштабируйте и поворачивайте её рамкой без потери чёткости. Вставку убирает одно «Отменить»." to R.string.ui_the_menu_in_the_layers_panel_image_p,
+    "панель «Слои» на чистом холсте, меню ⋮" to R.string.ui_layers_panel_on_the_clean_canvas_men,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -2755,6 +2762,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Обведено\\ слоёв:\\ (.+?)\\.\\ Выберите\\ кость\\ \\(инструмент\\ «Выбрать»\\)\\ и\\ нажмите\\ «Привязать»\$" to R.string.ui_layers_lassoed_select_a_bone_select_,
     "^PSD\\ «(.+?)»\\ вставлен\\ как\\ покадровый\\ слой:\\ кадров\\ (.+?)\\ \\(больше\\ за\\ раз\\ не\\ импортируется\\)\$" to R.string.ui_psd_inserted_as_a_frame_by_frame_lay,
     "^Не\\ хватило\\ памяти\\ GPU:\\ часть\\ картинок\\ слоёв\\ в\\ файле\\ могла\\ не\\ обновиться\\ \\((.+?)\\)\$" to R.string.ui_not_enough_gpu_memory_some_layer_ima,
+    "^Референс\\ «(.+?)»\\ под\\ слоем:\\ разместите\\ рамкой\\ «Трансформ»,\\ рисуйте\\ на\\ слое\\ выше\$" to R.string.ui_reference_is_below_the_layer_place_i,
     "^Импортировано\\ как\\ символ\\ «Символ\\ (.+?)»:\\ двойной\\ тап\\ открывает\\ редактирование\$" to R.string.ui_imported_as_symbol_symbol_double_tap,
     "^Слой\\ прикреплён\\ к\\ пути\\ «(.+?)»:\\ двигайте\\ «Положение\\ на\\ пути»\\ и\\ ставьте\\ ключи\$" to R.string.ui_layer_attached_to_path_move_position,
     "^Текстовые\\ слои\\ PSD\\ стали\\ редактируемым\\ текстом:\\ (.+?);\\ остались\\ картинкой:\\ (.+?)\$" to R.string.ui_psd_text_layers_became_editable_text,
@@ -2774,6 +2782,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Скорость\\ (.+?):\\ плашка\\ (.+?)\\ →\\ (.+?)\\ кадров,\\ проект\\ продлён\\ до\\ предела\\ (.+?)\\ кадров\$" to R.string.ui_speed_clip_frames_the_project_was_ex,
     "^Секвенция\\ обрезана\\ до\\ (.+?)\\ кадров\\ \\(больше\\ за\\ раз\\ не\\ импортируется\\)\$" to R.string.ui_sequence_trimmed_to_frames_more_cann,
     "^Скорость\\ (.+?):\\ ключи\\ и\\ рисунки\\ слоя\\ пересчитаны,\\ плашка\\ (.+?)\\ →\\ (.+?)\\ кадров\$" to R.string.ui_speed_the_layer_s_keys_and_drawings__2,
+    "^Картинка\\ «(.+?)»\\ вписана\\ в\\ холст:\\ разместите\\ её\\ рамкой\\ «Трансформ»\$" to R.string.ui_image_fits_the_canvas_place_it_with_,
     "^Кадры\\ по\\ порядку\\ имён\\ файлов,\\ по\\ одному\\ кадру\\ проекта\\ \\((.+?)\\ fps\\)\$" to R.string.ui_frames_in_file_name_order_one_projec,
     "^Импортировано\\ кистей:\\ (.+?),\\ пропущено\\ с\\ повреждённой\\ текстурой:\\ (.+?)\$" to R.string.ui_brushes_imported_skipped_with_a_dama,
     "^Слито\\ в\\ «(.+?)»:\\ ключи,\\ кости\\ и\\ деформеры\\ нижнего\\ слоя\\ сохранены\$" to R.string.ui_merged_into_the_lower_layer_s_keys_b,

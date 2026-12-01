@@ -16,6 +16,8 @@
 #include "render/FxKeyPolicy.h"
 #include "render/GlErrorPolicy.h"
 #include "render/CanvasClipPolicy.h"
+#include "render/SamplingPolicy.h"
+#include <cstring>
 #include "render/FxCachePolicy.h"
 #include "render/GroupCachePolicy.h"
 #include "render/FrameTargetPolicy.h"
@@ -91,7 +93,8 @@ const char* kFragTex = R"(#version 300 es
 precision highp float;
 uniform sampler2D uTex;
 uniform float uOpacity;
-uniform float uLodBias;               // экспорт: -0.5 (менее размытый mip при уменьшении), редактор: 0
+uniform float uLodBias;               // экспорт: -0.5, редактор: -0.25 (0.4.7) - менее размытый mip при уменьшении
+uniform int uAniso;                   // 0.4.7: выборок вдоль сильной оси сжатия (1 - аппаратная анизотропия или выкл)
 uniform vec4 uTurb;                   // intensity (доля слоя), size (ячеек на слой), complexity (октавы), seed; intensity = 0 - выкл
 uniform vec4 uCrop;                   // спринт 45: обрезка слоя (l, t, r, b в долях текстуры); r <= l - выкл
 in vec2 vUv;
@@ -107,6 +110,25 @@ float fbm(vec2 p, int oct) {
     for (int k = 0; k < 6; ++k) { if (k >= oct) break; s += a * vnoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
     return s;
 }
+// 0.4.7: анизотропная выборка без расширения GL_EXT_texture_filter_anisotropic (uAniso > 1): уровень mip - по слабой
+// оси следа пикселя, по сильной - до uAniso выборок. С расширением uAniso = 1 и работает обычный texture().
+vec4 sampleLayer(vec2 uv, float bias) {
+    vec2 du = dFdx(uv), dv = dFdy(uv);
+    if (uAniso <= 1) return texture(uTex, uv, bias);
+    vec2 sz = vec2(textureSize(uTex, 0));
+    float lx = length(du * sz), ly = length(dv * sz);
+    float major = max(lx, ly), minor = max(min(lx, ly), 1e-6);
+    float n = min(ceil(major / minor), float(uAniso));
+    if (n <= 1.0) return texture(uTex, uv, bias);
+    vec2 axis = lx > ly ? du : dv;
+    float lod = max(log2(major / n) + bias, 0.0);
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < 16; ++i) {
+        if (float(i) >= n) break;
+        acc += textureLod(uTex, uv + axis * ((float(i) + 0.5) / n - 0.5), lod);
+    }
+    return acc / n;
+}
 void main() {
     if (uCrop.z > uCrop.x && (vUv.x < uCrop.x || vUv.x > uCrop.z || vUv.y < uCrop.y || vUv.y > uCrop.w)) discard;
     vec2 uv = vUv;
@@ -115,7 +137,7 @@ void main() {
         int oct = int(uTurb.z);
         uv += (vec2(fbm(p, oct), fbm(p + 31.4, oct)) - 0.5) * 2.0 * uTurb.x;
     }
-    outColor = texture(uTex, uv, uLodBias) * uOpacity;
+    outColor = sampleLayer(uv, uLodBias) * uOpacity;
 }
 )";
 
@@ -131,6 +153,7 @@ uniform int uMode;                    // 1 = multiply, 2 = screen, 3 = overlay, 
 uniform int uClip;                    // 1 = обтравка: src *= alpha подложки, альфа подложки не меняется
 uniform vec4 uTurb;
 uniform float uLodBias;
+uniform int uAniso;                   // 0.4.7: как в kFragTex
 uniform vec4 uCrop;                   // спринт 45: обрезка слоя (как в kFragTex)
 in vec2 vUv;
 out vec4 outColor;
@@ -172,6 +195,25 @@ vec3 blendFn(vec3 cb, vec3 cs) {
     vec3 hi = cb + (2.0 * cs - 1.0) * (dd - cb);
     return mix(lo, hi, step(0.5, cs));
 }
+// 0.4.7: анизотропная выборка без расширения GL_EXT_texture_filter_anisotropic (uAniso > 1): уровень mip - по слабой
+// оси следа пикселя, по сильной - до uAniso выборок. С расширением uAniso = 1 и работает обычный texture().
+vec4 sampleLayer(vec2 uv, float bias) {
+    vec2 du = dFdx(uv), dv = dFdy(uv);
+    if (uAniso <= 1) return texture(uTex, uv, bias);
+    vec2 sz = vec2(textureSize(uTex, 0));
+    float lx = length(du * sz), ly = length(dv * sz);
+    float major = max(lx, ly), minor = max(min(lx, ly), 1e-6);
+    float n = min(ceil(major / minor), float(uAniso));
+    if (n <= 1.0) return texture(uTex, uv, bias);
+    vec2 axis = lx > ly ? du : dv;
+    float lod = max(log2(major / n) + bias, 0.0);
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < 16; ++i) {
+        if (float(i) >= n) break;
+        acc += textureLod(uTex, uv + axis * ((float(i) + 0.5) / n - 0.5), lod);
+    }
+    return acc / n;
+}
 void main() {
     if (uCrop.z > uCrop.x && (vUv.x < uCrop.x || vUv.x > uCrop.z || vUv.y < uCrop.y || vUv.y > uCrop.w)) discard;
     vec2 uv = vUv;
@@ -180,7 +222,7 @@ void main() {
         int oct = int(uTurb.z);
         uv += (vec2(fbm(p, oct), fbm(p + 31.4, oct)) - 0.5) * 2.0 * uTurb.x;
     }
-    vec4 s = texture(uTex, uv, uLodBias) * uOpacity;
+    vec4 s = sampleLayer(uv, uLodBias) * uOpacity;
     vec4 d = texelFetch(uBackdrop, ivec2(gl_FragCoord.xy), 0);
     float ab = d.a;
     if (uClip != 0) s *= ab;   // обтравка: src *= clipAlpha до смешивания, нижний слой (Dst) не обнуляется
@@ -476,6 +518,17 @@ int Renderer::initGL() {
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
     LOGI("GL_MAX_TEXTURE_SIZE=%d", maxTex);
     maxTexSize_ = maxTex;
+    // 0.4.7: анизотропная фильтрация слоёв-картинок (сплющенная/повёрнутая/наклонённая рамка без «мыла»)
+    {
+        const char* ext = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+        const bool has = ext && std::strstr(ext, "GL_EXT_texture_filter_anisotropic") != nullptr;
+        GLfloat drvMax = 1.f;
+        if (has) glGetFloatv(kGlMaxTextureMaxAnisotropy, &drvMax);
+        glGetError();   // на случай драйвера, который объявил расширение, но не знает параметр
+        aniso_ = sampling::anisotropyLevel(has, drvMax);
+        anisoTaps_ = sampling::shaderTaps(aniso_);
+        LOGI("anisotropy %.1f (driver %.1f), shader taps %d", aniso_, drvMax, anisoTaps_);
+    }
 
     progSolid_ = buildProgram(kVertex, kFragSolid);
     progTex_ = buildProgram(kVertex, kFragTex);
@@ -498,6 +551,8 @@ int Renderer::initGL() {
     uTexOpacity_ = glGetUniformLocation(progTex_, "uOpacity");
     uTexLod_ = glGetUniformLocation(progTex_, "uLodBias");
     uBlLod_ = glGetUniformLocation(progBlend_, "uLodBias");
+    uTexAniso_ = glGetUniformLocation(progTex_, "uAniso");    // 0.4.7
+    uBlAniso_ = glGetUniformLocation(progBlend_, "uAniso");
     uTexSampler_ = glGetUniformLocation(progTex_, "uTex");
     uTexWarp_ = glGetUniformLocation(progTex_, "uWarp");
     uTexOff_ = glGetUniformLocation(progTex_, "uOff");
@@ -684,6 +739,7 @@ bool Renderer::keepCaptureAsTexture(GLuint srcFbo, int id, int w, int h) {
         glBindTexture(GL_TEXTURE_2D, dst);
         glGenerateMipmap(GL_TEXTURE_2D);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        applyAnisotropy();   // 0.4.7
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -1405,6 +1461,7 @@ int Renderer::replaceTextureChecked(int layerId, int expectedW, int expectedH, i
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    applyAnisotropy();   // 0.4.7
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -1449,6 +1506,7 @@ bool Renderer::makeTexture(PendingUpload& up, size_t bytes, Tex& t) {
                     up.rgba.data());
     glGenerateMipmap(GL_TEXTURE_2D);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    applyAnisotropy();   // 0.4.7
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -1762,7 +1820,8 @@ void Renderer::drawTexture(GLuint tex, const GLfloat mvp[9], float opacity, int 
         glUniform1i(uTexSampler_, 0);
         glUniformMatrix3fv(uTexMvp_, 1, GL_FALSE, mvp);
         glUniform1f(uTexOpacity_, opacity);
-        glUniform1f(uTexLod_, exportLodBias(exportMode_));
+        glUniform1f(uTexLod_, sampling::layerLodBias(exportMode_));
+        glUniform1i(uTexAniso_, anisoTaps_);
         glUniform1i(uTexMesh_, curMesh_ ? 1 : 0);
         glUniform1i(uTexPersp_, curPersp_ ? 1 : 0);
         if (curTurb_) glUniform4fv(uTexTurb_, 1, curTurb_); else glUniform4f(uTexTurb_, 0.f, 0.f, 0.f, 0.f);
@@ -1796,7 +1855,8 @@ void Renderer::drawTexture(GLuint tex, const GLfloat mvp[9], float opacity, int 
     glUniform1i(uBlClip_, clipMode ? 1 : 0);
     glUniformMatrix3fv(uBlMvp_, 1, GL_FALSE, mvp);
     glUniform1f(uBlOpacity_, opacity);
-    glUniform1f(uBlLod_, exportLodBias(exportMode_));
+    glUniform1f(uBlLod_, sampling::layerLodBias(exportMode_));
+    glUniform1i(uBlAniso_, anisoTaps_);
     glUniform1i(uBlMesh_, curMesh_ ? 1 : 0);
     glUniform1i(uBlPersp_, curPersp_ ? 1 : 0);
     if (curTurb_) glUniform4fv(uBlTurb_, 1, curTurb_); else glUniform4f(uBlTurb_, 0.f, 0.f, 0.f, 0.f);
@@ -2170,6 +2230,7 @@ void Renderer::multiplyByMask(const Fbo& mask, bool invert) {
     glUniformMatrix3fv(uTexMvp_, 1, GL_FALSE, kFullscreen);
     glUniform1f(uTexOpacity_, 1.f);
     glUniform1f(uTexLod_, 0.f);
+    glUniform1i(uTexAniso_, 1);   // маска экрана 1:1
     glUniform1i(uTexMesh_, 0);
     glUniform1i(uTexPersp_, 0);
     glUniform4f(uTexTurb_, 0.f, 0.f, 0.f, 0.f);

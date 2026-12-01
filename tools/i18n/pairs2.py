@@ -2738,4 +2738,13 @@ SVG, анимация и экспорт|SVG, animation and export
 панель пера над холстом, после двух точек|pen bar above the canvas, after two points
 панель пера над холстом, после трёх точек|pen bar above the canvas, after three points
 Градиент на панели кисти|Gradient on the brush bar
+Картинка (PNG/JPEG)|Image (PNG/JPEG)
+Референс под слоем|Reference below layer
+Новый слой над выбранным: картинка вписывается в холст, разместите её рамкой «Трансформ»|A new layer above the selected one: the image fits the canvas, place it with the “Transform” frame
+Образец позы под выбранным слоем, прозрачность 50%: обводите на слое выше|A pose reference below the selected layer at 50% opacity: trace it on the layer above
+Референс «{}» под слоем: разместите рамкой «Трансформ», рисуйте на слое выше|Reference “{}” is below the layer: place it with the “Transform” frame, draw on the layer above
+Картинка «{}» вписана в холст: разместите её рамкой «Трансформ»|Image “{}” fits the canvas: place it with the “Transform” frame
+Картинка и референс|Image and reference
+Меню ⋮ в панели «Слои»: «Картинка (PNG/JPEG)» добавляет файл новым слоем над выбранным, «Референс под слоем» - под ним с прозрачностью 50 %, чтобы обводить позу. Картинка вписывается в холст, и сразу включается «Трансформ»: двигайте, масштабируйте и поворачивайте её рамкой без потери чёткости. Вставку убирает одно «Отменить».|The ⋮ menu in the “Layers” panel: “Image (PNG/JPEG)” adds a file as a new layer above the selected one, “Reference below layer” puts it underneath at 50% opacity so you can trace a pose. The image fits the canvas and “Transform” turns on right away: move, scale and rotate it with the frame without losing sharpness. One “Undo” removes the insert.
+панель «Слои» на чистом холсте, меню ⋮|“Layers” panel on the clean canvas, ⋮ menu
 """

@@ -1698,6 +1698,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 0.4.7: id только что вставленной в режиме рисования картинки - экран включает «Трансформ» для размещения. */
+    private val _placeImage = MutableStateFlow<Int?>(null)
+    val placeImage: StateFlow<Int?> = _placeImage.asStateFlow()
+    fun consumePlaceImage() { _placeImage.value = null }
+
+    /**
+     * 0.4.7: PNG/JPEG в режиме рисования поверх чистого холста - всегда НОВЫЙ слой (не в рисунок): над слоем [near]
+     * или, если [below], под ним (референс позы). Картинка вписывается в холст целиком (пропорции, по центру), исходное
+     * разрешение файла сохраняется до запекания - масштаб и поворот рамкой не портят её. [opacity] < 1 - сразу
+     * полупрозрачная. Слой, место и прозрачность - одна запись Undo; Redo возвращает их вместе.
+     */
+    fun insertImageLayer(uri: Uri, near: Int?, below: Boolean, opacity: Float) {
+        val pid = projectId ?: return
+        if (_playing.value || importJob?.isActive == true || _state.value == UiState.Loading || _state.value is UiState.Rendering) return
+        val id = nextMediaId()
+        _state.value = UiState.Loading
+        pendingEntryBegin()   // Undo, нажатый пока картинка декодируется, ждёт её записи
+        importJob = launchImport {
+            var entryOpen = true
+            try {
+                val item = withContext(decodeDispatcher) { importMediaBlocking(pid, id, MediaKind.IMAGE, uri) }
+                if (projectId != pid || closing) {
+                    withContext(Dispatchers.IO) { runCatching { projects.fileOf(pid, item.file).delete() } }
+                    return@launchImport
+                }
+                checkpoint("add", force = true)
+                media += item
+                rebuildLayers()
+                placeNear(item.id, near, below)
+                val op = opacity.coerceIn(0.05f, 1f)
+                if (op < 1f) setProps(layerProps + (item.id to layerPropsOf(item.id).copy(opacity = op).normalized()))
+                rebuildLayers(); pushScene()
+                selectLayer(item.id)
+                markDirty()
+                entryOpen = false; pendingEntryEnd()
+                _placeImage.value = item.id
+                _state.value = UiState.Message(if (below) "Референс «${item.name}» под слоем: разместите рамкой «Трансформ», рисуйте на слое выше"
+                    else "Картинка «${item.name}» вписана в холст: разместите её рамкой «Трансформ»")
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                Log.e("VT/Media", "insert image layer failed", t)
+                if (projectId == pid && !closing) _state.value = UiState.Error(t.message ?: "Не удалось добавить файл")
+            } finally { if (entryOpen) pendingEntryEnd() }
+        }
+    }
+
+    /** 0.4.7: новый слой [id] прямо над (или под, [below]) слоем [near] - в той же группе; null - наверх, как обычно. */
+    private fun placeNear(id: Int, near: Int?, below: Boolean) {
+        if (!below) { placeNewAbove(id, near); return }
+        if (near == null || near == id) return
+        val target = layers.firstOrNull { it.id == near } ?: return
+        if (target.parentId != -1) { regroup = regroup.filter { it.first != id } + (id to target.parentId); rebuildLayers() }
+        com.vibetoon.domain.model.StackOrder.place(layers, stackOrder, id, near, above = false)?.let { stackOrder = it; rebuildLayers() }
+    }
+
     /** Спринт 41: «Продлевать проект под длину аудио и видео» (по умолчанию вкл.). */
     private fun autoExtendMediaOn(): Boolean = getApplication<Application>()
         .getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean(com.vibetoon.domain.project.MediaAutoExtend.PREF, true)
