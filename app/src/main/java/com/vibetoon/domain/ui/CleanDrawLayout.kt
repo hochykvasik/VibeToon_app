@@ -4,7 +4,9 @@ package com.vibetoon.domain.ui
  * 0.4.0: раскладка «рисования поверх чистого холста» (полный экран + круглая кнопка кисти). Как в ibisPaint:
  *  - сверху компактные круглые кнопки (отмена/повтор, выделение, стабилизатор, фигуры, линейка/симметрия);
  *  - снизу панель: меню инструментов, настройки кисти, круг цвета по центру, стрелка «упростить», слои, выход;
- *  - над панелью - ползунки размера и непрозрачности (в упрощённой панели их нет).
+ *  - над панелью - ползунки размера и непрозрачности (в упрощённой панели их нет);
+ *  - 0.4.1: в низком ландшафте телефона ползунки встают В ОДНУ СТРОКУ с панелью (размер - слева от неё, непрозрачность -
+ *    справа, [Spec.slidersInline]): раньше строка ползунков над панелью закрывала заметную часть невысокого холста.
  * Правый верхний угол занят кнопками «выход из полного экрана» и «кисть» - верхние кнопки туда не заходят.
  * В низком ландшафте верхние кнопки встают колонкой у правого края (как ibisPaint в ландшафте), освобождая высоту.
  * Всё в dp; без Android - раскладка проверяется тестами на размерах телефонов и планшетов.
@@ -23,6 +25,9 @@ object CleanDrawLayout {
     const val SLIDERS_H_DP = 44f
     /** Ширина ползунков не больше этой - на планшете они не растягиваются на весь экран. */
     const val SLIDERS_MAX_W_DP = 560f
+    /** 0.4.1: ползунок в строке с панелью - не уже этого (значок + дорожка не меньше 72 dp + число) и не шире [INLINE_MAX_DP]. */
+    const val INLINE_MIN_DP = 132f
+    const val INLINE_MAX_DP = 300f
 
     enum class Top { UNDO, REDO, SELECTION, STABILIZER, SHAPE, RULER }
     enum class Slot { TOOLS, BRUSH, COLOR, COLLAPSE, LAYERS, EXIT }
@@ -50,13 +55,16 @@ object CleanDrawLayout {
         val barWidthDp: Float,
         val showSliders: Boolean,
         val slidersWidthDp: Float,
+        /** 0.4.1: ползунки в одной строке с панелью (размер слева, непрозрачность справа), ширина каждого - [inlineSliderDp]. */
+        val slidersInline: Boolean,
+        val inlineSliderDp: Float,
         /** Всплывающие панели (слои, инструменты, настройки кисти) - не шире и не выше этого. */
         val panelWidthDp: Float,
         val panelMaxHeightDp: Float,
         val toolColumns: Int
     ) {
         /** Всё, что внизу (панель + ползунки + отступы). */
-        val bottomReserveDp: Float get() = EDGE_DP + barHeightDp + (if (showSliders) SLIDERS_H_DP + GAP_DP else 0f) + EDGE_DP
+        val bottomReserveDp: Float get() = EDGE_DP + barHeightDp + (if (showSliders && !slidersInline) SLIDERS_H_DP + GAP_DP else 0f) + EDGE_DP
         /** Сколько всего занимают верхние кнопки по своей оси. */
         val topRunDp: Float get() {
             val n = topShown.size + (if (topOverflow.isNotEmpty()) 1 else 0)
@@ -80,9 +88,13 @@ object CleanDrawLayout {
         val barH = color + 8f
         val showSliders = !simplified
         val landscape = w > h
-        // низкий ландшафт: строке верхних кнопок не хватает высоты рядом с панелью - колонка у правого края
-        val reserveBottom = EDGE_DP + barH + (if (showSliders) SLIDERS_H_DP + GAP_DP else 0f) + EDGE_DP
         val topVertical = landscape && h < 520f
+        // 0.4.1: низкий ландшафт - ползунки по бокам панели в той же строке, если с каждой стороны хватает места
+        val barW = barWidth(slotDp).coerceAtMost(w - 2 * EDGE_DP)
+        val side = ((w - barW) / 2f - EDGE_DP - GAP_DP).coerceAtMost(INLINE_MAX_DP)
+        val inline = showSliders && topVertical && side >= INLINE_MIN_DP
+        // низкий ландшафт: строке верхних кнопок не хватает высоты рядом с панелью - колонка у правого края
+        val reserveBottom = EDGE_DP + barH + (if (showSliders && !inline) SLIDERS_H_DP + GAP_DP else 0f) + EDGE_DP
         val topBtn = if (tablet) 48f else MIN_TOUCH_DP
         val all = Top.values().toList()
         val room = if (topVertical) h - CORNER_H_DP - reserveBottom - GAP_DP
@@ -108,8 +120,10 @@ object CleanDrawLayout {
         return Spec(
             widthDp = w, heightDp = h, simplified = simplified, topVertical = topVertical, topButtonDp = topBtn,
             topShown = shown, topOverflow = overflow, bar = bar, slotDp = slotDp, colorDp = color, barHeightDp = barH,
-            barWidthDp = barWidth(slotDp).coerceAtMost(w - 2 * EDGE_DP), showSliders = showSliders,
-            slidersWidthDp = minOf(w - 2 * EDGE_DP, SLIDERS_MAX_W_DP), panelWidthDp = panelW, panelMaxHeightDp = panelH,
+            barWidthDp = barW, showSliders = showSliders,
+            slidersWidthDp = minOf(w - 2 * EDGE_DP, SLIDERS_MAX_W_DP),
+            slidersInline = inline, inlineSliderDp = if (inline) side else 0f,
+            panelWidthDp = panelW, panelMaxHeightDp = panelH,
             toolColumns = cols
         )
     }
@@ -146,7 +160,12 @@ object CleanDrawLayout {
         val barT = h - EDGE_DP - s.barHeightDp
         val barL = (w - s.barWidthDp) / 2f
         out["bar"] = Box(barL, barT, barL + s.barWidthDp, barT + s.barHeightDp)
-        if (s.showSliders) {
+        if (s.showSliders && s.slidersInline) {
+            // 0.4.1: в строке с панелью, по центру её высоты
+            val st = barT + (s.barHeightDp - SLIDERS_H_DP) / 2f
+            out["sliders:size"] = Box(barL - GAP_DP - s.inlineSliderDp, st, barL - GAP_DP, st + SLIDERS_H_DP)
+            out["sliders:opacity"] = Box(barL + s.barWidthDp + GAP_DP, st, barL + s.barWidthDp + GAP_DP + s.inlineSliderDp, st + SLIDERS_H_DP)
+        } else if (s.showSliders) {
             val sl = (w - s.slidersWidthDp) / 2f
             val st = barT - GAP_DP - SLIDERS_H_DP
             // в колонке у правого края ползунки укорочены, чтобы не заходить под кнопки
@@ -158,6 +177,7 @@ object CleanDrawLayout {
 
     /** Ширина ползунков с учётом колонки кнопок справа (то же, что [boxes]). */
     fun slidersWidth(s: Spec): Float {
+        if (s.slidersInline) return s.inlineSliderDp
         val b = boxes(s)["sliders"] ?: return 0f
         return b.r - b.l
     }

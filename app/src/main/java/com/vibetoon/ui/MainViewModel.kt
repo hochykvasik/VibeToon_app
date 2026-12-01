@@ -2154,7 +2154,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushScene()
         selectLayer(id)
         markDirty()
-        _state.value = UiState.Message("Камера: X/Y - смещение кадра, Scale - приближение, Rotation - поворот; ключи на таймлайне")
+        _state.value = UiState.Message("Камера: X/Y - смещение кадра, Scale - приближение, Rotation - поворот; ключи на таймлайне. Сцена в кадре едет в обратную сторону - так работает камера")
     }
 
     /** Transform Layer (null-объект): невидимый слой-контейнер. Привяжите к нему другие слои кнопкой «Родитель» - они повторят его сдвиг, поворот и масштаб. */
@@ -6595,7 +6595,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun frameLayerOrNotice(): MediaItem? {
         val m = frameLayer()
-        if (m == null) _state.value = UiState.Message("Выберите слой (или ⊕ → «Анимационный (покадровый)») - на нём ведётся покадровая анимация")
+        if (m == null) _state.value = UiState.Message("Выберите слой (или ⊕ → «Покадровая анимация (лесенка)») - на нём ведётся покадровая анимация")
         else if (isLockedId(m.id)) { lockedNotice(); return null }
         return m
     }
@@ -6895,17 +6895,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * вместе с удлинением проекта (если рисунки ушли за его конец). Плашка слоя, кончавшаяся на конце проекта, тянется
      * до нового конца.
      */
-    private fun commitCellEdit(id: Int, edit: com.vibetoon.domain.project.FrameRipple.Edit, message: String, undoKey: String? = null) {
+    private fun commitCellEdit(id: Int, edit: com.vibetoon.domain.project.FrameRipple.Edit, message: String, undoKey: String? = null,
+                               allowShrink: Boolean = false) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         val oldDuration = duration()
         var note = message
-        if (edit.duration > oldDuration) {
-            setDurationInPlace(edit.duration)
-            _clips.value[id]?.let { c -> if (c.end >= oldDuration) storeClip(id, c.copy(end = edit.duration)) }
-            note = "$message · проект удлинён до ${edit.duration} кадров"
+        val target = durationAfterCells(id, media[i].cells, edit, allowShrink)
+        if (target > oldDuration) {
+            val ownClip = _clips.value[id]
+            if (autoLengthOn()) applyContentDuration(target) else setDurationInPlace(target)
+            ownClip?.let { c -> if (c.end >= oldDuration) storeClip(id, c.copy(end = target)) }
+            note = "$message · проект удлинён до $target кадров"
+        } else if (target < oldDuration) {
+            // 0.4.1: последний рисунок у конца проекта укорочен / перенесён раньше - проект укорачивается
+            applyContentDuration(target)
+            note = "$message · проект укорочен до $target кадров"
         }
         media[i] = media[i].copy(cells = edit.cells)
         rebuildLayers()
@@ -6913,6 +6920,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         markDirty()
         if (edit.target != _frame.value) setFrame(edit.target) else { updateCells(edit.target); refreshOnion() }
         _state.value = UiState.Message(note)
+    }
+
+    /**
+     * 0.4.1: длина проекта после правки рисунков слоя [id] ([old] → [edit]): рост - как у [com.vibetoon.domain.project.FrameRipple]
+     * (всегда), укорочение - только при авто-длине, только для правки длины рисунка ([allowShrink]: «−/+», ручки рамки) и
+     * только если последний рисунок доходил до конца проекта. «+ Кадр» за рисунком без своей длины проект не укорачивает.
+     */
+    private fun durationAfterCells(id: Int, old: List<FrameCell>, edit: com.vibetoon.domain.project.FrameRipple.Edit, allowShrink: Boolean): Int {
+        val d0 = duration()
+        if (edit.duration > d0) return edit.duration
+        if (!allowShrink || !autoLengthOn()) return d0
+        val oldEnd = com.vibetoon.domain.anim.TimelineAutoLength.cellsEnd(old, d0)
+        val newEnd = com.vibetoon.domain.anim.TimelineAutoLength.cellsEnd(edit.cells, d0)
+        return com.vibetoon.domain.anim.TimelineAutoLength.resolve(d0, oldEnd, newEnd, contentEndExcept(id), TimeFormat.MAX_DURATION_FRAMES)
+    }
+
+    /**
+     * 0.4.1: длина проекта, которую покажет таймлайн, пока палец тянет ручку рамки рисунка ([resizeFrameCell] с теми же
+     * аргументами применит ровно её на отпускании). null - правка невозможна или длина не меняется.
+     */
+    fun previewCellResizeDuration(layerId: Int, start: Int, edge: Int, value: Int): Int? {
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE } ?: return null
+        val edit = planCellResize(m, start, edge, value) ?: return null
+        return durationAfterCells(m.id, m.cells, edit, allowShrink = true).takeIf { it != duration() }
+    }
+
+    private fun planCellResize(m: MediaItem, start: Int, edge: Int, value: Int): com.vibetoon.domain.project.FrameRipple.Edit? {
+        val cur = m.cells.firstOrNull { it.start == start } ?: return null
+        return when (edge) {
+            2 -> {
+                val len = value.coerceIn(1, MAX_FRAME_HOLD)
+                if (len == FrameMath.lengthOf(m.cells, cur, duration())) null
+                else com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES)
+            }
+            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
+            else -> null
+        }
     }
 
     /** Спринт 67: имена, уже выданные идущим записям рисунков (запись идёт в фоне; два нажатия подряд не делят имя). */
@@ -7033,7 +7077,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_playing.value || delta == 0) return
         if (m.cells.isEmpty()) {
             val c = clipOf(m.id)
-            val end = (c.end + delta).coerceIn(c.start + 1, duration())
+            // 0.4.1: при авто-длине «+» у конца проекта удлиняет проект, «−» - укорачивает (setClip)
+            val end = (c.end + delta).coerceIn(c.start + 1, if (autoLengthOn()) TimeFormat.MAX_DURATION_FRAMES else duration())
             if (end == c.end) return   // спринт 52: упёрлись в край - удержание не плодит записи и сообщения
             setClip(m.id, c.start, end)
             _state.value = UiState.Message("Длина слоя-рисунка: ${clipOf(m.id).length}")
@@ -7059,7 +7104,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val shifted = edit.cells.count { it.start > cur.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
         val note = if (shifted > 0) "Длина рисунка: $len · следующие рисунки сдвинуты ($shifted)" else "Длина рисунка: $len"
-        commitCellEdit(m.id, edit.copy(target = _frame.value), note, undoKey = "framelen${m.id}")
+        commitCellEdit(m.id, edit.copy(target = _frame.value), note, undoKey = "framelen${m.id}", allowShrink = true)
     }
 
     /**
@@ -7086,7 +7131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = edit.cells.firstOrNull { it.start == edit.target } ?: return
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
         val playhead = _frame.value.coerceIn(now.start, now.start + len - 1)
-        commitCellEdit(m.id, edit.copy(target = playhead), "Длина рисунка: $len", undoKey = null)
+        commitCellEdit(m.id, edit.copy(target = playhead), "Длина рисунка: $len", undoKey = null, allowShrink = true)
     }
 
     /**
@@ -8027,7 +8072,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Тянут края полоски слоя на таймлайне: слой виден на кадрах [start, end). */
     fun setClip(id: Int, start: Int, end: Int) {
         checkpoint("clip$id")
-        storeClip(id, Clip.clamped(start, end, duration(), clipOf(id)))
+        val old = clipOf(id)
+        // 0.4.1: авто-длина - правый край тянется за конец проекта (проект удлиняется), край у конца проекта,
+        // сдвинутый влево, укорачивает проект до остального содержимого; всё вживую, пока палец тянет край
+        if (autoLengthOn() && end != old.end) {
+            val d0 = duration()
+            val want = end.coerceIn(start.coerceAtLeast(0) + Clip.MIN_LENGTH, TimeFormat.MAX_DURATION_FRAMES)
+            val d = com.vibetoon.domain.anim.TimelineAutoLength.resolve(d0, old.end, want, contentEndExcept(id), TimeFormat.MAX_DURATION_FRAMES)
+            if (d != d0) applyContentDuration(d)
+        }
+        storeClip(id, Clip.clamped(start, end, duration(), old))
         pushScene()
         markDirty()
     }
@@ -8055,6 +8109,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (d == st.durationFrames) return
         meta = meta?.copy(durationFrames = d)
         _animation.value = _animation.value.copy(settings = ProjectSettings(st.fps, d))
+    }
+
+    /** 0.4.1: «Авто-длина таймлайна» ([com.vibetoon.domain.anim.TimelineAutoLength], по умолчанию вкл.). */
+    private fun autoLengthOn(): Boolean = runCatching {
+        getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+            .getBoolean(com.vibetoon.domain.anim.TimelineAutoLength.PREF, true)
+    }.getOrDefault(true)
+
+    /** 0.4.1: последний ключ всех дорожек, кроме дорожек слоя [id] (-1 - ключей нет). */
+    private fun lastKeyExcept(id: Int): Int {
+        val tracks = _animation.value.tracks
+        val skip = com.vibetoon.domain.anim.TrackGroups.ids(id, tracks).toHashSet()
+        var last = -1
+        for ((tid, tr) in tracks) {
+            if (tid in skip) continue
+            for (k in tr.keys) if (k.frame > last) last = k.frame
+        }
+        return last
+    }
+
+    /** 0.4.1: самое длинное содержимое проекта, кроме слоя [id] (его плашки, рисунков и ключей). */
+    private fun contentEndExcept(id: Int): Int = com.vibetoon.domain.anim.TimelineAutoLength.othersEnd(
+        duration(), _clips.value.filterKeys { it != id }.values,
+        media.filter { it.id != id && it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.map { it.cells },
+        lastKeyExcept(id), _scenes.value)
+
+    /**
+     * 0.4.1: новая длина проекта из-за правки содержимого (без отдельной записи Undo - вызывать после checkpoint).
+     * Авто-длина: плашки и сцены, доходившие до конца, тянутся за ним в обе стороны; плейхед остаётся в проекте.
+     * Полоски рисунков (рисунок без своей длины тянется до конца) пересчитываются сразу, без полной пересборки слоёв.
+     */
+    private fun applyContentDuration(d: Int) {
+        val old = duration()
+        if (d == old || d < 1) return
+        setDurationInPlace(d)
+        if (autoLengthOn()) {
+            val next = LinkedHashMap<Int, Clip>()
+            for ((cid, c) in _clips.value) {
+                val f = com.vibetoon.domain.anim.TimelineAutoLength.follow(c, old, d)
+                if (f != defaultClip(cid)) next[cid] = f
+            }
+            if (next != _clips.value) _clips.value = next
+            _scenes.value = com.vibetoon.domain.anim.TimelineAutoLength.followScenes(_scenes.value, old, d)
+        } else if (d < old) {
+            _scenes.value = com.vibetoon.domain.anim.SceneMath.normalize(_scenes.value, d)
+        }
+        _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, d) }
+        override.clear()
+        if (_frame.value >= d) setFrame(d - 1)
+    }
+
+    /** 0.4.1: «Авто-длина таймлайна» для переключателя в Настройках и диалоге «Длительность». */
+    fun autoTimelineLength(): Boolean = autoLengthOn()
+
+    fun setAutoTimelineLength(on: Boolean) {
+        runCatching {
+            getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).edit()
+                .putBoolean(com.vibetoon.domain.anim.TimelineAutoLength.PREF, on).apply()
+        }
     }
 
     /**

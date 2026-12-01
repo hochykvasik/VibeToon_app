@@ -474,7 +474,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                             else -> Text("У этого инструмента нет настроек: жесты - прямо на холсте", fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                                         }
                                     },
-                                    layers = { LayersTab(vm, add) }
+                                    // 0.4.1: крупная панель слоёв в стиле ibisPaint (обычная вкладка «Слои» - в редакторе)
+                                    layers = { tablet -> CleanLayersPanel(vm, tablet) }
                                 )
                                 if (full) IconButton(
                                     onClick = ::toggleFullscreen,
@@ -1892,8 +1893,9 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
             Box {
                 IconButton(onClick = { addMenu = true }, modifier = Modifier.size(36.dp).coachTarget("Добавить слой")) { Icon(Icons.Default.AddCircle, com.vibetoon.ui.i18n.L("Добавить слой")) }
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                    DropdownMenuItem(text = { Text("Пиксельный") }, onClick = { addMenu = false; vm.addPaintLayer() })
-                    DropdownMenuItem(text = { Text("Анимационный (покадровый)") }, onClick = { addMenu = false; vm.addAnimationLayer() })
+                    // 0.4.1: понятные новичку названия вместо «Пиксельный» / «Анимационный (покадровый)»
+                    DropdownMenuItem(text = { Text("Слой для рисования") }, onClick = { addMenu = false; vm.addPaintLayer() })
+                    DropdownMenuItem(text = { Text("Покадровая анимация (лесенка)") }, onClick = { addMenu = false; vm.addAnimationLayer() })
                     DropdownMenuItem(text = { Text("Векторный") }, onClick = { addMenu = false; vm.addVectorLayer() })
                     DropdownMenuItem(text = { Text("Группа") }, onClick = { addMenu = false; vm.addEmptyGroup() })
                     DropdownMenuItem(text = { Text("Фон") }, onClick = { addMenu = false; vm.addBackgroundLayer() })

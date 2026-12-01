@@ -131,11 +131,12 @@ fun CurveEditorDialog(
     var deleteName by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableStateOf(if (initial.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER) }
     // окно значений графика: пересчитывается до касания и после отпускания, но не во время жеста
-    // 0.3.7: окно выровнено по сетке 25 % и меняется с гистерезисом (CurveView.snapped / settle), а границы на экране
-    // доезжают плавно (анимация) - при правке кривой, «Перелёте» и ползунках физики окно больше не дрожит
+    // 0.3.7: окно выровнено по сетке 25 % и меняется с гистерезисом (CurveView.snapped / settle) - при правке кривой,
+    // «Перелёте» и ползунках физики окно не дрожит
     var view by remember { mutableStateOf(CurveView.snapped(initial.base())) }
-    val vLo by androidx.compose.animation.core.animateFloatAsState(view.first, androidx.compose.animation.core.tween(220), label = "curveLo")
-    val vHi by androidx.compose.animation.core.animateFloatAsState(view.second, androidx.compose.animation.core.tween(220), label = "curveHi")
+    // 0.4.1: окно графика без анимации границ: кривая, узлы и усики-стрелки сразу рисуются в текущем состоянии.
+    // Раньше границы «доезжали» 220 мс (tween) - после пресета, отпускания или перекомпоновки стрелки и узлы
+    // появлялись на старом месте и догоняли; от дрожания окна по-прежнему защищают сетка 25 % и гистерезис (settle)
     var dragging by remember { mutableStateOf(false) }
     // текущая точка под пальцем (время, значение) - подпись над графиком
     var readout by remember { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -209,9 +210,10 @@ fun CurveEditorDialog(
                         fun gw() = (size.width - padL - pad).coerceAtLeast(1f)
                         fun gh() = (size.height - pad - padB).coerceAtLeast(1f)
                         fun px(x: Float) = padL + x * gw()
-                        fun py(y: Float) = pad + (1f - (y - vLo) / (vHi - vLo)) * gh()
+                        // окно читается из состояния при каждом событии (обработчик живёт весь диалог - pointerInput(Unit))
+                        fun py(y: Float) = pad + (1f - (y - view.first) / (view.second - view.first)) * gh()
                         fun gx(p: Float) = (p - padL) / gw()
-                        fun gy(p: Float) = vLo + (1f - (p - pad) / gh()) * (vHi - vLo)
+                        fun gy(p: Float) = view.first + (1f - (p - pad) / gh()) * (view.second - view.first)
                         fun pts(c: Curve) = c.nodes.map { CurveHit.P(px(it.x), py(it.y)) }
                         var lastTapAt = 0L
                         var lastTapPos = Offset.Zero
@@ -228,6 +230,8 @@ fun CurveEditorDialog(
                                 if (s0 < c0.nodes.size - 1) CurveHit.P(px(n0.x + n0.outX), py(n0.y + n0.outY)) else null,
                                 touch, reach, core
                             )
+                            // 0.4.1: узел под пальцем выбирается сразу при касании - его стрелки видны без задержки
+                            sel = CurveHit.selectedOnDown(sel, hit)
                             val slop = viewConfiguration.touchSlop
                             var upAt = -1L
                             var phase = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -314,7 +318,7 @@ fun CurveEditorDialog(
             ) {
                 val padL = PAD_LEFT_DP.dp.toPx(); val pad = PAD_DP.dp.toPx(); val padB = PAD_BOTTOM_DP.dp.toPx()
                 val w = (size.width - padL - pad).coerceAtLeast(1f); val h = (size.height - pad - padB).coerceAtLeast(1f)
-                val lo = vLo; val hi = vHi
+                val lo = view.first; val hi = view.second
                 fun px(x: Float) = padL + x * w
                 fun py(y: Float) = pad + (1f - (y - lo) / (hi - lo)) * h
                 val label = TextStyle(fontSize = 10.sp, color = dim)
