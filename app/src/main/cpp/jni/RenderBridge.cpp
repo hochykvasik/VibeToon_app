@@ -185,6 +185,17 @@ static jboolean uploadBitmap(JNIEnv* env, jint layerId, jobject bitmap, bool che
         }
     }
     AndroidBitmap_unlockPixels(env, bitmap);
+    // 0.4.0: альфа-канал для hit-test считается здесь (поток загрузчика), а не проходом по всем пикселям на GL-потоке;
+    // не хватило памяти - GL-поток посчитает его сам, как раньше
+    if (!shadow) {
+        try {
+            const size_t px = static_cast<size_t>(info.width) * info.height;
+            up.alpha.resize(px);
+            const uint8_t* rgba = up.rgba.data();
+            uint8_t* a = up.alpha.data();
+            for (size_t i = 0; i < px; ++i) a[i] = rgba[i * 4 + 3];
+        } catch (const std::bad_alloc&) { up.alpha = std::vector<uint8_t>(); }
+    }
     if (shadow) { vt::uploadQueue::pushShadow(std::move(up)); return JNI_TRUE; }
     if (checked) {
         // pushIfCurrent при отказе буфер не забирает: устаревший кадр возвращает память в пул
@@ -230,6 +241,12 @@ Java_com_vibetoon_nativebridge_RenderNative_pendingUploadBytes(JNIEnv*, jobject)
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setInteractive(JNIEnv*, jobject, jlong h, jboolean on) {
     R(h)->setInteractive(on == JNI_TRUE);
+}
+
+// 0.4.0: идёт Play - рисунки кадра загружаются в текстуры за один кадр GL (UploadBudgetPolicy).
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_setPlayback(JNIEnv*, jobject, jlong h, jboolean on) {
+    R(h)->setPlayback(on == JNI_TRUE);
 }
 
 // Формы символов для экземпляров: применяется вместе со сценой (тот же кадр GL).

@@ -164,6 +164,7 @@ public:
     void clearShadows();
     // Идёт жест камеры: результаты эффектов можно переиспользовать с преобразованием вида.
     void setInteractive(bool on);
+    void setPlayback(bool on) { playback_ = on; }   // 0.4.0: см. UploadBudgetPolicy
     // Формы символов: слой-экземпляр [ids[i]] рисуется текстурой формы prim[i] (или fallback[i], пока основная не загружена)
     // в под-прямоугольнике своего квадрата rects[8*i..] (x, y, w, h для основной и для запасной; доли квадрата).
     // Список задаётся вместе со сценой, поэтому картинка формы и кадр сцены меняются в одном кадре GL.
@@ -248,9 +249,9 @@ private:
     void touchTex(int layerId) { ++texGen_[layerId]; }
 
     void restoreCanvasScissor();
-    void uploadPending();                        // не более kUploadBytesPerFrame за кадр
+    void uploadPending();                        // предел за кадр - UploadBudgetPolicy (при Play больше)
     void uploadShadows();                        // все теневые загрузки (снимок символа)
-    bool makeTexture(const PendingUpload& up, size_t bytes, Tex& t);
+    bool makeTexture(PendingUpload& up, size_t bytes, Tex& t);   // 0.4.0: забирает готовую альфу из up
     bool uploadViaPbo(const PendingUpload& up);  // Спринт 31: запись в привязанную текстуру через PBO
     GLuint uploadPbo_[2] = {0, 0};
     int uploadPboNext_ = 0;
@@ -442,6 +443,7 @@ private:
     uint32_t texSalt_ = 0;                       // смена всех текстур разом (новый контекст, смена проекта)
     uint64_t epoch_ = 1;                         // любая смена сцены/текстур/размера делает кэш эффектов устаревшим
     bool interactive_ = false;
+    bool playback_ = false;
     std::vector<Item> scene_;
 };
 

@@ -1,6 +1,7 @@
 #include "render/PackPolicy.h"
 #include "render/Renderer.h"
 #include "render/UploadBufferPolicy.h"
+#include "render/UploadBudgetPolicy.h"
 #include "render/MeshPackPolicy.h"
 
 #include <algorithm>
@@ -35,7 +36,6 @@ namespace {
 
 // Бюджет GPU-памяти под текстуры слоёв - пакет 29: Renderer::budget_ (задаёт Kotlin, см. TextureBudgetPolicy.h).
 // Сколько байт грузим в GPU за один кадр (чтобы не подвешивать UI).
-constexpr size_t kUploadBytesPerFrame = 16u * 1024u * 1024u;
 
 const char* kVertex = R"(#version 300 es
 layout(location = 0) in vec2 aPos;   // единичный квадрат, y вниз (в пространстве слоя)
@@ -1422,12 +1422,17 @@ int Renderer::replaceTextureChecked(int layerId, int expectedW, int expectedH, i
     return 0;
 }
 
-bool Renderer::makeTexture(const PendingUpload& up, size_t bytes, Tex& t) {
+bool Renderer::makeTexture(PendingUpload& up, size_t bytes, Tex& t) {
     t.bytes = bytes;
     t.w = up.width;
     t.h = up.height;
-    t.alpha.resize(static_cast<size_t>(up.width) * up.height);
-    for (size_t i = 0; i < t.alpha.size(); ++i) t.alpha[i] = up.rgba[i * 4 + 3];
+    // 0.4.0: альфа с потока загрузчика забирается целиком (без прохода по пикселям на GL-потоке)
+    if (uploadbudget::alphaReady(up.alpha.size(), up.width, up.height)) {
+        t.alpha.swap(up.alpha);
+    } else {
+        t.alpha.resize(static_cast<size_t>(up.width) * up.height);
+        for (size_t i = 0; i < t.alpha.size(); ++i) t.alpha[i] = up.rgba[i * 4 + 3];
+    }
     // Отделяем ошибку новой загрузки от оставшихся ошибок предыдущего кадра.
     checkGl("before uploadPending");
     glGenTextures(1, &t.id);
@@ -1454,6 +1459,7 @@ bool Renderer::makeTexture(const PendingUpload& up, size_t bytes, Tex& t) {
 static void recycleUpload(PendingUpload& up) {
     uploadQueue::recycleBuffer(std::move(up.rgba));
     up.rgba = std::vector<uint8_t>();
+    up.alpha = std::vector<uint8_t>();   // 0.4.0: прежняя альфа текстуры (после обмена) отдаётся системе
 }
 
 // Спринт 31: запись в существующую текстуру через GL_PIXEL_UNPACK_BUFFER. Данные копируются в буфер драйвера
@@ -1481,7 +1487,8 @@ bool Renderer::uploadViaPbo(const PendingUpload& up) {
 void Renderer::uploadPending() {
     size_t uploaded = 0, processed = 0;
     PendingUpload up;
-    while (uploaded < kUploadBytesPerFrame) {
+    // 0.4.0: во время Play - все рисунки кадра за один кадр GL (UploadBudgetPolicy), иначе прежние 16 МБ
+    while (uploadbudget::mayTakeMore(uploaded, playback_)) {
         if (up.rgba.capacity()) recycleUpload(up);
         // Спринт 66: пока идёт штрих, текстура его слоя не подменяется. Раньше рисунок кадра, загруженный посреди
         // штриха, перезаписывал слой, а копия «до» (backupTex_) оставалась от прежнего рисунка: каждое запекание
@@ -1509,8 +1516,13 @@ void Renderer::uploadPending() {
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, up.width, up.height, GL_RGBA, GL_UNSIGNED_BYTE, up.rgba.data());
             glGenerateMipmap(GL_TEXTURE_2D);
             if (checkGl("uploadPending reuse")) {
-                if (t.alpha.size() != static_cast<size_t>(up.width) * up.height) t.alpha.resize(static_cast<size_t>(up.width) * up.height);
-                for (size_t i = 0; i < t.alpha.size(); ++i) t.alpha[i] = up.rgba[i * 4 + 3];
+                // 0.4.0: альфа готова с потока загрузчика - обмен буферами вместо прохода по пикселям на GL-потоке
+                if (uploadbudget::alphaReady(up.alpha.size(), up.width, up.height)) {
+                    t.alpha.swap(up.alpha);
+                } else {
+                    if (t.alpha.size() != static_cast<size_t>(up.width) * up.height) t.alpha.resize(static_cast<size_t>(up.width) * up.height);
+                    for (size_t i = 0; i < t.alpha.size(); ++i) t.alpha[i] = up.rgba[i * 4 + 3];
+                }
                 uploaded += up.rgba.size();
                 dropFxEntry(up.layerId);
                 touchTex(up.layerId);
