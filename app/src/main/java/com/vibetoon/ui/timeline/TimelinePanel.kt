@@ -164,6 +164,8 @@ fun TimelinePanel(
     var cellDrag by remember { mutableStateOf<IntArray?>(null) }
     // 0.3.3: ручки красной рамки: слой, начало рисунка, новое начало, новый конец (призрак до отпускания)
     var cellResize by remember { mutableStateOf<IntArray?>(null) }
+    // 0.4.1: длина проекта, которую даст отпускание ручки рамки (авто-длина таймлайна) - полоса и «/ время» меняются вживую
+    var liveDuration by remember { mutableStateOf<Int?>(null) }
     // 0.3.6: выделенные рисунки (буфер) и время, когда долгое нажатие взял рисунок (долгое нажатие строки тогда молчит)
     val cellPickAll by vm.cellPick.collectAsStateWithLifecycle()
     val cellLongAt = remember { longArrayOf(0L) }
@@ -232,6 +234,8 @@ fun TimelinePanel(
     }
     val shownRows = remember(rows, keyedIds, keyMode) { if (keyMode) com.vibetoon.domain.anim.KeyMode.rows(rows, keyedIds) else rows }
     val duration = animation.settings.durationFrames
+    // 0.4.1: показанная длина: пока тянут ручку рамки рисунка - будущая (жесты и масштаб - по настоящей длине)
+    val shownDuration = liveDuration ?: duration
     val fps = animation.settings.fps
 
     // Обычный тап: выбрать слой (группа - свернуть/развернуть); в режиме мультивыделения - добавить/убрать
@@ -306,6 +310,18 @@ fun TimelinePanel(
         var selectMode by remember { mutableStateOf(false) }
         val phone = com.vibetoon.ui.shell.LocalPhone.current
         var toolsOpen by remember { mutableStateOf(false) }
+        // 0.4.3: на телефоне вторая строка инструментов спрятана за «Ещё ⋮»: шаг урока с её кнопкой («Магнит», «Кривые (Easing)»,
+        // «Список ключей», «Длительность и FPS»…) раскрывает строку сам и сворачивает, если раскрыл сам
+        val toolsCoach = com.vibetoon.domain.tutorial.CoachMenuTargets.needsTimelineTools(com.vibetoon.ui.shell.Coach.session?.steps?.getOrNull(com.vibetoon.ui.shell.Coach.index)?.targets)
+        var toolsByCoach by remember { mutableStateOf(false) }
+        LaunchedEffect(toolsCoach, phone) {
+            if (!phone) return@LaunchedEffect
+            when (com.vibetoon.domain.tutorial.CoachMenuTargets.openAction(toolsCoach, toolsByCoach)) {
+                true -> if (!toolsOpen) { toolsOpen = true; toolsByCoach = true }
+                false -> { toolsOpen = false; toolsByCoach = false }
+                null -> Unit
+            }
+        }
         if (onionDialog) OnionSkinDialog(vm) { onionDialog = false }   // спринт 37: до/после - свои глубина, прозрачность, цвет
         // спринт 51: точное время плашки и настройки лесенки
         var showExactTime by remember { mutableStateOf(false) }
@@ -329,7 +345,7 @@ fun TimelinePanel(
             TlIcon(Icons.Default.LastPage, "В конец") { vm.goEnd() }
             // в открытой сцене время считается от её начала, справа - длина сцены
             FrameFieldHost(frameS, fps, activeSc?.start ?: 0, (activeSc?.length ?: duration) - 1, vm::scrubTo)
-            Text("/ ${TimeFormat.format(activeSc?.length ?: duration, fps)}", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text("/ ${TimeFormat.format(activeSc?.length ?: shownDuration, fps)}", fontSize = 12.sp, maxLines = 1, softWrap = false)
             TlIcon(Icons.Default.AutoAwesome, "Эффекты (FX)", active = fx) { vm.toggleFx() }
             TlIcon(com.vibetoon.ui.VtIcons.OnionSkin, "Калька (Onion Skin)", active = onion, onLong = { onionDialog = true }) { vm.toggleOnion() }
             TlIcon(Icons.Default.Repeat, "Зацикливание", active = loop) { vm.toggleLoop() }
@@ -347,7 +363,8 @@ fun TimelinePanel(
                 modifier = Modifier.coachTarget("◆ Add Key")   // спринт 45: цель вводного тура
             ) { Text(if (hasKey) "◇ Delete Key" else "◆ Add Key", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             TlIcon(Icons.Default.HighlightAlt, "Выделение ключей рамкой", active = selectMode) { selectMode = !selectMode; if (!selectMode) vm.clearKeySelection() }
-            if (phone) TlIcon(Icons.Default.MoreVert, "Ещё", active = toolsOpen) { toolsOpen = !toolsOpen }
+            // 0.4.2: стрелка урока к «Ещё ⋮» таймлайна (кнопка шага спрятана под ней на телефоне)
+            if (phone) Box(Modifier.coachTarget(com.vibetoon.domain.tutorial.CoachLayer.MORE_TIMELINE)) { TlIcon(Icons.Default.MoreVert, "Ещё", active = toolsOpen) { toolsOpen = !toolsOpen } }
             TlIcon(Icons.Default.Eject, if (collapsed) "Развернуть таймлайн" else "Свернуть таймлайн", active = collapsed) { onToggleCollapse() }
         }
         // ---- Выделение ключей: копировать / вырезать / вставить / удалить пачкой ----
@@ -572,7 +589,7 @@ fun TimelinePanel(
             val i = shownRows.indexOfFirst { it.layer.id == selected }
             if (i >= 0) vScroll.animateScrollTo(com.vibetoon.domain.ui.TimelineRows.top(i, rowOffsetsNow.value).toInt().coerceAtMost(vScroll.maxValue))
         }
-        val contentW = frameW * duration
+        val contentW = frameW * shownDuration
         val measurer = rememberTextMeasurer()
         val lineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
         val textColor = MaterialTheme.colorScheme.onSurface
@@ -655,7 +672,7 @@ fun TimelinePanel(
                 ) {
                     // рисуем только видимую часть линейки (длинные проекты - тысячи кадров)
                     val first = ((hScroll.value / frameWPx).toInt() - 2).coerceAtLeast(0)
-                    val last = (first + (viewportPx / frameWPx).toInt() + 5).coerceAtMost(duration - 1)
+                    val last = (first + (viewportPx / frameWPx).toInt() + 5).coerceAtMost(shownDuration - 1)
                     // подписи секунд не чаще, чем раз в ~70dp; мелкие деления кадров - только при крупном масштабе
                     val labelEvery = max(1, ceil(70.dp.toPx() / (fps * frameWPx)).toInt())
                     for (f in first..last) {
@@ -1098,9 +1115,12 @@ fun TimelinePanel(
                                 // спринт 66: рисунок покадрового слоя перетаскивается за свой квадрат (раньше перенести было нельзя);
                                 // стоит раньше clipGestures - захват рисунка важнее переноса всей плашки
                                 .then(if (!cellDragOn) Modifier
-                                      else Modifier.cellDragGestures(l.id, frameWPx, clipNow, isSelNow, spansNow, frameS, vm, { cellResize = it },
+                                      else Modifier.cellDragGestures(l.id, frameWPx, clipNow, isSelNow, spansNow, frameS, vm, { r ->
+                                          cellResize = r
+                                          liveDuration = r?.takeIf { it.size >= 6 }?.let { vm.previewCellResizeDuration(it[0], it[1], it[4], it[5]) }
+                                      },
                                           onLong = { cellLongAt[0] = android.os.SystemClock.uptimeMillis(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) { cellDrag = it })
-                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, cellOwns = if (cellDragOn) spansNow else null)
+                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, cellOwns = if (cellDragOn) spansNow else null, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
                                 .background(
                                     when {
                                         isSel -> accent.copy(alpha = 0.12f)
@@ -1325,7 +1345,7 @@ fun TimelinePanel(
                         Canvas(
                             Modifier
                                 .width(contentW).height(ROW_H)
-                                .clipGestures(a.id, frameWPx, aclipNow, aSelNow, vm)
+                                .clipGestures(a.id, frameWPx, aclipNow, aSelNow, vm, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
                                 .background(if (a.id in selection) accent.copy(alpha = 0.12f) else Color.Transparent)
                                 .combinedClickable(onClick = { if (multi) vm.toggleSelect(a.id) else vm.selectLayer(a.id) }, onLongClick = { longRow(a.id) })
                         ) {
@@ -1402,7 +1422,7 @@ fun TimelinePanel(
         }
         }
     }
-    if (showSettings) TimelineSettingsDialog(duration, fps, vm::setTimeline) { showSettings = false }
+    if (showSettings) TimelineSettingsDialog(duration, fps, vm::setTimeline, vm.autoTimelineLength(), vm::setAutoTimelineLength) { showSettings = false }
     if (showScenes) ScenesDialog(vm, scenes, activeSc ?: sceneNow, activeSc != null, fps, scenePlayOnly) { showScenes = false }
     if (showHierarchy) TransformHierarchyDialog(vm, selected) { showHierarchy = false }
     selected?.let { sid -> if (showKeyList) KeyListDialog(vm, sid) { showKeyList = false } }
@@ -1474,8 +1494,10 @@ private fun FrameField(frame: Int, fps: Int, max: Int, onFrame: (Int) -> Unit) {
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) -> Unit, autoLength0: Boolean = true,
+                                   onAutoLength: (Boolean) -> Unit = {}, onDismiss: () -> Unit) {
     var frames by remember { mutableStateOf(duration.toString()) }
+    var autoLength by remember { mutableStateOf(autoLength0) }
     var rate by remember { mutableStateOf(fps.toString()) }
     var time by remember { mutableStateOf(TimeFormat.durationText(duration, fps)) }
     val f = com.vibetoon.domain.anim.FrameRates.parse(rate)
@@ -1545,6 +1567,15 @@ private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) 
         )
         if (f != null) Text("Наибольшая длительность при этой частоте: {}".replace("{}", TimeFormat.formatDuration(TimeFormat.MAX_DURATION_FRAMES, f)),
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        // 0.4.1: авто-длина таймлайна - переключатель здесь же, где задают длительность
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Авто-длина таймлайна", fontSize = 14.sp)
+                Text("Длина проекта следует за последним рисунком или слоем: удлинили его за конец - проект растёт, укоротили у конца - сжимается. Undo отменяет и то, и другое",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            }
+            androidx.compose.material3.Switch(checked = autoLength, onCheckedChange = { autoLength = it; onAutoLength(it) })
+        }
         if (f != null && com.vibetoon.domain.anim.FrameRates.exceedsDisplay(f, refresh))
             Text("Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все"
                 .replace("{}", com.vibetoon.domain.anim.FrameRates.shownPerSecond(f, refresh).toString()),
@@ -1680,6 +1711,7 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                 val prevEnd = all.filter { it[0] < s0 }.maxOfOrNull { it[1] } ?: 0
                 var value = if (mode == 2) e0 - s0 else s0
                 var moved = false
+                var shown = Int.MIN_VALUE   // 0.4.1: призрак и будущая длина проекта - только при смене кадра, не на каждое событие
                 try {
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -1689,7 +1721,10 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                         if (frames != 0) moved = true
                         value = if (mode == 2) com.vibetoon.domain.project.FrameRipple.draggedLength(e0 - s0, frames, com.vibetoon.ui.MAX_FRAME_HOLD)
                                 else (s0 + frames).coerceIn(maxOf(prevEnd, e0 - com.vibetoon.ui.MAX_FRAME_HOLD, 0), e0 - 1)
-                        resizePreview(if (mode == 2) intArrayOf(id, s0, s0, s0 + value) else intArrayOf(id, s0, value, e0))
+                        if (value != shown) {
+                            shown = value
+                            resizePreview(if (mode == 2) intArrayOf(id, s0, s0, s0 + value, mode, value) else intArrayOf(id, s0, value, e0, mode, value))
+                        }
                         if (!c.pressed) break
                         c.consume()
                     }
@@ -1718,10 +1753,18 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
         }
     }
 
+/**
+ * Края и перенос плашки слоя. 0.4.3: палец у края окна таймлайна - таймлайн сам прокручивается ([edgeScroll] в [scope]),
+ * плашка едет вместе с ним; с «Авто-длиной» плашка уходит за конец проекта и проект растёт вживую (одна запись Undo).
+ * Позиция пальца считается от абсолютной координаты в содержимом, а не суммой приращений: прокрутка не даёт рывков.
+ */
 private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, selected: State<Boolean>, vm: MainViewModel,
-                                  cellOwns: State<List<IntArray>>? = null): Modifier =
+                                  cellOwns: State<List<IntArray>>? = null,
+                                  scope: CoroutineScope? = null, hScroll: ScrollState? = null, viewportPx: () -> Int = { 0 }): Modifier =
     pointerInput(id, frameWPx) {
         val grab = HANDLE_GRAB_W.toPx()
+        val edge = 48.dp.toPx()
+        val maxStep = 18.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (down.isConsumed) return@awaitEachGesture   // 0.3.3: касание взяла ручка рамки рисунка
@@ -1743,25 +1786,16 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
             }
             if (mode == 0) return@awaitEachGesture
             if (mode != 3) down.consume()
-            var pos = if (mode == 2) ex else sx
-            var moved = 0f
+            val anchor = if (mode == 2) ex else sx
+            var fingerX = down.position.x
             var dragging = mode != 3
-            while (true) {
-                val ev = awaitPointerEvent(PointerEventPass.Initial)
-                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                if (!c.pressed || c.isConsumed) break
-                val dx = c.positionChange().x
-                if (!dragging) {
-                    moved += dx
-                    if (abs(moved) > viewConfiguration.touchSlop) dragging = true else continue
-                    pos += moved
-                } else {
-                    pos += dx
-                }
-                c.consume()
-                val f = (pos / frameWPx).roundToInt()
+            var lastF = Int.MIN_VALUE
+            val th = (10.dp.toPx() / frameWPx).roundToInt().coerceAtLeast(1)
+            fun apply() {
+                val f = ((anchor + fingerX - down.position.x) / frameWPx).roundToInt()
+                if (f == lastF) return   // тот же кадр - без пересчёта и пересборки сцены
+                lastF = f
                 // спринт 51: магнит - края плашки прилипают к флажкам, плейхеду и краям соседних плашек
-                val th = (10.dp.toPx() / frameWPx).roundToInt().coerceAtLeast(1)
                 val len = clip.value.length
                 when (mode) {
                     1 -> vm.setClip(id, vm.snapClipDrag(id, 1, f, clip.value.end, th), clip.value.end)
@@ -1769,6 +1803,22 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
                     else -> vm.moveClipTo(id, vm.snapClipDrag(id, 3, f, f + len, th))
                 }
             }
+            var job: Job? = null
+            try {
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!c.pressed || c.isConsumed) break
+                    fingerX = c.position.x
+                    if (!dragging) {
+                        if (abs(fingerX - down.position.x) > viewConfiguration.touchSlop) dragging = true else continue
+                    }
+                    c.consume()
+                    if (job == null && scope != null && hScroll != null)
+                        job = scope.edgeScroll(hScroll, viewportPx, edge, maxStep, { fingerX }) { used -> fingerX += used; apply() }
+                    apply()
+                }
+            } finally { job?.cancel() }
         }
     }
 

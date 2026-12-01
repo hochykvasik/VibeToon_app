@@ -382,6 +382,11 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
             fontSize = 12.sp, maxLines = 1,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         )
+        // 0.4.1: подсказка камеры - сцена в кадре едет в обратную сторону, это логика камеры, а не ошибка
+        if (s.count == 1 && !s.isGroup && vm.layerType(s.id) == "Камера") Text(
+            "Камера: двигаете камеру вправо - сцена в кадре едет влево, приближаете - всё становится крупнее. Это логика камеры, а не ошибка: сцена стоит, двигается взгляд",
+            fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth()
+        )
         // спринт 44: кривая только выбранного ключа (тап по ромбу или плейхед на ключе)
         if (s.count == 1) com.vibetoon.ui.timeline.KeyCurveSection(vm, s.id)
         // спринт 46: ключи времени символа - те же пресеты и «График…»
@@ -419,7 +424,7 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
             NumberField("Пивот Y", s.pivotY, "px", on, { vm.setPivot(s.id, s.pivotX, it) }, Modifier.weight(1f), perPx = 1f)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = vm::pivotToCenter, enabled = on, modifier = Modifier.weight(1f).height(36.dp)) {
+            OutlinedButton(onClick = vm::pivotToCenter, enabled = on, modifier = Modifier.weight(1f).height(36.dp).coachTarget("Пивот в центр")) {   // 0.4.3: цель урока
                 Text("Пивот в центр", fontSize = 12.sp, maxLines = 1)
             }
             OutlinedButton(onClick = vm::pivotReset, enabled = on, modifier = Modifier.weight(1f).height(36.dp)) {

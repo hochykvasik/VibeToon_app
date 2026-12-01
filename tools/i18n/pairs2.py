@@ -134,7 +134,7 @@ GIF {}×{}, {} кадров|GIF {}×{}, {} frames
 Добавлено: {}|Added: {}
 Камера уже есть: выберите её в списке слоёв|The camera already exists: select it in the layer list
 Камера|Camera
-Камера: X/Y - смещение кадра, Scale - приближение, Rotation - поворот; ключи на таймлайне|Camera: X/Y - frame offset, Scale - zoom, Rotation - roll; keys on the timeline
+Камера: X/Y - смещение кадра, Scale - приближение, Rotation - поворот; ключи на таймлайне. Сцена в кадре едет в обратную сторону - так работает камера|Camera: X/Y - frame offset, Scale - zoom, Rotation - roll; keys on the timeline. The scene in the frame moves the opposite way - that is how a camera works
 Добавлен текст|Text added
 Не удалось добавить текст|Could not add text
 Не удалось передать изображение в графику|Could not send the image to the renderer
@@ -1890,7 +1890,7 @@ Hold - резкая смена формы. Остальные переходы �
 Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью|Import PSD, images, video or audio from “Actions” (top left); you can start drawing with the brush right away
 PSD проекта уже разложен на слои: выберите другой PSD или «Действия» → «PSD в текущий проект»|The project PSD is already split into layers: pick another PSD or “Actions” → “PSD into current project”
 Слой костей создан: режим «Кости» и «+Кость» рисуют кости этого слоя|Bone layer created: the “Bones” mode and “+Bone” draw bones of this layer
-Выберите слой (или ⊕ → «Анимационный (покадровый)») - на нём ведётся покадровая анимация|Select a layer (or ⊕ → “Animation (frame-by-frame)”): frame-by-frame animation lives on it
+Выберите слой (или ⊕ → «Покадровая анимация (лесенка)») - на нём ведётся покадровая анимация|Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): frame-by-frame animation lives on it
 Анимационный слой «{}»: рисуйте, «+ Кадр» ставит следующий рисунок|Animation layer “{}”: draw, “+ Frame” creates the next drawing
 Сначала создайте сетку: «Авто-сетка» или «+Пин» по слою|Create a mesh first: “Auto mesh” or “+Pin” on the layer
 Сетка: выберите слой и нажмите «Авто-сетка» или коснитесь его инструментом «+Пин»|Mesh: select a layer and tap “Auto mesh”, or touch it with the “+Pin” tool
@@ -1900,18 +1900,18 @@ PSD проекта уже разложен на слои: выберите др�
 Сверху слева: импорт PSD, SVG, картинок, секвенций, видео и звука, текст, камера, вид холста, экспорт и настройки. Рядом - «Отменить» и «Повторить».|Top left: import PSD, SVG, images, sequences, video and sound, text, camera, canvas view, export and settings. Next to it are “Undo” and “Redo”.
 «Трансформ» двигает, вращает и масштабирует; ниже - Выделение, Кисть, Ластик, Смазка, Заливка, Пипетка, Текст, Путь, Warp, Перспектива и Liquify. В режимах «Кости» и «Сетка» сверху появляются их инструменты.|“Transform” moves, rotates and scales; below it are Selection, Brush, Eraser, Smudge, Fill, Color Picker, Text, Path, Warp, Perspective and Liquify. In the “Bones” and “Mesh” modes their own tools appear at the top.
 «Объект» - обычная работа со слоями, «Кости» - скелет персонажа, «Сетка» - Mesh и пины для мягкой деформации картинки.|“Object” is regular layer work, “Bones” is the character skeleton, “Mesh” is a mesh with pins for soft image deformation.
-Вкладка «Слои» справа: глаз скрывает, замок блокирует, ручка ≡ справа в строке меняет порядок и кладёт слой в группу. Зажмите строку - меню слоя. Кнопка ⊕ над списком добавляет новый слой: пиксельный, покадровый, векторный, группу, фон.|The “Layers” tab on the right: the eye hides, the lock locks, the ≡ handle on the right of a row reorders and drops the layer into a group. Press and hold a row for the layer menu. The ⊕ button above the list adds a new layer: pixel, frame-by-frame, vector, group, background.
+Вкладка «Слои» справа: глаз скрывает, замок блокирует, ручка ≡ справа в строке меняет порядок и кладёт слой в группу. Зажмите строку - меню слоя. Кнопка ⊕ над списком добавляет новый слой: «Слой для рисования», покадровую анимацию, векторный слой, группу, фон.|The “Layers” tab on the right: the eye hides, the lock locks, the ≡ handle on the right of a row reorders and puts the layer into a group. Hold a row for the layer menu. The ⊕ button above the list adds a new layer: “Drawing layer”, frame-by-frame animation, vector layer, group, background.
 над списком слоёв|above the layer list
 Вкладка «Свойства»: положение, масштаб, поворот, цвет, «Обрезка» и «Эффекты» (размытие, свечение, Turbulent). Прозрачность «Непр.» и режим наложения (Multiply, Screen…) - под списком слоёв у выбранного слоя.|The “Properties” tab: position, scale, rotation, color, “Crop” and “Effects” (blur, glow, Turbulent). Opacity “Opac.” and the blend mode (Multiply, Screen…) are below the layer list for the selected layer.
 Выберите объект, поставьте плейхед на кадр, измените объект и нажмите «◆ Add Key». Между ключами движение считается само; «Кривые (Easing)» на панели инструментов таймлайна задают плавность.|Select an object, put the playhead on a frame, change the object and tap “◆ Add Key”. Motion between keys is computed automatically; “Curves (Easing)” on the timeline toolbar sets the smoothness.
 Покадровая анимация|Frame-by-frame animation
-Выберите слой (или ⊕ → «Анимационный (покадровый)»): под панелью воспроизведения появится строка рисунков. «+ Кадр» ставит следующий чистый рисунок длиной «Новый кадр: N» (плашку можно тянуть). «Длина:» − / + меняет длину рисунка. «Калька (Onion Skin)» показывает прошлые рисунки красным, будущие зелёным. Подробно - урок «Покадровая анимация».|Select a layer (or ⊕ → “Animation (frame-by-frame)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” (you can drag the chip). “Length:” − / + changes the drawing length. “Onion skin” shows past drawings in red and future ones in green. Details are in the “Frame-by-frame animation” lesson.
+Выберите слой (или ⊕ → «Покадровая анимация (лесенка)»): под панелью воспроизведения появится строка рисунков. «+ Кадр» ставит следующий чистый рисунок длиной «Новый кадр: N» (плашку можно тянуть). «Длина:» − / + меняет длину рисунка. «Калька (Onion Skin)» показывает прошлые рисунки красным, будущие зелёным. Подробно - урок «Покадровая анимация».|Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): a drawings row appears below the playback bar. “+ Frame” adds the next blank drawing with the length “New frame: N” (you can drag the chip). “Length:” − / + changes the drawing length. “Onion skin” shows past drawings in red and future ones in green. Details are in the “Frame-by-frame animation” lesson.
 строка рисунков под панелью воспроизведения (у выбранного слоя)|drawings row below the playback bar (for the selected layer)
 В режиме «Сетка» выберите слой и нажмите «Авто-сетка» - или инструментом «+Пин» коснитесь слоя, сетка построится сама. Пины гнут картинку плавно, как резину: «+Пин» ставит пин, «Пин» тянет его.|In the “Mesh” mode select a layer and tap “Auto mesh” - or touch the layer with the “+Pin” tool and the mesh is built automatically. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.
 Каждая тема подробно - в карточках ниже: холст, текст, покадровая анимация, кости, Mesh, слои, липсинг, таймлайн.|Each topic in detail is in the cards below: canvas, text, frame-by-frame animation, bones, mesh, layers, lip sync, timeline.
 Рисунки, длина кадра и калька|Drawings, frame length and onion skin
 Покадровый слой|Frame-by-frame layer
-Нажмите ⊕ над списком слоёв и выберите «Анимационный (покадровый)». Пока слой выбран, под панелью воспроизведения видна строка рисунков: «< Кадр», «Кадр >», «+ Кадр», «Дубль кадра», «Удалить кадр», «Длина:» − / + и «Новый кадр: N».|Tap ⊕ above the layer list and choose “Animation (frame-by-frame)”. While the layer is selected, the drawings row is visible below the playback bar: “< Frame”, “Frame >”, “+ Frame”, “Duplicate frame”, “Delete frame”, “Length:” − / + and “New frame: N”.
+Нажмите ⊕ над списком слоёв и выберите «Покадровая анимация (лесенка)». Пока слой выбран, под панелью воспроизведения видна строка рисунков: «< Кадр», «Кадр >», «+ Кадр», «Дубль кадра», «Удалить кадр», «Длина:» − / + и «Новый кадр: N».|Tap ⊕ above the layer list and choose “Frame-by-frame animation (stepped)”. While the layer is selected, the drawings row is visible below the playback bar: “< Frame”, “Frame >”, “+ Frame”, “Duplicate frame”, “Delete frame”, “Length:” − / + and “New frame: N”.
 меню кнопки ⊕|⊕ button menu
 Первый рисунок|First drawing
 Выберите «Кисть» и нарисуйте первую фазу прямо на холсте.|Choose “Brush” and draw the first pose right on the canvas.
@@ -2540,4 +2540,211 @@ MP4 не хранит прозрачность: прозрачный фон пр
 Свой цвет фона…|Custom background color…
 Добавить слой «Фон» (можно рисовать текстуру)|Add a “Background” layer (you can paint a texture)
 Фон меняется сразу на холсте и в экспорте и сохраняется в проекте (.tsproj). Прозрачный фон: PNG, GIF и MOV сохраняют прозрачность, MP4 и JPEG заливают его выбранным цветом. Изменение можно отменить через Undo.|The background changes immediately on the canvas and in export and is saved in the project (.tsproj). Transparent background: PNG, GIF and MOV keep transparency; MP4 and JPEG fill it with the chosen color. You can undo the change.
+Закончить рисование|Finish drawing
+Круглая кнопка кисти|Round brush button
+Линейка и симметрия|Ruler and symmetry
+Настройка недоступна|Setting unavailable
+Настройки инструмента|Tool settings
+Палец (смазка)|Finger (smudge)
+Панель рисования|Drawing bar
+Полная панель|Full bar
+Рисовать поверх холста|Draw over the canvas
+Стабилизатор|Stabilizer
+У этого инструмента нет настроек: жесты - прямо на холсте|This tool has no settings: use gestures right on the canvas
+Упростить и закончить|Simplify and finish
+Упростить панель|Simplify bar
+Чем больше, тем плавнее линия и сильнее отставание от пальца|Higher values give smoother lines but more lag behind your finger
+Чистый холст|Clean canvas
+В правом верхнем углу чистого холста - две круглые кнопки. «Рисовать поверх холста» включает панель рисования, повторное нажатие возвращает простой просмотр. «Выйти из полного экрана» возвращает все панели редактора. Урок откроет чистый холст сам.|The top right corner of the clean canvas has two round buttons. “Draw over the canvas” turns on the drawing bar; tapping it again returns to plain viewing. “Exit full screen” brings back all editor panels. The lesson opens the clean canvas for you.
+Внизу: «Инструменты» (заливка, лассо, палец, пипетка, текст), «Настройки инструмента», круг «Цвет» по центру и «Слои». Сверху: «Отменить» и «Линейка и симметрия». Кисти, симметрия и слои те же, что в обычном режиме.|At the bottom: “Tools” (fill, lasso, finger, color picker, text), “Tool settings”, the “Color” wheel in the center and “Layers”. At the top: “Undo” and “Ruler and symmetry”. Brushes, symmetry and layers are the same as in the normal mode.
+На чистом холсте два пальца вращают и масштабируют вид, а рисует один палец или перо - как в обычном режиме.|On the clean canvas two fingers rotate and zoom the view, while one finger or the stylus draws - just like in the normal mode.
+верхние круглые кнопки при рисовании поверх холста|top round buttons while drawing over the canvas
+верхняя панель, справа (на телефоне - в меню ⋮)|top bar, on the right (on a phone - in the ⋮ menu)
+включите полный экран (кнопка «Полный экран» вверху), затем круглую кнопку кисти в правом верхнем углу|turn on full screen (the “Full screen” button at the top), then the round brush button in the top right corner
+включите полный экран кнопкой «Полный экран» на верхней панели (на телефоне - под «Ещё» ⋮)|turn on full screen with the “Full screen” button on the top bar (on a phone - under “More” ⋮)
+нижняя панель рисования, по центру|drawing bar at the bottom, center
+нижняя панель рисования, слева|drawing bar at the bottom, left
+нижняя панель рисования, слева от круга цвета|drawing bar at the bottom, left of the color wheel
+нижняя панель рисования, справа|drawing bar at the bottom, right
+нижняя панель рисования, справа от круга цвета|drawing bar at the bottom, right of the color wheel
+нижняя панель рисования, у правого края|drawing bar at the bottom, at the right edge
+правый верхний угол в полном экране|top right corner in full screen
+Это не QR-код кисти VibeToon|This is not a VibeToon brush QR code
+QR-код кисти повреждён: отсканируйте ещё раз|The brush QR code is damaged: scan it again
+QR-код из более новой версии VibeToon: обновите приложение|The QR code is from a newer VibeToon version: update the app
+На картинке не найден QR-код: снимите его крупнее и ровнее|No QR code found in the picture: shoot it larger and straighter
+Кисть «{}» импортирована без текстуры: её нет в QR-коде и на этом устройстве. Загрузите пакет .vtbrush с этой кистью, чтобы получить текстуру|Brush “{}” was imported without its texture: it is neither in the QR code nor on this device. Load the .vtbrush package with this brush to get the texture
+Кисть из QR-кода добавлена: {}|Brush from QR code added: {}
+QR-код кисти сохранён|Brush QR code saved
+Не удалось сохранить QR-код|Could not save the QR code
+Кисть через QR-код|Brush via QR code
+«QR-код…» показывает QR-код выбранной кисти: другое устройство сканирует его прямо с экрана, картинку можно отправить или сохранить. «Из QR-кода…» читает QR снимком камеры или с картинки. Большая текстура в QR-код не помещается - кисть с ней переносит файл .vtbrush.|“QR code…” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code…” reads a QR code from a camera shot or a picture. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.
+QR-код…|QR code…
+Из QR-кода…|From QR code…
+QR-код кисти|Brush QR code
+Кисть не помещается в QR-код: перенесите её пакетом .vtbrush|The brush does not fit in a QR code: transfer it as a .vtbrush package
+Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Из QR-кода…»|Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”
+Текстура не поместилась в QR-код ({}): получатель увидит кисть без неё. Чтобы передать кисть с текстурой, отправьте пакет .vtbrush|The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package
+Сохранить PNG…|Save PNG…
+Кисть из QR-кода|Brush from QR code
+Снимите QR-код камерой крупно и ровно или выберите картинку с ним (скриншот, присланный PNG)|Shoot the QR code large and straight with the camera, or pick a picture with it (a screenshot, a received PNG)
+Снять камерой|Take a photo
+Кисть добавляется к своим, существующие не меняются|The brush is added to your own; existing ones stay unchanged
+Поделиться…|Share…
+Выбрать картинку|Choose a picture
+нижняя панель рисования|drawing bar at the bottom
+{} · проект укорочен до {} кадров|{} · project shortened to {} frames
+Камера: двигаете камеру вправо - сцена в кадре едет влево, приближаете - всё становится крупнее. Это логика камеры, а не ошибка: сцена стоит, двигается взгляд|Camera: move the camera right and the scene in the frame moves left; zoom in and everything gets bigger. This is camera logic, not a bug: the scene stays, the view moves
+Слои и ползунки|Layers and sliders
+Слой для рисования|Drawing layer
+панель «Слои» на чистом холсте, сверху|“Layers” panel on the clean canvas, top
+Типы слоёв и слой Камера|Layer types and the Camera layer
+Какой слой выбрать и как работает камера|Which layer to pick and how the camera works
+Где добавить слой|Where to add a layer
+Кнопка ⊕ над списком слоёв открывает меню типов. Новичку обычно нужен только «Слой для рисования»: пустой прозрачный слой для кисти и ластика.|The ⊕ button above the layer list opens the menu of types. A beginner usually needs only “Drawing layer”: an empty transparent layer for the brush and eraser.
+Рисунок и покадровая анимация|Drawing and frame-by-frame animation
+Слой для рисования хранит один рисунок, его двигают ключами. «Покадровая анимация (лесенка)» - слой, где у каждого кадра свой рисунок: «+ Кадр» на таймлайне, длина кадра, калька. Подробно - урок „Покадровая анимация“.|A drawing layer holds one drawing, you move it with keys. “Frame-by-frame animation (stepped)” is a layer where every frame has its own drawing: “+ Frame” on the timeline, frame length, onion skin. Details - the “Frame-by-frame animation” lesson.
+Покадровая анимация (лесенка)|Frame-by-frame animation (stepped)
+строка рисунков под панелью воспроизведения|drawings row under the playback bar
+Векторный слой, текст и картинки|Vector layer, text and pictures
+«Векторный» слой хранит линии как кривые: их можно править без потери качества. Текст, картинки, видео и звук добавляются из меню «Действия» и тоже становятся слоями.|A “Vector” layer stores lines as curves: you can edit them without losing quality. Text, pictures, video and sound are added from the “Actions” menu and become layers too.
+Группы и символы|Groups and symbols
+«Группа» (папка) собирает слои: их можно двигать, прятать и анимировать вместе. «Создать символ» в меню слоя превращает слои в символ - повторяемый объект со своим временем, например рот для липсинга.|A “Group” (folder) gathers layers: you can move, hide and animate them together. “Create symbol” in the layer menu turns layers into a symbol - a reusable object with its own time, for example a mouth for lip sync.
+долгое нажатие на строку слоя|long press on a layer row
+Маски и обтравка|Masks and clipping
+«Добавить маску слоя» прячет часть слоя: ластик на маске скрывает, кисть возвращает. Обтравка «Clip» показывает слой только там, где нарисован слой под ним - удобно для теней и бликов.|“Add layer mask” hides part of a layer: the eraser on the mask hides, the brush brings it back. “Clip” shows a layer only where the layer below is painted - handy for shadows and highlights.
+под списком слоёв, когда выбран один слой|under the layer list when one layer is selected
+Служебные слои|Helper layers
+«Слой-путь (Path)» задаёт траекторию для других слоёв, «Слой костей (Bones)» - скелет для персонажа, «Transform Layer (null)» - невидимый держатель: привязанные к нему слои повторяют его движение. Эти слои не рисуются в экспорте.|“Path layer” sets a trajectory for other layers, “Bone layer (Bones)” is a skeleton for a character, “Transform Layer (null)” is an invisible holder: layers linked to it repeat its motion. These layers are not drawn in the export.
+Слой Камера|Camera layer
+«Камера (Pan & Zoom)» - это взгляд зрителя на сцену. Она не рисуется: в кадр попадает то, что видит камера. В проекте одна камера; X и Y двигают её, Scale приближает, Rotation поворачивает.|“Camera (Pan & Zoom)” is the viewer's look at the scene. It is not drawn: the frame shows what the camera sees. A project has one camera; X and Y move it, Scale zooms, Rotation rolls it.
+меню кнопки ⊕ или «Действия»|⊕ button menu or “Actions”
+Почему сцена едет обратно|Why the scene moves the other way
+Двигаете камеру вправо - сцена в кадре едет влево; вверх - сцена уходит вниз; приближаете - всё становится крупнее. Это логика камеры, а не ошибка и не инверсия: сцена стоит на месте, двигается взгляд. Так снимают и в кино: чтобы герой оказался левее в кадре, камеру ведут вправо.|Move the camera right and the scene in the frame moves left; move it up and the scene goes down; zoom in and everything gets bigger. This is camera logic, not a bug or an inversion: the scene stays in place, the view moves. Films are shot the same way: to put the hero further left in the frame, the camera pans right.
+правая панель, рядом с вкладкой «Слои»|right panel, next to the “Layers” tab
+Как анимировать камеру|How to animate the camera
+Выберите камеру, на кадре 0 нажмите «◆ Add Key», перейдите на другой кадр, измените X, Y или Scale во вкладке «Свойства» и снова поставьте ключ. Между ключами камера плавно проедет; плавность настраивается в «Кривые (Easing)».|Select the camera, press “◆ Add Key” on frame 0, go to another frame, change X, Y or Scale in the “Properties” tab and add a key again. The camera glides smoothly between the keys; the smoothness is set in “Curves (Easing)”.
+Подсказка у камеры во вкладке «Свойства» напоминает: сцена в кадре едет в обратную сторону - так и должно быть.|The camera hint in the “Properties” tab reminds you: the scene in the frame moves the opposite way - that is how it should be.
+Движение вида пальцами по холсту не двигает камеру и не меняет экспорт - это только ваш взгляд в редакторе.|Moving the view with your fingers on the canvas does not move the camera and does not change the export - it is only your view in the editor.
+Кнопка ⊕ над списком: «Слой для рисования», «Покадровая анимация (лесенка)», векторный слой, группа, фон, камера, слой-путь и слой костей.|The ⊕ button above the list: “Drawing layer”, “Frame-by-frame animation (stepped)”, vector layer, group, background, camera, path layer and bone layer.
+Авто-длина таймлайна|Auto timeline length
+Длина проекта следует за последним рисунком или слоем: удлинили его за конец - проект растёт, укоротили у конца - сжимается. Undo отменяет и то, и другое|The project length follows the last drawing or layer: extend it past the end and the project grows, shorten it at the end and it shrinks. Undo reverts both
+Папка для слоёв|Folder for layers
+Пустой прозрачный слой: рисуйте кистью, стирайте ластиком|An empty transparent layer: paint with the brush, erase with the eraser
+Слой, где у каждого кадра свой рисунок: «+ Кадр» на таймлайне|A layer where every frame has its own drawing: “+ Frame” on the timeline
+Группа: соберите в неё слои, чтобы двигать и прятать их вместе|A group: put layers into it to move and hide them together
+Копия|Copy
+Покадровый|Frame-by-frame
+Папка|Folder
+Слоёв пока нет: нажмите «Слой для рисования»|No layers yet: press “Drawing layer”
+Длина проекта сама|Project length follows by itself
+Потяните край последней плашки или рисунка за конец таймлайна - проект удлинится; укоротите его у конца - сожмётся. Длина в шапке меняется сразу, пока вы тянете, «Отменить» возвращает прежнюю. Выключается в «Длительность и FPS» → «Авто-длина таймлайна».|Drag the edge of the last clip or drawing past the end of the timeline and the project gets longer; shorten it at the end and it shrinks. The length in the header changes right while you drag, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.
+окно «Длительность и FPS»|“Duration and FPS” window
+панель «Слои» на чистом холсте|“Layers” panel on the clean canvas
+под списком слоёв|under the layer list
+«Полный экран» на верхней панели прячет все панели редактора: остаётся только холст, его можно свободно вращать и масштабировать двумя пальцами. Так удобно рассмотреть рисунок целиком - и рисовать прямо в этом виде. На телефоне кнопка спрятана в меню ⋮ - урок покажет его пульсирующей стрелкой.|“Full screen” on the top bar hides all editor panels: only the canvas stays, and you can freely rotate and zoom it with two fingers. Handy for viewing the whole drawing - and for drawing right in this view. On a phone the button hides in the ⋮ menu - the lesson points at it with a pulsing arrow.
+«Слои» открывают крупную панель: у каждого слоя миниатюра, глаз, замок и непрозрачность в процентах, внизу ползунок с − и + и действия. «Слой для рисования» добавляет пустой слой, меню ⋮ рядом - векторный слой и группу (папку). На телефоне в альбомной ориентации ползунки размера и непрозрачности стоят в одной строке с нижней панелью. Урок откроет панель сам.|“Layers” opens a large panel: every layer has a thumbnail, an eye, a lock and its opacity in percent; at the bottom there is a slider with − and + and the actions. “Drawing layer” adds an empty layer, the ⋮ menu next to it adds a vector layer and a group (folder). On a phone in landscape the size and opacity sliders sit in one row with the bottom bar. The lesson opens the panel itself.
+Стрелка «Упростить панель» оставляет внизу только кисть, смену на ластик, цвет и выход - холсту больше места; стрелка вверх возвращает полную панель. «Закончить рисование» убирает панель и возвращает простой просмотр чистого холста.|The “Simplify bar” arrow leaves only the brush, the eraser swap, color and exit at the bottom - more room for the canvas; the up arrow brings the full bar back. “Finish drawing” hides the bar and returns to plain viewing of the clean canvas.
+Наложение, Alpha Lock и Clip|Blending, Alpha Lock and Clip
+Под списком слоёв: «Режим наложения» (Обычный, Умножение, Перекрытие, Затенение, Осветление и другие), «Замок прозрачности» - кисть рисует только по уже нарисованному, «Обтравочная маска» - слой виден только внутри слоя под ним. Сначала выберите слой. Урок откроет панель слоёв сам.|Under the layer list: “Blend mode” (Normal, Multiply, Overlay, Darken, Lighten and more), “Alpha lock” - the brush paints only over what is already drawn, “Clipping mask” - the layer shows only inside the layer below it. Select a layer first. The lesson opens the layers panel itself.
+панель «Слои» на чистом холсте, под списком|“Layers” panel on the clean canvas, under the list
+Окно кистей|Brush window
+У кисти и ластика «Настройки инструмента» открывают окно «Кисти»: список кистей с превью мазка и ползунки размера, непрозрачности, жёсткости, сглаживания и скорости → толщины. Кнопки − и + подстраивают точно, «Сброс» возвращает настройки выбранной кисти. Урок откроет окно сам.|For the brush and the eraser “Tool settings” opens the “Brushes” window: a brush list with stroke previews and sliders for size, opacity, hardness, smoothing and speed → thickness. The − and + buttons fine-tune, “Reset” restores the settings of the chosen brush. The lesson opens the window itself.
+окно поверх чистого холста|window over the clean canvas
+окно «Кисти»|“Brushes” window
+окно «Кисти», под ползунками|“Brushes” window, under the sliders
+Ластик и градиент|Eraser and gradient
+«Кисть ↔ Ластик» на нижней панели одним касанием меняет кисть на ластик и обратно. «Градиент» в меню «Инструменты»: проведите линию - цвет кисти плавно уходит в прозрачность от начала к концу. Урок откроет меню сам.|“Brush ↔ Eraser” on the bottom bar swaps the brush for the eraser and back with one tap. “Gradient” in the “Tools” menu: draw a line - the brush color fades smoothly to transparent from start to end. The lesson opens the menu itself.
+нижняя панель рисования, справа от кнопки кисти|drawing bar at the bottom, right of the brush button
+меню «Инструменты» на чистом холсте|“Tools” menu on the clean canvas
+Кисть ↔ Ластик|Brush ↔ Eraser
+Сглаживание|Smoothing
+Тонкая настройка…|Fine-tune…
+Векторный слой|Vector layer
+Группа (папка)|Group (folder)
+Линии и фигуры остаются гладкими при любом увеличении|Lines and shapes stay smooth at any zoom
+Замок слоя|Layer lock
+Режим наложения|Blend mode
+Перекрытие|Overlay
+Затенение|Darken
+Осветление|Lighten
+Мягкий свет|Soft light
+Осветление основы|Color dodge
+Затемнение основы|Color burn
+Alpha|Alpha
+Clip|Clip
+панель сетки над холстом|mesh panel above the canvas
+Порядок слоёв|Layer order
+Потяните строку за ручку «≡» справа: вверх или вниз меняет порядок, бросок на папку кладёт слой в неё. У верхнего и нижнего края список прокручивается сам. Новый слой встаёт прямо над выбранным, и список сам доезжает до него. Урок откроет панель сам.|Drag a row by the “≡” handle on the right: up or down changes the order, dropping it on a folder puts the layer inside. At the top and bottom edge the list scrolls by itself. A new layer appears right above the selected one, and the list scrolls to it. The lesson opens the panel itself.
+панель «Слои» на чистом холсте, справа у строки слоя|“Layers” panel on the clean canvas, on the right of a layer row
+Поставьте плейхед на ключ и нажмите «Кривые (Easing)» на панели инструментов таймлайна (на телефоне урок сам раскроет строку под кнопкой ⋮). Откроется «Кривая плавности»: вправо идёт время до следующего ключа, вверх - значение. «Пресеты» дают готовые кривые: Ease In (плавный старт), Ease Out (плавная остановка), Ease In-Out, Bounce (отскок), Elastic (пружина).|Put the playhead on a key and tap “Curves (Easing)” in the timeline toolbar (on a phone the lesson opens the row under the ⋮ button itself). “Easing curve” opens: time to the next key runs to the right, the value goes up. “Presets” offer ready curves: Ease In (soft start), Ease Out (soft stop), Ease In-Out, Bounce, Elastic (spring).
+Ползунок «Циклов» - от 2 до 16, кнопки − и + меняют на один. Одно движение ползунка - одна запись «Отменить». У «Туда-обратно» нечётное число приводит точно к следующему ключу, чётное возвращает движение к началу - на ключе будет скачок, окно предупредит. Нажмите «Готово» и проверьте Play.|The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and check Play.
+Потяните край последней плашки или рисунка за конец таймлайна, или перенесите всю плашку вправо - проект удлинится; у края окна таймлайн листается сам. Укоротите плашку у конца - сожмётся. Длина в шапке меняется сразу, «Отменить» возвращает прежнюю. Выключается в «Длительность и FPS» → «Авто-длина таймлайна».|Drag the edge of the last clip or drawing past the end of the timeline, or move the whole clip to the right, and the project gets longer; at the window edge the timeline scrolls by itself. Shorten the clip at the end and the project shrinks. The length in the header changes at once, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.
+вкладка «Свойства» у выбранного слоя|“Properties” tab of the selected layer
+Заливка вне выделения: коснитесь внутри выделенной области|Fill is outside the selection: tap inside the selected area
+Выделение как маска|Selection as a mask
+Обведите область инструментом «Выделение» (лассо, прямоугольник, овал или палочка) и включите «Кисть»: кисть, ластик, заливка и смазка рисуют только внутри выделения, мягкий край лассо - частично. Один штрих - одно «Отменить». «Снять выделение» на панели кисти снова открывает весь слой.|Outline an area with the “Selection” tool (lasso, rectangle, oval or magic wand) and turn on “Brush”: the brush, eraser, fill and smudge paint only inside the selection, the soft lasso edge partly. One stroke is one “Undo”. “Deselect” on the brush panel opens the whole layer again.
+панель кисти, пока есть выделение|brush panel, while a selection exists
+Размер кисти и стилус|Brush size and stylus
+Пока вы тянете поле «Размер» на панели кисти, в центре холста виден кружок будущего штриха. Кнопка «Стилус» рядом со «Стаб.» открывает быстрые настройки пера: стабилизация, кривая нажима, интерполяция, скорость → толщина, наклон, ластик на обратном конце и защита от ладони - те же, что в одноимённой вкладке настроек.|While you drag the “Size” field on the brush panel, a circle of the future stroke shows in the middle of the canvas. The “Stylus” button next to “Stab.” opens quick pen settings: stabilization, pressure curve, interpolation, speed → thickness, tilt, eraser on the back end and palm rejection - the same as in the settings tab of the same name.
+панель кисти, справа от «Стаб.»|brush panel, right of “Stab.”
+Стабилизатор, стилус и выделение|Stabilizer, stylus and selection
+«Стабилизатор» вверху: ползунок сглаживания и быстрые настройки пера (нажим, наклон, ластик на конце пера, защита от ладони). «Выделение» вверху: лассо, прямоугольник, овал, палочка и снятие выделения; пока оно есть, кисть рисует только внутри. Ползунок размера внизу показывает кружок кисти на холсте.|“Stabilizer” at the top: the smoothing slider and quick pen settings (pressure, tilt, eraser on the pen end, palm rejection). “Selection” at the top: lasso, rectangle, oval, magic wand and deselecting; while a selection exists, the brush paints only inside it. The size slider at the bottom shows the brush circle on the canvas.
+Кривая, кнопка пера и тестовая площадка - в «Настройки» → «Стилус»|Curve editing, pen button and test pad: “Settings” → “Stylus”
+Копия текущей кисти: правки сохранятся как своя кисть|Copy of the current brush: your edits will be saved as a custom brush
+Есть несохранённые правки: «Готово» сохранит их|There are unsaved edits: “Done” will save them
+Линейный|Linear
+Радиальный|Radial
+Стирающий|Erase
+Переименовать слой|Rename layer
+Радиальный и стирающий градиент|Radial and eraser gradient
+Пока включён «Градиент», над нижней панелью видны его настройки. «Линейный» ведёт цвет от точки касания к точке отпускания. «Радиальный»: первое касание ставит центр, протяжка задаёт радиус. «Стирающий» стирает рисунок от 100 % до 0 % - мягкий переход в прозрачность. Любой градиент остаётся внутри выделения. Урок включит градиент сам.|While “Gradient” is on, its settings show above the bottom bar. “Linear” runs the color from where you touch to where you lift. “Radial”: the first touch sets the center, dragging sets the radius. “Erase” erases the drawing from 100% to 0% for a soft fade to transparency. Any gradient stays inside the selection. The lesson turns the gradient on itself.
+строка над нижней панелью рисования|row above the bottom drawing bar
+строка настроек градиента|gradient settings row
+Долго нажмите на строку слоя в панели «Слои»: откроется окно «Имя слоя». Введите новое название и нажмите Готово - имя сменится в списке и в обычной вкладке слоёв. Переименование - отдельный шаг истории: отмена возвращает прежнее имя, повтор - новое. Урок откроет панель сам.|Long-press a layer row in the “Layers” panel: the “Layer name” window opens. Type a new name and tap Done - the name changes in the list and in the regular layers tab. Renaming is a separate history step: undo brings back the old name, redo the new one. The lesson opens the panel itself.
+Конструктор открывается на кисти, которой вы рисуете (встроенная станет копией). «Новая» создаёт кисть из текущих настроек, «Дублировать» - копию выбранной, «Удалить» убирает её. Правки - черновик: «Сохранить» записывает их, «Готово» тоже сохраняет несохранённое и закрывает окно.|The studio opens on the brush you are drawing with (a built-in one becomes a copy). “New” creates a brush from the current settings, “Duplicate” copies the selected one, “Delete” removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.
+«Сохранить» записывает кисть со всеми параметрами (разброс, узор, динамика) и сразу выбирает её. «Готово» сохраняет несохранённые правки и закрывает окно. На холсте и в превью меню кистей мазок такой же, как в песочнице.|“Save” writes the brush with all its settings (scatter, pattern, dynamics) and selects it at once. “Done” saves unsaved edits and closes the window. On the canvas and in the brush menu preview the stroke looks the same as in the sandbox.
+Рисование и чистый холст|Drawing and clean canvas
+«Кисть» на левой панели рисует прямо на холсте; выделение ограничивает кисть, ластик, заливку и градиент. «Полный экран» прячет панели: на чистом холсте есть своя панель рисования. Подробно - уроки „Рисование“, „Своя кисть“ и „Векторы“.|“Brush” on the left panel draws right on the canvas; a selection limits the brush, eraser, fill and gradient. “Full screen” hides the panels: the clean canvas has its own drawing bar. More in the “Drawing”, “Custom brush” and “Vectors” lessons.
+На панели кисти «Градиент» превращает жест в плавную заливку, рядом - его настройки: «Линейный» ведёт цвет от касания к отпусканию, «Радиальный» - касание ставит центр, протяжка задаёт радиус, «Стирающий» плавно уводит рисунок в прозрачность. Всё остаётся внутри выделения. Урок включит градиент сам.|On the brush bar, “Gradient” turns a drag into a smooth fill, with its settings next to it: “Linear” runs the color from touch to lift, “Radial” - the touch sets the center and the drag sets the radius, “Erase” fades the drawing smoothly to transparency. Everything stays inside the selection. The lesson turns the gradient on itself.
+панель кисти над холстом, когда включена кисть|brush bar above the canvas when the brush is on
+панель кисти, справа от «Градиент»|brush bar, right of “Gradient”
+Долгое нажатие на строку слоя открывает меню: «Переименовать» - введите имя и нажмите «Готово». Переименование - отдельный шаг, «Отменить» возвращает прежнее имя. На чистом холсте окно имени открывает долгое нажатие на строку в крупной панели слоёв.|A long press on a layer row opens its menu: “Rename” - type a name and tap “Done”. Renaming is a separate step, “Undo” brings back the old name. On the clean canvas the name window opens with a long press on a row in the large layers panel.
+«Векторный» слой хранит линии как кривые: их можно править без потери качества. Текст, картинки, видео и звук добавляются из меню «Действия» и тоже становятся слоями. Подробно о векторах - урок „Векторы“.|A “Vector” layer stores lines as curves: you can edit them without losing quality. Text, pictures, video and sound are added from the “Actions” menu and become layers too. More about vectors in the “Vectors” lesson.
+«Сбросить направляющие» выключает симметрию и сетки. Дальше - урок „Своя кисть“ про конструктор кистей, урок „Векторы“ про линии и фигуры без потери качества и урок „Покадровая анимация“: как оживить нарисованное.|“Reset guides” turns off symmetry and grids. Next: the “Custom brush” lesson about the brush builder, the “Vectors” lesson about lines and shapes without quality loss, and the “Frame-by-frame animation” lesson on bringing drawings to life.
+Векторы|Vectors
+Векторный слой: фигуры, перо, узлы и SVG|Vector layer: shapes, pen, nodes and SVG
+Вектор хранит линии и фигуры как кривые: их можно увеличивать, двигать за узлы и перекрашивать без потери чёткости. Кнопка ⊕ над списком слоёв → «Векторный». На шагах про кисть и перо урок сам выберет векторный слой или создаст его.|A vector layer keeps lines and shapes as curves: you can scale them, drag their nodes and recolor them without losing sharpness. The ⊕ button above the layer list → “Vector”. On the brush and pen steps the lesson selects a vector layer itself or creates one.
+Кисть рисует фигуры|The brush draws shapes
+Включите «Кисть» на векторном слое: на панели кисти появятся «Путь» (линия от руки), «Линия», «Прямоугольник» и «Эллипс» - каждый жест становится отдельной фигурой. «Заливка» закрашивает новые замкнутые фигуры цветом кисти, толщина обводки - размер кисти. Урок включит кисть сам.|Turn on the “Brush” on a vector layer: the brush bar shows “Path” (freehand line), “Line”, “Rectangle” and “Ellipse” - each gesture becomes a separate shape. “Fill” fills new closed shapes with the brush color, the outline width is the brush size. The lesson turns the brush on itself.
+панель кисти у векторного слоя|brush bar of a vector layer
+Векторные кисти|Vector brushes
+Пока выбран «Путь», рядом стили штриха: «Ровная» - одна толщина, «По нажиму» - толщина от нажима и наклона пера, «Тушь» - нажим и сужение на концах, «Каллиграфия» - плоское перо под 45°, работает и пальцем. Штрих остаётся вектором: его узлы потом можно двигать пером.|While “Path” is selected, stroke styles sit next to it: “Uniform” - one width, “By pressure” - width from pen pressure and tilt, “Ink” - pressure plus tapered ends, “Calligraphy” - a flat nib at 45° that works with a finger too. The stroke stays a vector: you can move its nodes with the pen later.
+Готовые фигуры и правка|Ready shapes and editing
+«Фигуры» на панели кисти добавляют на векторный слой круг, звезду, сердце, стрелку, облачко диалога и другие. «Убрать последнюю» снимает последнюю фигуру, «Очистить» - все фигуры слоя. «Цвет/толщина» перекрашивает фигуру, выбранную пером, цветом и размером кисти. Всё отменяется «Отменить».|“Shapes” on the brush bar add a circle, star, heart, arrow, speech bubble and more to the vector layer. “Remove last” takes off the last shape, “Clear” removes all shapes of the layer. “Color/width” recolors the shape selected with the pen using the brush color and size. Everything can be undone with “Undo”.
+Перо: точные контуры|Pen: precise outlines
+Инструмент «Путь» на левой панели - это перо. Тапами ставьте точки, протяжка от новой точки вытягивает ручки кривой. «Готово» завершает контур, тап по первой точке или «Замкнуть» замыкает его, «Убрать точку» снимает последнюю, «Отмена» сбрасывает начатый контур. Урок включит перо сам.|The “Path” tool on the left panel is the pen. Tap to place points, dragging from a new point pulls out curve handles. “Done” finishes the outline, a tap on the first point or “Close” closes it, “Remove point” takes off the last one, “Cancel” drops the outline in progress. The lesson turns the pen on itself.
+панель пера над холстом|pen bar above the canvas
+Узлы и ручки|Nodes and handles
+Когда контур не начат, перо правит готовые фигуры: коснитесь узла и тяните его или его ручку. «Сгладить узел» даёт плавный изгиб, «Острый угол» - излом, «Независимые ручки» разводят ручки узла, «Сгладить контур» сглаживает весь контур. «Удалить узел» убирает выбранный узел.|When no outline is in progress, the pen edits finished shapes: touch a node and drag it or its handle. “Smooth node” makes a soft bend, “Corner” makes a sharp one, “Independent handles” splits the node handles, “Smooth path” smooths the whole outline. “Delete node” removes the selected node.
+Объединить и вычесть|Union and subtract
+Нарисуйте две замкнутые фигуры одну поверх другой и коснитесь пером узла верхней. «Объединить» склеивает их, «Вычесть» вырезает верхнюю из нижней, «Пересечь» оставляет общую часть, «Исключить» - всё, кроме общей. «Разобрать» снова делит результат на две фигуры.|Draw two closed shapes one over the other and touch a node of the top one with the pen. “Union” joins them, “Subtract” cuts the top one out of the bottom one, “Intersect” keeps the shared part, “Exclude” keeps everything except it. “Release” splits the result back into two shapes.
+Наклон и искажение|Skew and distort
+«Наклон/искажение фигуры» ставит рамку вокруг выбранной фигуры, «Все фигуры слоя» - вокруг всего рисунка. Тяните углы и стороны: «Свободно», «Наклон», «Искажение» и «Пропорционально» меняют поведение рамки, «Числа…» - точные значения. «Применить» закрепляет результат, «Отмена» возвращает как было.|“Skew/distort shape” puts a frame around the selected shape, “All layer shapes” around the whole drawing. Drag the corners and sides: “Free”, “Skew”, “Distortion” and “Proportional” change how the frame behaves, “Numbers…” sets exact values. “Apply” keeps the result, “Cancel” restores it.
+SVG, анимация и экспорт|SVG, animation and export
+«Действия» → «SVG в текущий проект (векторные слои)» переносит рисунок SVG в векторные слои. Векторный слой анимируется ключами «◆ Add Key», как любой слой, и сохраняется в проекте и в экспорте. На чистом холсте векторный слой добавляется из меню ⋮ панели слоёв.|“Actions” → “SVG into current project (vector layers)” brings an SVG drawing in as vector layers. A vector layer is animated with “◆ Add Key” keys like any layer and is kept in the project and in exports. On the clean canvas a vector layer is added from the ⋮ menu of the layers panel.
+Включите «Заливка» до того, как нарисуете фигуру: заливка действует на новые замкнутые фигуры.|Turn on “Fill” before you draw a shape: fill applies to new closed shapes.
+Каждая правка вектора - фигура, узел, булева операция или наклон - снимается одним «Отменить».|Every vector edit - a shape, a node, a boolean operation or a skew - is undone with one “Undo”.
+панель пера над холстом, после двух точек|pen bar above the canvas, after two points
+панель пера над холстом, после трёх точек|pen bar above the canvas, after three points
+Градиент на панели кисти|Gradient on the brush bar
+Картинка (PNG/JPEG)|Image (PNG/JPEG)
+Референс под слоем|Reference below layer
+Новый слой над выбранным: картинка вписывается в холст, разместите её рамкой «Трансформ»|A new layer above the selected one: the image fits the canvas, place it with the “Transform” frame
+Образец позы под выбранным слоем, прозрачность 50%: обводите на слое выше|A pose reference below the selected layer at 50% opacity: trace it on the layer above
+Референс «{}» под слоем: разместите рамкой «Трансформ», рисуйте на слое выше|Reference “{}” is below the layer: place it with the “Transform” frame, draw on the layer above
+Картинка «{}» вписана в холст: разместите её рамкой «Трансформ»|Image “{}” fits the canvas: place it with the “Transform” frame
+Картинка и референс|Image and reference
+Меню ⋮ в панели «Слои»: «Картинка (PNG/JPEG)» добавляет файл новым слоем над выбранным, «Референс под слоем» - под ним с прозрачностью 50 %, чтобы обводить позу. Картинка вписывается в холст, и сразу включается «Трансформ»: двигайте, масштабируйте и поворачивайте её рамкой без потери чёткости. Вставку убирает одно «Отменить».|The ⋮ menu in the “Layers” panel: “Image (PNG/JPEG)” adds a file as a new layer above the selected one, “Reference below layer” puts it underneath at 50% opacity so you can trace a pose. The image fits the canvas and “Transform” turns on right away: move, scale and rotate it with the frame without losing sharpness. One “Undo” removes the insert.
+панель «Слои» на чистом холсте, меню ⋮|“Layers” panel on the clean canvas, ⋮ menu
 """

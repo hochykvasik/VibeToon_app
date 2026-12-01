@@ -71,7 +71,7 @@ class Sprint65WiringTest {
     @Test fun frameDrawingCountsAsShownOnlyAfterUpload() {
         val u = body(vm, "private fun updateCells(")
         val wait = u.indexOf("awaitCellTexture(m.id, cellW, cellH)")
-        assertTrue(wait in 0 until u.indexOf("if (plain) cellShown.remove(m.id) else cellShown[m.id] = act.file"))
+        assertTrue(wait in 0 until u.indexOf("if (plain) cellShown.remove(m.id) else cellShown[m.id] = actFile"))
         assertTrue(u.contains("CellUploadCheck.Verdict.REJECTED"))
         assertTrue(body(vm, "private suspend fun awaitCellTexture(").contains("view.textureAfterUploads(id)"))
         assertTrue(body(view, "fun textureAfterUploads(").contains("RenderNative.uploadPendingFor(layerId)"))

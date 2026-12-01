@@ -65,7 +65,8 @@ class MediaImporter(private val context: Context) {
 
     /**
      * Пакет 12 (Resolution Limit): перезаписывает файл картинки уменьшенной копией, если длинная сторона больше [limit].
-     * JPEG остаётся JPEG (качество 92), остальное - PNG с прозрачностью. false - уменьшать не нужно или не удалось.
+     * JPEG остаётся JPEG (качество 95), остальное - PNG с прозрачностью. false - уменьшать не нужно или не удалось.
+     * 0.4.7: доуменьшение после inSampleSize - усреднением по площади ([areaScaled]), без ряби и каймы.
      */
     fun downscaleFile(file: File, limit: Int): Boolean {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -78,10 +79,10 @@ class MediaImporter(private val context: Context) {
         val jpeg = bounds.outMimeType == "image/jpeg"
         bmp = applyExifRotation(file, bmp)   // поворот запекается: у новой копии EXIF нет
         val (w, h) = com.vibetoon.domain.project.ImportLimit.scaled(bmp.width, bmp.height, limit)
-        val out = if (w != bmp.width || h != bmp.height) Bitmap.createScaledBitmap(bmp, w, h, true).also { if (it !== bmp) bmp.recycle() } else bmp
+        val out = if (w != bmp.width || h != bmp.height) areaScaled(bmp, w, h).also { if (it !== bmp) bmp.recycle() } else bmp
         val tmp = File(file.path + ".tmp")
         return try {
-            tmp.outputStream().buffered().use { os -> out.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 92, os) }
+            tmp.outputStream().buffered().use { os -> out.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 95, os) }
             if (!file.delete() || !tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
             Log.i(TAG, "resolution limit ${file.name}: ${bounds.outWidth}x${bounds.outHeight} -> ${w}x$h")
             true
@@ -129,9 +130,27 @@ class MediaImporter(private val context: Context) {
         val longest = max(bmp.width, bmp.height)
         if (longest <= MAX_SIDE) return bmp
         val k = MAX_SIDE.toFloat() / longest
-        val out = Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt().coerceAtLeast(1), (bmp.height * k).toInt().coerceAtLeast(1), true)
+        val out = areaScaled(bmp, (bmp.width * k).toInt().coerceAtLeast(1), (bmp.height * k).toInt().coerceAtLeast(1))
         if (out !== bmp) bmp.recycle()
         return out
+    }
+
+    /**
+     * 0.4.7: уменьшение усреднением по площади (premultiplied, построчно - без копии всей картинки в массив) вместо
+     * билинейного `createScaledBitmap`, который при сжатии почти вдвое пропускал пиксели (рябь на тексте и линиях)
+     * и давал кайму на прозрачном крае. Нехватка памяти или сбой - прежний путь.
+     */
+    private fun areaScaled(bmp: Bitmap, w: Int, h: Int): Bitmap = try {
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setHasAlpha(bmp.hasAlpha())
+        val sw = bmp.width
+        com.vibetoon.domain.raster.AreaDownscale.resample(sw, bmp.height, w, h,
+            { y, buf -> bmp.getPixels(buf, 0, sw, 0, y, sw, 1) },
+            { y, row -> out.setPixels(row, 0, w, 0, y, w, 1) })
+        out
+    } catch (t: Throwable) {
+        Log.w(TAG, "area downscale failed, bilinear fallback: ${t.message}")
+        Bitmap.createScaledBitmap(bmp, w, h, true)
     }
 
     private fun applyExifRotation(file: File, bmp: Bitmap): Bitmap {

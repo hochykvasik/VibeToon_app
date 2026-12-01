@@ -182,7 +182,8 @@ class Release037CurveLoopTest {
         val ed = kt("ui/timeline/CurveEditor.kt")
         assertTrue("строка «Перелёт» всегда на месте", ed.contains("Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterStart)"))
         assertFalse("строка больше не появляется по условию", ed.contains("if (up > 0f || down > 0f) Text("))
-        assertTrue(ed.contains("animateFloatAsState(view.first") && ed.contains("animateFloatAsState(view.second"))
+        // 0.4.1: окно графика без анимации границ (стрелки и узлы не «догоняют»), гистерезис settle остаётся
+        assertFalse(ed.contains("animateFloatAsState(view.first") || ed.contains("animateFloatAsState(view.second"))
         assertTrue(ed.contains("view = CurveView.settle(view, CurveView.snapped(c))"))
         assertFalse("окно больше не пересчитывается без сетки", ed.contains("view = CurveView.range("))
         assertTrue("высота параметров постоянная", ed.contains(".height(plan.panelHeightDp.dp).verticalScroll") && ed.contains(".height(plan.graphHeightDp.dp).verticalScroll"))

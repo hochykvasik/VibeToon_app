@@ -79,7 +79,7 @@ class UiMotionTest {
 
     @Test fun cellFramesUseCacheAndPool() {
         val vm = src("ui/MainViewModel.kt")
-        assertTrue(vm.contains("withContext(cellCache.dispatcher) { cellCache.load(projects.fileOf(pid, act.file)) }"))
+        assertTrue(vm.contains("val d = cellCache.load(projects.fileOf(pid, actFile))"))
         assertTrue(vm.contains("if (d.owned) d.bitmap.recycle()"))
         assertTrue(vm.contains("cellCache.invalidate(destination)"))
         assertTrue(vm.contains("prefetchCells(pid, f)"))

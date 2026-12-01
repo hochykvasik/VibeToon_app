@@ -11,6 +11,8 @@ struct PendingUpload {
     int layerId = 0;
     int width = 0, height = 0;
     std::vector<uint8_t> rgba;
+    // 0.4.0: альфа-канал для hit-test, посчитанный на потоке загрузчика (пусто - GL-поток посчитает сам)
+    std::vector<uint8_t> alpha;
 };
 
 namespace uploadQueue {
