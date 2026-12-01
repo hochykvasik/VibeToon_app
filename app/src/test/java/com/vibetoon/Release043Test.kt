@@ -3,6 +3,7 @@ package com.vibetoon
 import com.vibetoon.domain.anim.TimelineAutoLength
 import com.vibetoon.domain.project.Clip
 import com.vibetoon.domain.tutorial.CoachMenuTargets
+import com.vibetoon.domain.tutorial.CurveCoach
 import com.vibetoon.domain.ui.CleanLayersSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -182,12 +183,17 @@ class Release043Test {
             for ((si, sm) in steps.withIndex()) {
                 val part = blk.substring(sm.range.first, steps.getOrNull(si + 1)?.range?.first ?: blk.length)
                 val ids = HashSet<String>()
+                var dialog = false
                 Regex("""UiButton\([^,]+, "([^"]+)", "([^"]*)"([^)]*)\)""").findAll(part).forEach { b ->
                     ids += b.groupValues[1]
-                    Regex("""coach = "([^"]+)"""").find(b.groupValues[3])?.let { ids += it.groupValues[1] }
+                    val coach = Regex("""coach = "([^"]+)"""").find(b.groupValues[3])?.groupValues?.get(1)
+                    if (coach != null) ids += coach
+                    if (CurveCoach.inDialog(coach ?: b.groupValues[1])) dialog = true
                 }
                 for (q in Regex("«([^»]+)»").findAll(sm.groupValues[2]).map { it.groupValues[1] }) {
                     if (q !in registered) continue
+                    // шаг в окне графика: кнопки редактора за окном не подсвечиваются (у окна свой слой подсказок)
+                    if (dialog && !CurveCoach.inDialog(q)) continue
                     checked++
                     if (q !in ids) missing += "${lm.groupValues[1]} / ${sm.groupValues[1]}: «$q»"
                 }
