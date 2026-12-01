@@ -171,11 +171,14 @@ precision highp float;
 in vec2 uv;
 uniform vec2 origin, axisX, axisY, startPoint, endPoint;
 uniform vec3 color;
+uniform int radial;
 out vec4 outColor;
 void main() {
     vec2 p = origin + uv.x * axisX + uv.y * axisY;
     vec2 d = endPoint - startPoint;
-    float alpha = 1.0 - clamp(dot(p - startPoint, d) / dot(d, d), 0.0, 1.0);
+    // 0.4.5: радиальный - от центра (первое касание) до края круга (точка отпускания)
+    float t = radial != 0 ? length(p - startPoint) / length(d) : dot(p - startPoint, d) / dot(d, d);
+    float alpha = 1.0 - clamp(t, 0.0, 1.0);
     outColor = vec4(color * alpha, alpha);
 }
 )";
@@ -682,8 +685,9 @@ void Renderer::paintDabs(const float* dabs, int count) {
 bool Renderer::paintGradient(int layerId, const float* g) {
     bumpEpoch();   // текстура слоя меняется на месте: кэш эффектов устарел
     touchTex(layerId);   // пакет 27: и кэш групп с этим слоем
-    if (!paintActive_ || layerId != paintLayer_ || !g || paintMode_ == 2) return false;
-    for (int i = 0; i < 10; ++i) if (!std::isfinite(g[i])) return false;
+    // 0.4.5: режим ластика (2) - стирающий градиент: альфа штриха стирает слой при запекании (Destination-Out)
+    if (!paintActive_ || layerId != paintLayer_ || !g) return false;
+    for (int i = 0; i < 11; ++i) if (!std::isfinite(g[i])) return false;
     if (!validGradientGesture(g[6], g[7], g[8], g[9])) return false;
     GlSave save;
     const GLuint program = buildProgram(kGradientVert, kGradientFrag);
@@ -698,6 +702,7 @@ bool Renderer::paintGradient(int layerId, const float* g) {
     glUniform2f(glGetUniformLocation(program, "startPoint"), g[6], g[7]);
     glUniform2f(glGetUniformLocation(program, "endPoint"), g[8], g[9]);
     glUniform3f(glGetUniformLocation(program, "color"), paintColor_[0], paintColor_[1], paintColor_[2]);
+    glUniform1i(glGetUniformLocation(program, "radial"), gradientRadial(g[10]) ? 1 : 0);
     glBindVertexArray(vao_); glDrawArrays(GL_TRIANGLES, 0, 6);
     glDeleteProgram(program);
     if (!checkGl("paintGradient")) return false;

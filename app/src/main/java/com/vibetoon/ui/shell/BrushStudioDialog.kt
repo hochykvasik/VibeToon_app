@@ -75,17 +75,36 @@ fun BrushStudioDialog(vm: MainViewModel) {
     val own by vm.customBrushes.collectAsState()
     val stored by vm.customTextures.collectAsState()
     val image by vm.sandboxImage.collectAsState()
-    var selectedId by remember { mutableStateOf(own.firstOrNull()?.id) }
-    var draft by remember { mutableStateOf(own.firstOrNull()) }
+    // 0.4.5: открывается активная кисть (своя - как есть, встроенная - несохранённой копией), см. StudioDraft
+    val start = remember { vm.studioStartDraft() }
+    var selectedId by remember { mutableStateOf(start.draft.id.takeIf { id -> own.any { it.id == id } }) }
+    var draft by remember { mutableStateOf<BrushPreset?>(start.draft) }
+    var base by remember { mutableStateOf<BrushPreset?>(start.base) }
     var draftTex by remember { mutableStateOf<Map<String, BrushTexture>>(emptyMap()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var pickTarget by remember { mutableStateOf(0) }   // 1 - кончик, 2 - узор
     var invert by remember { mutableStateOf(false) }
     var group by remember { mutableStateOf(0) }
 
+    /**
+     * 0.4.5: несохранённые правки черновика сохраняются сами (раньше «Готово», закрытие окна, смена кисти и экспорт
+     * молча выбрасывали их - на холсте и в меню оставалась прежняя кисть). false - сохранить не удалось (сообщение уже
+     * показано), окно не закрывается.
+     */
+    fun flush(): Boolean {
+        val d = draft ?: return true
+        if (!com.vibetoon.domain.paint.StudioDraft.dirty(d, base)) return true
+        val id = vm.studioSave(d, draftTex) ?: return false
+        val saved = vm.customBrushes.value.firstOrNull { it.id == id } ?: d
+        selectedId = id; draft = saved; base = saved; draftTex = emptyMap()
+        return true
+    }
+    fun finish() { if (flush()) vm.closeBrushStudio() }
+
     fun select(id: String?) {
         selectedId = id
         draft = own.firstOrNull { it.id == id } ?: vm.customBrushes.value.firstOrNull { it.id == id }
+        base = draft
         draftTex = emptyMap()
         // 0.3.2: пробные мазки остаются - они перерисуются выбранной кистью (удобно сравнивать кисти)
     }
@@ -265,14 +284,14 @@ fun BrushStudioDialog(vm: MainViewModel) {
     @Composable fun Actions() {
         // FlowRow: кнопки переносятся на следующую строку и не обрезаются на узком экране
         FlowRow(Modifier.fillMaxWidth().coachTarget("studio:actions"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton({ select(vm.studioCreate()) }, contentPadding = CHIP_PAD) { Text("Новая", fontSize = 12.sp) }
-            OutlinedButton({ selectedId?.let { select(vm.studioDuplicate(it)) } }, enabled = selectedId != null, contentPadding = CHIP_PAD) { Text("Дублировать", fontSize = 12.sp) }
+            OutlinedButton({ if (flush()) select(vm.studioCreate()) }, contentPadding = CHIP_PAD) { Text("Новая", fontSize = 12.sp) }
+            OutlinedButton({ if (flush()) selectedId?.let { select(vm.studioDuplicate(it)) } }, enabled = selectedId != null, contentPadding = CHIP_PAD) { Text("Дублировать", fontSize = 12.sp) }
             OutlinedButton({ confirmDelete = true }, enabled = selectedId != null, contentPadding = CHIP_PAD) { Text("Удалить", fontSize = 12.sp) }
             OutlinedButton({ pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) }, contentPadding = CHIP_PAD,
                 modifier = Modifier.coachTarget("studio:import")) { Text("Импорт…", fontSize = 12.sp) }
-            OutlinedButton({ pkgOut.launch("${draft?.title ?: "brush"}.vtbrush") }, enabled = selectedId != null, contentPadding = CHIP_PAD,
+            OutlinedButton({ if (flush()) pkgOut.launch("${draft?.title ?: "brush"}.vtbrush") }, enabled = selectedId != null, contentPadding = CHIP_PAD,
                 modifier = Modifier.coachTarget("studio:export")) { Text("Экспорт кисти…", fontSize = 12.sp) }
-            OutlinedButton({ allOut.launch("vibetoon-brushes.vtbrush") }, enabled = own.isNotEmpty(), contentPadding = CHIP_PAD,
+            OutlinedButton({ if (flush()) allOut.launch("vibetoon-brushes.vtbrush") }, enabled = own.isNotEmpty(), contentPadding = CHIP_PAD,
                 modifier = Modifier.coachTarget("studio:exportall")) { Text("Экспорт всех…", fontSize = 12.sp) }
             OutlinedButton({ qrShown = draft }, enabled = draft != null, contentPadding = CHIP_PAD,
                 modifier = Modifier.coachTarget("studio:qr")) { Text("QR-код…", fontSize = 12.sp) }
@@ -282,7 +301,14 @@ fun BrushStudioDialog(vm: MainViewModel) {
         if (own.isEmpty()) Text("Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
         else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (b in own) FilterChip(selected = b.id == selectedId, onClick = { select(b.id) }, label = { Text(b.title, fontSize = 12.sp, maxLines = 1) })
+            for (b in own) FilterChip(selected = b.id == selectedId, onClick = { if (b.id != selectedId && flush()) select(b.id) }, label = { Text(b.title, fontSize = 12.sp, maxLines = 1) })
+        }
+        // 0.4.5: черновик из встроенной кисти - ещё не в списке; «Сохранить» или «Готово» добавит его как свою кисть
+        val dNow = draft
+        if (com.vibetoon.domain.paint.StudioDraft.isUnsaved(dNow) && dNow != null) Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(selected = true, onClick = {}, label = { Text(dNow.title, fontSize = 12.sp, maxLines = 1) })
+            Text("Копия текущей кисти: правки сохранятся как своя кисть", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp))
         }
     }
 
@@ -324,9 +350,10 @@ fun BrushStudioDialog(vm: MainViewModel) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             TextButton({ vm.sandboxClear() }, contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:clear")) { Text("Очистить", fontSize = 12.sp) }
             TextButton({ edit { BrushStudio.resetAll(it) } }, contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:reset")) { Text("Сбросить кисть", fontSize = 12.sp) }
-            OutlinedButton({ vm.studioSave(dd, draftTex)?.let { id -> selectedId = id; draft = vm.customBrushes.value.firstOrNull { it.id == id } ?: dd; draftTex = emptyMap() } },
+            OutlinedButton({ vm.studioSave(dd, draftTex)?.let { id -> selectedId = id; draft = vm.customBrushes.value.firstOrNull { it.id == id } ?: dd; base = draft; draftTex = emptyMap() } },
                 contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:save")) { Text("Сохранить", fontSize = 12.sp) }
         }
+        if (com.vibetoon.domain.paint.StudioDraft.dirty(dd, base)) Hint("Есть несохранённые правки: «Готово» сохранит их")
         Hint(if (pen) "Перо: толщину и непрозрачность задаёт нажим, концы штриха сужаются по «Длина начала» и «Длина конца»"
              else "Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»")
     }
@@ -361,8 +388,8 @@ fun BrushStudioDialog(vm: MainViewModel) {
     }
 
     AdaptiveDialog(
-        onDismissRequest = { vm.closeBrushStudio() }, title = "Конструктор кистей", maxWidth = 1000.dp, scrollable = false,
-        headerActions = { TextButton({ vm.closeBrushStudio() }, modifier = Modifier.coachTarget("studio:done")) { Text("Готово") } },
+        onDismissRequest = { finish() }, title = "Конструктор кистей", maxWidth = 1000.dp, scrollable = false,
+        headerActions = { TextButton({ finish() }, modifier = Modifier.coachTarget("studio:done")) { Text("Готово") } },
         overlay = { if (Coach.session != null) CoachOverlay(dialog = true) }
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -107,6 +108,11 @@ internal fun CleanDrawOverlay(
                 com.vibetoon.domain.tutorial.CoachMenuTargets.CleanPanel.LAYERS -> { panel = Panel.LAYERS; panelByCoach = true }
                 com.vibetoon.domain.tutorial.CoachMenuTargets.CleanPanel.TOOLS -> { panel = Panel.TOOLS; panelByCoach = true }
                 null -> if (panelByCoach) { panel = null; panelByCoach = false }
+            }
+            // 0.4.5: шаг про настройки градиента - урок сам включает градиент (строка настроек видна над панелью)
+            if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsGradient(coachTargets)) {
+                onTool(ToolId.BRUSH); vm.setPaintTool(MainViewModel.PaintTool.BRUSH)
+                if (!vm.gradientMode.value) vm.toggleGradient()
             }
         }
         val canUndo by vm.canUndo.collectAsStateWithLifecycle()
@@ -220,6 +226,16 @@ internal fun CleanDrawOverlay(
         ) {
             if (spec.showSliders) BrushSliders(vm, CleanDrawLayout.slidersWidth(spec))
             barContent()
+        }
+        // 0.4.5: градиент включён - над панелью его настройки (линейный/радиальный, стирающий, по альфе рисунка)
+        val gradientOn by vm.gradientMode.collectAsStateWithLifecycle()
+        if (gradientOn && tool == ToolId.BRUSH.name && panel == null) Surface(
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), shape = RoundedCornerShape(50), shadowElevation = 4.dp,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (spec.bottomReserveDp + CleanDrawLayout.GAP_DP).dp)
+                .widthIn(max = (spec.widthDp - 2 * CleanDrawLayout.EDGE_DP).coerceAtLeast(120f).dp).opaque().coachTarget("clean:gradientopts")
+        ) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { GradientOptions(vm) }
         }
         if (picker) CleanBrushPicker(vm, tool, onTool = { t -> onTool(t) }, onClose = { panel = null })
     }

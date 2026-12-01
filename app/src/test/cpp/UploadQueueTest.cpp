@@ -121,6 +121,13 @@ int main() {
     assert(vt::gradientAlpha(0.f, 0.f, 0.f, 0.f, 10.f, 0.f) == 1.f);
     assert(vt::gradientAlpha(5.f, 8.f, 0.f, 0.f, 10.f, 0.f) == .5f);
     assert(vt::gradientAlpha(20.f, 0.f, 0.f, 0.f, 10.f, 0.f) == 0.f);
+    // 0.4.5: радиальный градиент - 1 в центре, 0.5 на половине радиуса, 0 на окружности и за ней (в любую сторону)
+    assert(vt::radialGradientAlpha(0.f, 0.f, 0.f, 0.f, 10.f, 0.f) == 1.f);
+    assert(vt::radialGradientAlpha(0.f, 5.f, 0.f, 0.f, 10.f, 0.f) == .5f);
+    assert(vt::radialGradientAlpha(-5.f, 0.f, 0.f, 0.f, 10.f, 0.f) == .5f);
+    assert(vt::radialGradientAlpha(0.f, -30.f, 0.f, 0.f, 10.f, 0.f) == 0.f);
+    assert(vt::radialGradientAlpha(3.f, 3.f, 3.f, 3.f, 3.f, 3.f) == 0.f);
+    assert(vt::gradientRadial(1.f) && !vt::gradientRadial(0.f) && !vt::gradientRadial(std::nanf("")));
     constexpr auto denseCenter = meshPosition(.5f, .5f, .25f, -.2f);
     static_assert(denseCenter.x == .75f && denseCenter.u == .5f);
     constexpr auto denseLast = meshPosition(1.f, 1.f, -.25f, .25f);

@@ -666,7 +666,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?,
         gpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null, callback: (Boolean) -> Unit
     ) {
-        queueEvent { vtRenderer.stageBrushExt(gpu); callback(vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)); requestRender() }
+        queueEvent { flushDabs(); vtRenderer.stageBrushExt(gpu); callback(vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)); requestRender() }
     }
 
     /** Превью кисти w x h (см. RenderNative.brushPreview); callback ИЗ GL-потока. */
@@ -711,15 +711,28 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         }
     }
 
-    /** Пакет штампов (DabStroker.STRIDE float на штамп); превью сразу запекается в слой. */
+    /**
+     * Пакет штампов (DabStroker.STRIDE float на штамп); превью запекается в слой. 0.4.5: штампы копятся в [dabBatch] и
+     * уходят в native одной задачей на кадр GL (одно запекание и одни mip-уровни вместо запекания на каждую точку пера).
+     */
     fun paintDabs(dabs: FloatArray, count: Int) {
-        queueEvent { vtRenderer.paintDabs(dabs, count) }
-        requestRender()
+        if (dabBatch.add(dabs, count)) {
+            queueEvent { flushDabs() }
+            requestRender()
+        }
+    }
+
+    private val dabBatch = com.vibetoon.domain.paint.DabBatch()
+
+    /** Только GL-поток: накопленные штампы - в native одним пакетом (перед концом/отменой штриха - обязательно). */
+    private fun flushDabs() {
+        val d = dabBatch.take() ?: return
+        vtRenderer.paintDabs(d, d.size / com.vibetoon.domain.paint.DabStroker.STRIDE)
     }
 
     /** Конец штриха; [callback] получает пиксели "до" и "после" (см. RenderNative.paintEnd) ИЗ GL-потока. */
     fun paintEnd(commit: Boolean, callback: (ByteArray?) -> Unit) {
-        queueEvent { callback(vtRenderer.paintEnd(commit)); requestRender() }
+        queueEvent { flushDabs(); callback(vtRenderer.paintEnd(commit)); requestRender() }
     }
 
     /**
@@ -728,6 +741,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
      */
     fun paintEndSoft(layerId: Int, callback: (ByteArray?) -> Unit) {
         queueEvent {
+            flushDabs()
             if (!vtRenderer.paintEndAsync(layerId)) { paintReady(callback, vtRenderer.paintEnd(true)); requestRender(); return@queueEvent }
             paintReads.enqueueAsync(callback)
             pumpPaintReads()
@@ -737,6 +751,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     /** One GL queue operation: failed gradients are cancelled, never committed without history. */
     fun paintGradientEnd(layerId: Int, geometry: FloatArray, callback: (ByteArray?) -> Unit) {
         queueEvent {
+            flushDabs()
             if (!vtRenderer.paintGradient(layerId, geometry)) {
                 vtRenderer.paintEnd(false); paintReady(callback, null); requestRender(); return@queueEvent
             }

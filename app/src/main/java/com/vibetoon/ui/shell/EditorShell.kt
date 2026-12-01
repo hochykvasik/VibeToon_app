@@ -1294,9 +1294,9 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         }
         if (!isEraser) {
             val gradient by vm.gradientMode.collectAsStateWithLifecycle()
-            val alpha by vm.gradientAlpha.collectAsStateWithLifecycle()
             androidx.compose.material3.FilterChip(selected = gradient, onClick = vm::toggleGradient, label = { Text("Градиент", fontSize = 12.sp) })
-            if (gradient) androidx.compose.material3.FilterChip(selected = alpha, onClick = vm::toggleGradientAlpha, label = { Text("По альфе рисунка", fontSize = 12.sp) })
+            // 0.4.5: линейный/радиальный, стирающий, «По альфе рисунка»
+            if (gradient) GradientOptions(vm)
         }
         val ruler by vm.rulerMode.collectAsStateWithLifecycle()
         var rulerMenu by remember { mutableStateOf(false) }

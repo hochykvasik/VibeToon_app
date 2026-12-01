@@ -37,6 +37,18 @@ object CleanLayersSpec {
     fun needsScroll(offset: Int?, size: Int, viewStart: Int, viewEnd: Int): Boolean =
         offset == null || offset < viewStart || offset + size > viewEnd
 
+    /** 0.4.5: длина имени слоя (как в LayerProps.normalized). */
+    const val MAX_NAME = 80
+
+    /**
+     * 0.4.5: новое имя из окна «Имя слоя» (долгое нажатие на строку): управляющие символы и переводы строк убираются,
+     * пробелы по краям - тоже, не длиннее [MAX_NAME]. null - менять нечего (пусто или то же имя [current]).
+     */
+    fun renamed(input: String, current: String?): String? {
+        val t = input.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(MAX_NAME).trim()
+        return t.takeIf { it.isNotEmpty() && it != current }
+    }
+
     enum class Add { DRAWING, VECTOR, FRAMES, FOLDER }
     enum class Action { UP, DOWN, DUPLICATE, MERGE_DOWN, CLEAR, DELETE }
 

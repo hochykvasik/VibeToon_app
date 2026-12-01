@@ -134,6 +134,7 @@ public:
     // размытие края 0..1, сдвиги тона/насыщенности/яркости (разброс цвета своей кисти).
     void paintDabs(const float* dabs, int count);
     // Gradient in screen-space affine layer coordinates; writes into the active paint transaction.
+    // 0.4.5: geometry - 11 чисел (g[10] != 0 - радиальный); режим ластика - стирающий градиент.
     bool paintGradient(int layerId, const float* geometry);
     // Конец штриха. commit = true: в out кладутся x, y, w, h (int32 LE) и два буфера RGBA premultiplied (до, после) для Undo;
     // false - возвращает слой к состоянию до штриха. Результат true, если штрих что-то изменил.

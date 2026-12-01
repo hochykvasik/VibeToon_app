@@ -83,8 +83,13 @@ object CoachMenuTargets {
         "clean:blend", "clean:alphalock", "clean:clip", "clean:picker", "clean:picker:size", "clean:picker:reset",
         "clean:swap", "clean:gradient", "clean:more",
         // 0.4.3: ручка ≡ перетаскивания слоя в панели «Слои»
-        "clean:drag"
+        "clean:drag",
+        // 0.4.5: настройки градиента над нижней панелью (линейный/радиальный, стирающий)
+        "clean:gradientopts", "clean:rename"
     )
+
+    /** 0.4.5: шаг о настройках градиента - урок сам включает «Градиент», чтобы строка настроек была на экране. */
+    fun needsGradient(targets: List<String>?): Boolean = targets?.contains("clean:gradientopts") == true
 
     /**
      * 0.4.2: какую панель режима рисования урок открывает сам на шаге: окно «Кисти» (его ползунки и «Сброс»),
@@ -92,7 +97,7 @@ object CoachMenuTargets {
      * Панель, открытую уроком, он же закрывает, когда шаг сменился.
      */
     enum class CleanPanel { TOOLS, BRUSH, LAYERS }
-    val CLEAN_LAYER_ITEMS: Set<String> = setOf("clean:addlayer", "clean:blend", "clean:alphalock", "clean:clip", "clean:drag")
+    val CLEAN_LAYER_ITEMS: Set<String> = setOf("clean:addlayer", "clean:blend", "clean:alphalock", "clean:clip", "clean:drag", "clean:rename")
     fun cleanPanelFor(targets: List<String>?): CleanPanel? = when {
         targets == null -> null
         targets.any { it.startsWith("clean:picker") } -> CleanPanel.BRUSH

@@ -3014,4 +3014,17 @@
     <string name="ui_stabilizer_stylus_and_selection">Stabilizer, stylus and selection</string>
     <string name="ui_stabilizer_at_the_top_the_smoothing_">“Stabilizer” at the top: the smoothing slider and quick pen settings (pressure, tilt, eraser on the pen end, palm rejection). “Selection” at the top: lasso, rectangle, oval, magic wand and deselecting; while a selection exists, the brush paints only inside it. The size slider at the bottom shows the brush circle on the canvas.</string>
     <string name="ui_curve_editing_pen_button_and_test_pa">Curve editing, pen button and test pad: “Settings” → “Stylus”</string>
+    <string name="ui_copy_of_the_current_brush_your_edits">Copy of the current brush: your edits will be saved as a custom brush</string>
+    <string name="ui_there_are_unsaved_edits_done_will_sa">There are unsaved edits: “Done” will save them</string>
+    <string name="ui_linear_3">Linear</string>
+    <string name="ui_radial">Radial</string>
+    <string name="ui_erase_2">Erase</string>
+    <string name="ui_rename_layer">Rename layer</string>
+    <string name="ui_radial_and_eraser_gradient">Radial and eraser gradient</string>
+    <string name="ui_while_gradient_is_on_its_settings_sh">While “Gradient” is on, its settings show above the bottom bar. “Linear” runs the color from where you touch to where you lift. “Radial”: the first touch sets the center, dragging sets the radius. “Erase” erases the drawing from 100% to 0% for a soft fade to transparency. Any gradient stays inside the selection. The lesson turns the gradient on itself.</string>
+    <string name="ui_row_above_the_bottom_drawing_bar">row above the bottom drawing bar</string>
+    <string name="ui_gradient_settings_row">gradient settings row</string>
+    <string name="ui_long_press_a_layer_row_in_the_layers">Long-press a layer row in the “Layers” panel: the “Layer name” window opens. Type a new name and tap Done - the name changes in the list and in the regular layers tab. Renaming is a separate history step: undo brings back the old name, redo the new one. The lesson opens the panel itself.</string>
+    <string name="ui_the_studio_opens_on_the_brush_you_ar">The studio opens on the brush you are drawing with (a built-in one becomes a copy). “New” creates a brush from the current settings, “Duplicate” copies the selected one, “Delete” removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.</string>
+    <string name="ui_save_writes_the_brush_with_all_its_s">“Save” writes the brush with all its settings (scatter, pattern, dynamics) and selects it at once. “Done” saves unsaved edits and closes the window. On the canvas and in the brush menu preview the stroke looks the same as in the sandbox.</string>
 </resources>

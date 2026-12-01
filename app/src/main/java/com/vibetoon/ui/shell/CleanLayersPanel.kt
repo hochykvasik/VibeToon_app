@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -108,6 +109,7 @@ import com.vibetoon.ui.thumbnailChecker
  * ([com.vibetoon.domain.input.EdgeAutoScroll]), строка остаётся под пальцем. Новый слой (рисунок, вектор, покадровый,
  * папка) встаёт прямо над выбранным ([CleanLayersSpec.addAbove]), список доезжает до него - он не теряется вне экрана.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -116,6 +118,28 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     val cellMap by vm.cellMap.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
     var more by remember { mutableStateOf(false) }
+    // 0.4.5: переименование слоя долгим нажатием на строку
+    var renameFor by remember { mutableStateOf<Int?>(null) }
+    val renameLabel = L("Переименовать слой")
+    renameFor?.let { rid ->
+        var nm by remember(rid) { mutableStateOf(vm.layerNameOrNull(rid) ?: "") }
+        val current = vm.layerNameOrNull(rid)
+        val ok = CleanLayersSpec.renamed(nm, current) != null
+        com.vibetoon.ui.motion.AlertDialog(
+            onDismissRequest = { renameFor = null },
+            title = { Text("Имя слоя") },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = nm, onValueChange = { nm = it.take(CleanLayersSpec.MAX_NAME) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().coachTarget("clean:rename"),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ok) vm.renameLayer(rid, nm); renameFor = null })
+                )
+            },
+            confirmButton = { androidx.compose.material3.TextButton({ vm.renameLayer(rid, nm); renameFor = null }, enabled = ok) { Text("Готово") } },
+            dismissButton = { androidx.compose.material3.TextButton({ renameFor = null }) { Text("Отмена") } }
+        )
+    }
     val rowDp = CleanLayersSpec.rowDp(tablet)
     val thumbDp = CleanLayersSpec.thumbDp(tablet)
     val selected = selection.singleOrNull() ?: selection.firstOrNull()
@@ -204,7 +228,12 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                             .fillMaxWidth().height(rowDp.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                             .then(if (sel || isDrop) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDrop) 0.6f else 1f), RoundedCornerShape(10.dp)) else Modifier)
-                            .clickable { if (r.isGroup && sel) vm.toggleGroup(l.id) else vm.selectLayer(l.id) }
+                            // 0.4.5: долгое нажатие на строку - окно «Имя слоя» (переименование с Undo/Redo)
+                            .combinedClickable(
+                                onClick = { if (r.isGroup && sel) vm.toggleGroup(l.id) else vm.selectLayer(l.id) },
+                                onLongClick = { if (!playing) renameFor = l.id },
+                                onLongClickLabel = renameLabel
+                            )
                             .padding(start = (6 + 12 * r.depth).dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
