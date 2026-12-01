@@ -152,6 +152,10 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     }
     var showSettings by remember { mutableStateOf(false) }
     var rightOpen by rememberSaveable { mutableStateOf(true) }
+    // 0.3.9.1: была ли правая панель открыта до входа в телефонную раскладку (null - не в телефоне)
+    var rightOpenBeforePhone by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // 0.3.9.1: прежний класс окна для запаса у границы 600 dp (EditorLayout.phoneClass)
+    val phoneClassState = remember { mutableStateOf<Boolean?>(null) }
     var timelineOpen by rememberSaveable { mutableStateOf(true) }
     var userTimelineDp by rememberSaveable { mutableStateOf(0f) }   // 0 - высота по умолчанию, иначе заданная хватом
     var tool by rememberSaveable { mutableStateOf(ToolId.TRANSFORM.name) }
@@ -231,12 +235,23 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 // Спринт 60: класс окна - по короткой стороне и ориентации (EditorLayout), а не по ширине: телефон в ландшафте
                 // больше не получает планшетную раскладку, в портрете инструменты - строкой под холстом
                 val leftHanded = com.vibetoon.ui.theme.LocalAppSettings.current?.leftHanded == true
-                val spec = remember(maxWidth, maxHeight, leftHanded) { com.vibetoon.domain.ui.EditorLayout.of(maxWidth.value, maxHeight.value, leftHanded) }
+                // 0.3.9.1: класс окна - по полному размеру окна (место после отступов + сами отступы системных панелей):
+                // панель задач Samsung, показанная открытым меню, больше не превращает планшет около 600 dp в «телефон»
+                val dens = androidx.compose.ui.platform.LocalDensity.current
+                val barInsets = WindowInsets.editorSafe.only(WindowInsetsSides.Vertical)
+                val fullH = maxHeight.value + with(dens) { (barInsets.getTop(dens) + barInsets.getBottom(dens)).toDp().value }
+                val phoneNow = com.vibetoon.domain.ui.EditorLayout.phoneClass(maxWidth.value, fullH, phoneClassState.value)
+                androidx.compose.runtime.SideEffect { phoneClassState.value = phoneNow }
+                val spec = remember(maxWidth, maxHeight, leftHanded, phoneNow) { com.vibetoon.domain.ui.EditorLayout.of(maxWidth.value, maxHeight.value, leftHanded, phoneOverride = phoneNow) }
                 CompositionLocalProvider(LocalPhone provides spec.phone) {
                 val wide = spec.wide
                 val phone = spec.phone
-                // на телефоне правая панель по умолчанию закрыта: холст получает всю ширину
-                androidx.compose.runtime.LaunchedEffect(phone) { if (phone) rightOpen = false }
+                // на телефоне правая панель по умолчанию закрыта: холст получает всю ширину; 0.3.9.1: при возврате в
+                // планшет (поворот, раздельный экран) панель снова такая, какой была
+                androidx.compose.runtime.LaunchedEffect(phone) {
+                    val (open, saved) = com.vibetoon.domain.ui.EditorLayout.sidePanelOnClassChange(phone, rightOpen, rightOpenBeforePhone)
+                    rightOpen = open; rightOpenBeforePhone = saved
+                }
                 // 0.3.6: шаг урока про вкладки и ползунки «Свойств» сам открывает правую панель (вкладку выбирает пользователь)
                 val propsStep = Coach.session?.steps?.getOrNull(Coach.index)?.targets?.any { it.startsWith("props:") } == true
                 androidx.compose.runtime.LaunchedEffect(propsStep) { if (propsStep) rightOpen = true }
