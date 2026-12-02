@@ -7351,10 +7351,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun duplicateFrameGroup(pid: String, m: MediaItem, picked: Set<Int>) {
         pendingEntryBegin()
         viewModelScope.launch {
+          var names: List<String> = emptyList()
           try {
             if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
             val src = m.cells.sortedBy { it.start }.filter { it.start in picked }
-            val names = src.map { newCellName(m) }
+            names = src.map { newCellName(m) }
             val r = com.vibetoon.domain.project.FrameGroup.duplicate(m.cells, picked, names.map { "assets/$it" }, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
                 ?: run { _state.value = UiState.Message("Нет места для копий: достигнута наибольшая длительность проекта"); return@launch }
             val ok = withContext(Dispatchers.IO) {
@@ -7365,7 +7366,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = UiState.Message(if (!ok) "Не удалось скопировать рисунок" else "Слой изменился: кадр не добавлен"); return@launch
             }
             commitGroup(m, r, "Группа продублирована: ${names.size} рисунков с кадра ${r.edit.target + 1}", undoKey = null, allowShrink = false)
-          } finally { pendingEntryEnd() }
+          } finally {
+            // имена «в работе» больше не нужны: файлы либо записаны (их видит exists()), либо удалены
+            cellNamesInFlight.removeAll(names.toSet())
+            pendingEntryEnd()
+          }
         }
     }
 
