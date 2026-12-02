@@ -24,7 +24,7 @@ While I handled the main development and art on my own, this project wouldn't ha
 ----
 
 ⚠️ **Please note:**
-I build this project **completely on my own, out of pure enthusiasm**, in my free time. It is **not** a big commercial studio product (like Procreate or Adobe). The app is **completely free**, so please keep in mind that there may be bugs or rough edges - I am doing everything I can on my own!
+I build this project **completely on my own, out of pure enthusiasm**, in my free time. It is **not** a big commercial studio product (like Procreate or Adobe). The app is **completely free**, so please keep in mind that there may be bugs or rough edges - I am doing everything I can on my own! (And yes I do use help of AI in coding)
 
 ---
 
@@ -100,7 +100,7 @@ Because I am the **only developer** working on this app, I can't answer every me
 
 ## О проекте
 
-Привет! **VibeToon** - это мой личный пет-проект, который я разрабатывала и тестировала самостоятельно. На Android очень не хватало удобного приложения для анимации с современным функционалом (скелетный риггинг, калька, символы, работа со слоями), поэтому я решила создать такое приложение сама.
+Привет! **VibeToon** - это мой личный пет-проект, который я разрабатывала и тестировала самостоятельно. На Android очень не хватало удобного приложения для анимации с современным функционалом (скелетный риггинг, калька, символы, работа со слоями), поэтому я решила создать такое приложение сама.(Я использую помощь ИИ-агентов в коде)
 
 ⚠️ **Важное примечание:** 
 Я делаю этот проект **на чистом энтузиазме**, в свободное время. Это не продукт большой коммерческой студии (вроде Procreate или Adobe). Приложение распространяется **абсолютно бесплатно**, поэтому прошу относиться с пониманием к возможным багам или мелким шероховатостям - я стараюсь делать всё, что в моих силах!
