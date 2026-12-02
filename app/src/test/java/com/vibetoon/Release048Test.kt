@@ -290,7 +290,7 @@ class Release048Test {
     @Test fun audioRowsAreWiredIntoTheCleanLayersPanel() {
         val panel = kt("ui/shell/CleanLayersPanel.kt")
         assertTrue(panel.contains("vm.audioTracks.collectAsStateWithLifecycle()"))
-        assertTrue(panel.contains("private fun AudioRow(") && panel.contains("Icons.Default.MusicNote") && panel.contains("vm.toggleMuted(a.id)"))
+        assertTrue(panel.contains("fun AudioRow(") && panel.contains("Icons.Default.MusicNote") && panel.contains("vm.toggleMuted(a.id)"))
         assertTrue(panel.contains("vm.audioRowAction(a.id, act)") && panel.contains("coachTarget(\"clean:audio\")"))
         val vm = body(kt("ui/MainViewModel.kt"), "fun audioRowAction(")
         assertTrue(vm.contains("moveClipTo(id, target)") && vm.contains("deleteSelected()") && vm.contains("checkpoint(\"audioorder\", force = true)"))

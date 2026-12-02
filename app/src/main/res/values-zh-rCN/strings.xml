@@ -3109,4 +3109,14 @@
     <string name="ui_stroke_diagram">笔画示意</string>
     <string name="ui_duplicate_group">复制组</string>
     <string name="ui_group_length">组长度：</string>
+    <string name="ui_delete_sound_track">删除音轨</string>
+    <string name="ui_delete_bone">删除骨骼</string>
+    <string name="ui_sound_deleted_undo_brings_it_back">已删除声音：“{}”。点“撤销”可恢复</string>
+    <string name="ui_sound_in_the_layer_list">图层列表中的声音</string>
+    <string name="ui_music_and_voice_appear_under_the_lay">音乐和配音显示在图层下方的“声音”区：音符图标、名称、起点和时长。轻点即可选中音轨，顶部“撤销”旁的垃圾桶会变成“删除音轨”，点一下立即删除。扬声器图标用于静音，⋮ 用于移动音轨。“撤销”可恢复已删除的音轨。</string>
+    <string name="ui_right_panel_layers_under_the_layers_">右侧“图层”面板，图层下方（项目中有声音时）</string>
+    <string name="ui_top_bar_next_to_undo_when_a_sound_is">顶部栏，“撤销”旁（选中声音时）</string>
+    <string name="ui_select_a_bone_with_the_bones_tool_th">用“骨骼”工具选中骨骼，顶部“撤销”旁的垃圾桶会变成“删除骨骼”。骨骼会连同子骨骼一起删除，绑定到它们的图层会解除绑定并回到原位。“撤销”可恢复整个骨架。</string>
+    <string name="ui_top_bar_next_to_undo_when_a_bone_is_">顶部栏，“撤销”旁（选中骨骼时）</string>
+    <string name="ui_right_panel_layers">右侧“图层”面板</string>
 </resources>

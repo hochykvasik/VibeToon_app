@@ -2758,6 +2758,15 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Схема штриха" to R.string.ui_stroke_diagram,
     "Дубль группы" to R.string.ui_duplicate_group,
     "Длина группы:" to R.string.ui_group_length,
+    "Удалить звуковую дорожку" to R.string.ui_delete_sound_track,
+    "Удалить кость" to R.string.ui_delete_bone,
+    "Звук в списке слоёв" to R.string.ui_sound_in_the_layer_list,
+    "Музыка и голос видны под слоями в разделе «Звук»: нота, имя, начало и длина. Тап выбирает дорожку, корзина вверху рядом с «Отменить» становится «Удалить звуковую дорожку» и убирает её сразу. Динамик глушит звук, ⋮ сдвигает дорожку. «Отменить» вернёт удалённое." to R.string.ui_music_and_voice_appear_under_the_lay,
+    "правая панель «Слои», под слоями (если в проекте есть звук)" to R.string.ui_right_panel_layers_under_the_layers_,
+    "верхняя панель, рядом с «Отменить» (когда выбран звук)" to R.string.ui_top_bar_next_to_undo_when_a_sound_is,
+    "Выберите кость инструментом «Кости» - корзина вверху рядом с «Отменить» станет «Удалить кость». Кость уходит вместе с дочерними, привязанные к ним слои отвязываются и возвращаются на место. «Отменить» вернёт скелет целиком." to R.string.ui_select_a_bone_with_the_bones_tool_th,
+    "верхняя панель, рядом с «Отменить» (когда выбрана кость)" to R.string.ui_top_bar_next_to_undo_when_a_bone_is_,
+    "правая панель «Слои»" to R.string.ui_right_panel_layers,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -2873,6 +2882,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Liquify:\\ проведите\\ по\\ картинке\\ ·\\ кисть\\ (.+?)\$" to R.string.ui_liquify_drag_over_the_image_brush,
     "^Выбрано:\\ (.+?)\\ \\(правка\\ применяется\\ ко\\ всем\\)\$" to R.string.ui_selected_edits_apply_to_all,
     "^Импортировано\\ картинок:\\ (.+?)\\ из\\ (.+?)\\.\\ Ошибки:\\ (.+?)\$" to R.string.ui_images_imported_of_errors,
+    "^Звук\\ удалён:\\ «(.+?)»\\.\\ «Отменить»\\ вернёт\\ его\$" to R.string.ui_sound_deleted_undo_brings_it_back,
     "^Рамка\\ выходит\\ за\\ холст\\ или\\ меньше\\ (.+?)\\ px\$" to R.string.ui_bounds_are_outside_the_canvas_or_sma,
     "^Режимы\\ наложения\\ заменены\\ на\\ Normal:\\ (.+?)\$" to R.string.ui_blend_modes_replaced_with_normal,
     "^Кадр\\ (.+?)\\ вне\\ очереди\\ \\(ожидается\\ (.+?),\\ фаза\\ (.+?)\\)\$" to R.string.ui_frame_out_of_order_expected_phase,

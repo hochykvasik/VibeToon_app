@@ -36,4 +36,28 @@ object QuickClear {
         State.EMPTY -> "Слой уже пуст"
         State.READY -> "Очистить слой"
     }
+
+    /**
+     * 0.4.9: что делает верхняя корзина. Выбран звук (дорожка в панели слоёв или на таймлайне) - удаляет его; выбраны
+     * кости - удаляет их (с дочерними костями, как корзина правой панели); иначе - прежняя очистка рисованного слоя.
+     * Удаление звука и костей - сразу, одной записью «Отменить» (без лишнего меню), очистка - с подтверждением.
+     */
+    enum class Target { CLEAR, DELETE_AUDIO, DELETE_BONES }
+
+    fun target(selection: Collection<Int>, isAudio: (Int) -> Boolean, isBone: (Int) -> Boolean): Target = when {
+        selection.isEmpty() -> Target.CLEAR
+        selection.all(isBone) -> Target.DELETE_BONES
+        selection.all(isAudio) -> Target.DELETE_AUDIO
+        else -> Target.CLEAR
+    }
+
+    /** Подпись кнопки (русский ключ словаря; она же цель подсветки урока). */
+    fun title(t: Target): String = when (t) {
+        Target.CLEAR -> "Очистить слой"
+        Target.DELETE_AUDIO -> "Удалить звуковую дорожку"
+        Target.DELETE_BONES -> "Удалить кость"
+    }
+
+    /** Удаление доступно, пока не идёт воспроизведение (очистка - по [State]). */
+    fun deleteEnabled(t: Target, playing: Boolean): Boolean = t != Target.CLEAR && !playing
 }

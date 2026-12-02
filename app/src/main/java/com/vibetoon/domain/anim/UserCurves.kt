@@ -53,6 +53,8 @@ object UserCurves {
     fun save(list: List<Saved>, name: String, curve: Curve): List<Saved> {
         val n = sanitize(name) ?: uniqueName(list)
         val item = Saved(n, curve.toList())
+        // 0.4.9: записываем только то, что decode прочтёт обратно (иначе кривая молча пропала бы после перезапуска)
+        if (Curve.parse(item.data) == null) return list
         val i = list.indexOfFirst { it.name.equals(n, ignoreCase = true) }
         if (i >= 0) return list.toMutableList().also { it[i] = item }
         val grown = list + item

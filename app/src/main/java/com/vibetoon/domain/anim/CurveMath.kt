@@ -75,6 +75,9 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?, val loop: CurveLoop? 
 
     /** Добавляет узел на кривой в момент [x] (усики по касательной, чтобы форма не изменилась). */
     fun insertAt(x: Float): Curve {
+        // 0.4.9: не больше MAX_NODES - иначе parse отбросит кривую при открытии .tsproj / в «Мои кривые» (раньше узлы
+        // можно было сблизить перетаскиванием и добавлять дальше; лишняя кривая молча сбрасывалась на линейную)
+        if (nodes.size >= MAX_NODES) return this
         val t = x.coerceIn(0.02f, 0.98f)
         var i = 0
         while (i < nodes.size - 2 && nodes[i + 1].x <= t) i++
@@ -106,6 +109,8 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?, val loop: CurveLoop? 
     companion object {
         /** Узлов в приближении процедурной кривой. */
         const val BAKE_SAMPLES = 48
+        /** 0.4.9: предел узлов ручной кривой - один для редактора (insertAt) и чтения (parse). */
+        const val MAX_NODES = 64
         val LINEAR = Curve(listOf(CurveNode(0f, 0f, 0f, 0f, 1f / 3f, 1f / 3f), CurveNode(1f, 1f, -1f / 3f, -1f / 3f, 0f, 0f)))
 
         /** Читает кривую из списка чисел (новый или старый формат); null, если список неверный. */
@@ -127,7 +132,7 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?, val loop: CurveLoop? 
                 ))
             }
             val n = list.firstOrNull()?.toInt() ?: return null
-            if (n < 2 || n > 64 || list.size != 1 + n * 6) return null
+            if (n < 2 || n > MAX_NODES || list.size != 1 + n * 6) return null
             val nodes = List(n) { i ->
                 val o = 1 + i * 6
                 CurveNode(list[o].coerceIn(0f, 1f), list[o + 1], list[o + 2].coerceAtMost(0f), list[o + 3], list[o + 4].coerceAtLeast(0f), list[o + 5])

@@ -3072,6 +3072,16 @@ Stroke ends taper by themselves when you draw with a finger, a mouse or a pen wi
 Stroke diagram|ストロークの図
 Duplicate group|グループを複製
 Group length:|グループの長さ：
+Delete sound track|音声トラックを削除
+Delete bone|ボーンを削除
+Sound deleted: “{}”. Undo brings it back|音声を削除しました：「{}」。「元に戻す」で復元できます
+Sound in the layer list|レイヤー一覧の音声
+Music and voice appear under the layers in the “Sound” section: a note, the name, start and length. A tap selects the track; the trash at the top next to “Undo” becomes “Delete sound track” and removes it at once. The speaker mutes the sound, ⋮ shifts the track. “Undo” brings back what was deleted.|音楽やボイスはレイヤーの下の「音声」欄に表示されます：音符アイコン、名前、開始位置と長さ。タップでトラックを選択すると、上部の「元に戻す」の横のゴミ箱が「音声トラックを削除」に変わり、すぐに削除できます。スピーカーでミュート、⋮ でトラックをずらせます。削除したトラックは「元に戻す」で戻せます。
+right panel “Layers”, under the layers (if the project has sound)|右パネル「レイヤー」、レイヤーの下（プロジェクトに音声がある場合）
+top bar, next to “Undo” (when a sound is selected)|上部バー、「元に戻す」の横（音声を選択しているとき）
+Select a bone with the “Bones” tool - the trash at the top next to “Undo” becomes “Delete bone”. The bone goes together with its children; layers bound to them are unbound and return to place. “Undo” brings back the whole skeleton.|「ボーン」ツールでボーンを選択すると、上部の「元に戻す」の横のゴミ箱が「ボーンを削除」に変わります。ボーンは子ボーンごと削除され、そこにバインドされたレイヤーはバインドが解除されて元の位置に戻ります。「元に戻す」でスケルトン全体が戻ります。
+top bar, next to “Undo” (when a bone is selected)|上部バー、「元に戻す」の横（ボーンを選択しているとき）
+right panel “Layers”|右パネル「レイヤー」
 """
 
 JA_BY_RU = r"""
