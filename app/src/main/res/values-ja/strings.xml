@@ -3109,4 +3109,14 @@
     <string name="ui_stroke_diagram">ストロークの図</string>
     <string name="ui_duplicate_group">グループを複製</string>
     <string name="ui_group_length">グループの長さ：</string>
+    <string name="ui_delete_sound_track">音声トラックを削除</string>
+    <string name="ui_delete_bone">ボーンを削除</string>
+    <string name="ui_sound_deleted_undo_brings_it_back">音声を削除しました：「{}」。「元に戻す」で復元できます</string>
+    <string name="ui_sound_in_the_layer_list">レイヤー一覧の音声</string>
+    <string name="ui_music_and_voice_appear_under_the_lay">音楽やボイスはレイヤーの下の「音声」欄に表示されます：音符アイコン、名前、開始位置と長さ。タップでトラックを選択すると、上部の「元に戻す」の横のゴミ箱が「音声トラックを削除」に変わり、すぐに削除できます。スピーカーでミュート、⋮ でトラックをずらせます。削除したトラックは「元に戻す」で戻せます。</string>
+    <string name="ui_right_panel_layers_under_the_layers_">右パネル「レイヤー」、レイヤーの下（プロジェクトに音声がある場合）</string>
+    <string name="ui_top_bar_next_to_undo_when_a_sound_is">上部バー、「元に戻す」の横（音声を選択しているとき）</string>
+    <string name="ui_select_a_bone_with_the_bones_tool_th">「ボーン」ツールでボーンを選択すると、上部の「元に戻す」の横のゴミ箱が「ボーンを削除」に変わります。ボーンは子ボーンごと削除され、そこにバインドされたレイヤーはバインドが解除されて元の位置に戻ります。「元に戻す」でスケルトン全体が戻ります。</string>
+    <string name="ui_top_bar_next_to_undo_when_a_bone_is_">上部バー、「元に戻す」の横（ボーンを選択しているとき）</string>
+    <string name="ui_right_panel_layers">右パネル「レイヤー」</string>
 </resources>

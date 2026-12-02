@@ -9,6 +9,21 @@ import com.vibetoon.domain.project.Bone
  * удаление слоя удаляет его кости. Свободные кости (layer = 0) работают как раньше.
  */
 object BoneLayers {
+    /**
+     * 0.4.9: удалённые кости убираются и из скининга слоёв (слой -> кость -> Strength). Раньше их id оставались в
+     * проекте: на холсте пропадали (кость не найдена), но новая кость с тем же id потом «хватала» слой. Слой без
+     * оставшихся костей перестаёт быть скиннингованным (обычная сетка, следует своей привязке).
+     */
+    fun withoutSkinBones(skins: Map<Int, Map<Int, Float>>, gone: Set<Int>): Map<Int, Map<Int, Float>> {
+        if (gone.isEmpty() || skins.values.none { m -> m.keys.any { it in gone } }) return skins
+        val out = LinkedHashMap<Int, Map<Int, Float>>()
+        for ((layer, m) in skins) {
+            val kept = m.filterKeys { it !in gone }
+            if (kept.isNotEmpty()) out[layer] = kept
+        }
+        return out
+    }
+
     fun owned(bones: List<Bone>, layer: Int): List<Bone> = bones.filter { it.layer == layer && layer != 0 }
 
     /** Слой для новой кости: выбранный/активный слой костей, иначе единственный в проекте, иначе 0 (свободная кость). */

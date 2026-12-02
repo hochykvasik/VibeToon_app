@@ -8671,6 +8671,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return ((px * fy - py * fx) / det) to ((ex * py - ey * px) / det)
     }
 
+    /**
+     * 0.4.9: точка холста -> доли картинки слоя [id] для кисти, ластика, заливки и выделения. На деформированном слое
+     * (Warp, Mesh, кости, перспектива, групповые деформеры) обращается и деформация ([com.vibetoon.domain.render.LayerDeformInverse]):
+     * раньше штрих ложился туда, где точка была бы без деформации, и «уезжал» от пера. Обратное отображение строится
+     * один раз на сцену и слой; без деформации - прежний [unitOf] по рамке [q].
+     */
+    private fun paintUnit(id: Int, q: FloatArray, c: Pair<Float, Float>): Pair<Float, Float>? {
+        val sc = scene ?: return unitOf(q, c)
+        val inv = deformInverse(sc, id) ?: return unitOf(q, c)
+        val r = com.vibetoon.domain.render.LayerDeformInverse.textureUnit(sc, id, c.first, c.second, inv) ?: return null
+        return r[0] to r[1]
+    }
+    private var deformInvScene: com.vibetoon.domain.render.SceneData? = null
+    private var deformInvId = Int.MIN_VALUE
+    private var deformInv: com.vibetoon.domain.render.LayerDeformInverse? = null
+    private fun deformInverse(sc: com.vibetoon.domain.render.SceneData, id: Int): com.vibetoon.domain.render.LayerDeformInverse? {
+        if (deformInvScene !== sc || deformInvId != id) {
+            deformInv = runCatching { com.vibetoon.domain.render.LayerDeformInverse.of(sc, id) }.getOrNull()
+            deformInvScene = sc; deformInvId = id
+        }
+        return deformInv
+    }
+
     fun changeWarpGrid(horizontal: Boolean, delta: Int) {
         if (_playing.value || delta !in listOf(-1, 1)) return
         val id = deformerTarget() ?: return
@@ -9403,7 +9426,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         points.forEachIndexed { i, list ->
             val st = if (i == 0) main else mirrorStrokers.getOrNull(i - 1)
             if (st != null) for (pt in list) {
-                val u = unitOf(q, pt.x to pt.y) ?: continue
+                val u = paintUnit(strokeLayer, q, pt.x to pt.y) ?: continue
                 sendDabs(st.add(u.first * size[0], u.second * size[1], pressure, now))
             }
         }
@@ -9494,7 +9517,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ?: com.vibetoon.domain.paint.ShapeAssist.closed(points, held, density)
             ?: com.vibetoon.domain.paint.ShapeAssist.triangle(points, held, density) ?: return null
         val ends = path.map { p ->
-            val u = unitOf(q, toCanvas(p.x, p.y)) ?: return null
+            val u = paintUnit(layer, q, toCanvas(p.x, p.y)) ?: return null
             Triple(u.first * strokeSize[0], u.second * strokeSize[1], p.pressure)
         }
         view.paintEnd(false) { }
@@ -9604,6 +9627,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else -> com.vibetoon.domain.ui.QuickClear.Kind.OTHER
         }
         return com.vibetoon.domain.ui.QuickClear.state(kind, id != null && isLockedId(id), _playing.value, id?.let { vectorCount(it) } ?: 0)
+    }
+
+    /** 0.4.9: что делает верхняя корзина сейчас (очистить слой / удалить звук / удалить кости). */
+    fun quickTrashTarget(): com.vibetoon.domain.ui.QuickClear.Target {
+        val sel = _selection.value.ifEmpty { _selected.value?.let { setOf(it) }.orEmpty() }
+        val bones = _bones.value
+        return com.vibetoon.domain.ui.QuickClear.target(sel, { id -> isAudioTrack(id) }, { id -> id >= BONE_ID_BASE && bones.any { it.id == id } })
+    }
+
+    /**
+     * 0.4.9: верхняя корзина удаляет выбранный звук или кости сразу (одна запись «Отменить»), без правой панели и
+     * подменю. Кости уходят вместе с дочерними (как корзиной панели), привязанные слои отвязываются, скининг чистится.
+     */
+    fun quickTrashDelete() {
+        if (_playing.value) { _state.value = UiState.Message(com.vibetoon.domain.ui.QuickClear.reason(com.vibetoon.domain.ui.QuickClear.State.PLAYING)); return }
+        val t = quickTrashTarget()
+        if (t == com.vibetoon.domain.ui.QuickClear.Target.CLEAR) return
+        if (_selection.value.isEmpty()) _selected.value?.let { applySelection(setOf(it), it) }
+        val names = _selection.value.mapNotNull { id -> media.firstOrNull { it.id == id && it.kind == MediaKind.AUDIO }?.name }
+        deleteSelected()
+        if (t == com.vibetoon.domain.ui.QuickClear.Target.DELETE_AUDIO && names.isNotEmpty())
+            _state.value = UiState.Message("Звук удалён: «{}». «Отменить» вернёт его".replace("{}", names.joinToString(", ")))
     }
 
     /** Имя слоя для подтверждения очистки. */
@@ -10512,7 +10557,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val id = paintTargetId() ?: run { clearPaintHover(); return }
         val size = paintSizes[id] ?: run { requestPaintSize(id); clearPaintHover(); return }
         val q = texQuad(id) ?: run { clearPaintHover(); return }
-        val unit = unitOf(q, toCanvas(sx, sy)) ?: run { clearPaintHover(); return }
+        val unit = paintUnit(id, q, toCanvas(sx, sy)) ?: run { clearPaintHover(); return }
         if (unit.first !in 0f..1f || unit.second !in 0f..1f) { clearPaintHover(); return }
         val ex = toScreen(q[2], q[3]).first - toScreen(q[0], q[1]).first; val ey = toScreen(q[2], q[3]).second - toScreen(q[0], q[1]).second
         val radius = com.vibetoon.domain.input.EditorInputPolicy.cursorRadius(paintParams().size, kotlin.math.hypot(ex, ey), size[0])
@@ -10803,7 +10848,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val view = RenderHost.view ?: return false
         // 0.3.9: слой повёрнут/уменьшен/сдвинут и не покрывает холст - буфер расширяется, мазок проигрывается после
         if (startLayerGrow(id, q, size, sx, sy, pressure)) { swallowTap = true; return true }
-        val p = unitOf(q, toCanvas(sx, sy)) ?: return false
+        val p = paintUnit(id, q, toCanvas(sx, sy)) ?: return false
         // спринт 40: плоское перо сплющивает штамп по наклону; 0.3.0: «Скорость → толщина» (своя у кисти или общая настройка);
         // 0.4.8: «Принудительное ослабление» - концы штриха без нажима сужаются (длины в dp -> пиксели слоя по зуму)
         strokeSpeedUnit = speedUnitFor(q, size)
@@ -10876,7 +10921,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val st = stroker ?: return
         applyTilt(st)
         val q = texQuad(strokeLayer) ?: return
-        val p = unitOf(q, toCanvas(sx, sy)) ?: return
+        val p = paintUnit(strokeLayer, q, toCanvas(sx, sy)) ?: return
         if (rulerQuad != null) {
             val g = _rulerGuide.value
             if (g.size == 4) _rulerGuide.value = listOf(g[0], g[1], sx, sy)
@@ -10922,7 +10967,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             val path = if (valid) com.vibetoon.domain.paint.RulerPath.path(_rulerMode.value,
                 com.vibetoon.domain.paint.RulerPath.Point(guide[0], guide[1]), com.vibetoon.domain.paint.RulerPath.Point(guide[2], guide[3])) else null
-            val mapped = path?.map { point -> unitOf(q, toCanvas(point.x, point.y)) }
+            val mapped = path?.map { point -> paintUnit(layer, q, toCanvas(point.x, point.y)) }
             if (mapped == null || mapped.any { it == null }) {
                 paintCancel(); return
             }
@@ -10941,7 +10986,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val mirror = DabStroker(params)
                     for (image in images) {
                         val pt = image.getOrNull(k) ?: continue
-                        val u = unitOf(q, pt.x to pt.y) ?: continue
+                        val u = paintUnit(layer, q, pt.x to pt.y) ?: continue
                         sendDabs(mirror.add(u.first * strokeSize[0], u.second * strokeSize[1], rulerPressure))
                     }
                     sendDabs(mirror.end())
@@ -11923,7 +11968,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun layerPoint(id: Int, sx: Float, sy: Float): Pair<Float, Float>? {
         val size = paintSizes[id] ?: return null
         val q = texQuad(id) ?: return null
-        val p = unitOf(q, toCanvas(sx, sy)) ?: return null
+        val p = paintUnit(id, q, toCanvas(sx, sy)) ?: return null   // 0.4.9: и на деформированном слое
         return p.first * size[0] to p.second * size[1]
     }
 
@@ -15784,10 +15829,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         all += ids.flatMap { linkDescendants(it) }.filter { it >= BONE_ID_BASE }
         _bones.value = _bones.value.filter { it.id !in all }
         _links.value = _links.value.filter { (c, p) -> c !in all && p !in all }   // привязанные слои возвращаются в исходное положение
+        skinLayers = com.vibetoon.domain.anim.BoneLayers.withoutSkinBones(skinLayers, all)   // 0.4.9: и из скининга слоёв
         for (id in all) { base.remove(id); override.remove(id) }
         val anim = _animation.value
         _animation.value = anim.copy(tracks = anim.tracks.filterKeys { it !in all })
         applySelection(emptySet(), null)
+        refreshBoneOverlay()
         pushScene()
         markDirty()
         _state.value = UiState.Message("Костей удалено: ${all.size}")
@@ -16534,6 +16581,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _bones.value = b
             _links.value = l
             all += goneBones
+            skinLayers = com.vibetoon.domain.anim.BoneLayers.withoutSkinBones(skinLayers, goneBones)   // 0.4.9: и из скининга
         }
         for (id in all.toList()) if (id < BONE_ID_BASE) all += com.vibetoon.domain.anim.PathLayerMath.progressId(id)
         if (layerProps.values.any { it.mask in all || it.path in all } || layerProps.keys.any { it in all }) setProps(com.vibetoon.domain.model.LayerMasks.cleared(layerProps, all))

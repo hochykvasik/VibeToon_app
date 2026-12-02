@@ -3075,6 +3075,16 @@ Stroke ends taper by themselves when you draw with a finger, a mouse or a pen wi
 Stroke diagram|笔画示意
 Duplicate group|复制组
 Group length:|组长度：
+Delete sound track|删除音轨
+Delete bone|删除骨骼
+Sound deleted: “{}”. Undo brings it back|已删除声音：“{}”。点“撤销”可恢复
+Sound in the layer list|图层列表中的声音
+Music and voice appear under the layers in the “Sound” section: a note, the name, start and length. A tap selects the track; the trash at the top next to “Undo” becomes “Delete sound track” and removes it at once. The speaker mutes the sound, ⋮ shifts the track. “Undo” brings back what was deleted.|音乐和配音显示在图层下方的“声音”区：音符图标、名称、起点和时长。轻点即可选中音轨，顶部“撤销”旁的垃圾桶会变成“删除音轨”，点一下立即删除。扬声器图标用于静音，⋮ 用于移动音轨。“撤销”可恢复已删除的音轨。
+right panel “Layers”, under the layers (if the project has sound)|右侧“图层”面板，图层下方（项目中有声音时）
+top bar, next to “Undo” (when a sound is selected)|顶部栏，“撤销”旁（选中声音时）
+Select a bone with the “Bones” tool - the trash at the top next to “Undo” becomes “Delete bone”. The bone goes together with its children; layers bound to them are unbound and return to place. “Undo” brings back the whole skeleton.|用“骨骼”工具选中骨骼，顶部“撤销”旁的垃圾桶会变成“删除骨骼”。骨骼会连同子骨骼一起删除，绑定到它们的图层会解除绑定并回到原位。“撤销”可恢复整个骨架。
+top bar, next to “Undo” (when a bone is selected)|顶部栏，“撤销”旁（选中骨骼时）
+right panel “Layers”|右侧“图层”面板
 """
 
 ZH_BY_RU = r"""

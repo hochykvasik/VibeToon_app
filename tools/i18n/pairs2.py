@@ -2786,4 +2786,14 @@ SVG, анимация и экспорт|SVG, animation and export
 Схема штриха|Stroke diagram
 Дубль группы|Duplicate group
 Длина группы:|Group length:
+Удалить звуковую дорожку|Delete sound track
+Удалить кость|Delete bone
+Звук удалён: «{}». «Отменить» вернёт его|Sound deleted: “{}”. Undo brings it back
+Звук в списке слоёв|Sound in the layer list
+Музыка и голос видны под слоями в разделе «Звук»: нота, имя, начало и длина. Тап выбирает дорожку, корзина вверху рядом с «Отменить» становится «Удалить звуковую дорожку» и убирает её сразу. Динамик глушит звук, ⋮ сдвигает дорожку. «Отменить» вернёт удалённое.|Music and voice appear under the layers in the “Sound” section: a note, the name, start and length. A tap selects the track; the trash at the top next to “Undo” becomes “Delete sound track” and removes it at once. The speaker mutes the sound, ⋮ shifts the track. “Undo” brings back what was deleted.
+правая панель «Слои», под слоями (если в проекте есть звук)|right panel “Layers”, under the layers (if the project has sound)
+верхняя панель, рядом с «Отменить» (когда выбран звук)|top bar, next to “Undo” (when a sound is selected)
+Выберите кость инструментом «Кости» - корзина вверху рядом с «Отменить» станет «Удалить кость». Кость уходит вместе с дочерними, привязанные к ним слои отвязываются и возвращаются на место. «Отменить» вернёт скелет целиком.|Select a bone with the “Bones” tool - the trash at the top next to “Undo” becomes “Delete bone”. The bone goes together with its children; layers bound to them are unbound and return to place. “Undo” brings back the whole skeleton.
+верхняя панель, рядом с «Отменить» (когда выбрана кость)|top bar, next to “Undo” (when a bone is selected)
+правая панель «Слои»|right panel “Layers”
 """

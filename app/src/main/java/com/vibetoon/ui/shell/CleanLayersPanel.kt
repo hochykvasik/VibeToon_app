@@ -125,7 +125,6 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     // 0.4.8: звуковые дорожки в этой же панели (начало - из плашек, кадр - для «Начать с текущего кадра»)
     val audio by vm.audioTracks.collectAsStateWithLifecycle()
     val clips by vm.clips.collectAsStateWithLifecycle()
-    val frame by vm.frame.collectAsStateWithLifecycle()
     val anim by vm.animation.collectAsStateWithLifecycle()
     val fps = anim.settings.fps
     var more by remember { mutableStateOf(false) }
@@ -339,7 +338,7 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                     Text("Звук", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
                 }
                 itemsIndexed(audio, key = { _, a -> "audio-${a.id}" }) { index, a ->
-                    AudioRow(vm, a, index, audio.size, a.id in selection, clips[a.id]?.start ?: 0, fps, frame, rowDp, thumbDp, !playing)
+                    AudioRow(vm, a, index, audio.size, a.id in selection, clips[a.id]?.start ?: 0, fps, -1, rowDp, thumbDp, !playing)   // 0.4.9: кадр - в меню ⋮ (панель не перестраивается каждый кадр Play)
                 }
             }
             }
@@ -388,17 +387,20 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     }
 }
 
-/** 0.4.8: строка звуковой дорожки ([com.vibetoon.domain.ui.CleanAudioSpec]): тап - выбрать, ⋮ - сдвиг, порядок, удаление. */
+/**
+ * 0.4.8: строка звуковой дорожки ([com.vibetoon.domain.ui.CleanAudioSpec]): тап - выбрать, ⋮ - сдвиг, порядок, удаление.
+ * 0.4.9: та же строка и в обычной панели «Слои» справа ([coach] - цель урока, [onSelect] - тап с учётом мультивыбора).
+ */
 @Composable
-private fun AudioRow(vm: MainViewModel, a: com.vibetoon.ui.AudioTrackInfo, index: Int, count: Int, sel: Boolean, start: Int, fps: Int, frame: Int,
-                     rowDp: Float, thumbDp: Float, enabled: Boolean) {
+internal fun AudioRow(vm: MainViewModel, a: com.vibetoon.ui.AudioTrackInfo, index: Int, count: Int, sel: Boolean, start: Int, fps: Int, frame: Int,
+                      rowDp: Float, thumbDp: Float, enabled: Boolean, coach: String = "clean:audio", onSelect: () -> Unit = { vm.selectLayer(a.id) }) {
     var menu by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(rowDp.dp).clip(RoundedCornerShape(10.dp))
             .background(if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .then(if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
-            .clickable { vm.selectLayer(a.id) }
-            .then(if (index == 0) Modifier.coachTarget("clean:audio") else Modifier)
+            .clickable { onSelect() }
+            .then(if (index != 0) Modifier else if (coach == com.vibetoon.domain.ui.LayerPanelAudio.COACH) Modifier.coachTarget("layers:audio") else Modifier.coachTarget("clean:audio"))
             .padding(start = 6.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -421,12 +423,15 @@ private fun AudioRow(vm: MainViewModel, a: com.vibetoon.ui.AudioTrackInfo, index
                 Icon(Icons.Default.MoreVert, L("Действия со звуком"))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                // 0.4.9: текущий кадр читается только в открытом меню ([frame] < 0 - строка его не получает): раздел
+                // звука в правой панели не перестраивается на каждом кадре Play и протяжки
+                val liveFrame = if (frame >= 0) frame else vm.frame.collectAsStateWithLifecycle().value
                 for (act in com.vibetoon.domain.ui.CleanAudioSpec.ACTIONS) {
                     if (act == com.vibetoon.domain.ui.CleanAudioSpec.Action.DELETE) HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(com.vibetoon.domain.ui.CleanAudioSpec.title(act), fontSize = 14.sp,
                             color = if (act == com.vibetoon.domain.ui.CleanAudioSpec.Action.DELETE) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified) },
-                        enabled = com.vibetoon.domain.ui.CleanAudioSpec.enabled(act, start, index, count, frame),
+                        enabled = com.vibetoon.domain.ui.CleanAudioSpec.enabled(act, start, index, count, liveFrame),
                         onClick = {
                             // сдвиги можно жать подряд - меню остаётся открытым, остальное его закрывает
                             if (com.vibetoon.domain.ui.CleanAudioSpec.shiftFrames(act, fps) == 0) menu = false

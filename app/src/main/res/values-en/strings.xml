@@ -3109,4 +3109,14 @@
     <string name="ui_stroke_diagram">Stroke diagram</string>
     <string name="ui_duplicate_group">Duplicate group</string>
     <string name="ui_group_length">Group length:</string>
+    <string name="ui_delete_sound_track">Delete sound track</string>
+    <string name="ui_delete_bone">Delete bone</string>
+    <string name="ui_sound_deleted_undo_brings_it_back">Sound deleted: “{}”. Undo brings it back</string>
+    <string name="ui_sound_in_the_layer_list">Sound in the layer list</string>
+    <string name="ui_music_and_voice_appear_under_the_lay">Music and voice appear under the layers in the “Sound” section: a note, the name, start and length. A tap selects the track; the trash at the top next to “Undo” becomes “Delete sound track” and removes it at once. The speaker mutes the sound, ⋮ shifts the track. “Undo” brings back what was deleted.</string>
+    <string name="ui_right_panel_layers_under_the_layers_">right panel “Layers”, under the layers (if the project has sound)</string>
+    <string name="ui_top_bar_next_to_undo_when_a_sound_is">top bar, next to “Undo” (when a sound is selected)</string>
+    <string name="ui_select_a_bone_with_the_bones_tool_th">Select a bone with the “Bones” tool - the trash at the top next to “Undo” becomes “Delete bone”. The bone goes together with its children; layers bound to them are unbound and return to place. “Undo” brings back the whole skeleton.</string>
+    <string name="ui_top_bar_next_to_undo_when_a_bone_is_">top bar, next to “Undo” (when a bone is selected)</string>
+    <string name="ui_right_panel_layers">right panel “Layers”</string>
 </resources>

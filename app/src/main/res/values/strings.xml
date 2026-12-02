@@ -3109,4 +3109,14 @@
     <string name="ui_stroke_diagram">Схема штриха</string>
     <string name="ui_duplicate_group">Дубль группы</string>
     <string name="ui_group_length">Длина группы:</string>
+    <string name="ui_delete_sound_track">Удалить звуковую дорожку</string>
+    <string name="ui_delete_bone">Удалить кость</string>
+    <string name="ui_sound_deleted_undo_brings_it_back">Звук удалён: «{}». «Отменить» вернёт его</string>
+    <string name="ui_sound_in_the_layer_list">Звук в списке слоёв</string>
+    <string name="ui_music_and_voice_appear_under_the_lay">Музыка и голос видны под слоями в разделе «Звук»: нота, имя, начало и длина. Тап выбирает дорожку, корзина вверху рядом с «Отменить» становится «Удалить звуковую дорожку» и убирает её сразу. Динамик глушит звук, ⋮ сдвигает дорожку. «Отменить» вернёт удалённое.</string>
+    <string name="ui_right_panel_layers_under_the_layers_">правая панель «Слои», под слоями (если в проекте есть звук)</string>
+    <string name="ui_top_bar_next_to_undo_when_a_sound_is">верхняя панель, рядом с «Отменить» (когда выбран звук)</string>
+    <string name="ui_select_a_bone_with_the_bones_tool_th">Выберите кость инструментом «Кости» - корзина вверху рядом с «Отменить» станет «Удалить кость». Кость уходит вместе с дочерними, привязанные к ним слои отвязываются и возвращаются на место. «Отменить» вернёт скелет целиком.</string>
+    <string name="ui_top_bar_next_to_undo_when_a_bone_is_">верхняя панель, рядом с «Отменить» (когда выбрана кость)</string>
+    <string name="ui_right_panel_layers">правая панель «Слои»</string>
 </resources>
