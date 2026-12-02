@@ -373,11 +373,23 @@ data class CurveLoop(val mode: Mode, val cycles: Int) {
     /** Границы циклов (доли отрезка) без 0 и 1 - для сетки графика. */
     fun boundaries(): List<Float> = (1 until cycles.coerceIn(1, MAX_CYCLES)).map { it / cycles.toFloat() }
 
+    /**
+     * 0.4.8: точек на линии графика всего отрезка - не меньше [SAMPLES_PER_CYCLE] на цикл (физика и пружина видны и при
+     * ×99), но не больше [MAX_GRAPH_SAMPLES] - график не тормозит при перетаскивании ползунка.
+     */
+    fun graphSamples(): Int = (SAMPLES_PER_CYCLE * cycles.coerceIn(1, MAX_CYCLES)).coerceIn(200, MAX_GRAPH_SAMPLES)
+
+    /** 0.4.8: пунктир стыков рисуется, только если стыки не ближе [minGapPx] друг к другу (при ×99 - сплошная штриховка). */
+    fun showBoundaries(widthPx: Float, minGapPx: Float): Boolean = widthPx / cycles.coerceIn(1, MAX_CYCLES) >= minGapPx
+
     companion object {
         const val MARKER = -2f
         const val PREFIX = 3
         const val MIN_CYCLES = 2
-        const val MAX_CYCLES = 32
+        /** 0.4.8: было 32 (ползунок - до 16); 99 - двузначное число в подписи «×99», вычисление O(1) на кадр. */
+        const val MAX_CYCLES = 99
+        const val SAMPLES_PER_CYCLE = 24
+        const val MAX_GRAPH_SAMPLES = 2400
         val TITLES: Map<Mode, String> = mapOf(Mode.REPEAT to "Повтор", Mode.PING_PONG to "Туда-обратно", Mode.OFFSET to "Со смещением")
 
         /** Читает `[-2, режим, циклов]` в начале списка; null - не цикл или повреждён. */

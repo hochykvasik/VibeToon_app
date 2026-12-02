@@ -597,6 +597,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         RulerGuideLayer(vm)
         DrawingGuideLayer(vm)
         PaintCursorLayer(vm)
+        VecRubberLayer(vm)   // 0.4.8: контур векторной фигуры во время жеста
         PressureHudLayer(vm)
         PerspOverlayLayer(vm)
         ProjectOpeningOverlay(vm)   // спринт 47: индикатор открытия проекта сразу, без пустого холста
@@ -1480,11 +1481,45 @@ private fun PressureHudLayer(vm: MainViewModel) {
 @Composable
 private fun PaintCursorLayer(vm: MainViewModel) {
     if (!com.vibetoon.domain.input.EditorInputPolicy.showCursor(com.vibetoon.ui.theme.LocalAppSettings.current?.cursorEnabled != false)) return
-    val c by vm.paintCursor.collectAsStateWithLifecycle()
-    val b = c ?: return
+    // 0.4.8 (плавность линии): положение кружка читается в фазе рисования - во время штриха перерисовывается только
+    // Canvas, без перекомпоновки (раньше каждая новая точка перекомпоновывала слой)
+    val c = vm.paintCursor.collectAsStateWithLifecycle()
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        val b = c.value ?: return@Canvas
         drawCircle(Color.Black.copy(alpha = 0.5f), b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
         drawCircle(Color.White, b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    }
+}
+
+/**
+ * 0.4.8: контур векторной фигуры (прямая, прямоугольник, эллипс, «Путь») во время жеста - поверх холста, раз в кадр
+ * экрана; чтение в фазе рисования (без перекомпоновки). Концы прямой и углы рамки отмечены точками-ручками.
+ */
+@Composable
+private fun VecRubberLayer(vm: MainViewModel) {
+    val r = vm.vecRubber.collectAsStateWithLifecycle()
+    val path = remember { androidx.compose.ui.graphics.Path() }
+    Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        val v = r.value ?: return@Canvas
+        val n = v.pts.size / 2
+        if (n < 2) return@Canvas
+        path.reset()
+        path.moveTo(v.pts[0], v.pts[1])
+        for (i in 1 until n) path.lineTo(v.pts[i * 2], v.pts[i * 2 + 1])
+        if (v.closed) path.close()
+        val color = Color(v.color.toInt())
+        if (v.fill != 0L) drawPath(path, Color(v.fill.toInt()))
+        drawPath(path, Color.White.copy(alpha = 0.6f), style = androidx.compose.ui.graphics.drawscope.Stroke(v.widthPx + 2.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(v.widthPx,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        if (n <= 4) {
+            val hr = 4.dp.toPx()
+            for (i in 0 until n) {
+                drawCircle(Color.White, hr, Offset(v.pts[i * 2], v.pts[i * 2 + 1]))
+                drawCircle(Color(0xFF1E88E5), hr, Offset(v.pts[i * 2], v.pts[i * 2 + 1]), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            }
+        }
     }
 }
 
@@ -1492,9 +1527,9 @@ private fun PaintCursorLayer(vm: MainViewModel) {
 @Composable
 private fun BrushCircleLayer(vm: MainViewModel) {
     if (!com.vibetoon.domain.input.EditorInputPolicy.showCursor(com.vibetoon.ui.theme.LocalAppSettings.current?.cursorEnabled != false)) return
-    val c by vm.brushCircle.collectAsStateWithLifecycle()
-    val b = c ?: return
+    val c = vm.brushCircle.collectAsStateWithLifecycle()   // 0.4.8: чтение в фазе рисования
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        val b = c.value ?: return@Canvas
         drawCircle(Color.Black.copy(alpha = 0.5f), b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
         drawCircle(Color.White, b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
     }

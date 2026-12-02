@@ -2815,7 +2815,7 @@ Loop modes|循环模式
 Loop mode|循环模式
 graph window, “Loop” tab|曲线图窗口，“循环”标签页
 Number of cycles|周期数
-The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Play” and check.|“周期”滑块从 2 到 16；− 和 + 按钮每次改变 1。滑块的一次移动对应一条“撤销”记录。对于“往返”，奇数正好落在下一个关键帧上，偶数会让运动回到起点 - 关键帧处会跳变，窗口会提醒你。点按“播放”检查。
+The “Cycles” slider goes from 2 to 99; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Play” and check.|“周期”滑块从 2 到 99；− 和 + 按钮每次改变 1。滑块的一次移动对应一条“撤销”记录。对于“往返”，奇数正好落在下一个关键帧上，偶数会让运动回到起点 - 关键帧处会跳变，窗口会提醒你。点按“播放”检查。
 graph window, “Loop” tab, under the modes|曲线图窗口，“循环”标签页，模式下方
 The slider appears once a loop mode is chosen.|选择循环模式后才会出现滑块。
 graph window|曲线图窗口
@@ -2970,7 +2970,7 @@ Layer order|图层顺序
 Drag a row by the “≡” handle on the right: up or down changes the order, dropping it on a folder puts the layer inside. At the top and bottom edge the list scrolls by itself. A new layer appears right above the selected one, and the list scrolls to it. The lesson opens the panel itself.|按住右侧的“≡”手柄拖动行：向上或向下改变顺序，拖到文件夹上会把图层放进去。拖到列表顶部或底部边缘时，列表会自动滚动。新图层出现在所选图层正上方，列表会自动滚动到它。课程会自动打开面板。
 “Layers” panel on the clean canvas, on the right of a layer row|干净画布上的“图层”面板，图层行右侧
 Put the playhead on a key and tap “Curves (Easing)” in the timeline toolbar (on a phone the lesson opens the row under the ⋮ button itself). “Easing curve” opens: time to the next key runs to the right, the value goes up. “Presets” offer ready curves: Ease In (soft start), Ease Out (soft stop), Ease In-Out, Bounce, Elastic (spring).|把播放头放在关键帧上，点按时间轴工具栏中的“曲线（缓动）”（手机上课程会自动展开 ⋮ 按钮下的那一行）。会打开“缓动曲线”：到下一个关键帧的时间向右延伸，数值向上。“预设”提供现成曲线：缓入（柔和开始）、缓出（柔和停止）、缓入缓出、弹跳、弹性（弹簧）。
-The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and check Play.|“周期”滑块从 2 到 16；− 和 + 按钮每次改变 1。滑块的一次移动对应一条“撤销”记录。对于“往返”，奇数正好落在下一个关键帧上，偶数会让运动回到起点 - 关键帧处会跳变，窗口会提醒你。点按“完成”并用播放检查。
+The “Cycles” slider goes from 2 to 99; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and check Play.|“周期”滑块从 2 到 99；− 和 + 按钮每次改变 1。滑块的一次移动对应一条“撤销”记录。对于“往返”，奇数正好落在下一个关键帧上，偶数会让运动回到起点 - 关键帧处会跳变，窗口会提醒你。点按“完成”并用播放检查。
 Drag the edge of the last clip or drawing past the end of the timeline, or move the whole clip to the right, and the project gets longer; at the window edge the timeline scrolls by itself. Shorten the clip at the end and the project shrinks. The length in the header changes at once, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.|把最后一个片段或绘画的边缘拖过时间轴结尾，或把整个片段向右移动，项目就会变长；拖到窗口边缘时时间轴会自动滚动。在结尾缩短片段，项目就变短。标题中的长度会立即变化，“撤销”可恢复原长度。可在“时长和 FPS”→“自动时间轴长度”中关闭。
 “Properties” tab of the selected layer|所选图层的“属性”标签页
 Fill is outside the selection: tap inside the selected area|填充在选区之外：请点按选区内部
@@ -3037,6 +3037,44 @@ Image “{}” fits the canvas: place it with the “Transform” frame|图片�
 Image and reference|图片与参考图
 The ⋮ menu in the “Layers” panel: “Image (PNG/JPEG)” adds a file as a new layer above the selected one, “Reference below layer” puts it underneath at 50% opacity so you can trace a pose. The image fits the canvas and “Transform” turns on right away: move, scale and rotate it with the frame without losing sharpness. One “Undo” removes the insert.|“图层”面板中的 ⋮ 菜单：“图片（PNG/JPEG）”把文件作为新图层添加到所选图层上方，“图层下方的参考图”把它放到下方并设为 50% 不透明度，方便描摹姿势。图片会自动适应画布，并立即开启“变换”：用变换框移动、缩放和旋转图片，清晰度不会下降。一次“撤销”即可移除插入的图片。
 “Layers” panel on the clean canvas, ⋮ menu|干净画布上的“图层”面板，⋮ 菜单
+Brush “{}” was imported without its texture: it is neither in the QR code nor on this device, so the dab is round. Load a .vtbrush package with this brush to get the texture|画笔“{}”导入时缺少纹理：二维码和本设备中都没有该纹理，因此笔刷印章为圆形。请载入包含此画笔的 .vtbrush 包以获取纹理
+No pressure|无压感时
+Always|始终
+One frame earlier|提前一帧
+One frame later|推后一帧
+One second earlier|提前一秒
+One second later|推后一秒
+Start at current frame|从当前帧开始
+Delete sound|删除声音
+from {} · {}|从 {} · {}
+Group selected: {} drawings - drag to move; “Duplicate group”, “−/+” and the handle change the whole group|已选中组：{} 张画 - 拖动可移动；“复制组”、“−/+”和手柄会修改整个组
+The drawing group can't be moved here|无法将画组移到此处
+Group length unchanged: drawings are already {} frames or there is no room|组长度未改变：画已是 {} 帧或没有空间
+Length of group drawings ({}): {}|组内画的长度（{}）：{}
+No room for copies: the project has reached its maximum duration|没有空间放置副本：项目已达到最大时长
+A finger, a mouse or a pen without a pressure sensor draws lines of one width. In “Stylus” on the brush panel turn on “Forced taper”: “No pressure” tapers the stroke ends only without pressure, “Always” does it for a stylus too. “Start” and “End” set the taper length; below are the end width, end opacity and speed.|手指、鼠标和无压感笔画出的线条粗细一致。在画笔面板的“触控笔”中开启“强制笔锋”：“无压感时”只在没有压感时让笔画两端自动变细，“始终”对触控笔也生效。“起点”和“终点”是变细的长度，下方是两端的粗细、不透明度和速度。
+Sound in the layers panel|图层面板中的声音
+If the project has music or voice, the “Layers” panel shows a “Sound” section under the layers: note icon, name, start and length of the track. The speaker mutes it, the ⋮ menu shifts the track by a frame or “One second later”, “Start at current frame” puts its start at the playhead, “Delete sound” removes the track. Up and Down change the order. Everything can be undone.|如果项目中有音乐或人声，“图层”面板的图层下方会出现“声音”区：音符图标、名称、音轨的起点和长度。扬声器按钮可静音，⋮ 菜单可将音轨移动一帧或“推后一秒”，“从当前帧开始”把起点放到播放头处，“删除声音”移除音轨。上移和下移改变顺序。所有操作都可撤销。
+“Layers” panel on the clean canvas, below the layers (if the project has sound)|纯净画布上的“图层”面板，图层下方（项目中有声音时）
+⋮ menu of the sound row in the “Layers” panel|“图层”面板中声音行的 ⋮ 菜单
+Line follows your finger|线条跟随手指
+With “Line”, “Rectangle” and “Ellipse”, while you drag, the shape shows as an outline with handle dots at the corners - it follows your finger without delay on any canvas. Lift your finger and the shape lands on the layer as a vector curve. In “Path” mode a thin guide shows the line at once, and the pressure width is drawn right after.|使用“直线”、“矩形”和“椭圆”时，拖动过程中图形显示为轮廓，角上带有手柄点 - 在任何画布上都无延迟地跟随手指。抬起手指后，图形会作为矢量曲线落到图层上。在“路径”模式下，细引导线会立即显示线条，压感粗细随后补绘。
+Drawing group|画组
+Long-press two or more drawings to select them - a blue group bracket appears above them. Drag any selected drawing and the whole group moves. “Duplicate group” copies it right after itself; “−” and “+” after “Group length:” and the right frame handle change the length of every drawing in the group. Each action is undone with a single “Undo”.|长按选中两张或更多画 - 上方会出现蓝色的组括号。拖动任意一张选中的画，整组都会移动。“复制组”会在其后紧接着复制一份，“组长度：”后的“−”和“+”以及边框右侧手柄会改变组内每张画的长度。每个操作都可以用一次“撤销”撤回。
+With “Auto timeline length” the project grows or shrinks along with the group.|开启“自动时间轴长度”时，项目会随组一起变长或变短。
+Textures were reduced to {} px to fit into the QR code: the dab shape and pattern are kept but get softer. For full quality use a .vtbrush package|纹理已缩小到 {} px 以放入二维码：印章形状和图案会保留，但会更柔和。完整质量请使用 .vtbrush 包
+Brush without texture|画笔缺少纹理
+Forced taper for this brush|此画笔强制笔锋
+Even if it is off in “Stylus”: this brush always tapers its ends, with a pen too. Lengths come from the “Stylus” settings|即使在“触控笔”中已关闭：此画笔的两端也始终变细，用笔时也是如此。长度取自“触控笔”设置
+Sound track|音轨
+Sound actions|声音操作
+Width at the ends|两端粗细
+Opacity at the ends|两端不透明度
+Speed → thickness without pressure|无压感时速度 → 粗细
+Stroke ends taper by themselves when you draw with a finger, a mouse or a pen without a pressure sensor. “Always” - for a stylus too (together with pressure). Speed: below 100 a fast stroke is thinner. The brush's own taper wins; the eraser and pixel brush are not changed|用手指、鼠标或无压感笔绘画时，笔画两端会自动变细。“始终”- 触控笔也生效（与压感叠加）。速度：低于 100 时快速笔画更细。画笔自身的入笔/收笔优先；橡皮擦和像素画笔不受影响
+Stroke diagram|笔画示意
+Duplicate group|复制组
+Group length:|组长度：
 """
 
 ZH_BY_RU = r"""

@@ -2518,7 +2518,7 @@ Tutorial Arrows|Tutorial Arrows
 Режим цикла|Loop mode
 окно графика, вкладка «Цикл»|graph window, “Loop” tab
 Число циклов|Number of cycles
-Ползунок «Циклов» - от 2 до 16, кнопки − и + меняют на один. Одно движение ползунка - одна запись «Отменить». У «Туда-обратно» нечётное число приводит точно к следующему ключу, чётное возвращает движение к началу - на ключе будет скачок, окно предупредит. Нажмите «Играть» и проверьте.|The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Play” and check.
+Ползунок «Циклов» - от 2 до 99, кнопки − и + меняют на один. Одно движение ползунка - одна запись «Отменить». У «Туда-обратно» нечётное число приводит точно к следующему ключу, чётное возвращает движение к началу - на ключе будет скачок, окно предупредит. Нажмите «Играть» и проверьте.|The “Cycles” slider goes from 2 to 99; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Play” and check.
 окно графика, вкладка «Цикл», под режимами|graph window, “Loop” tab, under the modes
 Ползунок появляется, когда выбран режим цикла.|The slider appears once a loop mode is chosen.
 окно графика|graph window
@@ -2678,7 +2678,7 @@ Clip|Clip
 Потяните строку за ручку «≡» справа: вверх или вниз меняет порядок, бросок на папку кладёт слой в неё. У верхнего и нижнего края список прокручивается сам. Новый слой встаёт прямо над выбранным, и список сам доезжает до него. Урок откроет панель сам.|Drag a row by the “≡” handle on the right: up or down changes the order, dropping it on a folder puts the layer inside. At the top and bottom edge the list scrolls by itself. A new layer appears right above the selected one, and the list scrolls to it. The lesson opens the panel itself.
 панель «Слои» на чистом холсте, справа у строки слоя|“Layers” panel on the clean canvas, on the right of a layer row
 Поставьте плейхед на ключ и нажмите «Кривые (Easing)» на панели инструментов таймлайна (на телефоне урок сам раскроет строку под кнопкой ⋮). Откроется «Кривая плавности»: вправо идёт время до следующего ключа, вверх - значение. «Пресеты» дают готовые кривые: Ease In (плавный старт), Ease Out (плавная остановка), Ease In-Out, Bounce (отскок), Elastic (пружина).|Put the playhead on a key and tap “Curves (Easing)” in the timeline toolbar (on a phone the lesson opens the row under the ⋮ button itself). “Easing curve” opens: time to the next key runs to the right, the value goes up. “Presets” offer ready curves: Ease In (soft start), Ease Out (soft stop), Ease In-Out, Bounce, Elastic (spring).
-Ползунок «Циклов» - от 2 до 16, кнопки − и + меняют на один. Одно движение ползунка - одна запись «Отменить». У «Туда-обратно» нечётное число приводит точно к следующему ключу, чётное возвращает движение к началу - на ключе будет скачок, окно предупредит. Нажмите «Готово» и проверьте Play.|The “Cycles” slider goes from 2 to 16; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and check Play.
+Ползунок «Циклов» - от 2 до 99, кнопки − и + меняют на один. Одно движение ползунка - одна запись «Отменить». У «Туда-обратно» нечётное число приводит точно к следующему ключу, чётное возвращает движение к началу - на ключе будет скачок, окно предупредит. Нажмите «Готово» и проверьте Play.|The “Cycles” slider goes from 2 to 99; the − and + buttons change it by one. One slider move is one “Undo” entry. For “Ping-pong” an odd number lands exactly on the next key, an even one brings the motion back to the start - there will be a jump at the key, and the window warns you. Tap “Done” and check Play.
 Потяните край последней плашки или рисунка за конец таймлайна, или перенесите всю плашку вправо - проект удлинится; у края окна таймлайн листается сам. Укоротите плашку у конца - сожмётся. Длина в шапке меняется сразу, «Отменить» возвращает прежнюю. Выключается в «Длительность и FPS» → «Авто-длина таймлайна».|Drag the edge of the last clip or drawing past the end of the timeline, or move the whole clip to the right, and the project gets longer; at the window edge the timeline scrolls by itself. Shorten the clip at the end and the project shrinks. The length in the header changes at once, “Undo” brings the old one back. Turn it off in “Duration and FPS” → “Auto timeline length”.
 вкладка «Свойства» у выбранного слоя|“Properties” tab of the selected layer
 Заливка вне выделения: коснитесь внутри выделенной области|Fill is outside the selection: tap inside the selected area
@@ -2747,4 +2747,43 @@ SVG, анимация и экспорт|SVG, animation and export
 Картинка и референс|Image and reference
 Меню ⋮ в панели «Слои»: «Картинка (PNG/JPEG)» добавляет файл новым слоем над выбранным, «Референс под слоем» - под ним с прозрачностью 50 %, чтобы обводить позу. Картинка вписывается в холст, и сразу включается «Трансформ»: двигайте, масштабируйте и поворачивайте её рамкой без потери чёткости. Вставку убирает одно «Отменить».|The ⋮ menu in the “Layers” panel: “Image (PNG/JPEG)” adds a file as a new layer above the selected one, “Reference below layer” puts it underneath at 50% opacity so you can trace a pose. The image fits the canvas and “Transform” turns on right away: move, scale and rotate it with the frame without losing sharpness. One “Undo” removes the insert.
 панель «Слои» на чистом холсте, меню ⋮|“Layers” panel on the clean canvas, ⋮ menu
+Кисть «{}» импортирована без текстуры: её нет в QR-коде и на этом устройстве, поэтому штамп круглый. Загрузите пакет .vtbrush с этой кистью, чтобы получить текстуру|Brush “{}” was imported without its texture: it is neither in the QR code nor on this device, so the dab is round. Load a .vtbrush package with this brush to get the texture
+Без нажима|No pressure
+Всегда|Always
+Принудительное ослабление|Forced taper
+На кадр раньше|One frame earlier
+На кадр позже|One frame later
+На секунду раньше|One second earlier
+На секунду позже|One second later
+Начать с текущего кадра|Start at current frame
+Удалить звук|Delete sound
+с {} · {}|from {} · {}
+Выделена группа: {} рисунков - перетащите, чтобы перенести; «Дубль группы», «−/+» и ручка меняют всю группу|Group selected: {} drawings - drag to move; “Duplicate group”, “−/+” and the handle change the whole group
+Группу рисунков нельзя перенести сюда|The drawing group can't be moved here
+Длина группы не меняется: рисунки уже {} кадров или нет места|Group length unchanged: drawings are already {} frames or there is no room
+Длина рисунков группы ({}): {}|Length of group drawings ({}): {}
+Нет места для копий: достигнута наибольшая длительность проекта|No room for copies: the project has reached its maximum duration
+Палец, мышь и перо без датчика рисуют линию одной толщины. В «Стилус» на панели кисти включите «Принудительное ослабление»: «Без нажима» - концы штриха сами сужаются только без нажима, «Всегда» - и у стилуса. «Начало» и «Конец» - длина сужения, ниже - толщина и непрозрачность концов и скорость.|A finger, a mouse or a pen without a pressure sensor draws lines of one width. In “Stylus” on the brush panel turn on “Forced taper”: “No pressure” tapers the stroke ends only without pressure, “Always” does it for a stylus too. “Start” and “End” set the taper length; below are the end width, end opacity and speed.
+Звук в панели слоёв|Sound in the layers panel
+Если в проекте есть музыка или голос, в панели «Слои» под слоями появляется раздел «Звук»: нота, имя, начало и длина дорожки. Динамик глушит звук, меню ⋮ сдвигает дорожку на кадр или «На секунду позже», «Начать с текущего кадра» ставит начало на бегунок, «Удалить звук» убирает дорожку. Выше и Ниже меняют порядок. Всё отменяется.|If the project has music or voice, the “Layers” panel shows a “Sound” section under the layers: note icon, name, start and length of the track. The speaker mutes it, the ⋮ menu shifts the track by a frame or “One second later”, “Start at current frame” puts its start at the playhead, “Delete sound” removes the track. Up and Down change the order. Everything can be undone.
+панель «Слои» на чистом холсте, под слоями (если в проекте есть звук)|“Layers” panel on the clean canvas, below the layers (if the project has sound)
+меню ⋮ строки звука в панели «Слои»|⋮ menu of the sound row in the “Layers” panel
+Линия за пальцем|Line follows your finger
+С кнопками «Линия», «Прямоугольник» и «Эллипс» фигура, пока вы ведёте пальцем, видна контуром с точками-ручками на углах - он идёт за пальцем без задержки на любом холсте. Отпустите палец - фигура встанет на слой векторной кривой. В режиме «Путь» тонкая направляющая показывает линию сразу, толщина по нажиму дорисовывается следом.|With “Line”, “Rectangle” and “Ellipse”, while you drag, the shape shows as an outline with handle dots at the corners - it follows your finger without delay on any canvas. Lift your finger and the shape lands on the layer as a vector curve. In “Path” mode a thin guide shows the line at once, and the pressure width is drawn right after.
+Группа рисунков|Drawing group
+Выделите долгим нажатием два рисунка или больше - над ними появится голубая скобка группы. Тяните любой выделенный рисунок - переедет вся группа. «Дубль группы» копирует её сразу следом, «−» и «+» после «Длина группы:» и правая ручка рамки меняют длину каждого рисунка группы. Каждое действие отменяется одним «Отменить».|Long-press two or more drawings to select them - a blue group bracket appears above them. Drag any selected drawing and the whole group moves. “Duplicate group” copies it right after itself; “−” and “+” after “Group length:” and the right frame handle change the length of every drawing in the group. Each action is undone with a single “Undo”.
+С «Авто-длина таймлайна» проект удлиняется или укорачивается вслед за группой.|With “Auto timeline length” the project grows or shrinks along with the group.
+Текстуры уменьшены до {} px, чтобы поместиться в QR-код: форма штампа и узор сохранятся, но станут мягче. Полное качество - пакет .vtbrush|Textures were reduced to {} px to fit into the QR code: the dab shape and pattern are kept but get softer. For full quality use a .vtbrush package
+Кисть без текстуры|Brush without texture
+Принудительное ослабление у этой кисти|Forced taper for this brush
+Даже если в «Стилус» оно выключено: концы этой кисти сужаются всегда, и у пера тоже. Длины - из настроек «Стилус»|Even if it is off in “Stylus”: this brush always tapers its ends, with a pen too. Lengths come from the “Stylus” settings
+Звуковая дорожка|Sound track
+Действия со звуком|Sound actions
+Толщина на концах|Width at the ends
+Непрозрачность на концах|Opacity at the ends
+Скорость → толщина без нажима|Speed → thickness without pressure
+Концы штриха сами сужаются, когда рисуете пальцем, мышью или пером без датчика нажима. «Всегда» - и для стилуса (вместе с нажимом). Скорость: меньше 100 - быстрый штрих тоньше. Своё сужение кисти важнее; ластик и пиксельная кисть не меняются|Stroke ends taper by themselves when you draw with a finger, a mouse or a pen without a pressure sensor. “Always” - for a stylus too (together with pressure). Speed: below 100 a fast stroke is thinner. The brush's own taper wins; the eraser and pixel brush are not changed
+Схема штриха|Stroke diagram
+Дубль группы|Duplicate group
+Длина группы:|Group length:
 """
