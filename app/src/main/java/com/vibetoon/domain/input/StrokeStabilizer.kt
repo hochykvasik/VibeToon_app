@@ -13,7 +13,14 @@ import kotlin.math.max
  * Уровень 1 - сырой штрих без задержки. При отпускании [finish] догоняет хвост до последней точки пера,
  * поэтому конец линии не теряется; на каждом событии без движения фильтр тоже подтягивается - линия не «гонится» бесконечно.
  * Нажим не тянется нитью (иначе толщина отстаёт от руки), а лишь слегка сглаживается.
- * Чистый класс - unit-тест StrokeStabilizerTest.
+ *
+ * 0.4.8 (уровни 6–10 «тормозили», линия «оживала» не сразу):
+ *  - разгон: в начале штриха нить и сглаживание набирают силу на первых [rampLength] пикселях пути (от сырого
+ *    штриха до полной силы) - линия появляется сразу под пером, а не после того, как перо отошло на всю нить;
+ *  - промежуточные шаги, сдвинувшие линию меньше [EMIT_DP] dp от последней выданной точки, не выдаются (кисть
+ *    всё равно интерполирует между точками) - на уровне 10 точек на событие меньше в 2–3 раза; последний шаг
+ *    события выдаётся всегда (нажим и положение не отстают).
+ * Чистый класс - unit-тест StrokeStabilizerTest, Release048Test.
  */
 class StrokeStabilizer(level: Int, private val density: Float = 1f) {
     data class Sample(val x: Float, val y: Float, val pressure: Float)
@@ -26,6 +33,11 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
     val alpha: Float = 1f - (this.level - 1) / 9f * (1f - MIN_ALPHA)
     private val step = STEP_DP * unit
     private val pressureAlpha = max(alpha, 0.5f)
+    /** 0.4.8: путь разгона, px - не короче [RAMP_MIN_DP] dp и двух радиусов нити. */
+    val rampLength: Float = max(RAMP_MIN_DP * unit, ropeRadius * RAMP_ROPES)
+    private val emitStep = EMIT_DP * unit
+    private var travel = 0f
+    private var lastX = 0f; private var lastY = 0f
 
     private var started = false
     private var rawX = 0f; private var rawY = 0f; private var rawP = 1f
@@ -39,6 +51,7 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
         rawX = x; rawY = y; rawP = pressure
         anchorX = x; anchorY = y
         outX = x; outY = y; outP = pressure
+        travel = 0f; lastX = x; lastY = y
         return Sample(x, y, pressure)
     }
 
@@ -51,22 +64,30 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
         if (passthrough) { outX = x; outY = y; outP = pressure; anchorX = x; anchorY = y; return listOf(Sample(x, y, pressure)) }
         val dist = hypot(x - px, y - py)
         val parts = ceil(dist / step).toInt().coerceIn(1, MAX_SUBSTEPS)
-        val out = ArrayList<Sample>(parts)
+        val out = ArrayList<Sample>(minOf(parts, 8))
+        val subLen = dist / parts
         for (k in 1..parts) {
             val t = k / parts.toFloat()
             val ix = px + (x - px) * t; val iy = py + (y - py) * t; val ip = pp + (pressure - pp) * t
+            // 0.4.8: разгон - на первых rampLength px нить и сглаживание растут от 0 до полной силы
+            travel += subLen
+            val ramp = if (travel >= rampLength) 1f else travel / rampLength
+            val rope = ropeRadius * ramp
+            val a = 1f - ramp * (1f - alpha)
             // нить: опорная точка подтягивается только на то, на что перо вышло за радиус
             val dx = ix - anchorX; val dy = iy - anchorY
             val d = hypot(dx, dy)
-            if (d > ropeRadius) {
-                val pull = (d - ropeRadius) / d
+            if (d > rope) {
+                val pull = (d - rope) / d
                 anchorX += dx * pull; anchorY += dy * pull
             }
-            val nx = outX + (anchorX - outX) * alpha
-            val ny = outY + (anchorY - outY) * alpha
+            outX += (anchorX - outX) * a
+            outY += (anchorY - outY) * a
             outP += (ip - outP) * pressureAlpha
-            if (hypot(nx - outX, ny - outY) < MIN_MOVE_PX && k < parts) continue
-            outX = nx; outY = ny
+            // 0.4.8: промежуточные шаги ближе EMIT_DP к последней выданной точке не выдаются
+            if (k < parts && hypot(outX - lastX, outY - lastY) < emitStep) continue
+            if (k == parts && out.isNotEmpty() && hypot(outX - lastX, outY - lastY) < MIN_MOVE_PX && outP == out.last().pressure) continue
+            lastX = outX; lastY = outY
             out += Sample(outX, outY, outP)
         }
         return out
@@ -112,5 +133,10 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
         const val TAIL_ALPHA = 0.35f
         const val TAIL_DONE_DP = 0.75f
         private const val MIN_MOVE_PX = 0.05f
+        /** 0.4.8: разгон нити и сглаживания в начале штриха. */
+        const val RAMP_MIN_DP = 8f
+        const val RAMP_ROPES = 2f
+        /** 0.4.8: точка выдаётся, когда линия ушла хотя бы на столько dp (последняя точка события - всегда). */
+        const val EMIT_DP = 1f
     }
 }

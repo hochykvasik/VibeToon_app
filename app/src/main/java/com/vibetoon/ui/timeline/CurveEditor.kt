@@ -355,10 +355,10 @@ fun CurveEditorDialog(
                 // 0.3.7: цикл - тонкая линия: весь отрезок до следующего ключа (форма повторяется), пунктир - стыки циклов
                 loop?.let { lp ->
                     val whole = curve.looped(lp)
-                    for (b in lp.boundaries()) drawLine(loopColor.copy(alpha = 0.55f), Offset(px(b), py(hi)), Offset(px(b), py(lo)), 1.dp.toPx(),
+                    if (lp.showBoundaries(px(1f) - px(0f), 4.dp.toPx())) for (b in lp.boundaries()) drawLine(loopColor.copy(alpha = 0.55f), Offset(px(b), py(hi)), Offset(px(b), py(lo)), 1.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f)))
                     val lp2 = Path()
-                    val n = (60 * lp.cycles).coerceIn(200, 1200)
+                    val n = lp.graphSamples()   // 0.4.8: до ×99 - не меньше 24 точек на цикл
                     var prevK = -1
                     for (i in 0..n) {
                         val t = i / n.toFloat()
@@ -532,7 +532,7 @@ fun CurveEditorDialog(
                         )
                     }
                     if (lp != null) {
-                        Box(Modifier.fillMaxWidth().coachTarget("curve:loop:cycles")) { com.vibetoon.ui.shell.StudioSlider("Циклов", lp.cycles.toFloat(), CurveLoop.MIN_CYCLES.toFloat()..16f, "×${lp.cycles}", 1f) { v ->
+                        Box(Modifier.fillMaxWidth().coachTarget("curve:loop:cycles")) { com.vibetoon.ui.shell.StudioSlider("Циклов", lp.cycles.toFloat(), CurveLoop.MIN_CYCLES.toFloat()..CurveLoop.MAX_CYCLES.toFloat(), "×${lp.cycles}", 1f) { v ->
                             val n = kotlin.math.round(v).toInt().coerceIn(CurveLoop.MIN_CYCLES, CurveLoop.MAX_CYCLES)
                             if (n != loop?.cycles) {
                                 val now = System.currentTimeMillis()

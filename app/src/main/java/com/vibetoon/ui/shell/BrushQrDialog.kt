@@ -77,6 +77,11 @@ fun BrushQrDialog(vm: MainViewModel, title: String, enc: BrushQr.Encoded?, onDis
                         }
                         Text("Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Из QR-кода…»", fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // 0.4.8: крупные текстуры уменьшаются и всё равно едут внутри QR - узор и форма штампа сохраняются
+                        if (enc.reducedSide > 0) Text(
+                            "Текстуры уменьшены до ${enc.reducedSide} px, чтобы поместиться в QR-код: форма штампа и узор сохранятся, но станут мягче. Полное качество - пакет .vtbrush",
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         val missing = enc.referencedOnly
                         if (missing.isNotEmpty()) Text(
                             "Текстура не поместилась в QR-код (${missing.joinToString { "${it.w}×${it.h}" }}): получатель увидит кисть без неё. Чтобы передать кисть с текстурой, отправьте пакет .vtbrush",

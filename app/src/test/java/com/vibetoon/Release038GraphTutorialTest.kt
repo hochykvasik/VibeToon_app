@@ -95,9 +95,10 @@ class Release038GraphTutorialTest {
         for (m in listOf("«Повтор»", "«Туда-обратно»", "«Со смещением»", "«Без цикла»")) assertTrue(m, modes.contains(m))
         assertTrue(modes.contains("пила") && modes.contains("без скачков") && modes.contains("ступенями"))
         val cycles = step("Число циклов").text
-        assertTrue(cycles.contains("от 2 до 16") && cycles.contains("нечётное") && cycles.contains("чётное") && cycles.contains("«Отменить»"))
+        // 0.4.8: предел поднят с 16 до 99
+        assertTrue(cycles.contains("от 2 до 99") && cycles.contains("нечётное") && cycles.contains("чётное") && cycles.contains("«Отменить»"))
         // те же режимы и пределы - в самом окне
-        for (m in listOf("\"Без цикла\"", "\"Циклов\"", "CurveLoop.MIN_CYCLES.toFloat()..16f")) assertTrue(m, editor.contains(m))
+        for (m in listOf("\"Без цикла\"", "\"Циклов\"", "CurveLoop.MIN_CYCLES.toFloat()..CurveLoop.MAX_CYCLES.toFloat()")) assertTrue(m, editor.contains(m))
         val physics = step("Физика").text
         for (k in listOf("«Отскок»", "«Упругость»", "«Пружина»", "«Колебания»", "«Превратить в узлы»")) assertTrue(k, physics.contains(k))
         val over = step("Перелёт и замах").text

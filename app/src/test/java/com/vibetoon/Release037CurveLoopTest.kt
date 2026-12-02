@@ -49,7 +49,7 @@ class Release037CurveLoopTest {
         assertNull(Curve.parse(CurveProc.defaults(CurveProc.Kind.SPRING).toList())!!.loop)
         val body = Curve.LINEAR.toList()
         assertNull("1 цикл - не цикл", Curve.parse(listOf(-2f, 1f, 1f) + body))
-        assertNull("слишком много", Curve.parse(listOf(-2f, 1f, 33f) + body))
+        assertNull("слишком много", Curve.parse(listOf(-2f, 1f, 100f) + body))   // 0.4.8: предел 99 (было 32)
         assertNull("дробное число циклов", Curve.parse(listOf(-2f, 1f, 2.5f) + body))
         assertNull("неизвестный режим", Curve.parse(listOf(-2f, 9f, 3f) + body))
         assertNull("цикл в цикле", Curve.parse(listOf(-2f, 1f, 3f, -2f, 1f, 3f) + body))
@@ -128,7 +128,7 @@ class Release037CurveLoopTest {
         assertNull(c.base().loop)
         assertNull(c.looped(null).loop)
         assertNull("1 цикл - без цикла", Curve.LINEAR.looped(CurveLoop(CurveLoop.Mode.REPEAT, 1)).loop)
-        assertEquals(32, Curve.LINEAR.looped(CurveLoop(CurveLoop.Mode.REPEAT, 99)).loop!!.cycles)
+        assertEquals(99, Curve.LINEAR.looped(CurveLoop(CurveLoop.Mode.REPEAT, 500)).loop!!.cycles)   // 0.4.8: предел 99 (было 32)
         assertEquals(0.5f, c.evalBase(0.5f), 1e-4f)
     }
 

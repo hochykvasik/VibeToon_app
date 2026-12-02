@@ -457,19 +457,21 @@ fun TimelinePanel(
             OutlinedButton(onClick = { vm.jumpDrawing(false) }, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("< Кадр")) { Text("< Кадр", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = { vm.jumpDrawing(true) }, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp)) { Text("Кадр >", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::addEmptyFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("+ Кадр")) { Text("+ Кадр", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::duplicateFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Дубль кадра")) { Text("Дубль кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            TlIcon(Icons.Default.DeleteSweep, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
             // 0.3.6: буфер рисунков - выделенные долгим нажатием (или рисунок на плейхеде); вставка - на плейхед
             val cellPick by vm.cellPick.collectAsStateWithLifecycle()
             val hasClip by vm.hasFrameClip.collectAsStateWithLifecycle()
             val picked = cellPick?.takeIf { it.first == selected }?.second?.size ?: 0
+            // 0.4.8: выделено 2+ рисунка - «Дубль», «−/+» и перенос пальцем работают со всей группой
+            val group = picked >= 2
+            OutlinedButton(onClick = vm::duplicateFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Дубль кадра")) { Text(if (group) "Дубль группы" else "Дубль кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            TlIcon(Icons.Default.DeleteSweep, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
             TlIcon(Icons.Default.ContentCopy, "Копировать рисунки", enabled = !playing) { vm.copyFrames() }
             TlIcon(Icons.Default.ContentCut, "Вырезать рисунки", enabled = !playing) { vm.cutFrames() }
             TlIcon(Icons.Default.ContentPaste, "Вставить рисунки", enabled = !playing && hasClip) { vm.pasteFrames() }
             if (picked > 0) TextButton(onClick = vm::clearCellPick, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
                 Text("Выделено: $picked ✕", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
-            Text("Длина:", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            Text(if (group) "Длина группы:" else "Длина:", fontSize = 12.sp, maxLines = 1, softWrap = false, color = if (group) PICKED_CELL_COLOR else Color.Unspecified)
             // спринт 52: удержание - автоповтор с ускорением (сначала по 1 кадру, потом по 2 и по 4)
             RepeatIcon(Icons.Default.Remove, "Короче на кадр (удерживайте)", enabled = !playing) { vm.nudgeFrameLength(-it) }
             RepeatIcon(Icons.Default.Add, "Длиннее на кадр (удерживайте)", enabled = !playing) { vm.nudgeFrameLength(it) }
@@ -1225,6 +1227,31 @@ fun TimelinePanel(
                                     }
                                 }
                                 // 0.3.3: призрак новой длины рисунка, пока тянется ручка рамки
+                                // 0.4.8: выделенная группа (2+ рисунка) - общая голубая скобка над рисунками и число рисунков
+                                val groupPick = cellPickAll?.takeIf { it.first == l.id && it.second.size >= 2 }?.second
+                                if (groupPick != null) {
+                                    val g0 = cs.firstOrNull { it[0] in groupPick }
+                                    val g1 = cs.lastOrNull { it[0] in groupPick }
+                                    if (g0 != null && g1 != null && g0 !== g1) {
+                                        val gl = g0[0] * frameWPx; val gr = g1[1] * frameWPx
+                                        val gy = tileTop - 3.dp.toPx()
+                                        val gw = 2.dp.toPx()
+                                        drawLine(PICKED_CELL_COLOR, Offset(gl, gy), Offset(gr, gy), strokeWidth = gw)
+                                        drawLine(PICKED_CELL_COLOR, Offset(gl, gy), Offset(gl, tileTop + tileH), strokeWidth = gw)
+                                        drawLine(PICKED_CELL_COLOR, Offset(gr, gy), Offset(gr, tileTop + tileH), strokeWidth = gw)
+                                    }
+                                }
+                                // 0.4.8: призрак длины всей группы, пока тянется правая ручка рисунка из группы
+                                cellResize?.takeIf { it[0] == l.id && it[4] == 2 && groupPick != null && it[1] in groupPick }?.let { d ->
+                                    val sel0 = cs.firstOrNull { it[0] == d[1] }
+                                    val delta = if (sel0 != null) d[5] - (sel0[1] - sel0[0]) else 0
+                                    com.vibetoon.domain.project.FrameGroup.resizedSpan(cs, groupPick!!, delta, com.vibetoon.ui.MAX_FRAME_HOLD)?.let { g ->
+                                        val gx0 = g[0] * frameWPx; val gx1 = (g[1] * frameWPx).coerceAtLeast(gx0 + 2f)
+                                        drawRect(PICKED_CELL_COLOR.copy(alpha = 0.16f), Offset(gx0, tileTop), androidx.compose.ui.geometry.Size(gx1 - gx0, tileH))
+                                        drawRect(PICKED_CELL_COLOR, Offset(gx0, tileTop), androidx.compose.ui.geometry.Size(gx1 - gx0, tileH),
+                                            style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
+                                    }
+                                }
                                 cellResize?.takeIf { it[0] == l.id }?.let { d ->
                                     val gx0 = d[2] * frameWPx
                                     val gx1 = (d[3] * frameWPx).coerceAtLeast(gx0 + 2f)
@@ -1233,7 +1260,15 @@ fun TimelinePanel(
                                         style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
                                 }
                                 // спринт 66: призрак перетаскиваемого рисунка на кадре, куда он встанет
-                                cellDrag?.takeIf { it[0] == l.id && it[1] != it[2] }?.let { d ->
+                                // 0.4.8: взят рисунок из группы - призраки всех рисунков группы на новом месте
+                                val dragGroup = cellDrag?.takeIf { it[0] == l.id && it[1] != it[2] && groupPick != null && it[1] in groupPick }
+                                if (dragGroup != null) {
+                                    for (g in com.vibetoon.domain.project.FrameGroup.movedSpans(cs, groupPick!!, dragGroup[2] - dragGroup[1])) {
+                                        val gx0 = g[0] * frameWPx; val gx1 = (g[1] * frameWPx).coerceAtLeast(gx0 + frameWPx.coerceAtLeast(6f))
+                                        drawRect(Color(0xFFFB8C00).copy(alpha = 0.35f), Offset(gx0, size.height * 0.2f), androidx.compose.ui.geometry.Size(gx1 - gx0, size.height * 0.6f))
+                                        drawLine(Color(0xFFFB8C00), Offset(gx0, 0f), Offset(gx0, size.height), strokeWidth = 2f)
+                                    }
+                                } else cellDrag?.takeIf { it[0] == l.id && it[1] != it[2] }?.let { d ->
                                     val gx = d[2] * frameWPx
                                     drawRect(Color(0xFFFB8C00).copy(alpha = 0.55f), Offset(gx, size.height * 0.2f), androidx.compose.ui.geometry.Size(frameWPx.coerceAtLeast(6f), size.height * 0.6f))
                                     drawLine(Color(0xFFFB8C00), Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 2f)
