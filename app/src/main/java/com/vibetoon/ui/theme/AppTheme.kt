@@ -41,7 +41,7 @@ class AppSettings(context: Context) {
     /** Спринт 39: окно цвета (последние цвета, режим) - отдельный раздел резервной копии. */
     private val colorPrefs = context.applicationContext.getSharedPreferences("vt_colors", Context.MODE_PRIVATE)
 
-    /** "ru", "en", "zh" (0.4.2) или пусто (ещё не выбран - берётся язык системы). */
+    /** "ru", "en", "zh" (0.4.2), "ja" (0.4.8) или пусто (ещё не выбран - берётся язык системы). */
     var lang by mutableStateOf(p.getString("lang", "") ?: "")
     /** "light", "dark" или "system". */
     var theme by mutableStateOf(p.getString("theme", "system") ?: "system")
