@@ -24,7 +24,9 @@ data class FrameParams(
     /** Спринт 42: область плавно меняется (выезд панели) - кэш эффектов рисуется с преобразованием, как при жесте. */
     val viewRectMoving: Boolean = false,
     /** 0.4.0: идёт Play - загрузки рисунков кадра не делятся между кадрами GL. */
-    val playback: Boolean = false
+    val playback: Boolean = false,
+    /** 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (PlaybackScalePolicy.h); вне Play не действует. */
+    val playbackScale: Float = 1f
 )
 
 /** Адаптер колбэков GLSurfaceView -> C++. Работает на GL-потоке. */
@@ -110,6 +112,7 @@ class VtRenderer(
         RenderNative.setCamera(handle, cam.zoom, cam.panX, cam.panY, cam.rotDeg, cam.flipX, cam.flipY)
         RenderNative.setInteractive(handle, p.interactive || p.viewRectMoving)
         RenderNative.setPlayback(handle, p.playback)
+        RenderNative.setPlaybackScale(handle, p.playbackScale)
         RenderNative.setSelection(handle, p.selectionQuad)
         RenderNative.setBackground(handle, lastScene?.backgroundOverride ?: p.background)
         val t0 = if (RenderMetrics.enabled) System.nanoTime() else 0L
@@ -550,6 +553,12 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     fun setPlayback(on: Boolean) {
         val prev = params.getAndUpdate { it.copy(playback = on) }
         if (prev.playback != on) requestRender()
+    }
+
+    /** 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (1 = 100%). Пауза и экспорт - всегда 100%. */
+    fun setPlaybackScale(scale: Float) {
+        val prev = params.getAndUpdate { it.copy(playbackScale = scale) }
+        if (prev.playbackScale != scale) requestRender()
     }
 
     /** Из любого потока: новая сцена применится на ближайшем кадре. */

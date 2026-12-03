@@ -253,6 +253,8 @@ fun StylusSettingsSection(st: AppSettings) {
             modifier = Modifier.semantics { contentDescription = speedDesc }
         )
         Text("100 - выключено. Меньше 100 - быстрый штрих тоньше, больше 100 - толще. Ползунок до 200; в панели кисти («Скор.») можно задать до 500, для аэрографа и скринтона - до 1000. Скорость считается в dp экрана и не зависит от зума; нажим, наклон, стабилизация и интерполяция работают вместе с ней", fontSize = 11.sp, color = muted)
+        // 0.4.8: принудительное ослабление концов штриха без нажима (палец, мышь, перо без датчика)
+        Box(Modifier.padding(top = 6.dp)) { ForcedTaperSettings(st, compact = false) }
 
         // спринт 66: интерполяция штриха между точками касания (StrokeCurve, DabStroker.curve), хранится в настройках приложения
         Text("Интерполяция штриха", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
@@ -333,6 +335,7 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = speedDesc }
         )
+        ForcedTaperSettings(st, compact = true)   // 0.4.8
         Text("Наклон пера", fontSize = 13.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             com.vibetoon.domain.input.TiltMath.Mode.values().forEach { m ->

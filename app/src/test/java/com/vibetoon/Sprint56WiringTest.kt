@@ -99,7 +99,7 @@ class Sprint56WiringTest {
     @Test fun referenceWindowIsUiOnlyAndWired() {
         val overlay = kt("ui/ReferenceWindowOverlay.kt")
         assertTrue(overlay.contains("ReferenceWindow.moveBy("))
-        assertTrue(overlay.contains("ReferenceWindow.resizeBy("))
+        assertTrue(overlay.contains("ReferenceWindow.resizeEdge("))   // 0.5.2: размер - за стороны и нижние уголки
         assertTrue(overlay.contains("ReferenceWindow.toggleCollapsed("))
         assertTrue(overlay.contains("vm::closeReference"))
         // окно не трогает сцену, рендер и проект

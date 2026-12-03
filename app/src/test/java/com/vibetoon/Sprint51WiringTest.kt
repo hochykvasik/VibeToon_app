@@ -87,11 +87,13 @@ class Sprint51WiringTest {
     }
 
     @Test fun onionFollowsDrawingLayersAndPlayback() {
+        // 0.5.2: список призраков - в onionGhostsAt (считается и до сборки сцены кадра), загрузки - в refreshOnion (вне Play)
+        val g = body(vm, "private fun onionGhostsAt(")
+        assertTrue(g.contains("OnionSkin.activeNow(_onion.value, _playing.value, st)"))
+        assertTrue(g.contains("OnionSkin.planLayers(drawingSpans(_selected.value), f, use)"))
+        assertTrue(g.contains("\"live:\${o.id}\""))
         val r = body(vm, "private fun refreshOnion()")
-        assertTrue(r.contains("OnionSkin.activeNow(_onion.value, _playing.value, st)"))
-        assertTrue(r.contains("OnionSkin.planLayers(drawingSpans(_selected.value), _frame.value, st)"))
-        assertTrue(r.contains("\"live:\${o.id}\""))
-        assertTrue(r.contains("!it.live && ghostShown[it.id] != it.file"))
+        assertTrue(r.contains("OnionPlayback.needsUpload(playing, it.live, ghostShown[it.id], it.file)"))
         assertTrue(body(vm, "private fun buildAliases(").contains("prim[i] = g.owner"))
         assertTrue(body(vm, "private fun applySelection(").contains("refreshOnion()"))
         assertTrue(body(vm, "fun pause()").contains("refreshOnion()"))

@@ -17,9 +17,14 @@ class SymbolFormCache(budgetBytes: Long) {
     /**
      * [local] - внутренний кадр формы; спринт 47: [to] и [mix] - растворение в форму [to] (доля [mix] из
      * [SymbolForms.MIX_STEPS]); у обычной формы to = -1, mix = 0.
+     * 0.5.0: [draft] - черновой снимок меньшего размера, снятый во время Play (PlaybackProxy.formFactor). Отдельный ключ:
+     * черновая форма никогда не выдаётся за форму полного качества (пауза и экспорт берут только draft = false).
      */
-    data class Key(val def: Int, val local: Int, val crop: Boolean, val to: Int = -1, val mix: Int = 0) {
+    data class Key(val def: Int, val local: Int, val crop: Boolean, val to: Int = -1, val mix: Int = 0, val draft: Boolean = false) {
         val blended: Boolean get() = mix > 0 && to >= 0
+        /** Тот же кадр формы в черновом/полном качестве. */
+        fun asDraft(): Key = if (draft) this else copy(draft = true)
+        fun asFull(): Key = if (draft) copy(draft = false) else this
     }
     /** [rect] - под-прямоугольник квадрата экземпляра (x, y, w, h в долях), где лежит обрезанная форма. */
     class Entry(val texId: Int, val rect: FloatArray, val bytes: Long, val gen: Int)
@@ -49,7 +54,9 @@ class SymbolFormCache(budgetBytes: Long) {
      */
     fun anyOf(def: Int, crop: Boolean, prefer: kotlin.collections.Set<Int>): Pair<Key, Entry>? =
         map.entries.filter { it.key.def == def && it.key.crop == crop }.maxByOrNull {
-            (if (it.value.gen == gen) 8 else 0) + (if (!it.key.blended) 4 else 0) + (if (it.key.local in prefer) 2 else 0) + (if (it.key.local == 0) 1 else 0)
+            // 0.5.0: при прочих равных форма полного качества важнее черновой (младший бит)
+            ((if (it.value.gen == gen) 8 else 0) + (if (!it.key.blended) 4 else 0) + (if (it.key.local in prefer) 2 else 0) + (if (it.key.local == 0) 1 else 0)) * 2 +
+                (if (!it.key.draft) 1 else 0)
         }?.let { it.key to it.value }
 
     /** Спринт 54: обычные (не смешанные) формы символа [def] - для рамки содержимого экземпляра (лассо, автопривязка). */

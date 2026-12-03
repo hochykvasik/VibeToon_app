@@ -16,6 +16,7 @@
 #include "render/MaskPolicy.h"
 #include "render/PaintClipPolicy.h"
 #include "render/GroupCachePolicy.h"
+#include "render/PlaybackScalePolicy.h"
 #include "render/TextureBudgetPolicy.h"
 #include "render/TexTombstones.h"
 
@@ -171,6 +172,9 @@ public:
     // Идёт жест камеры: результаты эффектов можно переиспользовать с преобразованием вида.
     void setInteractive(bool on);
     void setPlayback(bool on) { playback_ = on; }   // 0.4.0: см. UploadBudgetPolicy
+    // 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (1 = полное). См. PlaybackScalePolicy.h:
+    // пауза, рисование, экспорт и снимки всегда рисуются в 100%.
+    void setPlaybackScale(float s) { playScale_ = playscale::sanitize(s); }
     // Формы символов: слой-экземпляр [ids[i]] рисуется текстурой формы prim[i] (или fallback[i], пока основная не загружена)
     // в под-прямоугольнике своего квадрата rects[8*i..] (x, y, w, h для основной и для запасной; доли квадрата).
     // Список задаётся вместе со сценой, поэтому картинка формы и кадр сцены меняются в одном кадре GL.
@@ -262,6 +266,7 @@ private:
     GLuint uploadPbo_[2] = {0, 0};
     int uploadPboNext_ = 0;
     bool uploadPboBroken_ = false;
+    bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)
     const Tex* resolveTex(int layerId, float rect[4]) const;   // + под-прямоугольник квадрата слоя (форма символа)
     const Tex* findTex(int layerId) const;       // теневая текстура (в снимке символа) или текстура слоя
     struct TexAlias { int primary = -1, fallback = -1; float pr[4] = {0.f, 0.f, 1.f, 1.f}; float fr[4] = {0.f, 0.f, 1.f, 1.f}; };
@@ -365,6 +370,15 @@ private:
     GLuint dabVao_ = 0, dabVbo_ = 0;
     GLuint strokeTex_ = 0, strokeFbo_ = 0, backupTex_ = 0, backupFbo_ = 0, layerFbo_ = 0;
     int paintW_ = 0, paintH_ = 0, paintLayer_ = -1, paintMode_ = 0;
+    // 0.5.1: текстура слоя на начало штриха (PaintBackupPolicy::targetValid) и шейдер копии 1:1 слоя <-> «до»
+    GLuint paintTexId_ = 0, progCopy_ = 0;
+    GLint uCopySrc_ = -1;
+    bool copyProgram();
+    bool paintCopy(GLuint srcTex, GLuint srcFbo, GLuint dstFbo, int x, int y, int w, int h);
+    bool paintBackupMatches(int w, int h);
+    int copyMode_ = 0, copyChecks_ = 0;   // PaintBackupPolicy::CopyMode, проверенные штрихи контекста
+    bool paintTargetValid() const;
+    void paintAbort(const char* why);
     bool paintActive_ = false;
     struct PaintRead { GLuint pbo = 0; GLsync fence = nullptr; int layerId = 0, x = 0, y = 0, w = 0, h = 0; };
     std::deque<PaintRead> paintReads_;
@@ -434,6 +448,23 @@ private:
     int editorW_ = 0, editorH_ = 0;
     bool ensureEditorTarget();
     void releaseEditorTarget();
+    // --- 0.5.0: уменьшенный проход сцены во время Play (PlaybackScalePolicy.h) ---
+    // Свои цель, пул FBO, подложка наложения и кэш групп уменьшенного размера: буферы редактора (размер экрана) не
+    // пересоздаются при каждом старте/паузе Play и не путаются по размеру. Освобождаются на первом кадре после паузы.
+    float playScale_ = 1.f;
+    GLuint proxyTex_ = 0, proxyFbo_ = 0;
+    int proxyW_ = 0, proxyH_ = 0;
+    std::vector<Fbo> proxyPool_;
+    int proxyCreated_ = 0;
+    GLuint proxyBackdropTex_ = 0, proxyBackdropFbo_ = 0;
+    std::unordered_map<uint64_t, GroupEntry> proxyGroupCache_;
+    int savedProxyW_ = 0, savedProxyH_ = 0;
+    float savedProxyPanX_ = 0.f, savedProxyPanY_ = 0.f;
+    bool proxyPass_ = false;
+    bool ensureProxyTarget(int w, int h);        // цель уменьшенного прохода (пересоздаётся при смене размера)
+    void beginProxyPass(int w, int h);           // подменить размер/камеру/буферы на уменьшенные
+    void endProxyPass();                         // вернуть буферы и размер редактора
+    void releaseProxy();                         // освободить всё уменьшенное (пауза, смена размера окна)
 
     std::unordered_map<int, Tex> textures_;
     std::unordered_map<int, Tex> shadowTex_;

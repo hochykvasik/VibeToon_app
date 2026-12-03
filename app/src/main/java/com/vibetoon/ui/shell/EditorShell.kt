@@ -730,7 +730,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     if (brushStudioOpen) BrushStudioDialog(vm)
     com.vibetoon.ui.timeline.DuplicateAnimationDialog(vm)   // спринт 51: дубль слоя с ключами - с анимацией или без
     if (showColor) com.vibetoon.ui.inspector.ColorPickerDialog(
-        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: коснитесь холста, чтобы взять цвет") }, onDismiss = { showColor = false }
+        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") }, onDismiss = { showColor = false }
     )
 }
 
@@ -930,7 +930,18 @@ private fun QuickClearButton(vm: MainViewModel, playing: Boolean) {
     val sel by vm.selected.collectAsStateWithLifecycle()
     val rowsNow by vm.rows.collectAsStateWithLifecycle()
     val st = remember(sel, rowsNow, playing) { vm.quickClearState() }
+    // 0.4.9: выбран звук или кости - та же кнопка удаляет их сразу (одна запись «Отменить»), иначе очищает слой
+    val selSet by vm.selection.collectAsStateWithLifecycle()   // 0.4.9
+    val audioNow by vm.audioTracks.collectAsStateWithLifecycle()
+    val bonesNow by vm.bones.collectAsStateWithLifecycle()
+    val target = remember(sel, selSet, audioNow, bonesNow) { vm.quickTrashTarget() }
     var confirm by remember { mutableStateOf(false) }
+    if (target != com.vibetoon.domain.ui.QuickClear.Target.CLEAR) {
+        val canDelete = com.vibetoon.domain.ui.QuickClear.deleteEnabled(target, playing)
+        if (target == com.vibetoon.domain.ui.QuickClear.Target.DELETE_AUDIO) BarIcon(Icons.Default.Delete, "Удалить звуковую дорожку", enabled = canDelete) { vm.quickTrashDelete() }
+        else BarIcon(Icons.Default.Delete, "Удалить кость", enabled = canDelete) { vm.quickTrashDelete() }
+        return
+    }
     Box {
         BarIcon(Icons.Default.DeleteSweep, "Очистить слой", enabled = com.vibetoon.domain.ui.QuickClear.enabled(st)) { confirm = true }
         DropdownMenu(expanded = confirm, onDismissRequest = { confirm = false }) {
@@ -1168,7 +1179,7 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 com.vibetoon.ui.inspector.ScrubBox("Расшир.", fp.expand.toFloat(), 0f, 6f, { v -> vm.setFillParams { it.copy(expand = v.toInt()) } }, perPx = 0.05f)
                 com.vibetoon.ui.inspector.ScrubBox("Зазор", fp.gap.toFloat(), 0f, 8f, { v -> vm.setFillParams { it.copy(gap = v.toInt()) } }, perPx = 0.05f)
             }
-            RasterTool.PIPETTE -> Text("Пипетка: коснитесь холста, чтобы взять цвет", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            RasterTool.PIPETTE -> Text("Пипетка: ведите по холсту, отпустите - цвет взят", fontSize = 12.sp, maxLines = 1, softWrap = false)
             RasterTool.LASSO_FILL -> {
                 // 0.3.0: лассо-заливка рисует, а не выделяет; цвет и непрозрачность - текущей кисти
                 val lf by vm.lassoFillErase.collectAsStateWithLifecycle()
@@ -2125,11 +2136,44 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                 }
             }
         }
+        // 0.4.9: звуковые дорожки - в этом же списке, под слоями: нота вместо миниатюры, имя, начало и длина; тап
+        // выбирает дорожку (верхняя корзина её удаляет), динамик - звук, ⋮ - сдвиг, порядок, удаление
+        PanelAudioSection(vm, selection, multi, rowsCount = rows.size)
         val single = selection.singleOrNull()
         val selRow = rows.firstOrNull { it.layer.id == single }
         if (single != null && selRow != null) {
             HorizontalDivider()
             LayerPropsPanel(vm, single, selRow.isGroup, lprops)
+        }
+    }
+}
+
+/**
+ * 0.4.9: раздел «Звук» обычной панели «Слои» ([com.vibetoon.domain.ui.LayerPanelAudio]): строки дорожек под списком
+ * слоёв (в виде «Миниатюры» и «Список»), до [com.vibetoon.domain.ui.LayerPanelAudio.VISIBLE_ROWS] строк без прокрутки.
+ */
+@Composable
+private fun PanelAudioSection(vm: MainViewModel, selection: Set<Int>, multi: Boolean, rowsCount: Int) {
+    val audio by vm.audioTracks.collectAsStateWithLifecycle()
+    if (audio.isEmpty()) return
+    val clips by vm.clips.collectAsStateWithLifecycle()
+    val anim by vm.animation.collectAsStateWithLifecycle()
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    val fps = anim.settings.fps
+    HorizontalDivider()
+    Text(com.vibetoon.domain.ui.LayerPanelAudio.header(audio.size), fontSize = 12.sp,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+        modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 2.dp))
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = com.vibetoon.domain.ui.LayerPanelAudio.maxHeightDp(audio.size).dp)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(com.vibetoon.domain.ui.LayerPanelAudio.GAP_DP.dp)
+    ) {
+        for ((index, a) in audio.withIndex()) {
+            AudioRow(vm, a, index, audio.size, a.id in selection, clips[a.id]?.start ?: 0, fps, -1,   // кадр - в самом меню ⋮
+                com.vibetoon.domain.ui.LayerPanelAudio.ROW_DP, com.vibetoon.domain.ui.LayerPanelAudio.THUMB_DP, !playing,
+                coach = com.vibetoon.domain.ui.LayerPanelAudio.COACH,
+                onSelect = { if (multi) vm.toggleSelect(a.id) else vm.selectLayer(a.id) })
         }
     }
 }

@@ -146,6 +146,16 @@ fun BrushStudioDialog(vm: MainViewModel) {
         val enc = remember(p, draftTex) { vm.brushQrFor(p, draftTex) }
         BrushQrDialog(vm, p.title, enc, onDismiss = { qrShown = null })
     }
+    // 0.4.8: кисть из QR пришла без текстуры - не тихое сообщение, а окно с объяснением (почему штамп простой и что делать)
+    val qrNotice by vm.brushQrNotice.collectAsState()
+    qrNotice?.let { msg ->
+        com.vibetoon.ui.motion.AlertDialog(
+            onDismissRequest = vm::dismissBrushQrNotice,
+            title = { Text("Кисть без текстуры") },
+            text = { Text(msg, fontSize = 13.sp) },
+            confirmButton = { TextButton(vm::dismissBrushQrNotice) { Text("Понятно") } }
+        )
+    }
     if (qrImport) BrushQrImportDialog(
         onCamera = {
             qrImport = false
@@ -190,6 +200,9 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Param("Длина конца", e.endLengthPx, 0f..BrushExtras.MAX_END_TAPER_PX, "${e.endLengthPx.roundToInt()} px", 1f) { v -> ext { it.copy(endLengthPx = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.END_TAPER)
                 Hint("Концы сужаются и у пальца, и у пера: у пера сужение умножается на нажим")
+                // 0.4.8: принудительное ослабление, сохранённое в самой кисти (длины и толщина - из настроек «Стилус»)
+                Toggle("Принудительное ослабление у этой кисти", e.forcedTaper) { v -> ext { it.copy(forcedTaper = v) } }
+                Hint("Даже если в «Стилус» оно выключено: концы этой кисти сужаются всегда, и у пера тоже. Длины - из настроек «Стилус»")
                 Param("Размытие", e.blur, 0f..1f, pct(e.blur)) { v -> ext { it.copy(blur = v) } }
             }
             1 -> {

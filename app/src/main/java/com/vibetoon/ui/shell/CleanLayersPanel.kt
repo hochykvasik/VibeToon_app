@@ -63,6 +63,9 @@ import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -119,6 +122,11 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     val lprops by vm.layerPropsState.collectAsStateWithLifecycle()
     val cellMap by vm.cellMap.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
+    // 0.4.8: звуковые дорожки в этой же панели (начало - из плашек, кадр - для «Начать с текущего кадра»)
+    val audio by vm.audioTracks.collectAsStateWithLifecycle()
+    val clips by vm.clips.collectAsStateWithLifecycle()
+    val anim by vm.animation.collectAsStateWithLifecycle()
+    val fps = anim.settings.fps
     var more by remember { mutableStateOf(false) }
     // 0.4.7: вставка PNG/JPEG в режиме рисования - новый слой над выбранным или референс под ним
     // 0.4.7: переживают пересоздание Activity, пока открыт системный выбор файла
@@ -325,6 +333,13 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                         ) { androidx.compose.material3.Text("≡", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)) }
                     }
                 }
+                // 0.4.8: звуковые дорожки - под слоями, раздел «Звук» (нота, имя, начало и длина, «Без звука», меню ⋮)
+                if (audio.isNotEmpty()) item(key = "audio-header") {
+                    Text("Звук", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
+                }
+                itemsIndexed(audio, key = { _, a -> "audio-${a.id}" }) { index, a ->
+                    AudioRow(vm, a, index, audio.size, a.id in selection, clips[a.id]?.start ?: 0, fps, -1, rowDp, thumbDp, !playing)   // 0.4.9: кадр - в меню ⋮ (панель не перестраивается каждый кадр Play)
+                }
             }
             }
             val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
@@ -367,6 +382,63 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
             } else Column(Modifier.fillMaxSize()) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 controls(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/**
+ * 0.4.8: строка звуковой дорожки ([com.vibetoon.domain.ui.CleanAudioSpec]): тап - выбрать, ⋮ - сдвиг, порядок, удаление.
+ * 0.4.9: та же строка и в обычной панели «Слои» справа ([coach] - цель урока, [onSelect] - тап с учётом мультивыбора).
+ */
+@Composable
+internal fun AudioRow(vm: MainViewModel, a: com.vibetoon.ui.AudioTrackInfo, index: Int, count: Int, sel: Boolean, start: Int, fps: Int, frame: Int,
+                      rowDp: Float, thumbDp: Float, enabled: Boolean, coach: String = "clean:audio", onSelect: () -> Unit = { vm.selectLayer(a.id) }) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().height(rowDp.dp).clip(RoundedCornerShape(10.dp))
+            .background(if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+            .then(if (sel) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
+            .clickable { onSelect() }
+            .then(if (index != 0) Modifier else if (coach == com.vibetoon.domain.ui.LayerPanelAudio.COACH) Modifier.coachTarget("layers:audio") else Modifier.coachTarget("clean:audio"))
+            .padding(start = 6.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(thumbDp.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.MusicNote, L("Звуковая дорожка"), Modifier.size(26.dp),
+                tint = if (a.muted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            androidx.compose.material3.Text(a.name, fontSize = 14.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (a.muted) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Unspecified)
+            Text(com.vibetoon.domain.ui.CleanAudioSpec.subtitle(start, a.lengthFrames, fps), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        }
+        IconButton(onClick = { vm.toggleMuted(a.id) }, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp)) {
+            Icon(if (a.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, L(com.vibetoon.domain.project.AudioMute.actionLabel(a.muted)), Modifier.size(20.dp),
+                tint = if (a.muted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        }
+        Box {
+            IconButton(onClick = { menu = true }, enabled = enabled, modifier = Modifier.size(CleanLayersSpec.BUTTON_DP.dp)) {
+                Icon(Icons.Default.MoreVert, L("Действия со звуком"))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                // 0.4.9: текущий кадр читается только в открытом меню ([frame] < 0 - строка его не получает): раздел
+                // звука в правой панели не перестраивается на каждом кадре Play и протяжки
+                val liveFrame = if (frame >= 0) frame else vm.frame.collectAsStateWithLifecycle().value
+                for (act in com.vibetoon.domain.ui.CleanAudioSpec.ACTIONS) {
+                    if (act == com.vibetoon.domain.ui.CleanAudioSpec.Action.DELETE) HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(com.vibetoon.domain.ui.CleanAudioSpec.title(act), fontSize = 14.sp,
+                            color = if (act == com.vibetoon.domain.ui.CleanAudioSpec.Action.DELETE) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified) },
+                        enabled = com.vibetoon.domain.ui.CleanAudioSpec.enabled(act, start, index, count, liveFrame),
+                        onClick = {
+                            // сдвиги можно жать подряд - меню остаётся открытым, остальное его закрывает
+                            if (com.vibetoon.domain.ui.CleanAudioSpec.shiftFrames(act, fps) == 0) menu = false
+                            vm.audioRowAction(a.id, act)
+                        }
+                    )
+                }
             }
         }
     }
