@@ -192,10 +192,69 @@ object ProjectArchive {
         if (File(staging, "project.json").isFile) return staging
         val subs = staging.listFiles { f -> f.isDirectory && File(f, "project.json").isFile }.orEmpty()
         if (subs.size == 1) return subs[0]
-        val deeper = staging.listFiles { f -> f.isDirectory }.orEmpty()
-        if (deeper.size == 1) return locateRoot(deeper[0])   // ещё один уровень вложенности (Проект/Проект/project.json)
-        return null
+        val deeper = staging.listFiles { f -> f.isDirectory && !isJunk(f.name) }.orEmpty()
+        if (deeper.size == 1) locateRoot(deeper[0])?.let { return it }   // ещё один уровень вложенности (Проект/Проект/project.json)
+        // 0.5.1: архив собран вручную - папка проекта лежит рядом с другими папками/файлами (или глубже): берётся
+        // единственный project.json VibeToon в дереве; несколько проектов - null (см. [nestedArchive])
+        return vibeToonProjects(staging).singleOrNull()?.parentFile
     }
+
+    /** 0.5.1: глубина поиска проекта и вложенного архива внутри распакованного ZIP. */
+    const val SEARCH_DEPTH = 4
+    /** 0.5.1: сколько посторонних файлов (readme, превью) допускается рядом с вложенным .tsproj. */
+    const val MAX_NESTED_EXTRAS = 3
+    /** 0.5.1: отказ - в одном архиве несколько проектов (их импортируют по одному). */
+    const val MSG_MANY_PROJECTS = "В архиве несколько проектов: распакуйте его и импортируйте каждый проект (.tsproj) отдельно"
+
+    private fun relPath(root: File, f: File): String = f.relativeTo(root).invariantSeparatorsPath
+
+    /** Файлы project.json VibeToon (по метке формата в начале файла) в дереве [root], служебные папки архиваторов - мимо. */
+    fun vibeToonProjects(root: File): List<File> =
+        root.walkTopDown().maxDepth(SEARCH_DEPTH)
+            .filter { it.isFile && it.name == "project.json" && !isJunk(relPath(root, it)) && looksLikeProjectJson(it) }
+            .toList()
+
+    /** project.json VibeToon: метка формата в первых 4 КБ (кодировщик пишет её первой; так же у формата 1). */
+    fun looksLikeProjectJson(f: File): Boolean = runCatching {
+        f.inputStream().use { s ->
+            val buf = ByteArray(4096)
+            var r = 0
+            while (r < buf.size) { val k = s.read(buf, r, buf.size - r); if (k < 0) break; r += k }
+            String(buf, 0, r, Charsets.UTF_8).contains(ProjectJson.FORMAT)
+        }
+    }.getOrDefault(false)
+
+    /** Файл начинается с подписи ZIP (PK 3 4) - по содержимому, а не по расширению. */
+    fun isZipFile(f: File): Boolean = runCatching {
+        if (!f.isFile || f.length() < 4) return@runCatching false
+        f.inputStream().use { s ->
+            val h = ByteArray(4)
+            var r = 0
+            while (r < 4) { val k = s.read(h, r, 4 - r); if (k < 0) break; r += k }
+            detect(h, r) == Kind.ZIP
+        }
+    }.getOrDefault(false)
+
+    /**
+     * 0.5.1: «проект в архиве» - ZIP, внутри которого лежит .tsproj (или .zip проекта): так .tsproj пересылают через
+     * мессенджеры и почту, которые не принимают незнакомое расширение, или сжимают файл менеджером файлов. Возвращает
+     * этот вложенный архив (распаковывается ещё раз, один уровень) или null. Несколько проектов в одном архиве -
+     * понятный отказ [MSG_MANY_PROJECTS]. Вызывается, только если [locateRoot] не нашёл проект.
+     */
+    fun nestedArchive(staging: File): File? {
+        val files = staging.walkTopDown().maxDepth(SEARCH_DEPTH).filter { it.isFile && !isJunk(relPath(staging, it)) }.toList()
+        val archives = files.filter { it.extension.lowercase() in NESTED_EXT && isZipFile(it) }
+        val tsprojs = archives.count { it.extension.lowercase() == "tsproj" }
+        if (tsprojs > 1 || vibeToonProjects(staging).size > 1) throw ImportException(Reason.NOT_PROJECT, null, MSG_MANY_PROJECTS)
+        val one = archives.singleOrNull() ?: return null
+        val extras = files.filter { it != one }
+        // рядом с архивом - только мелочи (readme, превью); архив среди кадров или картинок - это не «проект в архиве»
+        if (extras.size > MAX_NESTED_EXTRAS || extras.any { it.extension.lowercase() in NESTED_BLOCKERS }) return null
+        return one
+    }
+
+    private val NESTED_EXT = setOf("tsproj", "zip")
+    private val NESTED_BLOCKERS = setOf("json", "png", "jpg", "jpeg", "webp", "svg", "psd", "ora", "kra", "procreate", "lottie")
 
     /** Версия формата из project.json (без полного разбора). */
     fun versionOf(json: String): Int? = runCatching {

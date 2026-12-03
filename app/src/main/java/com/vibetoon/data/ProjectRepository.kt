@@ -305,10 +305,12 @@ class ProjectRepository(context: Context) {
             val (w, h) = ProjectArchive.psdSize(head) ?: throw ProjectArchive.ImportException(ProjectArchive.Reason.DAMAGED)
             return Imported.Psd(w, h)
         }
+        // 0.5.1: пустой файл, веб-страница, испорченный .tsproj - каждый со своей подсказкой (раньше - «формат не распознан»)
         if (kind == ProjectArchive.Kind.UNKNOWN) throw ProjectArchive.ImportException(ProjectArchive.Reason.NOT_PROJECT, null,
-            com.vibetoon.domain.project.foreign.ForeignImport.unknownMessage(fileName))
+            com.vibetoon.domain.project.foreign.ForeignImport.rawMessage(fileName, head, n))
         val staging = File(importRoot, UUID.randomUUID().toString().take(12))
         val converted = File(importRoot, staging.name + "-p")
+        val nested = File(importRoot, staging.name + "-n")   // 0.5.1: распакованный «проект в архиве»
         return try {
             staging.mkdirs()
             val input = try { open() } catch (e: Exception) { throw ProjectArchive.ImportException(ProjectArchive.Reason.READ_FAILED, e) }
@@ -332,7 +334,7 @@ class ProjectRepository(context: Context) {
                     if (kind == ProjectArchive.Kind.XML) {
                         // спринт 36: SVG - векторный проект; другой XML - понятный отказ
                         if (!com.vibetoon.domain.vector.SvgImport.looksLike(text)) throw ProjectArchive.ImportException(ProjectArchive.Reason.NOT_PROJECT, null,
-                            com.vibetoon.domain.project.foreign.ForeignImport.unknownMessage(fileName))
+                            com.vibetoon.domain.project.foreign.ForeignImport.xmlMessage(fileName, text))
                         val name = fileName.ifBlank { "drawing.svg" }.substringAfterLast('/').let { if (it.lowercase().endsWith(".svg")) it else "$it.svg" }
                         File(staging, name).writeBytes(bytes)
                     } else if (com.vibetoon.domain.project.foreign.LottieImport.looksLike(text.trimStart('\uFEFF'))) {
@@ -341,18 +343,34 @@ class ProjectRepository(context: Context) {
                     } else File(staging, "project.json").writeBytes(bytes)
                 }
             }
-            val root = ProjectArchive.locateRoot(staging) ?: run {
+            // 0.5.1: «проект в архиве» (Проект.zip -> Проект.tsproj, так файл часто приходит из мессенджера) - вложенный
+            // архив распаковывается ещё раз (один уровень, те же лимиты); несколько проектов - понятный отказ
+            var unpacked = staging
+            if (kind == ProjectArchive.Kind.ZIP && ProjectArchive.locateRoot(staging) == null) {
+                ProjectArchive.nestedArchive(staging)?.let { inner ->
+                    nested.mkdirs()
+                    try { ProjectArchive.unzipFile(inner, nested) } catch (e: ProjectArchive.ImportException) {
+                        if (e.reason != ProjectArchive.Reason.DAMAGED) throw e
+                        nested.deleteRecursively(); nested.mkdirs()
+                        inner.inputStream().use { z -> ProjectArchive.unzip(z, nested) }
+                    }
+                    Log.i(TAG, "import: project found inside archive entry ${inner.name}")
+                    staging.deleteRecursively()   // место на диске: внешний архив больше не нужен
+                    unpacked = nested
+                }
+            }
+            val root = ProjectArchive.locateRoot(unpacked) ?: run {
                 // пакет 28: не проект VibeToon - пробуем форматы других приложений (Procreate, Lottie, ORA, кадры...)
                 foreign = com.vibetoon.domain.project.foreign.ForeignImport.toProjectDir(
-                    com.vibetoon.domain.project.foreign.ForeignImport.DirSource(staging), converted, fileName)
-                staging.deleteRecursively()
+                    com.vibetoon.domain.project.foreign.ForeignImport.DirSource(unpacked), converted, fileName)
+                unpacked.deleteRecursively()
                 converted
             }
             var newId: String
             do { newId = UUID.randomUUID().toString().take(8) } while (dir(newId).exists())
             val report0 = ProjectArchive.prepare(root, newId, System.currentTimeMillis(), existingNames)
                 .let { r -> foreign?.let { f -> r.copy(app = f.app, notes = f.notes) } ?: r }
-            val archiveFonts = File(root, "fonts").takeIf { it.isDirectory } ?: File(staging, "fonts").takeIf { it.isDirectory }
+            val archiveFonts = File(root, "fonts").takeIf { it.isDirectory } ?: File(unpacked, "fonts").takeIf { it.isDirectory }
             val (restored, fontsMissing) = ProjectArchive.restoreFonts(archiveFonts, fontsDir, ProjectArchive.usedFontFiles(report0.data))
             File(root, "fonts").deleteRecursively()
             File(root, BackupMath.MANIFEST).delete()
@@ -380,6 +398,7 @@ class ProjectRepository(context: Context) {
             throw ProjectArchive.ImportException(if (ProjectArchive.isNoSpace(e)) ProjectArchive.Reason.NO_SPACE else ProjectArchive.Reason.DAMAGED, e)
         } finally {
             runCatching { staging.deleteRecursively() }
+            runCatching { nested.deleteRecursively() }
             runCatching { converted.deleteRecursively() }
         }
     }

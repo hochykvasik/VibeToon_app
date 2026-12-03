@@ -369,6 +369,15 @@ private:
     GLuint dabVao_ = 0, dabVbo_ = 0;
     GLuint strokeTex_ = 0, strokeFbo_ = 0, backupTex_ = 0, backupFbo_ = 0, layerFbo_ = 0;
     int paintW_ = 0, paintH_ = 0, paintLayer_ = -1, paintMode_ = 0;
+    // 0.5.1: текстура слоя на начало штриха (PaintBackupPolicy::targetValid) и шейдер копии 1:1 слоя <-> «до»
+    GLuint paintTexId_ = 0, progCopy_ = 0;
+    GLint uCopySrc_ = -1;
+    bool copyProgram();
+    bool paintCopy(GLuint srcTex, GLuint srcFbo, GLuint dstFbo, int x, int y, int w, int h);
+    bool paintBackupMatches(int w, int h);
+    int copyMode_ = 0, copyChecks_ = 0;   // PaintBackupPolicy::CopyMode, проверенные штрихи контекста
+    bool paintTargetValid() const;
+    void paintAbort(const char* why);
     bool paintActive_ = false;
     struct PaintRead { GLuint pbo = 0; GLsync fence = nullptr; int layerId = 0, x = 0, y = 0, w = 0, h = 0; };
     std::deque<PaintRead> paintReads_;
