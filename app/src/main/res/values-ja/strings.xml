@@ -3128,4 +3128,15 @@
     <string name="ui_the_file_is_empty_it_probably_didn_t">ファイルが空です。メッセンジャーやクラウドからのダウンロードが完了していない可能性があります。ダウンロード完了後にもう一度読み込んでください</string>
     <string name="ui_this_is_a_web_page_not_a_project_fil">これはWebページで、プロジェクトファイルではありません。メッセンジャーやクラウドでは、リンクではなくファイル自体をダウンロードしてください</string>
     <string name="ui_the_tsproj_file_is_damaged_or_incomp">.tsproj ファイルが破損しているか、ダウンロードが完了していません。メッセンジャーやクラウドから保存し直して、もう一度読み込んでください</string>
+    <string name="ui_light_during_play_1_drawing_before_a">再生中は軽量表示：前後1枚ずつ</string>
+    <string name="ui_reset_view">表示をリセット</string>
+    <string name="ui_color_picker_drag_over_the_canvas_re">スポイト：キャンバスをなぞり、離すと色を取得</string>
+    <string name="ui_smudge_drags_paint_along_your_finger_2">「指先」は濡れた絵の具のように指に沿って色を引き伸ばします。「スポイト」：キャンバスに指を置くと、その上に先端の色を示すしずく型のマーカーが現れます。なぞると色がリアルタイムで変わり、指を離すとブラシの色になります。スポイトは資料ウィンドウからも色を取れ、キャンバスを長押しすればツールなしでも同じように取れます。</string>
+    <string name="ui_long_press_the_onion_skin_button_dep_2">オニオンスキンのボタンを長押し：「深さ」（前後 0〜4 枚）、前後それぞれの「不透明度」と「色」、「ステップ」（毎回または 2〜4 枚おき）、「再生中のオニオンスキン」、「再生中は軽量表示…」、「隣の描画レイヤー…も」、「減衰」、「色で着色」、「ペグの外」、そして「中割り」セクション（キーアニメーション用のオニオンスキン）。「リセット」で初期値に戻します。</string>
+    <string name="ui_play_drawings_change_with_their_own__2">「再生」：絵はそれぞれの長さで切り替わり、空きは空のままです。「再生中のオニオンスキン」がオンなら再生中もオニオンスキンが見えます。ゴーストは余計な読み込みなしでコマと正確に同期し、「再生中は軽量表示…」では前後1枚ずつになります。一時停止すると再びすべて表示されます。GIF と MP4 の書き出しも同じ区間で出力されます。</string>
+    <string name="ui_drag_the_window_by_the_header_labele_2">「資料」と書かれたヘッダーでウィンドウをドラッグします。ウィンドウは画面内に収まります。左・右・下の辺や下の角をドラッグするとサイズを変更できます。描画の邪魔にならない場所に置きましょう。</string>
+    <string name="ui_zoom_and_rotate_the_reference">資料を拡大・回転する</string>
+    <string name="ui_inside_the_window_move_the_picture_w">ウィンドウ内では、指1本またはペンで画像を動かし、2本指でキャンバスと同じように拡大・回転できます。ヘッダーの照準ボタン「表示をリセット」で画像全体が元の位置に戻ります。</string>
+    <string name="ui_color_from_the_reference">資料から色を取る</string>
+    <string name="ui_select_color_picker_and_touch_the_pi">「スポイト」を選んでウィンドウ内の画像に触れるか、画像を長押しします。指の上に色を示すしずく型のマーカーが現れます。なぞると色がリアルタイムで変わり、指を離すとブラシの色になります。透明な部分では色は変わりません。</string>
 </resources>

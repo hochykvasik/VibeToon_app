@@ -730,7 +730,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     if (brushStudioOpen) BrushStudioDialog(vm)
     com.vibetoon.ui.timeline.DuplicateAnimationDialog(vm)   // спринт 51: дубль слоя с ключами - с анимацией или без
     if (showColor) com.vibetoon.ui.inspector.ColorPickerDialog(
-        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: коснитесь холста, чтобы взять цвет") }, onDismiss = { showColor = false }
+        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") }, onDismiss = { showColor = false }
     )
 }
 
@@ -1179,7 +1179,7 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 com.vibetoon.ui.inspector.ScrubBox("Расшир.", fp.expand.toFloat(), 0f, 6f, { v -> vm.setFillParams { it.copy(expand = v.toInt()) } }, perPx = 0.05f)
                 com.vibetoon.ui.inspector.ScrubBox("Зазор", fp.gap.toFloat(), 0f, 8f, { v -> vm.setFillParams { it.copy(gap = v.toInt()) } }, perPx = 0.05f)
             }
-            RasterTool.PIPETTE -> Text("Пипетка: коснитесь холста, чтобы взять цвет", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            RasterTool.PIPETTE -> Text("Пипетка: ведите по холсту, отпустите - цвет взят", fontSize = 12.sp, maxLines = 1, softWrap = false)
             RasterTool.LASSO_FILL -> {
                 // 0.3.0: лассо-заливка рисует, а не выделяет; цвет и непрозрачность - текущей кисти
                 val lf by vm.lassoFillErase.collectAsStateWithLifecycle()

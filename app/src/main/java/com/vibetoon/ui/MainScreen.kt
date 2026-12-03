@@ -604,6 +604,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         RasterOverlayLayer(vm)
         SelectionTransformLayer(vm)
         MarqueeOverlay(vm)
+        EyedropperLoupeLayer(vm, com.vibetoon.domain.ui.EyedropperSession.Source.CANVAS)   // 0.5.2: капля пипетки
         val gs = com.vibetoon.ui.theme.LocalAppSettings.current
         val hoverEnabled = gs?.cursorHoverPreview == true && gs.cursorEnabled
         val longPressEnabled = gs?.longPressPicker == true
@@ -897,7 +898,13 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             event.changes.filter { it.type == PointerType.Touch }.forEach { it.consume() }
                             continue
                         }
-                        if (vm.isCanvasLongPressClaimed()) { event.changes.forEach { it.consume() }; continue }
+                        if (vm.isCanvasLongPressClaimed()) {
+                            // 0.5.2: удержание взяло пипетку - капля идёт за пальцем, цвет обновляется на лету
+                            // второй палец - отмена выбора цвета (капля исчезает, цвет не меняется)
+                            if (event.changes.count { it.pressed } >= 2) vm.canvasPickEnd(commit = false)
+                            else event.changes.firstOrNull { it.id == down.id && it.pressed }?.let { vm.canvasPickMove(it.position.x, it.position.y) }
+                            event.changes.forEach { it.consume() }; continue
+                        }
                         if (pressed.size >= 2) {
                             multi = true
                             if (capture) { vm.boneCancel(); capture = false }
