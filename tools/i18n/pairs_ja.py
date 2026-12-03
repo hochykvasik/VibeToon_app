@@ -3091,6 +3091,17 @@ The archive contains several projects: unzip it and import each project (.tsproj
 The file is empty: it probably didn't finish downloading from the messenger or cloud. Wait for the download to finish and import again|ファイルが空です。メッセンジャーやクラウドからのダウンロードが完了していない可能性があります。ダウンロード完了後にもう一度読み込んでください
 This is a web page, not a project file: in the messenger or cloud, download the file itself, not a link to it|これはWebページで、プロジェクトファイルではありません。メッセンジャーやクラウドでは、リンクではなくファイル自体をダウンロードしてください
 The .tsproj file is damaged or incomplete: save it again from the messenger or cloud and import again|.tsproj ファイルが破損しているか、ダウンロードが完了していません。メッセンジャーやクラウドから保存し直して、もう一度読み込んでください
+Light during Play: 1 drawing before and after|再生中は軽量表示：前後1枚ずつ
+Reset view|表示をリセット
+Color Picker: drag over the canvas, release to pick the color|スポイト：キャンバスをなぞり、離すと色を取得
+“Smudge” drags paint along your finger as if it were wet. “Color Picker”: press your finger on the canvas - a drop showing the color under its tip appears above it; drag and the color updates live, release and it becomes the brush color. The picker also takes colors from the reference window, and a long press on the canvas does the same without the tool.|「指先」は濡れた絵の具のように指に沿って色を引き伸ばします。「スポイト」：キャンバスに指を置くと、その上に先端の色を示すしずく型のマーカーが現れます。なぞると色がリアルタイムで変わり、指を離すとブラシの色になります。スポイトは資料ウィンドウからも色を取れ、キャンバスを長押しすればツールなしでも同じように取れます。
+Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “Tint with color”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|オニオンスキンのボタンを長押し：「深さ」（前後 0〜4 枚）、前後それぞれの「不透明度」と「色」、「ステップ」（毎回または 2〜4 枚おき）、「再生中のオニオンスキン」、「再生中は軽量表示…」、「隣の描画レイヤー…も」、「減衰」、「色で着色」、「ペグの外」、そして「中割り」セクション（キーアニメーション用のオニオンスキン）。「リセット」で初期値に戻します。
+“Play”: drawings change with their own lengths, empty gaps stay empty. Onion skin is visible during playback if “Onion skin during playback” is on: ghosts stay exactly in step with their frame without extra loading, and with “Light during Play…” you see one drawing before and after. On pause the onion skin is full again. GIF and MP4 export shows the same segments.|「再生」：絵はそれぞれの長さで切り替わり、空きは空のままです。「再生中のオニオンスキン」がオンなら再生中もオニオンスキンが見えます。ゴーストは余計な読み込みなしでコマと正確に同期し、「再生中は軽量表示…」では前後1枚ずつになります。一時停止すると再びすべて表示されます。GIF と MP4 の書き出しも同じ区間で出力されます。
+Drag the window by the header labeled “Reference” - it stays on screen. Resize it by the left, right or bottom edge and by the bottom corners. Put the window where it doesn't get in the way of drawing.|「資料」と書かれたヘッダーでウィンドウをドラッグします。ウィンドウは画面内に収まります。左・右・下の辺や下の角をドラッグするとサイズを変更できます。描画の邪魔にならない場所に置きましょう。
+Zoom and rotate the reference|資料を拡大・回転する
+Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.|ウィンドウ内では、指1本またはペンで画像を動かし、2本指でキャンバスと同じように拡大・回転できます。ヘッダーの照準ボタン「表示をリセット」で画像全体が元の位置に戻ります。
+Color from the reference|資料から色を取る
+Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don't change the color.|「スポイト」を選んでウィンドウ内の画像に触れるか、画像を長押しします。指の上に色を示すしずく型のマーカーが現れます。なぞると色がリアルタイムで変わり、指を離すとブラシの色になります。透明な部分では色は変わりません。
 """
 
 JA_BY_RU = r"""

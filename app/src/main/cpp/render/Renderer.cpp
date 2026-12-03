@@ -1296,6 +1296,12 @@ const Renderer::Tex* Renderer::findTex(int layerId) const {
     return resolveTex(layerId, rect);
 }
 
+bool Renderer::aliasHidden(int layerId) const {
+    if (aliases_.empty()) return false;
+    const auto a = aliases_.find(layerId);
+    return a != aliases_.end() && texalias::hideWhenMissing(a->second.fallback);
+}
+
 const Renderer::Tex* Renderer::resolveTex(int layerId, float rect[4]) const {
     rect[0] = 0.f; rect[1] = 0.f; rect[2] = 1.f; rect[3] = 1.f;
     if (useShadows_) {
@@ -1314,6 +1320,7 @@ const Renderer::Tex* Renderer::resolveTex(int layerId, float rect[4]) const {
                 const auto f = textures_.find(al.fallback);
                 if (f != textures_.end()) { for (int i = 0; i < 4; ++i) rect[i] = al.fr[i]; return &f->second; }
             }
+            if (texalias::hideWhenMissing(al.fallback)) return nullptr;   // 0.5.2: призрак без своей текстуры Play - не рисуется
         }
     }
     const auto t = textures_.find(layerId);
@@ -2252,7 +2259,7 @@ void Renderer::drawLayerPlain(const Item& it, float opacity, int blend, bool cli
     float rect[4];
     const Tex* t = resolveTex(it.layerId, rect);
     if (!t) {   // текстура ещё не загружена
-        if (it.opacity > 0.001f) ++stats_.missing;
+        if (it.opacity > 0.001f && !aliasHidden(it.layerId)) ++stats_.missing;   // 0.5.2: скрытый призрак - не «нехватка»
         return;
     }
     // Форма символа, обрезанная по содержимому: рисуется в своём под-прямоугольнике квадрата экземпляра.

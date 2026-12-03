@@ -266,6 +266,7 @@ private:
     GLuint uploadPbo_[2] = {0, 0};
     int uploadPboNext_ = 0;
     bool uploadPboBroken_ = false;
+    bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)
     const Tex* resolveTex(int layerId, float rect[4]) const;   // + под-прямоугольник квадрата слоя (форма символа)
     const Tex* findTex(int layerId) const;       // теневая текстура (в снимке символа) или текстура слоя
     struct TexAlias { int primary = -1, fallback = -1; float pr[4] = {0.f, 0.f, 1.f, 1.f}; float fr[4] = {0.f, 0.f, 1.f, 1.f}; };

@@ -25,6 +25,11 @@ data class OnionSettings(
     val step: Int = 1,
     /** Спринт 51: калька видна и во время воспроизведения. */
     val playback: Boolean = true,
+    /**
+     * 0.5.2: облегчённая калька при Play - по одному ближайшему рисунку до и после (без дальних слоёв кальки);
+     * на паузе - снова все рисунки по настройкам. См. [OnionPlayback].
+     */
+    val playLight: Boolean = true,
     /** Спринт 51: соседние рисунки - и отдельные слои (Рисунок 1, Рисунок 2...) со своими плашками на таймлайне. */
     val layers: Boolean = true,
     /**
@@ -124,8 +129,8 @@ object OnionSkin {
         Ghost(slot, before, i, c, ((color shr 16) and 0xFF) / 255f, ((color shr 8) and 0xFF) / 255f, (color and 0xFF) / 255f, a, tint)
 
     /**
-     * Строка для настроек: «v1;b=1;a=1;ba=35;aa=35;bc=FF3333;ac=33FF33;f=1;t=1;p=0;s=1;pl=1;ly=1;tw=1;tk=0;tg=3» (непрозрачность
-     * в процентах; s, pl, ly - спринт 51, tw, tk, tg - 0.3.5 (калька твиннинга); старые строки без них читаются).
+     * Строка для настроек: «v1;b=1;a=1;ba=35;aa=35;bc=FF3333;ac=33FF33;f=1;t=1;p=0;s=1;pl=1;ly=1;tw=1;tk=0;tg=3;lt=1» (непрозрачность
+     * в процентах; s, pl, ly - спринт 51, tw, tk, tg - 0.3.5 (калька твиннинга), lt - 0.5.2 (облегчённая при Play); старые строки без них читаются).
      */
     fun encode(settings: OnionSettings): String {
         val s = normalized(settings)
@@ -134,7 +139,7 @@ object OnionSkin {
         fun bit(b: Boolean) = if (b) 1 else 0
         return "v1;b=${s.before};a=${s.after};ba=${pct(s.beforeAlpha)};aa=${pct(s.afterAlpha)};bc=${hex(s.beforeColor)};ac=${hex(s.afterColor)};" +
             "f=${bit(s.falloff)};t=${bit(s.tint)};p=${bit(s.outOfPegs)};s=${s.step};pl=${bit(s.playback)};ly=${bit(s.layers)};" +
-            "tw=${bit(s.tween)};tk=${bit(s.tweenByKeys)};tg=${s.tweenGap}"
+            "tw=${bit(s.tween)};tk=${bit(s.tweenByKeys)};tg=${s.tweenGap};lt=${bit(s.playLight)}"
     }
 
     /** Разбор строки настроек; нет строки или мусор - значения по умолчанию, отдельные битые поля - их значения по умолчанию. */
@@ -151,7 +156,7 @@ object OnionSkin {
             beforeAlpha = pct("ba", d.beforeAlpha), afterAlpha = pct("aa", d.afterAlpha),
             beforeColor = color("bc", d.beforeColor), afterColor = color("ac", d.afterColor),
             falloff = bool("f", d.falloff), tint = bool("t", d.tint), outOfPegs = bool("p", d.outOfPegs),
-            step = int("s", d.step), playback = bool("pl", d.playback), layers = bool("ly", d.layers),
+            step = int("s", d.step), playback = bool("pl", d.playback), playLight = bool("lt", d.playLight), layers = bool("ly", d.layers),
             tween = bool("tw", d.tween), tweenByKeys = bool("tk", d.tweenByKeys), tweenGap = int("tg", d.tweenGap)
         ))
     }

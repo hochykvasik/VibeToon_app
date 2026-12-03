@@ -19,7 +19,20 @@ object ReferenceWindow {
     /** Длинная сторона картинки после загрузки, px: окно маленькое, память не тратим. */
     const val MAX_SIDE_PX = 1024
 
-    data class Frame(val x: Float, val y: Float, val w: Float, val collapsed: Boolean = false)
+    /** Самая низкая область картинки (0.5.2: высота окна меняется за нижний край и нижние уголки). */
+    const val MIN_H = 60f
+
+    /**
+     * Рамка окна в dp. [h] - 0.5.2: высота области картинки, заданная пользователем (край/уголок); 0 - по пропорциям
+     * картинки (как раньше).
+     */
+    data class Frame(val x: Float, val y: Float, val w: Float, val collapsed: Boolean = false, val h: Float = 0f)
+
+    /** 0.5.2: за что тянут окно: стороны и нижние уголки (верх - шапка, она двигает окно). */
+    enum class Edge(val left: Boolean, val right: Boolean, val bottom: Boolean) {
+        LEFT(true, false, false), RIGHT(false, true, false), BOTTOM(false, false, true),
+        BOTTOM_LEFT(true, false, true), BOTTOM_RIGHT(false, true, true)
+    }
 
     private fun aspectOf(aspect: Float) = if (aspect.isFinite() && aspect > 0.05f) aspect.coerceAtMost(20f) else 1f
 
@@ -29,7 +42,7 @@ object ReferenceWindow {
     fun size(f: Frame, aspect: Float, areaW: Float, areaH: Float): Pair<Float, Float> {
         val w = f.w.coerceIn(MIN_W, maxW(areaW))
         if (f.collapsed) return w to BAR
-        val imgH = w / aspectOf(aspect)
+        val imgH = if (f.h.isFinite() && f.h > 0f) max(MIN_H, f.h) else w / aspectOf(aspect)
         val h = min(BAR + imgH, max(BAR + 40f, areaH - 2 * MARGIN))
         return w to h
     }
@@ -69,6 +82,31 @@ object ReferenceWindow {
         val roomW = max(MIN_W, areaW - f.x)
         val w = (f.w + dw).coerceIn(MIN_W, min(maxW(areaW), roomW))
         return clamp(f.copy(w = w), aspect, areaW, areaH)
+    }
+
+    /**
+     * 0.5.2: размер за сторону или уголок ([dx], [dy] - сдвиг пальца, dp). Левая сторона двигает левый край (правый
+     * стоит на месте), правая - правый, нижняя - высоту области картинки (дальше картинка вписывается в окно и
+     * её можно двигать, масштабировать и поворачивать внутри). Ширина - от [MIN_W] до доли [MAX_FRACTION] области,
+     * высота - от [MIN_H] до низа области; окно всегда целиком внутри.
+     */
+    fun resizeEdge(f: Frame, edge: Edge, dx: Float, dy: Float, aspect: Float, areaW: Float, areaH: Float): Frame {
+        if (f.collapsed || !dx.isFinite() || !dy.isFinite()) return f
+        val c = clamp(f, aspect, areaW, areaH)
+        var x = c.x; var w = c.w
+        val top = maxW(areaW)
+        if (edge.right) w = (w + dx).coerceIn(MIN_W, min(top, max(MIN_W, areaW - x)))
+        if (edge.left) {
+            val right = x + w
+            w = (w - dx).coerceIn(MIN_W, min(top, max(MIN_W, right)))
+            x = right - w
+        }
+        var h = c.h
+        if (edge.bottom) {
+            val now = size(c, aspect, areaW, areaH).second - BAR
+            h = (now + dy).coerceIn(MIN_H, max(MIN_H, areaH - c.y - BAR))
+        }
+        return clamp(c.copy(x = x, w = w, h = h), aspect, areaW, areaH)
     }
 
     fun toggleCollapsed(f: Frame, aspect: Float, areaW: Float, areaH: Float): Frame =

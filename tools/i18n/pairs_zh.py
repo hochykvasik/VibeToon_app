@@ -3094,6 +3094,17 @@ The archive contains several projects: unzip it and import each project (.tsproj
 The file is empty: it probably didn't finish downloading from the messenger or cloud. Wait for the download to finish and import again|文件为空：可能尚未从聊天应用或云盘下载完成。请等待下载完成后重新导入
 This is a web page, not a project file: in the messenger or cloud, download the file itself, not a link to it|这是网页，而不是项目文件：请在聊天应用或云盘中下载文件本身，而不是文件链接
 The .tsproj file is damaged or incomplete: save it again from the messenger or cloud and import again|.tsproj 文件已损坏或不完整：请从聊天应用或云盘重新保存后再导入
+Light during Play: 1 drawing before and after|播放时精简：前后各 1 张绘画
+Reset view|重置视图
+Color Picker: drag over the canvas, release to pick the color|取色器：在画布上拖动，松开即取色
+“Smudge” drags paint along your finger as if it were wet. “Color Picker”: press your finger on the canvas - a drop showing the color under its tip appears above it; drag and the color updates live, release and it becomes the brush color. The picker also takes colors from the reference window, and a long press on the canvas does the same without the tool.|“涂抹”像颜料未干一样沿手指拖动颜色。“取色器”：手指按住画布，上方会出现水滴形标记，显示尖端处的颜色；拖动时颜色实时更新，松开后即成为画笔颜色。取色器也能从参考窗口取色，在画布上长按无需切换工具也能取色。
+Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “Tint with color”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|长按洋葱皮按钮：“深度”（前后各 0-4 张绘画）、每一侧的“不透明度”和“颜色”、“步长”（每张或每隔 2-4 张）、“播放时显示洋葱皮”、“播放时精简…”、“也包括相邻的绘画图层…”、“衰减”、“用颜色着色”、“脱离定位钉”以及“补间动画”部分（关键帧动画的洋葱皮）。“重置”恢复默认值。
+“Play”: drawings change with their own lengths, empty gaps stay empty. Onion skin is visible during playback if “Onion skin during playback” is on: ghosts stay exactly in step with their frame without extra loading, and with “Light during Play…” you see one drawing before and after. On pause the onion skin is full again. GIF and MP4 export shows the same segments.|“播放”：绘画按各自的长度切换，空隙保持为空。如果开启了“播放时显示洋葱皮”，播放时也能看到洋葱皮：残影与所在帧严格同步，不会额外加载；开启“播放时精简…”后只显示前后各一张绘画。暂停时洋葱皮恢复完整。GIF 和 MP4 导出显示相同的段落。
+Drag the window by the header labeled “Reference” - it stays on screen. Resize it by the left, right or bottom edge and by the bottom corners. Put the window where it doesn't get in the way of drawing.|拖动标有“参考”的标题栏移动窗口 - 它始终留在屏幕上。拖动左边、右边、下边或下方两角可调整大小。把窗口放在不妨碍绘画的位置。
+Zoom and rotate the reference|缩放和旋转参考图
+Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.|在窗口内，用一根手指或触控笔移动图片，用两根手指缩放和旋转，与画布操作相同。标题栏中的准星按钮“重置视图”可将整张图片恢复原位。
+Color from the reference|从参考图取色
+Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don't change the color.|选择“取色器”并触碰窗口中的图片，或直接在图片上长按：手指上方会出现显示颜色的水滴形标记。拖动时颜色实时更新，松开后即成为画笔颜色。透明区域不会改变颜色。
 """
 
 ZH_BY_RU = r"""

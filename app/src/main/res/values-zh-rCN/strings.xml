@@ -3128,4 +3128,15 @@
     <string name="ui_the_file_is_empty_it_probably_didn_t">文件为空：可能尚未从聊天应用或云盘下载完成。请等待下载完成后重新导入</string>
     <string name="ui_this_is_a_web_page_not_a_project_fil">这是网页，而不是项目文件：请在聊天应用或云盘中下载文件本身，而不是文件链接</string>
     <string name="ui_the_tsproj_file_is_damaged_or_incomp">.tsproj 文件已损坏或不完整：请从聊天应用或云盘重新保存后再导入</string>
+    <string name="ui_light_during_play_1_drawing_before_a">播放时精简：前后各 1 张绘画</string>
+    <string name="ui_reset_view">重置视图</string>
+    <string name="ui_color_picker_drag_over_the_canvas_re">取色器：在画布上拖动，松开即取色</string>
+    <string name="ui_smudge_drags_paint_along_your_finger_2">“涂抹”像颜料未干一样沿手指拖动颜色。“取色器”：手指按住画布，上方会出现水滴形标记，显示尖端处的颜色；拖动时颜色实时更新，松开后即成为画笔颜色。取色器也能从参考窗口取色，在画布上长按无需切换工具也能取色。</string>
+    <string name="ui_long_press_the_onion_skin_button_dep_2">长按洋葱皮按钮：“深度”（前后各 0-4 张绘画）、每一侧的“不透明度”和“颜色”、“步长”（每张或每隔 2-4 张）、“播放时显示洋葱皮”、“播放时精简…”、“也包括相邻的绘画图层…”、“衰减”、“用颜色着色”、“脱离定位钉”以及“补间动画”部分（关键帧动画的洋葱皮）。“重置”恢复默认值。</string>
+    <string name="ui_play_drawings_change_with_their_own__2">“播放”：绘画按各自的长度切换，空隙保持为空。如果开启了“播放时显示洋葱皮”，播放时也能看到洋葱皮：残影与所在帧严格同步，不会额外加载；开启“播放时精简…”后只显示前后各一张绘画。暂停时洋葱皮恢复完整。GIF 和 MP4 导出显示相同的段落。</string>
+    <string name="ui_drag_the_window_by_the_header_labele_2">拖动标有“参考”的标题栏移动窗口 - 它始终留在屏幕上。拖动左边、右边、下边或下方两角可调整大小。把窗口放在不妨碍绘画的位置。</string>
+    <string name="ui_zoom_and_rotate_the_reference">缩放和旋转参考图</string>
+    <string name="ui_inside_the_window_move_the_picture_w">在窗口内，用一根手指或触控笔移动图片，用两根手指缩放和旋转，与画布操作相同。标题栏中的准星按钮“重置视图”可将整张图片恢复原位。</string>
+    <string name="ui_color_from_the_reference">从参考图取色</string>
+    <string name="ui_select_color_picker_and_touch_the_pi">选择“取色器”并触碰窗口中的图片，或直接在图片上长按：手指上方会出现显示颜色的水滴形标记。拖动时颜色实时更新，松开后即成为画笔颜色。透明区域不会改变颜色。</string>
 </resources>
