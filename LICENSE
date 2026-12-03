@@ -3,23 +3,23 @@ STATUS / СТАТУС: PROPOSED DRAFT - NOT YET CONFIRMED
 ПРОЕКТ - ЕЩЁ НЕ ПОДТВЕРЖДЁН
 
 This text is a proposal. It takes effect only after BOTH participants,
-hochykvasik and gladok1123, have confirmed it in writing (Section 11).
+hochykvasik and wsplrt, have confirmed it in writing (Section 11).
 Until then it grants no rights, and all rights remain with the respective
 authors.
 
 Этот текст - проект. Он вступает в силу только после письменного
-подтверждения ОБОИМИ участниками, hochykvasik и gladok1123 (раздел 11).
+подтверждения ОБОИМИ участниками, hochykvasik и wsplrt (раздел 11).
 До этого он не предоставляет никаких прав, и все права остаются за
 соответствующими авторами.
 
 Confirmations / Подтверждения:
   hochykvasik - pending / ожидается
-  gladok1123  - pending / ожидается
+  wsplrt      - pending / ожидается
 ================================================================================
 
 VibeToon Joint License, Version 1.0
 
-Copyright (c) 2026 hochykvasik and gladok1123
+Copyright (c) 2026 hochykvasik and wsplrt
 
 The English text below is the governing version. The Russian text that
 follows it is a translation provided for convenience; if the two differ,
@@ -34,13 +34,13 @@ ENGLISH (GOVERNING TEXT)
 1.1 "Participants" means:
     - hochykvasik (https://github.com/hochykvasik), author of the mobile
       application; and
-    - gladok1123 (https://github.com/gladok1123), author of the Windows port.
+    - wsplrt (https://github.com/wsplrt), author of the Windows port.
 
 1.2 "Projects" means:
     - the VibeToon mobile application:
       https://github.com/hochykvasik/VibeToon_app ; and
     - the VibeToon Windows port:
-      https://github.com/gladok1123/VibeToonPcPort .
+      https://github.com/wsplrt/VibeToonPcPort .
 
 1.3 "Covered Material" means the source code, build files, documentation and
     other materials of the Projects to the extent that a Participant holds the
@@ -73,7 +73,7 @@ ENGLISH (GOVERNING TEXT)
 
 2. Authorship
 
-2.1 hochykvasik and gladok1123 are both named as the direct authors of each of
+2.1 hochykvasik and wsplrt are both named as the direct authors of each of
     the Projects (the mobile application and the Windows port).
 
 2.2 Naming both Participants as authors does not mean that each of them
@@ -118,7 +118,7 @@ ENGLISH (GOVERNING TEXT)
 
 5.1 A Third Party that Distributes Covered Material or a Derivative Work
     (including modified versions), in source or binary form, must name BOTH
-    authors, hochykvasik and gladok1123, as follows:
+    authors, hochykvasik and wsplrt, as follows:
 
     (a) Source code: keep this LICENSE file, the copyright notice above and
         the third-party notices unchanged, and state clearly that the files
@@ -136,9 +136,9 @@ ENGLISH (GOVERNING TEXT)
     for example:
 
         Based on VibeToon by hochykvasik (https://github.com/hochykvasik)
-        and gladok1123 (https://github.com/gladok1123).
+        and wsplrt (https://github.com/wsplrt).
         https://github.com/hochykvasik/VibeToon_app
-        https://github.com/gladok1123/VibeToonPcPort
+        https://github.com/wsplrt/VibeToonPcPort
 
     For a modified version, the notice must also say that the work was
     modified. Neither author may be omitted.
@@ -226,13 +226,13 @@ changed or given only with the written consent of both Participants.
 1.1 «Участники»:
     - hochykvasik (https://github.com/hochykvasik), автор мобильного
       приложения;
-    - gladok1123 (https://github.com/gladok1123), автор Windows-порта.
+    - wsplrt (https://github.com/wsplrt), автор Windows-порта.
 
 1.2 «Проекты»:
     - мобильное приложение VibeToon:
       https://github.com/hochykvasik/VibeToon_app ;
     - Windows-порт VibeToon:
-      https://github.com/gladok1123/VibeToonPcPort .
+      https://github.com/wsplrt/VibeToonPcPort .
 
 1.3 «Охватываемые материалы» - исходный код, файлы сборки, документация и
     другие материалы Проектов в той мере, в какой права на них принадлежат
@@ -265,7 +265,7 @@ changed or given only with the written consent of both Participants.
 
 2. Авторство
 
-2.1 hochykvasik и gladok1123 оба указываются как прямые авторы каждого из
+2.1 hochykvasik и wsplrt оба указываются как прямые авторы каждого из
     Проектов (мобильного приложения и Windows-порта).
 
 2.2 Указание обоих Участников авторами не означает, что каждый из них
@@ -313,7 +313,7 @@ changed or given only with the written consent of both Participants.
 
 5.1 Третье лицо, которое Распространяет Охватываемые материалы или
     Производную работу (включая изменённые версии), в исходном или собранном
-    виде, обязано указывать ОБОИХ авторов, hochykvasik и gladok1123,
+    виде, обязано указывать ОБОИХ авторов, hochykvasik и wsplrt,
     следующим образом:
 
     (а) Исходный код: сохранять без изменений этот файл LICENSE, уведомление
@@ -333,9 +333,9 @@ changed or given only with the written consent of both Participants.
     Проекта, например:
 
         Based on VibeToon by hochykvasik (https://github.com/hochykvasik)
-        and gladok1123 (https://github.com/gladok1123).
+        and wsplrt (https://github.com/wsplrt).
         https://github.com/hochykvasik/VibeToon_app
-        https://github.com/gladok1123/VibeToonPcPort
+        https://github.com/wsplrt/VibeToonPcPort
 
     Для изменённой версии нужно также указать, что работа изменена.
     Ни одного из авторов нельзя опускать.

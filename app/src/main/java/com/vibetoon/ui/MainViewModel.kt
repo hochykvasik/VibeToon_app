@@ -17572,7 +17572,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         playProxyMode = com.vibetoon.domain.render.PlaybackProxy.Mode.of(getApplication<Application>()
             .getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null))
         playFormFactor = com.vibetoon.domain.render.PlaybackProxy.formFactor(playProxyMode)
-        playAuto = com.vibetoon.domain.render.PlaybackProxy.AutoScale(com.vibetoon.domain.render.PlaybackProxy.autoStart(viewW.toInt(), viewH.toInt()))
+        // 0.5.2: окна «Авто» - по времени, а не по числу vsync (90/120/144 Гц: Redmi Pad SE, K60 Ultra)
+        val autoHz = runCatching { RenderHost.view?.display?.refreshRate }.getOrNull()?.takeIf { it >= 20f } ?: 60f
+        playAuto = com.vibetoon.domain.render.PlaybackProxy.AutoScale(com.vibetoon.domain.render.PlaybackProxy.autoStart(viewW.toInt(), viewH.toInt()), autoHz)
         playCellHold.clear(); deferredFullForms.clear(); formInstancesMemo = null; lookaheadFrame = Int.MIN_VALUE
         prewarmForms(draft = playFormFactor != null)   // формы всех ключей снимаются до/в начале проигрывания
         _playing.value = true
