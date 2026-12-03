@@ -35,6 +35,13 @@ object PlaybackProxy {
     const val MIN_SCALE = 0.5f
 
     /**
+     * 0.5.2: ступени масштаба РИСУНКОВ Play (не буфера сцены): после 50% - последняя 37.5%. На планшете с 4 ГБ (Redmi Pad SE)
+     * под рисунки Play ~120 МБ: длинная покадровая из нескольких слоёв не помещалась даже в 50%, и Play шёл прежним путём
+     * (рисунок в текстуру слоя на каждом кадре - те самые лаги). Мягче только во время Play; пауза, рисование и экспорт - 100%.
+     */
+    val CELL_STEPS = floatArrayOf(1f, 0.75f, 0.5f, 0.375f)
+
+    /**
      * Действует ли уменьшение прямо сейчас. Полное качество гарантировано: пауза, штрих/правка и экспорт - всегда 100%.
      */
     fun active(playing: Boolean, painting: Boolean, exporting: Boolean): Boolean = playing && !painting && !exporting
@@ -64,8 +71,14 @@ object PlaybackProxy {
         if (cells.isEmpty() || budgetBytes <= 0L) return null
         fun fits(s: Float) = cells.sumOf { (w, h) -> cellBytes(w, h, s) } <= budgetBytes
         val fixed = mode.fixed
-        if (fixed != null) return if (fits(fixed)) fixed else null
-        return AUTO_STEPS.firstOrNull { fits(it) }
+        if (fixed != null) {
+            if (fits(fixed)) return fixed
+            // 0.5.2: «75%»/«50%» - если все рисунки не помещаются, они хранятся мельче (50%, 37.5%); раньше - прежний путь с
+            // загрузкой рисунка в текстуру слоя на каждом кадре, т. е. «75%» играл тяжелее «Авто». «Выкл» - строго полный размер.
+            if (mode == Mode.OFF) return null
+            return CELL_STEPS.firstOrNull { it < fixed - 1e-3f && fits(it) }
+        }
+        return CELL_STEPS.firstOrNull { fits(it) }
     }
 
     /**
@@ -107,26 +120,31 @@ object PlaybackProxy {
      * снижает масштаб 100% -> 75% -> 50%. Обратно в пределах одного Play не поднимается (без мигания качества);
      * каждый новый Play начинается заново. Первые [GRACE_TICKS] вызовов после старта/ступени не считаются (разогрев,
      * первая загрузка рисунков на GPU).
+     * 0.5.2: [refreshHz] - частота экрана. Разогрев и окно заданы для 60 Гц; на 90/120/144 Гц (Redmi Pad SE, K60 Ultra)
+     * вызовов в секунду больше, и раньше то же окно длилось в 1.5-2.4 раза меньше времени: «Авто» могло снизить качество
+     * второй раз, пока Play ещё догонял прошлое отставание. Теперь разогрев и окно - одинаковые по времени на любом экране.
      */
-    class AutoScale(start: Float = 1f) {
+    class AutoScale(start: Float = 1f, refreshHz: Float = 60f) {
         var scale: Float = start.coerceIn(MIN_SCALE, 1f)
             private set
+        private val graceTicks = ticksFor(GRACE_TICKS, refreshHz)
+        private val windowTicks = ticksFor(WINDOW, refreshHz)
         private var ticks = 0
         private var late = 0
-        private var grace = GRACE_TICKS
+        private var grace = graceTicks
 
         /** Один vsync Play: [behind] - на сколько кадров показ отстаёт от часов. Возвращает true, если масштаб снижен. */
         fun onTick(behind: Int): Boolean {
             if (grace > 0) { grace--; return false }
             ticks++
             if (behind >= LATE_FRAMES) late++
-            if (ticks < WINDOW) return false
+            if (ticks < windowTicks) return false
             val step = late * 100 >= ticks * LATE_PERCENT
             ticks = 0; late = 0
             if (!step) return false
             val next = AUTO_STEPS.firstOrNull { it < scale - 1e-3f } ?: return false
             scale = next
-            grace = GRACE_TICKS
+            grace = graceTicks
             return true
         }
 
@@ -135,6 +153,17 @@ object PlaybackProxy {
             const val WINDOW = 45
             const val LATE_FRAMES = 2
             const val LATE_PERCENT = 30
+            /** Частота экрана, под которую заданы [GRACE_TICKS] и [WINDOW]. */
+            const val BASE_HZ = 60f
+
+            /**
+             * 0.5.2: число вызовов на частоте [hz] с той же длительностью, что [base] вызовов на 60 Гц. Не меньше [base]
+             * (на 30-60 Гц - как раньше); неизвестная или странная частота - как 60 Гц; выше 240 Гц не растёт.
+             */
+            fun ticksFor(base: Int, hz: Float): Int {
+                if (!hz.isFinite() || hz <= BASE_HZ) return base
+                return maxOf(base, (base * hz.coerceAtMost(240f) / BASE_HZ + 0.5f).toInt())
+            }
         }
     }
 }

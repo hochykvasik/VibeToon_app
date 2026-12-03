@@ -1,6 +1,7 @@
 package com.vibetoon
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -17,22 +18,24 @@ class LicenseFilesTest {
     fun licenseNamesBothAuthorsAndBothRepositories() {
         val t = root("LICENSE").readText()
         for (s in listOf(
-            "hochykvasik", "gladok1123", "https://github.com/hochykvasik", "https://github.com/gladok1123",
-            "https://github.com/hochykvasik/VibeToon_app", "https://github.com/gladok1123/VibeToonPcPort"
+            "hochykvasik", "wsplrt", "https://github.com/hochykvasik", "https://github.com/wsplrt",
+            "https://github.com/hochykvasik/VibeToon_app", "https://github.com/wsplrt/VibeToonPcPort"
         )) assertTrue("LICENSE: $s", t.contains(s))
         // взаимные права, без авторства за фрагмент, оба - авторы, обязательное указание обоих, сторонние лицензии
         for (s in listOf("Mutual grant", "each\n    borrowed fragment", "does not mean that each of them\n    wrote every file",
                 "must name BOTH", "Neither author may be omitted", "Third-Party Material keeps its own licenses",
                 "Non-Commercial Purposes only", "Private use"))
             assertTrue("LICENSE: $s", t.contains(s))
-        assertTrue(t.contains("ОБОИХ авторов, hochykvasik и gladok1123"))
+        assertTrue(t.contains("ОБОИХ авторов, hochykvasik и wsplrt"))
+        // 0.5.2: автор Windows-порта сменил аккаунт GitHub - в лицензии только новый аккаунт и новый адрес порта
+        assertFalse("старый аккаунт", t.contains("gladok1123"))
     }
 
     @Test
     fun licenseIsMarkedUnconfirmedUntilBothParticipantsConfirm() {
         val t = root("LICENSE").readText()
         assertTrue(t.startsWith("=====") && t.contains("PROPOSED DRAFT - NOT YET CONFIRMED"))
-        assertTrue(t.contains("hochykvasik - pending") && t.contains("gladok1123  - pending"))
+        assertTrue(t.contains("hochykvasik - pending") && t.contains("wsplrt      - pending"))
         assertTrue(t.contains("requires the consent of both Participants"))
     }
 
