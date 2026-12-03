@@ -3119,4 +3119,8 @@
     <string name="ui_select_a_bone_with_the_bones_tool_th">Select a bone with the “Bones” tool - the trash at the top next to “Undo” becomes “Delete bone”. The bone goes together with its children; layers bound to them are unbound and return to place. “Undo” brings back the whole skeleton.</string>
     <string name="ui_top_bar_next_to_undo_when_a_bone_is_">top bar, next to “Undo” (when a bone is selected)</string>
     <string name="ui_right_panel_layers">right panel “Layers”</string>
+    <string name="ui_playback_resolution">Playback resolution</string>
+    <string name="ui_during_play_the_frame_is_drawn_into_">During Play the frame is drawn into a reduced buffer and stretched to the screen - smoother on large canvases and slower devices. “Auto” lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always 100%</string>
+    <string name="ui_smooth_play_playback_resolution">Smooth Play: playback resolution</string>
+    <string name="ui_each_drawing_goes_into_gpu_memory_on">Each drawing goes into GPU memory once per Play, so new frames don\'t slow playback down. If Play still stutters, open “Settings”, the “General” tab, and use “Playback resolution”: “Auto” (default) lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always at 100%.</string>
 </resources>

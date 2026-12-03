@@ -3085,6 +3085,10 @@ top bar, next to “Undo” (when a sound is selected)|顶部栏，“撤销”�
 Select a bone with the “Bones” tool - the trash at the top next to “Undo” becomes “Delete bone”. The bone goes together with its children; layers bound to them are unbound and return to place. “Undo” brings back the whole skeleton.|用“骨骼”工具选中骨骼，顶部“撤销”旁的垃圾桶会变成“删除骨骼”。骨骼会连同子骨骼一起删除，绑定到它们的图层会解除绑定并回到原位。“撤销”可恢复整个骨架。
 top bar, next to “Undo” (when a bone is selected)|顶部栏，“撤销”旁（选中骨骼时）
 right panel “Layers”|右侧“图层”面板
+Playback resolution|播放分辨率
+During Play the frame is drawn into a reduced buffer and stretched to the screen - smoother on large canvases and slower devices. “Auto” lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always 100%|播放时画面先绘制到缩小的缓冲区，再拉伸到屏幕：大画布和性能较弱的设备上更流畅。“自动”仅在播放跟不上时降到 75% 或 50%。暂停、绘画和导出始终为 100%
+Smooth Play: playback resolution|流畅播放：播放分辨率
+Each drawing goes into GPU memory once per Play, so new frames don't slow playback down. If Play still stutters, open “Settings”, the “General” tab, and use “Playback resolution”: “Auto” (default) lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always at 100%.|每张画在一次播放中只载入 GPU 内存一次，因此新增帧不会拖慢播放。如果播放仍然卡顿，打开“设置”的“常规”选项卡，使用“播放分辨率”：“自动”（默认）仅在播放跟不上时降到 75% 或 50%。暂停、绘画和导出始终为 100%。
 """
 
 ZH_BY_RU = r"""

@@ -358,6 +358,8 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                             }
                         }
                     }
+                    // 0.5.0: «Разрешение при Play» - уменьшенный буфер сцены во время Play (пауза, рисование и экспорт - 100%)
+                    if (TABS[tab].first == "General" && gridSettings != null) PlayProxyChips(gridSettings)
                     if (TABS[tab].first in setOf("General", "Display") && gridSettings?.showGrid == true) {
                         Text("Ячеек по ширине холста", fontSize = 13.sp)
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -378,6 +380,33 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                 }
             }
     }
+}
+
+/**
+ * 0.5.0: «Разрешение при Play» (PlaybackProxy): Выкл / Авто / 75% / 50%. Действует только во время Play - кадр рисуется
+ * в уменьшенный буфер и растягивается на экран на GPU; пауза, рисование, правка и экспорт всегда в полном размере.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PlayProxyChips(st: com.vibetoon.ui.theme.AppSettings) {
+    Text("Разрешение при Play", fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+    Text("Во время Play кадр рисуется в уменьшенный буфер и растягивается на экран - плавнее на больших холстах и слабых устройствах. «Авто» снижает до 75% и 50%, только если Play отстаёт. Пауза, рисование и экспорт - всегда 100%", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        com.vibetoon.domain.render.PlaybackProxy.Mode.entries.forEach { m ->
+            androidx.compose.material3.FilterChip(
+                selected = st.playProxy == m.code,
+                onClick = { st.playProxy = m.code; st.savePlayProxy() },
+                label = { Text(playProxyTitle(m), fontSize = 12.sp) }
+            )
+        }
+    }
+}
+
+private fun playProxyTitle(m: com.vibetoon.domain.render.PlaybackProxy.Mode): String = when (m) {
+    com.vibetoon.domain.render.PlaybackProxy.Mode.OFF -> "Выкл"
+    com.vibetoon.domain.render.PlaybackProxy.Mode.AUTO -> "Авто"
+    com.vibetoon.domain.render.PlaybackProxy.Mode.P75 -> "75%"
+    com.vibetoon.domain.render.PlaybackProxy.Mode.P50 -> "50%"
 }
 
 /**

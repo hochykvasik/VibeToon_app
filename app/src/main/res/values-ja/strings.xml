@@ -3119,4 +3119,8 @@
     <string name="ui_select_a_bone_with_the_bones_tool_th">「ボーン」ツールでボーンを選択すると、上部の「元に戻す」の横のゴミ箱が「ボーンを削除」に変わります。ボーンは子ボーンごと削除され、そこにバインドされたレイヤーはバインドが解除されて元の位置に戻ります。「元に戻す」でスケルトン全体が戻ります。</string>
     <string name="ui_top_bar_next_to_undo_when_a_bone_is_">上部バー、「元に戻す」の横（ボーンを選択しているとき）</string>
     <string name="ui_right_panel_layers">右パネル「レイヤー」</string>
+    <string name="ui_playback_resolution">再生時の解像度</string>
+    <string name="ui_during_play_the_frame_is_drawn_into_">再生中はフレームを縮小バッファに描画して画面に拡大表示します。大きなキャンバスや非力な端末でもなめらかです。「自動」は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100%</string>
+    <string name="ui_smooth_play_playback_resolution">なめらかな再生：再生時の解像度</string>
+    <string name="ui_each_drawing_goes_into_gpu_memory_on">再生中、各絵は GPU メモリに一度だけ読み込まれるため、コマを増やしても再生は重くなりません。それでもカクつく場合は「設定」の「一般」タブで「再生時の解像度」を使います。「自動」（既定）は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100% です。</string>
 </resources>
