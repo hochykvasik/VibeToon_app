@@ -25,6 +25,12 @@ inline bool toForm(float u, float v, const float rect[4], float& su, float& sv) 
     return su >= 0.f && su < 1.f && sv >= 0.f && sv < 1.f;
 }
 
+// 0.5.2: запасная текстура «скрыть» - нет основной текстуры, слой не рисуется (не падает на свою текстуру). Призрак
+// кальки при Play показывает рисунок только из текстуры Play именно этого рисунка: своя текстура места призрака может
+// хранить чужой (прошлый) рисунок - раньше он и был «опаздывающим» призраком. Значение совпадает с Kotlin OnionPlayback.HIDE.
+constexpr int kHideWhenMissing = -2;
+inline bool hideWhenMissing(int fallback) { return fallback == kHideWhenMissing; }
+
 // Вырожденный прямоугольник (нет данных) - весь квадрат.
 inline void sanitize(float rect[4]) {
     if (!(rect[2] > 1e-6f && rect[3] > 1e-6f)) { rect[0] = rect[1] = 0.f; rect[2] = rect[3] = 1.f; }

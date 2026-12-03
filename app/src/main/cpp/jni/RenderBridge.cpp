@@ -249,6 +249,12 @@ Java_com_vibetoon_nativebridge_RenderNative_setPlayback(JNIEnv*, jobject, jlong 
     R(h)->setPlayback(on == JNI_TRUE);
 }
 
+// 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (PlaybackScalePolicy.h).
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_setPlaybackScale(JNIEnv*, jobject, jlong h, jfloat scale) {
+    R(h)->setPlaybackScale(static_cast<float>(scale));
+}
+
 // Формы символов для экземпляров: применяется вместе со сценой (тот же кадр GL).
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setTextureAliases(JNIEnv* env, jobject, jlong h, jintArray ids, jintArray prim, jintArray fb, jfloatArray rects) {

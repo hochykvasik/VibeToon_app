@@ -41,7 +41,7 @@ class AppSettings(context: Context) {
     /** Спринт 39: окно цвета (последние цвета, режим) - отдельный раздел резервной копии. */
     private val colorPrefs = context.applicationContext.getSharedPreferences("vt_colors", Context.MODE_PRIVATE)
 
-    /** "ru", "en", "zh" (0.4.2) или пусто (ещё не выбран - берётся язык системы). */
+    /** "ru", "en", "zh" (0.4.2), "ja" (0.4.8) или пусто (ещё не выбран - берётся язык системы). */
     var lang by mutableStateOf(p.getString("lang", "") ?: "")
     /** "light", "dark" или "system". */
     var theme by mutableStateOf(p.getString("theme", "system") ?: "system")
@@ -58,6 +58,9 @@ class AppSettings(context: Context) {
     fun saveExport() { p.edit().putBoolean("compatible_video_export", compatibleVideoExport).putBoolean("perf_hud", perfHud).apply() }
     /** Панель метрик производительности поверх холста (время кадра, отсечённые слои, проходы эффектов). */
     var perfHud by mutableStateOf(p.getBoolean("perf_hud", false))
+    /** 0.5.0: «Разрешение при Play» - код режима PlaybackProxy.Mode (off / auto / 75 / 50), по умолчанию «Авто». */
+    var playProxy by mutableStateOf(com.vibetoon.domain.render.PlaybackProxy.Mode.of(p.getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null)).code)
+    fun savePlayProxy() { p.edit().putString(com.vibetoon.domain.render.PlaybackProxy.PREF, playProxy).apply() }
     /** Векторный режим работы: кисть/ластик автоматически выбирают или создают слой по типу инструмента. */
     var vectorWorkflow by mutableStateOf(p.getBoolean("vector_workflow", false))
     /** Авто-режим пиксельного редактирования: при выборе кисти/ластика слой выбирается или создаётся сам. */
@@ -126,6 +129,9 @@ class AppSettings(context: Context) {
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT
         speedThickness = com.vibetoon.domain.paint.SpeedThickness.NEUTRAL
         stylusButton = com.vibetoon.domain.input.StylusButtons.DEFAULT.id; saveStylus()
+        forcedTaperMode = 0; forcedTaperStart = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_START_DP; forcedTaperEnd = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_END_DP
+        forcedTaperTip = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_TIP; forcedTaperFade = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_FADE
+        forcedTaperSpeed = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_SPEED; saveForcedTaper()
     }
     // ключи пера всегда есть в настройках, чтобы «Manual Backup» сохранял их и с типами по умолчанию
     init { if (!p.contains("pressure_curve") || !p.contains("stabilization")) saveStylus() }
@@ -133,6 +139,30 @@ class AppSettings(context: Context) {
     init { if (!p.contains(com.vibetoon.domain.input.StylusButtons.PREF)) saveStylus() }   // спринт 44: и кнопка пера
     init { if (!p.contains(com.vibetoon.domain.paint.StrokeCurve.PREF)) saveStylus() }   // спринт 66: и интерполяция штриха (Manual Backup)
     init { if (!p.contains(com.vibetoon.domain.paint.SpeedThickness.PREF)) saveStylus() }   // 0.3.0: и «Скорость → толщина»
+    /** 0.4.8: «Принудительное ослабление» (ForcedTaper, ключи "forced_taper", "forced_taper_start"...): режим, длины начала/конца (dp), толщина и непрозрачность концов (%), скорость. */
+    var forcedTaperMode by mutableStateOf(com.vibetoon.domain.paint.ForcedTaper.Mode.of(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF, 0)).id)
+    var forcedTaperStart by mutableStateOf(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_START, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_START_DP).coerceIn(0, com.vibetoon.domain.paint.ForcedTaper.MAX_DP))
+    var forcedTaperEnd by mutableStateOf(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_END, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_END_DP).coerceIn(0, com.vibetoon.domain.paint.ForcedTaper.MAX_DP))
+    var forcedTaperTip by mutableStateOf(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_TIP, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_TIP).coerceIn(0, 100))
+    var forcedTaperFade by mutableStateOf(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_FADE, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_FADE).coerceIn(0, 100))
+    var forcedTaperSpeed by mutableStateOf(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_SPEED, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_SPEED).coerceIn(com.vibetoon.domain.paint.SpeedThickness.MIN, com.vibetoon.domain.paint.SpeedThickness.SLIDER_MAX))
+    fun forcedTaper(): com.vibetoon.domain.paint.ForcedTaper.Settings = com.vibetoon.domain.paint.ForcedTaper.Settings(
+        com.vibetoon.domain.paint.ForcedTaper.Mode.of(forcedTaperMode), forcedTaperStart, forcedTaperEnd, forcedTaperTip, forcedTaperFade, forcedTaperSpeed).sanitized()
+    fun saveForcedTaper() {
+        val s = forcedTaper()
+        p.edit().putInt(com.vibetoon.domain.paint.ForcedTaper.PREF, s.mode.id).putInt(com.vibetoon.domain.paint.ForcedTaper.PREF_START, s.startDp)
+            .putInt(com.vibetoon.domain.paint.ForcedTaper.PREF_END, s.endDp).putInt(com.vibetoon.domain.paint.ForcedTaper.PREF_TIP, s.tip)
+            .putInt(com.vibetoon.domain.paint.ForcedTaper.PREF_FADE, s.fade).putInt(com.vibetoon.domain.paint.ForcedTaper.PREF_SPEED, s.speed).apply()
+    }
+    private fun loadForcedTaper() {
+        forcedTaperMode = com.vibetoon.domain.paint.ForcedTaper.Mode.of(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF, 0)).id
+        forcedTaperStart = p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_START, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_START_DP).coerceIn(0, com.vibetoon.domain.paint.ForcedTaper.MAX_DP)
+        forcedTaperEnd = p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_END, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_END_DP).coerceIn(0, com.vibetoon.domain.paint.ForcedTaper.MAX_DP)
+        forcedTaperTip = p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_TIP, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_TIP).coerceIn(0, 100)
+        forcedTaperFade = p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_FADE, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_FADE).coerceIn(0, 100)
+        forcedTaperSpeed = p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_SPEED, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_SPEED).coerceIn(com.vibetoon.domain.paint.SpeedThickness.MIN, com.vibetoon.domain.paint.SpeedThickness.SLIDER_MAX)
+    }
+    init { if (!p.contains(com.vibetoon.domain.paint.ForcedTaper.PREF)) saveForcedTaper() }   // 0.4.8: ключи попадают в Manual Backup
     var stepFrames by mutableStateOf(p.getBoolean("step_frames", true))
     var quickDeleteDrawing by mutableStateOf(p.getBoolean("quick_delete_drawing", false))
     var selectionMaskVisible by mutableStateOf(p.getBoolean("selection_mask_visible", true))
@@ -251,6 +281,7 @@ class AppSettings(context: Context) {
         resetFrameAfterPause = p.getBoolean("reset_frame_after_pause", false)
         compatibleVideoExport = p.getBoolean("compatible_video_export", false)
         perfHud = p.getBoolean("perf_hud", false)
+        playProxy = com.vibetoon.domain.render.PlaybackProxy.Mode.of(p.getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null)).code
         vectorWorkflow = p.getBoolean("vector_workflow", false)
         autoPixelEdit = p.getBoolean("auto_pixel_edit", false)
         onlyEraseSelectedPaths = p.getBoolean("only_erase_selected_paths", false)
@@ -284,6 +315,7 @@ class AppSettings(context: Context) {
         stylusButton = com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.sanitize(p.getInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.DEFAULT))
         speedThickness = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(p.getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL))
+        loadForcedTaper()
         cursorEnabled = p.getBoolean("cursor_enabled", true)
         cursorHoverPreview = p.getBoolean("cursor_hover_preview", false)
         quickSelection = p.getBoolean("quick_selection", false)

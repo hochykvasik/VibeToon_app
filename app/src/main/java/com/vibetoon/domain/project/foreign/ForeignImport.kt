@@ -48,6 +48,37 @@ object ForeignImport {
     const val MSG_UNKNOWN = "Формат не распознан. Поддерживаются: .tsproj/.zip VibeToon, PSD, Procreate, Lottie (.json/.lottie), OpenRaster (.ora), Krita (.kra), SVG и ZIP с кадрами PNG/JPEG"
     const val MSG_ROUGH = "Проект Rough Animator не читается напрямую: экспортируйте анимацию в Rough Animator как последовательность PNG (ZIP), GIF или видео и импортируйте этот файл"
     const val MSG_EMPTY = "В файле нет слоёв с пикселями"
+    /** 0.5.1: файл нулевой длины - чаще всего не докачан из мессенджера или облака. */
+    const val MSG_EMPTY_FILE = "Файл пустой: похоже, он не докачался из мессенджера или облака. Дождитесь загрузки и повторите импорт"
+    /** 0.5.1: вместо файла сохранена веб-страница (ссылка на облако или страница скачивания). */
+    const val MSG_WEB_PAGE = "Это веб-страница, а не файл проекта: в мессенджере или облаке скачайте сам файл, а не ссылку на него"
+    /** 0.5.1: .tsproj, который не ZIP (и VibeToon, и ToonSquid пишут ZIP), - обрезан или испорчен при пересылке. */
+    const val MSG_TSPROJ_BROKEN = "Файл .tsproj повреждён или скачан не полностью: сохраните его из мессенджера или облака заново и повторите импорт"
+
+    /**
+     * 0.5.1: сообщение для файла, который не распознан по первым байтам (не ZIP, не JSON, не PSD, не SVG): пустой файл,
+     * веб-страница вместо файла, испорченный .tsproj - каждый со своей подсказкой. null - общее сообщение причины.
+     */
+    fun rawMessage(fileName: String, head: ByteArray, size: Int): String? {
+        val n = minOf(size, head.size)
+        if (n <= 0) return MSG_EMPTY_FILE
+        if (looksLikeHtml(String(head, 0, n, Charsets.ISO_8859_1))) return MSG_WEB_PAGE
+        if (fileName.lowercase().trim().endsWith(".tsproj")) return MSG_TSPROJ_BROKEN
+        return unknownMessage(fileName)
+    }
+
+    /** 0.5.1: текст похож на HTML-страницу (не SVG): <!doctype html>, <html ...>. */
+    fun looksLikeHtml(text: String): Boolean {
+        val t = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t').take(1024).lowercase()
+        return t.startsWith("<!doctype html") || t.startsWith("<html") || (t.startsWith("<!--") && "<html" in t)
+    }
+
+    /** 0.5.1: XML, но не SVG - веб-страница или испорченный .tsproj получают свою подсказку. */
+    fun xmlMessage(fileName: String, text: String): String? = when {
+        looksLikeHtml(text) -> MSG_WEB_PAGE
+        fileName.lowercase().trim().endsWith(".tsproj") -> MSG_TSPROJ_BROKEN
+        else -> unknownMessage(fileName)
+    }
 
     /** Сообщение для файла, который не распознан даже по первым байтам (null - общее сообщение причины). */
     fun unknownMessage(fileName: String): String? = when {
@@ -81,7 +112,9 @@ object ForeignImport {
         val images = names.filter { it.substringAfterLast('.').lowercase() in IMAGE_EXT }
         if (images.size >= 1 && images.size >= names.size - 3) return Kind.SEQUENCE
         // ToonSquid: тот же .tsproj, но без project.json VibeToon - узнаём по служебным именам или по расширению
-        if (lower.any { "toonsquid" in it } || lower.any { it.endsWith(".tsdata") || it.endsWith(".tsframe") }) return Kind.TOONSQUID
+        // 0.5.1: и по устройству настоящего .tsproj ToonSquid (ZIP с базами SQLite: Animations/*.tsanim, текстуры DVTX) -
+        // файл, переименованный мессенджером, тоже получает понятную подсказку, а не «формат не распознан»
+        if (lower.any { "toonsquid" in it } || lower.any { it.endsWith(".tsdata") || it.endsWith(".tsframe") || it.endsWith(".tsanim") || it.endsWith(".dvtx") }) return Kind.TOONSQUID
         return Kind.UNKNOWN
     }
 

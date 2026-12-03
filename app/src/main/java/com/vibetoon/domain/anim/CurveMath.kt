@@ -75,6 +75,9 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?, val loop: CurveLoop? 
 
     /** Добавляет узел на кривой в момент [x] (усики по касательной, чтобы форма не изменилась). */
     fun insertAt(x: Float): Curve {
+        // 0.4.9: не больше MAX_NODES - иначе parse отбросит кривую при открытии .tsproj / в «Мои кривые» (раньше узлы
+        // можно было сблизить перетаскиванием и добавлять дальше; лишняя кривая молча сбрасывалась на линейную)
+        if (nodes.size >= MAX_NODES) return this
         val t = x.coerceIn(0.02f, 0.98f)
         var i = 0
         while (i < nodes.size - 2 && nodes[i + 1].x <= t) i++
@@ -106,6 +109,8 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?, val loop: CurveLoop? 
     companion object {
         /** Узлов в приближении процедурной кривой. */
         const val BAKE_SAMPLES = 48
+        /** 0.4.9: предел узлов ручной кривой - один для редактора (insertAt) и чтения (parse). */
+        const val MAX_NODES = 64
         val LINEAR = Curve(listOf(CurveNode(0f, 0f, 0f, 0f, 1f / 3f, 1f / 3f), CurveNode(1f, 1f, -1f / 3f, -1f / 3f, 0f, 0f)))
 
         /** Читает кривую из списка чисел (новый или старый формат); null, если список неверный. */
@@ -127,7 +132,7 @@ class Curve(nodes: List<CurveNode>?, val proc: CurveProc?, val loop: CurveLoop? 
                 ))
             }
             val n = list.firstOrNull()?.toInt() ?: return null
-            if (n < 2 || n > 64 || list.size != 1 + n * 6) return null
+            if (n < 2 || n > MAX_NODES || list.size != 1 + n * 6) return null
             val nodes = List(n) { i ->
                 val o = 1 + i * 6
                 CurveNode(list[o].coerceIn(0f, 1f), list[o + 1], list[o + 2].coerceAtMost(0f), list[o + 3], list[o + 4].coerceAtLeast(0f), list[o + 5])
@@ -373,11 +378,23 @@ data class CurveLoop(val mode: Mode, val cycles: Int) {
     /** Границы циклов (доли отрезка) без 0 и 1 - для сетки графика. */
     fun boundaries(): List<Float> = (1 until cycles.coerceIn(1, MAX_CYCLES)).map { it / cycles.toFloat() }
 
+    /**
+     * 0.4.8: точек на линии графика всего отрезка - не меньше [SAMPLES_PER_CYCLE] на цикл (физика и пружина видны и при
+     * ×99), но не больше [MAX_GRAPH_SAMPLES] - график не тормозит при перетаскивании ползунка.
+     */
+    fun graphSamples(): Int = (SAMPLES_PER_CYCLE * cycles.coerceIn(1, MAX_CYCLES)).coerceIn(200, MAX_GRAPH_SAMPLES)
+
+    /** 0.4.8: пунктир стыков рисуется, только если стыки не ближе [minGapPx] друг к другу (при ×99 - сплошная штриховка). */
+    fun showBoundaries(widthPx: Float, minGapPx: Float): Boolean = widthPx / cycles.coerceIn(1, MAX_CYCLES) >= minGapPx
+
     companion object {
         const val MARKER = -2f
         const val PREFIX = 3
         const val MIN_CYCLES = 2
-        const val MAX_CYCLES = 32
+        /** 0.4.8: было 32 (ползунок - до 16); 99 - двузначное число в подписи «×99», вычисление O(1) на кадр. */
+        const val MAX_CYCLES = 99
+        const val SAMPLES_PER_CYCLE = 24
+        const val MAX_GRAPH_SAMPLES = 2400
         val TITLES: Map<Mode, String> = mapOf(Mode.REPEAT to "Повтор", Mode.PING_PONG to "Туда-обратно", Mode.OFFSET to "Со смещением")
 
         /** Читает `[-2, режим, циклов]` в начале списка; null - не цикл или повреждён. */

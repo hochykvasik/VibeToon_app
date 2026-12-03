@@ -105,7 +105,9 @@ object CoachMenuTargets {
         // 0.4.5: настройки градиента над нижней панелью (линейный/радиальный, стирающий)
         "clean:gradientopts", "clean:rename",
         // 0.4.7: меню ⋮ панели «Слои» - «Картинка (PNG/JPEG)» и «Референс под слоем»
-        "clean:layersmore"
+        "clean:layersmore",
+        // 0.4.8: строка звуковой дорожки в панели «Слои» (меню ⋮ - сдвиг, порядок, удаление)
+        "clean:audio"
     )
 
     /** 0.4.5: шаг о настройках градиента - урок сам включает «Градиент», чтобы строка настроек была на экране. */
@@ -120,7 +122,7 @@ object CoachMenuTargets {
      * Панель, открытую уроком, он же закрывает, когда шаг сменился.
      */
     enum class CleanPanel { TOOLS, BRUSH, LAYERS }
-    val CLEAN_LAYER_ITEMS: Set<String> = setOf("clean:addlayer", "clean:blend", "clean:alphalock", "clean:clip", "clean:drag", "clean:rename", "clean:layersmore")
+    val CLEAN_LAYER_ITEMS: Set<String> = setOf("clean:addlayer", "clean:blend", "clean:alphalock", "clean:clip", "clean:drag", "clean:rename", "clean:layersmore", "clean:audio")
     fun cleanPanelFor(targets: List<String>?): CleanPanel? = when {
         targets == null -> null
         targets.any { it.startsWith("clean:picker") } -> CleanPanel.BRUSH

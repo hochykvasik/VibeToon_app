@@ -65,6 +65,8 @@ fun OnionSkinDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     for (st in 1..OnionSkin.MAX_STEP) FilterChip(selected = s.step == st, onClick = { vm.setOnionSettings(s.copy(step = st)) }, label = { Text(if (st == 1) "каждый" else "через ${st - 1}") })
                 }
                 OnionSwitch("Калька во время воспроизведения", s.playback) { vm.setOnionSettings(s.copy(playback = it)) }
+                // 0.5.2: облегчённая калька при Play (на паузе - снова все рисунки по настройкам)
+                OnionSwitch("Облегчённо при Play: по 1 рисунку до и после", s.playLight, enabled = s.playback) { vm.setOnionSettings(s.copy(playLight = it)) }
                 OnionSwitch("Соседние слои-рисунки (Рисунок 1, Рисунок 2…) тоже", s.layers) { vm.setOnionSettings(s.copy(layers = it)) }
                 OnionSwitch("Затухание: дальние рисунки бледнее", s.falloff) { vm.setOnionSettings(s.copy(falloff = it)) }
                 OnionSwitch("Тонировать цветом (выкл. - исходные цвета рисунков)", s.tint) { vm.setOnionSettings(s.copy(tint = it)) }
@@ -119,9 +121,9 @@ private fun OnionSide(title: String, depth: Int, alpha: Float, color: Int, tint:
 }
 
 @Composable
-private fun OnionSwitch(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun OnionSwitch(label: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Switch(checked = on, onCheckedChange = onChange)
+        Switch(checked = on, onCheckedChange = onChange, enabled = enabled)
         Text(label, fontSize = 12.sp, modifier = Modifier.weight(1f))
     }
 }

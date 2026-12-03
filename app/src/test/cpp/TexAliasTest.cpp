@@ -42,6 +42,10 @@ int main() {
     sanitize(bad);
     assert(isFull(bad));
 
+    // 0.5.2: «скрыть, если нет текстуры» - только -2; обычная запасная (-1 - своя текстура слоя, >= 0 - id) не скрывает.
+    assert(hideWhenMissing(kHideWhenMissing) && kHideWhenMissing == -2);
+    assert(!hideWhenMissing(-1) && !hideWhenMissing(0) && !hideWhenMissing(900001));
+
     std::puts("TexAliasTest OK");
     return 0;
 }

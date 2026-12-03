@@ -4,6 +4,7 @@
 
 #include "common/Log.h"
 #include "render/PackPolicy.h"
+#include "render/PaintBackupPolicy.h"
 #include "render/GlUtil.h"
 #include "render/GlState.h"
 #include "render/GradientMath.h"
@@ -199,6 +200,16 @@ void main() {
     ivec2 p = ivec2(gl_FragCoord.xy);
     outColor = texelFetch(uStroke, p, 0) * (uOpacity * texelFetch(uClip, p, 0).r);
 }
+)";
+
+// 0.5.1: копия слой <-> «до штриха» пиксель в пиксель (цели одного размера). Шейдер вместо glBlitFramebuffer:
+// на части драйверов blit из текстуры с mip-уровнями молча не выполнялся - копия «до» оставалась мусором или прошлым
+// слоем, и каждое запекание вписывало её в слой (белые ступеньки по ходу кисти). Обычная отрисовка работает везде.
+const char* kCopyFrag = R"(#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+out vec4 outColor;
+void main() { outColor = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); }
 )";
 
 // Единичный квадрат -> вся цель (NDC); строка 0 текстуры остаётся строкой 0.
@@ -403,7 +414,88 @@ bool Renderer::paintEnsureTargets(int w, int h) {
         paintFreeTargets();
         return false;
     }
+    // 0.5.1: новые цели - прозрачные целиком (в новой текстуре мусор видеопамяти: он не должен попасть в слой никогда)
+    if (paintbackup::clearOnCreate(true)) {
+        glDisable(GL_SCISSOR_TEST);
+        glClearColor(0.f, 0.f, 0.f, 0.f);
+        glBindFramebuffer(GL_FRAMEBUFFER, strokeFbo_);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glBindFramebuffer(GL_FRAMEBUFFER, backupFbo_);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
     return true;
+}
+
+bool Renderer::copyProgram() {
+    if (progCopy_) return true;
+    progCopy_ = buildProgram(kClipVert, kCopyFrag);
+    if (!progCopy_) return false;
+    uCopySrc_ = glGetUniformLocation(progCopy_, "uSrc");
+    return true;
+}
+
+// 0.5.1: прямоугольник [x, y, w, h] текстуры srcTex -> те же пиксели цели dstFbo (цели одного размера paintW_ x paintH_).
+// Шейдер texelFetch без смешивания; не удалось собрать шейдер - запасной путь glBlitFramebuffer из srcFbo.
+bool Renderer::paintCopy(GLuint srcTex, GLuint srcFbo, GLuint dstFbo, int x, int y, int w, int h) {
+    if (!paintbackup::clampRect(paintW_, paintH_, x, y, w, h)) return true;   // пустой прямоугольник - копировать нечего
+    if (copyMode_ == paintbackup::kCopyBroken) return false;
+    if (paintbackup::useShader(copyMode_) && srcTex && vao_ && copyProgram()) {
+        const GLboolean dither = glIsEnabled(GL_DITHER);
+        glBindFramebuffer(GL_FRAMEBUFFER, dstFbo);
+        glViewport(0, 0, paintW_, paintH_);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(x, y, w, h);
+        glDisable(GL_BLEND);
+        glDisable(GL_DITHER);
+        glUseProgram(progCopy_);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, srcTex);
+        glUniform1i(uCopySrc_, 0);
+        glBindVertexArray(vao_);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDisable(GL_SCISSOR_TEST);
+        if (dither) glEnable(GL_DITHER);
+        return checkGl("paintCopy");
+    }
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dstFbo);
+    glBlitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    return checkGl("paintCopy blit");
+}
+
+// 0.5.1: копия «до» совпадает со слоем в нескольких точках (слой привязан к layerFbo_, копия - backupFbo_).
+bool Renderer::paintBackupMatches(int w, int h) {
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    for (int i = 0; i < paintbackup::kSamplePoints; ++i) {
+        int x = 0, y = 0;
+        paintbackup::samplePoint(i, w, h, x, y);
+        uint8_t a[4] = {0, 0, 0, 0}, b[4] = {1, 1, 1, 1};
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, layerFbo_);
+        glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, a);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, backupFbo_);
+        glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, b);
+        if (a[0] != b[0] || a[1] != b[1] || a[2] != b[2] || a[3] != b[3]) {
+            LOGW("paint: backup copy mismatch at %d,%d layer=%u,%u,%u,%u copy=%u,%u,%u,%u (mode %d)",
+                 x, y, a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3], copyMode_);
+            return false;
+        }
+    }
+    return checkGl("paintBackupMatches");
+}
+
+bool Renderer::paintTargetValid() const {
+    const auto t = textures_.find(paintLayer_);
+    if (t == textures_.end()) return false;
+    return paintbackup::targetValid(paintTexId_, t->second.id, paintW_, paintH_, t->second.w, t->second.h);
+}
+
+// 0.5.1: штрих закрывается без записи (текстура слоя подменена или копия «до» не сделана): в слой ничего не пишется.
+void Renderer::paintAbort(const char* why) {
+    LOGW("paint: stroke on layer %d cancelled (%s)", paintLayer_, why);
+    paintActive_ = false;
+    paintTexId_ = 0;
 }
 
 void Renderer::paintFreeTargets() {
@@ -566,13 +658,29 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
         return false;
     }
     glDisable(GL_SCISSOR_TEST);
-    // копия слоя "до штриха": от неё считается превью, из неё же берутся пиксели для Undo
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, layerFbo_);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, backupFbo_);
-    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    // копия слоя "до штриха": от неё считается превью, из неё же берутся пиксели для Undo.
+    // 0.5.1: шейдером 1:1 и с проверкой - без копии штрих не открывается (иначе запекание вписало бы в слой мусор)
+    checkGl("before paintBegin");   // чужие старые ошибки не должны отменить этот штрих
+    bool copied = paintCopy(t->second.id, layerFbo_, backupFbo_, 0, 0, w, h);
+    // первые штрихи контекста: копия сверяется со слоем; шейдер не совпал - blit; не совпал и он - штрих не открывается
+    while (copied && paintbackup::needsCheck(copyChecks_) && copyMode_ != paintbackup::kCopyBroken) {
+        const bool matched = paintBackupMatches(w, h);
+        const int before = copyMode_;
+        copyMode_ = paintbackup::afterCheck(copyMode_, matched);
+        if (matched) { ++copyChecks_; break; }
+        LOGW("paint: backup copy mode %d -> %d", before, copyMode_);
+        copied = copyMode_ != paintbackup::kCopyBroken && paintCopy(t->second.id, layerFbo_, backupFbo_, 0, 0, w, h);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, strokeFbo_);
+    glDisable(GL_SCISSOR_TEST);
     glClearColor(0.f, 0.f, 0.f, 0.f);
     glClear(GL_COLOR_BUFFER_BIT);
+    if (!paintbackup::beginSucceeded(copied, checkGl("paintBegin copy"))) {
+        LOGW("paint: layer %d backup copy failed - stroke not started", layerId);
+        paintActive_ = false;
+        paintTexId_ = 0;
+        return false;
+    }
 
     paintLayer_ = layerId;
     paintMode_ = mode;
@@ -584,8 +692,11 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
     pbx0_ = w; pby0_ = h; pbx1_ = 0; pby1_ = 0;
     // 0.4.4: выделение на этом слое - штрих запекается только внутри него
     paintClipOn_ = paintclip::applies(clip_, layerId, w, h) && clipTex_ != 0 && clipTexKey_ == clip_.key && clipProgram();
+    paintTexId_ = t->second.id;
     paintActive_ = true;
-    return checkGl("paintBegin");
+    // 0.5.1: ошибка здесь закрывает штрих (раньше он оставался открытым при ответе false - Kotlin продолжал штампы)
+    if (!checkGl("paintBegin")) { paintAbort("GL error at begin"); return false; }
+    return true;
 }
 
 // Превью: прямоугольник слоя = копия "до" + Stroke FBO, запечённый по правилам режима. Потом mip-уровни.
@@ -593,9 +704,7 @@ void Renderer::paintBake(int x, int y, int w, int h) {
     const auto t = textures_.find(paintLayer_);
     if (t == textures_.end() || w <= 0 || h <= 0) return;
     glDisable(GL_SCISSOR_TEST);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, backupFbo_);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, layerFbo_);
-    glBlitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    paintCopy(backupTex_, backupFbo_, layerFbo_, x, y, w, h);   // 0.5.1: шейдером 1:1 (blit - запасной путь)
 
     glBindFramebuffer(GL_FRAMEBUFFER, layerFbo_);
     glViewport(0, 0, paintW_, paintH_);
@@ -661,6 +770,7 @@ void Renderer::paintDabs(const float* dabs, int count) {
     bumpEpoch();   // текстура слоя меняется на месте: кэш эффектов устарел
     touchTex(paintLayer_);   // пакет 27: и кэш групп с этим слоем
     if (!paintActive_ || !dabs || count <= 0) return;
+    if (!paintTargetValid()) { paintAbort("layer texture replaced"); return; }   // 0.5.1
     GlSave save;
     glBindFramebuffer(GL_FRAMEBUFFER, strokeFbo_);
     paintDrawDabs(paintMode_, paintColor_, paintPreset_, dabs, count, paintW_, paintH_);
@@ -690,6 +800,7 @@ bool Renderer::paintGradient(int layerId, const float* g) {
     if (!paintActive_ || layerId != paintLayer_ || !g) return false;
     for (int i = 0; i < 11; ++i) if (!std::isfinite(g[i])) return false;
     if (!validGradientGesture(g[6], g[7], g[8], g[9])) return false;
+    if (!paintTargetValid()) { paintAbort("layer texture replaced"); return false; }   // 0.5.1
     GlSave save;
     const GLuint program = buildProgram(kGradientVert, kGradientFrag);
     if (!program) return false;
@@ -719,16 +830,17 @@ bool Renderer::paintEnd(bool commit, std::vector<uint8_t>& out) {
     bumpEpoch();   // текстура слоя меняется на месте: кэш эффектов устарел
     touchTex(paintLayer_);   // пакет 27: и кэш групп с этим слоем
     if (!paintActive_) return false;
+    // 0.5.1: текстура слоя подменена посреди штриха - ни отмена, ни запись в неё не идут (другие пиксели)
+    if (!paintTargetValid()) { paintAbort("layer texture replaced"); return false; }
     paintActive_ = false;
+    paintTexId_ = 0;
     const int x = pbx0_, y = pby0_, w = pbx1_ - pbx0_, h = pby1_ - pby0_;
     const auto t = textures_.find(paintLayer_);
     if (t == textures_.end() || w <= 0 || h <= 0) return false;
     GlSave save;
     glDisable(GL_SCISSOR_TEST);
     if (!commit) {   // отмена штриха: прямоугольник возвращается из копии "до"
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, backupFbo_);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, layerFbo_);
-        glBlitFramebuffer(x, y, x + w, y + h, x, y, x + w, y + h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        paintCopy(backupTex_, backupFbo_, layerFbo_, x, y, w, h);   // 0.5.1: шейдером 1:1
         glBindTexture(GL_TEXTURE_2D, t->second.id);
         glGenerateMipmap(GL_TEXTURE_2D);
         return false;
@@ -760,7 +872,9 @@ bool Renderer::paintEndAsync(int layerId) {
     bumpEpoch();   // текстура слоя меняется на месте: кэш эффектов устарел
     touchTex(layerId);   // пакет 27: и кэш групп с этим слоем
     if (!paintActive_) return false;
+    if (!paintTargetValid()) { paintAbort("layer texture replaced"); return false; }   // 0.5.1
     paintActive_ = false;
+    paintTexId_ = 0;
     const int x = pbx0_, y = pby0_, w = pbx1_ - pbx0_, h = pby1_ - pby0_;
     if (textures_.find(paintLayer_) == textures_.end() || w <= 0 || h <= 0) return false;
     const size_t bytes = static_cast<size_t>(w) * h * 4;
@@ -797,6 +911,7 @@ void Renderer::dropPaintWork() {
     }
     paintReads_.clear();
     paintActive_ = false;
+    paintTexId_ = 0;
 }
 
 int Renderer::paintPoll(std::vector<uint8_t>& out) {

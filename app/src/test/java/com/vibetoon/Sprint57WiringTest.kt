@@ -49,7 +49,7 @@ class Sprint57WiringTest {
     @Test fun referenceTutorialCoversOpenWhyControlsAndScope() {
         val card = tut.substring(tut.indexOf("\"Окно референса\", \"Картинка-образец поверх холста\""))
             .let { it.substring(0, it.indexOf("    Tutorial(")) }
-        for (s in listOf("«Окно референса…»", "PNG, JPEG или WebP", "позу, силуэт и пропорции", "за шапку", "Уголок справа внизу",
+        for (s in listOf("«Окно референса…»", "PNG, JPEG или WebP", "позу, силуэт и пропорции", "за шапку", "нижние уголки",
             "сворачивает окно в узкую полоску", "разворачивает обратно", "заменяет образец", "крестик ✕ закрывает",
             "в «Отменить», в файле проекта и в экспорте", "1024 px"))
             assertTrue("урок: $s", card.contains(s))

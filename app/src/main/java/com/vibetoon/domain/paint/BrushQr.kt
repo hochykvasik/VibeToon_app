@@ -32,7 +32,8 @@ object BrushQr {
     /** Текстура кисти в QR: [embedded] - PNG внутри QR, иначе только ссылка (id = хеш содержимого). */
     data class TexRef(val id: String, val role: Role, val w: Int, val h: Int, val embedded: Boolean)
 
-    class Encoded(val text: String, val textures: List<TexRef>) {
+    /** [reducedSide] - 0.4.8: текстуры в QR уменьшены до этой длинной стороны, чтобы поместиться (0 - как есть). */
+    class Encoded(val text: String, val textures: List<TexRef>, val reducedSide: Int = 0) {
         val chars: Int get() = text.length
         val version: Int get() = QrCode.versionFor(text, ECC) ?: QrCode.MAX_VERSION
         /** Текстуры, которых в QR нет (только ссылка): получатель без них увидит кисть без текстуры. */
@@ -92,20 +93,57 @@ object BrushQr {
 
     fun pack(json: String): String = PREFIX + Base45.encode(deflate(json.encodeToByteArray()))
 
+    /** 0.4.8: стороны, до которых уменьшаются текстуры, если в исходном размере они не помещаются в QR. */
+    val REDUCED_SIDES = intArrayOf(128, 96, 64, 48, 32, 24, 16)
+
     /**
-     * QR-строка кисти. Сначала - со всеми известными текстурами внутри; не помещается - с теми, что помещаются (сначала
-     * меньшие); затем - только ссылки. null - не помещается даже без текстур (не бывает у обычных кистей).
+     * QR-строка кисти. Сначала - со всеми известными текстурами внутри. 0.4.8: не помещаются - текстуры уменьшаются
+     * ([REDUCED_SIDES], узор сохраняет масштаб на холсте: patternScale растёт во столько же раз), и только если не
+     * помещается даже 16 px - часть текстур идёт ссылкой (сначала кладутся меньшие), затем - только ссылки.
+     * Раньше крупная текстура сразу уходила ссылкой: на другом устройстве (телефон -> планшет) её не было, и кисть
+     * рисовала простым круглым штампом. null - не помещается даже без текстур (не бывает у обычных кистей).
      */
     fun encode(preset: BrushPreset, textures: Map<String, BrushTexture>, capacity: Int = CAPACITY): Encoded? {
         val refs = refs(preset.params, textures)
         val known = refs.mapNotNull { r -> textures[r.id]?.let { r.id to it } }.sortedBy { it.second.gray.size }
+        if (known.isNotEmpty()) {
+            val all = known.toMap()
+            val text = pack(payload(preset, refs, all))
+            if (text.length <= capacity) return Encoded(text, refs.map { it.copy(embedded = it.id in all) })
+            for (side in REDUCED_SIDES) reduced(preset, all, side)?.let { (p2, tex2) ->
+                val refs2 = refs(p2.params, tex2)
+                val text2 = pack(payload(p2, refs2, tex2.filterKeys { k -> refs2.any { it.id == k } }))
+                if (text2.length <= capacity) return Encoded(text2, refs2.map { it.copy(embedded = it.id in tex2) }, side)
+            }
+        }
         // от «все внутри» до «ни одной»: меньшие текстуры кладутся первыми
-        for (n in known.size downTo 0) {
+        for (n in known.size - 1 downTo 0) {
             val embed = known.take(n).toMap()
             val text = pack(payload(preset, refs, embed))
             if (text.length <= capacity) return Encoded(text, refs.map { it.copy(embedded = it.id in embed) })
         }
-        return null
+        return if (known.isEmpty()) pack(payload(preset, refs, emptyMap())).takeIf { it.length <= capacity }?.let { Encoded(it, refs) } else null
+    }
+
+    /**
+     * Кисть с текстурами, уменьшенными до [side] по длинной стороне: ссылки кончика и узора - на новые id (хеш нового
+     * содержимого), масштаб узора увеличен на столько же (узор на холсте того же размера). null - уменьшать нечего.
+     */
+    internal fun reduced(preset: BrushPreset, textures: Map<String, BrushTexture>, side: Int): Pair<BrushPreset, Map<String, BrushTexture>>? {
+        if (textures.values.none { maxOf(it.w, it.h) > side }) return null
+        val map = HashMap<String, BrushTexture>()
+        val ids = HashMap<String, String>()
+        for ((id, t) in textures) { val r = BrushTextures.resample(t, side); map[r.id] = r; ids[id] = r.id }
+        val e = preset.params.ext
+        // узор, привязанный к холсту (CANVAS, не DUAL), считается в пикселях текстуры - масштаб растёт во столько раз,
+        // во сколько уменьшилась текстура; узор по штампу (DAB, DUAL) тянется по штампу и масштаб не меняет
+        val pat = e.patternId?.let { textures[it] }
+        val small = e.patternId?.let { ids[it] }?.let { map[it] }
+        val canvasPattern = e.patternMode == PatternMode.CANVAS && e.type != BrushType.DUAL
+        val patK = if (pat != null && small != null && canvasPattern) maxOf(pat.w, pat.h).toFloat() / maxOf(1, maxOf(small.w, small.h)) else 1f
+        val ext = e.copy(tipId = e.tipId?.let { ids[it] ?: it }, patternId = e.patternId?.let { ids[it] ?: it },
+            patternScale = (e.patternScale * patK).coerceIn(0.1f, 10f))
+        return preset.copy(params = preset.params.copy(ext = ext)) to map
     }
 
     // ---------------------------------------------------------------- импорт
@@ -174,7 +212,7 @@ object BrushQr {
         q.error != null -> q.error.ru
         q.result == null -> QrError.DAMAGED.ru
         !q.result.ok -> BrushExchange.report(q.result)
-        q.missingTextures.isNotEmpty() -> "Кисть «${q.result.items.first().title}» импортирована без текстуры: её нет в QR-коде и на этом устройстве. Загрузите пакет .vtbrush с этой кистью, чтобы получить текстуру"
+        q.missingTextures.isNotEmpty() -> "Кисть «${q.result.items.first().title}» импортирована без текстуры: её нет в QR-коде и на этом устройстве, поэтому штамп круглый. Загрузите пакет .vtbrush с этой кистью, чтобы получить текстуру"   // 0.4.8: явно, почему штамп простой
         else -> "Кисть из QR-кода добавлена: ${q.result.items.first().title}"
     }
 

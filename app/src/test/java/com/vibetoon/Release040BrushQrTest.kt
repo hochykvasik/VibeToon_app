@@ -182,14 +182,17 @@ class Release040BrushQrTest {
     }
 
     @Test fun heavyTextureGoesByReferenceAndImportKeepsTheBrush() {
-        val big = noisy(5, 128)   // ~16 КБ шума - в QR (~2,2 КБ) не помещается
+        val big = noisy(5, 128)   // ~16 КБ шума - в QR (~2,2 КБ) не помещается даже уменьшенной до 16 px при малой ёмкости
         val p = BrushPreset("user_1", "Тяжёлая", everything(big.id, null))
-        val enc = BrushQr.encode(p, mapOf(big.id to big))!!
-        assertTrue(enc.text.length <= BrushQr.CAPACITY)
+        // 0.4.8: ёмкость, в которую помещается только кисть без текстур, - текстура идёт ссылкой (последний вариант)
+        val bare = BrushQr.encode(p, emptyMap())!!.text.length
+        val enc = BrushQr.encode(p, mapOf(big.id to big), capacity = bare + 40)!!
+        assertTrue(enc.text.length <= bare + 40)
+        assertEquals(0, enc.reducedSide)
         assertEquals(listOf(big.id), enc.referencedOnly.map { it.id })
         assertEquals(128, enc.referencedOnly.single().w)
         // у получателя текстуры нет: кисть импортируется без неё, со всеми остальными параметрами, и с подсказкой
-        val q = BrushQr.decode(scan(enc.qr()), emptySet(), emptyMap())
+        val q = BrushQr.decode(enc.text, emptySet(), emptyMap())
         assertTrue(q.ok)
         val got = q.result!!.items.single()
         assertNull(got.params.ext.tipId)
@@ -208,11 +211,17 @@ class Release040BrushQrTest {
     @Test fun smallerTextureIsEmbeddedWhenOnlyOneFits() {
         val small = tex(3, 16); val big = noisy(9, 128)
         val p = BrushPreset("user_1", "Две", everything(big.id, small.id))
+        // 0.4.8: обе текстуры внутри - крупная уменьшена (раньше она шла ссылкой, и у получателя штамп был круглым)
         val enc = BrushQr.encode(p, mapOf(small.id to small, big.id to big))!!
-        assertEquals(setOf(small.id), enc.textures.filter { it.embedded }.map { it.id }.toSet())
+        assertTrue(enc.reducedSide in BrushQr.REDUCED_SIDES.toList())
+        assertTrue(enc.textures.all { it.embedded })
         val q = BrushQr.decode(enc.text, emptySet(), emptyMap())
         val got = q.result!!.items.single()
-        assertNull(got.params.ext.tipId); assertEquals(small.id, got.params.ext.patternId)
+        assertEquals("маленькая текстура не меняется", small.id, got.params.ext.patternId)
+        val tip = got.params.ext.tipId
+        assertNotNull(tip); assertTrue(tip != big.id)
+        assertTrue(maxOf(q.result!!.textures[tip]!!.w, q.result!!.textures[tip]!!.h) <= enc.reducedSide)
+        assertTrue(q.missingTextures.isEmpty())
     }
 
     @Test fun tamperedEmbeddedTextureIsRejectedByChecksum() {

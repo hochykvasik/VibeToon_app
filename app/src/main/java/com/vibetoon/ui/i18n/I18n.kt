@@ -104,7 +104,7 @@ private fun stringsFor(ctx: Context, lang: String): Resources = synchronized(res
 /** 0.4.2: локаль языка приложения: «zh» -> zh-CN (values-zh-rCN), «ru»/«en» - без региона. */
 fun localeFor(lang: String): Locale = com.vibetoon.domain.settings.AppLanguage.localeParts(lang).let { (l, r) -> if (r.isEmpty()) Locale(l) else Locale(l, r) }
 
-/** Контекст с локалью [lang] ("ru", "en" или "zh"): ресурсы строк берутся из соответствующей папки values. */
+/** Контекст с локалью [lang] ("ru", "en", "zh" или "ja"): ресурсы строк берутся из соответствующей папки values. */
 fun localizedContext(base: Context, lang: String): Context {
     val cfg = Configuration(base.resources.configuration)
     cfg.setLocale(localeFor(lang))
