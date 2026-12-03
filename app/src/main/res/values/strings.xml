@@ -3123,4 +3123,9 @@
     <string name="ui_during_play_the_frame_is_drawn_into_">Во время Play кадр рисуется в уменьшенный буфер и растягивается на экран - плавнее на больших холстах и слабых устройствах. «Авто» снижает до 75% и 50%, только если Play отстаёт. Пауза, рисование и экспорт - всегда 100%</string>
     <string name="ui_smooth_play_playback_resolution">Плавный Play: разрешение при Play</string>
     <string name="ui_each_drawing_goes_into_gpu_memory_on">Каждый рисунок попадает в память GPU один раз за Play, поэтому новые кадры не тормозят проигрывание. Если Play всё же дёргается, в «Настройках» на вкладке «Общие» есть «Разрешение при Play»: «Авто» (по умолчанию) снижает до 75% и 50%, только если Play отстаёт. Пауза, рисование и экспорт всегда в 100%.</string>
+    <string name="ui_the_layer_isn_t_ready_for_drawing_st">Слой не готов к рисованию: штрих отменён, повторите</string>
+    <string name="ui_the_archive_contains_several_project">В архиве несколько проектов: распакуйте его и импортируйте каждый проект (.tsproj) отдельно</string>
+    <string name="ui_the_file_is_empty_it_probably_didn_t">Файл пустой: похоже, он не докачался из мессенджера или облака. Дождитесь загрузки и повторите импорт</string>
+    <string name="ui_this_is_a_web_page_not_a_project_fil">Это веб-страница, а не файл проекта: в мессенджере или облаке скачайте сам файл, а не ссылку на него</string>
+    <string name="ui_the_tsproj_file_is_damaged_or_incomp">Файл .tsproj повреждён или скачан не полностью: сохраните его из мессенджера или облака заново и повторите импорт</string>
 </resources>

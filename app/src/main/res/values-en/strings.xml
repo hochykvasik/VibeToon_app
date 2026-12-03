@@ -3123,4 +3123,9 @@
     <string name="ui_during_play_the_frame_is_drawn_into_">During Play the frame is drawn into a reduced buffer and stretched to the screen - smoother on large canvases and slower devices. “Auto” lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always 100%</string>
     <string name="ui_smooth_play_playback_resolution">Smooth Play: playback resolution</string>
     <string name="ui_each_drawing_goes_into_gpu_memory_on">Each drawing goes into GPU memory once per Play, so new frames don\'t slow playback down. If Play still stutters, open “Settings”, the “General” tab, and use “Playback resolution”: “Auto” (default) lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always at 100%.</string>
+    <string name="ui_the_layer_isn_t_ready_for_drawing_st">The layer isn\'t ready for drawing: stroke cancelled, try again</string>
+    <string name="ui_the_archive_contains_several_project">The archive contains several projects: unzip it and import each project (.tsproj) separately</string>
+    <string name="ui_the_file_is_empty_it_probably_didn_t">The file is empty: it probably didn\'t finish downloading from the messenger or cloud. Wait for the download to finish and import again</string>
+    <string name="ui_this_is_a_web_page_not_a_project_fil">This is a web page, not a project file: in the messenger or cloud, download the file itself, not a link to it</string>
+    <string name="ui_the_tsproj_file_is_damaged_or_incomp">The .tsproj file is damaged or incomplete: save it again from the messenger or cloud and import again</string>
 </resources>

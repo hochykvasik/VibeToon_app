@@ -3123,4 +3123,9 @@
     <string name="ui_during_play_the_frame_is_drawn_into_">再生中はフレームを縮小バッファに描画して画面に拡大表示します。大きなキャンバスや非力な端末でもなめらかです。「自動」は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100%</string>
     <string name="ui_smooth_play_playback_resolution">なめらかな再生：再生時の解像度</string>
     <string name="ui_each_drawing_goes_into_gpu_memory_on">再生中、各絵は GPU メモリに一度だけ読み込まれるため、コマを増やしても再生は重くなりません。それでもカクつく場合は「設定」の「一般」タブで「再生時の解像度」を使います。「自動」（既定）は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100% です。</string>
+    <string name="ui_the_layer_isn_t_ready_for_drawing_st">レイヤーはまだ描画できません。ストロークを取り消しました。もう一度お試しください</string>
+    <string name="ui_the_archive_contains_several_project">アーカイブに複数のプロジェクトが含まれています。展開して、プロジェクト（.tsproj）を1つずつ読み込んでください</string>
+    <string name="ui_the_file_is_empty_it_probably_didn_t">ファイルが空です。メッセンジャーやクラウドからのダウンロードが完了していない可能性があります。ダウンロード完了後にもう一度読み込んでください</string>
+    <string name="ui_this_is_a_web_page_not_a_project_fil">これはWebページで、プロジェクトファイルではありません。メッセンジャーやクラウドでは、リンクではなくファイル自体をダウンロードしてください</string>
+    <string name="ui_the_tsproj_file_is_damaged_or_incomp">.tsproj ファイルが破損しているか、ダウンロードが完了していません。メッセンジャーやクラウドから保存し直して、もう一度読み込んでください</string>
 </resources>

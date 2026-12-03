@@ -654,6 +654,7 @@ int Renderer::initGL() {
     backdropTex_ = backdropFbo_ = 0;
     // рисование: id объектов прошлого контекста недействительны
     progDab_ = dabVao_ = dabVbo_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
+    progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
     paintW_ = paintH_ = 0;
     paintActive_ = false;
     for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)
@@ -2720,7 +2721,9 @@ void Renderer::release() {
     if (dabVbo_) glDeleteBuffers(1, &dabVbo_);
     if (dabVao_) glDeleteVertexArrays(1, &dabVao_);
     if (progDab_) glDeleteProgram(progDab_);
-    layerFbo_ = dabVbo_ = dabVao_ = progDab_ = 0;
+    if (progCopy_) glDeleteProgram(progCopy_);   // 0.5.1
+    layerFbo_ = dabVbo_ = dabVao_ = progDab_ = progCopy_ = 0;
+    paintTexId_ = 0;
     if (vbo_) glDeleteBuffers(1, &vbo_);
     if (vao_) glDeleteVertexArrays(1, &vao_);
     if (progSolid_) glDeleteProgram(progSolid_);

@@ -11109,7 +11109,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
             params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain),
             gpu = gpuFor(params)
-        ) { }
+        ) { begun ->
+            // 0.5.1: GL не открыл штрих (копия слоя «до штриха» не сделана, текстура слоя не готова) - в слой ничего не
+            // пишется; раньше ответ игнорировался и художник не понимал, почему штрих пропал
+            if (!begun) viewModelScope.launch(Dispatchers.Main) {
+                Log.w("VT/Edit", "paintBegin refused: layer=$id")
+                if (stroker === st) _state.value = UiState.Message("Слой не готов к рисованию: штрих отменён, повторите")
+            }
+        }
         if (guided) {
             // Sprint 33: притяжение к направляющей и зеркальные штрихи в одной операции Undo
             val density = getApplication<Application>().resources.displayMetrics.density
@@ -17470,7 +17477,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.vibetoon.domain.anim.PlaybackSync.nextPaced(target, shown, ready, held, if (shownAt < 0) Long.MAX_VALUE else frameTimeNanos - shownAt, settings.fps, firstPlay, lastFrame, looping)
                 else com.vibetoon.domain.anim.PlaybackSync.next(target, shown, ready, held, settings.fps, firstPlay, lastFrame, looping)
                 // 0.5.0: «Авто» - Play отстаёт от часов: буфер сцены ступенчато уменьшается (100 -> 75 -> 50%)
-                if (playProxyMode == com.vibetoon.domain.render.PlaybackProxy.Mode.AUTO && playAuto.onTick(if (target >= f) target - f else 0)) {
+                // 0.5.1: такт, на котором кадр ждёт загрузку своих рисунков (!ready), «Авто» не считает: такое отставание
+                // уменьшенный буфер не лечит (раньше подгрузка рисунков снижала качество до конца Play без пользы)
+                if (playProxyMode == com.vibetoon.domain.render.PlaybackProxy.Mode.AUTO && ready && playAuto.onTick(if (target >= f) target - f else 0)) {
                     RenderHost.view?.setPlaybackScale(playAuto.scale)
                     Log.i("VT/Anim", "play proxy auto -> ${(playAuto.scale * 100).toInt()}%")
                 }

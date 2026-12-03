@@ -78,6 +78,8 @@ jobs:
           /tmp/vibetoon-sampling-test
           g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/PlaybackScalePolicyTest.cpp -o /tmp/vibetoon-playback-scale-test
           /tmp/vibetoon-playback-scale-test
+          g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/PaintBackupPolicyTest.cpp -o /tmp/vibetoon-paint-backup-test
+          /tmp/vibetoon-paint-backup-test
       - name: Run native policy tests as 32-bit (armeabi-v7a size_t math)
         # спринт 66: APK включает armeabi-v7a - политики памяти/упаковки/очереди проверяются и с 32-битным size_t.
         # -msse2 -mfpmath=sse: числа с плавающей точкой по IEEE, как VFP/NEON у ARMv7 (без 80-битного x87 у i386)
@@ -85,7 +87,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends g++-multilib > /dev/null
           F32="-m32 -msse2 -mfpmath=sse -std=c++17 -Wall -Wextra -I app/src/main/cpp"
           fail=0
-          for t in SamplingPolicyTest TextureBudgetPolicyTest PlaybackScalePolicyTest UploadBufferPolicyTest PackPolicyTest MeshPackPolicyTest CropPolicyTest LayerBoundsTest PaintClipPolicyTest BrushExtPolicyTest UploadBudgetPolicyTest; do
+          for t in SamplingPolicyTest TextureBudgetPolicyTest PlaybackScalePolicyTest PaintBackupPolicyTest UploadBufferPolicyTest PackPolicyTest MeshPackPolicyTest CropPolicyTest LayerBoundsTest PaintClipPolicyTest BrushExtPolicyTest UploadBudgetPolicyTest; do
             g++ $F32 app/src/test/cpp/$t.cpp -o /tmp/vt32-$t || { echo "::error::32-bit build failed: $t"; fail=1; continue; }
             out=$(/tmp/vt32-$t 2>&1) || { echo "::error::32-bit test failed: $t: $(echo "$out" | tail -2 | tr '\n' ' ')"; fail=1; }
           done

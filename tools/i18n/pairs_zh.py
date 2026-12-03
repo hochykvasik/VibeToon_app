@@ -3089,6 +3089,11 @@ Playback resolution|播放分辨率
 During Play the frame is drawn into a reduced buffer and stretched to the screen - smoother on large canvases and slower devices. “Auto” lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always 100%|播放时画面先绘制到缩小的缓冲区，再拉伸到屏幕：大画布和性能较弱的设备上更流畅。“自动”仅在播放跟不上时降到 75% 或 50%。暂停、绘画和导出始终为 100%
 Smooth Play: playback resolution|流畅播放：播放分辨率
 Each drawing goes into GPU memory once per Play, so new frames don't slow playback down. If Play still stutters, open “Settings”, the “General” tab, and use “Playback resolution”: “Auto” (default) lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always at 100%.|每张画在一次播放中只载入 GPU 内存一次，因此新增帧不会拖慢播放。如果播放仍然卡顿，打开“设置”的“常规”选项卡，使用“播放分辨率”：“自动”（默认）仅在播放跟不上时降到 75% 或 50%。暂停、绘画和导出始终为 100%。
+The layer isn't ready for drawing: stroke cancelled, try again|图层尚未准备好绘画：笔画已取消，请重试
+The archive contains several projects: unzip it and import each project (.tsproj) separately|压缩包内有多个项目：请解压后分别导入每个项目（.tsproj）
+The file is empty: it probably didn't finish downloading from the messenger or cloud. Wait for the download to finish and import again|文件为空：可能尚未从聊天应用或云盘下载完成。请等待下载完成后重新导入
+This is a web page, not a project file: in the messenger or cloud, download the file itself, not a link to it|这是网页，而不是项目文件：请在聊天应用或云盘中下载文件本身，而不是文件链接
+The .tsproj file is damaged or incomplete: save it again from the messenger or cloud and import again|.tsproj 文件已损坏或不完整：请从聊天应用或云盘重新保存后再导入
 """
 
 ZH_BY_RU = r"""

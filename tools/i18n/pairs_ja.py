@@ -3086,6 +3086,11 @@ Playback resolution|再生時の解像度
 During Play the frame is drawn into a reduced buffer and stretched to the screen - smoother on large canvases and slower devices. “Auto” lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always 100%|再生中はフレームを縮小バッファに描画して画面に拡大表示します。大きなキャンバスや非力な端末でもなめらかです。「自動」は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100%
 Smooth Play: playback resolution|なめらかな再生：再生時の解像度
 Each drawing goes into GPU memory once per Play, so new frames don't slow playback down. If Play still stutters, open “Settings”, the “General” tab, and use “Playback resolution”: “Auto” (default) lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always at 100%.|再生中、各絵は GPU メモリに一度だけ読み込まれるため、コマを増やしても再生は重くなりません。それでもカクつく場合は「設定」の「一般」タブで「再生時の解像度」を使います。「自動」（既定）は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100% です。
+The layer isn't ready for drawing: stroke cancelled, try again|レイヤーはまだ描画できません。ストロークを取り消しました。もう一度お試しください
+The archive contains several projects: unzip it and import each project (.tsproj) separately|アーカイブに複数のプロジェクトが含まれています。展開して、プロジェクト（.tsproj）を1つずつ読み込んでください
+The file is empty: it probably didn't finish downloading from the messenger or cloud. Wait for the download to finish and import again|ファイルが空です。メッセンジャーやクラウドからのダウンロードが完了していない可能性があります。ダウンロード完了後にもう一度読み込んでください
+This is a web page, not a project file: in the messenger or cloud, download the file itself, not a link to it|これはWebページで、プロジェクトファイルではありません。メッセンジャーやクラウドでは、リンクではなくファイル自体をダウンロードしてください
+The .tsproj file is damaged or incomplete: save it again from the messenger or cloud and import again|.tsproj ファイルが破損しているか、ダウンロードが完了していません。メッセンジャーやクラウドから保存し直して、もう一度読み込んでください
 """
 
 JA_BY_RU = r"""
