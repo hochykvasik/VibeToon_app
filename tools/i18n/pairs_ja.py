@@ -3082,6 +3082,10 @@ top bar, next to “Undo” (when a sound is selected)|上部バー、「元に�
 Select a bone with the “Bones” tool - the trash at the top next to “Undo” becomes “Delete bone”. The bone goes together with its children; layers bound to them are unbound and return to place. “Undo” brings back the whole skeleton.|「ボーン」ツールでボーンを選択すると、上部の「元に戻す」の横のゴミ箱が「ボーンを削除」に変わります。ボーンは子ボーンごと削除され、そこにバインドされたレイヤーはバインドが解除されて元の位置に戻ります。「元に戻す」でスケルトン全体が戻ります。
 top bar, next to “Undo” (when a bone is selected)|上部バー、「元に戻す」の横（ボーンを選択しているとき）
 right panel “Layers”|右パネル「レイヤー」
+Playback resolution|再生時の解像度
+During Play the frame is drawn into a reduced buffer and stretched to the screen - smoother on large canvases and slower devices. “Auto” lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always 100%|再生中はフレームを縮小バッファに描画して画面に拡大表示します。大きなキャンバスや非力な端末でもなめらかです。「自動」は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100%
+Smooth Play: playback resolution|なめらかな再生：再生時の解像度
+Each drawing goes into GPU memory once per Play, so new frames don't slow playback down. If Play still stutters, open “Settings”, the “General” tab, and use “Playback resolution”: “Auto” (default) lowers it to 75% and 50% only if Play falls behind. Pause, drawing and export are always at 100%.|再生中、各絵は GPU メモリに一度だけ読み込まれるため、コマを増やしても再生は重くなりません。それでもカクつく場合は「設定」の「一般」タブで「再生時の解像度」を使います。「自動」（既定）は再生が遅れたときだけ 75% や 50% に下げます。一時停止・描画・書き出しは常に 100% です。
 """
 
 JA_BY_RU = r"""

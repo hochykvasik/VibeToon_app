@@ -702,6 +702,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lassoLayers.value = emptySet(); lassoPts = ArrayList(); pointDownAt = 0L
         brushLive = null; brushDirty.clear(); cutRemoved.clear(); meshLast = null; _brushCircle.value = null; meshActive = -1
         residency.clear(); everEdited.clear(); lastEvictable = null   // пакет 29: учёт памяти текстур - заново
+        resetPlayCells(drop = false)   // 0.5.0: текстуры рисунков Play прошлого проекта удаляет clearTextures
         saveJob?.cancel()
         camera = Camera()
         RenderHost.view?.setCamera(camera)
@@ -954,6 +955,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.delay(150)   // несколько пересозданий подряд (поворот, возврат) - один restore
             if (projectId != pid) return@launch
             resetForms(dropTextures = false)   // текстуры форм жили в старом контексте
+            resetPlayCells(drop = false)   // 0.5.0: и текстуры рисунков Play
             cellShown.clear(); textFxKeys.clear()
             residency.clear(); lastEvictable = null   // пакет 29: всё загружается заново
             for (m in media) if (m.kind == MediaKind.VIDEO) videoFrames.forget(m.id)
@@ -3852,6 +3854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // любая другая пересборка во время Play (загрузилась текстура, текст перерисован) - состояние сменилось, кэш сбрасывается
         val cacheable = _playing.value && _editingSymbol.value == null && pushForFrame
         if (_playing.value && !pushForFrame) playScenes.clear()
+        if (!pushForFrame) formInstancesMemo = null   // 0.5.0: состояние сменилось - список экземпляров заново
         val cached = if (cacheable) playScenes.get(_frame.value)?.shallowCopy() else null
         val sc0 = cached ?: try { buildEditorScene() } catch (e: RuntimeException) {
             Log.e("VT/Scene", "scene build failed", e)
@@ -3862,7 +3865,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (cached != null && _onion.value) updateTweenGhosts()   // 0.3.5: псевдонимы призраков твиннинга - этого кадра (разогрев Play менял их)
         val sc = applySymbolContext(sc0)   // пакет 22: главная сцена вокруг открытого символа
         // формы символов едут вместе со сценой: на любом кадре экземпляр показывает форму именно этого кадра
-        if (projectId != null && !appBackground) sc.aliases = buildAliases(_frame.value)
+        if (projectId != null && !appBackground) sc.aliases = buildAliases(_frame.value, sc.textureIds)
         // спринт 45/46: обрезка слоёв уже в сцене (SceneBuilder: геометрия и таблица cropIds из одной рамки)
         scene = sc
         RenderHost.view?.setScene(sc)
@@ -5172,7 +5175,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return SymbolMath.duration(frames, 1)
     }
 
-    private fun symbolDims(): Pair<Int, Int> {
+    private fun symbolDims(draft: Boolean = false): Pair<Int, Int> {
+        // 0.5.0: черновой снимок формы во время Play - меньше (PlaybackProxy.formFactor), без 2x-суперсэмплинга
+        if (draft) return com.vibetoon.domain.render.PlaybackProxy.formDims(canvasW, canvasH, playFormFactor ?: 1f)
         // Суперсемплинг 2x: края символа сглаживаются GPU-мипмапами при отрисовке в размер экземпляра.
         val k = minOf(2f, 8192f / maxOf(canvasW, canvasH))
         return maxOf(1, (canvasW * k).toInt()) to maxOf(1, (canvasH * k).toInt())
@@ -5191,7 +5196,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val FORM_MAX_BYTES = 12L * 1024 * 1024      // одна форма после обрезки
     private val FORM_TEX_BASE = 1_500_000_000            // id текстур форм: не пересекаются с id слоёв, не переиспользуются
     private val formCache = SymbolFormCache(FORM_BUDGET_BYTES)
-    private val formQueue = ArrayDeque<SymbolFormCache.Key>()
+    // 0.5.0: очередь без повторов - проверка «уже в очереди» за O(1) (раньше перебор всей очереди на каждый заказ формы)
+    private val formQueue = com.vibetoon.domain.render.UniqueQueue<SymbolFormCache.Key>()
     private var formWorker: kotlinx.coroutines.Job? = null
     private val formShown = HashMap<Int, SymbolFormCache.Key>()   // экземпляр -> последняя показанная форма (запасная картинка)
     private val formWaits = HashMap<SymbolFormCache.Key, Int>()
@@ -5212,9 +5218,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val FORM_PROVISIONAL_RETRIES = 4
     private val PROVISIONAL_RETRY_MS = 1200L
     /** Спринт 47: обрезанные снимки форм для растворения (символ, кадр, поколение) - смеси одного перехода не переснимают формы. */
-    private val formSources = LinkedHashMap<Triple<Int, Int, Int>, com.vibetoon.domain.project.FormBlend.Pixels>(8, 0.75f, true)
+    private data class FormSourceKey(val def: Int, val local: Int, val gen: Int, val draft: Boolean)
+    private val formSources = LinkedHashMap<FormSourceKey, com.vibetoon.domain.project.FormBlend.Pixels>(8, 0.75f, true)
     private val FORM_SOURCE_BYTES = 24L * 1024 * 1024
     private var nextFormTexId = FORM_TEX_BASE
+
+    // ---- 0.5.0: «Разрешение при Play» и плавность Play (см. PlaybackProxy, PlayCellTextures) ----
+    /** Режим текущего Play (читается из настроек на старте Play). */
+    private var playProxyMode = com.vibetoon.domain.render.PlaybackProxy.DEFAULT
+    /** «Авто» для буфера сцены: ступени 100/75/50% по отставанию Play. */
+    private var playAuto = com.vibetoon.domain.render.PlaybackProxy.AutoScale()
+    /** Черновые формы символов во время Play: множитель холста или null (формы как обычно). */
+    private var playFormFactor: Float? = null
+    /** Рисунки покадровых слоёв на GPU на время Play (по текстуре на разный рисунок диапазона). */
+    private val playCells = com.vibetoon.domain.render.PlayCellTextures(com.vibetoon.domain.render.PlayCellTextures.budget(com.vibetoon.render.TextureMemoryHost.budgetBytes))
+    /** Масштаб рисунков текущего Play или null - прежний путь (рисунок кадра грузится в текстуру слоя). */
+    private var playCellScale: Float? = null
+    /** Слои, чья текстура после паузы ещё не догнала кадр: пока идёт загрузка полного рисунка, виден рисунок Play. */
+    private val playCellHold = HashSet<Int>()
+    /** Формы полного качества, отложенные на время Play (черновые формы вместо них); заказываются на паузе. */
+    private val deferredFullForms = LinkedHashSet<SymbolFormCache.Key>()
+    /** Экземпляры символов на время Play (проект во время Play не меняется) - без поиска по всем медиа на каждом кадре. */
+    private var formInstancesMemo: List<Pair<MediaItem, MediaItem>>? = null
+    /** Кадр, для которого уже заказаны формы упреждения (повторная сборка таблицы форм того же кадра их не заказывает). */
+    private var lookaheadFrame = Int.MIN_VALUE
     private var formSignature = 0
     private var formBudgetWarned = false
 
@@ -5235,7 +5262,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (all.isEmpty()) return
         // формы символов: вытесненная/отклонённая форма перестаёт быть готовой и снимется заново, когда понадобится
         // (отказ формы сообщает verifyFormTexture своим текстом)
-        val (forms, layersEv) = all.partition { it.id >= FORM_TEX_BASE }
+        // 0.5.0: рисунки Play - вытесненный загрузится заново, отклонённый идёт прежним путём до конца Play
+        val (cellEv, rest) = all.partition { playCells.owns(it.id) && it.id < FORM_TEX_BASE }
+        for (e in cellEv) if (e.kind == com.vibetoon.domain.render.TextureEvents.EVICTED) playCells.removeTex(e.id) else playCells.failTex(e.id)
+        if (cellEv.isNotEmpty() && projectId != null) { refreshFormAliases(); updateCells(_frame.value) }   // слой - снова своей текстурой
+        val (forms, layersEv) = rest.partition { it.id >= FORM_TEX_BASE }
         var formsChanged = false
         for (e in forms) if (formCache.removeTex(e.id) != null) formsChanged = true
         if (formsChanged) refreshFormAliases()
@@ -5305,7 +5336,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } ?: continue
             items += m.id to src
         }
-        val ids = if (exportPinTextures) IntArray(0) else com.vibetoon.domain.render.TextureEviction.evictable(items, everEdited, formCache.texIds(), formCache.texIdsOf(pinnedForms()))
+        val ids = if (exportPinTextures) IntArray(0) else com.vibetoon.domain.render.TextureEviction.evictable(items, everEdited, formCache.texIds(), formCache.texIdsOf(pinnedForms())) +
+            playCells.texIds().toIntArray()   // 0.5.0: рисунки Play восстановимы из файлов
         if (lastEvictable?.contentEquals(ids) == true) return
         lastEvictable = ids
         view.setEvictable(ids)
@@ -5320,6 +5352,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Экземпляры, видимые в текущем контексте: на главной сцене - верхнего уровня, в открытом символе - вложенные в него. */
     private fun formInstances(): List<Pair<MediaItem, MediaItem>> {
+        // 0.5.0: во время Play проект не меняется - список считается один раз (сброс на старте, паузе и при любой пересборке)
+        if (_playing.value) formInstancesMemo?.let { return it }
         val ctx = _editingSymbol.value
         val pool = if (ctx != null) {
             val mem = symbolMembers(ctx)
@@ -5329,11 +5363,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (d in media) if (d.kind == MediaKind.GROUP && d.symDur > 0) inside += symbolMembers(d.id)
             media.filter { it.kind == MediaKind.SYMBOL && it.id !in inside }
         }
-        if (pool.isEmpty()) return emptyList()
+        if (pool.isEmpty()) { if (_playing.value) formInstancesMemo = emptyList(); return emptyList() }
         // спринт 55: определения - словарём за один проход (раньше поиск по всем медиа на каждый экземпляр, несколько раз за кадр)
         val defs = HashMap<Int, MediaItem>()
         for (d in media) if (d.symDur > 0 && d.id !in defs) defs[d.id] = d
-        return pool.mapNotNull { inst -> defs[inst.symRef]?.let { inst to it } }
+        val out = pool.mapNotNull { inst -> defs[inst.symRef]?.let { inst to it } }
+        if (_playing.value) formInstancesMemo = out
+        return out
     }
 
     /** Форму можно хранить обрезанной, только если экземпляр не деформирован (сетка/варп/перспектива берут весь квадрат). */
@@ -5349,13 +5385,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun markerFrames(def: MediaItem): Set<Int> = def.markers.mapTo(HashSet()) { it.target }
 
     /** Таблица форм для сцены кадра [f]; недостающие формы ставятся в очередь (текущий кадр - первым). */
-    private fun buildAliases(f: Int): TextureAliases {
+    private fun buildAliases(f: Int, sceneIds: IntArray? = scene?.textureIds): TextureAliases {
         val list = formInstances()
         val live = ghosts.filter { it.live }   // спринт 51: призраки слоёв-рисунков рисуются текстурой своего слоя
         val tw = tweenGhostNodes
-        if (list.isEmpty() && live.isEmpty() && tw.isEmpty()) return TextureAliases.EMPTY
-        val n = list.size + live.size + tw.size
+        val cells = playCellAliases(f, sceneIds)   // 0.5.0: рисунки покадровых слоёв из текстур Play
+        if (list.isEmpty() && live.isEmpty() && tw.isEmpty() && cells.isEmpty()) return TextureAliases.EMPTY
+        val n = list.size + live.size + tw.size + cells.size
         val ids = IntArray(n); val prim = IntArray(n); val fb = IntArray(n); val rects = FloatArray(n * 8)
+        for ((j, c) in cells.withIndex()) {
+            val i = list.size + live.size + tw.size + j
+            ids[i] = c.first; prim[i] = c.second; fb[i] = -1   // текстуры ещё нет - слой показывает свою (прежний путь)
+            floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f).copyInto(rects, i * 8)
+        }
+        // 0.5.0: во время Play - черновые формы (меньше снимок), пока нет формы полного качества
+        val draftOn = _playing.value && playFormFactor != null
         for ((j, g) in live.withIndex()) {
             val i = list.size + j
             ids[i] = g.id; prim[i] = g.owner; fb[i] = -1
@@ -5381,28 +5425,182 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val (inst, def) = p
             val key = formKey(inst, def, f)
             ids[i] = inst.id
-            val fresh = formCache.fresh(key)
-            if (fresh == null) requestForm(key, urgent = true)
+            val full = formCache.fresh(key)
+            val draft = if (full == null && draftOn) formCache.fresh(key.asDraft()) else null
+            val fresh = full ?: draft
+            val shownKey = if (full == null && draft != null) key.asDraft() else key
+            if (fresh == null) requestForm(if (draftOn) key.asDraft() else key, urgent = true)
             // спринт 47: пока смесь двух форм не готова - ближайшая из двух форм (не устаревшая и не чужая)
             val near = if (key.blended) SymbolFormCache.Key(def.id, if (key.mix * 2 >= com.vibetoon.domain.project.SymbolForms.MIX_STEPS) key.to else key.local, key.crop) else null
-            if (fresh == null && near != null && formCache.fresh(near) == null) requestForm(near, urgent = true)
+            val nearForm = near?.let { k -> formCache.fresh(k) ?: (if (draftOn) formCache.fresh(k.asDraft()) else null) }
+            if (fresh == null && near != null && nearForm == null) requestForm(if (draftOn) near.asDraft() else near, urgent = true)
             // запасная картинка: прошлая форма этого экземпляра, иначе любая готовая форма символа (не пустота)
-            val back = near?.let { k -> formCache.fresh(k)?.let { k to it } } ?: formShown[inst.id]?.let { k -> formCache.any(k)?.let { k to it } } ?: formCache.any(key)?.let { key to it }
+            val back = near?.let { k -> nearForm?.let { k to it } } ?: formShown[inst.id]?.let { k -> formCache.any(k)?.let { k to it } } ?: formCache.any(key)?.let { key to it }
                 ?: formCache.anyOf(def.id, key.crop, markerFrames(def))
             val main = fresh ?: back?.second
             prim[i] = main?.texId ?: -1
             fb[i] = back?.second?.texId ?: -1
             main?.rect?.copyInto(rects, i * 8)
             back?.second?.rect?.copyInto(rects, i * 8 + 4)
-            if (fresh != null) formShown[inst.id] = key
-            if (_playing.value) {   // упреждение: формы ближайших кадров снимаются заранее
+            if (fresh != null) formShown[inst.id] = shownKey
+            // упреждение: формы ближайших кадров снимаются заранее. 0.5.0: один раз на кадр (таблица форм того же кадра
+            // пересобирается после каждой готовой формы - раньше каждый раз заново ставились в очередь 19 форм на экземпляр)
+            if (_playing.value && f != lookaheadFrame) {
                 // спринт 47: каждый из ближайших 12 кадров (смеси перехода идут подряд), дальше - реже
-                for (d in 1..12) requestForm(formKey(inst, def, f + d), urgent = false)
+                for (d in 1..12) requestAhead(formKey(inst, def, f + d), draftOn)
                 val step = maxOf(1, _animation.value.settings.fps / 8)
-                for (d in 2..8) requestForm(formKey(inst, def, f + 12 + d * step), urgent = false)
+                for (d in 2..8) requestAhead(formKey(inst, def, f + 12 + d * step), draftOn)
             }
         }
+        if (_playing.value) lookaheadFrame = f
         return TextureAliases(ids, prim, fb, rects)
+    }
+
+    /** 0.5.0: форма упреждения во время Play - черновая, если нет готовой полного качества. */
+    private fun requestAhead(key: SymbolFormCache.Key, draftOn: Boolean) {
+        if (formCache.fresh(key) != null) return
+        requestForm(if (draftOn) key.asDraft() else key, urgent = false)
+    }
+
+    /**
+     * 0.5.0: таблица «слой -> текстура рисунка Play» для кадра [f]. Во время Play - все покадровые слои сцены (рисунок
+     * ставится в загрузку, если его ещё нет на GPU); на паузе - только слои [playCellHold], пока их текстура не догнала кадр.
+     */
+    private fun playCellAliases(f: Int, sceneIds: IntArray?): List<Pair<Int, Int>> {
+        val scale = playCellScale ?: return emptyList()
+        val playing = _playing.value
+        if (!playing && playCellHold.isEmpty()) return emptyList()
+        val pid = projectId ?: return emptyList()
+        if (appBackground || sceneIds == null || sceneIds.isEmpty()) return emptyList()
+        val inScene = HashSet<Int>(sceneIds.size * 2)
+        sceneIds.forEach { inScene += it }
+        val out = ArrayList<Pair<Int, Int>>()
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.isEmpty() || m.id !in inScene) continue
+            if (!playing && m.id !in playCellHold) continue
+            val file = FrameMath.active(m.cells, f)?.file ?: continue
+            val key = playCells.key(m.id, file, scale)
+            val e = if (playing) ensurePlayCell(pid, m, file, key, holdFrame = true) else playCells.get(key)?.takeIf { it.state == com.vibetoon.domain.render.PlayCellTextures.State.READY }
+            if (e != null) out += m.id to e.texId
+        }
+        return out
+    }
+
+    /** 0.5.0: рисунок слоя [m] на этом кадре Play уже на GPU или грузится (тогда текстура слоя на этом кадре не подменяется). */
+    private fun playCellCovers(m: MediaItem, file: String): Boolean {
+        val scale = playCellScale ?: return false
+        return _playing.value && playCells.usable(playCells.key(m.id, file, scale)) != null
+    }
+
+    /**
+     * 0.5.0: рисунок [file] слоя [m] - в свою текстуру Play (один раз за Play: декод из кэша рисунков, уменьшение до
+     * масштаба Play на пуле потоков, загрузка). [holdFrame] - показ сцены кадра ждёт загрузку (ScenePresentFence), как при
+     * подмене рисунка в текстуре слоя. Возвращает запись (готова или грузится) или null - этот рисунок идёт прежним путём.
+     */
+    private fun ensurePlayCell(pid: String, m: MediaItem, file: String, key: com.vibetoon.domain.render.PlayCellTextures.Key, holdFrame: Boolean): com.vibetoon.domain.render.PlayCellTextures.Entry? {
+        playCells.usable(key)?.let { return it }
+        val e = playCells.begin(key) ?: return null   // уже была неудача - прежний путь
+        val scale = key.scalePercent / 100f
+        val src = projects.fileOf(pid, file)
+        val hold = if (holdFrame) RenderHost.presentFence.hold() else null
+        val session = playSession
+        viewModelScope.launch {
+            var ok = false
+            try {
+                // несохранённый мазок сначала ложится в файл: рисунок Play читается из файла (как подмена в updateCells)
+                if (!flushPaintWithRetry()) return@launch
+                val r = withContext(cellCache.dispatcher) {
+                    val stamp = src.lastModified(); val length = src.length()
+                    val d = cellCache.load(src)
+                    val full = d.bitmap
+                    val bmp = if (scale < 0.995f) android.graphics.Bitmap.createScaledBitmap(full,
+                        com.vibetoon.domain.render.PlaybackProxy.scaledSide(full.width, scale), com.vibetoon.domain.render.PlaybackProxy.scaledSide(full.height, scale), true) else full
+                    val uploaded = RenderNative.uploadBitmap(e.texId, bmp)
+                    val bytes = com.vibetoon.domain.render.PlaybackProxy.cellBytes(bmp.width, bmp.height, 1f)
+                    if (bmp !== full) bmp.recycle()
+                    if (d.owned) full.recycle()
+                    hold?.release()
+                    if (uploaded) RenderHost.view?.requestRender()
+                    com.vibetoon.domain.render.PlayCellUpload(uploaded, bytes, stamp, length)
+                }
+                if (r.uploaded && projectId == pid && playCells.get(key) === e) {
+                    playCells.budgetBytes = com.vibetoon.domain.render.PlayCellTextures.budget(com.vibetoon.render.TextureMemoryHost.budgetBytes)
+                    dropPlayCellTexturesLater(playCells.ready(key, r.bytes, src.absolutePath, r.stamp, r.length))
+                    ok = true
+                }
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                Log.w("VT/Frames", "play cell $file not uploaded: ${t.message}")
+            } finally {
+                hold?.release()
+                if (!ok && playCells.get(key) === e) {
+                    playCells.fail(key)?.let { dropPlayCellTexturesLater(listOf(it)) }
+                    // слой на этом рисунке - прежним путём: текстура слоя подменяется как раньше
+                    if (_playing.value && session == playSession) { refreshFormAliases(); updateCells(_frame.value) }
+                }
+            }
+        }
+        return e
+    }
+
+    /** 0.5.0: следующие рисунки покадровых слоёв - на GPU заранее (без ожидания кадра), пока идёт Play. */
+    private fun prefetchPlayCells(pid: String, f: Int) {
+        val scale = playCellScale ?: return
+        if (!_playing.value) return
+        val ids = scene?.textureIds ?: return
+        val inScene = HashSet<Int>(ids.size * 2); ids.forEach { inScene += it }
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.size < 2 || m.id !in inScene) continue
+            for (name in com.vibetoon.domain.perf.CellCachePolicy.prefetchFiles(m.cells, f, 1, PLAY_CELL_AHEAD, _loop.value)) {
+                val key = playCells.key(m.id, name, scale)
+                if (playCells.get(key) == null) ensurePlayCell(pid, m, name, key, holdFrame = false)
+            }
+        }
+    }
+
+    private val PLAY_CELL_AHEAD = 2
+    private val PLAY_HOLD_LIMIT_MS = 3000L
+
+    private fun dropPlayCellTexturesLater(ids: List<Int>) {
+        if (ids.isEmpty()) return
+        // как у форм: после того как сцена без этих текстур дошла до GL
+        viewModelScope.launch { kotlinx.coroutines.delay(300); RenderHost.view?.dropTextures(ids.toIntArray()) }
+    }
+
+    /** 0.5.0: все рисунки Play забываются ([drop] - текстуры ещё живы в этом контексте GL и удаляются). */
+    private fun resetPlayCells(drop: Boolean) {
+        val ids = playCells.clear()
+        if (drop && ids.isNotEmpty()) RenderHost.view?.dropTextures(ids.toIntArray())
+        playCellHold.clear(); playCellScale = null
+    }
+
+    /**
+     * 0.5.0: план рисунков Play: все разные рисунки покадровых слоёв сцены в диапазоне [first]..[last] и масштаб, при
+     * котором они помещаются в бюджет (PlaybackProxy.cellScale). Устаревшие текстуры (файл перезаписан) удаляются.
+     */
+    private suspend fun planPlayCells(first: Int, last: Int): Float? {
+        val pid = projectId ?: return null
+        val ids = scene?.textureIds ?: return null
+        val inScene = HashSet<Int>(ids.size * 2); ids.forEach { inScene += it }
+        val sizes = ArrayList<Pair<Int, Int>>()
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.isEmpty() || m.id !in inScene) continue
+            val ps = paintSizes[m.id]
+            val w = ps?.getOrNull(0)?.takeIf { it > 0 } ?: m.srcWidth.takeIf { it > 0 } ?: canvasW
+            val h = ps?.getOrNull(1)?.takeIf { it > 0 } ?: m.srcHeight.takeIf { it > 0 } ?: canvasH
+            repeat(com.vibetoon.domain.render.PlaybackProxy.cellsInRange(m.cells, first, last).size) { sizes += w to h }
+        }
+        // файлы, перезаписанные после прошлого Play (кисть, Undo), - их текстуры устарели
+        dropPlayCellTexturesLater(playCells.clearFailed())
+        val paths = playCells.paths()
+        if (paths.isNotEmpty()) {
+            val stats = withContext(Dispatchers.IO) { paths.associateWith { p -> java.io.File(p).let { if (it.isFile) it.lastModified() to it.length() else null } } }
+            if (projectId != pid) return null
+            dropPlayCellTexturesLater(playCells.stale { stats[it] })
+        }
+        playCells.budgetBytes = com.vibetoon.domain.render.PlayCellTextures.budget(com.vibetoon.render.TextureMemoryHost.budgetBytes)
+        return com.vibetoon.domain.render.PlaybackProxy.cellScale(playProxyMode, sizes, playCells.budgetBytes)
     }
 
     /** Формы на экране сейчас (не вытесняются по бюджету). */
@@ -5436,8 +5634,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Заранее снять формы всех ключей и маркеров видимых экземпляров: Play и скраббинг потом не ждут снимков. */
-    private fun prewarmForms() {
+    private fun prewarmForms(draft: Boolean = false) {
         val f = _frame.value
+        // 0.5.0: перед Play с черновыми формами - заказ черновых (формы полного качества, которые уже готовы, не нужны)
+        fun requestForm(key: SymbolFormCache.Key, urgent: Boolean) {
+            if (!draft) { this.requestForm(key, urgent); return }
+            if (formCache.fresh(key) == null) this.requestForm(key.asDraft(), urgent)
+        }
         for ((inst, def) in formInstances()) {
             val crop = formCrop(inst.id)
             requestForm(formKey(inst, def, f), urgent = true)
@@ -5493,7 +5696,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Содержимое символов изменилось: формы снимаются заново, старые остаются запасной картинкой до готовности новых. */
     private fun invalidateForms() {
         formCache.invalidate()
-        formQueue.clear(); formWaits.clear(); formFails.clear()
+        formQueue.clear(); formWaits.clear(); formFails.clear(); deferredFullForms.clear()
         formFailAt.clear(); formProvisional.clear(); formSources.clear()
         formSignature = symbolContentSignature()
         regenFormsSoon()
@@ -5512,6 +5715,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (dropTextures && ids.isNotEmpty()) RenderHost.view?.dropTextures(ids.toIntArray())
         formQueue.clear(); formShown.clear(); formWaits.clear(); formFails.clear()
         formFailAt.clear(); formProvisional.clear(); formSources.clear(); formWarnedDefs.clear()
+        deferredFullForms.clear(); lookaheadFrame = Int.MIN_VALUE   // 0.5.0
         formSignature = 0; formBudgetWarned = false
     }
 
@@ -5554,6 +5758,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (appBackground || projectId == null || psdPending) break
                 val key = formQueue.removeFirstOrNull() ?: break
                 if (formCache.fresh(key) != null && key !in formProvisional) continue
+                // 0.5.0: во время Play с черновыми формами тяжёлый снимок полного качества (2x) ждёт паузы
+                if (_playing.value && playFormFactor != null && !key.draft) { deferredFullForms += key; continue }
                 val def = media.firstOrNull { it.id == key.def && it.symDur > 0 } ?: continue
                 val gen = formCache.gen
                 val strict = (formWaits[key] ?: 0) < SYMBOL_WAIT_LIMIT
@@ -5561,7 +5767,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val made = try {
                     // спринт 47: смесь двух форм (растворение по кривой ключа) - из двух снимков; обычная форма - как раньше
                     if (key.blended) blendedForm(def.id, key, strict)
-                    else symbolBitmap(def.id, key.local, 0, strict)?.let { b ->
+                    else symbolBitmap(def.id, key.local, 0, strict, key.draft)?.let { b ->
                         withContext(Dispatchers.Default) {
                             val marker = def.markers.any { it.target == key.local }
                             if (marker && !key.crop) blank = bitmapBlank(b)
@@ -5684,8 +5890,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * берутся из [formSource] (обрезанные, переиспользуются всеми шагами перехода), смешиваются в premultiplied-цветах.
      */
     private suspend fun blendedForm(defId: Int, key: SymbolFormCache.Key, strict: Boolean, keep: Boolean = strict): Pair<android.graphics.Bitmap, FloatArray>? {
-        val a = formSource(defId, key.local, strict, keep) ?: return null
-        val b = formSource(defId, key.to, strict, keep) ?: return null
+        val a = formSource(defId, key.local, strict, keep, key.draft) ?: return null
+        val b = formSource(defId, key.to, strict, keep, key.draft) ?: return null
         return withContext(Dispatchers.Default) {
             val w = key.mix.toFloat() / com.vibetoon.domain.project.SymbolForms.MIX_STEPS
             // снимки разного размера (снимок уменьшался из-за памяти GPU) не смешиваются - ближайшая из двух форм
@@ -5715,10 +5921,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Спринт 47: обрезанный снимок формы (символ, внутренний кадр) для смесей. Кэш небольшой ([FORM_SOURCE_BYTES]) и по
      * поколению форм: правка символа - снимки заново. Снимок «как есть» (не все текстуры загружены) не кэшируется.
      */
-    private suspend fun formSource(defId: Int, local: Int, strict: Boolean, keep: Boolean = strict): com.vibetoon.domain.project.FormBlend.Pixels? {
-        val k = Triple(defId, local, formCache.gen)
+    private suspend fun formSource(defId: Int, local: Int, strict: Boolean, keep: Boolean = strict, draft: Boolean = false): com.vibetoon.domain.project.FormBlend.Pixels? {
+        val k = FormSourceKey(defId, local, formCache.gen, draft)   // 0.5.0: черновые снимки не смешиваются с полными
         formSources[k]?.let { return it }
-        val bmp = symbolBitmap(defId, local, 0, strict) ?: return null
+        val bmp = symbolBitmap(defId, local, 0, strict, draft) ?: return null
         val p = withContext(Dispatchers.Default) {
             val w = bmp.width; val h = bmp.height
             val px = IntArray(w * h)
@@ -5729,7 +5935,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 48: пустой снимок формы маркера не кэшируется (участники могли ещё не загрузиться)
         val markerBlank = p.empty && media.firstOrNull { it.id == defId }?.markers.orEmpty().any { it.target == local }
         if (!keep || markerBlank) return p
-        if (formSources.keys.any { it.third != formCache.gen }) formSources.keys.removeAll { it.third != formCache.gen }
+        if (formSources.keys.any { it.gen != formCache.gen }) formSources.keys.removeAll { it.gen != formCache.gen }
         formSources[k] = p
         var total = formSources.values.sumOf { it.bytes }
         val iter = formSources.entries.iterator()
@@ -5771,7 +5977,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val symbolMutex = kotlinx.coroutines.sync.Mutex()
 
     /** Картинки вложенных экземпляров символа [defId] на его внутреннем кадре [local] (рекурсивно, глубина до MAX_SYMBOL_DEPTH). */
-    private suspend fun nestedSymbolBitmaps(defId: Int, local: Int, depth: Int, strict: Boolean): List<Pair<Int, android.graphics.Bitmap>> {
+    private suspend fun nestedSymbolBitmaps(defId: Int, local: Int, depth: Int, strict: Boolean, draft: Boolean = false): List<Pair<Int, android.graphics.Bitmap>> {
+        nestedDraft = draft
         if (depth >= MAX_SYMBOL_DEPTH) return emptyList()
         val mem = symbolMembers(defId)
         val out = ArrayList<Pair<Int, android.graphics.Bitmap>>()
@@ -5780,7 +5987,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val nd = media.firstOrNull { it.id == n.symRef && it.symDur > 0 } ?: continue
                 // спринт 47: вложенный экземпляр в переходе между формами - та же смесь, что на холсте
                 val ref = symbolRef(n, nd, local)
-                val bmp = (if (ref.blended) nestedBlend(nd.id, ref, depth + 1, strict) else symbolBitmapLocked(nd.id, ref.local, depth + 1, strict)) ?: continue
+                val bmp = (if (ref.blended) nestedBlend(nd.id, ref, depth + 1, strict) else symbolBitmapLocked(nd.id, ref.local, depth + 1, strict, draft)) ?: continue
                 out += n.id to bmp
             }
         } catch (t: Throwable) {
@@ -5791,10 +5998,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Спринт 47: смесь двух форм вложенного символа (полные снимки одного размера). */
-    private suspend fun nestedBlend(defId: Int, ref: com.vibetoon.domain.project.FormRef, depth: Int, strict: Boolean): android.graphics.Bitmap? {
-        val a = symbolBitmapLocked(defId, ref.local, depth, strict) ?: return null
+    /** 0.5.0: снимок формы идёт целиком под symbolMutex - вложенные смеси берут «черновой» из этого поля. */
+    private var nestedDraft = false
+
+    private suspend fun nestedBlend(defId: Int, ref: com.vibetoon.domain.project.FormRef, depth: Int, strict: Boolean, draft: Boolean = nestedDraft): android.graphics.Bitmap? {
+        val a = symbolBitmapLocked(defId, ref.local, depth, strict, draft) ?: return null
         val bOrNull: android.graphics.Bitmap? = try {
-            symbolBitmapLocked(defId, ref.to, depth, strict)
+            symbolBitmapLocked(defId, ref.to, depth, strict, draft)
         } catch (t: Throwable) {
             a.recycle(); throw t
         }
@@ -5826,8 +6036,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Картинка вложенной сцены [defId] на внутреннем кадре [local] (прозрачный фон). Сериализовано: вложенные снимки не гоняются. */
-    private suspend fun symbolBitmap(defId: Int, local: Int, depth: Int, strict: Boolean = true): android.graphics.Bitmap? =
-        symbolMutex.withLock { symbolBitmapLocked(defId, local, depth, strict) }
+    private suspend fun symbolBitmap(defId: Int, local: Int, depth: Int, strict: Boolean = true, draft: Boolean = false): android.graphics.Bitmap? =
+        symbolMutex.withLock { symbolBitmapLocked(defId, local, depth, strict, draft) }
 
     /**
      * Изолированный снимок одного внутреннего кадра символа: рисунки участников (кадры, тексты с эффектами) и картинки
@@ -5835,14 +6045,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * него. Общие текстуры слоёв редактора не меняются - нет гонки с кадрами холста и другими экземплярами
      * (раньше из-за неё пропадал рот или были видны сразу две формы).
      */
-    private suspend fun symbolBitmapLocked(defId: Int, local: Int, depth: Int, strict: Boolean): android.graphics.Bitmap? {
+    private suspend fun symbolBitmapLocked(defId: Int, local: Int, depth: Int, strict: Boolean, draft: Boolean = false): android.graphics.Bitmap? {
         if (!glUsable()) return null   // спринт 41: в фоне при идущем импорте/экспорте снимок делается во внеэкранном контексте
         // спринт 48: участники символа ещё не загружены (PSD разбирается, слоя нет в списке) - снимок был бы пустым
         if (!com.vibetoon.domain.project.SymbolReadiness.canSnapshot(psdPending, if (strict) symbolMissingMembers(defId) else emptySet())) throw SymbolNotReady()
-        val nested = nestedSymbolBitmaps(defId, local, depth, strict)
+        val nested = nestedSymbolBitmaps(defId, local, depth, strict, draft)
         try {
             val fps = _animation.value.settings.fps
-            var (w, h) = symbolDims()
+            var (w, h) = symbolDims(draft)   // 0.5.0: черновой снимок во время Play - меньше (без 2x)
             val flags = RenderNative.CAPTURE_SHADOW or (if (strict) RenderNative.CAPTURE_STRICT else 0)
             suspend fun attempt(cw: Int, ch: Int): ByteArray? {
                 for ((id, b) in nested) RenderNative.uploadShadowBitmap(id, b)
@@ -6723,6 +6933,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val file = FrameMath.shownFile(m.cells, f, m.file, cellShown[m.id]) ?: continue
             val plain = m.cells.isEmpty()
             if (plain && cellShown[m.id] == m.file) { cellShown.remove(m.id); continue }
+            // 0.5.0: во время Play рисунок показан из своей текстуры Play - текстура слоя не перезаписывается на каждом кадре
+            if (!plain && playCellCovers(m, file)) continue
             // 0.4.0: без промежуточного FrameCell на каждый кадр - нужен только файл
             val actFile = file
             if (cellShown[m.id] == actFile || m.id in cellBusy) continue
@@ -6764,6 +6976,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     // обычный слой (без кадров) дальше рисуется в свой файл: запись о показанном кадре не нужна
                     if (plain) cellShown.remove(m.id) else cellShown[m.id] = actFile
+                    // 0.5.0: после паузы полный рисунок лёг в текстуру слоя - рисунок Play больше не подставляется
+                    if (!_playing.value && cellShown[m.id] == FrameMath.active(m.cells, _frame.value)?.file && playCellHold.remove(m.id)) refreshFormAliases()
                     // спринт 64: размер текстуры - размер показанного рисунка (кисть, выделение и перенос считают по нему)
                     paintSizes[m.id] = intArrayOf(cellW, cellH)
                     invalidateThumb(m.id)
@@ -6784,6 +6998,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         prefetchCells(pid, f)
+        prefetchPlayCells(pid, f)   // 0.5.0
     }
 
     /** Спринт 65: ждёт, пока загрузка рисунка кадра уйдёт из очереди GL, и сверяет размер текстуры (см. CellUploadCheck). */
@@ -6829,6 +7044,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 55: кэш сцен Play, сетки деформаций и память пинов удалённых слоёв тоже отдают память
         val trim = com.vibetoon.domain.perf.EditorTrimPolicy
         if (trim.dropPlayScenes(level)) playScenes.clear()
+        if (trim.dropPlayScenes(level) && !_playing.value) resetPlayCells(drop = true)   // 0.5.0: рисунки Play восстановимы из файлов
         if (trim.dropDeformCaches(level)) { deformCache.clear(); arapMemo.clear() }
         else for (id in trim.stale(arapMemo, layers.mapTo(HashSet()) { it.id })) arapMemo.remove(id)
         // спринт 52: формы символов (текстуры) тоже отдают память; на экране формы остаются
@@ -10836,6 +11052,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Message("Рисунок кадра ещё загружается, повторите")
             return false
         }
+        if (id in playCellHold) {   // 0.5.0: после паузы полный рисунок кадра ещё ложится в текстуру слоя
+            _state.value = UiState.Message("Рисунок кадра ещё загружается, повторите")
+            updateCells(_frame.value)
+            return false
+        }
         if (_gradientMode.value && (id in warpLayers || id in meshLayers || id in perspLayers || id in skinLayers || id in denseWarps ||
                 groupDeformationAnchors.keys.any { group -> (group in warpLayers || group in perspLayers) && id in symbolMembers(group) } ||
                 size[0].toLong() * size[1] > 4194304L)) {
@@ -11178,6 +11399,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (error != null) return fail(permanent, if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(error)) "no-space" else "write-failed")
         cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
+        dropPlayCellTexturesLater(playCells.invalidatePath(destination.absolutePath))   // 0.5.0: и текстур Play этого рисунка
         frameThumbs.invalidate(destination); postFrameThumbRedraw()   // 0.3.1: миниатюра кадра на таймлайне обновится
         if (newPath != null) {
             val index = media.indexOfFirst { it.id == id }
@@ -17197,7 +17419,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_playing.value) return
         cancelPendingLasso()
         followCameraPlay = getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean("follow_camera", false)
-        prewarmForms()   // формы всех ключей снимаются до/в начале проигрывания
+        // 0.5.0: «Разрешение при Play» - режим из настроек; черновые формы символов вместо снимков 2x во время Play
+        playProxyMode = com.vibetoon.domain.render.PlaybackProxy.Mode.of(getApplication<Application>()
+            .getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null))
+        playFormFactor = com.vibetoon.domain.render.PlaybackProxy.formFactor(playProxyMode)
+        playAuto = com.vibetoon.domain.render.PlaybackProxy.AutoScale(com.vibetoon.domain.render.PlaybackProxy.autoStart(viewW.toInt(), viewH.toInt()))
+        playCellHold.clear(); deferredFullForms.clear(); formInstancesMemo = null; lookaheadFrame = Int.MIN_VALUE
+        prewarmForms(draft = playFormFactor != null)   // формы всех ключей снимаются до/в начале проигрывания
         _playing.value = true
         playScenes.clear()
         val session = ++playSession
@@ -17241,6 +17469,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val f = if (settings.fps <= com.vibetoon.domain.anim.PlaybackSync.PACED_MAX_FPS)
                     com.vibetoon.domain.anim.PlaybackSync.nextPaced(target, shown, ready, held, if (shownAt < 0) Long.MAX_VALUE else frameTimeNanos - shownAt, settings.fps, firstPlay, lastFrame, looping)
                 else com.vibetoon.domain.anim.PlaybackSync.next(target, shown, ready, held, settings.fps, firstPlay, lastFrame, looping)
+                // 0.5.0: «Авто» - Play отстаёт от часов: буфер сцены ступенчато уменьшается (100 -> 75 -> 50%)
+                if (playProxyMode == com.vibetoon.domain.render.PlaybackProxy.Mode.AUTO && playAuto.onTick(if (target >= f) target - f else 0)) {
+                    RenderHost.view?.setPlaybackScale(playAuto.scale)
+                    Log.i("VT/Anim", "play proxy auto -> ${(playAuto.scale * 100).toInt()}%")
+                }
                 heldSince = if (f == shown && target != shown && !ready) (if (heldSince < 0) frameTimeNanos else heldSince) else -1L
                 if (f != shown) {
                     setFrame(f)
@@ -17255,6 +17488,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val t0 = SystemClock.uptimeMillis()
             val firstFrame = scene?.start ?: 0
+            // 0.5.0: рисунки покадровых слоёв диапазона Play - на GPU, каждый один раз (масштаб - по бюджету и режиму)
+            playCellScale = planPlayCells(firstFrame, lastFrame)
+            if (!_playing.value || session != playSession) return@launch
+            Log.i("VT/Anim", "play cells: scale ${playCellScale ?: "off"}, on GPU ${playCells.size}, mode ${playProxyMode.code}")
+            refreshFormAliases()   // рисунки текущего кадра начинают грузиться сразу, во время разогрева
             val pre = com.vibetoon.domain.render.PlayWarmup.prebuildFrames(settings.fps, startFrame, firstFrame, lastFrame)
             var left = pre.size
             var noticed = false
@@ -17264,7 +17502,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (left > 0 && (RenderNative.pendingUploadBytes() <= 0L || elapsed >= com.vibetoon.domain.render.PlayWarmup.MAX_MS / 2)) {
                     prebuildPlayScene(pre[pre.size - left]); left--
                 }
-                val formsPending = formInstances().any { (inst, def) -> formCache.fresh(formKey(inst, def, startFrame)) == null } && formQueue.isNotEmpty()
+                val formsPending = formInstances().any { (inst, def) -> formKey(inst, def, startFrame).let { k -> formCache.fresh(k) == null && (playFormFactor == null || formCache.fresh(k.asDraft()) == null) } } && formQueue.isNotEmpty()
                 if (com.vibetoon.domain.render.PlayWarmup.ready(elapsed, RenderNative.pendingUploadBytes(), formsPending, left)) break
                 if (!noticed && elapsed >= com.vibetoon.domain.render.PlayWarmup.NOTICE_MS) { noticed = true; _state.value = UiState.Message("Подготовка Play…") }
                 if (left > 0 && RenderNative.pendingUploadBytes() <= 0L) kotlinx.coroutines.yield() else kotlinx.coroutines.delay(16)
@@ -17273,11 +17511,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Log.i("VT/Anim", "play warmup ${SystemClock.uptimeMillis() - t0} ms, scenes ${pre.size - left}")
             if (_frame.value != startFrame) setFrame(startFrame)
             audioEngine.play(startFrame, settings.fps, ::clipOf, lastFrame + 1)
+            // 0.5.0: «Разрешение при Play» - буфер сцены (фиксированный режим или стартовая ступень «Авто»)
+            RenderHost.view?.setPlaybackScale(com.vibetoon.domain.render.PlaybackProxy.sceneScale(playProxyMode, playAuto.scale))
             RenderHost.view?.setPlayback(true)   // 0.4.0: рисунки кадра грузятся в GL за один vsync
             frameCallback = cb
             Choreographer.getInstance().postFrameCallback(cb)
             Log.i("VT/Anim", "play from frame $startFrame")
         }
+    }
+
+    /**
+     * 0.5.0: пауза - снова 100%. Рисунок кадра покадровых слоёв в полном размере ложится в текстуру слоя (во время Play
+     * показывалась текстура Play); пока он грузится, слой держит рисунок Play ([playCellHold]) - без мигания прежним
+     * рисунком. Формы символов полного качества заказываются сразу (черновые остаются только запасной картинкой).
+     */
+    private fun restoreFullQualityAfterPlay() {
+        playCellHold.clear()
+        val scale = playCellScale
+        val f = _frame.value
+        if (scale != null) for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) continue
+            val file = FrameMath.active(m.cells, f)?.file ?: continue
+            if (cellShown[m.id] != file && playCells.isReady(playCells.key(m.id, file, scale))) playCellHold += m.id
+        }
+        updateCells(f)
+        if (playCellHold.isNotEmpty()) {
+            // страховка: загрузка полного рисунка не удалась - через 3 с слой всё равно показывает свою текстуру
+            val session = playSession
+            viewModelScope.launch {
+                delay(PLAY_HOLD_LIMIT_MS)
+                if (!_playing.value && session == playSession && playCellHold.isNotEmpty()) { playCellHold.clear(); refreshFormAliases(); updateCells(_frame.value) }
+            }
+        }
+        refreshFormAliases()   // форма полного качества текущего кадра - срочно (buildAliases вне Play)
+        val later = deferredFullForms.toList(); deferredFullForms.clear()
+        for (k in later) requestForm(k, urgent = false)
+        lastEvictable = null; pushEvictable()   // текстуры рисунков Play можно вытеснять, пока Play нет
     }
 
     /** Спринт 54: сцена кадра [f] собирается заранее (разогрев Play) и кладётся в кэш сеанса. */
@@ -17300,6 +17569,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _playing.value = false
         audioEngine.pause()
         RenderHost.view?.setPlayback(false)
+        RenderHost.view?.setPlaybackScale(1f)   // 0.5.0: пауза - всегда 100%
         frameCallback?.let { Choreographer.getInstance().removeFrameCallback(it) }
         frameCallback = null
         playSession++
@@ -17309,6 +17579,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshOnion()   // спринт 51: калька, скрытая на время Play (настройка), возвращается на паузе
         // спринт 46: кадр видео при Play был уменьшенным и быстрым - на паузе тот же момент перечитывается чётко
         if (projectId != null) { for (m in media) if (m.kind == MediaKind.VIDEO) videoFrames.forget(m.id); updateVideoFrames(_frame.value) }
+        formInstancesMemo = null; lookaheadFrame = Int.MIN_VALUE
+        if (projectId != null) restoreFullQualityAfterPlay()
         Log.i("VT/Anim", "pause at frame ${_frame.value}")
     }
 

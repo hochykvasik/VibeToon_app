@@ -58,6 +58,9 @@ class AppSettings(context: Context) {
     fun saveExport() { p.edit().putBoolean("compatible_video_export", compatibleVideoExport).putBoolean("perf_hud", perfHud).apply() }
     /** Панель метрик производительности поверх холста (время кадра, отсечённые слои, проходы эффектов). */
     var perfHud by mutableStateOf(p.getBoolean("perf_hud", false))
+    /** 0.5.0: «Разрешение при Play» - код режима PlaybackProxy.Mode (off / auto / 75 / 50), по умолчанию «Авто». */
+    var playProxy by mutableStateOf(com.vibetoon.domain.render.PlaybackProxy.Mode.of(p.getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null)).code)
+    fun savePlayProxy() { p.edit().putString(com.vibetoon.domain.render.PlaybackProxy.PREF, playProxy).apply() }
     /** Векторный режим работы: кисть/ластик автоматически выбирают или создают слой по типу инструмента. */
     var vectorWorkflow by mutableStateOf(p.getBoolean("vector_workflow", false))
     /** Авто-режим пиксельного редактирования: при выборе кисти/ластика слой выбирается или создаётся сам. */
@@ -278,6 +281,7 @@ class AppSettings(context: Context) {
         resetFrameAfterPause = p.getBoolean("reset_frame_after_pause", false)
         compatibleVideoExport = p.getBoolean("compatible_video_export", false)
         perfHud = p.getBoolean("perf_hud", false)
+        playProxy = com.vibetoon.domain.render.PlaybackProxy.Mode.of(p.getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null)).code
         vectorWorkflow = p.getBoolean("vector_workflow", false)
         autoPixelEdit = p.getBoolean("auto_pixel_edit", false)
         onlyEraseSelectedPaths = p.getBoolean("only_erase_selected_paths", false)

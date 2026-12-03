@@ -782,6 +782,12 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     const GLuint editorCurrent = curFbo_, editorScreen = screenFbo_;
     const int editorCreated = fboCreated_;
     fboPool_.clear(); backdropTex_ = backdropFbo_ = 0; fboCreated_ = 0;
+    // 0.5.0: кэш групп и кэш эффектов редактора тоже откладываются (раньше каждый снимок формы символа сбрасывал их
+    // через releaseTargets/setViewport - после каждой готовой формы в Play весь кадр пересчитывался заново)
+    auto editorGroups = std::move(groupCache_);
+    auto editorFx = std::move(fxCache_);
+    const size_t editorFxBytes = fxCacheBytes_;
+    groupCache_.clear(); fxCache_.clear(); fxCacheBytes_ = 0;
     GLuint tex = 0, fbo = 0;
     bool ok = false;
     try {
@@ -841,6 +847,9 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     screenFbo_ = editorScreen;
     endExport();
     releaseTargets();
+    dropFxCache();   // записи снимка (их не должно быть: в снимке кэш эффектов выключен)
+    groupCache_ = std::move(editorGroups);
+    fxCache_ = std::move(editorFx); fxCacheBytes_ = editorFxBytes;
     fboPool_ = std::move(editorPool);
     backdropTex_ = editorBackdropTex; backdropFbo_ = editorBackdropFbo;
     curFbo_ = editorCurrent; fboCreated_ = editorCreated;
@@ -1265,6 +1274,7 @@ void Renderer::clearTextures() {
     dropFxCache();
     // спринт 55: FBO кэша групп (экранного размера), версии и надгробия прошлого проекта тоже отдают память
     dropGroupCache();
+    releaseProxy();   // 0.5.0: уменьшенный кэш групп прошлого проекта
     texGen_.clear();
     droppedTex_.clear();
     bumpEpoch();
@@ -1323,13 +1333,16 @@ void Renderer::setTextureAliases(const int* ids, const int* prim, const int* fal
         texalias::sanitize(a.fr);
         next[ids[i]] = a;
     }
-    bool same = next.size() == aliases_.size();
-    if (same) for (const auto& kv : next) {
+    // 0.5.0: сбрасываются записи кэша эффектов только у слоёв, чья подмена изменилась (раньше - у всех слоёв с подменой:
+    // смена рисунка одного слоя в Play пересчитывала эффекты всех экземпляров символов и слоёв с рисунками Play)
+    std::vector<int> changed;
+    for (const auto& kv : next) {
         const auto o = aliases_.find(kv.first);
-        if (o == aliases_.end() || o->second.primary != kv.second.primary || o->second.fallback != kv.second.fallback) { same = false; break; }
+        if (o == aliases_.end() || o->second.primary != kv.second.primary || o->second.fallback != kv.second.fallback) changed.push_back(kv.first);
     }
+    for (const auto& kv : aliases_) if (next.find(kv.first) == next.end()) changed.push_back(kv.first);
     aliases_.swap(next);
-    if (!same) { bumpEpoch(); for (int i = 0; i < n; ++i) dropFxEntry(ids[i]); }
+    if (!changed.empty()) { bumpEpoch(); for (int id : changed) dropFxEntry(id); }
     ++useClock_;   // пакет 29: формы на экране - самые свежие для LRU
     for (int i = 0; i < n; ++i) {
         if (prim[i] >= 0) texUse_[prim[i]] = useClock_;
@@ -1761,6 +1774,83 @@ bool Renderer::ensureEditorTarget() {
     }
     editorW_ = width_; editorH_ = height_;
     return true;
+}
+
+// ---------------------------------------------------------------- 0.5.0: уменьшенный проход Play
+
+bool Renderer::ensureProxyTarget(int w, int h) {
+    if (proxyTex_ && !playscale::needsRealloc(proxyW_, proxyH_, w, h)) return true;
+    releaseProxy();   // другой размер (поворот экрана во время Play): пул, подложка и кэш групп - тоже под новый размер
+    glGenTextures(1, &proxyTex_);
+    glBindTexture(GL_TEXTURE_2D, proxyTex_);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, &proxyFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, proxyFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, proxyTex_, 0);
+    const bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_FRAMEBUFFER, curFbo_);
+    if (!ok) {   // запасной путь: обычный кадр в полном размере
+        LOGW("playback proxy target incomplete %dx%d", w, h);
+        releaseProxy();
+        return false;
+    }
+    proxyW_ = w; proxyH_ = h;
+    LOGI("playback proxy %dx%d (scale %.2f)", w, h, playScale_);
+    return true;
+}
+
+void Renderer::beginProxyPass(int w, int h) {
+    savedProxyW_ = width_; savedProxyH_ = height_;
+    savedProxyPanX_ = panX_; savedProxyPanY_ = panY_;
+    panX_ = playscale::scaledOffset(panX_, static_cast<float>(w) / static_cast<float>(width_));
+    panY_ = playscale::scaledOffset(panY_, static_cast<float>(h) / static_cast<float>(height_));
+    width_ = w; height_ = h;
+    // буферы групп/наложения/кэша групп - уменьшенного размера (свои), буферы редактора не трогаются
+    std::swap(fboPool_, proxyPool_);
+    std::swap(fboCreated_, proxyCreated_);
+    std::swap(backdropTex_, proxyBackdropTex_);
+    std::swap(backdropFbo_, proxyBackdropFbo_);
+    std::swap(groupCache_, proxyGroupCache_);
+    proxyPass_ = true;
+}
+
+void Renderer::endProxyPass() {
+    if (!proxyPass_) return;
+    std::swap(fboPool_, proxyPool_);
+    std::swap(fboCreated_, proxyCreated_);
+    std::swap(backdropTex_, proxyBackdropTex_);
+    std::swap(backdropFbo_, proxyBackdropFbo_);
+    std::swap(groupCache_, proxyGroupCache_);
+    width_ = savedProxyW_; height_ = savedProxyH_;
+    panX_ = savedProxyPanX_; panY_ = savedProxyPanY_;
+    proxyPass_ = false;
+}
+
+void Renderer::releaseProxy() {
+    if (proxyPass_) return;   // буферы сейчас подменены - освобождение после endProxyPass
+    for (const Fbo& f : proxyPool_) {
+        glDeleteFramebuffers(1, &f.fbo);
+        glDeleteTextures(1, &f.tex);
+    }
+    proxyPool_.clear();
+    proxyCreated_ = 0;
+    for (auto& kv : proxyGroupCache_) {
+        if (!kv.second.st.hasCache) continue;
+        if (kv.second.fbo.fbo) glDeleteFramebuffers(1, &kv.second.fbo.fbo);
+        if (kv.second.fbo.tex) glDeleteTextures(1, &kv.second.fbo.tex);
+    }
+    proxyGroupCache_.clear();
+    if (proxyBackdropFbo_) glDeleteFramebuffers(1, &proxyBackdropFbo_);
+    if (proxyBackdropTex_) glDeleteTextures(1, &proxyBackdropTex_);
+    proxyBackdropFbo_ = proxyBackdropTex_ = 0;
+    if (proxyFbo_) glDeleteFramebuffers(1, &proxyFbo_);
+    if (proxyTex_) glDeleteTextures(1, &proxyTex_);
+    proxyFbo_ = proxyTex_ = 0;
+    proxyW_ = proxyH_ = 0;
 }
 
 void Renderer::releaseEditorTarget() {
@@ -2367,17 +2457,29 @@ void Renderer::gcGroupCache() {
 bool Renderer::drawFrame() {
     uploadPending();
 
+    // 0.5.0: «Разрешение при Play» - во время Play сцена рисуется в уменьшенный буфер и растягивается на окно одним blit
+    // (только GPU). Пауза, рисование, экспорт и снимки - всегда полный размер (PlaybackScalePolicy::active).
+    const int fullW = width_, fullH = height_;
+    const bool proxyWanted = playscale::active(playback_, playScale_, exportMode_, screenFbo_, paintActive_);
+    if (!proxyWanted && (proxyTex_ || !proxyPool_.empty() || proxyBackdropTex_ || !proxyGroupCache_.empty())) releaseProxy();
+    bool viaProxy = false;
+    if (proxyWanted) {
+        const int pw = playscale::scaled(width_, playScale_), ph = playscale::scaled(height_, playScale_);
+        if (ensureProxyTarget(pw, ph)) { beginProxyPass(pw, ph); viaProxy = true; }
+    }
+
     // Кадр редактора - во внутренний FBO: наложения читают подложку из него, а не из окна.
     GLuint root = screenFbo_;
-    if (frametarget::renderViaOffscreen(screenFbo_, exportMode_) && ensureEditorTarget()) root = editorFbo_;
-    const bool viaEditor = root != 0 && root == editorFbo_;
+    if (viaProxy) root = proxyFbo_;
+    else if (frametarget::renderViaOffscreen(screenFbo_, exportMode_) && ensureEditorTarget()) root = editorFbo_;
+    const bool viaEditor = !viaProxy && root != 0 && root == editorFbo_;
     glDisable(GL_SCISSOR_TEST);   // очистка цели - целиком, вне зависимости от прошлого кадра
     bindTarget(root);
     if (transparentCapture_) glClearColor(0.f, 0.f, 0.f, 0.f);
     else if (exportMode_) glClearColor(bg_[0], bg_[1], bg_[2], 1.f);
     else glClearColor(0.2f, 0.2f, 0.22f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
-    if (!progSolid_ || !progTex_ || !progBlend_) return false;
+    if (!progSolid_ || !progTex_ || !progBlend_) { if (viaProxy) endProxyPass(); return false; }
 
     glBindVertexArray(vao_);
     GLfloat mvp[9];
@@ -2565,6 +2667,14 @@ bool Renderer::drawFrame() {
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         glBlitFramebuffer(0, 0, width_, height_, 0, 0, width_, height_, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     }
+    if (viaProxy) {
+        // 0.5.0: уменьшенный кадр -> окно с линейной фильтрацией (растяжение на GPU, без копий в память)
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, proxyFbo_);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBlitFramebuffer(0, 0, proxyW_, proxyH_, 0, 0, fullW, fullH, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        if (groupCacheOn) gcGroupCache();   // записи уменьшенного кэша групп возвращаются в уменьшенный пул
+        endProxyPass();
+    }
     if (viaEditor) {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, editorFbo_);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
@@ -2574,7 +2684,7 @@ bool Renderer::drawFrame() {
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);   // рамка выделения может выходить за холст
     if (!exportMode_) gcFxCache();
-    if (groupCacheOn) gcGroupCache();
+    if (groupCacheOn && !viaProxy) gcGroupCache();
     if (!exportMode_) drawSelection();
     glBindVertexArray(0);
     if (glerr::frameCheckDue(++frameNo_, exportMode_)) checkGl("drawFrame");   // спринт 55: не каждый кадр (синхронизация драйвера)
@@ -2600,6 +2710,7 @@ void Renderer::release() {
     textureBytes_ = 0;
     releaseTargets();
     releaseEditorTarget();
+    releaseProxy();   // 0.5.0
     paintFreeTargets();
     sandboxFree();   // 0.3.2: цели песочницы конструктора кистей
     for (GLuint& gt : grainTex_) { if (gt) glDeleteTextures(1, &gt); gt = 0; }
