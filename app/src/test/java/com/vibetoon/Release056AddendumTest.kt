@@ -148,11 +148,12 @@ class Release056AddendumTest {
         val msg = body(vm, "private fun brushStudioMessage(text: String)")
         assertTrue(msg.contains("if (_brushStudio.value) _studioMessage.value = text else _state.value = UiState.Message(text)"))
         val from = body(vm, "fun importBrushQrFrom(uri: Uri)")
-        assertTrue(from.contains("brushStudioMessage(com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru)"))
+        // 0.5.7: ошибка чтения картинки - в окне импорта (brushImportFailed), см. Release057QrImportTest
+        assertTrue(from.contains("brushImportFailed(true, "))
         assertFalse("ошибка QR больше не уходит на холст напрямую", from.contains("_state.value = UiState.Message("))
         val imp = body(vm, "fun importBrushQrText(")
         assertFalse(imp.contains("_state.value = UiState.Message("))
-        assertTrue(Regex("""brushStudioMessage\(""").findAll(imp).count() >= 4)
+        assertTrue(Regex("""brushStudioMessage\(""").findAll(imp).count() >= 1)
         assertTrue(body(vm, "fun saveBrushQrTo(").contains("brushStudioMessage(if (ok) \"QR-код кисти сохранён\" else \"Не удалось сохранить QR-код\")"))
         // закрытие конструктора убирает его сообщение и отложенный выбор
         assertTrue(vm.contains("fun closeBrushStudio() { _brushStudio.value = false; _studioMessage.value = null; _brushImported.value = null;"))
@@ -169,7 +170,7 @@ class Release056AddendumTest {
     @Test fun portraitStudioUsesIconsAndChoiceMenus() {
         val studio = kt("ui/shell/BrushStudioDialog.kt")
         val actions = studio.substring(studio.indexOf("@Composable fun Actions("), studio.indexOf("@Composable fun Sandbox("))
-        assertTrue(actions.contains("@Composable fun Actions(compact: Boolean = false)"))
+        assertTrue(actions.contains("@Composable fun Actions() {"))   // 0.5.7: значки в обеих ориентациях
         for (icon in listOf("Icons.Default.Add, \"Новая\"", "Icons.Default.ContentCopy, \"Дублировать\"", "Icons.Default.Delete, \"Удалить\"",
                 "Icons.Default.Download, \"Импорт…\"", "Icons.Default.Upload, \"Экспорт…\""))
             assertTrue(icon, actions.contains(icon))
@@ -177,10 +178,7 @@ class Release056AddendumTest {
         // цели урока про файл и QR в портрете - на стрелках
         assertTrue(actions.contains("Modifier.coachTarget(\"studio:import\").coachTarget(\"studio:qrin\")"))
         assertTrue(actions.contains("Modifier.coachTarget(\"studio:export\").coachTarget(\"studio:exportall\").coachTarget(\"studio:qr\")"))
-        // альбомная раскладка - прежние кнопки (без вопроса пользователю не меняем)
-        assertTrue(actions.contains("Text(\"Экспорт всех…\", fontSize = 12.sp)") && actions.contains("Text(\"Из QR-кода…\", fontSize = 12.sp)"))
-        assertTrue(studio.contains("Actions(compact = true)"))
-        assertTrue(studio.contains("if (d == null) Column(Modifier.fillMaxWidth()) { Actions(compact = !two) }"))
+        assertTrue(studio.contains("if (d == null) Column(Modifier.fillMaxWidth()) { Actions() }"))
         // подписи значков переводятся для диктора
         assertTrue(studio.contains("androidx.compose.material3.Icon(icon, L(desc), modifier = Modifier.size(24.dp))"))
         // выбор способа

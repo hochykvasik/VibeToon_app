@@ -2607,7 +2607,7 @@ The "Pattern texture" tab: "Pattern" → "Choose image…". "Canvas" keeps the p
 The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.|「ダイナミクス」タブ：「速度 → 太さ」、「速度 → 不透明度」、「速度 → ぼかし」は描く速さで変わります。「筆圧 → 太さ」、「筆圧 → 不透明度」、「筆圧の調整」はペンでのみ働きます：指には筆圧がありません。
 The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".|「設定」タブ：「最小の太さ」と「最大の太さ」はどの筆圧・速度でもスタンプを制限します。「描画モード」はストロークが絵にどう重なるかです：「通常」、「加算」、「スクリーン」、「背面」。
 Sandbox|試し描き
-Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.|白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。
+Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.|白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。 縦向きでは「試し描きを折りたたむ」で領域を隠し、スライダーの場所を広げます。
 brush studio, the white area|ブラシスタジオ、白い領域
 below the sandbox|試し描きの下
 Save and draw|保存して描く
@@ -2876,7 +2876,7 @@ QR code…|QR コード…
 From QR code…|QR コードから…
 Brush QR code|ブラシの QR コード
 The brush does not fit in a QR code: transfer it as a .vtbrush package|ブラシが QR コードに収まりません：.vtbrush パッケージで転送してください
-Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”|別のデバイスの VibeToon で読み取ってください：「ブラシスタジオ…」→「QR コードから…」
+Scan it in VibeToon on another device: “Brush studio…” → “Import…” → “From QR code (picture)”|別のデバイスの VibeToon で読み取ってください：「ブラシスタジオ…」→「読み込む…」→「QR コードから（画像）」
 The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package|テクスチャが QR コードに収まりませんでした（{}）：受け取った人にはテクスチャなしのブラシが届きます。テクスチャごと送るには .vtbrush パッケージを共有してください
 Save PNG…|PNG を保存…
 Brush from QR code|QR コードからブラシ
@@ -3135,7 +3135,7 @@ When a drawing of a frame-by-frame layer gets shorter (“−”, the frame hand
 Drawing length: {} · following drawings pulled up ({})|絵の長さ：{} · 後ろの絵を詰めました（{}）
 Could not create the project|プロジェクトを作成できませんでした
 The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|スタジオは今描いているブラシで開きます（内蔵ブラシはコピーになります）。上の列：「新規」（＋）は現在の設定からブラシを作成し、「複製」（2枚のページ）は選択中のブラシをコピーし、「削除」（ゴミ箱）は削除します。編集は下書きです：「保存」で書き込み、「完了」も未保存の内容を保存してウィンドウを閉じます。
-The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.|矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。横向きでは別々のボタンです。こうしてブラシを共有したり、別のデバイスに移したりします。
+The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.|矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。こうしてブラシを共有したり、別のデバイスに移したりします。
 “To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.|「QR コードへ」で選択中のブラシの QR コードを表示します：別のデバイスで画面から直接読み取れ、画像として共有・保存もできます。「QR コードから（画像）」でカメラの写真や画像から QR コードを読み取り、そのブラシをすぐに選択します。大きなテクスチャは QR コードに入りません。.vtbrush ファイルならテクスチャごとブラシを運べます。
 Import brushes|ブラシの読み込み
 Export brushes|ブラシの書き出し
@@ -3150,8 +3150,16 @@ brush studio, the up arrow in the top row|ブラシスタジオ、上の列の�
 brush studio, the down arrow in the top row|ブラシスタジオ、上の列の下向き矢印
 the choice window after “Export…”|「書き出し…」の後の選択ウィンドウ
 the choice window after “Import…”|「読み込む…」の後の選択ウィンドウ
-the choice window after “Export…” (in landscape: “QR code…”)|「書き出し…」の後の選択ウィンドウ（横向きでは「QR コード…」）
-the choice window after “Import…” (in landscape: “From QR code…”)|「読み込む…」の後の選択ウィンドウ（横向きでは「QR コードから…」）
+Could not open the picture: choose a PNG or JPEG with a QR code|画像を開けませんでした：QR コード入りの PNG または JPEG を選んでください
+Reading the QR code from the picture…|画像から QR コードを読み取り中…
+Reading the brush file…|ブラシファイルを読み込み中…
+A VibeToon brush QR code works: a saved picture, a screenshot or a photo, with the whole code in the frame|VibeToon のブラシ QR コードが使えます：保存した画像、スクリーンショット、写真のどれでも、コード全体が写っていれば大丈夫です
+Another picture…|別の画像…
+Another file…|別のファイル…
+Hide|隠す
+Collapse sandbox|試し描きを折りたたむ
+Expand sandbox|試し描きを広げる
+below the sandbox, on the left (in portrait)|試し描きの下、左側（縦向き）
 """
 
 JA_BY_RU = r"""

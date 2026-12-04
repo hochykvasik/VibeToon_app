@@ -10408,33 +10408,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Импорт кистей из файла: проверка, повреждённые записи пропускаются, существующие кисти не затираются. */
     fun importBrushesFrom(uri: Uri) {
+        // 0.5.7: чтение и ошибка - в окне импорта (BrushImportStatusDialog), а не строкой на холсте под окнами
+        _brushImportStatus.value = BrushImportStatus(qr = false, reading = true)
         viewModelScope.launch {
             // 0.3.0: пакет .vtbrush (ZIP: brushes.json + textures/*.png) или JSON-файл кистей версии 1/2
             val tooBig = ByteArray(0)
             val bytes = withContext(Dispatchers.IO) {
                 runCatching { getApplication<Application>().contentResolver.openInputStream(uri)?.use { readCappedBytes(it, com.vibetoon.domain.paint.BrushPackage.MAX_PACKAGE_BYTES) ?: tooBig } }.getOrNull()
             }
-            if (bytes == null) { _state.value = UiState.Message("Не удалось открыть файл"); return@launch }
-            if (bytes === tooBig) { _state.value = UiState.Message(com.vibetoon.domain.paint.ExchangeError.TOO_BIG.ru); return@launch }
+            if (bytes == null) { brushImportFailed(false, "Не удалось открыть файл"); return@launch }
+            if (bytes === tooBig) { brushImportFailed(false, com.vibetoon.domain.paint.ExchangeError.TOO_BIG.ru); return@launch }
             if (!customBrushesLoaded) reloadCustomBrushes()
             val cur = _customBrushes.value
             val r = withContext(Dispatchers.Default) { com.vibetoon.domain.paint.BrushPackage.read(bytes, cur.map { it.id }.toSet()) }
-            if (!r.ok) { _state.value = UiState.Message(com.vibetoon.domain.paint.BrushExchange.report(r)); return@launch }
+            if (!r.ok) { brushImportFailed(false, com.vibetoon.domain.paint.BrushExchange.report(r)); return@launch }
             val merged = com.vibetoon.domain.paint.BrushExchange.merge(cur, r.items)
+            if (merged.size == cur.size) { brushImportFailed(false, "Своих кистей уже 100: удалите ненужные"); return@launch }
             val tex = _customTextures.value + r.textures
             val usedTex = com.vibetoon.domain.paint.BrushExchange.referencedTextures(merged).mapNotNull { tex[it] }
             if (com.vibetoon.domain.paint.BrushTextures.encodedSize(usedTex) > com.vibetoon.domain.paint.BrushTextures.BUDGET_BYTES) {
-                _state.value = UiState.Message(com.vibetoon.domain.paint.TextureError.BUDGET.ru); return@launch
+                brushImportFailed(false, com.vibetoon.domain.paint.TextureError.BUDGET.ru); return@launch
             }
             storeCustomBrushes(merged, tex)
             requestBrushPreviews()
+            _brushImportStatus.value = null
             val added = merged.size - cur.size
-            _state.value = UiState.Message(
+            brushStudioMessage(
                 if (added < r.items.size) "Импортировано кистей: $added, не поместилось: ${r.items.size - added} (не больше 100)"
                 else com.vibetoon.domain.paint.BrushExchange.report(r)
             )
         }
     }
+
+    /**
+     * 0.5.7: импорт кистей идёт: [reading] - файл или картинка читается, [error] - чем закончилось неудачно. Окно
+     * импорта (BrushImportStatusDialog) показывается, пока значение не null: в конструкторе, а без него - над
+     * холстом; ошибка не уходит строкой на холст позади окон. [qr] - картинка QR-кода, иначе файл .vtbrush.
+     */
+    data class BrushImportStatus(val qr: Boolean, val reading: Boolean, val error: String? = null)
+    private val _brushImportStatus = MutableStateFlow<BrushImportStatus?>(null)
+    val brushImportStatus: StateFlow<BrushImportStatus?> = _brushImportStatus.asStateFlow()
+    fun dismissBrushImportStatus() { _brushImportStatus.value = null }
+    private fun brushImportFailed(qr: Boolean, text: String) { _brushImportStatus.value = BrushImportStatus(qr, reading = false, error = text) }
 
     // ---- 0.4.0: кисть через QR-код (BrushQr: компактный JSON кисти в QR, текстуры - внутри, если помещаются, иначе ссылкой) ----
     /** QR-строка кисти [preset]; [extra] - ещё не сохранённые текстуры черновика конструктора. null - не помещается. */
@@ -10515,29 +10530,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Импорт кисти с картинки QR (фото камеры, скриншот, файл). */
     fun importBrushQrFrom(uri: Uri) {
+        _brushImportStatus.value = BrushImportStatus(qr = true, reading = true)
         viewModelScope.launch {
-            val text = withContext(Dispatchers.Default) {
-                runCatching { com.vibetoon.data.QrImages.decodeUri(getApplication(), uri) }.getOrNull()
+            val read = withContext(Dispatchers.Default) {
+                runCatching { com.vibetoon.data.QrImages.readUri(getApplication(), uri) }.getOrNull()
             }
-            // 0.5.6 (дополнение): при открытом конструкторе ошибка видна в его окне, а не на холсте под ним
-            if (text == null) { brushStudioMessage(com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru); return@launch }
-            importBrushQrText(text)
+            val text = read?.text
+            // 0.5.7: ошибка - в окне импорта QR (и в конструкторе, и из меню ⋮), не на холсте
+            if (text == null) {
+                brushImportFailed(true, if (read?.opened == true) com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru
+                    else "Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом")
+                return@launch
+            }
+            val err = importBrushQrText(text)
+            if (err != null) brushImportFailed(true, err) else _brushImportStatus.value = null
         }
     }
 
     /** Строка QR -> своя кисть: новая запись (существующие не затираются), текстуры - из QR или свои по id-хешу. */
-    fun importBrushQrText(text: String) {
+    /** null - кисть добавлена и выбрана; иначе текст ошибки (его показывает окно импорта). */
+    fun importBrushQrText(text: String): String? {
         if (!customBrushesLoaded) reloadCustomBrushes()
         val cur = _customBrushes.value
         val q = com.vibetoon.domain.paint.BrushQr.decode(text, cur.map { it.id }.toSet(), _customTextures.value)
         val r = q.result
-        if (!q.ok || r == null) { brushStudioMessage(com.vibetoon.domain.paint.BrushQr.report(q)); return }
+        if (!q.ok || r == null) return com.vibetoon.domain.paint.BrushQr.report(q)
         val merged = com.vibetoon.domain.paint.BrushExchange.merge(cur, r.items)
-        if (merged.size == cur.size) { brushStudioMessage("Своих кистей уже 100: удалите ненужные"); return }
+        if (merged.size == cur.size) return "Своих кистей уже 100: удалите ненужные"
         val tex = _customTextures.value + r.textures
         val usedTex = com.vibetoon.domain.paint.BrushExchange.referencedTextures(merged).mapNotNull { tex[it] }
         if (com.vibetoon.domain.paint.BrushTextures.encodedSize(usedTex) > com.vibetoon.domain.paint.BrushTextures.BUDGET_BYTES) {
-            brushStudioMessage(com.vibetoon.domain.paint.TextureError.BUDGET.ru); return
+            return com.vibetoon.domain.paint.TextureError.BUDGET.ru
         }
         storeCustomBrushes(merged, tex)
         // 0.5.6 (дополнение): импортированная кисть сразу активна (кисть - кистью, ластик - ластиком) и открывается в
@@ -10551,6 +10574,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         requestBrushPreviews()
         brushStudioMessage(com.vibetoon.domain.paint.BrushQr.report(q))
         if (q.missingTextures.isNotEmpty()) _brushQrNotice.value = com.vibetoon.domain.paint.BrushQr.report(q)   // 0.4.8: окно, а не только строка
+        return null
     }
 
     private val _brushQrNotice = MutableStateFlow<String?>(null)
@@ -10576,6 +10600,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- 0.3.0: конструктор кистей (экран «Свои кисти»: создать, дублировать, переименовать, удалить, импорт/экспорт, песочница) ----
     private val _brushStudio = MutableStateFlow(false)
+    // 0.5.7: песочница конструктора в портрете свёрнута (false) или развёрнута - помнится между открытиями окна
+    private val _studioSandboxOpen = MutableStateFlow(true)
+    val studioSandboxOpen: StateFlow<Boolean> = _studioSandboxOpen.asStateFlow()
+    fun setStudioSandboxOpen(open: Boolean) { _studioSandboxOpen.value = open }
     val brushStudio: StateFlow<Boolean> = _brushStudio.asStateFlow()
     fun openBrushStudio() { if (!customBrushesLoaded) reloadCustomBrushes(); _brushMenu.value = false; _brushStudio.value = true; requestBrushPreviews() }
     fun closeBrushStudio() { _brushStudio.value = false; _studioMessage.value = null; _brushImported.value = null; sandboxClear(); sandboxBitmaps.fill(null) }   // 0.3.2: пара картинок песочницы - сборщику

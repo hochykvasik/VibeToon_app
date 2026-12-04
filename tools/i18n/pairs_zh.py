@@ -2611,7 +2611,7 @@ The "Pattern texture" tab: "Pattern" → "Choose image…". "Canvas" keeps the p
 The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.|“动态”标签页：“速度 → 粗细”、“速度 → 不透明度”、“速度 → 模糊”取决于绘画速度。“压力 → 粗细”、“压力 → 不透明度”和“压力调整”只对笔有效：手指没有压力。
 The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".|“设置”标签页：“最小粗细”和“最大粗细”限制任意压力和速度下的笔印；“混合模式”决定笔画如何叠在绘画上：“正常”、“添加”、“滤色”、“背后”。
 Sandbox|试画区
-Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.|在白色区域绘画 - 这是试画区：笔画使用草稿画笔，项目不会改变。调整任意滑块后，测试笔画会自动重绘。“清除”擦掉区域，“重置画笔”把所有参数恢复为默认值。
+Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.|在白色区域绘画 - 这是试画区：笔画使用草稿画笔，项目不会改变。调整任意滑块后，测试笔画会自动重绘。“清除”擦掉区域，“重置画笔”把所有参数恢复为默认值。 竖屏时，“收起试画区”会隐藏该区域，为滑块腾出更多空间。
 brush studio, the white area|画笔工作室，白色区域
 below the sandbox|试画区下方
 Save and draw|保存并绘画
@@ -2880,7 +2880,7 @@ QR code…|二维码…
 From QR code…|从二维码…
 Brush QR code|画笔二维码
 The brush does not fit in a QR code: transfer it as a .vtbrush package|画笔放不进二维码：请用 .vtbrush 包传送
-Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”|在另一台设备的 VibeToon 中扫描：“画笔工作室…”→“从二维码…”
+Scan it in VibeToon on another device: “Brush studio…” → “Import…” → “From QR code (picture)”|在另一台设备的 VibeToon 中扫描：“画笔工作室…”→“导入…”→“从二维码（图片）”
 The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package|纹理放不进二维码（{}）：对方会收到不含纹理的画笔。要连同纹理发送，请分享 .vtbrush 包
 Save PNG…|保存 PNG…
 Brush from QR code|从二维码导入画笔
@@ -3138,7 +3138,7 @@ When a drawing of a frame-by-frame layer gets shorter (“−”, the frame hand
 Drawing length: {} · following drawings pulled up ({})|绘画长度：{} · 后续绘画已前移（{}）
 Could not create the project|无法创建项目
 The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|画笔工作室会打开你正在使用的画笔（内置画笔会变成副本）。顶部一行：“新建”（+）用当前设置创建画笔，“复制”（两页图标）复制所选画笔，“删除”（垃圾桶）将其移除。修改是草稿：“保存”写入修改，“完成”也会保存未保存的内容并关闭窗口。
-The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.|“导出…”箭头提供：“到文件（.vtbrush）”- 所选画笔连同笔尖和图案图片，“所有自定义画笔到文件（.vtbrush）”或“到二维码”。“导入…”箭头：“从文件（.vtbrush）”或“从二维码（图片）”。横屏时它们是单独的按钮。这样就能分享画笔或把它们移到其他设备。
+The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.|“导出…”箭头提供：“到文件（.vtbrush）”- 所选画笔连同笔尖和图案图片，“所有自定义画笔到文件（.vtbrush）”或“到二维码”。“导入…”箭头：“从文件（.vtbrush）”或“从二维码（图片）”。这样就能分享画笔或把它们移到其他设备。
 “To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.|“到二维码”显示所选画笔的二维码：另一台设备可以直接从屏幕上扫描，图片也可以分享或保存。“从二维码（图片）”从相机拍摄或图片中读取二维码，并立即选中该画笔。大纹理放不进二维码 - .vtbrush 文件可以连同纹理一起传送画笔。
 Import brushes|导入画笔
 Export brushes|导出画笔
@@ -3153,8 +3153,16 @@ brush studio, the up arrow in the top row|画笔工作室，顶部一行的向�
 brush studio, the down arrow in the top row|画笔工作室，顶部一行的向下箭头
 the choice window after “Export…”|“导出…”之后的选择窗口
 the choice window after “Import…”|“导入…”之后的选择窗口
-the choice window after “Export…” (in landscape: “QR code…”)|“导出…”之后的选择窗口（横屏时为“二维码…”）
-the choice window after “Import…” (in landscape: “From QR code…”)|“导入…”之后的选择窗口（横屏时为“从二维码…”）
+Could not open the picture: choose a PNG or JPEG with a QR code|无法打开图片：请选择含二维码的 PNG 或 JPEG
+Reading the QR code from the picture…|正在从图片读取二维码…
+Reading the brush file…|正在读取画笔文件…
+A VibeToon brush QR code works: a saved picture, a screenshot or a photo, with the whole code in the frame|可使用 VibeToon 画笔二维码：保存的图片、截图或照片均可，二维码需完整入镜
+Another picture…|其他图片…
+Another file…|其他文件…
+Hide|隐藏
+Collapse sandbox|收起试画区
+Expand sandbox|展开试画区
+below the sandbox, on the left (in portrait)|试画区下方左侧（竖屏）
 """
 
 ZH_BY_RU = r"""

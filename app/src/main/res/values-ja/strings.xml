@@ -2636,7 +2636,7 @@
     <string name="ui_the_dynamics_tab_speed_thickness_spe">「ダイナミクス」タブ：「速度 → 太さ」、「速度 → 不透明度」、「速度 → ぼかし」は描く速さで変わります。「筆圧 → 太さ」、「筆圧 → 不透明度」、「筆圧の調整」はペンでのみ働きます：指には筆圧がありません。</string>
     <string name="ui_the_settings_tab_min_thickness_and_m">「設定」タブ：「最小の太さ」と「最大の太さ」はどの筆圧・速度でもスタンプを制限します。「描画モード」はストロークが絵にどう重なるかです：「通常」、「加算」、「スクリーン」、「背面」。</string>
     <string name="ui_sandbox">試し描き</string>
-    <string name="ui_draw_on_the_white_area_this_is_the_s">白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。</string>
+    <string name="ui_draw_on_the_white_area_this_is_the_s">白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。 縦向きでは「試し描きを折りたたむ」で領域を隠し、スライダーの場所を広げます。</string>
     <string name="ui_brush_studio_the_white_area">ブラシスタジオ、白い領域</string>
     <string name="ui_below_the_sandbox">試し描きの下</string>
     <string name="ui_save_and_draw">保存して描く</string>
@@ -2906,7 +2906,7 @@
     <string name="ui_from_qr_code">QR コードから…</string>
     <string name="ui_brush_qr_code">ブラシの QR コード</string>
     <string name="ui_the_brush_does_not_fit_in_a_qr_code_">ブラシが QR コードに収まりません：.vtbrush パッケージで転送してください</string>
-    <string name="ui_scan_it_in_vibetoon_on_another_devic">別のデバイスの VibeToon で読み取ってください：「ブラシスタジオ…」→「QR コードから…」</string>
+    <string name="ui_scan_it_in_vibetoon_on_another_devic">別のデバイスの VibeToon で読み取ってください：「ブラシスタジオ…」→「読み込む…」→「QR コードから（画像）」</string>
     <string name="ui_the_texture_did_not_fit_in_the_qr_co">テクスチャが QR コードに収まりませんでした（{}）：受け取った人にはテクスチャなしのブラシが届きます。テクスチャごと送るには .vtbrush パッケージを共有してください</string>
     <string name="ui_save_png">PNG を保存…</string>
     <string name="ui_brush_from_qr_code">QR コードからブラシ</string>
@@ -3172,7 +3172,7 @@
     <string name="ui_drawing_length_following_drawings_pu">絵の長さ：{} · 後ろの絵を詰めました（{}）</string>
     <string name="ui_could_not_create_the_project">プロジェクトを作成できませんでした</string>
     <string name="ui_the_studio_opens_on_the_brush_you_ar_2">スタジオは今描いているブラシで開きます（内蔵ブラシはコピーになります）。上の列：「新規」（＋）は現在の設定からブラシを作成し、「複製」（2枚のページ）は選択中のブラシをコピーし、「削除」（ゴミ箱）は削除します。編集は下書きです：「保存」で書き込み、「完了」も未保存の内容を保存してウィンドウを閉じます。</string>
-    <string name="ui_the_export_arrow_offers_to_file_vtbr">矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。横向きでは別々のボタンです。こうしてブラシを共有したり、別のデバイスに移したりします。</string>
+    <string name="ui_the_export_arrow_offers_to_file_vtbr">矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。こうしてブラシを共有したり、別のデバイスに移したりします。</string>
     <string name="ui_to_qr_code_shows_the_qr_code_of_the_">「QR コードへ」で選択中のブラシの QR コードを表示します：別のデバイスで画面から直接読み取れ、画像として共有・保存もできます。「QR コードから（画像）」でカメラの写真や画像から QR コードを読み取り、そのブラシをすぐに選択します。大きなテクスチャは QR コードに入りません。.vtbrush ファイルならテクスチャごとブラシを運べます。</string>
     <string name="ui_import_brushes_2">ブラシの読み込み</string>
     <string name="ui_export_brushes_2">ブラシの書き出し</string>
@@ -3187,6 +3187,14 @@
     <string name="ui_brush_studio_the_down_arrow_in_the_t">ブラシスタジオ、上の列の下向き矢印</string>
     <string name="ui_the_choice_window_after_export">「書き出し…」の後の選択ウィンドウ</string>
     <string name="ui_the_choice_window_after_import">「読み込む…」の後の選択ウィンドウ</string>
-    <string name="ui_the_choice_window_after_export_in_la">「書き出し…」の後の選択ウィンドウ（横向きでは「QR コード…」）</string>
-    <string name="ui_the_choice_window_after_import_in_la">「読み込む…」の後の選択ウィンドウ（横向きでは「QR コードから…」）</string>
+    <string name="ui_could_not_open_the_picture_choose_a_">画像を開けませんでした：QR コード入りの PNG または JPEG を選んでください</string>
+    <string name="ui_reading_the_qr_code_from_the_picture">画像から QR コードを読み取り中…</string>
+    <string name="ui_reading_the_brush_file">ブラシファイルを読み込み中…</string>
+    <string name="ui_a_vibetoon_brush_qr_code_works_a_sav">VibeToon のブラシ QR コードが使えます：保存した画像、スクリーンショット、写真のどれでも、コード全体が写っていれば大丈夫です</string>
+    <string name="ui_another_picture">別の画像…</string>
+    <string name="ui_another_file">別のファイル…</string>
+    <string name="ui_hide">隠す</string>
+    <string name="ui_collapse_sandbox">試し描きを折りたたむ</string>
+    <string name="ui_expand_sandbox">試し描きを広げる</string>
+    <string name="ui_below_the_sandbox_on_the_left_in_por">試し描きの下、左側（縦向き）</string>
 </resources>
