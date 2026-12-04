@@ -755,6 +755,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ghosts = emptyList(); heldCellIds = emptySet()
         tweenGhosts = emptyList(); tweenGhostNodes = emptyMap(); tweenKeyMemo = null; tweenUnitMemo = null; tweenUnitUsed = null; _cellPick.value = null; frameClip = null; _hasFrameClip.value = false; tweenStamp = null; tweenSilent = emptySet()
         _cellMap.value = emptyMap(); _cellSpans.value = emptyMap(); _duplicateAsk.value = null
+        _mergeGuard.value = null   // 0.5.6: окно «Слияние с символом» прошлого проекта не всплывает в следующем (id слоёв там другие)
         _perspTool.value = false
         _perspOverlay.value = FloatArray(0)
         _meshOverlay.value = MeshOverlay()
@@ -7349,6 +7350,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun commitCells(id: Int, cells: List<FrameCell>, goto: Int, message: String, undoKey: String? = null) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
+        closeLiquifyStroke()   // 0.5.6: рисунок под плейхедом может смениться без setFrame - мазок Liquify закрывается по своему рисунку
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         media[i] = media[i].copy(cells = cells)
@@ -7367,6 +7369,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                allowShrink: Boolean = false) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
+        // 0.5.6: подтяжка («−») и другие правки рисунков меняют рисунок под плейхедом через updateCells, без setFrame -
+        // мазок Liquify закрывается до записи истории и подмены рисунка (как при смене кадра, 0.5.5)
+        closeLiquifyStroke()
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         val oldDuration = duration()
