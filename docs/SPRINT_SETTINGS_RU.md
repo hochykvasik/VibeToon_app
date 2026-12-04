@@ -230,7 +230,7 @@
 - **`FrameGroup.resize(..., pull, keepTail)`:** хвост за группой при `delta < 0` сдвигается на `groupEnd - oldGroupEnd` (старый конец — `FrameMath.end` последнего выделенного рисунка); при росте — прежний `push`.
 - **Проводка MainViewModel:** `pullOnShrink()`; `pull = pullOnShrink(), keepTail = autoLengthOn()` в `nudgeFrameLength`, `resizeFrameCell` (правая ручка), `planCellResize`, `previewCellResizeDuration` (группа), `resizeFrameGroup`. Левая ручка (`resizeStart`) — без подтяжки. Undo — прежние `commitCellEdit`/`commitGroup` (ключи `framelen…`/`grouplen…`), одна запись. Сообщения — `cellLengthNote(len, moved, pulled)`.
 - **Лист «Новый проект»:** `domain/project/NewProjectClose` — одноразовый `request()`, `HIDE_TIMEOUT_MS` = 600, `stuckHidden(opened, currentHidden, targetHidden)`. `NewProjectSheet`: «Отмена»/«Создать» → `withTimeoutOrNull(HIDE_TIMEOUT_MS) { sheetState.hide() }`, в `finally` — снять лист/создать; `onDismissRequest` — через `closer.request()`; сторож `LaunchedEffect(sheetState)`: после `targetValue != Hidden` ждёт `current == target == Hidden` и снимает лист. `AppViewModel.create`: `AtomicBoolean creating` (`compareAndSet`, сброс в `finally`), ошибка → «Не удалось создать проект».
-- **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (33).
+- **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (32).
 
 ### 0.5.4: «Слияние с символом» без потери анимации, единый журнал 0.4.8–0.5.3, тело релиза
 
