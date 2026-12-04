@@ -96,7 +96,8 @@ class Release056CanvasTest {
     @Test fun ciRunsNativePolicyTestIn64And32Bit() {
         val ci = text("../.github/workflows/android-build.yml")
         assertTrue(ci.contains("app/src/test/cpp/UploadVerifyPolicyTest.cpp -o /tmp/vibetoon-upload-verify-test"))
-        assertTrue(ci.contains("UploadBudgetPolicyTest UploadVerifyPolicyTest; do"))
+        // 32-битный прогон (в середине списка: конец списка проверяет Release040PlaybackTest)
+        assertTrue(ci.contains("MeshPackPolicyTest UploadVerifyPolicyTest CropPolicyTest"))
         assertTrue(file("src/test/cpp/UploadVerifyPolicyTest.cpp").exists())
     }
 
