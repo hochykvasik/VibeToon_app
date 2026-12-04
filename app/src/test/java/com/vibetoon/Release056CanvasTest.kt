@@ -76,7 +76,9 @@ class Release056CanvasTest {
 
     @Test fun verifyStateLivesPerContext() {
         val r = text("src/main/cpp/render/Renderer.cpp")
-        assertTrue(r.contains("verifyFbo_ = 0; uploadVerify_ = uploadverify::State(); uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;"))
+        assertTrue(r.contains("verifyFbo_ = 0; uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;"))
+        // дополнение 0.5.6: новый контекст начинает с состояния по GL_RENDERER (Mali - сразу новые текстуры)
+        assertTrue(r.contains("uploadVerify_ = uploadverify::initial(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));"))
         assertTrue(r.contains("if (verifyFbo_) glDeleteFramebuffers(1, &verifyFbo_);"))
         val h = text("src/main/cpp/render/Renderer.h")
         assertTrue(h.contains("#include \"render/UploadVerifyPolicy.h\""))

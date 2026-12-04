@@ -303,6 +303,7 @@ GLuint Renderer::grainTexture(int kind, const uint8_t* bytes) {
     glGenTextures(1, &t);
     glBindTexture(GL_TEXTURE_2D, t);
     glTexStorage2D(GL_TEXTURE_2D, 1, GL_R8, kGrainSize, kGrainSize);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);   // 0.5.6 (дополнение): байты зерна - из памяти, не смещение в чужом PBO
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kGrainSize, kGrainSize, GL_RED, GL_UNSIGNED_BYTE, bytes);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -343,6 +344,7 @@ GLuint Renderer::brushTexture(uint64_t key, bool repeat, const uint8_t* bytes, i
     glGenTextures(1, &t);
     glBindTexture(GL_TEXTURE_2D, t);
     glTexStorage2D(GL_TEXTURE_2D, levels, GL_R8, w, h);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);   // 0.5.6 (дополнение): маска кончика/узора - из памяти, не из PBO
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RED, GL_UNSIGNED_BYTE, bytes);
     glGenerateMipmap(GL_TEXTURE_2D);

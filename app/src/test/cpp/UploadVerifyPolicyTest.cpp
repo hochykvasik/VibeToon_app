@@ -37,6 +37,31 @@ int main() {
     d = after(d, false, true);                         // запись «через PBO» при выключенном PBO не бывает - не включает
     assert(d.reuseOff);
 
+    // ---- 0.5.6 (дополнение): Mali - сразу новая текстура на каждый рисунок кадра
+    assert(rewriteUnsafeGpu("Mali-G76 MC4"));       // Realme RMX3085 (Helio G95)
+    assert(rewriteUnsafeGpu("Mali-G52 MC2"));       // Redmi Note (Helio G99/G100)
+    assert(rewriteUnsafeGpu("ARM Mali-G57"));
+    assert(rewriteUnsafeGpu("mali-t880"));          // регистр не важен
+    assert(!rewriteUnsafeGpu("Adreno (TM) 650"));
+    assert(!rewriteUnsafeGpu("PowerVR Rogue GE8320"));
+    assert(rewriteUnsafeGpu("Immortalis-G715"));    // старшая линейка ARM, тот же драйвер Mali
+    assert(!rewriteUnsafeGpu("Adreno (TM) 740"));
+    assert(containsNoCase("XMALIX", "mali") && !containsNoCase("MAL", "mali") && !containsNoCase("abc", ""));
+    assert(!rewriteUnsafeGpu("Mal"));
+    assert(!rewriteUnsafeGpu(""));
+    assert(!rewriteUnsafeGpu(nullptr));
+    State mali = initial("Mali-G76 MC4");
+    assert(mali.reuseOff && mali.byGpu && !reuseAllowed(mali) && !pboAllowed(mali) && !shouldVerify(mali));
+    mali = after(mali, true, false);
+    assert(mali.reuseOff);                            // удачная проверка не возвращает перезапись на Mali
+    State adreno = initial("Adreno (TM) 650");
+    assert(!adreno.reuseOff && !adreno.byGpu && reuseAllowed(adreno) && shouldVerify(adreno));
+    assert(!initial(nullptr).reuseOff);               // нет имени GPU - прежний путь с проверкой
+    State err = afterWriteError(initial("Adreno (TM) 650"));
+    assert(err.reuseOff && !err.byGpu && !reuseAllowed(err) && !shouldVerify(err));
+    err = after(err, true, false);
+    assert(err.reuseOff);                             // ошибка записи не забывается до нового контекста
+
     // ---- выбор текселей
     const int w = 128, h = 64;
     auto empty = canvas(w, h);

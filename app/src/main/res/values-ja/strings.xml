@@ -3171,4 +3171,22 @@
     <string name="ui_when_a_drawing_of_a_frame_by_frame_l">コマ撮りレイヤーの絵を短くすると（「−」、枠のハンドル、グループ）、後ろの絵が空いたコマへ左に詰められ、絵どうしの間隔はそのまま残ります。オフ：以前のように空白の間隔が残ります。元に戻すで一度に戻せます</string>
     <string name="ui_drawing_length_following_drawings_pu">絵の長さ：{} · 後ろの絵を詰めました（{}）</string>
     <string name="ui_could_not_create_the_project">プロジェクトを作成できませんでした</string>
+    <string name="ui_the_studio_opens_on_the_brush_you_ar_2">スタジオは今描いているブラシで開きます（内蔵ブラシはコピーになります）。上の列：「新規」（＋）は現在の設定からブラシを作成し、「複製」（2枚のページ）は選択中のブラシをコピーし、「削除」（ゴミ箱）は削除します。編集は下書きです：「保存」で書き込み、「完了」も未保存の内容を保存してウィンドウを閉じます。</string>
+    <string name="ui_the_export_arrow_offers_to_file_vtbr">矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。横向きでは別々のボタンです。こうしてブラシを共有したり、別のデバイスに移したりします。</string>
+    <string name="ui_to_qr_code_shows_the_qr_code_of_the_">「QR コードへ」で選択中のブラシの QR コードを表示します：別のデバイスで画面から直接読み取れ、画像として共有・保存もできます。「QR コードから（画像）」でカメラの写真や画像から QR コードを読み取り、そのブラシをすぐに選択します。大きなテクスチャは QR コードに入りません。.vtbrush ファイルならテクスチャごとブラシを運べます。</string>
+    <string name="ui_import_brushes_2">ブラシの読み込み</string>
+    <string name="ui_export_brushes_2">ブラシの書き出し</string>
+    <string name="ui_from_file_vtbrush">ファイルから（.vtbrush）</string>
+    <string name="ui_from_qr_code_picture">QR コードから（画像）</string>
+    <string name="ui_to_file_vtbrush">ファイルへ（.vtbrush）</string>
+    <string name="ui_all_custom_brushes_to_file_vtbrush">すべてのカスタムブラシをファイルへ（.vtbrush）</string>
+    <string name="ui_to_qr_code">QR コードへ</string>
+    <string name="ui_brushes_are_added_to_your_own_existi">ブラシはカスタムブラシに追加され、既存のブラシは変更されません</string>
+    <string name="ui_save_the_copy_of_the_built_in_brush_">内蔵ブラシのコピーは先に保存してください（「保存」）。その後ファイルに書き出せます</string>
+    <string name="ui_brush_studio_the_up_arrow_in_the_top">ブラシスタジオ、上の列の上向き矢印</string>
+    <string name="ui_brush_studio_the_down_arrow_in_the_t">ブラシスタジオ、上の列の下向き矢印</string>
+    <string name="ui_the_choice_window_after_export">「書き出し…」の後の選択ウィンドウ</string>
+    <string name="ui_the_choice_window_after_import">「読み込む…」の後の選択ウィンドウ</string>
+    <string name="ui_export_in_the_brush_studio_in_landsc">ブラシスタジオの「書き出し…」（横向きでは「QR コード…」）</string>
+    <string name="ui_import_in_the_brush_studio_in_landsc">ブラシスタジオの「読み込む…」（横向きでは「QR コードから…」）</string>
 </resources>

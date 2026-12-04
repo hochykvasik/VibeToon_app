@@ -3171,4 +3171,22 @@
     <string name="ui_when_a_drawing_of_a_frame_by_frame_l">When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step</string>
     <string name="ui_drawing_length_following_drawings_pu">Drawing length: {} · following drawings pulled up ({})</string>
     <string name="ui_could_not_create_the_project">Could not create the project</string>
+    <string name="ui_the_studio_opens_on_the_brush_you_ar_2">The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.</string>
+    <string name="ui_the_export_arrow_offers_to_file_vtbr">The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.</string>
+    <string name="ui_to_qr_code_shows_the_qr_code_of_the_">“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.</string>
+    <string name="ui_import_brushes_2">Import brushes</string>
+    <string name="ui_export_brushes_2">Export brushes</string>
+    <string name="ui_from_file_vtbrush">From file (.vtbrush)</string>
+    <string name="ui_from_qr_code_picture">From QR code (picture)</string>
+    <string name="ui_to_file_vtbrush">To file (.vtbrush)</string>
+    <string name="ui_all_custom_brushes_to_file_vtbrush">All custom brushes to file (.vtbrush)</string>
+    <string name="ui_to_qr_code">To QR code</string>
+    <string name="ui_brushes_are_added_to_your_own_existi">Brushes are added to your own; existing ones are not changed</string>
+    <string name="ui_save_the_copy_of_the_built_in_brush_">Save the copy of the built-in brush first (“Save”), then it can be exported as a file</string>
+    <string name="ui_brush_studio_the_up_arrow_in_the_top">brush studio, the up arrow in the top row</string>
+    <string name="ui_brush_studio_the_down_arrow_in_the_t">brush studio, the down arrow in the top row</string>
+    <string name="ui_the_choice_window_after_export">the choice window after “Export…”</string>
+    <string name="ui_the_choice_window_after_import">the choice window after “Import…”</string>
+    <string name="ui_export_in_the_brush_studio_in_landsc">“Export…” in the brush studio (in landscape: “QR code…”)</string>
+    <string name="ui_import_in_the_brush_studio_in_landsc">“Import…” in the brush studio (in landscape: “From QR code…”)</string>
 </resources>

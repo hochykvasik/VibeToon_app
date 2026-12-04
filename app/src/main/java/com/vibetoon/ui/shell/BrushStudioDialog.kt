@@ -23,6 +23,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -156,6 +162,36 @@ fun BrushStudioDialog(vm: MainViewModel) {
             confirmButton = { TextButton(vm::dismissBrushQrNotice) { Text("Понятно") } }
         )
     }
+    // 0.5.6 (дополнение): «Импорт»/«Экспорт» спрашивают способ - файл .vtbrush или QR-код (BrushTransferChoice)
+    var importChoice by remember { mutableStateOf(false) }
+    var exportChoice by remember { mutableStateOf(false) }
+    if (importChoice) BrushImportChoiceDialog(
+        onFile = { pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) },
+        onQr = { qrImport = true },
+        onDismiss = { importChoice = false }
+    )
+    if (exportChoice) BrushExportChoiceDialog(
+        onFile = if (selectedId != null || com.vibetoon.domain.paint.StudioDraft.dirty(draft, base)) ({ if (flush()) pkgOut.launch("${draft?.title ?: "brush"}.vtbrush") }) else null,
+        onAll = if (own.isNotEmpty()) ({ if (flush()) allOut.launch("vibetoon-brushes.vtbrush") }) else null,
+        onQr = if (draft != null) ({ qrShown = draft }) else null,
+        onDismiss = { exportChoice = false },
+        disabledHint = "Копию встроенной кисти сначала сохраните («Сохранить»), затем её можно экспортировать файлом"
+    )
+    // 0.5.6 (дополнение): кисть, только что импортированная из QR, открывается в конструкторе (раньше оставался
+    // прежний черновик - песочница рисовала простой кистью)
+    val imported by vm.brushImported.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(imported, own) {
+        val id = imported ?: return@LaunchedEffect
+        if (own.none { it.id == id }) return@LaunchedEffect
+        if (id != selectedId && flush()) select(id)
+        vm.consumeBrushImported()
+    }
+    // 0.5.6 (дополнение): сообщения импорта/экспорта при открытом конструкторе - в его окне (не на холсте под ним)
+    val studioMsg by vm.studioMessage.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(studioMsg) {
+        if (studioMsg != null) { kotlinx.coroutines.delay(6000); vm.dismissStudioMessage() }
+    }
+
     if (qrImport) BrushQrImportDialog(
         onCamera = {
             qrImport = false
@@ -294,7 +330,21 @@ fun BrushStudioDialog(vm: MainViewModel) {
         vm.sandboxRestyle(dd.params, stored + draftTex)
     }
 
-    @Composable fun Actions() {
+    @Composable fun Actions(compact: Boolean = false) {
+        if (compact) {
+            // 0.5.6 (дополнение), портрет: компактный ряд значков вместо семи текстовых кнопок; «Импорт…»/«Экспорт…»
+            // спрашивают способ (файл .vtbrush или QR-код). Цели урока про файл и QR - на этих же значках.
+            Row(Modifier.fillMaxWidth().coachTarget("studio:actions"), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Add, "Новая") { if (flush()) select(vm.studioCreate()) }
+                StudioIcon(androidx.compose.material.icons.Icons.Default.ContentCopy, "Дублировать", enabled = selectedId != null) { if (flush()) selectedId?.let { select(vm.studioDuplicate(it)) } }
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Delete, "Удалить", enabled = selectedId != null) { confirmDelete = true }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Download, "Импорт…",
+                    Modifier.coachTarget("studio:import").coachTarget("studio:qrin")) { importChoice = true }
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Upload, "Экспорт…",
+                    Modifier.coachTarget("studio:export").coachTarget("studio:exportall").coachTarget("studio:qr")) { exportChoice = true }
+            }
+        } else {
         // FlowRow: кнопки переносятся на следующую строку и не обрезаются на узком экране
         FlowRow(Modifier.fillMaxWidth().coachTarget("studio:actions"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton({ if (flush()) select(vm.studioCreate()) }, contentPadding = CHIP_PAD) { Text("Новая", fontSize = 12.sp) }
@@ -310,6 +360,15 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 modifier = Modifier.coachTarget("studio:qr")) { Text("QR-код…", fontSize = 12.sp) }
             OutlinedButton({ qrImport = true }, contentPadding = CHIP_PAD,
                 modifier = Modifier.coachTarget("studio:qrin")) { Text("Из QR-кода…", fontSize = 12.sp) }
+        }
+        }
+        // 0.5.6 (дополнение): итог импорта/экспорта (в т.ч. «QR-код не найден») - здесь, в окне конструктора
+        studioMsg?.let { msg ->
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+                .semantics { contentDescription = msg }.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(msg, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Close, "Закрыть") { vm.dismissStudioMessage() }
+            }
         }
         if (own.isEmpty()) Text("Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
@@ -411,7 +470,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
             val boxH = if (constraints.hasBoundedHeight) maxHeight else 640.dp
             val two = com.vibetoon.domain.ui.StudioLayout.mode(wDp, hDp) == com.vibetoon.domain.ui.StudioLayout.Mode.TWO_COLUMNS
             val d = draft
-            if (d == null) Column(Modifier.fillMaxWidth()) { Actions() }
+            if (d == null) Column(Modifier.fillMaxWidth()) { Actions(compact = !two) }
             else if (two) Row(Modifier.fillMaxWidth().height(boxH), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // альбомная/широкая: слева песочница на всю высоту, справа список, вкладки и параметры
                 Column(Modifier.weight(com.vibetoon.domain.ui.StudioLayout.LEFT_FRACTION).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -424,13 +483,21 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 }
             } else Column(Modifier.fillMaxWidth().height(boxH)) {
                 // портрет: песочница сверху (не выше трети окна), параметрам всегда остаётся место
-                Actions()
+                Actions(compact = true)
                 val sbH = com.vibetoon.domain.ui.StudioLayout.sandboxHeightDp(wDp, hDp, chromeDp = 150f)
                 Sandbox(Modifier.fillMaxWidth().height(sbH.dp), d)
                 SandboxBar(d)
                 Tabs(Modifier.weight(1f).fillMaxWidth())
             }
         }
+    }
+}
+
+/** 0.5.6 (дополнение): значок ряда действий конструктора (портрет); подпись - для диктора и долгого нажатия. */
+@Composable
+private fun StudioIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(44.dp)) {
+        androidx.compose.material3.Icon(icon, L(desc), modifier = Modifier.size(24.dp))
     }
 }
 
