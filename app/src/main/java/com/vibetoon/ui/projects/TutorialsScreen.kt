@@ -730,8 +730,8 @@ val TUTORIALS: List<Tutorial> = listOf(
                     UiButton(Icons.Default.FileOpen, "Из файла (.vtbrush)", "окно выбора после «Импорт…»", chip = true, coach = "studio:import"),
                     UiButton(Icons.Default.QrCodeScanner, "Из QR-кода (Картинка)", "окно выбора после «Импорт…»", chip = true, coach = "studio:qrin"))),
             TutorialStep("Кисть через QR-код", "«В QR-код» показывает QR-код выбранной кисти: другое устройство сканирует его прямо с экрана, картинку можно отправить или сохранить. «Из QR-кода (Картинка)» читает QR снимком камеры или с картинки и сразу выбирает кисть. Большая текстура в QR-код не помещается - кисть с ней переносит файл .vtbrush.",
-                listOf(UiButton(Icons.Default.QrCode2, "В QR-код", "«Экспорт…» в конструкторе кистей (в альбомной - «QR-код…»)", coach = "studio:qr"),
-                    UiButton(Icons.Default.QrCodeScanner, "Из QR-кода (Картинка)", "«Импорт…» в конструкторе кистей (в альбомной - «Из QR-кода…»)", coach = "studio:qrin")))
+                listOf(UiButton(Icons.Default.QrCode2, "В QR-код", "окно выбора после «Экспорт…» (в альбомной - «QR-код…»)", coach = "studio:qr"),
+                    UiButton(Icons.Default.QrCodeScanner, "Из QR-кода (Картинка)", "окно выбора после «Импорт…» (в альбомной - «Из QR-кода…»)", coach = "studio:qrin")))
         ),
         listOf(
             "Ползунок конструктора двигается только протяжкой вбок, если сначала задержать на нём палец: быстрый свайп в любую сторону прокручивает список параметров и значения не меняет.",

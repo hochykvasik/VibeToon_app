@@ -3187,6 +3187,6 @@
     <string name="ui_brush_studio_the_down_arrow_in_the_t">конструктор кистей, стрелка вниз в ряду сверху</string>
     <string name="ui_the_choice_window_after_export">окно выбора после «Экспорт…»</string>
     <string name="ui_the_choice_window_after_import">окно выбора после «Импорт…»</string>
-    <string name="ui_export_in_the_brush_studio_in_landsc">«Экспорт…» в конструкторе кистей (в альбомной - «QR-код…»)</string>
-    <string name="ui_import_in_the_brush_studio_in_landsc">«Импорт…» в конструкторе кистей (в альбомной - «Из QR-кода…»)</string>
+    <string name="ui_the_choice_window_after_export_in_la">окно выбора после «Экспорт…» (в альбомной - «QR-код…»)</string>
+    <string name="ui_the_choice_window_after_import_in_la">окно выбора после «Импорт…» (в альбомной - «Из QR-кода…»)</string>
 </resources>

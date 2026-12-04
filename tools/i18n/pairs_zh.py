@@ -3153,8 +3153,8 @@ brush studio, the up arrow in the top row|画笔工作室，顶部一行的向�
 brush studio, the down arrow in the top row|画笔工作室，顶部一行的向下箭头
 the choice window after “Export…”|“导出…”之后的选择窗口
 the choice window after “Import…”|“导入…”之后的选择窗口
-“Export…” in the brush studio (in landscape: “QR code…”)|画笔工作室中的“导出…”（横屏时为“二维码…”）
-“Import…” in the brush studio (in landscape: “From QR code…”)|画笔工作室中的“导入…”（横屏时为“从二维码…”）
+the choice window after “Export…” (in landscape: “QR code…”)|“导出…”之后的选择窗口（横屏时为“二维码…”）
+the choice window after “Import…” (in landscape: “From QR code…”)|“导入…”之后的选择窗口（横屏时为“从二维码…”）
 """
 
 ZH_BY_RU = r"""

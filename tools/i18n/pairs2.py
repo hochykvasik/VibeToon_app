@@ -2864,6 +2864,6 @@ Play отстаёт даже при уменьшенном «Разрешени�
 конструктор кистей, стрелка вниз в ряду сверху|brush studio, the down arrow in the top row
 окно выбора после «Экспорт…»|the choice window after “Export…”
 окно выбора после «Импорт…»|the choice window after “Import…”
-«Экспорт…» в конструкторе кистей (в альбомной - «QR-код…»)|“Export…” in the brush studio (in landscape: “QR code…”)
-«Импорт…» в конструкторе кистей (в альбомной - «Из QR-кода…»)|“Import…” in the brush studio (in landscape: “From QR code…”)
+окно выбора после «Экспорт…» (в альбомной - «QR-код…»)|the choice window after “Export…” (in landscape: “QR code…”)
+окно выбора после «Импорт…» (в альбомной - «Из QR-кода…»)|the choice window after “Import…” (in landscape: “From QR code…”)
 """

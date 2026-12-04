@@ -3150,8 +3150,8 @@ brush studio, the up arrow in the top row|ブラシスタジオ、上の列の�
 brush studio, the down arrow in the top row|ブラシスタジオ、上の列の下向き矢印
 the choice window after “Export…”|「書き出し…」の後の選択ウィンドウ
 the choice window after “Import…”|「読み込む…」の後の選択ウィンドウ
-“Export…” in the brush studio (in landscape: “QR code…”)|ブラシスタジオの「書き出し…」（横向きでは「QR コード…」）
-“Import…” in the brush studio (in landscape: “From QR code…”)|ブラシスタジオの「読み込む…」（横向きでは「QR コードから…」）
+the choice window after “Export…” (in landscape: “QR code…”)|「書き出し…」の後の選択ウィンドウ（横向きでは「QR コード…」）
+the choice window after “Import…” (in landscape: “From QR code…”)|「読み込む…」の後の選択ウィンドウ（横向きでは「QR コードから…」）
 """
 
 JA_BY_RU = r"""
