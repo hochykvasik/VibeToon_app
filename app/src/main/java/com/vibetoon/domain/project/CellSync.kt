@@ -17,6 +17,14 @@ object CellSync {
         return want != uploaded
     }
 
+    /**
+     * 0.5.6: подмена рисунка кадра [started] не легла - билет загрузки устарел ([stale]: текстуру слоя за это время
+     * заменили). Если кадр уже другой ([now]), повторный вызов для него был пропущен из-за занятости слоя - подменить
+     * сразу. Тот же кадр - без повтора (текстуру заменил более новый владелец), другой проект или фон - без повтора.
+     */
+    fun retryAfterStale(stale: Boolean, started: Int, now: Int, sameProject: Boolean, background: Boolean): Boolean =
+        stale && sameProject && !background && started != now
+
     /** Патч рисунка [patchCell] (null - обычный слой) можно положить в текстуру, где показан [shown]. */
     fun patchAllowed(patchCell: String?, shown: String?, swapping: Boolean): Boolean =
         !swapping && (patchCell == null || patchCell == shown)

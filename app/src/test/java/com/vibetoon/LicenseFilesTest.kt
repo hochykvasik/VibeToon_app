@@ -7,8 +7,9 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Лицензия проекта и уведомления о сторонних компонентах: LICENSE в корне (оба автора, оба репозитория, проект до
- * подтверждения), список сторонних лицензий в корне и его копия внутри APK совпадают, лицензия psd_sdk на месте.
+ * Лицензия проекта и уведомления о сторонних компонентах: LICENSE в корне (оба автора, оба репозитория, подтверждена
+ * обоими - со ссылками на подтверждения), список сторонних лицензий в корне и его копия внутри APK совпадают,
+ * лицензия psd_sdk на месте.
  */
 class LicenseFilesTest {
     private fun root(name: String): File = listOf(File("../$name"), File(name)).firstOrNull { it.exists() } ?: File("../$name")
@@ -32,11 +33,20 @@ class LicenseFilesTest {
     }
 
     @Test
-    fun licenseIsMarkedUnconfirmedUntilBothParticipantsConfirm() {
+    fun licenseRecordsBothConfirmationsWithLinks() {
         val t = root("LICENSE").readText()
-        assertTrue(t.startsWith("=====") && t.contains("PROPOSED DRAFT - NOT YET CONFIRMED"))
-        assertTrue(t.contains("hochykvasik - pending") && t.contains("wsplrt      - pending"))
+        // п. 11.2: после обоих подтверждений блок STATUS заменён записью «кто, дата, ссылка»
+        val status = t.substringBefore("VibeToon Joint License, Version 1.0\n\nCopyright")
+        assertTrue(status.startsWith("=====") && status.contains("STATUS / СТАТУС: CONFIRMED BY BOTH PARTICIPANTS"))
+        for (s in listOf("PROPOSED DRAFT", "NOT YET CONFIRMED", "pending", "ожидается", "ЕЩЁ НЕ ПОДТВЕРЖДЁН"))
+            assertFalse("STATUS: $s", status.contains(s))
+        assertTrue(status.contains("hochykvasik - confirmed / подтверждено 2026-12-03 15:03 UTC\n" +
+            "    https://github.com/hochykvasik/VibeToon_app/pull/9#issuecomment-7382476301"))
+        assertTrue(status.contains("wsplrt      - confirmed / подтверждено 2026-12-03 14:54 UTC\n" +
+            "    https://github.com/hochykvasik/VibeToon_app/pull/9#issuecomment-7382239880"))
+        // сам текст лицензии не менялся: согласие обоих и порядок вступления в силу на месте
         assertTrue(t.contains("requires the consent of both Participants"))
+        assertTrue(t.contains("the STATUS block at the top of this file is\n     replaced by a record of the confirmations"))
     }
 
     @Test

@@ -75,7 +75,7 @@ fun BrushQrDialog(vm: MainViewModel, title: String, enc: BrushQr.Encoded?, onDis
                             else Image(b.asImageBitmap(), contentDescription = qrDesc, contentScale = ContentScale.Fit,
                                 filterQuality = FilterQuality.None, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
                         }
-                        Text("Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Из QR-кода…»", fontSize = 12.sp,
+                        Text("Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Импорт…» → «Из QR-кода (Картинка)»", fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // 0.4.8: крупные текстуры уменьшаются и всё равно едут внутри QR - узор и форма штампа сохраняются
                         if (enc.reducedSide > 0) Text(

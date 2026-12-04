@@ -1,5 +1,6 @@
 package com.vibetoon.ui.shell
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.CheckCircle
@@ -178,6 +179,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     val symEdit by vm.editingSymbol.collectAsStateWithLifecycle()
     var markerEdit by remember { mutableStateOf(false) }
     if (markerEdit && symEdit != null) com.vibetoon.ui.MarkerEditDialog(vm) { markerEdit = false }
+    // 0.5.3: слияние с символом или покадровым слоем - выбор вместо молчаливой потери анимации (MergePlan.Result.Guard)
+    val mergeGuard by vm.mergeGuard.collectAsStateWithLifecycle()
+    mergeGuard?.let { g -> MergeGuardDialog(g, onPick = { vm.resolveMergeGuard(it) }, onDismiss = { vm.dismissMergeGuard() }) }
     val bindPoseNow by vm.bindPose.collectAsStateWithLifecycle()
     val boneToolNow by vm.boneTool.collectAsStateWithLifecycle()
     val warpOn by vm.warpTool.collectAsStateWithLifecycle()
@@ -542,8 +546,64 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     }
                                 }
                                 // спринт 39: файлы кистей - лаунчеры живут вне Popup, чтобы результат выбора файла не терялся
-                                val brushesOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportBrushesTo(uri) }
+                                // 0.5.6 (дополнение): файл - пакет .vtbrush, как в конструкторе (старые .json по-прежнему читаются)
+                                val brushesOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) vm.exportBrushesTo(uri) }
                                 val brushesIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBrushesFrom(uri) }
+                                // 0.5.6 (дополнение): «Импорт кистей…»/«Экспорт кистей…» меню ⋮ спрашивают способ - файл .vtbrush или QR-код
+                                var brushImportChoice by remember { mutableStateOf(false) }
+                                var brushExportChoice by remember { mutableStateOf(false) }
+                                var brushQrIn by remember { mutableStateOf(false) }
+                                var brushQrOut by remember { mutableStateOf(false) }
+                                var brushQrShot by remember { mutableStateOf<android.net.Uri?>(null) }
+                                val brushQrImage = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBrushQrFrom(uri) }
+                                val brushQrCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+                                    val shot = brushQrShot
+                                    if (ok && shot != null) vm.importBrushQrFrom(shot)
+                                }
+                                if (brushImportChoice) BrushImportChoiceDialog(
+                                    onFile = { brushesIn.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) },
+                                    onQr = { brushQrIn = true },
+                                    onDismiss = { brushImportChoice = false }
+                                )
+                                if (brushExportChoice) BrushExportChoiceDialog(
+                                    onFile = { brushesOut.launch("vibetoon-brushes.vtbrush") },
+                                    onAll = null,
+                                    onQr = { brushQrOut = true },
+                                    onDismiss = { brushExportChoice = false }
+                                )
+                                if (brushQrIn) BrushQrImportDialog(
+                                    onCamera = {
+                                        brushQrIn = false
+                                        runCatching { vm.qrCaptureUri().also { brushQrShot = it; brushQrCamera.launch(it) } }
+                                            .onFailure { brushQrImage.launch(arrayOf("image/*")) }   // камеры нет - выбор картинки
+                                    },
+                                    onImage = { brushQrIn = false; brushQrImage.launch(arrayOf("image/*")) },
+                                    onDismiss = { brushQrIn = false }
+                                )
+                                // 0.5.7: импорт из меню ⋮ (конструктор закрыт) - «Читаю…» и ошибка в окне импорта, а не строкой на
+                                // холсте; при открытом конструкторе то же окно показывает он сам (поверх своего окна)
+                                val studioOpenNow by vm.brushStudio.collectAsStateWithLifecycle()
+                                val brushImportStatus by vm.brushImportStatus.collectAsStateWithLifecycle()
+                                if (!studioOpenNow) brushImportStatus?.let { st ->
+                                    BrushImportStatusDialog(st,
+                                        onRetry = { vm.dismissBrushImportStatus(); if (st.qr) brushQrIn = true else brushesIn.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) },
+                                        onDismiss = vm::dismissBrushImportStatus,
+                                        onRegion = vm::decodeBrushQrRegion)
+                                }
+                                // 0.4.8: кисть из QR без текстуры - окно с объяснением и при импорте из меню ⋮
+                                val brushQrNotice by vm.brushQrNotice.collectAsStateWithLifecycle()
+                                if (!studioOpenNow) brushQrNotice?.let { msg ->
+                                    com.vibetoon.ui.motion.AlertDialog(
+                                        onDismissRequest = vm::dismissBrushQrNotice,
+                                        title = { Text("Кисть без текстуры") },
+                                        text = { Text(msg, fontSize = 13.sp) },
+                                        confirmButton = { TextButton(vm::dismissBrushQrNotice) { Text("Понятно") } }
+                                    )
+                                }
+                                if (brushQrOut) {
+                                    val enc = remember { vm.currentBrushQr() }
+                                    BrushQrDialog(vm, vm.currentBrushTitle(), enc, onDismiss = { brushQrOut = false })
+                                }
                                 if (brushMenuOpen && paintOn != null && (!full || drawOn) && !boneMode && !mesh) {
                                     // Popup не обрезается холстом: на низком экране список кистей виден целиком
                                     val off = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.IntOffset(6.dp.roundToPx(), 56.dp.roundToPx()) }
@@ -556,7 +616,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                         androidx.compose.animation.AnimatedVisibility(
                                             visibleState = enter,
                                             enter = com.vibetoon.ui.motion.Motions.panelEnter(fromEnd = false)
-                                        ) { BrushMenu(vm, onImport = { brushesIn.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, onExport = { brushesOut.launch("vibetoon-brushes.json") }) }
+                                        ) { BrushMenu(vm, onImport = { vm.closeBrushMenu(); brushImportChoice = true }, onExport = { vm.closeBrushMenu(); brushExportChoice = true }) }
                                     }
                                 }
                                 androidx.compose.animation.AnimatedVisibility(
@@ -1936,12 +1996,32 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
     val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
     val maxStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() }
     renameFor?.let { rid ->
-        var nm by remember(rid) { mutableStateOf(vm.layerNameOrNull(rid) ?: "") }
+        // 0.5.3: поле в фокусе, имя выделено целиком (TextRange(0, len)); «Готово» - только если имя изменится
+        val current = vm.layerNameOrNull(rid)
+        var nm by remember(rid) {
+            val (text, sel) = com.vibetoon.domain.ui.CleanLayersSpec.renameStart(current)
+            mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(sel.first, sel.last + 1)))
+        }
+        val focus = remember(rid) { androidx.compose.ui.focus.FocusRequester() }
+        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(rid) {
+            androidx.compose.runtime.withFrameNanos { }   // окно диалога уже на экране
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+        val ok = com.vibetoon.domain.ui.CleanLayersSpec.canRename(nm.text, current)
         com.vibetoon.ui.motion.AlertDialog(
             onDismissRequest = { renameFor = null },
             title = { Text("Имя слоя") },
-            text = { androidx.compose.material3.OutlinedTextField(value = nm, onValueChange = { nm = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton({ vm.renameLayer(rid, nm); renameFor = null }) { Text("Готово") } },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = nm, onValueChange = { nm = if (it.text.length <= com.vibetoon.domain.ui.CleanLayersSpec.MAX_NAME) it else it.copy(text = it.text.take(com.vibetoon.domain.ui.CleanLayersSpec.MAX_NAME)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ok) vm.renameLayer(rid, nm.text); renameFor = null })
+                )
+            },
+            confirmButton = { TextButton({ vm.renameLayer(rid, nm.text); renameFor = null }, enabled = ok) { Text("Готово") } },
             dismissButton = { TextButton({ renameFor = null }) { Text("Отмена") } }
         )
     }
@@ -2848,4 +2928,39 @@ private fun AssetRow(
             }
         }
     }
+}
+
+/**
+ * 0.5.3: окно «Слияние с символом». Варианты по порядку [com.vibetoon.domain.model.MergePlan.choices]: группа и общий
+ * символ сохраняют анимацию, копия кадра не трогает исходные слои, слияние с потерей - последним и с предупреждением.
+ */
+@Composable
+internal fun MergeGuardDialog(g: com.vibetoon.ui.MainViewModel.MergeGuard, onPick: (com.vibetoon.domain.model.MergePlan.Choice) -> Unit, onDismiss: () -> Unit) {
+    com.vibetoon.ui.motion.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (g.symbols > 0) "Слияние с символом" else "Слияние покадрового слоя") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (g.symbols > 0) "У символа своя внутренняя анимация. Плоское слияние оставит только текущий кадр: остальные формы символа пропадут."
+                    else "В покадровом слое несколько рисунков. Плоское слияние оставит только рисунок текущего кадра.", fontSize = 13.sp)
+                Text("Для объединения частей с символами без потери анимации используйте Группу слоёв или Иерархию привязок, а не плоское слияние слоёв", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                for (c in com.vibetoon.domain.model.MergePlan.choices()) {
+                    TextButton(onClick = { onPick(c) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            when (c) {
+                                com.vibetoon.domain.model.MergePlan.Choice.GROUP -> "Объединить в группу (анимация сохранится)"
+                                com.vibetoon.domain.model.MergePlan.Choice.SYMBOL -> "Создать общий символ (анимация сохранится)"
+                                com.vibetoon.domain.model.MergePlan.Choice.BAKE_COPY -> "Запечь кадр в новый слой (исходные слои скроются)"
+                                com.vibetoon.domain.model.MergePlan.Choice.FLATTEN -> "Слить с потерей анимации (Undo вернёт)"
+                            },
+                            color = if (com.vibetoon.domain.model.MergePlan.keepsAnimation(c)) androidx.compose.ui.graphics.Color.Unspecified else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
 }

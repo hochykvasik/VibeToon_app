@@ -236,50 +236,14 @@ object MeshMath {
     }
 
     /**
-     * Сглаживание деформации: каждое ребро делится пополам, смещение середины = 3/8 (a + b) + 1/8 (c + d)
-     * (правило ребра Loop; c, d - вершины напротив ребра; на границе - среднее a и b). Исходные вершины
-     * остаются на месте, поэтому ручные точки не «уплывают», а поверхность между ними изгибается плавно
-     * без заломов. [levels] раз подряд. Возвращает (сетка, смещения): сетка с новыми вершинами (u, v - среднее).
+     * Сглаживание деформации: каждое ребро делится пополам [levels] раз подряд, смещение середины - кубический
+     * интерполянт Эрмита вдоль ребра по градиентам поля смещений (см. [MeshSmoothPlan]; 0.5.8: было правило ребра Loop,
+     * которое давало рябь и «лесенку» на неравномерной сетке). Исходные вершины остаются на месте, аффинные деформации
+     * воспроизводятся точно, изгиб - гладкой кривой. Возвращает (сетка, смещения): сетка с новыми вершинами (u, v - среднее).
      */
     fun smooth(mesh: Mesh, off: FloatArray, levels: Int): Pair<Mesh, FloatArray> {
-        var m = mesh
-        var o = off
-        for (lv in 0 until levels) {
-            if (m.count * 4 > 60000 || m.tris.isEmpty()) break
-            val opposite = HashMap<Long, IntArray>()   // ребро -> до двух противолежащих вершин
-            fun key(a: Int, b: Int) = minOf(a, b).toLong() * 1000003L + maxOf(a, b)
-            for (t in 0 until m.tris.size / 3) {
-                val a = m.tris[t * 3]; val b = m.tris[t * 3 + 1]; val c = m.tris[t * 3 + 2]
-                for ((p, q, r) in listOf(Triple(a, b, c), Triple(b, c, a), Triple(c, a, b))) {
-                    val e = opposite.getOrPut(key(p, q)) { intArrayOf(-1, -1) }
-                    if (e[0] < 0) e[0] = r else if (e[1] < 0) e[1] = r
-                }
-            }
-            val verts = ArrayList<Float>(m.verts.size * 2)
-            for (v in m.verts) verts.add(v)
-            val offs = ArrayList<Float>(o.size * 2)
-            for (v in o) offs.add(v)
-            val mid = HashMap<Long, Int>()
-            fun midOf(a: Int, b: Int): Int = mid.getOrPut(key(a, b)) {
-                val i = verts.size / 2
-                verts.add((m.u(a) + m.u(b)) / 2f); verts.add((m.v(a) + m.v(b)) / 2f)
-                val e = opposite[key(a, b)]!!
-                for (axis in 0..1) {
-                    val ab = o[a * 2 + axis] + o[b * 2 + axis]
-                    offs.add(if (e[1] >= 0 && e[0] >= 0) 3f / 8f * ab + 1f / 8f * (o[e[0] * 2 + axis] + o[e[1] * 2 + axis]) else ab / 2f)
-                }
-                i
-            }
-            val tris = ArrayList<Int>(m.tris.size * 4)
-            for (t in 0 until m.tris.size / 3) {
-                val a = m.tris[t * 3]; val b = m.tris[t * 3 + 1]; val c = m.tris[t * 3 + 2]
-                val ab = midOf(a, b); val bc = midOf(b, c); val ca = midOf(c, a)
-                tris.addAll(listOf(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca))
-            }
-            m = Mesh(verts.toFloatArray(), tris.toIntArray())
-            o = offs.toFloatArray()
-        }
-        return m to o
+        val plan = MeshSmoothPlan.of(mesh, levels)
+        return plan.mesh to plan.apply(off)
     }
 
     /** Выбрасывает вершины без треугольников; возвращает сетку и таблицу «старый индекс -> новый» (-1 = удалена). */
@@ -324,7 +288,8 @@ object MeshMath {
 
     /** Маска фигуры: порог alpha > 15, закрытие (заливает блики и дырки внутри), расширение на 4-6 px. null - слой прозрачен. */
     fun contourMask(alpha: ByteArray, aw: Int, ah: Int): BooleanArray? {
-        var mask = BooleanArray(aw * ah) { (alpha[it].toInt() and 0xFF) > 15 }
+        // 0.5.8: порог как у сетки по ячейкам (> ALPHA_CELL_MIN, было > 15) - мягкое свечение кисти не срезается краем сетки
+        var mask = BooleanArray(aw * ah) { (alpha[it].toInt() and 0xFF) > ALPHA_CELL_MIN }
         if (mask.none { it }) return null
         fun grow(m: BooleanArray, steps: Int, on: Boolean): BooleanArray {
             // on = true: расширение (dilation), false: сжатие (erosion), 4-связность

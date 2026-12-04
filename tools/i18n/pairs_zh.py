@@ -2611,7 +2611,7 @@ The "Pattern texture" tab: "Pattern" → "Choose image…". "Canvas" keeps the p
 The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.|“动态”标签页：“速度 → 粗细”、“速度 → 不透明度”、“速度 → 模糊”取决于绘画速度。“压力 → 粗细”、“压力 → 不透明度”和“压力调整”只对笔有效：手指没有压力。
 The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".|“设置”标签页：“最小粗细”和“最大粗细”限制任意压力和速度下的笔印；“混合模式”决定笔画如何叠在绘画上：“正常”、“添加”、“滤色”、“背后”。
 Sandbox|试画区
-Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.|在白色区域绘画 - 这是试画区：笔画使用草稿画笔，项目不会改变。调整任意滑块后，测试笔画会自动重绘。“清除”擦掉区域，“重置画笔”把所有参数恢复为默认值。
+Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.|在白色区域绘画 - 这是试画区：笔画使用草稿画笔，项目不会改变。调整任意滑块后，测试笔画会自动重绘。“清除”擦掉区域，“重置画笔”把所有参数恢复为默认值。 竖屏时，“收起试画区”会隐藏该区域，为滑块腾出更多空间。
 brush studio, the white area|画笔工作室，白色区域
 below the sandbox|试画区下方
 Save and draw|保存并绘画
@@ -2880,7 +2880,7 @@ QR code…|二维码…
 From QR code…|从二维码…
 Brush QR code|画笔二维码
 The brush does not fit in a QR code: transfer it as a .vtbrush package|画笔放不进二维码：请用 .vtbrush 包传送
-Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”|在另一台设备的 VibeToon 中扫描：“画笔工作室…”→“从二维码…”
+Scan it in VibeToon on another device: “Brush studio…” → “Import…” → “From QR code (picture)”|在另一台设备的 VibeToon 中扫描：“画笔工作室…”→“导入…”→“从二维码（图片）”
 The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package|纹理放不进二维码（{}）：对方会收到不含纹理的画笔。要连同纹理发送，请分享 .vtbrush 包
 Save PNG…|保存 PNG…
 Brush from QR code|从二维码导入画笔
@@ -3105,6 +3105,70 @@ Zoom and rotate the reference|缩放和旋转参考图
 Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.|在窗口内，用一根手指或触控笔移动图片，用两根手指缩放和旋转，与画布操作相同。标题栏中的准星按钮“重置视图”可将整张图片恢复原位。
 Color from the reference|从参考图取色
 Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don't change the color.|选择“取色器”并触碰窗口中的图片，或直接在图片上长按：手指上方会出现显示颜色的水滴形标记。拖动时颜色实时更新，松开后即成为画笔颜色。透明区域不会改变颜色。
+Liquify: the layer drawing changed during the stroke, repeat the stroke|液化：笔触期间图层绘画已更改，请重新涂抹
+Please wait: the previous action is still being saved|请稍候：上一个操作仍在保存
+Colored|彩色
+No color (semi-transparent)|无颜色（半透明）
+No color: neighboring drawings appear in their real colors, only semi-transparent - how much is set by each side's “Opacity”. The same on pause, while drawing, during Play (including the light mode) and on looped drawing layers.|无颜色：相邻绘画以其原本的颜色显示，只是半透明——透明程度由每一侧的“不透明度”决定。暂停、绘画、播放（包括精简模式）以及循环的绘画图层上都一样。
+Bind a layer to a parent|将图层绑定到父级
+The “Transform hierarchy” window|“变换层级”窗口
+Animate the parent|为父级制作动画
+Unlinking and undo|解除链接与撤销
+1) Select the child layer, for example the eyes (several layers at once are fine). 2) “Properties” tab → “Bind to parent”. 3) In the list, tap the parent, for example the head: a layer, group or bone. The button will show “Parent: …”. The layer itself does not move - the parent drives it from now on.|1) 选择子图层，例如眼睛（也可以一次选多个图层）。2) “属性”选项卡 → “绑定到父级”。3) 在列表中点按父级，例如头部：图层、组或骨骼。按钮会显示“父级：…”。图层本身不会移动——从此由父级带动它。
+The tree icon on the timeline toolbar. At the top is the selected layer: “Parent”, “Choose…” (change the parent), “Unlink”; below are the “Link chain” and “Groups” that pass the transform down. “All links” is a tree: tapping a row selects the layer, the broken-link icon removes one link, “Unlink all” removes them all.|时间轴工具栏上的树形图标。顶部是所选图层：“父级”、“选择…”（更换父级）、“解除链接”；下方是传递变换的“链接链”和“组”。“所有链接”是一棵树：点按一行即选择该图层，断链图标解除单个链接，“全部解除链接”一次解除全部。
+Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent's pivot. The child's own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.|用“◆ Add Key”为父级设置关键帧：子级会重复它的移动、旋转和缩放，并围绕父级的锚点旋转。子级自己的关键帧叠加在上面（头转动时眼睛眨动）。链可以很长：肩 → 肘 → 手。不能形成循环：“不允许：父级本身已绑定到此图层”。
+“No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.|“属性”选项卡中的“无父级（解除父级）”或层级窗口中的“解除链接”会让图层恢复自身的变换。每次绑定和解除都是一个历史步骤：“撤销”会恢复之前的父级。链接保存在项目中，并在播放和导出时生效。
+Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|长按洋葱皮按钮：“深度”（前后各 0-4 张绘画）、每一侧的“不透明度”和“颜色”、“步长”（每张或每隔 2-4 张）、“播放时显示洋葱皮”、“播放时精简…”、“也包括相邻的绘画图层…”、“衰减”、“无颜色（半透明）”、“脱离定位钉”以及“补间动画”部分（关键帧动画的洋葱皮）。“重置”恢复默认值。
+Merging with a symbol|与元件合并
+Merging a frame-by-frame layer|合并逐帧图层
+The symbol has its own inner animation. A flat merge keeps only the current frame: the symbol's other forms will be lost.|元件有自己的内部动画。平面合并只保留当前帧：元件的其他形态将丢失。
+The frame-by-frame layer has several drawings. A flat merge keeps only the drawing of the current frame.|逐帧图层包含多张画。平面合并只保留当前帧的画。
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge|要在不丢失动画的情况下组合带元件的部件，请使用图层组或父子层级，而不是平面合并图层
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge.|要在不丢失动画的情况下组合带元件的部件，请使用图层组或父子层级，而不是平面合并图层。
+Combine into a group (animation is kept)|合并为组（保留动画）
+Create a shared symbol (animation is kept)|创建共同元件（保留动画）
+Bake the frame into a new layer (source layers are hidden)|将当前帧烘焙到新图层（源图层将被隐藏）
+Merge and lose the animation (Undo restores)|合并并丢失动画（可撤销）
+Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)|当前帧已烘焙到新图层“{}”。源图层已隐藏但未更改：动画和其他帧均保留（撤销可删除副本）
+Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|已合并图层：{}。这些图层无法合并到下层的像素中，因此动画定格在当前帧（撤销可恢复图层）
+Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|播放对此设备负担较重：预览已降至 50%，暂停和导出仍为完整质量。更快的方法：“仅播放当前场景”（“场景”窗口）、减少带效果的图层、洋葱皮的“播放时精简”
+Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|即使降低了“播放分辨率”，播放仍然滞后：暂停和导出仍为完整质量。更快的方法：“仅播放当前场景”（“场景”窗口）、减少带效果的图层、洋葱皮的“播放时精简”
+Pull up following drawings when shortening|缩短时前移后续绘画
+When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step|缩短逐帧图层中的绘画（“−”、边框手柄、组）时，后续绘画会左移填补空出的帧，它们之间的间隔保持不变。关闭：像以前一样留下空白间隔。撤销可一步还原
+Drawing length: {} · following drawings pulled up ({})|绘画长度：{} · 后续绘画已前移（{}）
+Could not create the project|无法创建项目
+The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|画笔工作室会打开你正在使用的画笔（内置画笔会变成副本）。顶部一行：“新建”（+）用当前设置创建画笔，“复制”（两页图标）复制所选画笔，“删除”（垃圾桶）将其移除。修改是草稿：“保存”写入修改，“完成”也会保存未保存的内容并关闭窗口。
+The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.|“导出…”箭头提供：“到文件（.vtbrush）”- 所选画笔连同笔尖和图案图片，“所有自定义画笔到文件（.vtbrush）”或“到二维码”。“导入…”箭头：“从文件（.vtbrush）”或“从二维码（图片）”。这样就能分享画笔或把它们移到其他设备。
+“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.|“到二维码”显示所选画笔的二维码：另一台设备可以直接从屏幕上扫描，图片也可以分享或保存。“从二维码（图片）”从相机拍摄或图片中读取二维码，并立即选中该画笔。大纹理放不进二维码 - .vtbrush 文件可以连同纹理一起传送画笔。
+Import brushes|导入画笔
+Export brushes|导出画笔
+From file (.vtbrush)|从文件（.vtbrush）
+From QR code (picture)|从二维码（图片）
+To file (.vtbrush)|到文件（.vtbrush）
+All custom brushes to file (.vtbrush)|所有自定义画笔到文件（.vtbrush）
+To QR code|到二维码
+Brushes are added to your own; existing ones are not changed|画笔会添加到自定义画笔中，现有画笔不会改变
+Save the copy of the built-in brush first (“Save”), then it can be exported as a file|请先保存内置画笔的副本（“保存”），然后才能导出为文件
+brush studio, the up arrow in the top row|画笔工作室，顶部一行的向上箭头
+brush studio, the down arrow in the top row|画笔工作室，顶部一行的向下箭头
+the choice window after “Export…”|“导出…”之后的选择窗口
+the choice window after “Import…”|“导入…”之后的选择窗口
+Could not open the picture: choose a PNG or JPEG with a QR code|无法打开图片：请选择含二维码的 PNG 或 JPEG
+Reading the QR code from the picture…|正在从图片读取二维码…
+Reading the brush file…|正在读取画笔文件…
+A VibeToon brush QR code works: a saved picture, a screenshot or a photo, with the whole code in the frame|可使用 VibeToon 画笔二维码：保存的图片、截图或照片均可，二维码需完整入镜
+Another picture…|其他图片…
+Another file…|其他文件…
+Hide|隐藏
+Collapse sandbox|收起试画区
+Expand sandbox|展开试画区
+below the sandbox, on the left (in portrait)|试画区下方左侧（竖屏）
+Auto search found no QR code. Draw a frame around the code and tap “Recognize”|自动搜索未找到二维码。请用框圈出二维码，然后点击“识别”
+Reading the selected area…|正在读取所选区域…
+Recognize|识别
+Whole image|整张图片
+QR code not recognized. Try a sharper photo or screenshot, or the original PNG|无法识别二维码。请尝试更清晰的照片或截图，或使用原始 PNG
+The frame is too small: enclose the whole QR code|框太小：请框住整个二维码
 """
 
 ZH_BY_RU = r"""

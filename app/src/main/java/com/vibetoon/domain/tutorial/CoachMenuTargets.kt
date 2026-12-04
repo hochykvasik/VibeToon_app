@@ -163,7 +163,7 @@ object CoachMenuTargets {
      * её сам на таком шаге (и закрывает, если открыл сам, когда шаг ушёл на другое место): иначе кнопка шага не видна.
      */
     val SIDE_LAYERS_TAB: Set<String> = setOf("Добавить слой", "Мультивыбор")
-    val SIDE_PROPS_TAB: Set<String> = setOf("Пивот в центр")
+    val SIDE_PROPS_TAB: Set<String> = setOf("Пивот в центр", "Привязать к родителю (Parent)", "Без родителя (Unparent)")   // 0.5.3: урок иерархии
     fun inSidePanel(id: String): Boolean = id == "Свойства" || id in SIDE_LAYERS_TAB || id in SIDE_PROPS_TAB ||
         id.startsWith("props:") || id.startsWith("layer:")
     fun needsSidePanel(targets: List<String>?): Boolean = targets?.any(::inSidePanel) == true

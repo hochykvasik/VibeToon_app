@@ -16,6 +16,8 @@ class PaintOp(val layerId: Int, val x: Int, val y: Int, val w: Int, val h: Int, 
     @Volatile private var zAfter: ByteArray? = null
     /** Файл рисунка покадрового слоя, в котором нанесён штрих (null - обычный слой). Undo сначала возвращает этот рисунок на экран. */
     @Volatile var cellFile: String? = null
+    /** 0.5.3: запись - мазок Liquify (его рабочий буфер уже содержит эти пиксели и после записи в историю не устаревает). */
+    @Volatile var fromLiquify = false
     @Volatile var evicted = false
         private set
 

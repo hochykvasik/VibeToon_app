@@ -1530,9 +1530,11 @@ private fun FrameField(frame: Int, fps: Int, max: Int, onFrame: (Int) -> Unit) {
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) -> Unit, autoLength0: Boolean = true,
-                                   onAutoLength: (Boolean) -> Unit = {}, onDismiss: () -> Unit) {
+                                   onAutoLength: (Boolean) -> Unit = {}, pull0: Boolean = framePullPref(),
+                                   onPull: (Boolean) -> Unit = framePullWriter(), onDismiss: () -> Unit) {
     var frames by remember { mutableStateOf(duration.toString()) }
     var autoLength by remember { mutableStateOf(autoLength0) }
+    var pull by remember { mutableStateOf(pull0) }
     var rate by remember { mutableStateOf(fps.toString()) }
     var time by remember { mutableStateOf(TimeFormat.durationText(duration, fps)) }
     val f = com.vibetoon.domain.anim.FrameRates.parse(rate)
@@ -1611,11 +1613,47 @@ private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) 
             }
             androidx.compose.material3.Switch(checked = autoLength, onCheckedChange = { autoLength = it; onAutoLength(it) })
         }
+        // 0.5.6: подтяжка следующих рисунков при укорочении (как авто-длина - применяется сразу)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Подтягивать следующие рисунки при укорочении", fontSize = 14.sp)
+                Text("Укоротили рисунок покадрового слоя («−», ручка рамки, группа) - следующие рисунки сдвигаются влево на освободившиеся кадры, промежутки между ними сохраняются. Выкл. - остаётся пустой промежуток, как раньше. Undo отменяет одним шагом",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            }
+            androidx.compose.material3.Switch(checked = pull, onCheckedChange = { pull = it; onPull(it) })
+        }
         if (f != null && com.vibetoon.domain.anim.FrameRates.exceedsDisplay(f, refresh))
             Text("Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все"
                 .replace("{}", com.vibetoon.domain.anim.FrameRates.shownPerSecond(f, refresh).toString()),
                 fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
         Text("Ключи остаются на своих номерах кадров.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    }
+}
+
+/** 0.5.6: «Подтягивать следующие рисунки при укорочении» - значение из настроек (vt_app, по умолчанию вкл.). */
+@Composable
+private fun framePullPref(): Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember(ctx) {
+        runCatching {
+            ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+                .getBoolean(com.vibetoon.domain.project.FrameRipple.PREF_PULL, com.vibetoon.domain.project.FrameRipple.PULL_DEFAULT)
+        }.getOrDefault(com.vibetoon.domain.project.FrameRipple.PULL_DEFAULT)
+    }
+}
+
+/** 0.5.6: запись настройки подтяжки (тот же ключ читает MainViewModel.pullOnShrink). */
+@Composable
+private fun framePullWriter(): (Boolean) -> Unit {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember(ctx) {
+        { on: Boolean ->
+            runCatching {
+                ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).edit()
+                    .putBoolean(com.vibetoon.domain.project.FrameRipple.PREF_PULL, on).apply()
+            }
+            Unit
+        }
     }
 }
 

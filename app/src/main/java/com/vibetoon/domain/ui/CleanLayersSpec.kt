@@ -49,6 +49,18 @@ object CleanLayersSpec {
         return t.takeIf { it.isNotEmpty() && it != current }
     }
 
+    /**
+     * 0.5.3: окно «Имя слоя» открывается с выделенным целиком текущим именем (начало, конец выделения): первая же буква
+     * заменяет имя, стереть его - одна клавиша. Имя длиннее [MAX_NAME] обрезается так же, как при вводе.
+     */
+    fun renameStart(current: String?): Pair<String, IntRange> {
+        val t = (current ?: "").take(MAX_NAME)
+        return t to (0 until t.length)
+    }
+
+    /** 0.5.3: «Готово» доступно, только если имя изменится (пустое и прежнее имя - нет, как [renamed]). */
+    fun canRename(input: String, current: String?): Boolean = renamed(input, current) != null
+
     enum class Add { DRAWING, VECTOR, FRAMES, FOLDER, IMAGE, REFERENCE }
     enum class Action { UP, DOWN, DUPLICATE, MERGE_DOWN, CLEAR, DELETE }
 

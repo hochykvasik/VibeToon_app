@@ -313,11 +313,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Создаёт проект с заданными параметрами и сразу открывает рабочий экран. */
     fun create(spec: NewProjectSpec) {
+        // 0.5.6: двойной «Создать» не создаёт два проекта; флаг снимается всегда (ошибка, отмена) - экран не залипает
+        if (!creating.compareAndSet(false, true)) return
         viewModelScope.launch {
-            val meta = withContext(Dispatchers.IO) { repo.create(spec) }
-            open(meta.id)
+            try {
+                val meta = withContext(Dispatchers.IO) { repo.create(spec) }
+                open(meta.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _note.tryEmit("Не удалось создать проект")
+            } finally {
+                creating.set(false)
+            }
         }
     }
+    private val creating = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** Создание идемпотентно и сериализовано: повторный запуск не перезаписывает правки пользователя. */
     private suspend fun starterProject(): ProjectMeta = starterMutex.withLock {
