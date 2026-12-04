@@ -2607,7 +2607,7 @@ The "Pattern texture" tab: "Pattern" → "Choose image…". "Canvas" keeps the p
 The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.|「ダイナミクス」タブ：「速度 → 太さ」、「速度 → 不透明度」、「速度 → ぼかし」は描く速さで変わります。「筆圧 → 太さ」、「筆圧 → 不透明度」、「筆圧の調整」はペンでのみ働きます：指には筆圧がありません。
 The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".|「設定」タブ：「最小の太さ」と「最大の太さ」はどの筆圧・速度でもスタンプを制限します。「描画モード」はストロークが絵にどう重なるかです：「通常」、「加算」、「スクリーン」、「背面」。
 Sandbox|試し描き
-Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.|白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。
+Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.|白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。 縦向きでは「試し描きを折りたたむ」で領域を隠し、スライダーの場所を広げます。
 brush studio, the white area|ブラシスタジオ、白い領域
 below the sandbox|試し描きの下
 Save and draw|保存して描く
@@ -2876,7 +2876,7 @@ QR code…|QR コード…
 From QR code…|QR コードから…
 Brush QR code|ブラシの QR コード
 The brush does not fit in a QR code: transfer it as a .vtbrush package|ブラシが QR コードに収まりません：.vtbrush パッケージで転送してください
-Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”|別のデバイスの VibeToon で読み取ってください：「ブラシスタジオ…」→「QR コードから…」
+Scan it in VibeToon on another device: “Brush studio…” → “Import…” → “From QR code (picture)”|別のデバイスの VibeToon で読み取ってください：「ブラシスタジオ…」→「読み込む…」→「QR コードから（画像）」
 The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package|テクスチャが QR コードに収まりませんでした（{}）：受け取った人にはテクスチャなしのブラシが届きます。テクスチャごと送るには .vtbrush パッケージを共有してください
 Save PNG…|PNG を保存…
 Brush from QR code|QR コードからブラシ
@@ -3102,6 +3102,70 @@ Zoom and rotate the reference|資料を拡大・回転する
 Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.|ウィンドウ内では、指1本またはペンで画像を動かし、2本指でキャンバスと同じように拡大・回転できます。ヘッダーの照準ボタン「表示をリセット」で画像全体が元の位置に戻ります。
 Color from the reference|資料から色を取る
 Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don't change the color.|「スポイト」を選んでウィンドウ内の画像に触れるか、画像を長押しします。指の上に色を示すしずく型のマーカーが現れます。なぞると色がリアルタイムで変わり、指を離すとブラシの色になります。透明な部分では色は変わりません。
+Liquify: the layer drawing changed during the stroke, repeat the stroke|ゆがみ：ストローク中にレイヤーの絵が変わりました。もう一度ストロークしてください
+Please wait: the previous action is still being saved|お待ちください：前の操作をまだ保存しています
+Colored|カラー
+No color (semi-transparent)|色なし（半透明）
+No color: neighboring drawings appear in their real colors, only semi-transparent - how much is set by each side's “Opacity”. The same on pause, while drawing, during Play (including the light mode) and on looped drawing layers.|色なし：隣の絵は本来の色のまま半透明で表示されます。透け具合は前後それぞれの「不透明度」で決まります。一時停止中、描画中、再生中（軽量表示を含む）、ループする描画レイヤーでも同じです。
+Bind a layer to a parent|レイヤーを親にバインドする
+The “Transform hierarchy” window|「変形の階層」ウィンドウ
+Animate the parent|親をアニメーションさせる
+Unlinking and undo|リンク解除と元に戻す
+1) Select the child layer, for example the eyes (several layers at once are fine). 2) “Properties” tab → “Bind to parent”. 3) In the list, tap the parent, for example the head: a layer, group or bone. The button will show “Parent: …”. The layer itself does not move - the parent drives it from now on.|1) 子レイヤー（例：目）を選択します（複数同時でも可）。2)「プロパティ」タブ →「親にバインド」。3) リストで親（例：頭）をタップします：レイヤー、グループ、ボーンのいずれか。ボタンに「親：…」と表示されます。レイヤー自体は動かず、この時点から親に追従します。
+The tree icon on the timeline toolbar. At the top is the selected layer: “Parent”, “Choose…” (change the parent), “Unlink”; below are the “Link chain” and “Groups” that pass the transform down. “All links” is a tree: tapping a row selects the layer, the broken-link icon removes one link, “Unlink all” removes them all.|タイムラインのツールバーにあるツリーのアイコン。上部は選択中のレイヤー：「親」、「選択…」（親を変更）、「リンク解除」。その下に変形を伝える「リンクのチェーン」と「グループ」。「すべてのリンク」はツリー表示：行をタップするとそのレイヤーを選択、切れたリンクのアイコンで1件解除、「すべて解除」で一括解除します。
+Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent's pivot. The child's own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.|「◆ Add Key」で親にキーを打ちます：子は親の移動・回転・拡大縮小を繰り返し、親のピボットを中心に回転します。子自身のキーはその上に加算されます（頭が回る間に目がまばたき）。チェーンは長くできます：肩 → 肘 → 手。ループは作れません：「できません：親がすでにこのレイヤーにバインドされています」。
+“No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.|「プロパティ」タブの「親なし（親子付け解除）」または階層ウィンドウの「リンク解除」で、レイヤーは自分自身の変形に戻ります。バインドと解除はそれぞれ履歴の1ステップ：「元に戻す」で前の親に戻ります。リンクはプロジェクトに保存され、再生とエクスポートでも有効です。
+Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|オニオンスキンのボタンを長押し：「深さ」（前後 0〜4 枚）、前後それぞれの「不透明度」と「色」、「ステップ」（毎回または 2〜4 枚おき）、「再生中のオニオンスキン」、「再生中は軽量表示…」、「隣の描画レイヤー…も」、「減衰」、「色なし（半透明）」、「ペグの外」、そして「中割り」セクション（キーアニメーション用のオニオンスキン）。「リセット」で初期値に戻します。
+Merging with a symbol|シンボルとの結合
+Merging a frame-by-frame layer|コマ撮りレイヤーの結合
+The symbol has its own inner animation. A flat merge keeps only the current frame: the symbol's other forms will be lost.|シンボルには独自の内部アニメーションがあります。フラットな結合では現在のフレームだけが残り、シンボルの他のフォームは失われます。
+The frame-by-frame layer has several drawings. A flat merge keeps only the drawing of the current frame.|コマ撮りレイヤーには複数の絵があります。フラットな結合では現在のフレームの絵だけが残ります。
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge|シンボルを含むパーツをアニメーションを失わずにまとめるには、フラットなレイヤー結合ではなくレイヤーグループまたは親子階層を使ってください
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge.|シンボルを含むパーツをアニメーションを失わずにまとめるには、フラットなレイヤー結合ではなくレイヤーグループまたは親子階層を使ってください。
+Combine into a group (animation is kept)|グループにまとめる（アニメーションを保持）
+Create a shared symbol (animation is kept)|共通シンボルを作成（アニメーションを保持）
+Bake the frame into a new layer (source layers are hidden)|フレームを新しいレイヤーに焼き込む（元のレイヤーは非表示）
+Merge and lose the animation (Undo restores)|アニメーションを失って結合（Undoで戻せます）
+Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)|フレームを新しいレイヤー「{}」に焼き込みました。元のレイヤーは非表示ですが変更されていません。アニメーションと他のフレームは保持されます（Undoでコピーを削除）
+Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|結合したレイヤー：{}。これらのレイヤーは下のレイヤーのピクセルに結合できないため、アニメーションは現在のフレームで固定されました（Undoでレイヤーを戻せます）
+Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|この端末では再生が重いため、プレビューを50%に下げました。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」
+Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|「再生時の解像度」を下げても再生が遅れています。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」
+Pull up following drawings when shortening|短くしたら後ろの絵を詰める
+When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step|コマ撮りレイヤーの絵を短くすると（「−」、枠のハンドル、グループ）、後ろの絵が空いたコマへ左に詰められ、絵どうしの間隔はそのまま残ります。オフ：以前のように空白の間隔が残ります。元に戻すで一度に戻せます
+Drawing length: {} · following drawings pulled up ({})|絵の長さ：{} · 後ろの絵を詰めました（{}）
+Could not create the project|プロジェクトを作成できませんでした
+The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|スタジオは今描いているブラシで開きます（内蔵ブラシはコピーになります）。上の列：「新規」（＋）は現在の設定からブラシを作成し、「複製」（2枚のページ）は選択中のブラシをコピーし、「削除」（ゴミ箱）は削除します。編集は下書きです：「保存」で書き込み、「完了」も未保存の内容を保存してウィンドウを閉じます。
+The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.|矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。こうしてブラシを共有したり、別のデバイスに移したりします。
+“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.|「QR コードへ」で選択中のブラシの QR コードを表示します：別のデバイスで画面から直接読み取れ、画像として共有・保存もできます。「QR コードから（画像）」でカメラの写真や画像から QR コードを読み取り、そのブラシをすぐに選択します。大きなテクスチャは QR コードに入りません。.vtbrush ファイルならテクスチャごとブラシを運べます。
+Import brushes|ブラシの読み込み
+Export brushes|ブラシの書き出し
+From file (.vtbrush)|ファイルから（.vtbrush）
+From QR code (picture)|QR コードから（画像）
+To file (.vtbrush)|ファイルへ（.vtbrush）
+All custom brushes to file (.vtbrush)|すべてのカスタムブラシをファイルへ（.vtbrush）
+To QR code|QR コードへ
+Brushes are added to your own; existing ones are not changed|ブラシはカスタムブラシに追加され、既存のブラシは変更されません
+Save the copy of the built-in brush first (“Save”), then it can be exported as a file|内蔵ブラシのコピーは先に保存してください（「保存」）。その後ファイルに書き出せます
+brush studio, the up arrow in the top row|ブラシスタジオ、上の列の上向き矢印
+brush studio, the down arrow in the top row|ブラシスタジオ、上の列の下向き矢印
+the choice window after “Export…”|「書き出し…」の後の選択ウィンドウ
+the choice window after “Import…”|「読み込む…」の後の選択ウィンドウ
+Could not open the picture: choose a PNG or JPEG with a QR code|画像を開けませんでした：QR コード入りの PNG または JPEG を選んでください
+Reading the QR code from the picture…|画像から QR コードを読み取り中…
+Reading the brush file…|ブラシファイルを読み込み中…
+A VibeToon brush QR code works: a saved picture, a screenshot or a photo, with the whole code in the frame|VibeToon のブラシ QR コードが使えます：保存した画像、スクリーンショット、写真のどれでも、コード全体が写っていれば大丈夫です
+Another picture…|別の画像…
+Another file…|別のファイル…
+Hide|隠す
+Collapse sandbox|試し描きを折りたたむ
+Expand sandbox|試し描きを広げる
+below the sandbox, on the left (in portrait)|試し描きの下、左側（縦向き）
+Auto search found no QR code. Draw a frame around the code and tap “Recognize”|自動検索で QR コードが見つかりませんでした。コードを枠で囲んで「認識」をタップしてください
+Reading the selected area…|選択した範囲を読み取り中…
+Recognize|認識
+Whole image|画像全体
+QR code not recognized. Try a sharper photo or screenshot, or the original PNG|QR コードを認識できませんでした。より鮮明な写真やスクリーンショット、または元の PNG をお試しください
+The frame is too small: enclose the whole QR code|枠が小さすぎます。QR コード全体を囲んでください
 """
 
 JA_BY_RU = r"""

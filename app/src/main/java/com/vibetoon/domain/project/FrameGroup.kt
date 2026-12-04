@@ -90,9 +90,11 @@ object FrameGroup {
      * Длина каждого выделенного рисунка меняется на [delta] (1..[maxHold]). Рисунки после изменённого едут на разницу
      * длин внутри группы; за группой - только вправо (удлинение сначала расходует свободный промежуток).
      * null - не группа или ничего не меняется (все упёрлись в 1 / [maxHold]).
+     * 0.5.6: [pull] - группа стала короче, и рисунки за ней подтягиваются на освободившиеся кадры
+     * ([FrameRipple.PREF_PULL]); [keepTail] - как в [FrameRipple.pulled].
      */
     fun resize(cells: List<FrameCell>, picked: Collection<Int>, delta: Int, duration: Int, maxDuration: Int,
-               maxHold: Int = Int.MAX_VALUE): Result? {
+               maxHold: Int = Int.MAX_VALUE, pull: Boolean = false, keepTail: Boolean = false): Result? {
         if (!isGroup(picked, cells) || delta == 0) return null
         val sorted = cells.sortedBy { it.start }
         val lastPicked = sorted.last { it.start in picked }.start
@@ -101,6 +103,7 @@ object FrameGroup {
         var shift = 0L
         var changed = false
         var groupEnd = 0L
+        var oldGroupEnd = 0L
         for (c in sorted) {
             if (c.start > lastPicked) break
             val len = lengthIn(sorted, c, duration, maxHold)
@@ -112,6 +115,7 @@ object FrameGroup {
                 starts += ns
                 shift += nl - len
                 groupEnd = ns.toLong() + nl
+                oldGroupEnd = FrameMath.end(sorted, c, duration).toLong()   // 0.5.6: настоящий конец (у длинного рисунка без своей длины - до следующего)
             } else {
                 // невыделенный рисунок внутри группы едет вслед и держит свою экспозицию
                 out += FrameCell(ns, c.file, if (c.hold == 0) len else c.hold)
@@ -120,8 +124,13 @@ object FrameGroup {
         if (!changed) return null
         // хвост за группой: свободный промежуток расходуется первым, укорочение хвост не тянет
         val tail = sorted.filter { it.start > lastPicked }
-        val tailShift = tail.firstOrNull()?.let { maxOf(0L, groupEnd - it.start) } ?: 0L
-        for (c in tail) out += c.copy(start = (c.start + tailShift).toInt())
+        val push = tail.firstOrNull()?.let { maxOf(0L, groupEnd - it.start) } ?: 0L
+        // 0.5.6: группа стала короче - хвост подтягивается на освободившиеся кадры (промежутки за группой сохраняются)
+        val tailShift = if (push == 0L && pull && delta < 0 && tail.isNotEmpty() && groupEnd < oldGroupEnd) groupEnd - oldGroupEnd else push
+        val tailLast = tail.lastOrNull()
+        for (c in tail) out += if (tailShift < 0 && c === tailLast && c.hold == 0 && keepTail)
+            FrameCell((c.start + tailShift).toInt(), c.file, FrameMath.lengthOf(sorted, c, duration).coerceAtLeast(1))   // экспозиция до конца - явной длиной
+            else c.copy(start = (c.start + tailShift).toInt())
         val lastEnd = if (tail.isEmpty()) groupEnd else FrameMath.end(sorted, tail.last(), duration) + tailShift
         if (out.any { it.start < 0 } || lastEnd > maxDuration) return null
         // длина проекта не меньше прежней: укорочение решает вызывающий (авто-длина, [FrameRipple] - так же)

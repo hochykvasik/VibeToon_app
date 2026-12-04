@@ -514,6 +514,7 @@ fun ProjectsScreen(app: AppViewModel) {
     if (showNew) {
         NewProjectSheet(
             defaultName = "Новый проект ${allProjects.size + 1}",
+            // 0.5.6: лист сам прячется и зовёт это один раз (NewProjectClose); повтор безопасен
             onDismiss = { showNew = false },
             onCreate = { spec -> showNew = false; app.create(spec) }
         )

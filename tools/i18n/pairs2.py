@@ -2313,7 +2313,7 @@ GIF импортируется по одному (анимация)|GIF files ar
 Вкладка «Динамика»: «Скорость → толщина», «Скорость → непрозрачность», «Скорость → размытие» зависят от быстроты штриха. «Нажим → толщина», «Нажим → непрозрачность» и «Подстройка нажима» действуют только у пера: у пальца нажима нет.|The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.
 Вкладка «Настройки»: «Мин. толщина» и «Макс. толщина» ограничивают штамп при любом нажиме и скорости; «Режим смешивания» - как мазок ложится на рисунок: «Обычный», «Сложение», «Экран (смешивание)», «Позади».|The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".
 Песочница|Sandbox
-Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию.|Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.
+Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию. В портрете «Свернуть песочницу» убирает поле - ползункам больше места.|Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.
 конструктор кистей, белое поле|brush studio, the white area
 под песочницей|below the sandbox
 Сохраните и рисуйте|Save and draw
@@ -2583,7 +2583,7 @@ QR-код…|QR code…
 Из QR-кода…|From QR code…
 QR-код кисти|Brush QR code
 Кисть не помещается в QR-код: перенесите её пакетом .vtbrush|The brush does not fit in a QR code: transfer it as a .vtbrush package
-Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Из QR-кода…»|Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”
+Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Импорт…» → «Из QR-кода (Картинка)»|Scan it in VibeToon on another device: “Brush studio…” → “Import…” → “From QR code (picture)”
 Текстура не поместилась в QR-код ({}): получатель увидит кисть без неё. Чтобы передать кисть с текстурой, отправьте пакет .vtbrush|The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package
 Сохранить PNG…|Save PNG…
 Кисть из QR-кода|Brush from QR code
@@ -2816,4 +2816,68 @@ SVG, анимация и экспорт|SVG, animation and export
 Внутри окна картинку двигают одним пальцем или пером, двумя пальцами - масштабируют и поворачивают, как холст. Кнопка-прицел «Сбросить вид» в шапке возвращает картинку целиком на место.|Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.
 Цвет с референса|Color from the reference
 Выберите «Пипетка» и коснитесь картинки в окне или просто задержите палец на ней: над пальцем появится капля с цветом. Ведите - цвет меняется на лету, отпустите - он станет цветом кисти. Прозрачные места цвет не меняют.|Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don't change the color.
+Liquify: рисунок слоя сменился во время мазка, повторите мазок|Liquify: the layer drawing changed during the stroke, repeat the stroke
+Подождите: предыдущее действие ещё записывается|Please wait: the previous action is still being saved
+Цветные|Colored
+Без цвета (полупрозрачные)|No color (semi-transparent)
+Без цвета: соседние рисунки видны в своих настоящих цветах, только полупрозрачно - насколько, задаёт «Прозрачность» каждой стороны. Так же на паузе, при рисовании, при Play (и облегчённо) и на зацикленных рисунках-слоях.|No color: neighboring drawings appear in their real colors, only semi-transparent - how much is set by each side's “Opacity”. The same on pause, while drawing, during Play (including the light mode) and on looped drawing layers.
+Привяжите слой к родителю|Bind a layer to a parent
+Окно «Иерархия трансформаций»|The “Transform hierarchy” window
+Анимируйте родителя|Animate the parent
+Отвязка и отмена|Unlinking and undo
+1) Выберите слой-ребёнка, например глаза (можно сразу несколько слоёв). 2) Вкладка «Свойства» → «Привязать к родителю (Parent)». 3) В списке коснитесь родителя, например головы: слой, группа или кость. Кнопка покажет «Родитель: …». Сам слой не сдвигается - родитель ведёт его с этого момента.|1) Select the child layer, for example the eyes (several layers at once are fine). 2) “Properties” tab → “Bind to parent”. 3) In the list, tap the parent, for example the head: a layer, group or bone. The button will show “Parent: …”. The layer itself does not move - the parent drives it from now on.
+Значок дерева на панели таймлайна. Сверху - выбранный слой: «Родитель», «Выбрать…» (сменить родителя), «Отвязать»; ниже «Цепочка привязок» и «Группы», через которые приходит трансформация. «Все привязки» - дерево: касание строки выбирает слой, значок разрыва снимает одну привязку, «Отвязать всё» - все сразу.|The tree icon on the timeline toolbar. At the top is the selected layer: “Parent”, “Choose…” (change the parent), “Unlink”; below are the “Link chain” and “Groups” that pass the transform down. “All links” is a tree: tapping a row selects the layer, the broken-link icon removes one link, “Unlink all” removes them all.
+Поставьте родителю ключи «◆ Add Key»: ребёнок повторит его сдвиг, поворот и масштаб и вращается вокруг опорной точки родителя. Свои ключи ребёнка добавляются поверх (глаза моргают, пока голова поворачивается). Цепочка может быть длинной: плечо → локоть → кисть. Петлю сделать нельзя: «Нельзя: родитель сам привязан к этому слою».|Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent's pivot. The child's own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.
+«Без родителя (Unparent)» во вкладке «Свойства» или «Отвязать» в окне иерархии возвращают слою его собственную трансформацию. Каждая привязка и отвязка - один шаг истории: «Отменить» вернёт прежнего родителя. Привязки сохраняются в проекте и работают при Play и экспорте.|“No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.
+Долгое нажатие на кнопку кальки: «Глубина» (0-4 рисунка до и после), «Прозрачность» и «Цвет» каждой стороны, «Шаг» (каждый или через 1-3 рисунка), «Калька во время воспроизведения», «Облегчённо при Play…», «Соседние слои-рисунки… тоже», «Затухание», «Без цвета (полупрозрачные)», «Out of Pegs» и раздел «Твиннинг» (калька для анимации по ключам). «Сбросить» - исходные значения.|Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.
+Слияние с символом|Merging with a symbol
+Слияние покадрового слоя|Merging a frame-by-frame layer
+У символа своя внутренняя анимация. Плоское слияние оставит только текущий кадр: остальные формы символа пропадут.|The symbol has its own inner animation. A flat merge keeps only the current frame: the symbol's other forms will be lost.
+В покадровом слое несколько рисунков. Плоское слияние оставит только рисунок текущего кадра.|The frame-by-frame layer has several drawings. A flat merge keeps only the drawing of the current frame.
+Для объединения частей с символами без потери анимации используйте Группу слоёв или Иерархию привязок, а не плоское слияние слоёв|To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge
+Для объединения частей с символами без потери анимации используйте Группу слоёв или Иерархию привязок, а не плоское слияние слоёв.|To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge.
+Объединить в группу (анимация сохранится)|Combine into a group (animation is kept)
+Создать общий символ (анимация сохранится)|Create a shared symbol (animation is kept)
+Запечь кадр в новый слой (исходные слои скроются)|Bake the frame into a new layer (source layers are hidden)
+Слить с потерей анимации (Undo вернёт)|Merge and lose the animation (Undo restores)
+Кадр запечён в новый слой «{}». Исходные слои скрыты, но не изменены: анимация и остальные кадры сохранены (Undo уберёт копию)|Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)
+Слито слоёв: {}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)|Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)
+Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки|Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin
+Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки|Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin
+Подтягивать следующие рисунки при укорочении|Pull up following drawings when shortening
+Укоротили рисунок покадрового слоя («−», ручка рамки, группа) - следующие рисунки сдвигаются влево на освободившиеся кадры, промежутки между ними сохраняются. Выкл. - остаётся пустой промежуток, как раньше. Undo отменяет одним шагом|When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step
+Длина рисунка: {} · следующие рисунки подтянуты ({})|Drawing length: {} · following drawings pulled up ({})
+Не удалось создать проект|Could not create the project
+Конструктор открывается на кисти, которой вы рисуете (встроенная станет копией). Ряд сверху: «Новая» (+) создаёт кисть из текущих настроек, «Дублировать» (две страницы) - копию выбранной, «Удалить» (корзина) убирает её. Правки - черновик: «Сохранить» записывает их, «Готово» тоже сохраняет несохранённое и закрывает окно.|The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.
+Стрелка «Экспорт…» предлагает: «В файл (.vtbrush)» - выбранная кисть с картинками кончика и узора, «Все свои кисти в файл (.vtbrush)» или «В QR-код». Стрелка «Импорт…»: «Из файла (.vtbrush)» или «Из QR-кода (Картинка)». Так кистями делятся и переносят их на другое устройство.|The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.
+«В QR-код» показывает QR-код выбранной кисти: другое устройство сканирует его прямо с экрана, картинку можно отправить или сохранить. «Из QR-кода (Картинка)» читает QR снимком камеры или с картинки и сразу выбирает кисть. Большая текстура в QR-код не помещается - кисть с ней переносит файл .vtbrush.|“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.
+Импорт кистей|Import brushes
+Экспорт кистей|Export brushes
+Из файла (.vtbrush)|From file (.vtbrush)
+Из QR-кода (Картинка)|From QR code (picture)
+В файл (.vtbrush)|To file (.vtbrush)
+Все свои кисти в файл (.vtbrush)|All custom brushes to file (.vtbrush)
+В QR-код|To QR code
+Кисти добавляются к своим, существующие не меняются|Brushes are added to your own; existing ones are not changed
+Копию встроенной кисти сначала сохраните («Сохранить»), затем её можно экспортировать файлом|Save the copy of the built-in brush first (“Save”), then it can be exported as a file
+конструктор кистей, стрелка вверх в ряду сверху|brush studio, the up arrow in the top row
+конструктор кистей, стрелка вниз в ряду сверху|brush studio, the down arrow in the top row
+окно выбора после «Экспорт…»|the choice window after “Export…”
+окно выбора после «Импорт…»|the choice window after “Import…”
+Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом|Could not open the picture: choose a PNG or JPEG with a QR code
+Читаю QR-код с картинки…|Reading the QR code from the picture…
+Читаю файл кистей…|Reading the brush file…
+Подойдёт QR-код кисти из VibeToon: сохранённая картинка, скриншот или снимок, код целиком в кадре|A VibeToon brush QR code works: a saved picture, a screenshot or a photo, with the whole code in the frame
+Другая картинка…|Another picture…
+Другой файл…|Another file…
+Скрыть|Hide
+Свернуть песочницу|Collapse sandbox
+Развернуть песочницу|Expand sandbox
+под песочницей, слева (в портрете)|below the sandbox, on the left (in portrait)
+Автопоиск не нашёл QR-код. Обведите код рамкой и нажмите «Распознать»|Auto search found no QR code. Draw a frame around the code and tap “Recognize”
+Читаю выбранную область…|Reading the selected area…
+Распознать|Recognize
+Весь кадр|Whole image
+QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG|QR code not recognized. Try a sharper photo or screenshot, or the original PNG
+Рамка слишком мала: обведите QR-код целиком|The frame is too small: enclose the whole QR code
 """

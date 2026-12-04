@@ -23,6 +23,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -156,6 +164,36 @@ fun BrushStudioDialog(vm: MainViewModel) {
             confirmButton = { TextButton(vm::dismissBrushQrNotice) { Text("Понятно") } }
         )
     }
+    // 0.5.6 (дополнение): «Импорт»/«Экспорт» спрашивают способ - файл .vtbrush или QR-код (BrushTransferChoice)
+    var importChoice by remember { mutableStateOf(false) }
+    var exportChoice by remember { mutableStateOf(false) }
+    if (importChoice) BrushImportChoiceDialog(
+        onFile = { pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) },
+        onQr = { qrImport = true },
+        onDismiss = { importChoice = false }
+    )
+    if (exportChoice) BrushExportChoiceDialog(
+        onFile = if (selectedId != null || com.vibetoon.domain.paint.StudioDraft.dirty(draft, base)) ({ if (flush()) pkgOut.launch("${draft?.title ?: "brush"}.vtbrush") }) else null,
+        onAll = if (own.isNotEmpty()) ({ if (flush()) allOut.launch("vibetoon-brushes.vtbrush") }) else null,
+        onQr = if (draft != null) ({ qrShown = draft }) else null,
+        onDismiss = { exportChoice = false },
+        disabledHint = "Копию встроенной кисти сначала сохраните («Сохранить»), затем её можно экспортировать файлом"
+    )
+    // 0.5.6 (дополнение): кисть, только что импортированная из QR, открывается в конструкторе (раньше оставался
+    // прежний черновик - песочница рисовала простой кистью)
+    val imported by vm.brushImported.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(imported, own) {
+        val id = imported ?: return@LaunchedEffect
+        if (own.none { it.id == id }) return@LaunchedEffect
+        if (id != selectedId && flush()) select(id)
+        vm.consumeBrushImported()
+    }
+    // 0.5.6 (дополнение): сообщения импорта/экспорта при открытом конструкторе - в его окне (не на холсте под ним)
+    val studioMsg by vm.studioMessage.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(studioMsg) {
+        if (studioMsg != null) { kotlinx.coroutines.delay(6000); vm.dismissStudioMessage() }
+    }
+
     if (qrImport) BrushQrImportDialog(
         onCamera = {
             qrImport = false
@@ -165,6 +203,14 @@ fun BrushStudioDialog(vm: MainViewModel) {
         onImage = { qrImport = false; qrImageIn.launch(arrayOf("image/*")) },
         onDismiss = { qrImport = false }
     )
+    // 0.5.7: импорт идёт или не удался - окно импорта поверх конструктора: «Читаю…», затем ошибка здесь же (не на холсте)
+    val importStatus by vm.brushImportStatus.collectAsState()
+    importStatus?.let { st ->
+        BrushImportStatusDialog(st,
+            onRetry = { vm.dismissBrushImportStatus(); if (st.qr) qrImport = true else pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) },
+            onDismiss = vm::dismissBrushImportStatus,
+            onRegion = vm::decodeBrushQrRegion)
+    }
 
     if (confirmDelete) com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -284,6 +330,11 @@ fun BrushStudioDialog(vm: MainViewModel) {
     val pen by vm.sandboxPen.collectAsState()
     // 0.3.2: урок «Своя кисть» переключает вкладку на ту, о которой шаг
     val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+    // 0.5.7: песочница портрета свёрнута/развёрнута (помнится, пока приложение открыто); урок на шагах про неё разворачивает
+    val sandboxOpen by vm.studioSandboxOpen.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(coachTargets) {
+        if (coachTargets?.any { it == "studio:sandbox" || it == "studio:clear" } == true) vm.setStudioSandboxOpen(true)
+    }
     androidx.compose.runtime.LaunchedEffect(coachTargets) {
         com.vibetoon.domain.ui.StudioLayout.tabForCoach(coachTargets, GROUPS.size)?.let { group = it }
     }
@@ -295,33 +346,40 @@ fun BrushStudioDialog(vm: MainViewModel) {
     }
 
     @Composable fun Actions() {
-        // FlowRow: кнопки переносятся на следующую строку и не обрезаются на узком экране
-        FlowRow(Modifier.fillMaxWidth().coachTarget("studio:actions"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedButton({ if (flush()) select(vm.studioCreate()) }, contentPadding = CHIP_PAD) { Text("Новая", fontSize = 12.sp) }
-            OutlinedButton({ if (flush()) selectedId?.let { select(vm.studioDuplicate(it)) } }, enabled = selectedId != null, contentPadding = CHIP_PAD) { Text("Дублировать", fontSize = 12.sp) }
-            OutlinedButton({ confirmDelete = true }, enabled = selectedId != null, contentPadding = CHIP_PAD) { Text("Удалить", fontSize = 12.sp) }
-            OutlinedButton({ pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) }, contentPadding = CHIP_PAD,
-                modifier = Modifier.coachTarget("studio:import")) { Text("Импорт…", fontSize = 12.sp) }
-            OutlinedButton({ if (flush()) pkgOut.launch("${draft?.title ?: "brush"}.vtbrush") }, enabled = selectedId != null, contentPadding = CHIP_PAD,
-                modifier = Modifier.coachTarget("studio:export")) { Text("Экспорт кисти…", fontSize = 12.sp) }
-            OutlinedButton({ if (flush()) allOut.launch("vibetoon-brushes.vtbrush") }, enabled = own.isNotEmpty(), contentPadding = CHIP_PAD,
-                modifier = Modifier.coachTarget("studio:exportall")) { Text("Экспорт всех…", fontSize = 12.sp) }
-            OutlinedButton({ qrShown = draft }, enabled = draft != null, contentPadding = CHIP_PAD,
-                modifier = Modifier.coachTarget("studio:qr")) { Text("QR-код…", fontSize = 12.sp) }
-            OutlinedButton({ qrImport = true }, contentPadding = CHIP_PAD,
-                modifier = Modifier.coachTarget("studio:qrin")) { Text("Из QR-кода…", fontSize = 12.sp) }
+        // 0.5.7: ряд значков в обеих ориентациях (раньше в альбомной - восемь текстовых кнопок): «Новая»,
+        // «Дублировать», «Удалить» слева, «Импорт…»/«Экспорт…» справа - они спрашивают способ (файл .vtbrush или
+        // QR-код). FlowRow: в узкой правой колонке альбомной раскладки группы переносятся, а не обрезаются.
+        FlowRow(Modifier.fillMaxWidth().coachTarget("studio:actions"), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Add, "Новая") { if (flush()) select(vm.studioCreate()) }
+                StudioIcon(androidx.compose.material.icons.Icons.Default.ContentCopy, "Дублировать", enabled = selectedId != null) { if (flush()) selectedId?.let { select(vm.studioDuplicate(it)) } }
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Delete, "Удалить", enabled = selectedId != null) { confirmDelete = true }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Download, "Импорт…",
+                    Modifier.coachTarget("studio:import").coachTarget("studio:qrin")) { importChoice = true }
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Upload, "Экспорт…",
+                    Modifier.coachTarget("studio:export").coachTarget("studio:exportall").coachTarget("studio:qr")) { exportChoice = true }
+            }
         }
-        if (own.isEmpty()) Text("Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек", fontSize = 12.sp,
+        // 0.5.6 (дополнение): итог импорта/экспорта (в т.ч. «QR-код не найден») - здесь, в окне конструктора
+        studioMsg?.let { msg ->
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+                .semantics { contentDescription = msg }.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(msg, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+                StudioIcon(androidx.compose.material.icons.Icons.Default.Close, "Закрыть") { vm.dismissStudioMessage() }
+            }
+        }
+        // 0.4.5: черновик из встроенной кисти - ещё не в списке; «Сохранить» или «Готово» добавит его как свою кисть.
+        // 0.5.7: его фишка - в том же ряду, что и свои кисти (пояснение - под песочницей, у «Сохранить»), ползункам
+        // остаётся больше места
+        val dNow = draft
+        val unsaved = dNow != null && com.vibetoon.domain.paint.StudioDraft.isUnsaved(dNow)
+        if (own.isEmpty() && !unsaved) Text("Своих кистей пока нет: «Новая» создаёт кисть из текущих настроек", fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
         else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (unsaved && dNow != null) FilterChip(selected = true, onClick = {}, label = { Text(dNow.title, fontSize = 12.sp, maxLines = 1) })
             for (b in own) FilterChip(selected = b.id == selectedId, onClick = { if (b.id != selectedId && flush()) select(b.id) }, label = { Text(b.title, fontSize = 12.sp, maxLines = 1) })
-        }
-        // 0.4.5: черновик из встроенной кисти - ещё не в списке; «Сохранить» или «Готово» добавит его как свою кисть
-        val dNow = draft
-        if (com.vibetoon.domain.paint.StudioDraft.isUnsaved(dNow) && dNow != null) Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = true, onClick = {}, label = { Text(dNow.title, fontSize = 12.sp, maxLines = 1) })
-            Text("Копия текущей кисти: правки сохранятся как своя кисть", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 6.dp))
         }
     }
 
@@ -359,15 +417,21 @@ fun BrushStudioDialog(vm: MainViewModel) {
         }
     }
 
-    @Composable fun SandboxBar(dd: BrushPreset) {
+    @Composable fun SandboxBar(dd: BrushPreset, collapsible: Boolean = false) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            TextButton({ vm.sandboxClear() }, contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:clear")) { Text("Очистить", fontSize = 12.sp) }
+            // 0.5.7: портрет - песочницу можно свернуть (ползункам вся высота) и развернуть снова
+            if (collapsible) StudioIcon(
+                if (sandboxOpen) androidx.compose.material.icons.Icons.Default.ExpandLess else androidx.compose.material.icons.Icons.Default.ExpandMore,
+                if (sandboxOpen) "Свернуть песочницу" else "Развернуть песочницу",
+                Modifier.coachTarget("studio:collapse")) { vm.setStudioSandboxOpen(!sandboxOpen) }
+            if (!collapsible || sandboxOpen) TextButton({ vm.sandboxClear() }, contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:clear")) { Text("Очистить", fontSize = 12.sp) }
             TextButton({ edit { BrushStudio.resetAll(it) } }, contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:reset")) { Text("Сбросить кисть", fontSize = 12.sp) }
             OutlinedButton({ vm.studioSave(dd, draftTex)?.let { id -> selectedId = id; draft = vm.customBrushes.value.firstOrNull { it.id == id } ?: dd; base = draft; draftTex = emptyMap() } },
                 contentPadding = CHIP_PAD, modifier = Modifier.coachTarget("studio:save")) { Text("Сохранить", fontSize = 12.sp) }
         }
-        if (com.vibetoon.domain.paint.StudioDraft.dirty(dd, base)) Hint("Есть несохранённые правки: «Готово» сохранит их")
-        Hint(if (pen) "Перо: толщину и непрозрачность задаёт нажим, концы штриха сужаются по «Длина начала» и «Длина конца»"
+        if (com.vibetoon.domain.paint.StudioDraft.isUnsaved(dd)) Hint("Копия текущей кисти: правки сохранятся как своя кисть")
+        else if (com.vibetoon.domain.paint.StudioDraft.dirty(dd, base)) Hint("Есть несохранённые правки: «Готово» сохранит их")
+        if (!collapsible || sandboxOpen) Hint(if (pen) "Перо: толщину и непрозрачность задаёт нажим, концы штриха сужаются по «Длина начала» и «Длина конца»"
              else "Палец: нажима нет - «Нажим → …» не действуют, концы штриха сужаются по «Длина начала» и «Длина конца»")
     }
 
@@ -423,14 +487,23 @@ fun BrushStudioDialog(vm: MainViewModel) {
                     Tabs(Modifier.weight(1f).fillMaxWidth())
                 }
             } else Column(Modifier.fillMaxWidth().height(boxH)) {
-                // портрет: песочница сверху (не выше трети окна), параметрам всегда остаётся место
+                // портрет: песочница сверху (не выше трети окна), параметрам всегда остаётся место; 0.5.7: свёрнутая
+                // песочница отдаёт свою высоту ползункам
                 Actions()
                 val sbH = com.vibetoon.domain.ui.StudioLayout.sandboxHeightDp(wDp, hDp, chromeDp = 150f)
-                Sandbox(Modifier.fillMaxWidth().height(sbH.dp), d)
-                SandboxBar(d)
+                if (sandboxOpen) Sandbox(Modifier.fillMaxWidth().height(sbH.dp), d)
+                SandboxBar(d, collapsible = true)
                 Tabs(Modifier.weight(1f).fillMaxWidth())
             }
         }
+    }
+}
+
+/** 0.5.6 (дополнение): значок ряда действий конструктора (0.5.7 - в обеих ориентациях); подпись - для диктора и долгого нажатия. */
+@Composable
+private fun StudioIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(44.dp)) {
+        androidx.compose.material3.Icon(icon, L(desc), modifier = Modifier.size(24.dp))
     }
 }
 

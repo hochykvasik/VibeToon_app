@@ -755,6 +755,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ghosts = emptyList(); heldCellIds = emptySet()
         tweenGhosts = emptyList(); tweenGhostNodes = emptyMap(); tweenKeyMemo = null; tweenUnitMemo = null; tweenUnitUsed = null; _cellPick.value = null; frameClip = null; _hasFrameClip.value = false; tweenStamp = null; tweenSilent = emptySet()
         _cellMap.value = emptyMap(); _cellSpans.value = emptyMap(); _duplicateAsk.value = null
+        _mergeGuard.value = null   // 0.5.6: окно «Слияние с символом» прошлого проекта не всплывает в следующем (id слоёв там другие)
         _perspTool.value = false
         _perspOverlay.value = FloatArray(0)
         _meshOverlay.value = MeshOverlay()
@@ -916,6 +917,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pause()
         // Пакет 27: экспорт не отменяется - MP4 паркуется на текущем кадре в GL-потоке, GIF/PNG ждут возврата.
         if (stroker != null || vecLayer >= 0) paintUp()
+        closeLiquifyStroke()   // 0.5.5 (аудит): мазок Liquify - тоже в историю и в сохранение до паузы поверхности
         capturePaintBeforePause()   // спринт 41: пиксели читаются до паузы поверхности
         viewModelScope.launch {
             kotlinx.coroutines.delay(250)
@@ -7081,6 +7083,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 0.4.0: подмена держит барьер показа сцены этого кадра (ScenePresentFence), пока загрузка не в очереди GL
             val presentHold = RenderHost.presentFence.hold()
             viewModelScope.launch {
+                var staleTicket = false   // 0.5.6: билет устарел - подмена не легла, сверка кадра ниже всё равно нужна
                 try {
                     if (!flushPaintWithRetry()) {
                         paintFlushFailed()
@@ -7101,7 +7104,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         com.vibetoon.domain.perf.CellUpload(w, h, ok)
                     }
                     val cellW = up.width; val cellH = up.height
-                    if (!up.uploaded) return@launch
+                    if (!up.uploaded) { staleTicket = true; return@launch }
                     // спринт 65: «показан» - только когда рисунок лёг в текстуру. Иначе Undo-патч или чтение для сохранения,
                     // выполненные GL-потоком раньше загрузки, попадали в прежний рисунок (шаг пропадал / файл кадра портился)
                     if (com.vibetoon.domain.project.CellUploadCheck.shouldWait(_playing.value)) {
@@ -7127,6 +7130,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     presentHold?.release()
                     cellBusy -= m.id
+                    // 0.5.6: пока подмена была занята, кадр сменился (повторный вызов пропущен из-за cellBusy), а эта
+                    // подмена не легла (билет устарел) - раньше выход был до сверки ниже, и слой оставался без рисунка
+                    // нового кадра до следующей смены кадра. Теперь новый кадр подменяется сразу.
+                    if (com.vibetoon.domain.project.CellSync.retryAfterStale(staleTicket, f, _frame.value, projectId == pid, appBackground)) updateCells(_frame.value)
                 }
                 // спринт 64: пока шла подмена, Undo/Redo мог поменять нужный рисунок на ТОМ ЖЕ кадре (повторный вызов
                 // пропускался из-за занятости) - тогда на слое оставался чужой рисунок и следующий штрих портил его файл
@@ -7348,6 +7355,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun commitCells(id: Int, cells: List<FrameCell>, goto: Int, message: String, undoKey: String? = null) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
+        closeLiquifyStroke()   // 0.5.6: рисунок под плейхедом может смениться без setFrame - мазок Liquify закрывается по своему рисунку
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         media[i] = media[i].copy(cells = cells)
@@ -7366,6 +7374,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                allowShrink: Boolean = false) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
+        // 0.5.6: подтяжка («−») и другие правки рисунков меняют рисунок под плейхедом через updateCells, без setFrame -
+        // мазок Liquify закрывается до записи истории и подмены рисунка (как при смене кадра, 0.5.5)
+        closeLiquifyStroke()
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         val oldDuration = duration()
@@ -7413,7 +7424,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (edge == 2) groupPick(m)?.takeIf { start in it }?.let { g ->
             val cur = m.cells.firstOrNull { it.start == start } ?: return null
             val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, g, value.coerceIn(1, MAX_FRAME_HOLD) - FrameMath.lengthOf(m.cells, cur, duration()),
-                duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD) ?: return null
+                duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD, pull = pullOnShrink(), keepTail = autoLengthOn()) ?: return null
             return durationAfterCells(m.id, m.cells, r.edit, allowShrink = true).takeIf { it != duration() }
         }
         val edit = planCellResize(m, start, edge, value) ?: return null
@@ -7426,7 +7437,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             2 -> {
                 val len = value.coerceIn(1, MAX_FRAME_HOLD)
                 if (len == FrameMath.lengthOf(m.cells, cur, duration())) null
-                else com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES)
+                else com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                    pull = pullOnShrink(), keepTail = autoLengthOn())
             }
             1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
             else -> null
@@ -7546,6 +7558,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         commitCells(m.id, FrameMath.without(m.cells, _frame.value), _frame.value, "Кадр удалён, держится предыдущий")
     }
 
+    /** 0.5.6: подпись правки длины: следующие рисунки сдвинуты вперёд («+») или подтянуты назад («−» с подтяжкой). */
+    private fun cellLengthNote(len: Int, moved: Int, pulled: Boolean): String = when {
+        moved <= 0 -> "Длина рисунка: $len"
+        pulled -> "Длина рисунка: $len · следующие рисунки подтянуты ($moved)"
+        else -> "Длина рисунка: $len · следующие рисунки сдвинуты ($moved)"
+    }
+
     /** Длина рисунка на плейхеде: ±1 кадр (кнопки «−» / «+» в строке рисунков); у слоя-рисунка - длина его плашки. */
     fun nudgeFrameLength(delta: Int) {
         val m = frameLayerOrNotice() ?: return
@@ -7570,7 +7589,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // спринт 66: «+» больше не упирается в следующий рисунок - следующие сдвигаются вперёд (проект при нужде
         // удлиняется); «−» оставляет пустой промежуток, следующие рисунки стоят на своих кадрах
-        val edit = com.vibetoon.domain.project.FrameRipple.resize(m.cells, _frame.value, next, duration(), TimeFormat.MAX_DURATION_FRAMES)
+        // 0.5.6: «−» с настройкой «Подтягивать следующие рисунки» - следующие едут влево на освободившийся кадр
+        val edit = com.vibetoon.domain.project.FrameRipple.resize(m.cells, _frame.value, next, duration(), TimeFormat.MAX_DURATION_FRAMES,
+            pull = pullOnShrink(), keepTail = autoLengthOn())
         if (edit == null) {
             if (delta > 0) _state.value = UiState.Message("Нет места: достигнута наибольшая длительность проекта")
             return
@@ -7579,7 +7600,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (edit.cells == m.cells) return   // спринт 52: упёрлись в 1 - удержание не плодит записи
         val shifted = edit.cells.count { it.start > cur.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
-        val note = if (shifted > 0) "Длина рисунка: $len · следующие рисунки сдвинуты ($shifted)" else "Длина рисунка: $len"
+        val note = cellLengthNote(len, shifted, pulled = delta < 0)
         commitCellEdit(m.id, edit.copy(target = _frame.value), note, undoKey = "framelen${m.id}", allowShrink = true)
     }
 
@@ -7600,7 +7621,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             2 -> {
                 val len = value.coerceIn(1, MAX_FRAME_HOLD)
                 if (len == FrameMath.lengthOf(m.cells, cur, duration())) return
-                com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES)
+                com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                    pull = pullOnShrink(), keepTail = autoLengthOn())
                     ?: run { _state.value = UiState.Message("Нет места: достигнута наибольшая длительность проекта"); return }
             }
             1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD) ?: return
@@ -7611,7 +7633,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = edit.cells.firstOrNull { it.start == edit.target } ?: return
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
         val playhead = _frame.value.coerceIn(now.start, now.start + len - 1)
-        commitCellEdit(m.id, edit.copy(target = playhead), "Длина рисунка: $len", undoKey = null, allowShrink = true)
+        val moved = edit.cells.count { it.start > now.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
+        val pulledLeft = edge == 2 && len < FrameMath.lengthOf(m.cells, cur, duration())
+        commitCellEdit(m.id, edit.copy(target = playhead), if (edge == 2) cellLengthNote(len, moved, pulledLeft) else "Длина рисунка: $len", undoKey = null, allowShrink = true)
     }
 
     /**
@@ -7689,7 +7713,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** «−/+» и правая ручка для группы: длина каждого выделенного рисунка на [delta]. Удержание «−/+» - одна запись Undo. */
     private fun resizeFrameGroup(m: MediaItem, picked: Set<Int>, delta: Int, undoKey: String? = "grouplen${m.id}") {
         if (delta == 0) return
-        val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, picked, delta, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
+        val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, picked, delta, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD,
+            pull = pullOnShrink(), keepTail = autoLengthOn())
         if (r == null) {
             if (delta > 0) _state.value = UiState.Message("Длина группы не меняется: рисунки уже $MAX_FRAME_HOLD кадров или нет места")
             return
@@ -7914,7 +7939,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val p = layerPropsOf(id)
             com.vibetoon.domain.model.MergePlan.Node(
                 id = id, pixel = mergePixelLayer(id), targetOk = mergeTargetOk(id, p), plainTop = mergePlainTop(id, p),
-                visible = p.visible, locked = isLockedId(id), animated = layerHasMotion(id)
+                visible = p.visible, locked = isLockedId(id), animated = layerHasMotion(id),
+                // 0.5.3: экземпляр символа и покадровый слой - плоское слияние уничтожило бы их анимацию: сначала спросить
+                symbol = mediaKindOf(id) == MediaKind.SYMBOL, frames = mergeFramesLayer(id)
             )
         }
         when (val plan = com.vibetoon.domain.model.MergePlan.plan(nodes)) {
@@ -7922,7 +7949,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (plan.reason == com.vibetoon.domain.model.MergePlan.LOCKED) lockedNotice() else _state.value = UiState.Message(plan.reason)
             is com.vibetoon.domain.model.MergePlan.Result.Pixels -> mergeIntoTarget(plan)
             is com.vibetoon.domain.model.MergePlan.Result.Snapshot -> mergeSnapshot(plan.leaves.toSet(), plan.losesAnimation)
+            is com.vibetoon.domain.model.MergePlan.Result.Guard ->
+                _mergeGuard.value = MergeGuard(plan.leaves.toSet(), plan.symbols.size, plan.frames.size)
         }
+    }
+
+    /**
+     * 0.5.3: окно «Слияние с символом»: среди сливаемых слоёв есть экземпляр символа ([symbols]) или покадровый слой из
+     * нескольких рисунков ([frames]). [ids] - слои снизу вверх. Варианты - [com.vibetoon.domain.model.MergePlan.Choice].
+     */
+    data class MergeGuard(val ids: Set<Int>, val symbols: Int, val frames: Int)
+    private val _mergeGuard = MutableStateFlow<MergeGuard?>(null)
+    val mergeGuard: StateFlow<MergeGuard?> = _mergeGuard.asStateFlow()
+
+    /** 0.5.3: покадровый слой из двух и более рисунков - снимок кадра оставил бы только рисунок текущего кадра. */
+    private fun mergeFramesLayer(id: Int): Boolean = media.firstOrNull { it.id == id }?.let { it.kind == MediaKind.IMAGE && it.cells.size >= 2 } == true
+
+    /**
+     * 0.5.3: выбор в окне «Слияние с символом». Группа и общий символ сохраняют анимацию каждого слоя; «Запечь кадр в
+     * новый слой» оставляет исходные слои (скрытыми) без изменений; «Слить с потерей анимации» - прежний снимок кадра
+     * (символ теперь снимается в своей форме на этом кадре). Каждый вариант - одна запись Undo.
+     */
+    fun resolveMergeGuard(choice: com.vibetoon.domain.model.MergePlan.Choice) {
+        val g = _mergeGuard.value ?: return
+        _mergeGuard.value = null
+        if (_playing.value) return
+        val known = layers.mapTo(HashSet()) { it.id }
+        val ids = g.ids.filterTo(LinkedHashSet()) { it in known }
+        if (ids.size < 2) { _state.value = UiState.Message("Слои изменились: повторите слияние"); return }
+        when (choice) {
+            com.vibetoon.domain.model.MergePlan.Choice.GROUP -> { applySelection(ids, ids.last()); groupSelected() }
+            com.vibetoon.domain.model.MergePlan.Choice.SYMBOL -> { applySelection(ids, ids.last()); createSymbol(null, asFrames = false); keepSymbolTiming(ids) }
+            com.vibetoon.domain.model.MergePlan.Choice.BAKE_COPY -> mergeSnapshot(ids, losesAnimation = false, keepSources = true)
+            com.vibetoon.domain.model.MergePlan.Choice.FLATTEN -> mergeSnapshot(ids, losesAnimation = true)
+        }
+    }
+
+    fun dismissMergeGuard() { _mergeGuard.value = null }
+
+    /**
+     * 0.5.4: общий символ из слоёв с анимацией должен играть так же, как слои играли на сцене. Новый экземпляр по
+     * умолчанию - Hold (первая форма на всех кадрах), поэтому здесь он получает «Играть один раз» от кадра 0 и длину не
+     * меньше длины проекта: внутренний кадр = кадр сцены, вложенный символ и покадровые рисунки идут в прежнем темпе.
+     * Без новой записи Undo: это часть создания символа (Undo убирает символ целиком).
+     */
+    private fun keepSymbolTiming(ids: Set<Int>) {
+        val iid = _selected.value ?: return
+        val ii = media.indexOfFirst { it.id == iid && it.kind == MediaKind.SYMBOL }
+        if (ii < 0 || iid in ids) return   // символ не создан (причина уже в сообщении)
+        val gi = media.indexOfFirst { it.id == media[ii].symRef }
+        if (gi < 0 || ids.none { it in symbolMembers(media[gi].id) }) return
+        val p = com.vibetoon.domain.model.MergePlan.keepTiming(media[gi].symDur, duration(), _clips.value[iid]?.start ?: 0)
+        media[gi] = media[gi].copy(symDur = p.duration)
+        val (loop, once) = SymbolPlayback.flags(p.mode)
+        media[ii] = media[ii].copy(symLoop = loop, symOnce = once)
+        pushScene(); updateSymbols(_frame.value); markDirty()
     }
 
     /** Спринт 54: у слоя есть движение, которое сохранится только при слиянии в его пиксели. */
@@ -7948,7 +8029,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Запасной путь слияния: рисунок на текущем кадре со всеми режимами наложения в новый слой; исходные слои удаляются.
      * Спринт 54: одна запись Undo (снимок состояния ДО удаления), честное сообщение, если анимация запеклась.
      */
-    private fun mergeSnapshot(leaf: Set<Int>, losesAnimation: Boolean) {
+    private fun mergeSnapshot(leaf: Set<Int>, losesAnimation: Boolean, keepSources: Boolean = false) {
         val pid = projectId ?: return
         if (_playing.value) return
         if (mergeDownBusy) { _state.value = UiState.Message("Подождите завершения операции"); return }
@@ -7956,11 +8037,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val frame0 = _frame.value
         val idsBefore = layers.map { it.id }
         val histBefore = undoStack.size
+        // 0.5.3: экземпляр символа рисуется готовой формой на этом кадре (как в «Экспорт кадра»); раньше снимок шёл без
+        // форм и символ пропадал или выходил чужой формой
+        val hasSymbols = media.any { it.id in leaf && it.kind == MediaKind.SYMBOL }
         viewModelScope.launch {
           try {
             val st = _animation.value.settings
             val (w, h) = captureDims()
-            val scene = withContext(Dispatchers.Default) { buildSceneAt(st.fps, leaf)(frame0) }
+            val symC = if (hasSymbols) prerenderSymbols(frame0) else com.vibetoon.domain.project.ExportSymbolForms.Set.EMPTY
+            val scene = withContext(Dispatchers.Default) { buildSceneAt(st.fps, leaf, symCache = symC)(frame0) }
             val bytes = captureNow(scene, true, w, h)
             closeExportSessions()   // пакет 29: декодеры и неприменённые картинки сборки
             if (bytes == null) { _state.value = UiState.Message("Не удалось собрать слой, повторите"); return@launch }
@@ -7988,6 +8073,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val anchorSeen = HashSet<Int>()   // спринт 60: защита от цикла родителей
             while (anchor != null && (parentOf[anchor] ?: -1) >= 0 && anchorSeen.add(anchor)) anchor = parentOf[anchor]
             val rootBefore = com.vibetoon.domain.model.StackOrder.children(layers, -1)
+            if (keepSources) {
+                // 0.5.3: «Запечь кадр в новый слой» - копия над верхним из слоёв, исходные слои целы и скрыты
+                val highest = com.vibetoon.domain.model.StackOrder.visual(layers).lastOrNull { it in leaf }
+                var top = highest
+                val topSeen = HashSet<Int>()
+                while (top != null && (parentOf[top] ?: -1) >= 0 && topSeen.add(top)) top = parentOf[top]
+                setProps(layerProps + leaf.associateWith { layerPropsOf(it).copy(visible = false).normalized() })
+                val above = media.indexOfLast { it.id in leaf }.let { if (it < 0) media.size else it + 1 }
+                media.add(above.coerceIn(0, media.size), item)
+                if (top != null && top in rootBefore) stackOrder = stackOrder + (-1 to com.vibetoon.domain.model.MergePlan.bakeOrder(rootBefore, top, newId))
+            } else {
             applySelection(leaf, leaf.last())
             deleteSelected(cp = false)
             media.add(insertAt.coerceIn(0, media.size), item)
@@ -7996,14 +8092,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else rootBefore.filter { it !in leaf }.flatMap { if (it == anchor) listOf(it, newId) else listOf(it) }
                 stackOrder = stackOrder + (-1 to list)
             }
+            }
             rebuildLayers()
             withContext(decodeDispatcher) { runCatching { uploadTextureFor(pid, item) } }
             pushScene()
             RenderHost.view?.requestRender()
             selectLayer(newId)
             markDirty()
-            _state.value = UiState.Message(if (losesAnimation) "Слито слоёв: ${leaf.size}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)" else "Слито слоёв: ${leaf.size}")
-          } finally { mergeDownBusy = false }
+            _state.value = UiState.Message(
+                if (keepSources) "Кадр запечён в новый слой «${item.name}». Исходные слои скрыты, но не изменены: анимация и остальные кадры сохранены (Undo уберёт копию)"
+                else if (losesAnimation) "Слито слоёв: ${leaf.size}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)" else "Слито слоёв: ${leaf.size}")
+          } catch (t: kotlinx.coroutines.CancellationException) { throw t }
+          catch (t: Exception) {
+            Log.e("VT/Merge", "merge snapshot failed", t)
+            _state.value = UiState.Message("Не удалось собрать слой, повторите")
+          } finally {
+            mergeDownBusy = false
+            if (hasSymbols) withContext(kotlinx.coroutines.NonCancellable) { runCatching { restoreAfterExport() } }
+          }
         }
     }
 
@@ -8667,6 +8773,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 0.4.1: «Авто-длина таймлайна» ([com.vibetoon.domain.anim.TimelineAutoLength], по умолчанию вкл.). */
+    /** 0.5.6: «Подтягивать следующие рисунки при укорочении» ([com.vibetoon.domain.project.FrameRipple.PREF_PULL], по умолчанию вкл.). */
+    private fun pullOnShrink(): Boolean = runCatching {
+        getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+            .getBoolean(com.vibetoon.domain.project.FrameRipple.PREF_PULL, com.vibetoon.domain.project.FrameRipple.PULL_DEFAULT)
+    }.getOrDefault(com.vibetoon.domain.project.FrameRipple.PULL_DEFAULT)
+
     private fun autoLengthOn(): Boolean = runCatching {
         getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
             .getBoolean(com.vibetoon.domain.anim.TimelineAutoLength.PREF, true)
@@ -9406,11 +9518,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var liqDirty = false
     /** Буфер слоя до текущего мазка: по нему в конце мазка считаются прямоугольник и патч Undo. */
     private var liqStrokeBefore: IntArray? = null
+    /**
+     * 0.5.3: ключ рабочего буфера - слой, файл рисунка и поколение содержимого слоя (см. LiquifySource). Раньше буфер
+     * держался на слой: после смены кадра, вставки кадра или правки другим инструментом мазок деформировал устаревшие пиксели.
+     */
+    private var liqKey: com.vibetoon.domain.anim.LiquifySource.Key? = null
+    /** 0.5.3: GL не принял участок мазка (текстура слоя сменилась посреди мазка) - буфер больше не совпадает с текстурой. */
+    @Volatile private var liqRejected = false
+    /** 0.5.3: поколение содержимого слоя - растёт при любой правке его пикселей, подмене рисунка и шаге истории (invalidateThumb). */
+    private val liqGen = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+    private fun liqGenOf(id: Int): Long = liqGen[id] ?: 0L
 
-    /** Пиксели слоя PSD, прочитанные из текстуры (слой, ширина, высота, ARGB без premultiply); готовятся заранее из GL-потока. */
-    private class LiqPsdPixels(val id: Int, val w: Int, val h: Int, val px: IntArray)
+    /** Пиксели слоя, прочитанные из текстуры (ключ, ширина, высота, ARGB без premultiply); готовятся заранее из GL-потока. */
+    private class LiqPsdPixels(val key: com.vibetoon.domain.anim.LiquifySource.Key, val w: Int, val h: Int, val px: IntArray)
     @Volatile private var liqPsdCache: LiqPsdPixels? = null
-    @Volatile private var liqPsdPending = -1
+    @Volatile private var liqPsdPending: com.vibetoon.domain.anim.LiquifySource.Key? = null
 
     fun setLiquifyTool(on: Boolean) {
         if (_liquifyTool.value == on) return
@@ -9428,7 +9550,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         liqSave()
         liqBmp?.recycle(); liqBmp = null
         liqPx = IntArray(0); liqLayer = -1; liqFile = null
-        liqStrokeBefore = null
+        liqStrokeBefore = null; liqKey = null
+    }
+
+    /** 0.5.3: буфер больше не совпадает с текстурой (GL не принял участок мазка) - выбрасывается без записи в файл. */
+    private fun liqDropBuffer() {
+        liqDirty = false
+        liqBmp?.recycle(); liqBmp = null
+        liqPx = IntArray(0); liqLayer = -1; liqFile = null
+        liqStrokeBefore = null; liqKey = null; liqPsdCache = null
     }
 
     /**
@@ -9440,16 +9570,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (liqLast != null) return
         if (liqDirty) liqSave()
         liqBmp?.recycle(); liqBmp = null
-        liqPx = IntArray(0); liqLayer = -1; liqFile = null; liqStrokeBefore = null
-        liqPsdCache = null
+        liqPx = IntArray(0); liqLayer = -1; liqFile = null; liqStrokeBefore = null; liqKey = null
+        liqPsdCache = null; liqPsdPending = null
         liqPrefetch()
     }
 
-    /** Текстура слоя новее файла (мазки и шаги истории ещё не записаны): пиксели для Liquify - из текстуры. */
-    private fun liqFromTexture(tg: LiqTarget) = (tg.psd && !tg.file.exists()) || tg.id in paintDirty
+    /**
+     * Текстура слоя новее файла (мазки и шаги истории ещё не записаны) или файла ещё нет: пиксели для Liquify - из
+     * текстуры (см. LiquifySource.from).
+     */
+    private fun liqFromTexture(tg: LiqTarget) =
+        com.vibetoon.domain.anim.LiquifySource.from(tg.file.exists(), tg.id in paintDirty || tg.id in paintWriting) == com.vibetoon.domain.anim.LiquifySource.From.TEXTURE
 
-    /** Цель Liquify: слой-картинка (файл проекта) или слой PSD (файл правки assets/liq_<id>.png). */
-    private class LiqTarget(val id: Int, val file: java.io.File, val psd: Boolean)
+    /**
+     * Цель Liquify: слой-картинка (файл проекта) или слой PSD (файл правки assets/liq_<id>.png). 0.5.3: у покадрового слоя
+     * - рисунок кадра под плейхедом; [block] - почему мазок сейчас нельзя начать (пустой кадр, рисунок ещё грузится).
+     */
+    private class LiqTarget(val id: Int, val file: java.io.File, val psd: Boolean, val block: String? = null) {
+        fun key(gen: Long) = com.vibetoon.domain.anim.LiquifySource.Key(id, file.absolutePath, gen)
+    }
 
     private fun liqTarget(): LiqTarget? {
         val t = warpTarget() ?: return null
@@ -9457,21 +9596,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = media.firstOrNull { it.id == t }
         if (m != null) {
             if (m.kind != MediaKind.IMAGE) return null
-            return LiqTarget(t, projects.mediaFile(pid, m.file.removePrefix("assets/")), false)
+            // 0.5.3: не файл слоя (у покадрового слоя это рисунок ПЕРВОГО кадра), а рисунок, показанный на этом кадре
+            val layerFile = projects.mediaFile(pid, m.file.removePrefix("assets/"))
+            return when (val pick = com.vibetoon.domain.anim.LiquifySource.pick(m.file, m.cells, _frame.value, duration(), cellShown[m.id], m.id in cellBusy, m.id in playCellHold)) {
+                is com.vibetoon.domain.anim.LiquifySource.Pick.Drawing -> LiqTarget(t, projects.mediaFile(pid, pick.file.removePrefix("assets/")), false)
+                com.vibetoon.domain.anim.LiquifySource.Pick.EmptyFrame -> LiqTarget(t, layerFile, false, "Пустой кадр: здесь нет рисунка")
+                com.vibetoon.domain.anim.LiquifySource.Pick.Loading -> LiqTarget(t, layerFile, false, "Рисунок кадра ещё загружается, повторите")
+            }
         }
         if (t >= MEDIA_ID_BASE) return null
         return LiqTarget(t, projects.mediaFile(pid, "liq_$t.png"), true)
     }
 
-    /** Для слоя PSD без правок заранее читает пиксели текстуры (GL-поток), чтобы первый мазок не ждал. */
-    private fun liqPrefetch() {
-        if (!_liquifyTool.value) return
+    /**
+     * Если пиксели для Liquify придётся брать из текстуры (слой PSD без правок, незаписанные мазки), заранее читает их
+     * (GL-поток), чтобы первый мазок не ждал. [force] - читать и тогда, когда файл есть (его размер не совпал с текстурой).
+     * 0.5.3: прочитанное привязано к ключу (слой, рисунок, поколение) - пиксели прошлого кадра или до правки не подставятся.
+     */
+    private fun liqPrefetch(force: Boolean = false) {
+        if (!_liquifyTool.value || _playing.value) return
         val tg = liqTarget() ?: return
-        if (!liqFromTexture(tg) || liqPsdCache?.id == tg.id || liqPsdPending == tg.id) return
+        if (tg.block != null || (!force && !liqFromTexture(tg))) return
+        val want = tg.key(liqGenOf(tg.id))
+        if (liqPsdCache?.key == want || liqPsdPending == want) return
         val view = RenderHost.view ?: return
-        liqPsdPending = tg.id
+        liqPsdPending = want
         view.layerPixels(tg.id) { bytes ->
-            liqPsdPending = -1
+            if (liqPsdPending == want) liqPsdPending = null
             if (bytes != null && bytes.size > 8) {
                 fun i32(o: Int) = (bytes[o].toInt() and 0xFF) or ((bytes[o + 1].toInt() and 0xFF) shl 8) or
                     ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
@@ -9485,33 +9636,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); b = minOf(255, b * 255 / a) }
                         px[k] = (a shl 24) or (r shl 16) or (g shl 8) or b
                     }
-                    liqPsdCache = LiqPsdPixels(tg.id, w, h, px)
+                    liqPsdCache = LiqPsdPixels(want, w, h, px)
                 }
             }
         }
     }
 
-    /** Загружает пиксели слоя в рабочий буфер (один раз на слой). */
+    /**
+     * Загружает пиксели слоя в рабочий буфер. 0.5.3: буфер переиспользуется, только пока совпадают слой, рисунок кадра и
+     * поколение содержимого (LiquifySource.reuse); иначе - заново из файла рисунка или из текстуры.
+     */
     private fun liqPrepare(tg: LiqTarget): Boolean {
-        if (liqLayer == tg.id && liqBmp != null) return true
+        val want = tg.key(liqGenOf(tg.id))
+        if (liqBmp != null && com.vibetoon.domain.anim.LiquifySource.reuse(liqKey, want)) return true
         liqRelease()
-        var w: Int; var h: Int; var px: IntArray
+        var w = 0; var h = 0; var px: IntArray? = null
+        var sizeMismatch = false
         if (tg.file.exists() && !liqFromTexture(tg)) {
             val d = try { importer.decodeImage(tg.file) } catch (e: Exception) { _state.value = UiState.Message("Не удалось открыть картинку"); return false }
-            w = d.bitmap.width; h = d.bitmap.height
-            px = IntArray(w * h)
-            d.bitmap.getPixels(px, 0, w, 0, 0, w, h)
+            // 0.5.3: файл другого размера, чем текстура слоя - пиксели берутся из текстуры (то, что видно на экране)
+            if (com.vibetoon.domain.anim.LiquifySource.sizeMatches(d.bitmap.width, d.bitmap.height, paintSizes[tg.id])) {
+                w = d.bitmap.width; h = d.bitmap.height
+                px = IntArray(w * h).also { d.bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+            } else sizeMismatch = true
             d.bitmap.recycle()
-        } else {
+        }
+        if (px == null) {
             val c = liqPsdCache
-            if (c == null || c.id != tg.id) {
+            if (c == null || c.key != want) {
                 _state.value = UiState.Message("Слой готовится, повторите мазок")
-                liqPrefetch()
+                liqPrefetch(force = sizeMismatch)
                 return false
             }
             w = c.w; h = c.h; px = c.px.copyOf()
         }
-        liqW = w; liqH = h; liqPx = px; liqLayer = tg.id; liqFile = tg.file
+        liqW = w; liqH = h; liqPx = px; liqLayer = tg.id; liqFile = tg.file; liqKey = want
         liqBmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         return true
     }
@@ -9520,11 +9679,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         swallowTap = false
         if (_playing.value) return false
         val tg = liqTarget() ?: run { _state.value = UiState.Message("Liquify: выберите один слой (картинка или слой PSD)"); return false }
+        // 0.5.3: пустой кадр или рисунок кадра ещё не в текстуре - мазок по прежнему рисунку испортил бы его
+        tg.block?.let { _state.value = UiState.Message(it); if (tg.id in playCellHold) updateCells(_frame.value); return false }
+        // 0.5.3: штрих кисти ещё пишется в историю или идёт шаг Undo/Redo - пиксели слоя вот-вот сменятся
+        val busy = historyBusy()
+        if (busy.pendingEntries > 0 || busy.pixelRestore || historyPump?.isActive == true) {
+            _state.value = UiState.Message("Подождите: предыдущее действие ещё записывается"); return false
+        }
         val q = texQuad(tg.id) ?: return false
         if (!liqPrepare(tg)) return false
         val p = unitOf(q, toCanvas(sx, sy)) ?: return false
         liqLast = p
         liqDirty = false
+        liqRejected = false
         liqStrokeBefore = liqPx.copyOf()
         grab = LIQ_GRAB
         swallowTap = true
@@ -9544,14 +9711,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (kotlin.math.abs(dx) + kotlin.math.abs(dy) < 0.5f) return
         val n = com.vibetoon.domain.anim.LiquifyMath.push(liqPx, liqW, liqH, p.first * liqW, p.second * liqH, r, dx, dy)
         liqLast = p
-        if (n > 0) { liqDirty = true; liqUpload() }
+        if (n > 0) { liqDirty = true; liqUpload(com.vibetoon.domain.anim.LiquifyMath.bounds(liqW, liqH, p.first * liqW, p.second * liqH, r)) }
     }
 
-    private fun liqUpload() {
-        val b = liqBmp ?: return
-        invalidateThumb(liqLayer)
-        b.setPixels(liqPx, 0, liqW, 0, 0, liqW, liqH)
-        RenderNative.uploadBitmap(liqLayer, b)
+    /**
+     * Показывает шаг мазка. 0.5.3: в текстуру кладётся только участок [rect], который изменил шаг (раньше - вся картинка
+     * на каждом движении пальца: 16 МБ на шаг у рисунка 2048², и устаревший буфер целиком закрывал рисунок кадра).
+     * Нет GL или участка - прежняя загрузка всей картинки.
+     */
+    private fun liqUpload(rect: com.vibetoon.domain.raster.IRect? = null) {
+        val layer = liqLayer
+        // размер текстуры неизвестен или другой - участок лёг бы не на свои пиксели: прежняя загрузка всей картинки
+        val view = RenderHost.view?.takeIf { com.vibetoon.domain.anim.LiquifySource.sizeKnownAndMatches(liqW, liqH, paintSizes[layer]) }
+        val data = if (rect != null && view != null) try { com.vibetoon.domain.anim.LiquifyHistory.premulRgba(liqPx, liqW, rect) } catch (e: Throwable) { null } else null
+        if (rect != null && view != null && data != null) {
+            view.paintRestore(layer, rect.x, rect.y, rect.w, rect.h, data) { ok ->
+                if (!ok && !liqRejected) {
+                    liqRejected = true
+                    viewModelScope.launch(Dispatchers.Main) {
+                        if (liqLayer == layer && liqLast == null) liqDropBuffer()
+                        _state.value = UiState.Message("Liquify: рисунок слоя сменился во время мазка, повторите мазок")
+                    }
+                }
+            }
+        } else {
+            val b = liqBmp ?: return
+            b.setPixels(liqPx, 0, liqW, 0, 0, liqW, liqH)
+            RenderNative.uploadBitmap(layer, b)
+        }
+        val g0 = liqGenOf(layer)
+        invalidateThumb(layer)
+        liqKey = com.vibetoon.domain.anim.LiquifySource.afterOwnEdit(liqKey, layer, g0, liqGenOf(layer))   // своя правка буфер не устаревает
     }
 
     /** Записывает правку в файл (PNG): у картинки это сам файл, у слоя PSD - assets/liq_<id>.png (применяется при открытии проекта). */
@@ -9560,10 +9750,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!liqDirty) return
         liqDirty = false
         val file = liqFile ?: return
+        if (liqPx.size != liqW * liqH || b.width != liqW || b.height != liqH) return
+        b.setPixels(liqPx, 0, liqW, 0, 0, liqW, liqH)   // 0.5.3: Bitmap больше не обновляется на каждом шаге мазка
         val copy = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { file.outputStream().use { copy.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+            // 0.5.3: через временный файл (рисунок кадра не остаётся недописанным) и со сбросом кэшей этого рисунка
+            val tmp = java.io.File(file.parentFile, file.name + ".liq.tmp")
+            val ok = runCatching {
+                tmp.outputStream().use { copy.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                if (!tmp.renameTo(file)) { file.delete(); check(tmp.renameTo(file)) }
+            }.isSuccess
+            if (!ok) tmp.delete()
             copy.recycle()
+            if (ok) withContext(Dispatchers.Main) {
+                cellCache.invalidate(file)
+                dropPlayCellTexturesLater(playCells.invalidatePath(file.absolutePath))
+                frameThumbs.invalidate(file); postFrameThumbRedraw()
+            }
         }
     }
 
@@ -9572,10 +9775,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * кисти): верхний Undo/Redo отменяет и возвращает его, слой помечается изменённым и сохраняется вместе с проектом.
      * Если записать мазок в историю нельзя (нет GL), пиксели по-прежнему пишутся в файл напрямую.
      */
+    /**
+     * 0.5.5 (аудит): открытый мазок Liquify закрывается (запись в историю, слой - в сохранение) ПЕРЕД тем, как рисунок слоя
+     * может смениться: сворачивание, смена кадра (протяжка таймлайна вторым пальцем, клавиши), старт Play. Раньше мазок
+     * продолжал писать пиксели прежнего рисунка в текстуру слоя, где уже лежал рисунок другого кадра, а запись истории
+     * получала имя чужого рисунка. Дальнейшие движения того же жеста при grab = 0 ничего не делают (boneMove), отмена
+     * жеста - тоже. Не мазок Liquify - ничего не происходит.
+     */
+    private fun closeLiquifyStroke() {
+        if (grab != LIQ_GRAB) return
+        finishLiquify()
+        grab = 0
+    }
+
     private fun finishLiquify() {
         liqLast = null
         val before = liqStrokeBefore
         liqStrokeBefore = null
+        // 0.5.3: GL не принял участок мазка - текстура уже не та, что в буфере: мазок не пишется ни в историю, ни в файл
+        if (liqRejected) { liqDropBuffer(); return }
         if (liqDirty && before != null && liqLayer >= 0 && commitLiquifyStroke(before)) { liqDirty = false; return }
         liqSave()
     }
@@ -9590,6 +9808,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.vibetoon.domain.anim.LiquifyHistory.premulRgba(liqPx, liqW, r))
         } catch (e: OutOfMemoryError) { Log.w("VT/Edit", "liquify undo patch: out of memory"); return false }
         op.cellFile = cellShown[id]
+        op.fromLiquify = true
         // текстура слоя - загруженная картинка Liquify целиком: её размер и есть размер патча
         paintSizes[id] = intArrayOf(liqW, liqH)
         op.texW = liqW; op.texH = liqH
@@ -9888,6 +10107,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val paintSizes = java.util.concurrent.ConcurrentHashMap<Int, IntArray>()
     /** Спринт 63: очередь записи рисунка с «отложенными» id исчезнувших слоёв (см. PaintDirtyQueue). */
     private val paintDirty = com.vibetoon.domain.project.PaintDirtyQueue()
+    /**
+     * 0.5.3: слои, рисунок которых сейчас пишется в файл (их уже нет в [paintDirty], а файл ещё прежний) - Liquify берёт
+     * пиксели из текстуры, а не из недописанного или устаревшего файла.
+     */
+    private val paintWriting: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @Volatile private var stylusDown = false
     @Volatile private var stylusLast = 0L
 
@@ -10169,10 +10393,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val p = paintParams()
             listOf(com.vibetoon.domain.paint.BrushExchange.fromCurrent(p, com.vibetoon.domain.paint.BrushExchange.suggestName(p, emptyList()), emptySet()))
         }
-        val text = com.vibetoon.domain.paint.BrushExchange.encode(list, _customTextures.value)
+        // 0.5.6 (дополнение): меню ⋮ пишет пакет .vtbrush (как конструктор), а не JSON; импорт читает оба формата
+        val tex = _customTextures.value
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
-                runCatching { getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null }.getOrDefault(false)
+                runCatching {
+                    val bytes = com.vibetoon.domain.paint.BrushPackage.export(list, tex)
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } != null
+                }.getOrDefault(false)
             }
             _state.value = UiState.Message(if (ok) "Кисти экспортированы: ${list.size}" else "Не удалось сохранить файл кистей")
         }
@@ -10180,33 +10408,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Импорт кистей из файла: проверка, повреждённые записи пропускаются, существующие кисти не затираются. */
     fun importBrushesFrom(uri: Uri) {
+        // 0.5.7: чтение и ошибка - в окне импорта (BrushImportStatusDialog), а не строкой на холсте под окнами
+        qrFrameSource = null   // 0.5.8: картинка ручной рамки QR больше не нужна (до 23 МБ)
+        _brushImportStatus.value = BrushImportStatus(qr = false, reading = true)
         viewModelScope.launch {
             // 0.3.0: пакет .vtbrush (ZIP: brushes.json + textures/*.png) или JSON-файл кистей версии 1/2
             val tooBig = ByteArray(0)
             val bytes = withContext(Dispatchers.IO) {
                 runCatching { getApplication<Application>().contentResolver.openInputStream(uri)?.use { readCappedBytes(it, com.vibetoon.domain.paint.BrushPackage.MAX_PACKAGE_BYTES) ?: tooBig } }.getOrNull()
             }
-            if (bytes == null) { _state.value = UiState.Message("Не удалось открыть файл"); return@launch }
-            if (bytes === tooBig) { _state.value = UiState.Message(com.vibetoon.domain.paint.ExchangeError.TOO_BIG.ru); return@launch }
+            if (bytes == null) { brushImportFailed(false, "Не удалось открыть файл"); return@launch }
+            if (bytes === tooBig) { brushImportFailed(false, com.vibetoon.domain.paint.ExchangeError.TOO_BIG.ru); return@launch }
             if (!customBrushesLoaded) reloadCustomBrushes()
             val cur = _customBrushes.value
             val r = withContext(Dispatchers.Default) { com.vibetoon.domain.paint.BrushPackage.read(bytes, cur.map { it.id }.toSet()) }
-            if (!r.ok) { _state.value = UiState.Message(com.vibetoon.domain.paint.BrushExchange.report(r)); return@launch }
+            if (!r.ok) { brushImportFailed(false, com.vibetoon.domain.paint.BrushExchange.report(r)); return@launch }
             val merged = com.vibetoon.domain.paint.BrushExchange.merge(cur, r.items)
+            if (merged.size == cur.size) { brushImportFailed(false, "Своих кистей уже 100: удалите ненужные"); return@launch }
             val tex = _customTextures.value + r.textures
             val usedTex = com.vibetoon.domain.paint.BrushExchange.referencedTextures(merged).mapNotNull { tex[it] }
             if (com.vibetoon.domain.paint.BrushTextures.encodedSize(usedTex) > com.vibetoon.domain.paint.BrushTextures.BUDGET_BYTES) {
-                _state.value = UiState.Message(com.vibetoon.domain.paint.TextureError.BUDGET.ru); return@launch
+                brushImportFailed(false, com.vibetoon.domain.paint.TextureError.BUDGET.ru); return@launch
             }
             storeCustomBrushes(merged, tex)
             requestBrushPreviews()
+            _brushImportStatus.value = null
             val added = merged.size - cur.size
-            _state.value = UiState.Message(
+            brushStudioMessage(
                 if (added < r.items.size) "Импортировано кистей: $added, не поместилось: ${r.items.size - added} (не больше 100)"
                 else com.vibetoon.domain.paint.BrushExchange.report(r)
             )
         }
     }
+
+    /**
+     * 0.5.7: импорт кистей идёт: [reading] - файл или картинка читается, [error] - чем закончилось неудачно. Окно
+     * импорта (BrushImportStatusDialog) показывается, пока значение не null: в конструкторе, а без него - над
+     * холстом; ошибка не уходит строкой на холст позади окон. [qr] - картинка QR-кода, иначе файл .vtbrush.
+     */
+    data class BrushImportStatus(val qr: Boolean, val reading: Boolean, val error: String? = null, val frame: QrFrame? = null)
+    /**
+     * 0.5.8: автопоиск не нашёл QR на картинке - ручная рамка в окне импорта. [preview] - уменьшенная копия картинки для
+     * экрана (рамка задаётся долями, поэтому совпадает с картинкой полного размера); [busy] - идёт чтение области.
+     */
+    data class QrFrame(val preview: android.graphics.Bitmap, val busy: Boolean = false)
+    private val QR_FRAME_NOT_READ = "QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG"
+    private val QR_FRAME_TOO_SMALL = "Рамка слишком мала: обведите QR-код целиком"
+    private val _brushImportStatus = MutableStateFlow<BrushImportStatus?>(null)
+    val brushImportStatus: StateFlow<BrushImportStatus?> = _brushImportStatus.asStateFlow()
+    /** Картинка полного размера для чтения рамки (не на экране; освобождается сборщиком после закрытия окна). */
+    @Volatile private var qrFrameSource: android.graphics.Bitmap? = null
+    fun dismissBrushImportStatus() { qrFrameSource = null; _brushImportStatus.value = null }
+    private fun brushImportFailed(qr: Boolean, text: String) { _brushImportStatus.value = BrushImportStatus(qr, reading = false, error = text) }
 
     // ---- 0.4.0: кисть через QR-код (BrushQr: компактный JSON кисти в QR, текстуры - внутри, если помещаются, иначе ссылкой) ----
     /** QR-строка кисти [preset]; [extra] - ещё не сохранённые текстуры черновика конструктора. null - не помещается. */
@@ -10219,9 +10472,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun currentBrushQr(): com.vibetoon.domain.paint.BrushQr.Encoded? {
         if (!customBrushesLoaded) reloadCustomBrushes()
         val p = paintParams()
-        val title = presetById(if (p.mode == StrokeMode.ERASE) _eraser.value.presetId else _brush.value.presetId)?.title
+        return brushQrFor(com.vibetoon.domain.paint.BrushExchange.fromCurrent(p, currentBrushTitle(), emptySet()))
+    }
+
+    /** Имя текущей кисти/ластика (своя или встроенная; без пресета - «Своя кисть N»). */
+    fun currentBrushTitle(): String {
+        if (!customBrushesLoaded) reloadCustomBrushes()
+        val p = paintParams()
+        return presetById(if (p.mode == StrokeMode.ERASE) _eraser.value.presetId else _brush.value.presetId)?.title
             ?: com.vibetoon.domain.paint.BrushExchange.suggestName(p, _customBrushes.value)
-        return brushQrFor(com.vibetoon.domain.paint.BrushExchange.fromCurrent(p, title, emptySet()))
     }
 
     private fun qrDir(): java.io.File = java.io.File(getApplication<Application>().cacheDir, "qr").apply { mkdirs() }
@@ -10252,7 +10511,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) {
                 runCatching { val png = qrPng(enc); getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(png) } != null }.getOrDefault(false)
             }
-            _state.value = UiState.Message(if (ok) "QR-код кисти сохранён" else "Не удалось сохранить QR-код")
+            brushStudioMessage(if (ok) "QR-код кисти сохранён" else "Не удалось сохранить QR-код")
         }
     }
 
@@ -10281,33 +10540,88 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Импорт кисти с картинки QR (фото камеры, скриншот, файл). */
     fun importBrushQrFrom(uri: Uri) {
+        qrFrameSource = null
+        _brushImportStatus.value = BrushImportStatus(qr = true, reading = true)
+        viewModelScope.launch {
+            // 1) быстрый автопоиск по всей картинке; не найден - картинка остаётся для ручной рамки (keep = true)
+            val read = withContext(Dispatchers.Default) {
+                runCatching { com.vibetoon.data.QrImages.readUri(getApplication(), uri, keep = true) }.getOrNull()
+            }
+            val text = read?.text
+            // 0.5.7: ошибка - в окне импорта QR (и в конструкторе, и из меню ⋮), не на холсте
+            if (text == null) {
+                // 2) 0.5.8: автопоиск не нашёл - то же окно переходит в ручной режим: рамка на картинке и чтение только её
+                val img = read?.image
+                val preview = if (img == null) null else withContext(Dispatchers.Default) { runCatching { com.vibetoon.data.QrImages.preview(img) }.getOrNull() }
+                if (img != null && preview != null) {
+                    qrFrameSource = img
+                    _brushImportStatus.value = BrushImportStatus(qr = true, reading = false, frame = QrFrame(preview))
+                    return@launch
+                }
+                brushImportFailed(true, if (read?.opened == true) com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru
+                    else "Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом")
+                return@launch
+            }
+            val err = importBrushQrText(text)
+            if (err != null) brushImportFailed(true, err) else _brushImportStatus.value = null
+        }
+    }
+
+    /**
+     * 0.5.8: ручная рамка ([l], [t], [r], [b] - доли картинки): ZXing читает только выбранную область (вырезка с полями,
+     * увеличение маленького кода, чёрно-белый вариант). 3) Не прочитано - понятная ошибка в том же окне, рамка остаётся:
+     * можно поправить её или выбрать другую картинку.
+     */
+    fun decodeBrushQrRegion(l: Float, t: Float, r: Float, b: Float) {
+        val st = _brushImportStatus.value ?: return
+        val frame = st.frame ?: return
+        val src = qrFrameSource ?: return
+        if (frame.busy) return
+        if (com.vibetoon.domain.qr.QrPrep.regionBox(src.width, src.height, l, t, r, b) == null) {
+            _brushImportStatus.value = st.copy(error = QR_FRAME_TOO_SMALL)
+            return
+        }
+        _brushImportStatus.value = st.copy(error = null, frame = frame.copy(busy = true))
         viewModelScope.launch {
             val text = withContext(Dispatchers.Default) {
-                runCatching { com.vibetoon.data.QrImages.decodeUri(getApplication(), uri) }.getOrNull()
+                runCatching { com.vibetoon.data.QrImages.decodeRegion(src, l, t, r, b) }.getOrNull()
             }
-            if (text == null) { _state.value = UiState.Message(com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru); return@launch }
-            importBrushQrText(text)
+            // окно закрыто или выбрана другая картинка, пока шло чтение - результат не нужен
+            if (_brushImportStatus.value?.frame?.preview !== frame.preview) return@launch
+            val err = if (text == null) QR_FRAME_NOT_READ else importBrushQrText(text)
+            if (err == null) { qrFrameSource = null; _brushImportStatus.value = null }
+            else _brushImportStatus.value = BrushImportStatus(qr = true, reading = false, error = err, frame = frame.copy(busy = false))
         }
     }
 
     /** Строка QR -> своя кисть: новая запись (существующие не затираются), текстуры - из QR или свои по id-хешу. */
-    fun importBrushQrText(text: String) {
+    /** null - кисть добавлена и выбрана; иначе текст ошибки (его показывает окно импорта). */
+    fun importBrushQrText(text: String): String? {
         if (!customBrushesLoaded) reloadCustomBrushes()
         val cur = _customBrushes.value
         val q = com.vibetoon.domain.paint.BrushQr.decode(text, cur.map { it.id }.toSet(), _customTextures.value)
         val r = q.result
-        if (!q.ok || r == null) { _state.value = UiState.Message(com.vibetoon.domain.paint.BrushQr.report(q)); return }
+        if (!q.ok || r == null) return com.vibetoon.domain.paint.BrushQr.report(q)
         val merged = com.vibetoon.domain.paint.BrushExchange.merge(cur, r.items)
-        if (merged.size == cur.size) { _state.value = UiState.Message("Своих кистей уже 100: удалите ненужные"); return }
+        if (merged.size == cur.size) return "Своих кистей уже 100: удалите ненужные"
         val tex = _customTextures.value + r.textures
         val usedTex = com.vibetoon.domain.paint.BrushExchange.referencedTextures(merged).mapNotNull { tex[it] }
         if (com.vibetoon.domain.paint.BrushTextures.encodedSize(usedTex) > com.vibetoon.domain.paint.BrushTextures.BUDGET_BYTES) {
-            _state.value = UiState.Message(com.vibetoon.domain.paint.TextureError.BUDGET.ru); return
+            return com.vibetoon.domain.paint.TextureError.BUDGET.ru
         }
         storeCustomBrushes(merged, tex)
+        // 0.5.6 (дополнение): импортированная кисть сразу активна (кисть - кистью, ластик - ластиком) и открывается в
+        // конструкторе. Раньше она молча ложилась в конец списка: холст и песочница рисовали прежней кистью (простой
+        // маркер), и казалось, что скринтон/текстура из QR потерялись.
+        merged.firstOrNull { b -> b.id == r.items.firstOrNull()?.id }?.let { b ->
+            if (b.params.mode == StrokeMode.ERASE) _eraser.value = b.params
+            else _brush.value = b.params.copy(color = _brush.value.color)
+            _brushImported.value = b.id
+        }
         requestBrushPreviews()
-        _state.value = UiState.Message(com.vibetoon.domain.paint.BrushQr.report(q))
+        brushStudioMessage(com.vibetoon.domain.paint.BrushQr.report(q))
         if (q.missingTextures.isNotEmpty()) _brushQrNotice.value = com.vibetoon.domain.paint.BrushQr.report(q)   // 0.4.8: окно, а не только строка
+        return null
     }
 
     private val _brushQrNotice = MutableStateFlow<String?>(null)
@@ -10315,11 +10629,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val brushQrNotice: StateFlow<String?> = _brushQrNotice.asStateFlow()
     fun dismissBrushQrNotice() { _brushQrNotice.value = null }
 
+    /**
+     * 0.5.6 (дополнение): сообщения импорта/экспорта кистей при открытом конструкторе - в его окне (строка над
+     * песочницей), а не на холсте под окном; конструктор закрыт - как раньше, сообщением на холсте.
+     */
+    private val _studioMessage = MutableStateFlow<String?>(null)
+    val studioMessage: StateFlow<String?> = _studioMessage.asStateFlow()
+    fun dismissStudioMessage() { _studioMessage.value = null }
+    private fun brushStudioMessage(text: String) {
+        if (_brushStudio.value) _studioMessage.value = text else _state.value = UiState.Message(text)
+    }
+
+    /** 0.5.6 (дополнение): id кисти, только что импортированной из QR, - конструктор переключается на неё (null - нет). */
+    private val _brushImported = MutableStateFlow<String?>(null)
+    val brushImported: StateFlow<String?> = _brushImported.asStateFlow()
+    fun consumeBrushImported() { _brushImported.value = null }
+
     // ---- 0.3.0: конструктор кистей (экран «Свои кисти»: создать, дублировать, переименовать, удалить, импорт/экспорт, песочница) ----
     private val _brushStudio = MutableStateFlow(false)
+    // 0.5.7: песочница конструктора в портрете свёрнута (false) или развёрнута - помнится между открытиями окна
+    private val _studioSandboxOpen = MutableStateFlow(true)
+    val studioSandboxOpen: StateFlow<Boolean> = _studioSandboxOpen.asStateFlow()
+    fun setStudioSandboxOpen(open: Boolean) { _studioSandboxOpen.value = open }
     val brushStudio: StateFlow<Boolean> = _brushStudio.asStateFlow()
     fun openBrushStudio() { if (!customBrushesLoaded) reloadCustomBrushes(); _brushMenu.value = false; _brushStudio.value = true; requestBrushPreviews() }
-    fun closeBrushStudio() { _brushStudio.value = false; sandboxClear(); sandboxBitmaps.fill(null) }   // 0.3.2: пара картинок песочницы - сборщику
+    fun closeBrushStudio() { _brushStudio.value = false; _studioMessage.value = null; _brushImported.value = null; sandboxClear(); sandboxBitmaps.fill(null) }   // 0.3.2: пара картинок песочницы - сборщику
 
     /** Итог операции конструктора: сохранить, обновить превью и активную кисть, если менялась она. */
     private fun applyStudio(r: com.vibetoon.domain.paint.BrushStudio.Result, done: String? = null): String? {
@@ -11397,7 +11731,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkpoint("paint", force = true)
         val s = undoStack.removeLast()
         undoStack.addLast(s.withPaint(op))
+        val g0 = liqGenOf(op.layerId)
         invalidateThumb(op.layerId)
+        // 0.5.3: запись мазка Liquify не делает его рабочий буфер устаревшим (пиксели в буфере те же)
+        if (op.fromLiquify) liqKey = com.vibetoon.domain.anim.LiquifySource.afterOwnEdit(liqKey, op.layerId, g0, liqGenOf(op.layerId))
         paintDirty += op.layerId
         markDirty()
     }
@@ -11491,7 +11828,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastPaintFailureTransient = true
         val view = RenderHost.view ?: run { Log.w("VT/Project", "paint save deferred: project=$pid reason=no-gl-view layers=${paintDirty.pending()}"); return false }
         val result = com.vibetoon.domain.project.PaintFlush.run(paintDirty, classify = this::paintTargetOf, log = { Log.w("VT/Project", "paint save: project=$pid $it") }) { id ->
-            writePaintedLayer(pid, id, view)
+            paintWriting += id
+            try { writePaintedLayer(pid, id, view) } finally { paintWriting -= id }
         }
         if (!result.ok) {
             lastPaintFailureTransient = result.transient
@@ -14582,6 +14920,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Содержимое слоя изменилось (текст, Liquify): миниатюра пересоздаётся. */
     private fun invalidateThumb(id: Int) {
+        liqGen.merge(id, 1L) { a, b -> a + b }   // 0.5.3: содержимое слоя изменилось - буфер Liquify этого слоя устарел
         // спринт 54: во время Play (смена рисунков покадровки каждый кадр) миниатюра и рамка не пересчитываются -
         // это GL-чтения посреди проигрывания (микрофризы); всё отложенное обновится на паузе
         if (_playing.value) { dropBox(id); staleAfterPlay += id; return }
@@ -14593,7 +14932,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Спринт 54: сцены сеанса Play (см. [com.vibetoon.domain.render.PlaySceneCache]). */
     private val playScenes = com.vibetoon.domain.render.PlaySceneCache<SceneData>(
-        com.vibetoon.domain.render.PlaySceneCache.DEFAULT_BUDGET, com.vibetoon.domain.render.PlaySceneCache.Companion::sceneBytes)
+        playSceneBudget(), com.vibetoon.domain.render.PlaySceneCache.Companion::sceneBytes)
+
+    /** 0.5.5 (аудит): бюджет кэша сцен Play по классу устройства; ошибка запроса - прежние 48 МБ. */
+    private fun playSceneBudget(): Long = runCatching {
+        val am = getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        com.vibetoon.domain.render.PlaySceneCache.budgetFor(am?.memoryClass ?: 0, am?.isLowRamDevice == true)
+    }.getOrDefault(com.vibetoon.domain.render.PlaySceneCache.DEFAULT_BUDGET)
+
+    /** 0.5.5: проект, в котором уже была подсказка о тяжёлом Play (один раз за открытый проект). */
+    private var playLoadHintFor: String? = null
+    /** 0.5.5: проект, в котором уже была подсказка «Play отстаёт при фиксированных 75%/50%». */
+    private var playFixedHintFor: String? = null
     private var playSession = 0
     /** Спринт 54: pushScene вызван сменой кадра (setFrame), а не правкой состояния. */
     private var pushForFrame = false
@@ -17375,6 +17725,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (f == _frame.value) return
         val t0 = if (com.vibetoon.render.RenderMetrics.enabled) System.nanoTime() else 0L
         cancelPendingLasso()
+        closeLiquifyStroke()   // 0.5.5: мазок Liquify - по рисунку ЭТОГО кадра, до подмены рисунка слоя
         override.clear()
         _frame.value = f
         // 0.5.2: призраки кальки этого кадра - до сборки его сцены (раньше считались после показа - призрак опаздывал на кадр)
@@ -17567,6 +17918,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun play() {
         if (_playing.value) return
         cancelPendingLasso()
+        closeLiquifyStroke()   // 0.5.5: Play подменяет рисунки слоёв - мазок Liquify закрывается до старта
         followCameraPlay = getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean("follow_camera", false)
         // 0.5.0: «Разрешение при Play» - режим из настроек; черновые формы символов вместо снимков 2x во время Play
         playProxyMode = com.vibetoon.domain.render.PlaybackProxy.Mode.of(getApplication<Application>()
@@ -17602,11 +17954,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         var shownAt = -1L   // 0.4.8: когда показан текущий кадр (для мягкого догоняния на низкой частоте)
         val firstPlay = scene?.start ?: 0
         // 0.4.0: период vsync - запас на дрожание вызова Choreographer (PlaybackSync.elapsedFrames)
-        val vsyncNanos = (1_000_000_000.0 / (RenderHost.view?.display?.refreshRate?.takeIf { it >= 20f } ?: 60f)).toLong()
+        var vsyncNanos = (1_000_000_000.0 / (RenderHost.view?.display?.refreshRate?.takeIf { it >= 20f } ?: 60f)).toLong()
+        // 0.5.5: частота экрана посреди Play (телефон сам переключает 144 <-> 60 Гц) - не чаще раза в полсекунды
+        val refreshWatch = com.vibetoon.domain.render.PlaybackProxy.RefreshRateWatch(autoHz)
+        // 0.5.5: «75%»/«50%», а Play всё равно сильно отстаёт - одна ненавязчивая подсказка за проект
+        val lagMeter = if (com.vibetoon.domain.render.PlaybackProxy.fixedLagHintDue(playProxyMode, projectId, playFixedHintFor))
+            com.vibetoon.domain.render.PlaybackProxy.FixedLagMeter(autoHz) else null
         val cb = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 if (!_playing.value) return
                 if (startNanos < 0) startNanos = frameTimeNanos
+                if (refreshWatch.due(frameTimeNanos) && refreshWatch.accept(runCatching { RenderHost.view?.display?.refreshRate }.getOrNull())) {
+                    // запас на дрожание только растёт: меньший запас мог бы на миг вернуть кадр часов назад (и звук - с начала)
+                    vsyncNanos = maxOf(vsyncNanos, refreshWatch.vsyncNanos())
+                    playAuto.setRefreshHz(refreshWatch.hz)
+                    lagMeter?.setRefreshHz(refreshWatch.hz)
+                    Log.i("VT/Anim", "play refresh -> ${refreshWatch.hz} Hz")
+                }
                 val advanced = com.vibetoon.domain.anim.PlaybackSync.elapsedFrames(frameTimeNanos - startNanos, settings.fps, vsyncNanos)
                 // кадр часов (по нему идёт звук)
                 val target = if (scene != null) com.vibetoon.domain.anim.SceneMath.playFrame(advanced, startFrame, scene, looping)
@@ -17627,6 +17991,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (playProxyMode == com.vibetoon.domain.render.PlaybackProxy.Mode.AUTO && ready && playAuto.onTick(if (target >= f) target - f else 0)) {
                     RenderHost.view?.setPlaybackScale(playAuto.scale)
                     Log.i("VT/Anim", "play proxy auto -> ${(playAuto.scale * 100).toInt()}%")
+                    // 0.5.5 (аудит): «Авто» дошло до 50% - один раз за проект понятная подсказка, что делать
+                    if (com.vibetoon.domain.render.PlaybackProxy.loadHintDue(playAuto.scale, projectId, playLoadHintFor)) {
+                        playLoadHintFor = projectId
+                        _state.value = UiState.Message("Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
+                    }
+                }
+                if (lagMeter != null && ready && lagMeter.onTick(if (target >= f) target - f else 0) &&
+                    com.vibetoon.domain.render.PlaybackProxy.fixedLagHintDue(playProxyMode, projectId, playFixedHintFor)) {
+                    playFixedHintFor = projectId
+                    Log.i("VT/Anim", "play lags at fixed ${playProxyMode.code}%")
+                    _state.value = UiState.Message("Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
                 }
                 heldSince = if (f == shown && target != shown && !ready) (if (heldSince < 0) frameTimeNanos else heldSince) else -1L
                 if (f != shown) {
