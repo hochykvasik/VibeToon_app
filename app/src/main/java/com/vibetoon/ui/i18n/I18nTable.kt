@@ -2842,6 +2842,12 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Свернуть песочницу" to R.string.ui_collapse_sandbox,
     "Развернуть песочницу" to R.string.ui_expand_sandbox,
     "под песочницей, слева (в портрете)" to R.string.ui_below_the_sandbox_on_the_left_in_por,
+    "Автопоиск не нашёл QR-код. Обведите код рамкой и нажмите «Распознать»" to R.string.ui_auto_search_found_no_qr_code_draw_a_,
+    "Читаю выбранную область…" to R.string.ui_reading_the_selected_area,
+    "Распознать" to R.string.ui_recognize,
+    "Весь кадр" to R.string.ui_whole_image,
+    "QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG" to R.string.ui_qr_code_not_recognized_try_a_sharper,
+    "Рамка слишком мала: обведите QR-код целиком" to R.string.ui_the_frame_is_too_small_enclose_the_w,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

@@ -768,7 +768,7 @@ object SceneBuilder {
                 val cubic = if (own != null || dense != null || stack != null) warps[id] else null
                 // перспектива слоя запекается только под групповыми деформерами (иначе - шейдер, после сетки)
                 val bakePersp = if (stack != null) persp[id] else null
-                val input = DeformStack.Input(own?.first, off, if (own != null) (if (own.first.count <= 300) 2 else 1) else 0,
+                val input = DeformStack.Input(own?.first, off, if (own != null) com.vibetoon.domain.anim.MeshSmoothPlan.levelsFor(own.first.count) else 0,
                     cubic, dense, bakePersp, stack?.first.orEmpty(), stack?.second ?: leafWorlds[id],
                     cells = stack?.first?.maxOfOrNull { it.deformation.cells.coerceIn(1, 30) } ?: DeformStack.GROUP_CELLS)
                 val r = deformCache?.compose(id, input) ?: DeformStack.compose(input)

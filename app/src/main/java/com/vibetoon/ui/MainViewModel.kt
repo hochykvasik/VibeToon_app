@@ -10445,10 +10445,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * импорта (BrushImportStatusDialog) показывается, пока значение не null: в конструкторе, а без него - над
      * холстом; ошибка не уходит строкой на холст позади окон. [qr] - картинка QR-кода, иначе файл .vtbrush.
      */
-    data class BrushImportStatus(val qr: Boolean, val reading: Boolean, val error: String? = null)
+    data class BrushImportStatus(val qr: Boolean, val reading: Boolean, val error: String? = null, val frame: QrFrame? = null)
+    /**
+     * 0.5.8: автопоиск не нашёл QR на картинке - ручная рамка в окне импорта. [preview] - уменьшенная копия картинки для
+     * экрана (рамка задаётся долями, поэтому совпадает с картинкой полного размера); [busy] - идёт чтение области.
+     */
+    data class QrFrame(val preview: android.graphics.Bitmap, val busy: Boolean = false)
+    private val QR_FRAME_NOT_READ = "QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG"
+    private val QR_FRAME_TOO_SMALL = "Рамка слишком мала: обведите QR-код целиком"
     private val _brushImportStatus = MutableStateFlow<BrushImportStatus?>(null)
     val brushImportStatus: StateFlow<BrushImportStatus?> = _brushImportStatus.asStateFlow()
-    fun dismissBrushImportStatus() { _brushImportStatus.value = null }
+    /** Картинка полного размера для чтения рамки (не на экране; освобождается сборщиком после закрытия окна). */
+    @Volatile private var qrFrameSource: android.graphics.Bitmap? = null
+    fun dismissBrushImportStatus() { qrFrameSource = null; _brushImportStatus.value = null }
     private fun brushImportFailed(qr: Boolean, text: String) { _brushImportStatus.value = BrushImportStatus(qr, reading = false, error = text) }
 
     // ---- 0.4.0: кисть через QR-код (BrushQr: компактный JSON кисти в QR, текстуры - внутри, если помещаются, иначе ссылкой) ----
@@ -10530,20 +10539,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Импорт кисти с картинки QR (фото камеры, скриншот, файл). */
     fun importBrushQrFrom(uri: Uri) {
+        qrFrameSource = null
         _brushImportStatus.value = BrushImportStatus(qr = true, reading = true)
         viewModelScope.launch {
+            // 1) быстрый автопоиск по всей картинке; не найден - картинка остаётся для ручной рамки (keep = true)
             val read = withContext(Dispatchers.Default) {
-                runCatching { com.vibetoon.data.QrImages.readUri(getApplication(), uri) }.getOrNull()
+                runCatching { com.vibetoon.data.QrImages.readUri(getApplication(), uri, keep = true) }.getOrNull()
             }
             val text = read?.text
             // 0.5.7: ошибка - в окне импорта QR (и в конструкторе, и из меню ⋮), не на холсте
             if (text == null) {
+                // 2) 0.5.8: автопоиск не нашёл - то же окно переходит в ручной режим: рамка на картинке и чтение только её
+                val img = read?.image
+                val preview = if (img == null) null else withContext(Dispatchers.Default) { runCatching { com.vibetoon.data.QrImages.preview(img) }.getOrNull() }
+                if (img != null && preview != null) {
+                    qrFrameSource = img
+                    _brushImportStatus.value = BrushImportStatus(qr = true, reading = false, frame = QrFrame(preview))
+                    return@launch
+                }
                 brushImportFailed(true, if (read?.opened == true) com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru
                     else "Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом")
                 return@launch
             }
             val err = importBrushQrText(text)
             if (err != null) brushImportFailed(true, err) else _brushImportStatus.value = null
+        }
+    }
+
+    /**
+     * 0.5.8: ручная рамка ([l], [t], [r], [b] - доли картинки): ZXing читает только выбранную область (вырезка с полями,
+     * увеличение маленького кода, чёрно-белый вариант). 3) Не прочитано - понятная ошибка в том же окне, рамка остаётся:
+     * можно поправить её или выбрать другую картинку.
+     */
+    fun decodeBrushQrRegion(l: Float, t: Float, r: Float, b: Float) {
+        val st = _brushImportStatus.value ?: return
+        val frame = st.frame ?: return
+        val src = qrFrameSource ?: return
+        if (frame.busy) return
+        if (com.vibetoon.domain.qr.QrPrep.regionBox(src.width, src.height, l, t, r, b) == null) {
+            _brushImportStatus.value = st.copy(error = QR_FRAME_TOO_SMALL)
+            return
+        }
+        _brushImportStatus.value = st.copy(error = null, frame = frame.copy(busy = true))
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.Default) {
+                runCatching { com.vibetoon.data.QrImages.decodeRegion(src, l, t, r, b) }.getOrNull()
+            }
+            // окно закрыто или выбрана другая картинка, пока шло чтение - результат не нужен
+            if (_brushImportStatus.value?.frame?.preview !== frame.preview) return@launch
+            val err = if (text == null) QR_FRAME_NOT_READ else importBrushQrText(text)
+            if (err == null) { qrFrameSource = null; _brushImportStatus.value = null }
+            else _brushImportStatus.value = BrushImportStatus(qr = true, reading = false, error = err, frame = frame.copy(busy = false))
         }
     }
 

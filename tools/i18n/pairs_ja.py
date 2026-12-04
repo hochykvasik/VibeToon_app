@@ -3160,6 +3160,12 @@ Hide|隠す
 Collapse sandbox|試し描きを折りたたむ
 Expand sandbox|試し描きを広げる
 below the sandbox, on the left (in portrait)|試し描きの下、左側（縦向き）
+Auto search found no QR code. Draw a frame around the code and tap “Recognize”|自動検索で QR コードが見つかりませんでした。コードを枠で囲んで「認識」をタップしてください
+Reading the selected area…|選択した範囲を読み取り中…
+Recognize|認識
+Whole image|画像全体
+QR code not recognized. Try a sharper photo or screenshot, or the original PNG|QR コードを認識できませんでした。より鮮明な写真やスクリーンショット、または元の PNG をお試しください
+The frame is too small: enclose the whole QR code|枠が小さすぎます。QR コード全体を囲んでください
 """
 
 JA_BY_RU = r"""

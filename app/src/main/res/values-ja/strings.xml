@@ -3197,4 +3197,10 @@
     <string name="ui_collapse_sandbox">試し描きを折りたたむ</string>
     <string name="ui_expand_sandbox">試し描きを広げる</string>
     <string name="ui_below_the_sandbox_on_the_left_in_por">試し描きの下、左側（縦向き）</string>
+    <string name="ui_auto_search_found_no_qr_code_draw_a_">自動検索で QR コードが見つかりませんでした。コードを枠で囲んで「認識」をタップしてください</string>
+    <string name="ui_reading_the_selected_area">選択した範囲を読み取り中…</string>
+    <string name="ui_recognize">認識</string>
+    <string name="ui_whole_image">画像全体</string>
+    <string name="ui_qr_code_not_recognized_try_a_sharper">QR コードを認識できませんでした。より鮮明な写真やスクリーンショット、または元の PNG をお試しください</string>
+    <string name="ui_the_frame_is_too_small_enclose_the_w">枠が小さすぎます。QR コード全体を囲んでください</string>
 </resources>

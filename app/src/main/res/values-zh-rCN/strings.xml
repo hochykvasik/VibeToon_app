@@ -3197,4 +3197,10 @@
     <string name="ui_collapse_sandbox">收起试画区</string>
     <string name="ui_expand_sandbox">展开试画区</string>
     <string name="ui_below_the_sandbox_on_the_left_in_por">试画区下方左侧（竖屏）</string>
+    <string name="ui_auto_search_found_no_qr_code_draw_a_">自动搜索未找到二维码。请用框圈出二维码，然后点击“识别”</string>
+    <string name="ui_reading_the_selected_area">正在读取所选区域…</string>
+    <string name="ui_recognize">识别</string>
+    <string name="ui_whole_image">整张图片</string>
+    <string name="ui_qr_code_not_recognized_try_a_sharper">无法识别二维码。请尝试更清晰的照片或截图，或使用原始 PNG</string>
+    <string name="ui_the_frame_is_too_small_enclose_the_w">框太小：请框住整个二维码</string>
 </resources>

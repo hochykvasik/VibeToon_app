@@ -2874,4 +2874,10 @@ Play отстаёт даже при уменьшенном «Разрешени�
 Свернуть песочницу|Collapse sandbox
 Развернуть песочницу|Expand sandbox
 под песочницей, слева (в портрете)|below the sandbox, on the left (in portrait)
+Автопоиск не нашёл QR-код. Обведите код рамкой и нажмите «Распознать»|Auto search found no QR code. Draw a frame around the code and tap “Recognize”
+Читаю выбранную область…|Reading the selected area…
+Распознать|Recognize
+Весь кадр|Whole image
+QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG|QR code not recognized. Try a sharper photo or screenshot, or the original PNG
+Рамка слишком мала: обведите QR-код целиком|The frame is too small: enclose the whole QR code
 """

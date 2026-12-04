@@ -587,7 +587,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 if (!studioOpenNow) brushImportStatus?.let { st ->
                                     BrushImportStatusDialog(st,
                                         onRetry = { vm.dismissBrushImportStatus(); if (st.qr) brushQrIn = true else brushesIn.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) },
-                                        onDismiss = vm::dismissBrushImportStatus)
+                                        onDismiss = vm::dismissBrushImportStatus,
+                                        onRegion = vm::decodeBrushQrRegion)
                                 }
                                 // 0.4.8: кисть из QR без текстуры - окно с объяснением и при импорте из меню ⋮
                                 val brushQrNotice by vm.brushQrNotice.collectAsStateWithLifecycle()

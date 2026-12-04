@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import com.vibetoon.domain.qr.QrCode
+import com.vibetoon.domain.qr.QrPrep
 
 /**
  * 0.4.0: QR-коды кистей - картинка из матрицы [QrCode] и чтение QR с фото или скриншота (ZXing core, без камеры
@@ -42,13 +43,17 @@ object QrImages {
     /** 0.5.7: QR по ARGB-пикселям - [QrDecoder] (чистый JVM, проверяется тестами вместе с ZXing). */
     fun decodePixels(w: Int, h: Int, argb: IntArray): String? = QrDecoder.decodePixels(w, h, argb)
 
-    /** Итог чтения картинки: [text] - строка QR (null - кода нет); [opened] = false - файл не открылся как картинка. */
-    class UriRead(val text: String?, val opened: Boolean)
+    /**
+     * Итог чтения картинки: [text] - строка QR (null - кода нет); [opened] = false - файл не открылся как картинка;
+     * [image] (0.5.8, только при keep = true и ненайденном коде) - открытая картинка для ручной рамки.
+     */
+    class UriRead(val text: String?, val opened: Boolean, val image: Bitmap? = null)
 
     /** QR с картинки по [uri] (фото камеры, скриншот, PNG из чата): сначала крупно, затем уменьшенной. */
     fun decodeUri(ctx: Context, uri: Uri): String? = readUri(ctx, uri).text
 
-    fun readUri(ctx: Context, uri: Uri): UriRead {
+    /** [keep] = true (0.5.8): код не найден автопоиском - картинка возвращается в [UriRead.image] для ручной рамки. */
+    fun readUri(ctx: Context, uri: Uri, keep: Boolean = false): UriRead {
         // 0.5.7: размеры - отдельным проходом. Раньше результат decodeStream с inJustDecodeBounds (он ВСЕГДА null:
         // картинка не создаётся, заполняются только размеры) проверялся на null - и чтение заканчивалось, не
         // начавшись: «QR-код не найден» на любой картинке и любом снимке
@@ -64,7 +69,7 @@ object QrImages {
             val bmp = runCatching { ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } }.getOrNull()
             if (bmp != null) {
                 opened = true
-                try { decode(bmp)?.let { return UriRead(it, true) } } finally { bmp.recycle() }
+                found(bmp, keep)?.let { return it }
             }
         }
         // форматы, которые BitmapFactory не открыл (HEIF/AVIF и др.), - через ImageDecoder в программную память
@@ -78,9 +83,38 @@ object QrImages {
             }.getOrNull()
             if (bmp != null) {
                 opened = true
-                try { decode(bmp)?.let { return UriRead(it, true) } } finally { bmp.recycle() }
+                found(bmp, keep)?.let { return it }
             }
         }
         return UriRead(null, opened)
+    }
+
+    /** Автопоиск по всей картинке: найден код - итог; не найден - картинка для рамки ([keep]) или null (картинка освобождена). */
+    private fun found(bmp: Bitmap, keep: Boolean): UriRead? {
+        val text = runCatching { decode(bmp) }.getOrNull()
+        if (text != null) { bmp.recycle(); return UriRead(text, true) }
+        if (keep) return UriRead(null, true, bmp)
+        bmp.recycle()
+        return null
+    }
+
+    /** 0.5.8: самая длинная сторона копии картинки в окне ручной рамки (экран, а не чтение). */
+    private const val PREVIEW_SIDE = 1280
+
+    /** Копия картинки для окна ручной рамки (не крупнее [PREVIEW_SIDE]). */
+    fun preview(bmp: Bitmap): Bitmap {
+        val longest = maxOf(bmp.width, bmp.height)
+        if (longest <= PREVIEW_SIDE) return bmp
+        val k = PREVIEW_SIDE.toFloat() / longest
+        return Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * k).toInt()), maxOf(1, (bmp.height * k).toInt()), true)
+    }
+
+    /** 0.5.8: QR только в рамке ([l], [t], [r], [b] - доли картинки) на [bmp]; null - не прочитан или рамка мала. */
+    fun decodeRegion(bmp: Bitmap, l: Float, t: Float, r: Float, b: Float): String? {
+        val w = bmp.width; val h = bmp.height
+        val box = QrPrep.regionBox(w, h, l, t, r, b) ?: return null
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        return QrDecoder.decodeRegion(w, h, px, box)
     }
 }
