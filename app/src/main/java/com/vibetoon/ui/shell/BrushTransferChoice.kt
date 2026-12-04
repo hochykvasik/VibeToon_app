@@ -21,6 +21,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import com.vibetoon.ui.i18n.Text
 
 /**
@@ -68,8 +82,16 @@ fun BrushExportChoiceDialog(onFile: (() -> Unit)?, onAll: (() -> Unit)?, onQr: (
  * другую картинку (снова окно «Кисть из QR-кода») или другой файл.
  */
 @Composable
-fun BrushImportStatusDialog(status: com.vibetoon.ui.MainViewModel.BrushImportStatus, onRetry: () -> Unit, onDismiss: () -> Unit) {
+fun BrushImportStatusDialog(
+    status: com.vibetoon.ui.MainViewModel.BrushImportStatus,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+    onRegion: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> }
+) {
     val err = status.error
+    val frame = status.frame
+    // 0.5.8: рамка в долях картинки (l, t, r, b); новая картинка - рамка заново (поля 10%)
+    var region by remember(frame?.preview) { mutableStateOf(floatArrayOf(0.1f, 0.1f, 0.9f, 0.9f)) }
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (status.qr) "Кисть из QR-кода" else "Импорт кистей") },
@@ -78,6 +100,15 @@ fun BrushImportStatusDialog(status: com.vibetoon.ui.MainViewModel.BrushImportSta
                 if (status.reading) androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), strokeWidth = 2.dp)
                     Text(if (status.qr) "Читаю QR-код с картинки…" else "Читаю файл кистей…", fontSize = 13.sp)
+                }
+                if (frame != null) {
+                    // 2) автопоиск не нашёл код - ручной режим: рамка на картинке, читается только она
+                    Text("Автопоиск не нашёл QR-код. Обведите код рамкой и нажмите «Распознать»", fontSize = 13.sp)
+                    QrFrameEditor(frame.preview, region, enabled = !frame.busy) { region = it }
+                    if (frame.busy) androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), strokeWidth = 2.dp)
+                        Text("Читаю выбранную область…", fontSize = 13.sp)
+                    }
                 }
                 if (err != null) {
                     Text(err, fontSize = 13.sp, color = MaterialTheme.colorScheme.onErrorContainer,
@@ -88,10 +119,101 @@ fun BrushImportStatusDialog(status: com.vibetoon.ui.MainViewModel.BrushImportSta
             }
         },
         confirmButton = {
-            if (err != null) TextButton(onRetry) { Text(if (status.qr) "Другая картинка…" else "Другой файл…") }
+            if (frame != null) TextButton({ onRegion(region[0], region[1], region[2], region[3]) }, enabled = !frame.busy) { Text("Распознать") }
+            else if (err != null) TextButton(onRetry) { Text(if (status.qr) "Другая картинка…" else "Другой файл…") }
         },
-        dismissButton = { TextButton(onDismiss) { Text(if (status.reading) "Скрыть" else "Закрыть") } }
+        dismissButton = {
+            androidx.compose.foundation.layout.Row {
+                if (frame != null) {
+                    TextButton({ region = floatArrayOf(0f, 0f, 1f, 1f) }, enabled = !frame.busy) { Text("Весь кадр") }
+                    TextButton(onRetry) { Text("Другая картинка…") }
+                }
+                TextButton(onDismiss) { Text(if (status.reading) "Скрыть" else "Закрыть") }
+            }
+        }
     )
+}
+
+/**
+ * 0.5.8: картинка с рамкой выбора QR. Перетаскивание угла меняет размер, внутри рамки - сдвигает её, вне рамки - рисует
+ * новую рамку от точки касания. [region] и результат [onChange] - доли картинки (l, t, r, b).
+ */
+@Composable
+private fun QrFrameEditor(image: android.graphics.Bitmap, region: FloatArray, enabled: Boolean, onChange: (FloatArray) -> Unit) {
+    val bmp = remember(image) { image.asImageBitmap() }
+    val ratio = (image.width.toFloat() / image.height.coerceAtLeast(1)).coerceIn(0.3f, 3f)
+    val cur by androidx.compose.runtime.rememberUpdatedState(region)
+    val change by androidx.compose.runtime.rememberUpdatedState(onChange)
+    val accent = MaterialTheme.colorScheme.primary
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val grabPx = with(density) { 28.dp.toPx() }
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxWidth().heightIn(max = 340.dp).aspectRatio(ratio, matchHeightConstraintsFirst = true)
+    ) {
+        androidx.compose.foundation.Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+        androidx.compose.foundation.Canvas(
+            Modifier.fillMaxSize().pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                // 0 - сдвиг рамки, 1..4 - угол (l,t / r,t / r,b / l,b), 5 - новая рамка от точки касания
+                var mode = 0
+                var anchor = Offset.Zero
+                var startRegion = cur
+                var pos = Offset.Zero
+                detectDragGestures(
+                    onDragStart = { p ->
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        val r = cur
+                        val corners = listOf(Offset(r[0] * w, r[1] * h), Offset(r[2] * w, r[1] * h), Offset(r[2] * w, r[3] * h), Offset(r[0] * w, r[3] * h))
+                        val near = corners.indices.minByOrNull { (corners[it] - p).getDistance() }!!
+                        mode = when {
+                            (corners[near] - p).getDistance() <= grabPx -> near + 1
+                            p.x in r[0] * w..r[2] * w && p.y in r[1] * h..r[3] * h -> 0
+                            else -> 5
+                        }
+                        anchor = p; pos = p; startRegion = r.copyOf()
+                    },
+                    onDrag = { ch, d ->
+                        ch.consume()
+                        pos += d
+                        val w = size.width.toFloat().coerceAtLeast(1f); val h = size.height.toFloat().coerceAtLeast(1f)
+                        val u = (pos.x / w).coerceIn(0f, 1f); val v = (pos.y / h).coerceIn(0f, 1f)
+                        val s = startRegion
+                        val next = when (mode) {
+                            0 -> {
+                                val dx = ((pos.x - anchor.x) / w).coerceIn(-s[0], 1f - s[2])
+                                val dy = ((pos.y - anchor.y) / h).coerceIn(-s[1], 1f - s[3])
+                                floatArrayOf(s[0] + dx, s[1] + dy, s[2] + dx, s[3] + dy)
+                            }
+                            1 -> floatArrayOf(u, v, s[2], s[3])
+                            2 -> floatArrayOf(s[0], v, u, s[3])
+                            3 -> floatArrayOf(s[0], s[1], u, v)
+                            4 -> floatArrayOf(u, s[1], s[2], v)
+                            else -> floatArrayOf((anchor.x / w).coerceIn(0f, 1f), (anchor.y / h).coerceIn(0f, 1f), u, v)
+                        }
+                        // концы по порядку (угол можно протащить через противоположный)
+                        change(floatArrayOf(minOf(next[0], next[2]), minOf(next[1], next[3]), maxOf(next[0], next[2]), maxOf(next[1], next[3])))
+                    }
+                )
+            }
+        ) {
+            val w = size.width; val h = size.height
+            val l = region[0] * w; val t = region[1] * h; val r = region[2] * w; val b = region[3] * h
+            val shade = Color.Black.copy(alpha = 0.45f)
+            // затемнение вне рамки: то, что не будет прочитано
+            drawRect(shade, Offset.Zero, Size(w, t))
+            drawRect(shade, Offset(0f, b), Size(w, h - b))
+            drawRect(shade, Offset(0f, t), Size(l, b - t))
+            drawRect(shade, Offset(r, t), Size(w - r, b - t))
+            drawRect(Color.White, Offset(l, t), Size(r - l, b - t), style = Stroke(width = 4.dp.toPx()))
+            drawRect(accent, Offset(l, t), Size(r - l, b - t), style = Stroke(width = 2.dp.toPx()))
+            val hs = 7.dp.toPx()
+            for (c in listOf(Offset(l, t), Offset(r, t), Offset(r, b), Offset(l, b))) {
+                drawCircle(Color.White, hs + 1.5.dp.toPx(), c)
+                drawCircle(accent, hs, c)
+            }
+        }
+    }
 }
 
 @Composable

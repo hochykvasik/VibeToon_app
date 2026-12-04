@@ -208,7 +208,8 @@ fun BrushStudioDialog(vm: MainViewModel) {
     importStatus?.let { st ->
         BrushImportStatusDialog(st,
             onRetry = { vm.dismissBrushImportStatus(); if (st.qr) qrImport = true else pkgIn.launch(arrayOf("application/zip", "application/json", "application/octet-stream", "text/plain")) },
-            onDismiss = vm::dismissBrushImportStatus)
+            onDismiss = vm::dismissBrushImportStatus,
+            onRegion = vm::decodeBrushQrRegion)
     }
 
     if (confirmDelete) com.vibetoon.ui.motion.AlertDialog(

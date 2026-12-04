@@ -165,4 +165,74 @@ object QrPrep {
             yield(binarized(smallCrop, threshold(smallCrop) ?: thr))
         } else yield(binarized(withMargin(small), thr))
     }
+
+    // ---------------------------------------------------------------- 0.5.8: ручная рамка
+
+    /** Рамка ручного выбора меньше этого (пикселей картинки по любой стороне) - слишком мала для QR. */
+    const val MIN_REGION = 24
+    /** Короткая сторона вырезки по рамке растягивается хотя бы до этого (маленький QR на скриншоте - крупнее модули). */
+    const val REGION_MIN_SIDE = 720
+
+    /**
+     * Рамка ручного выбора в долях картинки ([l], [t], [r], [b]; концы в любом порядке, выход за край обрезается) ->
+     * пиксели [x0, y0, x1, y1] включительно. null - рамка уже [MIN_REGION] пикселей или картинка пустая.
+     */
+    fun regionBox(w: Int, h: Int, l: Float, t: Float, r: Float, b: Float): IntArray? {
+        if (w <= 0 || h <= 0 || !(l.isFinite() && t.isFinite() && r.isFinite() && b.isFinite())) return null
+        val x0 = (minOf(l, r).coerceIn(0f, 1f) * w).toInt().coerceIn(0, w - 1)
+        val y0 = (minOf(t, b).coerceIn(0f, 1f) * h).toInt().coerceIn(0, h - 1)
+        val x1 = (Math.ceil((maxOf(l, r).coerceIn(0f, 1f) * w).toDouble()).toInt() - 1).coerceIn(0, w - 1)
+        val y1 = (Math.ceil((maxOf(t, b).coerceIn(0f, 1f) * h).toDouble()).toInt() - 1).coerceIn(0, h - 1)
+        if (x1 - x0 + 1 < MIN_REGION || y1 - y0 + 1 < MIN_REGION) return null
+        return intArrayOf(x0, y0, x1, y1)
+    }
+
+    /** Увеличение (билинейно, не больше x4), пока короткая сторона меньше [minSide]; иначе та же картинка. */
+    fun upscaled(g: Gray, minSide: Int): Gray {
+        val shortest = minOf(g.w, g.h)
+        if (shortest <= 0 || shortest >= minSide) return g
+        val k = minOf(4f, minSide.toFloat() / shortest)
+        val w = (g.w * k).toInt().coerceAtLeast(1); val h = (g.h * k).toInt().coerceAtLeast(1)
+        val out = ByteArray(w * h)
+        for (y in 0 until h) {
+            val fy = ((y + 0.5f) / k - 0.5f).coerceIn(0f, (g.h - 1).toFloat())
+            val y0 = fy.toInt(); val y1 = minOf(y0 + 1, g.h - 1); val ty = fy - y0
+            for (x in 0 until w) {
+                val fx = ((x + 0.5f) / k - 0.5f).coerceIn(0f, (g.w - 1).toFloat())
+                val x0 = fx.toInt(); val x1 = minOf(x0 + 1, g.w - 1); val tx = fx - x0
+                val top = g.at(x0, y0) * (1 - tx) + g.at(x1, y0) * tx
+                val bot = g.at(x0, y1) * (1 - tx) + g.at(x1, y1) * tx
+                out[y * w + x] = (top * (1 - ty) + bot * ty + 0.5f).toInt().coerceIn(0, 255).toByte()
+            }
+        }
+        return Gray(w, h, out, g.label + "^" + minSide)
+    }
+
+    /**
+     * Варианты для чтения ТОЛЬКО внутри рамки [box] (пиксели, см. [regionBox]): вырезка с полями цвета фона снаружи
+     * рамки; она же увеличенная (маленький QR на скриншоте); тесная вырезка по модулям внутри рамки; чёрно-белая;
+     * уменьшенная (крупный снимок). Остальная картинка (тёмный интерфейс, текст, другие коды) не мешает поиску меток.
+     */
+    fun regionCandidates(w: Int, h: Int, argb: IntArray, box: IntArray): Sequence<Gray> = sequence {
+        if (box.size < 4 || box[0] < 0 || box[1] < 0 || box[2] >= w || box[3] >= h || box[2] < box[0] || box[3] < box[1]) return@sequence
+        val src = luminance(w, h, argb)
+        val region = cropWithMargin(src, box, 0.12f, "region")
+        yield(region)
+        val up = upscaled(region, REGION_MIN_SIDE)
+        if (up !== region) yield(up)
+        val thr = threshold(region)
+        if (thr != null) {
+            codeBounds(region, thr)?.let { inner ->
+                if (inner[2] - inner[0] + 1 < region.w * 0.9 || inner[3] - inner[1] + 1 < region.h * 0.9) {
+                    val tight = cropWithMargin(region, inner, 0.12f, "region/crop")
+                    yield(tight)
+                    val tightUp = upscaled(tight, REGION_MIN_SIDE)
+                    if (tightUp !== tight) yield(tightUp)
+                }
+            }
+            yield(binarized(up, threshold(up) ?: thr))
+        }
+        val small = scaled(region, SMALL_SIDE)
+        if (small !== region) { yield(small); threshold(small)?.let { yield(binarized(small, it)) } }
+    }
 }

@@ -3163,6 +3163,12 @@ Hide|隐藏
 Collapse sandbox|收起试画区
 Expand sandbox|展开试画区
 below the sandbox, on the left (in portrait)|试画区下方左侧（竖屏）
+Auto search found no QR code. Draw a frame around the code and tap “Recognize”|自动搜索未找到二维码。请用框圈出二维码，然后点击“识别”
+Reading the selected area…|正在读取所选区域…
+Recognize|识别
+Whole image|整张图片
+QR code not recognized. Try a sharper photo or screenshot, or the original PNG|无法识别二维码。请尝试更清晰的照片或截图，或使用原始 PNG
+The frame is too small: enclose the whole QR code|框太小：请框住整个二维码
 """
 
 ZH_BY_RU = r"""

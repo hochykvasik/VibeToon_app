@@ -77,7 +77,7 @@ class Release057QrImportTest {
 
     @Test fun readUriNoLongerStopsOnTheBoundsPass() {
         val src = kt("data/QrImages.kt")
-        val read = body(src, "fun readUri(ctx: Context, uri: Uri): UriRead")
+        val read = body(src, "fun readUri(ctx: Context, uri: Uri, keep: Boolean = false): UriRead")
         assertFalse("decodeStream с inJustDecodeBounds всегда null - проверка обрывала чтение",
             read.contains("BitmapFactory.decodeStream(it, null, bounds) } ?: return"))
         assertTrue(read.contains("inJustDecodeBounds = true"))
@@ -166,7 +166,7 @@ class Release057QrImportTest {
         val vm = kt("ui/MainViewModel.kt")
         val from = body(vm, "fun importBrushQrFrom(uri: Uri)")
         assertTrue(from.contains("_brushImportStatus.value = BrushImportStatus(qr = true, reading = true)"))
-        assertTrue(from.contains("com.vibetoon.data.QrImages.readUri(getApplication(), uri)"))
+        assertTrue(from.contains("com.vibetoon.data.QrImages.readUri(getApplication(), uri, keep = true)"))
         assertTrue(from.contains("brushImportFailed(true, if (read?.opened == true) com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru"))
         assertTrue(from.contains("if (err != null) brushImportFailed(true, err) else _brushImportStatus.value = null"))
         assertFalse(from.contains("UiState.Message(") || from.contains("brushStudioMessage("))
@@ -179,7 +179,7 @@ class Release057QrImportTest {
         assertTrue(file.contains("_brushImportStatus.value = BrushImportStatus(qr = false, reading = true)"))
         assertFalse(file.contains("UiState.Message("))
         assertTrue(Regex("""brushImportFailed\(false, """).findAll(file).count() >= 5)
-        assertTrue(vm.contains("data class BrushImportStatus(val qr: Boolean, val reading: Boolean, val error: String? = null)"))
+        assertTrue(vm.contains("data class BrushImportStatus(val qr: Boolean, val reading: Boolean, val error: String? = null, val frame: QrFrame? = null)"))
         // окно: в конструкторе - поверх него; без конструктора - в редакторе (из меню ⋮)
         val studio = kt("ui/shell/BrushStudioDialog.kt")
         assertTrue(studio.contains("val importStatus by vm.brushImportStatus.collectAsState()"))
@@ -188,7 +188,7 @@ class Release057QrImportTest {
         assertTrue(shell.contains("if (!studioOpenNow) brushImportStatus?.let { st ->"))
         assertTrue(shell.contains("if (!studioOpenNow) brushQrNotice?.let { msg ->"))
         val dlg = kt("ui/shell/BrushTransferChoice.kt")
-        assertTrue(dlg.contains("fun BrushImportStatusDialog(status: com.vibetoon.ui.MainViewModel.BrushImportStatus, onRetry: () -> Unit, onDismiss: () -> Unit)"))
+        assertTrue(dlg.contains("status: com.vibetoon.ui.MainViewModel.BrushImportStatus,\n    onRetry: () -> Unit,\n    onDismiss: () -> Unit,"))
         assertTrue(dlg.contains("CircularProgressIndicator(") && dlg.contains("MaterialTheme.colorScheme.errorContainer"))
     }
 

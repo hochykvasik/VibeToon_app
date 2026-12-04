@@ -3197,4 +3197,10 @@
     <string name="ui_collapse_sandbox">Collapse sandbox</string>
     <string name="ui_expand_sandbox">Expand sandbox</string>
     <string name="ui_below_the_sandbox_on_the_left_in_por">below the sandbox, on the left (in portrait)</string>
+    <string name="ui_auto_search_found_no_qr_code_draw_a_">Auto search found no QR code. Draw a frame around the code and tap “Recognize”</string>
+    <string name="ui_reading_the_selected_area">Reading the selected area…</string>
+    <string name="ui_recognize">Recognize</string>
+    <string name="ui_whole_image">Whole image</string>
+    <string name="ui_qr_code_not_recognized_try_a_sharper">QR code not recognized. Try a sharper photo or screenshot, or the original PNG</string>
+    <string name="ui_the_frame_is_too_small_enclose_the_w">The frame is too small: enclose the whole QR code</string>
 </resources>

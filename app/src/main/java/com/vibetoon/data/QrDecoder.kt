@@ -22,6 +22,12 @@ object QrDecoder {
         return null
     }
 
+    /** 0.5.8: QR только внутри рамки [box] (пиксели [x0, y0, x1, y1], см. [QrPrep.regionBox]) - ручной выбор области. */
+    fun decodeRegion(w: Int, h: Int, argb: IntArray, box: IntArray): String? {
+        for (g in QrPrep.regionCandidates(w, h, argb, box)) decodeGray(g)?.let { return it }
+        return null
+    }
+
     /** Один вариант картинки (яркость - как Y-плоскость, без копирования в ARGB). */
     fun decodeGray(g: QrPrep.Gray): String? {
         val src: LuminanceSource = PlanarYUVLuminanceSource(g.px, g.w, g.h, 0, 0, g.w, g.h, false)
