@@ -655,6 +655,7 @@ int Renderer::initGL() {
     // рисование: id объектов прошлого контекста недействительны
     progDab_ = dabVao_ = dabVbo_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
+    verifyFbo_ = 0; uploadVerify_ = uploadverify::State(); uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
     paintW_ = paintH_ = 0;
     paintActive_ = false;
     for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)
@@ -1569,6 +1570,51 @@ bool Renderer::uploadViaPbo(const PendingUpload& up) {
     return true;
 }
 
+// 0.5.6: сверяет несколько текселей текстуры [tex] (уровень 0 и mip-уровень 1) с рисунком [up] - чтение через
+// служебный FBO. Привязки FBO/буфера/упаковки возвращаются. Ошибка GL при чтении - «проверить нельзя» (-1).
+int Renderer::verifyUpload(GLuint tex, const PendingUpload& up) {
+    const auto samples = uploadverify::pickSamples(up.rgba.data(), up.width, up.height);
+    if (samples.empty() || !tex) return -1;
+    if (!verifyFbo_) glGenFramebuffers(1, &verifyFbo_);
+    if (!verifyFbo_) return -1;
+    GLint prevRead = 0, prevPack = 0, prevAlign = 4;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prevRead);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &prevPack);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &prevAlign);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, verifyFbo_);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    int result = 1;
+    bool compared = false;
+    for (int level = 0; level <= 1 && result == 1; ++level) {
+        bool needed = level == 0;
+        for (const auto& s : samples) if (s.hasMip) needed = true;
+        if (!needed) continue;
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, level);
+        // уровень 1 как вложение FBO поддерживают не все драйверы - тогда проверяется только уровень 0
+        if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) break;
+        for (const auto& s : samples) {
+            if (level == 1 && !s.hasMip) continue;
+            uint8_t px[4] = {0, 0, 0, 0};
+            glReadPixels(level ? s.mx : s.x, level ? s.my : s.y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+            compared = true;
+            if (!uploadverify::near(level ? s.mip : s.px, px, level ? uploadverify::kMipTolerance : uploadverify::kTolerance)) {
+                LOGW("upload check: level %d texel (%d,%d) want %u,%u,%u,%u got %u,%u,%u,%u", level, level ? s.mx : s.x,
+                     level ? s.my : s.y, (level ? s.mip : s.px)[0], (level ? s.mip : s.px)[1], (level ? s.mip : s.px)[2],
+                     (level ? s.mip : s.px)[3], px[0], px[1], px[2], px[3]);
+                result = 0;
+                break;
+            }
+        }
+    }
+    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(prevRead));
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(prevPack));
+    glPixelStorei(GL_PACK_ALIGNMENT, prevAlign);
+    if (!checkGl("upload check")) return -1;
+    return compared ? result : -1;
+}
+
 void Renderer::uploadPending() {
     size_t uploaded = 0, processed = 0;
     PendingUpload up;
@@ -1592,15 +1638,34 @@ void Renderer::uploadPending() {
         }
         auto old = textures_.find(up.layerId);
         // Пакет 29: тот же размер - пишем в существующую текстуру (без новой памяти, пика и пересоздания).
-        if (old != textures_.end() && old->second.id && old->second.w == up.width && old->second.h == up.height) {
+        // 0.5.6: если на этом устройстве такая запись не доходит до GPU (проверка UploadVerifyPolicy) - новой текстурой.
+        if (uploadverify::reuseAllowed(uploadVerify_) &&
+            old != textures_.end() && old->second.id && old->second.w == up.width && old->second.h == up.height) {
             Tex& t = old->second;
             checkGl("before uploadPending reuse");
             glBindTexture(GL_TEXTURE_2D, t.id);
             glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            if (!uploadViaPbo(up))
+            const bool viaPbo = uploadViaPbo(up);
+            if (!viaPbo)
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, up.width, up.height, GL_RGBA, GL_UNSIGNED_BYTE, up.rgba.data());
             glGenerateMipmap(GL_TEXTURE_2D);
-            if (checkGl("uploadPending reuse")) {
+            bool written = checkGl("uploadPending reuse");
+            if (written && uploadverify::shouldVerify(uploadVerify_)) {
+                // 0.5.6 (Realme RMX3085): glGetError чист, а текстура осталась пустой/прежней - холст без рисунка кадра,
+                // рамка и миниатюры с рисунком. Первые записи пути сверяются с пикселями рисунка (уровень 0 и mip 1).
+                const int verdict = verifyUpload(t.id, up);
+                if (verdict >= 0) {
+                    uploadVerify_ = uploadverify::after(uploadVerify_, verdict == 1, viaPbo);
+                    if (verdict == 0) {
+                        written = false;
+                        if (uploadVerify_.pboOff) uploadPboBroken_ = true;
+                        LOGW("texture write did not reach GPU (layer %d, %s): %s", up.layerId, viaPbo ? "pbo" : "direct",
+                             uploadVerify_.reuseOff ? "new texture per drawing from now on" : "direct upload from now on");
+                    }
+                }
+                glBindTexture(GL_TEXTURE_2D, t.id);
+            }
+            if (written) {
                 // 0.4.0: альфа готова с потока загрузчика - обмен буферами вместо прохода по пикселям на GL-потоке
                 if (uploadbudget::alphaReady(up.alpha.size(), up.width, up.height)) {
                     t.alpha.swap(up.alpha);
@@ -1614,7 +1679,7 @@ void Renderer::uploadPending() {
                 bumpEpoch();
                 continue;   // буфер вернётся в пул в начале цикла
             }
-            // ошибка записи - пробуем обычный путь с новой текстурой
+            // ошибка записи (или запись не дошла до GPU) - тот же рисунок новой текстурой
         }
         // Старую текстуру держим до успешного создания новой: бюджет учитывает пик обеих. Не хватает - вытесняем
         // давно не показанные текстуры, которые можно восстановить; не вышло - сообщаем Kotlin (предупреждение).
@@ -2725,6 +2790,8 @@ void Renderer::release() {
     freeBrushTextures(true);
     freeClip(true);
     if (layerFbo_) glDeleteFramebuffers(1, &layerFbo_);
+    if (verifyFbo_) glDeleteFramebuffers(1, &verifyFbo_);   // 0.5.6
+    verifyFbo_ = 0;
     if (dabVbo_) glDeleteBuffers(1, &dabVbo_);
     if (dabVao_) glDeleteVertexArrays(1, &dabVao_);
     if (progDab_) glDeleteProgram(progDab_);

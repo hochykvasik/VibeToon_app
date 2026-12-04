@@ -233,6 +233,14 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.5.6 (исправление): проверка записи в существующую текстуру (Realme RMX3085)
+
+- **`cpp/render/UploadVerifyPolicy.h`** (чистая логика): `State{pboOff, reuseOff, checked}`; `after(s, ok, viaPbo)` — удача считается до `kChecksPerPath` (6), ошибка через PBO → `pboOff` и проверка прямого пути с нуля, ошибка прямого пути → `reuseOff` (навсегда в этом контексте). `pickSamples(rgba, w, h)` — до `kMaxSamples` (6) непрозрачных (`a ≥ kOpaque` = 200) текселей по сетке ~64×64, иначе построчно; mip-уровень 1 — только для однотонного (разброс ≤ `kMipUniform` = 12) непрозрачного блока 2×2 при чётных размерах, допуск `kMipTolerance` = 24; уровень 0 — `kTolerance` = 3.
+- **`Renderer::uploadPending`**, путь «тот же размер» (пакет 29): только при `reuseAllowed`; `viaPbo = uploadViaPbo(up)`; при `shouldVerify` — `verifyUpload(t.id, up)` (служебный `verifyFbo_`, `GL_READ_FRAMEBUFFER`, `glReadPixels` уровней 0 и 1; привязки FBO/`GL_PIXEL_PACK_BUFFER`/`GL_PACK_ALIGNMENT` возвращаются; ошибка GL при чтении или неполный FBO уровня 0 → «проверить нельзя», без вывода). Не совпало → `uploadPboBroken_` (если `pboOff`), `LOGW`, тот же `up` уходит в путь новой текстуры (`ensureRoom` + `makeTexture`); альфа (`t.alpha`) меняется только после удачной записи. Состояние сбрасывается в `initGL` (новый контекст), `verifyFbo_` удаляется в `release()`.
+- **Цена:** до 6 (+6 после выключения PBO) синхронных чтений по ≤ 12 текселей за жизнь GL-контекста; при `reuseOff` — новая текстура на каждую подмену рисунка (пик памяти — старая + новая, как при первом показе).
+- **`CellSync.retryAfterStale(stale, started, now, sameProject, background)`:** в `updateCells` при `!up.uploaded` (билет устарел — `replaceTextureChecked`) раньше `return@launch` пропускал сверку кадра; теперь в `finally` после `cellBusy -= m.id` — `updateCells(_frame.value)`, если кадр сменился. Тот же кадр — без повтора.
+- **Тесты:** нативный `UploadVerifyPolicyTest` (в обоих списках CI: 64 и 32 бит), `Release056CanvasTest` (10); `UploadPipelineSourceTest` — проверка `const bool viaPbo = uploadViaPbo(up);` вместо прежней строки.
+
 ### 0.5.4: «Слияние с символом» без потери анимации, единый журнал 0.4.8–0.5.3, тело релиза
 
 - **План (`domain/model/MergePlan`):** `Node.symbol` (экземпляр `MediaKind.SYMBOL`) и `Node.frames` (картинка с 2+ рисунками `cells`). После отказов (группа, мало слоёв, замок, скрытый слой) и **до** пути «в пиксели нижнего» — `Result.Guard(leaves, symbols, frames)`; без символов и покадровых слоёв — прежние `Pixels` / `Snapshot`.
