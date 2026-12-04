@@ -3165,4 +3165,5 @@
     <string name="ui_merge_and_lose_the_animation_undo_re">合并并丢失动画（可撤销）</string>
     <string name="ui_frame_baked_into_the_new_layer_the_s">当前帧已烘焙到新图层“{}”。源图层已隐藏但未更改：动画和其他帧均保留（撤销可删除副本）</string>
     <string name="ui_layers_merged_these_layers_cannot_be">已合并图层：{}。这些图层无法合并到下层的像素中，因此动画定格在当前帧（撤销可恢复图层）</string>
+    <string name="ui_play_is_heavy_for_this_device_the_pr">播放对此设备负担较重：预览已降至 50%，暂停和导出仍为完整质量。更快的方法：“仅播放当前场景”（“场景”窗口）、减少带效果的图层、洋葱皮的“播放时精简”</string>
 </resources>

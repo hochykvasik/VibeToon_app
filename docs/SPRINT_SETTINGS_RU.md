@@ -213,6 +213,14 @@
 - «Общая кривая» для ключей времени и выделенных маркеров — выбор общего перехода.
 - Кроссфейд/морфинг между разными формами не делается намеренно (смена формы резкая, как в ToonSquid); плавный переход работает внутри одной анимированной формы. (Спринт 47: переходы кроме Hold растворяют форму в следующую.)
 
+### 0.5.5: аудит под массовые устройства
+
+- **`MainViewModel.closeLiquifyStroke()`:** `grab == LIQ_GRAB` → `finishLiquify()` + `grab = 0`. Вызывается в `setFrame` (после проверки «тот же кадр», до `_frame.value = f` и `updateCells`), в `play()` (до `_playing.value = true`) и в `onAppPaused()` (до `capturePaintBeforePause()` и сохранения). `commitLiquifyStroke` берёт `cellShown[id]` — поэтому мазок закрывается до подмены рисунка. Остаток жеста: `boneMove` при `grab == 0` выходит, `boneCancel` безопасен. Undo во время мазка и раньше ждал (`HistoryGate`: `liqLast != null` — штрих).
+- **`PlaySceneCache.budgetFor(memoryClassMb, lowRam)`** (`domain/render/PlayWarmup.kt`): `lowRam` или `memoryClass` в `1..LOW_HEAP_MB` (192) → `LOW_BUDGET` 24 МБ, иначе `DEFAULT_BUDGET` 48 МБ; неизвестный класс — 48 МБ. В VM — `playSceneBudget()` через `ActivityManager`, ошибка → `DEFAULT_BUDGET`.
+- **`PlaybackProxy.loadHintDue(scale, project, shownFor)`:** `scale <= MIN_SCALE` и проект ещё без подсказки. В `play()` — сразу после ступени «Авто» (`setPlaybackScale(playAuto.scale)`), поле `playLoadHintFor`.
+- **Не менялось (вопросы отчёта):** mip-уровни слоя на каждом кадре штриха (`glGenerateMipmap` в `paintBake`), частота экрана читается один раз на старте Play, сброс рисунков Play по нехватке памяти посреди Play, `Surface.setFrameRate` под FPS анимации, слияние шагов Liquify на 240 Гц перьях.
+- **Переводы:** +1 строка, всего 3165. **Тесты:** `Release055AuditTest` (12). Памятка — `docs/DEVICE_CLASSES_RU.md`.
+
 ### 0.5.4: «Слияние с символом» без потери анимации, единый журнал 0.4.8–0.5.3, тело релиза
 
 - **План (`domain/model/MergePlan`):** `Node.symbol` (экземпляр `MediaKind.SYMBOL`) и `Node.frames` (картинка с 2+ рисунками `cells`). После отказов (группа, мало слоёв, замок, скрытый слой) и **до** пути «в пиксели нижнего» — `Result.Guard(leaves, symbols, frames)`; без символов и покадровых слоёв — прежние `Pixels` / `Snapshot`.

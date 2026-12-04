@@ -916,6 +916,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pause()
         // Пакет 27: экспорт не отменяется - MP4 паркуется на текущем кадре в GL-потоке, GIF/PNG ждут возврата.
         if (stroker != null || vecLayer >= 0) paintUp()
+        closeLiquifyStroke()   // 0.5.5 (аудит): мазок Liquify - тоже в историю и в сохранение до паузы поверхности
         capturePaintBeforePause()   // спринт 41: пиксели читаются до паузы поверхности
         viewModelScope.launch {
             kotlinx.coroutines.delay(250)
@@ -9744,6 +9745,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * кисти): верхний Undo/Redo отменяет и возвращает его, слой помечается изменённым и сохраняется вместе с проектом.
      * Если записать мазок в историю нельзя (нет GL), пиксели по-прежнему пишутся в файл напрямую.
      */
+    /**
+     * 0.5.5 (аудит): открытый мазок Liquify закрывается (запись в историю, слой - в сохранение) ПЕРЕД тем, как рисунок слоя
+     * может смениться: сворачивание, смена кадра (протяжка таймлайна вторым пальцем, клавиши), старт Play. Раньше мазок
+     * продолжал писать пиксели прежнего рисунка в текстуру слоя, где уже лежал рисунок другого кадра, а запись истории
+     * получала имя чужого рисунка. Дальнейшие движения того же жеста при grab = 0 ничего не делают (boneMove), отмена
+     * жеста - тоже. Не мазок Liquify - ничего не происходит.
+     */
+    private fun closeLiquifyStroke() {
+        if (grab != LIQ_GRAB) return
+        finishLiquify()
+        grab = 0
+    }
+
     private fun finishLiquify() {
         liqLast = null
         val before = liqStrokeBefore
@@ -14778,7 +14792,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Спринт 54: сцены сеанса Play (см. [com.vibetoon.domain.render.PlaySceneCache]). */
     private val playScenes = com.vibetoon.domain.render.PlaySceneCache<SceneData>(
-        com.vibetoon.domain.render.PlaySceneCache.DEFAULT_BUDGET, com.vibetoon.domain.render.PlaySceneCache.Companion::sceneBytes)
+        playSceneBudget(), com.vibetoon.domain.render.PlaySceneCache.Companion::sceneBytes)
+
+    /** 0.5.5 (аудит): бюджет кэша сцен Play по классу устройства; ошибка запроса - прежние 48 МБ. */
+    private fun playSceneBudget(): Long = runCatching {
+        val am = getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        com.vibetoon.domain.render.PlaySceneCache.budgetFor(am?.memoryClass ?: 0, am?.isLowRamDevice == true)
+    }.getOrDefault(com.vibetoon.domain.render.PlaySceneCache.DEFAULT_BUDGET)
+
+    /** 0.5.5: проект, в котором уже была подсказка о тяжёлом Play (один раз за открытый проект). */
+    private var playLoadHintFor: String? = null
     private var playSession = 0
     /** Спринт 54: pushScene вызван сменой кадра (setFrame), а не правкой состояния. */
     private var pushForFrame = false
@@ -17560,6 +17583,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (f == _frame.value) return
         val t0 = if (com.vibetoon.render.RenderMetrics.enabled) System.nanoTime() else 0L
         cancelPendingLasso()
+        closeLiquifyStroke()   // 0.5.5: мазок Liquify - по рисунку ЭТОГО кадра, до подмены рисунка слоя
         override.clear()
         _frame.value = f
         // 0.5.2: призраки кальки этого кадра - до сборки его сцены (раньше считались после показа - призрак опаздывал на кадр)
@@ -17752,6 +17776,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun play() {
         if (_playing.value) return
         cancelPendingLasso()
+        closeLiquifyStroke()   // 0.5.5: Play подменяет рисунки слоёв - мазок Liquify закрывается до старта
         followCameraPlay = getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean("follow_camera", false)
         // 0.5.0: «Разрешение при Play» - режим из настроек; черновые формы символов вместо снимков 2x во время Play
         playProxyMode = com.vibetoon.domain.render.PlaybackProxy.Mode.of(getApplication<Application>()
@@ -17812,6 +17837,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (playProxyMode == com.vibetoon.domain.render.PlaybackProxy.Mode.AUTO && ready && playAuto.onTick(if (target >= f) target - f else 0)) {
                     RenderHost.view?.setPlaybackScale(playAuto.scale)
                     Log.i("VT/Anim", "play proxy auto -> ${(playAuto.scale * 100).toInt()}%")
+                    // 0.5.5 (аудит): «Авто» дошло до 50% - один раз за проект понятная подсказка, что делать
+                    if (com.vibetoon.domain.render.PlaybackProxy.loadHintDue(playAuto.scale, projectId, playLoadHintFor)) {
+                        playLoadHintFor = projectId
+                        _state.value = UiState.Message("Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
+                    }
                 }
                 heldSince = if (f == shown && target != shown && !ready) (if (heldSince < 0) frameTimeNanos else heldSince) else -1L
                 if (f != shown) {

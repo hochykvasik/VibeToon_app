@@ -3165,4 +3165,5 @@
     <string name="ui_merge_and_lose_the_animation_undo_re">Merge and lose the animation (Undo restores)</string>
     <string name="ui_frame_baked_into_the_new_layer_the_s">Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)</string>
     <string name="ui_layers_merged_these_layers_cannot_be">Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)</string>
+    <string name="ui_play_is_heavy_for_this_device_the_pr">Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin</string>
 </resources>

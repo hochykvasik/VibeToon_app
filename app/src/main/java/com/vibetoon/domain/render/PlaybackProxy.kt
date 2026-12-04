@@ -49,6 +49,14 @@ object PlaybackProxy {
     /** Масштаб буфера сцены в Play: фиксированный режим - его значение, «Авто» - текущая ступень [autoScale]. */
     fun sceneScale(mode: Mode, autoScale: Float): Float = (mode.fixed ?: autoScale).coerceIn(MIN_SCALE, 1f)
 
+    /**
+     * 0.5.5 (аудит): подсказка о тяжёлом Play - один раз за открытый проект, когда «Авто» дошло до последней ступени
+     * буфера сцены ([MIN_SCALE]) и всё равно снизило масштаб. Показ не мешает Play (обычное сообщение), качество паузы и
+     * экспорта не меняется. [shownFor] - проект, в котором подсказка уже была; [project] - текущий.
+     */
+    fun loadHintDue(scale: Float, project: String?, shownFor: String?): Boolean =
+        project != null && project != shownFor && scale <= MIN_SCALE + 1e-3f
+
     /** Начальная ступень «Авто»: огромный экран (планшет > 3.5 Мп) сразу 75%, иначе 100%. */
     fun autoStart(viewW: Int, viewH: Int): Float =
         if (viewW.toLong().coerceAtLeast(0) * viewH.toLong().coerceAtLeast(0) > 3_500_000L) 0.75f else 1f
