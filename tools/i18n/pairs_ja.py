@@ -3116,6 +3116,18 @@ The tree icon on the timeline toolbar. At the top is the selected layer: “Pare
 Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent's pivot. The child's own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.|「◆ Add Key」で親にキーを打ちます：子は親の移動・回転・拡大縮小を繰り返し、親のピボットを中心に回転します。子自身のキーはその上に加算されます（頭が回る間に目がまばたき）。チェーンは長くできます：肩 → 肘 → 手。ループは作れません：「できません：親がすでにこのレイヤーにバインドされています」。
 “No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.|「プロパティ」タブの「親なし（親子付け解除）」または階層ウィンドウの「リンク解除」で、レイヤーは自分自身の変形に戻ります。バインドと解除はそれぞれ履歴の1ステップ：「元に戻す」で前の親に戻ります。リンクはプロジェクトに保存され、再生とエクスポートでも有効です。
 Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|オニオンスキンのボタンを長押し：「深さ」（前後 0〜4 枚）、前後それぞれの「不透明度」と「色」、「ステップ」（毎回または 2〜4 枚おき）、「再生中のオニオンスキン」、「再生中は軽量表示…」、「隣の描画レイヤー…も」、「減衰」、「色なし（半透明）」、「ペグの外」、そして「中割り」セクション（キーアニメーション用のオニオンスキン）。「リセット」で初期値に戻します。
+Merging with a symbol|シンボルとの結合
+Merging a frame-by-frame layer|コマ撮りレイヤーの結合
+The symbol has its own inner animation. A flat merge keeps only the current frame: the symbol's other forms will be lost.|シンボルには独自の内部アニメーションがあります。フラットな結合では現在のフレームだけが残り、シンボルの他のフォームは失われます。
+The frame-by-frame layer has several drawings. A flat merge keeps only the drawing of the current frame.|コマ撮りレイヤーには複数の絵があります。フラットな結合では現在のフレームの絵だけが残ります。
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge|シンボルを含むパーツをアニメーションを失わずにまとめるには、フラットなレイヤー結合ではなくレイヤーグループまたは親子階層を使ってください
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge.|シンボルを含むパーツをアニメーションを失わずにまとめるには、フラットなレイヤー結合ではなくレイヤーグループまたは親子階層を使ってください。
+Combine into a group (animation is kept)|グループにまとめる（アニメーションを保持）
+Create a shared symbol (animation is kept)|共通シンボルを作成（アニメーションを保持）
+Bake the frame into a new layer (source layers are hidden)|フレームを新しいレイヤーに焼き込む（元のレイヤーは非表示）
+Merge and lose the animation (Undo restores)|アニメーションを失って結合（Undoで戻せます）
+Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)|フレームを新しいレイヤー「{}」に焼き込みました。元のレイヤーは非表示ですが変更されていません。アニメーションと他のフレームは保持されます（Undoでコピーを削除）
+Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|結合したレイヤー：{}。これらのレイヤーは下のレイヤーのピクセルに結合できないため、アニメーションは現在のフレームで固定されました（Undoでレイヤーを戻せます）
 """
 
 JA_BY_RU = r"""

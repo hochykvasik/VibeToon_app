@@ -3153,4 +3153,16 @@
     <string name="ui_give_the_parent_keys_with_add_key_th">Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent\'s pivot. The child\'s own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.</string>
     <string name="ui_no_parent_unparent_in_the_properties">“No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.</string>
     <string name="ui_long_press_the_onion_skin_button_dep_3">Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.</string>
+    <string name="ui_merging_with_a_symbol">Merging with a symbol</string>
+    <string name="ui_merging_a_frame_by_frame_layer">Merging a frame-by-frame layer</string>
+    <string name="ui_the_symbol_has_its_own_inner_animati">The symbol has its own inner animation. A flat merge keeps only the current frame: the symbol\'s other forms will be lost.</string>
+    <string name="ui_the_frame_by_frame_layer_has_several">The frame-by-frame layer has several drawings. A flat merge keeps only the drawing of the current frame.</string>
+    <string name="ui_to_combine_parts_with_symbols_withou">To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge</string>
+    <string name="ui_to_combine_parts_with_symbols_withou_2">To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge.</string>
+    <string name="ui_combine_into_a_group_animation_is_ke">Combine into a group (animation is kept)</string>
+    <string name="ui_create_a_shared_symbol_animation_is_">Create a shared symbol (animation is kept)</string>
+    <string name="ui_bake_the_frame_into_a_new_layer_sour">Bake the frame into a new layer (source layers are hidden)</string>
+    <string name="ui_merge_and_lose_the_animation_undo_re">Merge and lose the animation (Undo restores)</string>
+    <string name="ui_frame_baked_into_the_new_layer_the_s">Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)</string>
+    <string name="ui_layers_merged_these_layers_cannot_be">Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)</string>
 </resources>
