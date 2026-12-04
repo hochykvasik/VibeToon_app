@@ -283,4 +283,64 @@ class Release056Test {
         assertTrue(doc("docs/SPRINT_SETTINGS_RU.md").contains("Подтягивать следующие рисунки при укорочении"))
         assertTrue(doc("docs/testing/TESTING_GUIDE_RU.md").contains("0.5.6"))
     }
+
+    // ---------------------------------------------------------------- финальная проверка перед релизом
+
+    @Test fun liquifyStrokeIsClosedBeforeAnyCellLayoutEdit() {
+        val vm = kt("ui/MainViewModel.kt")
+        for (f in listOf("private fun commitCellEdit(", "private fun commitCells(")) {
+            val b = body(vm, f)
+            val close = b.indexOf("closeLiquifyStroke()")
+            assertTrue("мазок закрывается в $f", close >= 0)
+            assertTrue("до записи истории в $f", close < b.indexOf("checkpoint("))
+            assertTrue("до подмены рисунка в $f", close < b.indexOf("updateCells("))
+        }
+    }
+
+    @Test fun mergeDialogDoesNotLeakIntoTheNextProject() {
+        val vm = kt("ui/MainViewModel.kt")
+        assertTrue(body(vm, "private fun resetEditor(").contains("_mergeGuard.value = null"))
+        assertTrue(body(vm, "fun resolveMergeGuard(").contains("_mergeGuard.value = null"))
+        assertTrue(vm.contains("fun dismissMergeGuard() { _mergeGuard.value = null }"))
+    }
+
+    @Test fun dialogsCloseOnEveryPath() {
+        val shell = kt("ui/shell/EditorShell.kt")
+        val merge = body(shell, "internal fun MergeGuardDialog(")
+        assertTrue(merge.contains("onDismissRequest = onDismiss"))
+        assertTrue(merge.contains("dismissButton = { TextButton(onClick = onDismiss) { Text(\"Отмена\") } }"))
+        assertTrue(shell.contains("MergeGuardDialog(g, onPick = { vm.resolveMergeGuard(it) }, onDismiss = { vm.dismissMergeGuard() })"))
+        // «Имя слоя» в обеих панелях: фон/«Назад», «Отмена», «Готово» и Enter снимают окно
+        for (src in listOf(shell, kt("ui/shell/CleanLayersPanel.kt"))) {
+            val i = src.indexOf("title = { Text(\"Имя слоя\") }")
+            assertTrue(i > 0)
+            val dlg = src.substring(src.lastIndexOf("AlertDialog(", i), src.indexOf("Text(\"Отмена\")", i))
+            assertTrue(dlg.contains("onDismissRequest = { renameFor = null }"))
+            assertTrue(dlg.contains("renameFor = null })"))
+        }
+        // общий AlertDialog - обычное окно Dialog (снимается сразу, без анимации листа)
+        val alert = kt("ui/motion/AlertDialog.kt")
+        assertTrue(alert.contains("androidx.compose.material3.AlertDialog("))
+        assertFalse(alert.contains("ModalBottomSheet"))
+    }
+
+    @Test fun overlaysDoNotSwallowTouchesOutsideThemselves() {
+        val loupe = kt("ui/EyedropperLoupe.kt")
+        assertFalse("капля только рисуется", loupe.contains("pointerInput") || loupe.contains("clickable"))
+        val ref = kt("ui/ReferenceWindowOverlay.kt")
+        val outer = ref.substring(ref.indexOf("BoxWithConstraints(Modifier.fillMaxSize())"), ref.indexOf("Surface(", ref.indexOf("BoxWithConstraints(Modifier.fillMaxSize())")))
+        assertFalse("внешняя рамка окна референса касания не берёт", outer.contains("pointerInput"))
+        assertTrue(body(kt("ui/MainViewModel.kt"), "fun closeReference(").contains("referencePick(3, 0f, 0f, null)"))
+    }
+
+    @Test fun releaseNotesDescribeTheWholeRelease() {
+        val notes = doc("docs/RELEASE_NOTES_RU.md")
+        assertTrue(notes.contains("## Что нового в 0.4.8–0.5.6"))
+        for (v in listOf("(0.5.4)", "(0.5.5)", "(0.5.6)")) assertTrue(v, notes.contains(v))
+        assertTrue(notes.contains("Подтягивать следующие рисунки при укорочении"))
+        assertTrue(notes.contains("Новый проект"))
+        assertTrue(notes.contains("New in 0.5.6"))
+        val log = doc("docs/CHANGELOG_RU.md")
+        assertTrue(log.indexOf("## 0.5.6") in 0 until log.indexOf("## 0.5.5"))
+    }
 }
