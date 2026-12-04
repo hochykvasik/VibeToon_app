@@ -3167,4 +3167,8 @@
     <string name="ui_layers_merged_these_layers_cannot_be">Слито слоёв: {}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)</string>
     <string name="ui_play_is_heavy_for_this_device_the_pr">Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки</string>
     <string name="ui_play_still_lags_even_with_a_reduced_">Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки</string>
+    <string name="ui_pull_up_following_drawings_when_shor">Подтягивать следующие рисунки при укорочении</string>
+    <string name="ui_when_a_drawing_of_a_frame_by_frame_l">Укоротили рисунок покадрового слоя («−», ручка рамки, группа) - следующие рисунки сдвигаются влево на освободившиеся кадры, промежутки между ними сохраняются. Выкл. - остаётся пустой промежуток, как раньше. Undo отменяет одним шагом</string>
+    <string name="ui_drawing_length_following_drawings_pu">Длина рисунка: {} · следующие рисунки подтянуты ({})</string>
+    <string name="ui_could_not_create_the_project">Не удалось создать проект</string>
 </resources>

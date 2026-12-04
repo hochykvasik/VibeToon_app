@@ -3167,4 +3167,8 @@
     <string name="ui_layers_merged_these_layers_cannot_be">Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)</string>
     <string name="ui_play_is_heavy_for_this_device_the_pr">Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin</string>
     <string name="ui_play_still_lags_even_with_a_reduced_">Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin</string>
+    <string name="ui_pull_up_following_drawings_when_shor">Pull up following drawings when shortening</string>
+    <string name="ui_when_a_drawing_of_a_frame_by_frame_l">When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step</string>
+    <string name="ui_drawing_length_following_drawings_pu">Drawing length: {} · following drawings pulled up ({})</string>
+    <string name="ui_could_not_create_the_project">Could not create the project</string>
 </resources>

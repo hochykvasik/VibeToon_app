@@ -7414,7 +7414,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (edge == 2) groupPick(m)?.takeIf { start in it }?.let { g ->
             val cur = m.cells.firstOrNull { it.start == start } ?: return null
             val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, g, value.coerceIn(1, MAX_FRAME_HOLD) - FrameMath.lengthOf(m.cells, cur, duration()),
-                duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD) ?: return null
+                duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD, pull = pullOnShrink(), keepTail = autoLengthOn()) ?: return null
             return durationAfterCells(m.id, m.cells, r.edit, allowShrink = true).takeIf { it != duration() }
         }
         val edit = planCellResize(m, start, edge, value) ?: return null
@@ -7427,7 +7427,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             2 -> {
                 val len = value.coerceIn(1, MAX_FRAME_HOLD)
                 if (len == FrameMath.lengthOf(m.cells, cur, duration())) null
-                else com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES)
+                else com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                    pull = pullOnShrink(), keepTail = autoLengthOn())
             }
             1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
             else -> null
@@ -7547,6 +7548,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         commitCells(m.id, FrameMath.without(m.cells, _frame.value), _frame.value, "Кадр удалён, держится предыдущий")
     }
 
+    /** 0.5.6: подпись правки длины: следующие рисунки сдвинуты вперёд («+») или подтянуты назад («−» с подтяжкой). */
+    private fun cellLengthNote(len: Int, moved: Int, pulled: Boolean): String = when {
+        moved <= 0 -> "Длина рисунка: $len"
+        pulled -> "Длина рисунка: $len · следующие рисунки подтянуты ($moved)"
+        else -> "Длина рисунка: $len · следующие рисунки сдвинуты ($moved)"
+    }
+
     /** Длина рисунка на плейхеде: ±1 кадр (кнопки «−» / «+» в строке рисунков); у слоя-рисунка - длина его плашки. */
     fun nudgeFrameLength(delta: Int) {
         val m = frameLayerOrNotice() ?: return
@@ -7571,7 +7579,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // спринт 66: «+» больше не упирается в следующий рисунок - следующие сдвигаются вперёд (проект при нужде
         // удлиняется); «−» оставляет пустой промежуток, следующие рисунки стоят на своих кадрах
-        val edit = com.vibetoon.domain.project.FrameRipple.resize(m.cells, _frame.value, next, duration(), TimeFormat.MAX_DURATION_FRAMES)
+        // 0.5.6: «−» с настройкой «Подтягивать следующие рисунки» - следующие едут влево на освободившийся кадр
+        val edit = com.vibetoon.domain.project.FrameRipple.resize(m.cells, _frame.value, next, duration(), TimeFormat.MAX_DURATION_FRAMES,
+            pull = pullOnShrink(), keepTail = autoLengthOn())
         if (edit == null) {
             if (delta > 0) _state.value = UiState.Message("Нет места: достигнута наибольшая длительность проекта")
             return
@@ -7580,7 +7590,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (edit.cells == m.cells) return   // спринт 52: упёрлись в 1 - удержание не плодит записи
         val shifted = edit.cells.count { it.start > cur.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
-        val note = if (shifted > 0) "Длина рисунка: $len · следующие рисунки сдвинуты ($shifted)" else "Длина рисунка: $len"
+        val note = cellLengthNote(len, shifted, pulled = delta < 0)
         commitCellEdit(m.id, edit.copy(target = _frame.value), note, undoKey = "framelen${m.id}", allowShrink = true)
     }
 
@@ -7601,7 +7611,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             2 -> {
                 val len = value.coerceIn(1, MAX_FRAME_HOLD)
                 if (len == FrameMath.lengthOf(m.cells, cur, duration())) return
-                com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES)
+                com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                    pull = pullOnShrink(), keepTail = autoLengthOn())
                     ?: run { _state.value = UiState.Message("Нет места: достигнута наибольшая длительность проекта"); return }
             }
             1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD) ?: return
@@ -7612,7 +7623,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = edit.cells.firstOrNull { it.start == edit.target } ?: return
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
         val playhead = _frame.value.coerceIn(now.start, now.start + len - 1)
-        commitCellEdit(m.id, edit.copy(target = playhead), "Длина рисунка: $len", undoKey = null, allowShrink = true)
+        val moved = edit.cells.count { it.start > now.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
+        val pulledLeft = edge == 2 && len < FrameMath.lengthOf(m.cells, cur, duration())
+        commitCellEdit(m.id, edit.copy(target = playhead), if (edge == 2) cellLengthNote(len, moved, pulledLeft) else "Длина рисунка: $len", undoKey = null, allowShrink = true)
     }
 
     /**
@@ -7690,7 +7703,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** «−/+» и правая ручка для группы: длина каждого выделенного рисунка на [delta]. Удержание «−/+» - одна запись Undo. */
     private fun resizeFrameGroup(m: MediaItem, picked: Set<Int>, delta: Int, undoKey: String? = "grouplen${m.id}") {
         if (delta == 0) return
-        val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, picked, delta, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
+        val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, picked, delta, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD,
+            pull = pullOnShrink(), keepTail = autoLengthOn())
         if (r == null) {
             if (delta > 0) _state.value = UiState.Message("Длина группы не меняется: рисунки уже $MAX_FRAME_HOLD кадров или нет места")
             return
@@ -8749,6 +8763,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 0.4.1: «Авто-длина таймлайна» ([com.vibetoon.domain.anim.TimelineAutoLength], по умолчанию вкл.). */
+    /** 0.5.6: «Подтягивать следующие рисунки при укорочении» ([com.vibetoon.domain.project.FrameRipple.PREF_PULL], по умолчанию вкл.). */
+    private fun pullOnShrink(): Boolean = runCatching {
+        getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+            .getBoolean(com.vibetoon.domain.project.FrameRipple.PREF_PULL, com.vibetoon.domain.project.FrameRipple.PULL_DEFAULT)
+    }.getOrDefault(com.vibetoon.domain.project.FrameRipple.PULL_DEFAULT)
+
     private fun autoLengthOn(): Boolean = runCatching {
         getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
             .getBoolean(com.vibetoon.domain.anim.TimelineAutoLength.PREF, true)

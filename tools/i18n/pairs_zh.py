@@ -3133,6 +3133,10 @@ Frame baked into the new layer “{}”. The source layers are hidden but unchan
 Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|已合并图层：{}。这些图层无法合并到下层的像素中，因此动画定格在当前帧（撤销可恢复图层）
 Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|播放对此设备负担较重：预览已降至 50%，暂停和导出仍为完整质量。更快的方法：“仅播放当前场景”（“场景”窗口）、减少带效果的图层、洋葱皮的“播放时精简”
 Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|即使降低了“播放分辨率”，播放仍然滞后：暂停和导出仍为完整质量。更快的方法：“仅播放当前场景”（“场景”窗口）、减少带效果的图层、洋葱皮的“播放时精简”
+Pull up following drawings when shortening|缩短时前移后续绘画
+When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step|缩短逐帧图层中的绘画（“−”、边框手柄、组）时，后续绘画会左移填补空出的帧，它们之间的间隔保持不变。关闭：像以前一样留下空白间隔。撤销可一步还原
+Drawing length: {} · following drawings pulled up ({})|绘画长度：{} · 后续绘画已前移（{}）
+Could not create the project|无法创建项目
 """
 
 ZH_BY_RU = r"""
