@@ -25,7 +25,7 @@
 
 Устанавливается с Android 8.0, но поддерживается и проверяется с Android 10. На 4 ГБ (например, Redmi Pad SE) включите в «Настройках» «Разрешение при Play» 75% / 50% / «Авто» и «Облегчённо при Play» в настройках кальки.
 
-## Что нового в 0.4.8–0.5.6
+## Что нового в 0.4.8–0.5.7
 
 ### Воспроизведение (Play)
 
@@ -101,6 +101,8 @@
 - **Зависание экрана проектов после «Новый проект» → отмена (0.5.6).** Если лист «Новый проект» закрыть во время его появления, невидимое окно листа могло перехватывать все касания до перезапуска. Теперь лист закрывается одним надёжным путём при любом способе отмены; в листе появилась кнопка «Отмена». Двойное нажатие «Создать» создаёт один проект.
 - **Рисунки кадров не видны на холсте на части устройств (0.5.6).** На Realme RMX3085 (Android 13) рисунки покадрового слоя пропадали с холста при смене кадра (оставались рамка, калька и миниатюры; после перезахода был виден только один кадр). Причина — драйвер молча не записывал новый рисунок в уже существующую текстуру слоя. Теперь первые такие записи проверяются, и на таком устройстве каждый рисунок кадра загружается надёжным путём.
 - **Рисунки кадров на видеокартах Mali (0.5.6).** На Mali (Realme RMX3085, Redmi с Mali-G52 и др.) рисунок кадра при смене кадра и открытии проекта всегда загружается новой текстурой — кадры больше не остаются пустыми после обновления приложения.
+- **Кисть из QR-картинки снова читается (0.5.7).** Картинка QR-кода — сохранённая из приложения, присланная другом, скриншот или снимок камеры — отбрасывалась с «QR-код не найден» ещё до распознавания: проверка размеров картинки (`inJustDecodeBounds`) всегда обрывала чтение. Исправлено; добавлены запасные попытки: прозрачный PNG, код без белых полей, маленький QR на тёмном скриншоте, шумный снимок, светлый QR на тёмном, бледный QR. Ход чтения («Читаю QR-код…») и ошибки импорта — QR и файла `.vtbrush` — показываются в окне импорта (в конструкторе или из меню ⋮ кистей), а не строкой на холсте; кнопка «Другая картинка…» сразу предлагает новую попытку.
+- **Конструктор кистей (0.5.7).** Ряд значков (+, дублировать, корзина, импорт, экспорт) — и в портрете, и в альбомной ориентации. Пояснение «Копия текущей кисти…» перенесено под песочницу, а фишка копии — в ряд своих кистей; в портрете песочницу можно свернуть значком под ней — ползункам достаётся вся высота.
 - **Кисть из QR-кода (0.5.6).** Импортированная кисть сразу выбирается и открывается в конструкторе (раньше активной оставалась прежняя, и казалось, что скринтон не передался). Ошибка «QR-код не найден» показывается в окне конструктора, а не на холсте. В портрете у конструктора компактный ряд значков; «Импорт»/«Экспорт» (и в меню ⋮ кистей) предлагают файл `.vtbrush` или QR-код.
 - **Liquify на стыке со сменой кадра (0.5.5–0.5.6).** Мазок Liquify закрывается по рисунку своего кадра до смены кадра, Play, сворачивания приложения и правки длины рисунков — соседний рисунок больше не может испортиться.
 - **Liquify + Undo в покадровой анимации (0.5.3).**
@@ -166,5 +168,6 @@
 - **New in 0.5.4:** merging layers that contain a symbol now asks first. You can combine them into a group, create a shared symbol, bake the frame into a new layer, or merge and lose the animation.
 - **New in 0.5.5:** Play adapts to screens that switch between 144 and 60 Hz, one-time hints when Play is heavy, a smaller Play scene cache on low-memory devices, Liquify strokes are closed before frame changes; device guide in `docs/DEVICE_CLASSES_RU.md`.
 - **New in 0.5.6:** shortening a drawing pulls the following drawings up (no gap; "Pull up following drawings when shortening" in Timeline settings, on by default, one Undo step); fixed a projects-screen freeze after cancelling "New project"; the sheet now has a Cancel button; frame drawings no longer vanish from the canvas on devices whose GPU driver silently drops texture rewrites (Realme RMX3085). On Mali GPUs every frame drawing now goes to a new texture; a brush imported from a QR code is selected right away; in portrait the brush studio uses compact icons, and Import/Export (studio and the ⋮ brush menu) offer a file (.vtbrush) or a QR code.
+- **New in 0.5.7:** importing a brush from a QR picture works again (a saved, received or screenshot QR image was rejected before decoding because of a broken image-size check); extra fallbacks for transparent PNGs, tight crops, small QR codes on dark screenshots, noisy photos, inverted and pale codes; import progress and errors (QR and .vtbrush) appear in the import window instead of the canvas; the brush studio uses icons in both orientations, the "copy of the current brush" note moved below the sandbox, and the sandbox can be collapsed in portrait.
 
 Full changelogs in English, Chinese and Japanese are in `docs/release/`. Before installing, back up projects (`.tsproj`) and settings (Backup → Manual Backup) outside the app. The APK is signed with a debug key and is meant for manual installation, not for Google Play.

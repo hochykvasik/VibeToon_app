@@ -3,7 +3,9 @@ package com.vibetoon.ui.shell
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Save
@@ -57,6 +59,38 @@ fun BrushExportChoiceDialog(onFile: (() -> Unit)?, onAll: (() -> Unit)?, onQr: (
             }
         },
         confirmButton = { TextButton(onDismiss) { Text("Отмена") } }
+    )
+}
+
+/**
+ * 0.5.7: окно импорта кистей, пока импорт идёт или закончился ошибкой ([com.vibetoon.ui.MainViewModel.brushImportStatus]):
+ * «Читаю…» с индикатором, затем текст ошибки здесь же - а не строкой на холсте позади окон. [onRetry] - выбрать
+ * другую картинку (снова окно «Кисть из QR-кода») или другой файл.
+ */
+@Composable
+fun BrushImportStatusDialog(status: com.vibetoon.ui.MainViewModel.BrushImportStatus, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    val err = status.error
+    com.vibetoon.ui.motion.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (status.qr) "Кисть из QR-кода" else "Импорт кистей") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (status.reading) androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), strokeWidth = 2.dp)
+                    Text(if (status.qr) "Читаю QR-код с картинки…" else "Читаю файл кистей…", fontSize = 13.sp)
+                }
+                if (err != null) {
+                    Text(err, fontSize = 13.sp, color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(10.dp))
+                    if (status.qr) Text("Подойдёт QR-код кисти из VibeToon: сохранённая картинка, скриншот или снимок, код целиком в кадре", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = {
+            if (err != null) TextButton(onRetry) { Text(if (status.qr) "Другая картинка…" else "Другой файл…") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(if (status.reading) "Скрыть" else "Закрыть") } }
     )
 }
 

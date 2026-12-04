@@ -2313,7 +2313,7 @@ GIF импортируется по одному (анимация)|GIF files ar
 Вкладка «Динамика»: «Скорость → толщина», «Скорость → непрозрачность», «Скорость → размытие» зависят от быстроты штриха. «Нажим → толщина», «Нажим → непрозрачность» и «Подстройка нажима» действуют только у пера: у пальца нажима нет.|The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.
 Вкладка «Настройки»: «Мин. толщина» и «Макс. толщина» ограничивают штамп при любом нажиме и скорости; «Режим смешивания» - как мазок ложится на рисунок: «Обычный», «Сложение», «Экран (смешивание)», «Позади».|The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".
 Песочница|Sandbox
-Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию.|Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults.
+Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию. В портрете «Свернуть песочницу» убирает поле - ползункам больше места.|Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.
 конструктор кистей, белое поле|brush studio, the white area
 под песочницей|below the sandbox
 Сохраните и рисуйте|Save and draw
@@ -2583,7 +2583,7 @@ QR-код…|QR code…
 Из QR-кода…|From QR code…
 QR-код кисти|Brush QR code
 Кисть не помещается в QR-код: перенесите её пакетом .vtbrush|The brush does not fit in a QR code: transfer it as a .vtbrush package
-Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Из QR-кода…»|Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”
+Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Импорт…» → «Из QR-кода (Картинка)»|Scan it in VibeToon on another device: “Brush studio…” → “Import…” → “From QR code (picture)”
 Текстура не поместилась в QR-код ({}): получатель увидит кисть без неё. Чтобы передать кисть с текстурой, отправьте пакет .vtbrush|The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package
 Сохранить PNG…|Save PNG…
 Кисть из QR-кода|Brush from QR code
@@ -2849,7 +2849,7 @@ Play отстаёт даже при уменьшенном «Разрешени�
 Длина рисунка: {} · следующие рисунки подтянуты ({})|Drawing length: {} · following drawings pulled up ({})
 Не удалось создать проект|Could not create the project
 Конструктор открывается на кисти, которой вы рисуете (встроенная станет копией). Ряд сверху: «Новая» (+) создаёт кисть из текущих настроек, «Дублировать» (две страницы) - копию выбранной, «Удалить» (корзина) убирает её. Правки - черновик: «Сохранить» записывает их, «Готово» тоже сохраняет несохранённое и закрывает окно.|The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.
-Стрелка «Экспорт…» предлагает: «В файл (.vtbrush)» - выбранная кисть с картинками кончика и узора, «Все свои кисти в файл (.vtbrush)» или «В QR-код». Стрелка «Импорт…»: «Из файла (.vtbrush)» или «Из QR-кода (Картинка)». В альбомной ориентации это отдельные кнопки. Так кистями делятся и переносят их на другое устройство.|The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.
+Стрелка «Экспорт…» предлагает: «В файл (.vtbrush)» - выбранная кисть с картинками кончика и узора, «Все свои кисти в файл (.vtbrush)» или «В QR-код». Стрелка «Импорт…»: «Из файла (.vtbrush)» или «Из QR-кода (Картинка)». Так кистями делятся и переносят их на другое устройство.|The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.
 «В QR-код» показывает QR-код выбранной кисти: другое устройство сканирует его прямо с экрана, картинку можно отправить или сохранить. «Из QR-кода (Картинка)» читает QR снимком камеры или с картинки и сразу выбирает кисть. Большая текстура в QR-код не помещается - кисть с ней переносит файл .vtbrush.|“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.
 Импорт кистей|Import brushes
 Экспорт кистей|Export brushes
@@ -2864,6 +2864,14 @@ Play отстаёт даже при уменьшенном «Разрешени�
 конструктор кистей, стрелка вниз в ряду сверху|brush studio, the down arrow in the top row
 окно выбора после «Экспорт…»|the choice window after “Export…”
 окно выбора после «Импорт…»|the choice window after “Import…”
-окно выбора после «Экспорт…» (в альбомной - «QR-код…»)|the choice window after “Export…” (in landscape: “QR code…”)
-окно выбора после «Импорт…» (в альбомной - «Из QR-кода…»)|the choice window after “Import…” (in landscape: “From QR code…”)
+Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом|Could not open the picture: choose a PNG or JPEG with a QR code
+Читаю QR-код с картинки…|Reading the QR code from the picture…
+Читаю файл кистей…|Reading the brush file…
+Подойдёт QR-код кисти из VibeToon: сохранённая картинка, скриншот или снимок, код целиком в кадре|A VibeToon brush QR code works: a saved picture, a screenshot or a photo, with the whole code in the frame
+Другая картинка…|Another picture…
+Другой файл…|Another file…
+Скрыть|Hide
+Свернуть песочницу|Collapse sandbox
+Развернуть песочницу|Expand sandbox
+под песочницей, слева (в портрете)|below the sandbox, on the left (in portrait)
 """

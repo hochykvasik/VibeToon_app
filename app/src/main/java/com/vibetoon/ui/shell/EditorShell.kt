@@ -580,6 +580,25 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     onImage = { brushQrIn = false; brushQrImage.launch(arrayOf("image/*")) },
                                     onDismiss = { brushQrIn = false }
                                 )
+                                // 0.5.7: импорт из меню ⋮ (конструктор закрыт) - «Читаю…» и ошибка в окне импорта, а не строкой на
+                                // холсте; при открытом конструкторе то же окно показывает он сам (поверх своего окна)
+                                val studioOpenNow by vm.brushStudio.collectAsStateWithLifecycle()
+                                val brushImportStatus by vm.brushImportStatus.collectAsStateWithLifecycle()
+                                if (!studioOpenNow) brushImportStatus?.let { st ->
+                                    BrushImportStatusDialog(st,
+                                        onRetry = { vm.dismissBrushImportStatus(); if (st.qr) brushQrIn = true else brushesIn.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) },
+                                        onDismiss = vm::dismissBrushImportStatus)
+                                }
+                                // 0.4.8: кисть из QR без текстуры - окно с объяснением и при импорте из меню ⋮
+                                val brushQrNotice by vm.brushQrNotice.collectAsStateWithLifecycle()
+                                if (!studioOpenNow) brushQrNotice?.let { msg ->
+                                    com.vibetoon.ui.motion.AlertDialog(
+                                        onDismissRequest = vm::dismissBrushQrNotice,
+                                        title = { Text("Кисть без текстуры") },
+                                        text = { Text(msg, fontSize = 13.sp) },
+                                        confirmButton = { TextButton(vm::dismissBrushQrNotice) { Text("Понятно") } }
+                                    )
+                                }
                                 if (brushQrOut) {
                                     val enc = remember { vm.currentBrushQr() }
                                     BrushQrDialog(vm, vm.currentBrushTitle(), enc, onDismiss = { brushQrOut = false })

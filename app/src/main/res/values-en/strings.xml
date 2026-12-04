@@ -2636,7 +2636,7 @@
     <string name="ui_the_dynamics_tab_speed_thickness_spe">The \"Dynamics\" tab: \"Speed → thickness\", \"Speed → opacity\", \"Speed → blur\" depend on how fast you draw. \"Pressure → thickness\", \"Pressure → opacity\" and \"Pressure adjustment\" work only with a pen: a finger has no pressure.</string>
     <string name="ui_the_settings_tab_min_thickness_and_m">The \"Settings\" tab: \"Min thickness\" and \"Max thickness\" limit the stamp at any pressure and speed; \"Blend mode\" is how the stroke lies on the drawing: \"Normal\", \"Add\", \"Screen\", \"Behind\".</string>
     <string name="ui_sandbox">Sandbox</string>
-    <string name="ui_draw_on_the_white_area_this_is_the_s">Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. \"Clear\" wipes the area, \"Reset brush\" restores all parameters to defaults.</string>
+    <string name="ui_draw_on_the_white_area_this_is_the_s">Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. \"Clear\" wipes the area, \"Reset brush\" restores all parameters to defaults. In portrait, \"Collapse sandbox\" hides the area - more room for the sliders.</string>
     <string name="ui_brush_studio_the_white_area">brush studio, the white area</string>
     <string name="ui_below_the_sandbox">below the sandbox</string>
     <string name="ui_save_and_draw">Save and draw</string>
@@ -2906,7 +2906,7 @@
     <string name="ui_from_qr_code">From QR code…</string>
     <string name="ui_brush_qr_code">Brush QR code</string>
     <string name="ui_the_brush_does_not_fit_in_a_qr_code_">The brush does not fit in a QR code: transfer it as a .vtbrush package</string>
-    <string name="ui_scan_it_in_vibetoon_on_another_devic">Scan it in VibeToon on another device: “Brush studio…” → “From QR code…”</string>
+    <string name="ui_scan_it_in_vibetoon_on_another_devic">Scan it in VibeToon on another device: “Brush studio…” → “Import…” → “From QR code (picture)”</string>
     <string name="ui_the_texture_did_not_fit_in_the_qr_co">The texture did not fit in the QR code ({}): the recipient will get the brush without it. To send the brush with its texture, share the .vtbrush package</string>
     <string name="ui_save_png">Save PNG…</string>
     <string name="ui_brush_from_qr_code">Brush from QR code</string>
@@ -3172,7 +3172,7 @@
     <string name="ui_drawing_length_following_drawings_pu">Drawing length: {} · following drawings pulled up ({})</string>
     <string name="ui_could_not_create_the_project">Could not create the project</string>
     <string name="ui_the_studio_opens_on_the_brush_you_ar_2">The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.</string>
-    <string name="ui_the_export_arrow_offers_to_file_vtbr">The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.</string>
+    <string name="ui_the_export_arrow_offers_to_file_vtbr">The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.</string>
     <string name="ui_to_qr_code_shows_the_qr_code_of_the_">“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.</string>
     <string name="ui_import_brushes_2">Import brushes</string>
     <string name="ui_export_brushes_2">Export brushes</string>
@@ -3187,6 +3187,14 @@
     <string name="ui_brush_studio_the_down_arrow_in_the_t">brush studio, the down arrow in the top row</string>
     <string name="ui_the_choice_window_after_export">the choice window after “Export…”</string>
     <string name="ui_the_choice_window_after_import">the choice window after “Import…”</string>
-    <string name="ui_the_choice_window_after_export_in_la">the choice window after “Export…” (in landscape: “QR code…”)</string>
-    <string name="ui_the_choice_window_after_import_in_la">the choice window after “Import…” (in landscape: “From QR code…”)</string>
+    <string name="ui_could_not_open_the_picture_choose_a_">Could not open the picture: choose a PNG or JPEG with a QR code</string>
+    <string name="ui_reading_the_qr_code_from_the_picture">Reading the QR code from the picture…</string>
+    <string name="ui_reading_the_brush_file">Reading the brush file…</string>
+    <string name="ui_a_vibetoon_brush_qr_code_works_a_sav">A VibeToon brush QR code works: a saved picture, a screenshot or a photo, with the whole code in the frame</string>
+    <string name="ui_another_picture">Another picture…</string>
+    <string name="ui_another_file">Another file…</string>
+    <string name="ui_hide">Hide</string>
+    <string name="ui_collapse_sandbox">Collapse sandbox</string>
+    <string name="ui_expand_sandbox">Expand sandbox</string>
+    <string name="ui_below_the_sandbox_on_the_left_in_por">below the sandbox, on the left (in portrait)</string>
 </resources>

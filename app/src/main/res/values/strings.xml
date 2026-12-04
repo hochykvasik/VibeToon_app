@@ -2636,7 +2636,7 @@
     <string name="ui_the_dynamics_tab_speed_thickness_spe">Вкладка «Динамика»: «Скорость → толщина», «Скорость → непрозрачность», «Скорость → размытие» зависят от быстроты штриха. «Нажим → толщина», «Нажим → непрозрачность» и «Подстройка нажима» действуют только у пера: у пальца нажима нет.</string>
     <string name="ui_the_settings_tab_min_thickness_and_m">Вкладка «Настройки»: «Мин. толщина» и «Макс. толщина» ограничивают штамп при любом нажиме и скорости; «Режим смешивания» - как мазок ложится на рисунок: «Обычный», «Сложение», «Экран (смешивание)», «Позади».</string>
     <string name="ui_sandbox">Песочница</string>
-    <string name="ui_draw_on_the_white_area_this_is_the_s">Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию.</string>
+    <string name="ui_draw_on_the_white_area_this_is_the_s">Проведите по белому полю - это песочница: мазок рисуется черновиком кисти, проект не меняется. После любого ползунка пробные мазки перерисовываются сами. «Очистить» стирает поле, «Сбросить кисть» возвращает все параметры по умолчанию. В портрете «Свернуть песочницу» убирает поле - ползункам больше места.</string>
     <string name="ui_brush_studio_the_white_area">конструктор кистей, белое поле</string>
     <string name="ui_below_the_sandbox">под песочницей</string>
     <string name="ui_save_and_draw">Сохраните и рисуйте</string>
@@ -2906,7 +2906,7 @@
     <string name="ui_from_qr_code">Из QR-кода…</string>
     <string name="ui_brush_qr_code">QR-код кисти</string>
     <string name="ui_the_brush_does_not_fit_in_a_qr_code_">Кисть не помещается в QR-код: перенесите её пакетом .vtbrush</string>
-    <string name="ui_scan_it_in_vibetoon_on_another_devic">Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Из QR-кода…»</string>
+    <string name="ui_scan_it_in_vibetoon_on_another_devic">Отсканируйте в VibeToon на другом устройстве: «Конструктор кистей…» → «Импорт…» → «Из QR-кода (Картинка)»</string>
     <string name="ui_the_texture_did_not_fit_in_the_qr_co">Текстура не поместилась в QR-код ({}): получатель увидит кисть без неё. Чтобы передать кисть с текстурой, отправьте пакет .vtbrush</string>
     <string name="ui_save_png">Сохранить PNG…</string>
     <string name="ui_brush_from_qr_code">Кисть из QR-кода</string>
@@ -3172,7 +3172,7 @@
     <string name="ui_drawing_length_following_drawings_pu">Длина рисунка: {} · следующие рисунки подтянуты ({})</string>
     <string name="ui_could_not_create_the_project">Не удалось создать проект</string>
     <string name="ui_the_studio_opens_on_the_brush_you_ar_2">Конструктор открывается на кисти, которой вы рисуете (встроенная станет копией). Ряд сверху: «Новая» (+) создаёт кисть из текущих настроек, «Дублировать» (две страницы) - копию выбранной, «Удалить» (корзина) убирает её. Правки - черновик: «Сохранить» записывает их, «Готово» тоже сохраняет несохранённое и закрывает окно.</string>
-    <string name="ui_the_export_arrow_offers_to_file_vtbr">Стрелка «Экспорт…» предлагает: «В файл (.vtbrush)» - выбранная кисть с картинками кончика и узора, «Все свои кисти в файл (.vtbrush)» или «В QR-код». Стрелка «Импорт…»: «Из файла (.vtbrush)» или «Из QR-кода (Картинка)». В альбомной ориентации это отдельные кнопки. Так кистями делятся и переносят их на другое устройство.</string>
+    <string name="ui_the_export_arrow_offers_to_file_vtbr">Стрелка «Экспорт…» предлагает: «В файл (.vtbrush)» - выбранная кисть с картинками кончика и узора, «Все свои кисти в файл (.vtbrush)» или «В QR-код». Стрелка «Импорт…»: «Из файла (.vtbrush)» или «Из QR-кода (Картинка)». Так кистями делятся и переносят их на другое устройство.</string>
     <string name="ui_to_qr_code_shows_the_qr_code_of_the_">«В QR-код» показывает QR-код выбранной кисти: другое устройство сканирует его прямо с экрана, картинку можно отправить или сохранить. «Из QR-кода (Картинка)» читает QR снимком камеры или с картинки и сразу выбирает кисть. Большая текстура в QR-код не помещается - кисть с ней переносит файл .vtbrush.</string>
     <string name="ui_import_brushes_2">Импорт кистей</string>
     <string name="ui_export_brushes_2">Экспорт кистей</string>
@@ -3187,6 +3187,14 @@
     <string name="ui_brush_studio_the_down_arrow_in_the_t">конструктор кистей, стрелка вниз в ряду сверху</string>
     <string name="ui_the_choice_window_after_export">окно выбора после «Экспорт…»</string>
     <string name="ui_the_choice_window_after_import">окно выбора после «Импорт…»</string>
-    <string name="ui_the_choice_window_after_export_in_la">окно выбора после «Экспорт…» (в альбомной - «QR-код…»)</string>
-    <string name="ui_the_choice_window_after_import_in_la">окно выбора после «Импорт…» (в альбомной - «Из QR-кода…»)</string>
+    <string name="ui_could_not_open_the_picture_choose_a_">Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом</string>
+    <string name="ui_reading_the_qr_code_from_the_picture">Читаю QR-код с картинки…</string>
+    <string name="ui_reading_the_brush_file">Читаю файл кистей…</string>
+    <string name="ui_a_vibetoon_brush_qr_code_works_a_sav">Подойдёт QR-код кисти из VibeToon: сохранённая картинка, скриншот или снимок, код целиком в кадре</string>
+    <string name="ui_another_picture">Другая картинка…</string>
+    <string name="ui_another_file">Другой файл…</string>
+    <string name="ui_hide">Скрыть</string>
+    <string name="ui_collapse_sandbox">Свернуть песочницу</string>
+    <string name="ui_expand_sandbox">Развернуть песочницу</string>
+    <string name="ui_below_the_sandbox_on_the_left_in_por">под песочницей, слева (в портрете)</string>
 </resources>

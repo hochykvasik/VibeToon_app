@@ -4,14 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.LuminanceSource
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.GlobalHistogramBinarizer
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
 import com.vibetoon.domain.qr.QrCode
 
 /**
@@ -38,7 +30,7 @@ object QrImages {
         return Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888)
     }
 
-    /** Текст QR на картинке или null (кода нет / не читается). Пробует оба бинаризатора и инверсию (светлый QR на тёмном). */
+    /** Текст QR на картинке или null (кода нет / не читается). */
     fun decode(bmp: Bitmap): String? {
         val w = bmp.width; val h = bmp.height
         if (w <= 0 || h <= 0) return null
@@ -47,34 +39,48 @@ object QrImages {
         return decodePixels(w, h, px)
     }
 
-    fun decodePixels(w: Int, h: Int, argb: IntArray): String? {
-        val src: LuminanceSource = RGBLuminanceSource(w, h, argb)
-        val hints = mapOf(
-            DecodeHintType.TRY_HARDER to true,
-            DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-            DecodeHintType.CHARACTER_SET to "UTF-8"
-        )
-        for (s in listOf(src, src.invert())) {
-            for (bin in listOf(HybridBinarizer(s), GlobalHistogramBinarizer(s))) {
-                try { return QRCodeReader().decode(BinaryBitmap(bin), hints).text } catch (_: Exception) { }
+    /** 0.5.7: QR по ARGB-пикселям - [QrDecoder] (чистый JVM, проверяется тестами вместе с ZXing). */
+    fun decodePixels(w: Int, h: Int, argb: IntArray): String? = QrDecoder.decodePixels(w, h, argb)
+
+    /** Итог чтения картинки: [text] - строка QR (null - кода нет); [opened] = false - файл не открылся как картинка. */
+    class UriRead(val text: String?, val opened: Boolean)
+
+    /** QR с картинки по [uri] (фото камеры, скриншот, PNG из чата): сначала крупно, затем уменьшенной. */
+    fun decodeUri(ctx: Context, uri: Uri): String? = readUri(ctx, uri).text
+
+    fun readUri(ctx: Context, uri: Uri): UriRead {
+        // 0.5.7: размеры - отдельным проходом. Раньше результат decodeStream с inJustDecodeBounds (он ВСЕГДА null:
+        // картинка не создаётся, заполняются только размеры) проверялся на null - и чтение заканчивалось, не
+        // начавшись: «QR-код не найден» на любой картинке и любом снимке
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } }
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        var opened = false
+        if (longest > 0) {
+            // уменьшенные копии строит QrPrep.candidates - здесь одно чтение не крупнее READ_SIDES
+            var sample = 1
+            while (longest / (sample * 2) >= READ_SIDES) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            val bmp = runCatching { ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } }.getOrNull()
+            if (bmp != null) {
+                opened = true
+                try { decode(bmp)?.let { return UriRead(it, true) } } finally { bmp.recycle() }
             }
         }
-        return null
-    }
-
-    /** QR с картинки по [uri] (фото камеры, скриншот): сначала крупно, затем уменьшенной (мелкий шум мешает меньше). */
-    fun decodeUri(ctx: Context, uri: Uri): String? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
-        val longest = maxOf(bounds.outWidth, bounds.outHeight)
-        if (longest <= 0) return null
-        for (limit in listOf(READ_SIDES, READ_SIDES / 2)) {
-            var sample = 1
-            while (longest / (sample * 2) >= limit) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
-            val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: continue
-            try { decode(bmp)?.let { return it } } finally { bmp.recycle() }
+        // форматы, которые BitmapFactory не открыл (HEIF/AVIF и др.), - через ImageDecoder в программную память
+        if (!opened && android.os.Build.VERSION.SDK_INT >= 28) {
+            val bmp = runCatching {
+                android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
+                    d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                    val l = maxOf(info.size.width, info.size.height)
+                    if (l > READ_SIDES) d.setTargetSampleSize((l + READ_SIDES - 1) / READ_SIDES)
+                }
+            }.getOrNull()
+            if (bmp != null) {
+                opened = true
+                try { decode(bmp)?.let { return UriRead(it, true) } } finally { bmp.recycle() }
+            }
         }
-        return null
+        return UriRead(null, opened)
     }
 }
