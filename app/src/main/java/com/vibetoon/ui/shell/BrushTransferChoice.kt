@@ -25,6 +25,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +83,7 @@ fun BrushExportChoiceDialog(onFile: (() -> Unit)?, onAll: (() -> Unit)?, onQr: (
  * «Читаю…» с индикатором, затем текст ошибки здесь же - а не строкой на холсте позади окон. [onRetry] - выбрать
  * другую картинку (снова окно «Кисть из QR-кода») или другой файл.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BrushImportStatusDialog(
     status: com.vibetoon.ui.MainViewModel.BrushImportStatus,
@@ -90,13 +93,15 @@ fun BrushImportStatusDialog(
 ) {
     val err = status.error
     val frame = status.frame
-    // 0.5.8: рамка в долях картинки (l, t, r, b); новая картинка - рамка заново (поля 10%)
-    var region by remember(frame?.preview) { mutableStateOf(floatArrayOf(0.1f, 0.1f, 0.9f, 0.9f)) }
+    // 0.5.8: рамка в долях картинки (l, t, r, b); новая картинка - рамка заново (поля 10%);
+    // rememberSaveable: рамка переживает поворот экрана (картинка - в модели)
+    var region by androidx.compose.runtime.saveable.rememberSaveable(frame?.preview) { mutableStateOf(floatArrayOf(0.1f, 0.1f, 0.9f, 0.9f)) }
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (status.qr) "Кисть из QR-кода" else "Импорт кистей") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 0.5.8: прокрутка - в альбомной ориентации телефона картинка с рамкой, ход чтения и ошибка не обрезаются
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (status.reading) androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), strokeWidth = 2.dp)
                     Text(if (status.qr) "Читаю QR-код с картинки…" else "Читаю файл кистей…", fontSize = 13.sp)
@@ -105,6 +110,7 @@ fun BrushImportStatusDialog(
                     // 2) автопоиск не нашёл код - ручной режим: рамка на картинке, читается только она
                     Text("Автопоиск не нашёл QR-код. Обведите код рамкой и нажмите «Распознать»", fontSize = 13.sp)
                     QrFrameEditor(frame.preview, region, enabled = !frame.busy) { region = it }
+                    TextButton({ region = floatArrayOf(0f, 0f, 1f, 1f) }, enabled = !frame.busy) { Text("Весь кадр") }
                     if (frame.busy) androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 12.dp).size(22.dp), strokeWidth = 2.dp)
                         Text("Читаю выбранную область…", fontSize = 13.sp)
@@ -123,11 +129,9 @@ fun BrushImportStatusDialog(
             else if (err != null) TextButton(onRetry) { Text(if (status.qr) "Другая картинка…" else "Другой файл…") }
         },
         dismissButton = {
-            androidx.compose.foundation.layout.Row {
-                if (frame != null) {
-                    TextButton({ region = floatArrayOf(0f, 0f, 1f, 1f) }, enabled = !frame.busy) { Text("Весь кадр") }
-                    TextButton(onRetry) { Text("Другая картинка…") }
-                }
+            // FlowRow: длинные подписи (EN/ja) переносятся на вторую строку, а не сжимаются и не обрезаются
+            FlowRow(horizontalArrangement = Arrangement.End) {
+                if (frame != null) TextButton(onRetry) { Text("Другая картинка…") }
                 TextButton(onDismiss) { Text(if (status.reading) "Скрыть" else "Закрыть") }
             }
         }
@@ -147,8 +151,10 @@ private fun QrFrameEditor(image: android.graphics.Bitmap, region: FloatArray, en
     val accent = MaterialTheme.colorScheme.primary
     val density = androidx.compose.ui.platform.LocalDensity.current
     val grabPx = with(density) { 28.dp.toPx() }
+    // высота - не больше 38% экрана (альбомная ориентация телефона), но 140..340 dp
+    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.38f).coerceIn(140f, 340f).dp
     androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxWidth().heightIn(max = 340.dp).aspectRatio(ratio, matchHeightConstraintsFirst = true)
+        Modifier.fillMaxWidth().heightIn(max = maxH).aspectRatio(ratio, matchHeightConstraintsFirst = true)
     ) {
         androidx.compose.foundation.Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
             filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
