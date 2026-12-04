@@ -18,6 +18,20 @@ object LiquifyMath {
         return t * t * (3f - 2f * t)
     }
 
+    /**
+     * 0.5.3: прямоугольник, который может изменить [push] с теми же аргументами (границы круга кисти внутри картинки);
+     * null - кисть вне картинки. По нему мазок обновляет в текстуре только этот участок, а не всю текстуру.
+     */
+    fun bounds(w: Int, h: Int, cx: Float, cy: Float, r: Float): com.vibetoon.domain.raster.IRect? {
+        if (w <= 0 || h <= 0 || r <= 0f || !cx.isFinite() || !cy.isFinite() || !r.isFinite()) return null
+        val x0 = max(0, floor(cx - r).toInt())
+        val x1 = min(w - 1, floor(cx + r).toInt() + 1)
+        val y0 = max(0, floor(cy - r).toInt())
+        val y1 = min(h - 1, floor(cy + r).toInt() + 1)
+        if (x0 > x1 || y0 > y1) return null
+        return com.vibetoon.domain.raster.IRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+    }
+
     /** Применяет один шаг толчка к [px] размера w x h. Возвращает число изменённых пикселей. */
     fun push(px: IntArray, w: Int, h: Int, cx: Float, cy: Float, r: Float, dx: Float, dy: Float): Int {
         if (w <= 0 || h <= 0 || r <= 0f || px.size < w * h) return 0
