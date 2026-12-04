@@ -49,14 +49,16 @@ class MeshSmoothPlan private constructor(
             g[k * 4] = a; g[k * 4 + 1] = b; g[k * 4 + 2] = c; g[k * 4 + 3] = d
         }
         var o = off
-        for (lv in levels) {
+        for ((li, lv) in levels.withIndex()) {
             val count = lv.count
             val mids = lv.ab.size / 2
             val n = count + mids
             val out = FloatArray(n * 2)
             System.arraycopy(o, 0, out, 0, minOf(o.size, count * 2))
-            val ng = FloatArray(n * 4)
-            System.arraycopy(g, 0, ng, 0, minOf(g.size, count * 4))
+            // градиенты новых вершин нужны только следующему уровню: на последнем (самом крупном) массив не создаётся
+            val last = li == levels.size - 1
+            val ng = if (last) g else FloatArray(n * 4)
+            if (!last) System.arraycopy(g, 0, ng, 0, minOf(g.size, count * 4))
             for (i in 0 until mids) {
                 val a = lv.ab[i * 2]; val b = lv.ab[i * 2 + 1]
                 val eu = lv.edge[i * 2]; val ev = lv.edge[i * 2 + 1]
@@ -69,7 +71,7 @@ class MeshSmoothPlan private constructor(
                     val corr = ((da - db) / 8f).coerceIn(-lim, lim)
                     out[w * 2 + axis] = (fa + fb) / 2f + corr
                 }
-                for (q in 0..3) ng[w * 4 + q] = (g[a * 4 + q] + g[b * 4 + q]) / 2f
+                if (!last) for (q in 0..3) ng[w * 4 + q] = (g[a * 4 + q] + g[b * 4 + q]) / 2f
             }
             o = out; g = ng
         }
@@ -86,12 +88,13 @@ class MeshSmoothPlan private constructor(
 
         /**
          * Уровни деления для своей сетки слоя из [count] вершин: чем реже сетка, тем больше уровней (гладкий изгиб без
-         * ломаных), но не больше ~12 тыс. вершин после деления. 0.5.8: было 2 уровня до 300 вершин, иначе 1.
+         * ломаных). Итог - не больше ~6.5 тыс. вершин на слой (было до ~4.8 тыс.): сетка слоя заново уходит в GPU при
+         * каждой отрисовке, на Mali-G76/G52 это заметно. 0.5.8: было 2 уровня до 300 вершин, иначе 1.
          */
         fun levelsFor(count: Int): Int = when {
             count <= 0 -> 0
-            count <= 120 -> 3
-            count <= 700 -> 2
+            count <= 80 -> 3
+            count <= 400 -> 2
             else -> 1
         }
 

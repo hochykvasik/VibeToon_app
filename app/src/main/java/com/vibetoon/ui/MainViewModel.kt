@@ -10409,6 +10409,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Импорт кистей из файла: проверка, повреждённые записи пропускаются, существующие кисти не затираются. */
     fun importBrushesFrom(uri: Uri) {
         // 0.5.7: чтение и ошибка - в окне импорта (BrushImportStatusDialog), а не строкой на холсте под окнами
+        qrFrameSource = null   // 0.5.8: картинка ручной рамки QR больше не нужна (до 23 МБ)
         _brushImportStatus.value = BrushImportStatus(qr = false, reading = true)
         viewModelScope.launch {
             // 0.3.0: пакет .vtbrush (ZIP: brushes.json + textures/*.png) или JSON-файл кистей версии 1/2

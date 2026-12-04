@@ -113,8 +113,13 @@ object QrImages {
     fun decodeRegion(bmp: Bitmap, l: Float, t: Float, r: Float, b: Float): String? {
         val w = bmp.width; val h = bmp.height
         val box = QrPrep.regionBox(w, h, l, t, r, b) ?: return null
-        val px = IntArray(w * h)
-        bmp.getPixels(px, 0, w, 0, 0, w, h)
-        return QrDecoder.decodeRegion(w, h, px, box)
+        // только рамка и узкое кольцо вокруг (по нему QrPrep выбирает цвет полей) - не вся картинка до 2400 px (23 МБ)
+        val ring = maxOf(2, maxOf(box[2] - box[0] + 1, box[3] - box[1] + 1) / 50) + 2
+        val x0 = maxOf(0, box[0] - ring); val y0 = maxOf(0, box[1] - ring)
+        val x1 = minOf(w - 1, box[2] + ring); val y1 = minOf(h - 1, box[3] + ring)
+        val sw = x1 - x0 + 1; val sh = y1 - y0 + 1
+        val px = IntArray(sw * sh)
+        bmp.getPixels(px, 0, sw, x0, y0, sw, sh)
+        return QrDecoder.decodeRegion(sw, sh, px, intArrayOf(box[0] - x0, box[1] - y0, box[2] - x0, box[3] - y0))
     }
 }

@@ -145,10 +145,21 @@ class Release058Test {
         val plan = MeshSmoothPlan.of(m, 2)
         assertArrayEquals(plan.mesh.verts, sm.verts, 0f)
         assertArrayEquals(plan.apply(off), so, 0f)
-        assertEquals(3, MeshSmoothPlan.levelsFor(100))
-        assertEquals(2, MeshSmoothPlan.levelsFor(500))
+        assertEquals(3, MeshSmoothPlan.levelsFor(60))
+        assertEquals(2, MeshSmoothPlan.levelsFor(300))
+        assertEquals(1, MeshSmoothPlan.levelsFor(500))
         assertEquals(1, MeshSmoothPlan.levelsFor(1024))
         assertEquals(0, MeshSmoothPlan.levelsFor(0))
+        // бюджет вершин после деления на слой (сетка уходит в GPU при каждой отрисовке): не больше ~6.5 тыс.
+        for (n in listOf(20, 64, 81, 196, 400, 441, 1024)) {
+            val side = Math.max(2, Math.sqrt(n.toDouble()).toInt())
+            val verts = FloatArray(side * side * 2) { i -> val k = i / 2; if (i % 2 == 0) (k % side) / (side - 1f) else (k / side) / (side - 1f) }
+            val tris = ArrayList<Int>()
+            for (y in 0 until side - 1) for (x in 0 until side - 1) { val a = y * side + x; tris += listOf(a, a + 1, a + side, a + 1, a + side + 1, a + side) }
+            val m = Mesh(verts, tris.toIntArray())
+            val out = MeshSmoothPlan.of(m, MeshSmoothPlan.levelsFor(m.count)).mesh.count
+            assertTrue("сетка ${m.count} -> $out вершин", out <= 6600)
+        }
         val scene = kt("domain/render/SceneBuilder.kt")
         assertTrue(scene.contains("if (own != null) com.vibetoon.domain.anim.MeshSmoothPlan.levelsFor(own.first.count) else 0,"))
         assertFalse(scene.contains("own.first.count <= 300"))
@@ -250,6 +261,22 @@ class Release058Test {
         assertTrue(QrPrep.upscaled(up, 4) === up)
     }
 
+    @Test fun subRectWithRingGivesTheSameCandidatesAsTheWholePicture() {
+        // QrImages.decodeRegion берёт пиксели рамки + кольцо: варианты те же, что по всей картинке (цвет полей - по кольцу)
+        val s = busyScreenshot()
+        val box = userBox(s)
+        val ring = maxOf(2, maxOf(box[2] - box[0] + 1, box[3] - box[1] + 1) / 50) + 2
+        val x0 = box[0] - ring; val y0 = box[1] - ring; val sw = box[2] - box[0] + 1 + 2 * ring; val sh = box[3] - box[1] + 1 + 2 * ring
+        val sub = IntArray(sw * sh) { s.px[(y0 + it / sw) * s.w + x0 + it % sw] }
+        val full = QrPrep.regionCandidates(s.w, s.h, s.px, box).toList()
+        val part = QrPrep.regionCandidates(sw, sh, sub, intArrayOf(box[0] - x0, box[1] - y0, box[2] - x0, box[3] - y0)).toList()
+        assertEquals(full.size, part.size)
+        for (i in full.indices) {
+            assertEquals(full[i].label, part[i].label)
+            assertTrue(full[i].label, full[i].px.contentEquals(part[i].px))
+        }
+    }
+
     // ZXing - как в приложении (те же пиксели и варианты)
 
     @Test fun manualFrameReadsTheCodeOnABusyScreenshot() {
@@ -283,7 +310,9 @@ class Release058Test {
         assertTrue(vm.contains("fun dismissBrushImportStatus() { qrFrameSource = null; _brushImportStatus.value = null }"))
         val img = kt("data/QrImages.kt")
         assertTrue(img.contains("if (keep) return UriRead(null, true, bmp)"))
-        assertTrue(img.contains("return QrDecoder.decodeRegion(w, h, px, box)"))
+        // читается только рамка с узким кольцом (не вся картинка до 2400 px)
+        assertTrue(img.contains("bmp.getPixels(px, 0, sw, x0, y0, sw, sh)"))
+        assertTrue(img.contains("return QrDecoder.decodeRegion(sw, sh, px, intArrayOf(box[0] - x0, box[1] - y0, box[2] - x0, box[3] - y0))"))
         val dlg = kt("ui/shell/BrushTransferChoice.kt")
         assertTrue(dlg.contains("onRegion: (Float, Float, Float, Float) -> Unit"))
         assertTrue(dlg.contains("QrFrameEditor(frame.preview, region, enabled = !frame.busy) { region = it }"))
