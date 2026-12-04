@@ -3167,4 +3167,8 @@
     <string name="ui_layers_merged_these_layers_cannot_be">結合したレイヤー：{}。これらのレイヤーは下のレイヤーのピクセルに結合できないため、アニメーションは現在のフレームで固定されました（Undoでレイヤーを戻せます）</string>
     <string name="ui_play_is_heavy_for_this_device_the_pr">この端末では再生が重いため、プレビューを50%に下げました。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」</string>
     <string name="ui_play_still_lags_even_with_a_reduced_">「再生時の解像度」を下げても再生が遅れています。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」</string>
+    <string name="ui_pull_up_following_drawings_when_shor">短くしたら後ろの絵を詰める</string>
+    <string name="ui_when_a_drawing_of_a_frame_by_frame_l">コマ撮りレイヤーの絵を短くすると（「−」、枠のハンドル、グループ）、後ろの絵が空いたコマへ左に詰められ、絵どうしの間隔はそのまま残ります。オフ：以前のように空白の間隔が残ります。元に戻すで一度に戻せます</string>
+    <string name="ui_drawing_length_following_drawings_pu">絵の長さ：{} · 後ろの絵を詰めました（{}）</string>
+    <string name="ui_could_not_create_the_project">プロジェクトを作成できませんでした</string>
 </resources>

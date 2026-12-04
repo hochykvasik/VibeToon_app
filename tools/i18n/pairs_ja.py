@@ -3130,6 +3130,10 @@ Frame baked into the new layer “{}”. The source layers are hidden but unchan
 Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|結合したレイヤー：{}。これらのレイヤーは下のレイヤーのピクセルに結合できないため、アニメーションは現在のフレームで固定されました（Undoでレイヤーを戻せます）
 Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|この端末では再生が重いため、プレビューを50%に下げました。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」
 Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|「再生時の解像度」を下げても再生が遅れています。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」
+Pull up following drawings when shortening|短くしたら後ろの絵を詰める
+When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step|コマ撮りレイヤーの絵を短くすると（「−」、枠のハンドル、グループ）、後ろの絵が空いたコマへ左に詰められ、絵どうしの間隔はそのまま残ります。オフ：以前のように空白の間隔が残ります。元に戻すで一度に戻せます
+Drawing length: {} · following drawings pulled up ({})|絵の長さ：{} · 後ろの絵を詰めました（{}）
+Could not create the project|プロジェクトを作成できませんでした
 """
 
 JA_BY_RU = r"""

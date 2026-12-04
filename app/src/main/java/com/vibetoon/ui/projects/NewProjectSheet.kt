@@ -25,6 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -36,6 +37,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,7 +99,34 @@ private class NewProjectState(val defaultName: String) {
 fun NewProjectSheet(defaultName: String, onDismiss: () -> Unit, onCreate: (NewProjectSpec) -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val form = remember(defaultName) { NewProjectState(defaultName) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    // 0.5.6: один одноразовый путь закрытия - лист не остаётся невидимым окном, перехватывающим касания
+    val closer = remember { com.vibetoon.domain.project.NewProjectClose() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val dismissNow by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val createNow by androidx.compose.runtime.rememberUpdatedState(onCreate)
+    // «Отмена» / «Создать»: спрятать лист (не дольше HIDE_TIMEOUT_MS), затем убрать его из композиции в любом случае
+    val closeThen: (() -> Unit) -> Unit = { then ->
+        if (closer.request()) scope.launch {
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(com.vibetoon.domain.project.NewProjectClose.HIDE_TIMEOUT_MS) { sheetState.hide() }
+            } catch (e: Throwable) {
+                // прятание прервано (отмена, жест) - лист всё равно убирается ниже
+            } finally {
+                then()
+            }
+        }
+    }
+    // сторож: лист начал открываться, а потом сам встал в «скрыт» (отмена посреди анимации) - убрать его
+    androidx.compose.runtime.LaunchedEffect(sheetState) {
+        snapshotFlow { sheetState.targetValue != SheetValue.Hidden }.first { it }
+        snapshotFlow {
+            com.vibetoon.domain.project.NewProjectClose.stuckHidden(true,
+                sheetState.currentValue == SheetValue.Hidden, sheetState.targetValue == SheetValue.Hidden)
+        }.first { it }
+        if (closer.request()) dismissNow()
+    }
+    // «Назад», жест вниз, тап по затемнению: библиотека уже спрятала лист - убрать его (повтор ничего не делает)
+    ModalBottomSheet(onDismissRequest = { if (closer.request()) dismissNow() }, sheetState = sheetState) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -107,7 +138,7 @@ fun NewProjectSheet(defaultName: String, onDismiss: () -> Unit, onCreate: (NewPr
             CanvasPreviewBox(form)
             FpsPicker(form)
             BackgroundPicker(form)
-            CreateButton(form, onCreate)
+            CreateButton(form, onCancel = { closeThen { dismissNow() } }, onCreate = { spec -> closeThen { createNow(spec) } })
         }
     }
 }
@@ -216,12 +247,20 @@ private fun BackgroundPicker(form: NewProjectState) {
 }
 
 @Composable
-private fun CreateButton(form: NewProjectState, onCreate: (NewProjectSpec) -> Unit) {
-    Button(
-        onClick = { onCreate(form.spec()) },
-        enabled = form.sizeValid && form.fpsValid,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp)
-    ) { Text("Создать") }
+private fun CreateButton(form: NewProjectState, onCancel: () -> Unit, onCreate: (NewProjectSpec) -> Unit) {
+    // 0.5.6: явная «Отмена» рядом с «Создать» - закрывает лист тем же надёжным путём, что и «Назад»
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        androidx.compose.material3.OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Отмена") }
+        Button(
+            onClick = { onCreate(form.spec()) },
+            enabled = form.sizeValid && form.fpsValid,
+            modifier = Modifier.weight(1f)
+        ) { Text("Создать") }
+    }
 }
 
 /** 0.3.0: живое превью пропорций холста - меняется при вводе размеров и выборе пресета; цвет - выбранный фон. */

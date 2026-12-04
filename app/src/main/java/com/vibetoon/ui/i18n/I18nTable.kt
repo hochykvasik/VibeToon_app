@@ -2813,6 +2813,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Слить с потерей анимации (Undo вернёт)" to R.string.ui_merge_and_lose_the_animation_undo_re,
     "Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки" to R.string.ui_play_is_heavy_for_this_device_the_pr,
     "Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки" to R.string.ui_play_still_lags_even_with_a_reduced_,
+    "Подтягивать следующие рисунки при укорочении" to R.string.ui_pull_up_following_drawings_when_shor,
+    "Укоротили рисунок покадрового слоя («−», ручка рамки, группа) - следующие рисунки сдвигаются влево на освободившиеся кадры, промежутки между ними сохраняются. Выкл. - остаётся пустой промежуток, как раньше. Undo отменяет одним шагом" to R.string.ui_when_a_drawing_of_a_frame_by_frame_l,
+    "Не удалось создать проект" to R.string.ui_could_not_create_the_project,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -2912,6 +2915,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Холст\\ обрезан\\ до\\ (.+?)×(.+?)\\.\\ Отмена\\ через\\ Undo\\ недоступна\$" to R.string.ui_canvas_cropped_to_undo_is_unavailabl,
     "^Текстовые\\ слои\\ PSD\\ стали\\ редактируемым\\ текстом:\\ (.+?)\$" to R.string.ui_psd_text_layers_became_editable_text_3,
     "^Импортировано\\ кистей:\\ (.+?),\\ пропущено\\ повреждённых:\\ (.+?)\$" to R.string.ui_brushes_imported_damaged_skipped,
+    "^Длина\\ рисунка:\\ (.+?)\\ ·\\ следующие\\ рисунки\\ подтянуты\\ \\((.+?)\\)\$" to R.string.ui_drawing_length_following_drawings_pu,
     "^Только\\ ключ\\ кадра\\ (.+?):\\ остальные\\ ключи\\ не\\ меняются\$" to R.string.ui_only_the_key_on_frame_other_keys_sta,
     "^Длина\\ рисунка:\\ (.+?)\\ ·\\ следующие\\ рисунки\\ сдвинуты\\ \\((.+?)\\)\$" to R.string.ui_drawing_length_following_drawings_sh,
     "^Импортировано\\ палитр:\\ (.+?),\\ цветов:\\ (.+?),\\ пропущено:\\ (.+?)\$" to R.string.ui_palettes_imported_colors_skipped,

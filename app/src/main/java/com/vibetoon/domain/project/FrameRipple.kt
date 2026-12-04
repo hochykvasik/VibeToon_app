@@ -21,6 +21,30 @@ object FrameRipple {
     /** [cells] - новый список (по кадрам), [target] - кадр нового/изменённого рисунка, [duration] - длина проекта после правки. */
     data class Edit(val cells: List<FrameCell>, val target: Int, val duration: Int)
 
+    /**
+     * 0.5.6: настройка «Подтягивать следующие рисунки при укорочении» (vt_app, по умолчанию вкл.). Вкл. - укороченный
+     * рисунок («−», правая ручка рамки, группа) освобождает кадры, и следующие рисунки слоя сдвигаются влево ровно на
+     * столько же (промежутки между ними и пустые кадры, заданные вручную, сохраняются). Выкл. - как раньше: следующие
+     * рисунки стоят на своих кадрах, остаётся пустой промежуток. Попадает в «Резервную копию вручную» вместе с настройками.
+     */
+    const val PREF_PULL = "frame_pull_on_shrink"
+    const val PULL_DEFAULT = true
+
+    /**
+     * 0.5.6: сдвиг влево рисунков [after] на [pull] кадров (pull > 0). У последнего рисунка без своей длины (тянулся до
+     * конца проекта) при [keepTail] экспозиция сохраняется явной длиной - тогда длина проекта может уменьшиться вслед
+     * (авто-длина решает вызывающий); без [keepTail] он по-прежнему тянется до конца проекта.
+     */
+    fun pulled(sorted: List<FrameCell>, after: (FrameCell) -> Boolean, pull: Int, duration: Int, keepTail: Boolean): List<FrameCell> {
+        if (pull <= 0) return sorted
+        val last = sorted.lastOrNull()
+        return sorted.map { c ->
+            if (!after(c)) c
+            else if (c === last && c.hold == 0 && keepTail) FrameCell(c.start - pull, c.file, FrameMath.lengthOf(sorted, c, duration).coerceAtLeast(1))
+            else c.copy(start = c.start - pull)
+        }
+    }
+
     /** Кадр сразу за экспозицией рисунка на [frame] (в пустом промежутке и до первого рисунка — сам [frame]). */
     fun slotAfter(cells: List<FrameCell>, frame: Int, duration: Int): Int {
         val sorted = cells.sortedBy { it.start }
@@ -51,14 +75,23 @@ object FrameRipple {
     /**
      * Новая длина [length] рисунка на [frame]. Удлинение сдвигает следующие рисунки (сначала расходуется свободный
      * промежуток); укорочение оставляет пустой промежуток (как раньше: следующие рисунки стоят на своих кадрах).
+     * 0.5.6: [pull] - укорочение подтягивает следующие рисунки на освободившиеся кадры (см. [PREF_PULL], [pulled]).
      */
-    fun resize(cells: List<FrameCell>, frame: Int, length: Int, duration: Int, maxDuration: Int): Edit? {
+    fun resize(cells: List<FrameCell>, frame: Int, length: Int, duration: Int, maxDuration: Int,
+               pull: Boolean = false, keepTail: Boolean = false): Edit? {
         if (length < 1 || duration < 1) return null
         val sorted = cells.sortedBy { it.start }
         val a = FrameMath.active(sorted, frame) ?: return null
         val next = sorted.firstOrNull { it.start > a.start }
         val newEnd = a.start.toLong() + length
         if (newEnd > maxDuration) return null
+        if (pull && next != null) {
+            val freed = FrameMath.lengthOf(sorted, a, duration) - length
+            if (freed > 0) {
+                val out = pulled(sorted, { it.start > a.start }, freed, duration, keepTail).map { if (it === a) it.copy(hold = length) else it }
+                return fit(out, a.start, duration, maxDuration)
+            }
+        }
         val shift = if (next == null) 0 else maxOf(0L, newEnd - next.start).toInt()
         val out = sorted.map {
             when {
