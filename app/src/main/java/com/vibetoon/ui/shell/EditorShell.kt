@@ -1,5 +1,6 @@
 package com.vibetoon.ui.shell
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.CheckCircle
@@ -1936,12 +1937,32 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
     val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
     val maxStepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 18.dp.toPx() }
     renameFor?.let { rid ->
-        var nm by remember(rid) { mutableStateOf(vm.layerNameOrNull(rid) ?: "") }
+        // 0.5.3: поле в фокусе, имя выделено целиком (TextRange(0, len)); «Готово» - только если имя изменится
+        val current = vm.layerNameOrNull(rid)
+        var nm by remember(rid) {
+            val (text, sel) = com.vibetoon.domain.ui.CleanLayersSpec.renameStart(current)
+            mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(sel.first, sel.last + 1)))
+        }
+        val focus = remember(rid) { androidx.compose.ui.focus.FocusRequester() }
+        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        androidx.compose.runtime.LaunchedEffect(rid) {
+            androidx.compose.runtime.withFrameNanos { }   // окно диалога уже на экране
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+        val ok = com.vibetoon.domain.ui.CleanLayersSpec.canRename(nm.text, current)
         com.vibetoon.ui.motion.AlertDialog(
             onDismissRequest = { renameFor = null },
             title = { Text("Имя слоя") },
-            text = { androidx.compose.material3.OutlinedTextField(value = nm, onValueChange = { nm = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton({ vm.renameLayer(rid, nm); renameFor = null }) { Text("Готово") } },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = nm, onValueChange = { nm = if (it.text.length <= com.vibetoon.domain.ui.CleanLayersSpec.MAX_NAME) it else it.copy(text = it.text.take(com.vibetoon.domain.ui.CleanLayersSpec.MAX_NAME)) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ok) vm.renameLayer(rid, nm.text); renameFor = null })
+                )
+            },
+            confirmButton = { TextButton({ vm.renameLayer(rid, nm.text); renameFor = null }, enabled = ok) { Text("Готово") } },
             dismissButton = { TextButton({ renameFor = null }) { Text("Отмена") } }
         )
     }

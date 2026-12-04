@@ -1,5 +1,6 @@
 package com.vibetoon.ui.shell
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -141,21 +142,32 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
     var renameFor by remember { mutableStateOf<Int?>(null) }
     val renameLabel = L("Переименовать слой")
     renameFor?.let { rid ->
-        var nm by remember(rid) { mutableStateOf(vm.layerNameOrNull(rid) ?: "") }
+        // 0.5.3: поле в фокусе, имя выделено целиком (TextRange(0, len)) - новое имя набирается сразу поверх старого
         val current = vm.layerNameOrNull(rid)
-        val ok = CleanLayersSpec.renamed(nm, current) != null
+        var nm by remember(rid) {
+            val (text, sel) = CleanLayersSpec.renameStart(current)
+            mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(sel.first, sel.last + 1)))
+        }
+        val focus = remember(rid) { androidx.compose.ui.focus.FocusRequester() }
+        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        LaunchedEffect(rid) {
+            androidx.compose.runtime.withFrameNanos { }   // окно диалога уже на экране
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
+        }
+        val ok = CleanLayersSpec.renamed(nm.text, current) != null
         com.vibetoon.ui.motion.AlertDialog(
             onDismissRequest = { renameFor = null },
             title = { Text("Имя слоя") },
             text = {
                 androidx.compose.material3.OutlinedTextField(
-                    value = nm, onValueChange = { nm = it.take(CleanLayersSpec.MAX_NAME) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().coachTarget("clean:rename"),
+                    value = nm, onValueChange = { nm = if (it.text.length <= CleanLayersSpec.MAX_NAME) it else it.copy(text = it.text.take(CleanLayersSpec.MAX_NAME)) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).coachTarget("clean:rename"),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ok) vm.renameLayer(rid, nm); renameFor = null })
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ok) vm.renameLayer(rid, nm.text); renameFor = null })
                 )
             },
-            confirmButton = { androidx.compose.material3.TextButton({ vm.renameLayer(rid, nm); renameFor = null }, enabled = ok) { Text("Готово") } },
+            confirmButton = { androidx.compose.material3.TextButton({ vm.renameLayer(rid, nm.text); renameFor = null }, enabled = ok) { Text("Готово") } },
             dismissButton = { androidx.compose.material3.TextButton({ renameFor = null }) { Text("Отмена") } }
         )
     }

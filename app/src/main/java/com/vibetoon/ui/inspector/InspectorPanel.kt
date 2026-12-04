@@ -435,10 +435,10 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
             "Совет: зажмите число и потяните вправо или влево",
             fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
         )
-        if (parent != null && s.count == 1) OutlinedButton(onClick = { vm.setParent(null) }, modifier = Modifier.fillMaxWidth().height(36.dp)) {
+        if (parent != null && s.count == 1) OutlinedButton(onClick = { vm.setParent(null) }, modifier = Modifier.fillMaxWidth().height(36.dp).coachTarget("Без родителя (Unparent)")) {   // 0.5.3: цель урока иерархии
             Text("Без родителя (Unparent)", fontSize = 13.sp, maxLines = 1)
         }
-        OutlinedButton(onClick = { showParent = true }, enabled = on, modifier = Modifier.fillMaxWidth().height(40.dp)) {
+        OutlinedButton(onClick = { showParent = true }, enabled = on, modifier = Modifier.fillMaxWidth().height(40.dp).coachTarget("Привязать к родителю (Parent)")) {   // 0.5.3: цель урока иерархии
             Text(
                 if (parent != null && s.count == 1) "Родитель: $parentName" else "Привязать к родителю (Parent)",
                 fontSize = 13.sp, maxLines = 1

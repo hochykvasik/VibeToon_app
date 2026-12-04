@@ -3139,4 +3139,18 @@
     <string name="ui_inside_the_window_move_the_picture_w">在窗口内，用一根手指或触控笔移动图片，用两根手指缩放和旋转，与画布操作相同。标题栏中的准星按钮“重置视图”可将整张图片恢复原位。</string>
     <string name="ui_color_from_the_reference">从参考图取色</string>
     <string name="ui_select_color_picker_and_touch_the_pi">选择“取色器”并触碰窗口中的图片，或直接在图片上长按：手指上方会出现显示颜色的水滴形标记。拖动时颜色实时更新，松开后即成为画笔颜色。透明区域不会改变颜色。</string>
+    <string name="ui_liquify_the_layer_drawing_changed_du">液化：笔触期间图层绘画已更改，请重新涂抹</string>
+    <string name="ui_please_wait_the_previous_action_is_s">请稍候：上一个操作仍在保存</string>
+    <string name="ui_colored">彩色</string>
+    <string name="ui_no_color_semi_transparent">无颜色（半透明）</string>
+    <string name="ui_no_color_neighboring_drawings_appear">无颜色：相邻绘画以其原本的颜色显示，只是半透明——透明程度由每一侧的“不透明度”决定。暂停、绘画、播放（包括精简模式）以及循环的绘画图层上都一样。</string>
+    <string name="ui_bind_a_layer_to_a_parent">将图层绑定到父级</string>
+    <string name="ui_the_transform_hierarchy_window">“变换层级”窗口</string>
+    <string name="ui_animate_the_parent">为父级制作动画</string>
+    <string name="ui_unlinking_and_undo">解除链接与撤销</string>
+    <string name="ui_1_select_the_child_layer_for_example">1) 选择子图层，例如眼睛（也可以一次选多个图层）。2) “属性”选项卡 → “绑定到父级”。3) 在列表中点按父级，例如头部：图层、组或骨骼。按钮会显示“父级：…”。图层本身不会移动——从此由父级带动它。</string>
+    <string name="ui_the_tree_icon_on_the_timeline_toolba">时间轴工具栏上的树形图标。顶部是所选图层：“父级”、“选择…”（更换父级）、“解除链接”；下方是传递变换的“链接链”和“组”。“所有链接”是一棵树：点按一行即选择该图层，断链图标解除单个链接，“全部解除链接”一次解除全部。</string>
+    <string name="ui_give_the_parent_keys_with_add_key_th">用“◆ Add Key”为父级设置关键帧：子级会重复它的移动、旋转和缩放，并围绕父级的锚点旋转。子级自己的关键帧叠加在上面（头转动时眼睛眨动）。链可以很长：肩 → 肘 → 手。不能形成循环：“不允许：父级本身已绑定到此图层”。</string>
+    <string name="ui_no_parent_unparent_in_the_properties">“属性”选项卡中的“无父级（解除父级）”或层级窗口中的“解除链接”会让图层恢复自身的变换。每次绑定和解除都是一个历史步骤：“撤销”会恢复之前的父级。链接保存在项目中，并在播放和导出时生效。</string>
+    <string name="ui_long_press_the_onion_skin_button_dep_3">长按洋葱皮按钮：“深度”（前后各 0-4 张绘画）、每一侧的“不透明度”和“颜色”、“步长”（每张或每隔 2-4 张）、“播放时显示洋葱皮”、“播放时精简…”、“也包括相邻的绘画图层…”、“衰减”、“无颜色（半透明）”、“脱离定位钉”以及“补间动画”部分（关键帧动画的洋葱皮）。“重置”恢复默认值。</string>
 </resources>

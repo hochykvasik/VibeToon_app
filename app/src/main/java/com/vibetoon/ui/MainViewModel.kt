@@ -9406,11 +9406,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var liqDirty = false
     /** Буфер слоя до текущего мазка: по нему в конце мазка считаются прямоугольник и патч Undo. */
     private var liqStrokeBefore: IntArray? = null
+    /**
+     * 0.5.3: ключ рабочего буфера - слой, файл рисунка и поколение содержимого слоя (см. LiquifySource). Раньше буфер
+     * держался на слой: после смены кадра, вставки кадра или правки другим инструментом мазок деформировал устаревшие пиксели.
+     */
+    private var liqKey: com.vibetoon.domain.anim.LiquifySource.Key? = null
+    /** 0.5.3: GL не принял участок мазка (текстура слоя сменилась посреди мазка) - буфер больше не совпадает с текстурой. */
+    @Volatile private var liqRejected = false
+    /** 0.5.3: поколение содержимого слоя - растёт при любой правке его пикселей, подмене рисунка и шаге истории (invalidateThumb). */
+    private val liqGen = java.util.concurrent.ConcurrentHashMap<Int, Long>()
+    private fun liqGenOf(id: Int): Long = liqGen[id] ?: 0L
 
-    /** Пиксели слоя PSD, прочитанные из текстуры (слой, ширина, высота, ARGB без premultiply); готовятся заранее из GL-потока. */
-    private class LiqPsdPixels(val id: Int, val w: Int, val h: Int, val px: IntArray)
+    /** Пиксели слоя, прочитанные из текстуры (ключ, ширина, высота, ARGB без premultiply); готовятся заранее из GL-потока. */
+    private class LiqPsdPixels(val key: com.vibetoon.domain.anim.LiquifySource.Key, val w: Int, val h: Int, val px: IntArray)
     @Volatile private var liqPsdCache: LiqPsdPixels? = null
-    @Volatile private var liqPsdPending = -1
+    @Volatile private var liqPsdPending: com.vibetoon.domain.anim.LiquifySource.Key? = null
 
     fun setLiquifyTool(on: Boolean) {
         if (_liquifyTool.value == on) return
@@ -9428,7 +9438,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         liqSave()
         liqBmp?.recycle(); liqBmp = null
         liqPx = IntArray(0); liqLayer = -1; liqFile = null
-        liqStrokeBefore = null
+        liqStrokeBefore = null; liqKey = null
+    }
+
+    /** 0.5.3: буфер больше не совпадает с текстурой (GL не принял участок мазка) - выбрасывается без записи в файл. */
+    private fun liqDropBuffer() {
+        liqDirty = false
+        liqBmp?.recycle(); liqBmp = null
+        liqPx = IntArray(0); liqLayer = -1; liqFile = null
+        liqStrokeBefore = null; liqKey = null; liqPsdCache = null
     }
 
     /**
@@ -9440,16 +9458,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (liqLast != null) return
         if (liqDirty) liqSave()
         liqBmp?.recycle(); liqBmp = null
-        liqPx = IntArray(0); liqLayer = -1; liqFile = null; liqStrokeBefore = null
-        liqPsdCache = null
+        liqPx = IntArray(0); liqLayer = -1; liqFile = null; liqStrokeBefore = null; liqKey = null
+        liqPsdCache = null; liqPsdPending = null
         liqPrefetch()
     }
 
-    /** Текстура слоя новее файла (мазки и шаги истории ещё не записаны): пиксели для Liquify - из текстуры. */
-    private fun liqFromTexture(tg: LiqTarget) = (tg.psd && !tg.file.exists()) || tg.id in paintDirty
+    /**
+     * Текстура слоя новее файла (мазки и шаги истории ещё не записаны) или файла ещё нет: пиксели для Liquify - из
+     * текстуры (см. LiquifySource.from).
+     */
+    private fun liqFromTexture(tg: LiqTarget) =
+        com.vibetoon.domain.anim.LiquifySource.from(tg.file.exists(), tg.id in paintDirty || tg.id in paintWriting) == com.vibetoon.domain.anim.LiquifySource.From.TEXTURE
 
-    /** Цель Liquify: слой-картинка (файл проекта) или слой PSD (файл правки assets/liq_<id>.png). */
-    private class LiqTarget(val id: Int, val file: java.io.File, val psd: Boolean)
+    /**
+     * Цель Liquify: слой-картинка (файл проекта) или слой PSD (файл правки assets/liq_<id>.png). 0.5.3: у покадрового слоя
+     * - рисунок кадра под плейхедом; [block] - почему мазок сейчас нельзя начать (пустой кадр, рисунок ещё грузится).
+     */
+    private class LiqTarget(val id: Int, val file: java.io.File, val psd: Boolean, val block: String? = null) {
+        fun key(gen: Long) = com.vibetoon.domain.anim.LiquifySource.Key(id, file.absolutePath, gen)
+    }
 
     private fun liqTarget(): LiqTarget? {
         val t = warpTarget() ?: return null
@@ -9457,21 +9484,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = media.firstOrNull { it.id == t }
         if (m != null) {
             if (m.kind != MediaKind.IMAGE) return null
-            return LiqTarget(t, projects.mediaFile(pid, m.file.removePrefix("assets/")), false)
+            // 0.5.3: не файл слоя (у покадрового слоя это рисунок ПЕРВОГО кадра), а рисунок, показанный на этом кадре
+            val layerFile = projects.mediaFile(pid, m.file.removePrefix("assets/"))
+            return when (val pick = com.vibetoon.domain.anim.LiquifySource.pick(m.file, m.cells, _frame.value, duration(), cellShown[m.id], m.id in cellBusy, m.id in playCellHold)) {
+                is com.vibetoon.domain.anim.LiquifySource.Pick.Drawing -> LiqTarget(t, projects.mediaFile(pid, pick.file.removePrefix("assets/")), false)
+                com.vibetoon.domain.anim.LiquifySource.Pick.EmptyFrame -> LiqTarget(t, layerFile, false, "Пустой кадр: здесь нет рисунка")
+                com.vibetoon.domain.anim.LiquifySource.Pick.Loading -> LiqTarget(t, layerFile, false, "Рисунок кадра ещё загружается, повторите")
+            }
         }
         if (t >= MEDIA_ID_BASE) return null
         return LiqTarget(t, projects.mediaFile(pid, "liq_$t.png"), true)
     }
 
-    /** Для слоя PSD без правок заранее читает пиксели текстуры (GL-поток), чтобы первый мазок не ждал. */
-    private fun liqPrefetch() {
-        if (!_liquifyTool.value) return
+    /**
+     * Если пиксели для Liquify придётся брать из текстуры (слой PSD без правок, незаписанные мазки), заранее читает их
+     * (GL-поток), чтобы первый мазок не ждал. [force] - читать и тогда, когда файл есть (его размер не совпал с текстурой).
+     * 0.5.3: прочитанное привязано к ключу (слой, рисунок, поколение) - пиксели прошлого кадра или до правки не подставятся.
+     */
+    private fun liqPrefetch(force: Boolean = false) {
+        if (!_liquifyTool.value || _playing.value) return
         val tg = liqTarget() ?: return
-        if (!liqFromTexture(tg) || liqPsdCache?.id == tg.id || liqPsdPending == tg.id) return
+        if (tg.block != null || (!force && !liqFromTexture(tg))) return
+        val want = tg.key(liqGenOf(tg.id))
+        if (liqPsdCache?.key == want || liqPsdPending == want) return
         val view = RenderHost.view ?: return
-        liqPsdPending = tg.id
+        liqPsdPending = want
         view.layerPixels(tg.id) { bytes ->
-            liqPsdPending = -1
+            if (liqPsdPending == want) liqPsdPending = null
             if (bytes != null && bytes.size > 8) {
                 fun i32(o: Int) = (bytes[o].toInt() and 0xFF) or ((bytes[o + 1].toInt() and 0xFF) shl 8) or
                     ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
@@ -9485,33 +9524,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); b = minOf(255, b * 255 / a) }
                         px[k] = (a shl 24) or (r shl 16) or (g shl 8) or b
                     }
-                    liqPsdCache = LiqPsdPixels(tg.id, w, h, px)
+                    liqPsdCache = LiqPsdPixels(want, w, h, px)
                 }
             }
         }
     }
 
-    /** Загружает пиксели слоя в рабочий буфер (один раз на слой). */
+    /**
+     * Загружает пиксели слоя в рабочий буфер. 0.5.3: буфер переиспользуется, только пока совпадают слой, рисунок кадра и
+     * поколение содержимого (LiquifySource.reuse); иначе - заново из файла рисунка или из текстуры.
+     */
     private fun liqPrepare(tg: LiqTarget): Boolean {
-        if (liqLayer == tg.id && liqBmp != null) return true
+        val want = tg.key(liqGenOf(tg.id))
+        if (liqBmp != null && com.vibetoon.domain.anim.LiquifySource.reuse(liqKey, want)) return true
         liqRelease()
-        var w: Int; var h: Int; var px: IntArray
+        var w = 0; var h = 0; var px: IntArray? = null
+        var sizeMismatch = false
         if (tg.file.exists() && !liqFromTexture(tg)) {
             val d = try { importer.decodeImage(tg.file) } catch (e: Exception) { _state.value = UiState.Message("Не удалось открыть картинку"); return false }
-            w = d.bitmap.width; h = d.bitmap.height
-            px = IntArray(w * h)
-            d.bitmap.getPixels(px, 0, w, 0, 0, w, h)
+            // 0.5.3: файл другого размера, чем текстура слоя - пиксели берутся из текстуры (то, что видно на экране)
+            if (com.vibetoon.domain.anim.LiquifySource.sizeMatches(d.bitmap.width, d.bitmap.height, paintSizes[tg.id])) {
+                w = d.bitmap.width; h = d.bitmap.height
+                px = IntArray(w * h).also { d.bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+            } else sizeMismatch = true
             d.bitmap.recycle()
-        } else {
+        }
+        if (px == null) {
             val c = liqPsdCache
-            if (c == null || c.id != tg.id) {
+            if (c == null || c.key != want) {
                 _state.value = UiState.Message("Слой готовится, повторите мазок")
-                liqPrefetch()
+                liqPrefetch(force = sizeMismatch)
                 return false
             }
             w = c.w; h = c.h; px = c.px.copyOf()
         }
-        liqW = w; liqH = h; liqPx = px; liqLayer = tg.id; liqFile = tg.file
+        liqW = w; liqH = h; liqPx = px; liqLayer = tg.id; liqFile = tg.file; liqKey = want
         liqBmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         return true
     }
@@ -9520,11 +9567,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         swallowTap = false
         if (_playing.value) return false
         val tg = liqTarget() ?: run { _state.value = UiState.Message("Liquify: выберите один слой (картинка или слой PSD)"); return false }
+        // 0.5.3: пустой кадр или рисунок кадра ещё не в текстуре - мазок по прежнему рисунку испортил бы его
+        tg.block?.let { _state.value = UiState.Message(it); if (tg.id in playCellHold) updateCells(_frame.value); return false }
+        // 0.5.3: штрих кисти ещё пишется в историю или идёт шаг Undo/Redo - пиксели слоя вот-вот сменятся
+        val busy = historyBusy()
+        if (busy.pendingEntries > 0 || busy.pixelRestore || historyPump?.isActive == true) {
+            _state.value = UiState.Message("Подождите: предыдущее действие ещё записывается"); return false
+        }
         val q = texQuad(tg.id) ?: return false
         if (!liqPrepare(tg)) return false
         val p = unitOf(q, toCanvas(sx, sy)) ?: return false
         liqLast = p
         liqDirty = false
+        liqRejected = false
         liqStrokeBefore = liqPx.copyOf()
         grab = LIQ_GRAB
         swallowTap = true
@@ -9544,14 +9599,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (kotlin.math.abs(dx) + kotlin.math.abs(dy) < 0.5f) return
         val n = com.vibetoon.domain.anim.LiquifyMath.push(liqPx, liqW, liqH, p.first * liqW, p.second * liqH, r, dx, dy)
         liqLast = p
-        if (n > 0) { liqDirty = true; liqUpload() }
+        if (n > 0) { liqDirty = true; liqUpload(com.vibetoon.domain.anim.LiquifyMath.bounds(liqW, liqH, p.first * liqW, p.second * liqH, r)) }
     }
 
-    private fun liqUpload() {
-        val b = liqBmp ?: return
-        invalidateThumb(liqLayer)
-        b.setPixels(liqPx, 0, liqW, 0, 0, liqW, liqH)
-        RenderNative.uploadBitmap(liqLayer, b)
+    /**
+     * Показывает шаг мазка. 0.5.3: в текстуру кладётся только участок [rect], который изменил шаг (раньше - вся картинка
+     * на каждом движении пальца: 16 МБ на шаг у рисунка 2048², и устаревший буфер целиком закрывал рисунок кадра).
+     * Нет GL или участка - прежняя загрузка всей картинки.
+     */
+    private fun liqUpload(rect: com.vibetoon.domain.raster.IRect? = null) {
+        val layer = liqLayer
+        // размер текстуры неизвестен или другой - участок лёг бы не на свои пиксели: прежняя загрузка всей картинки
+        val view = RenderHost.view?.takeIf { com.vibetoon.domain.anim.LiquifySource.sizeKnownAndMatches(liqW, liqH, paintSizes[layer]) }
+        val data = if (rect != null && view != null) try { com.vibetoon.domain.anim.LiquifyHistory.premulRgba(liqPx, liqW, rect) } catch (e: Throwable) { null } else null
+        if (rect != null && view != null && data != null) {
+            view.paintRestore(layer, rect.x, rect.y, rect.w, rect.h, data) { ok ->
+                if (!ok && !liqRejected) {
+                    liqRejected = true
+                    viewModelScope.launch(Dispatchers.Main) {
+                        if (liqLayer == layer && liqLast == null) liqDropBuffer()
+                        _state.value = UiState.Message("Liquify: рисунок слоя сменился во время мазка, повторите мазок")
+                    }
+                }
+            }
+        } else {
+            val b = liqBmp ?: return
+            b.setPixels(liqPx, 0, liqW, 0, 0, liqW, liqH)
+            RenderNative.uploadBitmap(layer, b)
+        }
+        val g0 = liqGenOf(layer)
+        invalidateThumb(layer)
+        liqKey = com.vibetoon.domain.anim.LiquifySource.afterOwnEdit(liqKey, layer, g0, liqGenOf(layer))   // своя правка буфер не устаревает
     }
 
     /** Записывает правку в файл (PNG): у картинки это сам файл, у слоя PSD - assets/liq_<id>.png (применяется при открытии проекта). */
@@ -9560,10 +9638,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!liqDirty) return
         liqDirty = false
         val file = liqFile ?: return
+        if (liqPx.size != liqW * liqH || b.width != liqW || b.height != liqH) return
+        b.setPixels(liqPx, 0, liqW, 0, 0, liqW, liqH)   // 0.5.3: Bitmap больше не обновляется на каждом шаге мазка
         val copy = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { file.outputStream().use { copy.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+            // 0.5.3: через временный файл (рисунок кадра не остаётся недописанным) и со сбросом кэшей этого рисунка
+            val tmp = java.io.File(file.parentFile, file.name + ".liq.tmp")
+            val ok = runCatching {
+                tmp.outputStream().use { copy.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                if (!tmp.renameTo(file)) { file.delete(); check(tmp.renameTo(file)) }
+            }.isSuccess
+            if (!ok) tmp.delete()
             copy.recycle()
+            if (ok) withContext(Dispatchers.Main) {
+                cellCache.invalidate(file)
+                dropPlayCellTexturesLater(playCells.invalidatePath(file.absolutePath))
+                frameThumbs.invalidate(file); postFrameThumbRedraw()
+            }
         }
     }
 
@@ -9576,6 +9667,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         liqLast = null
         val before = liqStrokeBefore
         liqStrokeBefore = null
+        // 0.5.3: GL не принял участок мазка - текстура уже не та, что в буфере: мазок не пишется ни в историю, ни в файл
+        if (liqRejected) { liqDropBuffer(); return }
         if (liqDirty && before != null && liqLayer >= 0 && commitLiquifyStroke(before)) { liqDirty = false; return }
         liqSave()
     }
@@ -9590,6 +9683,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.vibetoon.domain.anim.LiquifyHistory.premulRgba(liqPx, liqW, r))
         } catch (e: OutOfMemoryError) { Log.w("VT/Edit", "liquify undo patch: out of memory"); return false }
         op.cellFile = cellShown[id]
+        op.fromLiquify = true
         // текстура слоя - загруженная картинка Liquify целиком: её размер и есть размер патча
         paintSizes[id] = intArrayOf(liqW, liqH)
         op.texW = liqW; op.texH = liqH
@@ -9888,6 +9982,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val paintSizes = java.util.concurrent.ConcurrentHashMap<Int, IntArray>()
     /** Спринт 63: очередь записи рисунка с «отложенными» id исчезнувших слоёв (см. PaintDirtyQueue). */
     private val paintDirty = com.vibetoon.domain.project.PaintDirtyQueue()
+    /**
+     * 0.5.3: слои, рисунок которых сейчас пишется в файл (их уже нет в [paintDirty], а файл ещё прежний) - Liquify берёт
+     * пиксели из текстуры, а не из недописанного или устаревшего файла.
+     */
+    private val paintWriting: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @Volatile private var stylusDown = false
     @Volatile private var stylusLast = 0L
 
@@ -11397,7 +11496,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkpoint("paint", force = true)
         val s = undoStack.removeLast()
         undoStack.addLast(s.withPaint(op))
+        val g0 = liqGenOf(op.layerId)
         invalidateThumb(op.layerId)
+        // 0.5.3: запись мазка Liquify не делает его рабочий буфер устаревшим (пиксели в буфере те же)
+        if (op.fromLiquify) liqKey = com.vibetoon.domain.anim.LiquifySource.afterOwnEdit(liqKey, op.layerId, g0, liqGenOf(op.layerId))
         paintDirty += op.layerId
         markDirty()
     }
@@ -11491,7 +11593,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lastPaintFailureTransient = true
         val view = RenderHost.view ?: run { Log.w("VT/Project", "paint save deferred: project=$pid reason=no-gl-view layers=${paintDirty.pending()}"); return false }
         val result = com.vibetoon.domain.project.PaintFlush.run(paintDirty, classify = this::paintTargetOf, log = { Log.w("VT/Project", "paint save: project=$pid $it") }) { id ->
-            writePaintedLayer(pid, id, view)
+            paintWriting += id
+            try { writePaintedLayer(pid, id, view) } finally { paintWriting -= id }
         }
         if (!result.ok) {
             lastPaintFailureTransient = result.transient
@@ -14582,6 +14685,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Содержимое слоя изменилось (текст, Liquify): миниатюра пересоздаётся. */
     private fun invalidateThumb(id: Int) {
+        liqGen.merge(id, 1L) { a, b -> a + b }   // 0.5.3: содержимое слоя изменилось - буфер Liquify этого слоя устарел
         // спринт 54: во время Play (смена рисунков покадровки каждый кадр) миниатюра и рамка не пересчитываются -
         // это GL-чтения посреди проигрывания (микрофризы); всё отложенное обновится на паузе
         if (_playing.value) { dropBox(id); staleAfterPlay += id; return }

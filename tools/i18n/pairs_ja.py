@@ -3102,6 +3102,20 @@ Zoom and rotate the reference|資料を拡大・回転する
 Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.|ウィンドウ内では、指1本またはペンで画像を動かし、2本指でキャンバスと同じように拡大・回転できます。ヘッダーの照準ボタン「表示をリセット」で画像全体が元の位置に戻ります。
 Color from the reference|資料から色を取る
 Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don't change the color.|「スポイト」を選んでウィンドウ内の画像に触れるか、画像を長押しします。指の上に色を示すしずく型のマーカーが現れます。なぞると色がリアルタイムで変わり、指を離すとブラシの色になります。透明な部分では色は変わりません。
+Liquify: the layer drawing changed during the stroke, repeat the stroke|ゆがみ：ストローク中にレイヤーの絵が変わりました。もう一度ストロークしてください
+Please wait: the previous action is still being saved|お待ちください：前の操作をまだ保存しています
+Colored|カラー
+No color (semi-transparent)|色なし（半透明）
+No color: neighboring drawings appear in their real colors, only semi-transparent - how much is set by each side's “Opacity”. The same on pause, while drawing, during Play (including the light mode) and on looped drawing layers.|色なし：隣の絵は本来の色のまま半透明で表示されます。透け具合は前後それぞれの「不透明度」で決まります。一時停止中、描画中、再生中（軽量表示を含む）、ループする描画レイヤーでも同じです。
+Bind a layer to a parent|レイヤーを親にバインドする
+The “Transform hierarchy” window|「変形の階層」ウィンドウ
+Animate the parent|親をアニメーションさせる
+Unlinking and undo|リンク解除と元に戻す
+1) Select the child layer, for example the eyes (several layers at once are fine). 2) “Properties” tab → “Bind to parent”. 3) In the list, tap the parent, for example the head: a layer, group or bone. The button will show “Parent: …”. The layer itself does not move - the parent drives it from now on.|1) 子レイヤー（例：目）を選択します（複数同時でも可）。2)「プロパティ」タブ →「親にバインド」。3) リストで親（例：頭）をタップします：レイヤー、グループ、ボーンのいずれか。ボタンに「親：…」と表示されます。レイヤー自体は動かず、この時点から親に追従します。
+The tree icon on the timeline toolbar. At the top is the selected layer: “Parent”, “Choose…” (change the parent), “Unlink”; below are the “Link chain” and “Groups” that pass the transform down. “All links” is a tree: tapping a row selects the layer, the broken-link icon removes one link, “Unlink all” removes them all.|タイムラインのツールバーにあるツリーのアイコン。上部は選択中のレイヤー：「親」、「選択…」（親を変更）、「リンク解除」。その下に変形を伝える「リンクのチェーン」と「グループ」。「すべてのリンク」はツリー表示：行をタップするとそのレイヤーを選択、切れたリンクのアイコンで1件解除、「すべて解除」で一括解除します。
+Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent's pivot. The child's own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.|「◆ Add Key」で親にキーを打ちます：子は親の移動・回転・拡大縮小を繰り返し、親のピボットを中心に回転します。子自身のキーはその上に加算されます（頭が回る間に目がまばたき）。チェーンは長くできます：肩 → 肘 → 手。ループは作れません：「できません：親がすでにこのレイヤーにバインドされています」。
+“No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.|「プロパティ」タブの「親なし（親子付け解除）」または階層ウィンドウの「リンク解除」で、レイヤーは自分自身の変形に戻ります。バインドと解除はそれぞれ履歴の1ステップ：「元に戻す」で前の親に戻ります。リンクはプロジェクトに保存され、再生とエクスポートでも有効です。
+Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|オニオンスキンのボタンを長押し：「深さ」（前後 0〜4 枚）、前後それぞれの「不透明度」と「色」、「ステップ」（毎回または 2〜4 枚おき）、「再生中のオニオンスキン」、「再生中は軽量表示…」、「隣の描画レイヤー…も」、「減衰」、「色なし（半透明）」、「ペグの外」、そして「中割り」セクション（キーアニメーション用のオニオンスキン）。「リセット」で初期値に戻します。
 """
 
 JA_BY_RU = r"""

@@ -3139,4 +3139,18 @@
     <string name="ui_inside_the_window_move_the_picture_w">Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.</string>
     <string name="ui_color_from_the_reference">Color from the reference</string>
     <string name="ui_select_color_picker_and_touch_the_pi">Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don\'t change the color.</string>
+    <string name="ui_liquify_the_layer_drawing_changed_du">Liquify: the layer drawing changed during the stroke, repeat the stroke</string>
+    <string name="ui_please_wait_the_previous_action_is_s">Please wait: the previous action is still being saved</string>
+    <string name="ui_colored">Colored</string>
+    <string name="ui_no_color_semi_transparent">No color (semi-transparent)</string>
+    <string name="ui_no_color_neighboring_drawings_appear">No color: neighboring drawings appear in their real colors, only semi-transparent - how much is set by each side\'s “Opacity”. The same on pause, while drawing, during Play (including the light mode) and on looped drawing layers.</string>
+    <string name="ui_bind_a_layer_to_a_parent">Bind a layer to a parent</string>
+    <string name="ui_the_transform_hierarchy_window">The “Transform hierarchy” window</string>
+    <string name="ui_animate_the_parent">Animate the parent</string>
+    <string name="ui_unlinking_and_undo">Unlinking and undo</string>
+    <string name="ui_1_select_the_child_layer_for_example">1) Select the child layer, for example the eyes (several layers at once are fine). 2) “Properties” tab → “Bind to parent”. 3) In the list, tap the parent, for example the head: a layer, group or bone. The button will show “Parent: …”. The layer itself does not move - the parent drives it from now on.</string>
+    <string name="ui_the_tree_icon_on_the_timeline_toolba">The tree icon on the timeline toolbar. At the top is the selected layer: “Parent”, “Choose…” (change the parent), “Unlink”; below are the “Link chain” and “Groups” that pass the transform down. “All links” is a tree: tapping a row selects the layer, the broken-link icon removes one link, “Unlink all” removes them all.</string>
+    <string name="ui_give_the_parent_keys_with_add_key_th">Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent\'s pivot. The child\'s own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.</string>
+    <string name="ui_no_parent_unparent_in_the_properties">“No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.</string>
+    <string name="ui_long_press_the_onion_skin_button_dep_3">Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.</string>
 </resources>

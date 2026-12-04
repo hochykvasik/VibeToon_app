@@ -3105,6 +3105,20 @@ Zoom and rotate the reference|缩放和旋转参考图
 Inside the window, move the picture with one finger or a stylus; use two fingers to zoom and rotate it, just like the canvas. The crosshair button “Reset view” in the header puts the whole picture back in place.|在窗口内，用一根手指或触控笔移动图片，用两根手指缩放和旋转，与画布操作相同。标题栏中的准星按钮“重置视图”可将整张图片恢复原位。
 Color from the reference|从参考图取色
 Select “Color Picker” and touch the picture in the window, or just hold your finger on it: a drop with the color appears above your finger. Drag and the color updates live; release and it becomes the brush color. Transparent areas don't change the color.|选择“取色器”并触碰窗口中的图片，或直接在图片上长按：手指上方会出现显示颜色的水滴形标记。拖动时颜色实时更新，松开后即成为画笔颜色。透明区域不会改变颜色。
+Liquify: the layer drawing changed during the stroke, repeat the stroke|液化：笔触期间图层绘画已更改，请重新涂抹
+Please wait: the previous action is still being saved|请稍候：上一个操作仍在保存
+Colored|彩色
+No color (semi-transparent)|无颜色（半透明）
+No color: neighboring drawings appear in their real colors, only semi-transparent - how much is set by each side's “Opacity”. The same on pause, while drawing, during Play (including the light mode) and on looped drawing layers.|无颜色：相邻绘画以其原本的颜色显示，只是半透明——透明程度由每一侧的“不透明度”决定。暂停、绘画、播放（包括精简模式）以及循环的绘画图层上都一样。
+Bind a layer to a parent|将图层绑定到父级
+The “Transform hierarchy” window|“变换层级”窗口
+Animate the parent|为父级制作动画
+Unlinking and undo|解除链接与撤销
+1) Select the child layer, for example the eyes (several layers at once are fine). 2) “Properties” tab → “Bind to parent”. 3) In the list, tap the parent, for example the head: a layer, group or bone. The button will show “Parent: …”. The layer itself does not move - the parent drives it from now on.|1) 选择子图层，例如眼睛（也可以一次选多个图层）。2) “属性”选项卡 → “绑定到父级”。3) 在列表中点按父级，例如头部：图层、组或骨骼。按钮会显示“父级：…”。图层本身不会移动——从此由父级带动它。
+The tree icon on the timeline toolbar. At the top is the selected layer: “Parent”, “Choose…” (change the parent), “Unlink”; below are the “Link chain” and “Groups” that pass the transform down. “All links” is a tree: tapping a row selects the layer, the broken-link icon removes one link, “Unlink all” removes them all.|时间轴工具栏上的树形图标。顶部是所选图层：“父级”、“选择…”（更换父级）、“解除链接”；下方是传递变换的“链接链”和“组”。“所有链接”是一棵树：点按一行即选择该图层，断链图标解除单个链接，“全部解除链接”一次解除全部。
+Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent's pivot. The child's own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.|用“◆ Add Key”为父级设置关键帧：子级会重复它的移动、旋转和缩放，并围绕父级的锚点旋转。子级自己的关键帧叠加在上面（头转动时眼睛眨动）。链可以很长：肩 → 肘 → 手。不能形成循环：“不允许：父级本身已绑定到此图层”。
+“No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.|“属性”选项卡中的“无父级（解除父级）”或层级窗口中的“解除链接”会让图层恢复自身的变换。每次绑定和解除都是一个历史步骤：“撤销”会恢复之前的父级。链接保存在项目中，并在播放和导出时生效。
+Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|长按洋葱皮按钮：“深度”（前后各 0-4 张绘画）、每一侧的“不透明度”和“颜色”、“步长”（每张或每隔 2-4 张）、“播放时显示洋葱皮”、“播放时精简…”、“也包括相邻的绘画图层…”、“衰减”、“无颜色（半透明）”、“脱离定位钉”以及“补间动画”部分（关键帧动画的洋葱皮）。“重置”恢复默认值。
 """
 
 ZH_BY_RU = r"""
