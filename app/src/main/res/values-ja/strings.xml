@@ -3153,4 +3153,16 @@
     <string name="ui_give_the_parent_keys_with_add_key_th">「◆ Add Key」で親にキーを打ちます：子は親の移動・回転・拡大縮小を繰り返し、親のピボットを中心に回転します。子自身のキーはその上に加算されます（頭が回る間に目がまばたき）。チェーンは長くできます：肩 → 肘 → 手。ループは作れません：「できません：親がすでにこのレイヤーにバインドされています」。</string>
     <string name="ui_no_parent_unparent_in_the_properties">「プロパティ」タブの「親なし（親子付け解除）」または階層ウィンドウの「リンク解除」で、レイヤーは自分自身の変形に戻ります。バインドと解除はそれぞれ履歴の1ステップ：「元に戻す」で前の親に戻ります。リンクはプロジェクトに保存され、再生とエクスポートでも有効です。</string>
     <string name="ui_long_press_the_onion_skin_button_dep_3">オニオンスキンのボタンを長押し：「深さ」（前後 0〜4 枚）、前後それぞれの「不透明度」と「色」、「ステップ」（毎回または 2〜4 枚おき）、「再生中のオニオンスキン」、「再生中は軽量表示…」、「隣の描画レイヤー…も」、「減衰」、「色なし（半透明）」、「ペグの外」、そして「中割り」セクション（キーアニメーション用のオニオンスキン）。「リセット」で初期値に戻します。</string>
+    <string name="ui_merging_with_a_symbol">シンボルとの結合</string>
+    <string name="ui_merging_a_frame_by_frame_layer">コマ撮りレイヤーの結合</string>
+    <string name="ui_the_symbol_has_its_own_inner_animati">シンボルには独自の内部アニメーションがあります。フラットな結合では現在のフレームだけが残り、シンボルの他のフォームは失われます。</string>
+    <string name="ui_the_frame_by_frame_layer_has_several">コマ撮りレイヤーには複数の絵があります。フラットな結合では現在のフレームの絵だけが残ります。</string>
+    <string name="ui_to_combine_parts_with_symbols_withou">シンボルを含むパーツをアニメーションを失わずにまとめるには、フラットなレイヤー結合ではなくレイヤーグループまたは親子階層を使ってください</string>
+    <string name="ui_to_combine_parts_with_symbols_withou_2">シンボルを含むパーツをアニメーションを失わずにまとめるには、フラットなレイヤー結合ではなくレイヤーグループまたは親子階層を使ってください。</string>
+    <string name="ui_combine_into_a_group_animation_is_ke">グループにまとめる（アニメーションを保持）</string>
+    <string name="ui_create_a_shared_symbol_animation_is_">共通シンボルを作成（アニメーションを保持）</string>
+    <string name="ui_bake_the_frame_into_a_new_layer_sour">フレームを新しいレイヤーに焼き込む（元のレイヤーは非表示）</string>
+    <string name="ui_merge_and_lose_the_animation_undo_re">アニメーションを失って結合（Undoで戻せます）</string>
+    <string name="ui_frame_baked_into_the_new_layer_the_s">フレームを新しいレイヤー「{}」に焼き込みました。元のレイヤーは非表示ですが変更されていません。アニメーションと他のフレームは保持されます（Undoでコピーを削除）</string>
+    <string name="ui_layers_merged_these_layers_cannot_be">結合したレイヤー：{}。これらのレイヤーは下のレイヤーのピクセルに結合できないため、アニメーションは現在のフレームで固定されました（Undoでレイヤーを戻せます）</string>
 </resources>

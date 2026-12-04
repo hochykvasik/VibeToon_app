@@ -7914,7 +7914,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val p = layerPropsOf(id)
             com.vibetoon.domain.model.MergePlan.Node(
                 id = id, pixel = mergePixelLayer(id), targetOk = mergeTargetOk(id, p), plainTop = mergePlainTop(id, p),
-                visible = p.visible, locked = isLockedId(id), animated = layerHasMotion(id)
+                visible = p.visible, locked = isLockedId(id), animated = layerHasMotion(id),
+                // 0.5.3: экземпляр символа и покадровый слой - плоское слияние уничтожило бы их анимацию: сначала спросить
+                symbol = mediaKindOf(id) == MediaKind.SYMBOL, frames = mergeFramesLayer(id)
             )
         }
         when (val plan = com.vibetoon.domain.model.MergePlan.plan(nodes)) {
@@ -7922,7 +7924,63 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (plan.reason == com.vibetoon.domain.model.MergePlan.LOCKED) lockedNotice() else _state.value = UiState.Message(plan.reason)
             is com.vibetoon.domain.model.MergePlan.Result.Pixels -> mergeIntoTarget(plan)
             is com.vibetoon.domain.model.MergePlan.Result.Snapshot -> mergeSnapshot(plan.leaves.toSet(), plan.losesAnimation)
+            is com.vibetoon.domain.model.MergePlan.Result.Guard ->
+                _mergeGuard.value = MergeGuard(plan.leaves.toSet(), plan.symbols.size, plan.frames.size)
         }
+    }
+
+    /**
+     * 0.5.3: окно «Слияние с символом»: среди сливаемых слоёв есть экземпляр символа ([symbols]) или покадровый слой из
+     * нескольких рисунков ([frames]). [ids] - слои снизу вверх. Варианты - [com.vibetoon.domain.model.MergePlan.Choice].
+     */
+    data class MergeGuard(val ids: Set<Int>, val symbols: Int, val frames: Int)
+    private val _mergeGuard = MutableStateFlow<MergeGuard?>(null)
+    val mergeGuard: StateFlow<MergeGuard?> = _mergeGuard.asStateFlow()
+
+    private fun mediaKindOf(id: Int): MediaKind? = media.firstOrNull { it.id == id }?.kind
+
+    /** 0.5.3: покадровый слой из двух и более рисунков - снимок кадра оставил бы только рисунок текущего кадра. */
+    private fun mergeFramesLayer(id: Int): Boolean = media.firstOrNull { it.id == id }?.let { it.kind == MediaKind.IMAGE && it.cells.size >= 2 } == true
+
+    /**
+     * 0.5.3: выбор в окне «Слияние с символом». Группа и общий символ сохраняют анимацию каждого слоя; «Запечь кадр в
+     * новый слой» оставляет исходные слои (скрытыми) без изменений; «Слить с потерей анимации» - прежний снимок кадра
+     * (символ теперь снимается в своей форме на этом кадре). Каждый вариант - одна запись Undo.
+     */
+    fun resolveMergeGuard(choice: com.vibetoon.domain.model.MergePlan.Choice) {
+        val g = _mergeGuard.value ?: return
+        _mergeGuard.value = null
+        if (_playing.value) return
+        val known = layers.mapTo(HashSet()) { it.id }
+        val ids = g.ids.filterTo(LinkedHashSet()) { it in known }
+        if (ids.size < 2) { _state.value = UiState.Message("Слои изменились: повторите слияние"); return }
+        when (choice) {
+            com.vibetoon.domain.model.MergePlan.Choice.GROUP -> { applySelection(ids, ids.last()); groupSelected() }
+            com.vibetoon.domain.model.MergePlan.Choice.SYMBOL -> { applySelection(ids, ids.last()); createSymbol(null, asFrames = false); keepSymbolTiming(ids) }
+            com.vibetoon.domain.model.MergePlan.Choice.BAKE_COPY -> mergeSnapshot(ids, losesAnimation = false, keepSources = true)
+            com.vibetoon.domain.model.MergePlan.Choice.FLATTEN -> mergeSnapshot(ids, losesAnimation = true)
+        }
+    }
+
+    fun dismissMergeGuard() { _mergeGuard.value = null }
+
+    /**
+     * 0.5.4: общий символ из слоёв с анимацией должен играть так же, как слои играли на сцене. Новый экземпляр по
+     * умолчанию - Hold (первая форма на всех кадрах), поэтому здесь он получает «Играть один раз» от кадра 0 и длину не
+     * меньше длины проекта: внутренний кадр = кадр сцены, вложенный символ и покадровые рисунки идут в прежнем темпе.
+     * Без новой записи Undo: это часть создания символа (Undo убирает символ целиком).
+     */
+    private fun keepSymbolTiming(ids: Set<Int>) {
+        val iid = _selected.value ?: return
+        val ii = media.indexOfFirst { it.id == iid && it.kind == MediaKind.SYMBOL }
+        if (ii < 0 || iid in ids) return   // символ не создан (причина уже в сообщении)
+        val gi = media.indexOfFirst { it.id == media[ii].symRef }
+        if (gi < 0 || ids.none { it in symbolMembers(media[gi].id) }) return
+        val p = com.vibetoon.domain.model.MergePlan.keepTiming(media[gi].symDur, duration(), _clips.value[iid]?.start ?: 0)
+        media[gi] = media[gi].copy(symDur = p.duration)
+        val (loop, once) = SymbolPlayback.flags(p.mode)
+        media[ii] = media[ii].copy(symLoop = loop, symOnce = once)
+        pushScene(); updateSymbols(_frame.value); markDirty()
     }
 
     /** Спринт 54: у слоя есть движение, которое сохранится только при слиянии в его пиксели. */
@@ -7948,7 +8006,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Запасной путь слияния: рисунок на текущем кадре со всеми режимами наложения в новый слой; исходные слои удаляются.
      * Спринт 54: одна запись Undo (снимок состояния ДО удаления), честное сообщение, если анимация запеклась.
      */
-    private fun mergeSnapshot(leaf: Set<Int>, losesAnimation: Boolean) {
+    private fun mergeSnapshot(leaf: Set<Int>, losesAnimation: Boolean, keepSources: Boolean = false) {
         val pid = projectId ?: return
         if (_playing.value) return
         if (mergeDownBusy) { _state.value = UiState.Message("Подождите завершения операции"); return }
@@ -7956,11 +8014,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val frame0 = _frame.value
         val idsBefore = layers.map { it.id }
         val histBefore = undoStack.size
+        // 0.5.3: экземпляр символа рисуется готовой формой на этом кадре (как в «Экспорт кадра»); раньше снимок шёл без
+        // форм и символ пропадал или выходил чужой формой
+        val hasSymbols = media.any { it.id in leaf && it.kind == MediaKind.SYMBOL }
         viewModelScope.launch {
           try {
             val st = _animation.value.settings
             val (w, h) = captureDims()
-            val scene = withContext(Dispatchers.Default) { buildSceneAt(st.fps, leaf)(frame0) }
+            val symC = if (hasSymbols) prerenderSymbols(frame0) else com.vibetoon.domain.project.ExportSymbolForms.Set.EMPTY
+            val scene = withContext(Dispatchers.Default) { buildSceneAt(st.fps, leaf, symCache = symC)(frame0) }
             val bytes = captureNow(scene, true, w, h)
             closeExportSessions()   // пакет 29: декодеры и неприменённые картинки сборки
             if (bytes == null) { _state.value = UiState.Message("Не удалось собрать слой, повторите"); return@launch }
@@ -7988,6 +8050,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val anchorSeen = HashSet<Int>()   // спринт 60: защита от цикла родителей
             while (anchor != null && (parentOf[anchor] ?: -1) >= 0 && anchorSeen.add(anchor)) anchor = parentOf[anchor]
             val rootBefore = com.vibetoon.domain.model.StackOrder.children(layers, -1)
+            if (keepSources) {
+                // 0.5.3: «Запечь кадр в новый слой» - копия над верхним из слоёв, исходные слои целы и скрыты
+                val highest = com.vibetoon.domain.model.StackOrder.visual(layers).lastOrNull { it in leaf }
+                var top = highest
+                val topSeen = HashSet<Int>()
+                while (top != null && (parentOf[top] ?: -1) >= 0 && topSeen.add(top)) top = parentOf[top]
+                setProps(layerProps + leaf.associateWith { layerPropsOf(it).copy(visible = false).normalized() })
+                val above = media.indexOfLast { it.id in leaf }.let { if (it < 0) media.size else it + 1 }
+                media.add(above.coerceIn(0, media.size), item)
+                if (top != null && top in rootBefore) stackOrder = stackOrder + (-1 to com.vibetoon.domain.model.MergePlan.bakeOrder(rootBefore, top, newId))
+            } else {
             applySelection(leaf, leaf.last())
             deleteSelected(cp = false)
             media.add(insertAt.coerceIn(0, media.size), item)
@@ -7996,14 +8069,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else rootBefore.filter { it !in leaf }.flatMap { if (it == anchor) listOf(it, newId) else listOf(it) }
                 stackOrder = stackOrder + (-1 to list)
             }
+            }
             rebuildLayers()
             withContext(decodeDispatcher) { runCatching { uploadTextureFor(pid, item) } }
             pushScene()
             RenderHost.view?.requestRender()
             selectLayer(newId)
             markDirty()
-            _state.value = UiState.Message(if (losesAnimation) "Слито слоёв: ${leaf.size}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)" else "Слито слоёв: ${leaf.size}")
-          } finally { mergeDownBusy = false }
+            _state.value = UiState.Message(
+                if (keepSources) "Кадр запечён в новый слой «${item.name}». Исходные слои скрыты, но не изменены: анимация и остальные кадры сохранены (Undo уберёт копию)"
+                else if (losesAnimation) "Слито слоёв: ${leaf.size}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)" else "Слито слоёв: ${leaf.size}")
+          } catch (t: kotlinx.coroutines.CancellationException) { throw t }
+          catch (t: Exception) {
+            Log.e("VT/Merge", "merge snapshot failed", t)
+            _state.value = UiState.Message("Не удалось собрать слой, повторите")
+          } finally {
+            mergeDownBusy = false
+            if (hasSymbols) withContext(kotlinx.coroutines.NonCancellable) { runCatching { restoreAfterExport() } }
+          }
         }
     }
 

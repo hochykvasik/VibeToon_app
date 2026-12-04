@@ -3119,6 +3119,18 @@ The tree icon on the timeline toolbar. At the top is the selected layer: “Pare
 Give the parent keys with “◆ Add Key”: the child repeats its move, rotation and scale and rotates around the parent's pivot. The child's own keys are added on top (the eyes blink while the head turns). Chains can be long: shoulder → elbow → hand. A loop is impossible: “Not allowed: the parent is itself bound to this layer”.|用“◆ Add Key”为父级设置关键帧：子级会重复它的移动、旋转和缩放，并围绕父级的锚点旋转。子级自己的关键帧叠加在上面（头转动时眼睛眨动）。链可以很长：肩 → 肘 → 手。不能形成循环：“不允许：父级本身已绑定到此图层”。
 “No parent (Unparent)” in the “Properties” tab or “Unlink” in the hierarchy window gives the layer back its own transform. Each bind and unlink is one history step: “Undo” restores the previous parent. Links are saved in the project and work during Play and export.|“属性”选项卡中的“无父级（解除父级）”或层级窗口中的“解除链接”会让图层恢复自身的变换。每次绑定和解除都是一个历史步骤：“撤销”会恢复之前的父级。链接保存在项目中，并在播放和导出时生效。
 Long-press the onion skin button: “Depth” (0-4 drawings before and after), “Opacity” and “Color” for each side, “Step” (every drawing or every 2nd-4th), “Onion skin during playback”, “Light during Play…”, “Neighboring drawing layers… too”, “Falloff”, “No color (semi-transparent)”, “Out of Pegs” and the “Tweening” section (onion skin for key animation). “Reset” restores the defaults.|长按洋葱皮按钮：“深度”（前后各 0-4 张绘画）、每一侧的“不透明度”和“颜色”、“步长”（每张或每隔 2-4 张）、“播放时显示洋葱皮”、“播放时精简…”、“也包括相邻的绘画图层…”、“衰减”、“无颜色（半透明）”、“脱离定位钉”以及“补间动画”部分（关键帧动画的洋葱皮）。“重置”恢复默认值。
+Merging with a symbol|与元件合并
+Merging a frame-by-frame layer|合并逐帧图层
+The symbol has its own inner animation. A flat merge keeps only the current frame: the symbol's other forms will be lost.|元件有自己的内部动画。平面合并只保留当前帧：元件的其他形态将丢失。
+The frame-by-frame layer has several drawings. A flat merge keeps only the drawing of the current frame.|逐帧图层包含多张画。平面合并只保留当前帧的画。
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge|要在不丢失动画的情况下组合带元件的部件，请使用图层组或父子层级，而不是平面合并图层
+To combine parts with symbols without losing animation, use a Layer Group or the parenting Hierarchy instead of a flat layer merge.|要在不丢失动画的情况下组合带元件的部件，请使用图层组或父子层级，而不是平面合并图层。
+Combine into a group (animation is kept)|合并为组（保留动画）
+Create a shared symbol (animation is kept)|创建共同元件（保留动画）
+Bake the frame into a new layer (source layers are hidden)|将当前帧烘焙到新图层（源图层将被隐藏）
+Merge and lose the animation (Undo restores)|合并并丢失动画（可撤销）
+Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)|当前帧已烘焙到新图层“{}”。源图层已隐藏但未更改：动画和其他帧均保留（撤销可删除副本）
+Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|已合并图层：{}。这些图层无法合并到下层的像素中，因此动画定格在当前帧（撤销可恢复图层）
 """
 
 ZH_BY_RU = r"""

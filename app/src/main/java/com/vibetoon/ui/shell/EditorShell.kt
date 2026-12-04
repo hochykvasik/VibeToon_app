@@ -179,6 +179,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     val symEdit by vm.editingSymbol.collectAsStateWithLifecycle()
     var markerEdit by remember { mutableStateOf(false) }
     if (markerEdit && symEdit != null) com.vibetoon.ui.MarkerEditDialog(vm) { markerEdit = false }
+    // 0.5.3: слияние с символом или покадровым слоем - выбор вместо молчаливой потери анимации (MergePlan.Result.Guard)
+    val mergeGuard by vm.mergeGuard.collectAsStateWithLifecycle()
+    mergeGuard?.let { g -> MergeGuardDialog(g, onPick = { vm.resolveMergeGuard(it) }, onDismiss = { vm.dismissMergeGuard() }) }
     val bindPoseNow by vm.bindPose.collectAsStateWithLifecycle()
     val boneToolNow by vm.boneTool.collectAsStateWithLifecycle()
     val warpOn by vm.warpTool.collectAsStateWithLifecycle()
@@ -2869,4 +2872,39 @@ private fun AssetRow(
             }
         }
     }
+}
+
+/**
+ * 0.5.3: окно «Слияние с символом». Варианты по порядку [com.vibetoon.domain.model.MergePlan.choices]: группа и общий
+ * символ сохраняют анимацию, копия кадра не трогает исходные слои, слияние с потерей - последним и с предупреждением.
+ */
+@Composable
+internal fun MergeGuardDialog(g: com.vibetoon.ui.MainViewModel.MergeGuard, onPick: (com.vibetoon.domain.model.MergePlan.Choice) -> Unit, onDismiss: () -> Unit) {
+    com.vibetoon.ui.motion.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (g.symbols > 0) "Слияние с символом" else "Слияние покадрового слоя") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (g.symbols > 0) "У символа своя внутренняя анимация. Плоское слияние оставит только текущий кадр: остальные формы символа пропадут."
+                    else "В покадровом слое несколько рисунков. Плоское слияние оставит только рисунок текущего кадра.", fontSize = 13.sp)
+                Text("Для объединения частей с символами без потери анимации используйте Группу слоёв или Иерархию привязок, а не плоское слияние слоёв", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                for (c in com.vibetoon.domain.model.MergePlan.choices()) {
+                    TextButton(onClick = { onPick(c) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            when (c) {
+                                com.vibetoon.domain.model.MergePlan.Choice.GROUP -> "Объединить в группу (анимация сохранится)"
+                                com.vibetoon.domain.model.MergePlan.Choice.SYMBOL -> "Создать общий символ (анимация сохранится)"
+                                com.vibetoon.domain.model.MergePlan.Choice.BAKE_COPY -> "Запечь кадр в новый слой (исходные слои скроются)"
+                                com.vibetoon.domain.model.MergePlan.Choice.FLATTEN -> "Слить с потерей анимации (Undo вернёт)"
+                            },
+                            color = if (com.vibetoon.domain.model.MergePlan.keepsAnimation(c)) androidx.compose.ui.graphics.Color.Unspecified else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
 }
