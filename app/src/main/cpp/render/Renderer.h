@@ -2,6 +2,7 @@
 // Слои-текстуры, изоляция групп через FBO, Multiply/Screen в шейдере, clipping-маски.
 #pragma once
 #include <GLES3/gl3.h>
+#include "render/UploadVerifyPolicy.h"
 
 #include <array>
 #include <cstddef>
@@ -266,6 +267,10 @@ private:
     GLuint uploadPbo_[2] = {0, 0};
     int uploadPboNext_ = 0;
     bool uploadPboBroken_ = false;
+    // 0.5.6 (RMX3085): первые записи в существующую текстуру сверяются чтением текселей (UploadVerifyPolicy)
+    int verifyUpload(GLuint tex, const PendingUpload& up);   // 1 - совпало, 0 - не совпало, -1 - проверить нельзя
+    uploadverify::State uploadVerify_;
+    GLuint verifyFbo_ = 0;
     bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)
     const Tex* resolveTex(int layerId, float rect[4]) const;   // + под-прямоугольник квадрата слоя (форма символа)
     const Tex* findTex(int layerId) const;       // теневая текстура (в снимке символа) или текстура слоя

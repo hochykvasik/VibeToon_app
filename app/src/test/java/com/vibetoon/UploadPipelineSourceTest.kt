@@ -28,7 +28,9 @@ class UploadPipelineSourceTest {
         assertTrue(r.contains("glBindBuffer(GL_PIXEL_UNPACK_BUFFER, pbo)"))
         assertTrue(r.contains("glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0)"))
         assertTrue(r.contains("uploadPboBroken_ = true"))
-        assertTrue(r.contains("if (!uploadViaPbo(up))"))
+        // 0.5.6: результат PBO запоминается (проверка записи знает путь), прямой glTexSubImage2D - запасной путь
+        assertTrue(r.contains("const bool viaPbo = uploadViaPbo(up);"))
+        assertTrue(r.contains("if (!viaPbo)"))
         assertTrue(r.contains("for (GLuint& pb : uploadPbo_)"))   // release() удаляет PBO
     }
 

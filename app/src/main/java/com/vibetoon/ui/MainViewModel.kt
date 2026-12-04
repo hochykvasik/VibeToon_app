@@ -7083,6 +7083,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 0.4.0: подмена держит барьер показа сцены этого кадра (ScenePresentFence), пока загрузка не в очереди GL
             val presentHold = RenderHost.presentFence.hold()
             viewModelScope.launch {
+                var staleTicket = false   // 0.5.6: билет устарел - подмена не легла, сверка кадра ниже всё равно нужна
                 try {
                     if (!flushPaintWithRetry()) {
                         paintFlushFailed()
@@ -7103,7 +7104,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         com.vibetoon.domain.perf.CellUpload(w, h, ok)
                     }
                     val cellW = up.width; val cellH = up.height
-                    if (!up.uploaded) return@launch
+                    if (!up.uploaded) { staleTicket = true; return@launch }
                     // спринт 65: «показан» - только когда рисунок лёг в текстуру. Иначе Undo-патч или чтение для сохранения,
                     // выполненные GL-потоком раньше загрузки, попадали в прежний рисунок (шаг пропадал / файл кадра портился)
                     if (com.vibetoon.domain.project.CellUploadCheck.shouldWait(_playing.value)) {
@@ -7129,6 +7130,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     presentHold?.release()
                     cellBusy -= m.id
+                    // 0.5.6: пока подмена была занята, кадр сменился (повторный вызов пропущен из-за cellBusy), а эта
+                    // подмена не легла (билет устарел) - раньше выход был до сверки ниже, и слой оставался без рисунка
+                    // нового кадра до следующей смены кадра. Теперь новый кадр подменяется сразу.
+                    if (com.vibetoon.domain.project.CellSync.retryAfterStale(staleTicket, f, _frame.value, projectId == pid, appBackground)) updateCells(_frame.value)
                 }
                 // спринт 64: пока шла подмена, Undo/Redo мог поменять нужный рисунок на ТОМ ЖЕ кадре (повторный вызов
                 // пропускался из-за занятости) - тогда на слое оставался чужой рисунок и следующий штрих портил его файл

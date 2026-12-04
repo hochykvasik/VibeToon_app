@@ -99,6 +99,7 @@
     - «Слить с потерей анимации» — Undo вернёт слои.
   - При запекании символ снимается в своей форме на текущем кадре.
 - **Зависание экрана проектов после «Новый проект» → отмена (0.5.6).** Если лист «Новый проект» закрыть во время его появления, невидимое окно листа могло перехватывать все касания до перезапуска. Теперь лист закрывается одним надёжным путём при любом способе отмены; в листе появилась кнопка «Отмена». Двойное нажатие «Создать» создаёт один проект.
+- **Рисунки кадров не видны на холсте на части устройств (0.5.6).** На Realme RMX3085 (Android 13) рисунки покадрового слоя пропадали с холста при смене кадра (оставались рамка, калька и миниатюры; после перезахода был виден только один кадр). Причина — драйвер молча не записывал новый рисунок в уже существующую текстуру слоя. Теперь первые такие записи проверяются, и на таком устройстве каждый рисунок кадра загружается надёжным путём.
 - **Liquify на стыке со сменой кадра (0.5.5–0.5.6).** Мазок Liquify закрывается по рисунку своего кадра до смены кадра, Play, сворачивания приложения и правки длины рисунков — соседний рисунок больше не может испортиться.
 - **Liquify + Undo в покадровой анимации (0.5.3).**
   - **Проблема.** После вставки кадра и нескольких мазков Liquify показывал первый кадр, а Undo оставлял квадратные следы.
@@ -162,6 +163,6 @@
 - **Localization:** full Japanese.
 - **New in 0.5.4:** merging layers that contain a symbol now asks first. You can combine them into a group, create a shared symbol, bake the frame into a new layer, or merge and lose the animation.
 - **New in 0.5.5:** Play adapts to screens that switch between 144 and 60 Hz, one-time hints when Play is heavy, a smaller Play scene cache on low-memory devices, Liquify strokes are closed before frame changes; device guide in `docs/DEVICE_CLASSES_RU.md`.
-- **New in 0.5.6:** shortening a drawing pulls the following drawings up (no gap; "Pull up following drawings when shortening" in Timeline settings, on by default, one Undo step); fixed a projects-screen freeze after cancelling "New project"; the sheet now has a Cancel button.
+- **New in 0.5.6:** shortening a drawing pulls the following drawings up (no gap; "Pull up following drawings when shortening" in Timeline settings, on by default, one Undo step); fixed a projects-screen freeze after cancelling "New project"; the sheet now has a Cancel button; frame drawings no longer vanish from the canvas on devices whose GPU driver silently drops texture rewrites (Realme RMX3085).
 
 Full changelogs in English, Chinese and Japanese are in `docs/release/`. Before installing, back up projects (`.tsproj`) and settings (Backup → Manual Backup) outside the app. The APK is signed with a debug key and is meant for manual installation, not for Google Play.
