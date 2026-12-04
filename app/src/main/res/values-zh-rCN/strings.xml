@@ -3171,4 +3171,22 @@
     <string name="ui_when_a_drawing_of_a_frame_by_frame_l">缩短逐帧图层中的绘画（“−”、边框手柄、组）时，后续绘画会左移填补空出的帧，它们之间的间隔保持不变。关闭：像以前一样留下空白间隔。撤销可一步还原</string>
     <string name="ui_drawing_length_following_drawings_pu">绘画长度：{} · 后续绘画已前移（{}）</string>
     <string name="ui_could_not_create_the_project">无法创建项目</string>
+    <string name="ui_the_studio_opens_on_the_brush_you_ar_2">画笔工作室会打开你正在使用的画笔（内置画笔会变成副本）。顶部一行：“新建”（+）用当前设置创建画笔，“复制”（两页图标）复制所选画笔，“删除”（垃圾桶）将其移除。修改是草稿：“保存”写入修改，“完成”也会保存未保存的内容并关闭窗口。</string>
+    <string name="ui_the_export_arrow_offers_to_file_vtbr">“导出…”箭头提供：“到文件（.vtbrush）”- 所选画笔连同笔尖和图案图片，“所有自定义画笔到文件（.vtbrush）”或“到二维码”。“导入…”箭头：“从文件（.vtbrush）”或“从二维码（图片）”。横屏时它们是单独的按钮。这样就能分享画笔或把它们移到其他设备。</string>
+    <string name="ui_to_qr_code_shows_the_qr_code_of_the_">“到二维码”显示所选画笔的二维码：另一台设备可以直接从屏幕上扫描，图片也可以分享或保存。“从二维码（图片）”从相机拍摄或图片中读取二维码，并立即选中该画笔。大纹理放不进二维码 - .vtbrush 文件可以连同纹理一起传送画笔。</string>
+    <string name="ui_import_brushes_2">导入画笔</string>
+    <string name="ui_export_brushes_2">导出画笔</string>
+    <string name="ui_from_file_vtbrush">从文件（.vtbrush）</string>
+    <string name="ui_from_qr_code_picture">从二维码（图片）</string>
+    <string name="ui_to_file_vtbrush">到文件（.vtbrush）</string>
+    <string name="ui_all_custom_brushes_to_file_vtbrush">所有自定义画笔到文件（.vtbrush）</string>
+    <string name="ui_to_qr_code">到二维码</string>
+    <string name="ui_brushes_are_added_to_your_own_existi">画笔会添加到自定义画笔中，现有画笔不会改变</string>
+    <string name="ui_save_the_copy_of_the_built_in_brush_">请先保存内置画笔的副本（“保存”），然后才能导出为文件</string>
+    <string name="ui_brush_studio_the_up_arrow_in_the_top">画笔工作室，顶部一行的向上箭头</string>
+    <string name="ui_brush_studio_the_down_arrow_in_the_t">画笔工作室，顶部一行的向下箭头</string>
+    <string name="ui_the_choice_window_after_export">“导出…”之后的选择窗口</string>
+    <string name="ui_the_choice_window_after_import">“导入…”之后的选择窗口</string>
+    <string name="ui_export_in_the_brush_studio_in_landsc">画笔工作室中的“导出…”（横屏时为“二维码…”）</string>
+    <string name="ui_import_in_the_brush_studio_in_landsc">画笔工作室中的“导入…”（横屏时为“从二维码…”）</string>
 </resources>

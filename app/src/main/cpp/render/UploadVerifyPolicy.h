@@ -38,7 +38,36 @@ struct State {
     bool pboOff = false;     // PBO на этом устройстве пишет неверно - только прямой glTexSubImage2D
     bool reuseOff = false;   // запись в существующую текстуру неверна - каждый рисунок новой текстурой
     int checked = 0;         // удачных проверок на текущем пути
+    bool byGpu = false;      // reuseOff задан сразу по GL_RENDERER (Mali), без проверки
 };
+
+// 0.5.6 (дополнение, Realme RMX3085 / Mali-G76, Redmi Note - Mali-G52): на Mali перезапись существующей текстуры
+// рисунком кадра не видна на холсте и тогда, когда чтение текселей через FBO возвращает верные данные - проверка выше
+// её не ловит (после обновления приложения кадры 1-2 пустые, виден только кадр, загруженный первым). Поэтому на Mali
+// существующая текстура кадра не перезаписывается вовсе: каждый рисунок - новая текстура (glGenTextures +
+// glTexStorage2D), как у первого показа, который на этих устройствах виден всегда.
+// Подстрока [needle] (строчные латинские буквы) в [s] без учёта регистра.
+inline bool containsNoCase(const char* s, const char* needle) {
+    if (!s || !needle || !*needle) return false;
+    for (; *s; ++s) {
+        const char* a = s; const char* b = needle;
+        while (*a && *b && static_cast<char>(*a >= 'A' && *a <= 'Z' ? *a + 32 : *a) == *b) { ++a; ++b; }
+        if (!*b) return true;
+    }
+    return false;
+}
+
+// Mali и Immortalis (старшая линейка ARM на том же драйвере Mali).
+inline bool rewriteUnsafeGpu(const char* renderer) {
+    return containsNoCase(renderer, "mali") || containsNoCase(renderer, "immortalis");
+}
+
+// Состояние нового GL-контекста: на Mali запись в существующую текстуру выключена сразу (проверять нечего).
+inline State initial(const char* renderer) {
+    State s;
+    if (rewriteUnsafeGpu(renderer)) { s.reuseOff = true; s.byGpu = true; }
+    return s;
+}
 
 inline bool reuseAllowed(const State& s) { return !s.reuseOff; }
 inline bool pboAllowed(const State& s) { return !s.reuseOff && !s.pboOff; }
@@ -49,6 +78,13 @@ inline bool shouldVerify(const State& s) { return !s.reuseOff && s.checked < kCh
 inline State after(State s, bool ok, bool viaPbo) {
     if (ok) { if (s.checked < kChecksPerPath) ++s.checked; return s; }
     if (viaPbo && !s.pboOff) { s.pboOff = true; s.checked = 0; return s; }
+    s.reuseOff = true;
+    return s;
+}
+
+// 0.5.6 (дополнение): ошибка GL при записи в существующую текстуру (glTexSubImage2D/PBO/glGenerateMipmap) - запись
+// в существующие текстуры выключается до нового контекста: этот рисунок и все следующие идут новой текстурой.
+inline State afterWriteError(State s) {
     s.reuseOff = true;
     return s;
 }

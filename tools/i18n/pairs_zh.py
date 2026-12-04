@@ -3137,6 +3137,24 @@ Pull up following drawings when shortening|缩短时前移后续绘画
 When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step|缩短逐帧图层中的绘画（“−”、边框手柄、组）时，后续绘画会左移填补空出的帧，它们之间的间隔保持不变。关闭：像以前一样留下空白间隔。撤销可一步还原
 Drawing length: {} · following drawings pulled up ({})|绘画长度：{} · 后续绘画已前移（{}）
 Could not create the project|无法创建项目
+The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|画笔工作室会打开你正在使用的画笔（内置画笔会变成副本）。顶部一行：“新建”（+）用当前设置创建画笔，“复制”（两页图标）复制所选画笔，“删除”（垃圾桶）将其移除。修改是草稿：“保存”写入修改，“完成”也会保存未保存的内容并关闭窗口。
+The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.|“导出…”箭头提供：“到文件（.vtbrush）”- 所选画笔连同笔尖和图案图片，“所有自定义画笔到文件（.vtbrush）”或“到二维码”。“导入…”箭头：“从文件（.vtbrush）”或“从二维码（图片）”。横屏时它们是单独的按钮。这样就能分享画笔或把它们移到其他设备。
+“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.|“到二维码”显示所选画笔的二维码：另一台设备可以直接从屏幕上扫描，图片也可以分享或保存。“从二维码（图片）”从相机拍摄或图片中读取二维码，并立即选中该画笔。大纹理放不进二维码 - .vtbrush 文件可以连同纹理一起传送画笔。
+Import brushes|导入画笔
+Export brushes|导出画笔
+From file (.vtbrush)|从文件（.vtbrush）
+From QR code (picture)|从二维码（图片）
+To file (.vtbrush)|到文件（.vtbrush）
+All custom brushes to file (.vtbrush)|所有自定义画笔到文件（.vtbrush）
+To QR code|到二维码
+Brushes are added to your own; existing ones are not changed|画笔会添加到自定义画笔中，现有画笔不会改变
+Save the copy of the built-in brush first (“Save”), then it can be exported as a file|请先保存内置画笔的副本（“保存”），然后才能导出为文件
+brush studio, the up arrow in the top row|画笔工作室，顶部一行的向上箭头
+brush studio, the down arrow in the top row|画笔工作室，顶部一行的向下箭头
+the choice window after “Export…”|“导出…”之后的选择窗口
+the choice window after “Import…”|“导入…”之后的选择窗口
+“Export…” in the brush studio (in landscape: “QR code…”)|画笔工作室中的“导出…”（横屏时为“二维码…”）
+“Import…” in the brush studio (in landscape: “From QR code…”)|画笔工作室中的“导入…”（横屏时为“从二维码…”）
 """
 
 ZH_BY_RU = r"""

@@ -655,7 +655,10 @@ int Renderer::initGL() {
     // рисование: id объектов прошлого контекста недействительны
     progDab_ = dabVao_ = dabVbo_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
-    verifyFbo_ = 0; uploadVerify_ = uploadverify::State(); uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
+    verifyFbo_ = 0; uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
+    // 0.5.6 (дополнение): на Mali каждый рисунок кадра - новая текстура (UploadVerifyPolicy::initial)
+    uploadVerify_ = uploadverify::initial(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
+    if (uploadVerify_.byGpu) LOGI("Mali GPU: frame drawings always go to a new texture (no rewrite of existing textures)");
     paintW_ = paintH_ = 0;
     paintActive_ = false;
     for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)
@@ -1650,6 +1653,11 @@ void Renderer::uploadPending() {
                 glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, up.width, up.height, GL_RGBA, GL_UNSIGNED_BYTE, up.rgba.data());
             glGenerateMipmap(GL_TEXTURE_2D);
             bool written = checkGl("uploadPending reuse");
+            if (!written) {
+                // 0.5.6 (дополнение): ошибка отрисовки при перезаписи - дальше только новые текстуры (до нового контекста)
+                uploadVerify_ = uploadverify::afterWriteError(uploadVerify_);
+                LOGW("texture write error (layer %d): new texture per drawing from now on", up.layerId);
+            }
             if (written && uploadverify::shouldVerify(uploadVerify_)) {
                 // 0.5.6 (Realme RMX3085): glGetError чист, а текстура осталась пустой/прежней - холст без рисунка кадра,
                 // рамка и миниатюры с рисунком. Первые записи пути сверяются с пикселями рисунка (уровень 0 и mip 1).

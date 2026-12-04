@@ -546,8 +546,44 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     }
                                 }
                                 // спринт 39: файлы кистей - лаунчеры живут вне Popup, чтобы результат выбора файла не терялся
-                                val brushesOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri -> if (uri != null) vm.exportBrushesTo(uri) }
+                                // 0.5.6 (дополнение): файл - пакет .vtbrush, как в конструкторе (старые .json по-прежнему читаются)
+                                val brushesOut = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip")) { uri -> if (uri != null) vm.exportBrushesTo(uri) }
                                 val brushesIn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBrushesFrom(uri) }
+                                // 0.5.6 (дополнение): «Импорт кистей…»/«Экспорт кистей…» меню ⋮ спрашивают способ - файл .vtbrush или QR-код
+                                var brushImportChoice by remember { mutableStateOf(false) }
+                                var brushExportChoice by remember { mutableStateOf(false) }
+                                var brushQrIn by remember { mutableStateOf(false) }
+                                var brushQrOut by remember { mutableStateOf(false) }
+                                var brushQrShot by remember { mutableStateOf<android.net.Uri?>(null) }
+                                val brushQrImage = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importBrushQrFrom(uri) }
+                                val brushQrCamera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok ->
+                                    val shot = brushQrShot
+                                    if (ok && shot != null) vm.importBrushQrFrom(shot)
+                                }
+                                if (brushImportChoice) BrushImportChoiceDialog(
+                                    onFile = { brushesIn.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) },
+                                    onQr = { brushQrIn = true },
+                                    onDismiss = { brushImportChoice = false }
+                                )
+                                if (brushExportChoice) BrushExportChoiceDialog(
+                                    onFile = { brushesOut.launch("vibetoon-brushes.vtbrush") },
+                                    onAll = null,
+                                    onQr = { brushQrOut = true },
+                                    onDismiss = { brushExportChoice = false }
+                                )
+                                if (brushQrIn) BrushQrImportDialog(
+                                    onCamera = {
+                                        brushQrIn = false
+                                        runCatching { vm.qrCaptureUri().also { brushQrShot = it; brushQrCamera.launch(it) } }
+                                            .onFailure { brushQrImage.launch(arrayOf("image/*")) }   // камеры нет - выбор картинки
+                                    },
+                                    onImage = { brushQrIn = false; brushQrImage.launch(arrayOf("image/*")) },
+                                    onDismiss = { brushQrIn = false }
+                                )
+                                if (brushQrOut) {
+                                    val enc = remember { vm.currentBrushQr() }
+                                    BrushQrDialog(vm, vm.currentBrushTitle(), enc, onDismiss = { brushQrOut = false })
+                                }
                                 if (brushMenuOpen && paintOn != null && (!full || drawOn) && !boneMode && !mesh) {
                                     // Popup не обрезается холстом: на низком экране список кистей виден целиком
                                     val off = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.IntOffset(6.dp.roundToPx(), 56.dp.roundToPx()) }
@@ -560,7 +596,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                         androidx.compose.animation.AnimatedVisibility(
                                             visibleState = enter,
                                             enter = com.vibetoon.ui.motion.Motions.panelEnter(fromEnd = false)
-                                        ) { BrushMenu(vm, onImport = { brushesIn.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, onExport = { brushesOut.launch("vibetoon-brushes.json") }) }
+                                        ) { BrushMenu(vm, onImport = { vm.closeBrushMenu(); brushImportChoice = true }, onExport = { vm.closeBrushMenu(); brushExportChoice = true }) }
                                     }
                                 }
                                 androidx.compose.animation.AnimatedVisibility(

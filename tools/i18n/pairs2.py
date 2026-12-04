@@ -2848,4 +2848,22 @@ Play отстаёт даже при уменьшенном «Разрешени�
 Укоротили рисунок покадрового слоя («−», ручка рамки, группа) - следующие рисунки сдвигаются влево на освободившиеся кадры, промежутки между ними сохраняются. Выкл. - остаётся пустой промежуток, как раньше. Undo отменяет одним шагом|When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step
 Длина рисунка: {} · следующие рисунки подтянуты ({})|Drawing length: {} · following drawings pulled up ({})
 Не удалось создать проект|Could not create the project
+Конструктор открывается на кисти, которой вы рисуете (встроенная станет копией). Ряд сверху: «Новая» (+) создаёт кисть из текущих настроек, «Дублировать» (две страницы) - копию выбранной, «Удалить» (корзина) убирает её. Правки - черновик: «Сохранить» записывает их, «Готово» тоже сохраняет несохранённое и закрывает окно.|The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.
+Стрелка «Экспорт…» предлагает: «В файл (.vtbrush)» - выбранная кисть с картинками кончика и узора, «Все свои кисти в файл (.vtbrush)» или «В QR-код». Стрелка «Импорт…»: «Из файла (.vtbrush)» или «Из QR-кода (Картинка)». В альбомной ориентации это отдельные кнопки. Так кистями делятся и переносят их на другое устройство.|The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.
+«В QR-код» показывает QR-код выбранной кисти: другое устройство сканирует его прямо с экрана, картинку можно отправить или сохранить. «Из QR-кода (Картинка)» читает QR снимком камеры или с картинки и сразу выбирает кисть. Большая текстура в QR-код не помещается - кисть с ней переносит файл .vtbrush.|“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.
+Импорт кистей|Import brushes
+Экспорт кистей|Export brushes
+Из файла (.vtbrush)|From file (.vtbrush)
+Из QR-кода (Картинка)|From QR code (picture)
+В файл (.vtbrush)|To file (.vtbrush)
+Все свои кисти в файл (.vtbrush)|All custom brushes to file (.vtbrush)
+В QR-код|To QR code
+Кисти добавляются к своим, существующие не меняются|Brushes are added to your own; existing ones are not changed
+Копию встроенной кисти сначала сохраните («Сохранить»), затем её можно экспортировать файлом|Save the copy of the built-in brush first (“Save”), then it can be exported as a file
+конструктор кистей, стрелка вверх в ряду сверху|brush studio, the up arrow in the top row
+конструктор кистей, стрелка вниз в ряду сверху|brush studio, the down arrow in the top row
+окно выбора после «Экспорт…»|the choice window after “Export…”
+окно выбора после «Импорт…»|the choice window after “Import…”
+«Экспорт…» в конструкторе кистей (в альбомной - «QR-код…»)|“Export…” in the brush studio (in landscape: “QR code…”)
+«Импорт…» в конструкторе кистей (в альбомной - «Из QR-кода…»)|“Import…” in the brush studio (in landscape: “From QR code…”)
 """

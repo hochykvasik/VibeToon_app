@@ -3134,6 +3134,24 @@ Pull up following drawings when shortening|短くしたら後ろの絵を詰め�
 When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step|コマ撮りレイヤーの絵を短くすると（「−」、枠のハンドル、グループ）、後ろの絵が空いたコマへ左に詰められ、絵どうしの間隔はそのまま残ります。オフ：以前のように空白の間隔が残ります。元に戻すで一度に戻せます
 Drawing length: {} · following drawings pulled up ({})|絵の長さ：{} · 後ろの絵を詰めました（{}）
 Could not create the project|プロジェクトを作成できませんでした
+The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|スタジオは今描いているブラシで開きます（内蔵ブラシはコピーになります）。上の列：「新規」（＋）は現在の設定からブラシを作成し、「複製」（2枚のページ）は選択中のブラシをコピーし、「削除」（ゴミ箱）は削除します。編集は下書きです：「保存」で書き込み、「完了」も未保存の内容を保存してウィンドウを閉じます。
+The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. In landscape these are separate buttons. This is how you share brushes and move them to another device.|矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。横向きでは別々のボタンです。こうしてブラシを共有したり、別のデバイスに移したりします。
+“To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.|「QR コードへ」で選択中のブラシの QR コードを表示します：別のデバイスで画面から直接読み取れ、画像として共有・保存もできます。「QR コードから（画像）」でカメラの写真や画像から QR コードを読み取り、そのブラシをすぐに選択します。大きなテクスチャは QR コードに入りません。.vtbrush ファイルならテクスチャごとブラシを運べます。
+Import brushes|ブラシの読み込み
+Export brushes|ブラシの書き出し
+From file (.vtbrush)|ファイルから（.vtbrush）
+From QR code (picture)|QR コードから（画像）
+To file (.vtbrush)|ファイルへ（.vtbrush）
+All custom brushes to file (.vtbrush)|すべてのカスタムブラシをファイルへ（.vtbrush）
+To QR code|QR コードへ
+Brushes are added to your own; existing ones are not changed|ブラシはカスタムブラシに追加され、既存のブラシは変更されません
+Save the copy of the built-in brush first (“Save”), then it can be exported as a file|内蔵ブラシのコピーは先に保存してください（「保存」）。その後ファイルに書き出せます
+brush studio, the up arrow in the top row|ブラシスタジオ、上の列の上向き矢印
+brush studio, the down arrow in the top row|ブラシスタジオ、上の列の下向き矢印
+the choice window after “Export…”|「書き出し…」の後の選択ウィンドウ
+the choice window after “Import…”|「読み込む…」の後の選択ウィンドウ
+“Export…” in the brush studio (in landscape: “QR code…”)|ブラシスタジオの「書き出し…」（横向きでは「QR コード…」）
+“Import…” in the brush studio (in landscape: “From QR code…”)|ブラシスタジオの「読み込む…」（横向きでは「QR コードから…」）
 """
 
 JA_BY_RU = r"""
