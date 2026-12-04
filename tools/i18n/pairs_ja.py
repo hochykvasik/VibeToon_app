@@ -3128,6 +3128,7 @@ Bake the frame into a new layer (source layers are hidden)|フレームを新し
 Merge and lose the animation (Undo restores)|アニメーションを失って結合（Undoで戻せます）
 Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)|フレームを新しいレイヤー「{}」に焼き込みました。元のレイヤーは非表示ですが変更されていません。アニメーションと他のフレームは保持されます（Undoでコピーを削除）
 Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|結合したレイヤー：{}。これらのレイヤーは下のレイヤーのピクセルに結合できないため、アニメーションは現在のフレームで固定されました（Undoでレイヤーを戻せます）
+Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|この端末では再生が重いため、プレビューを50%に下げました。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」
 """
 
 JA_BY_RU = r"""

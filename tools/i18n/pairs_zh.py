@@ -3131,6 +3131,7 @@ Bake the frame into a new layer (source layers are hidden)|将当前帧烘焙到
 Merge and lose the animation (Undo restores)|合并并丢失动画（可撤销）
 Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)|当前帧已烘焙到新图层“{}”。源图层已隐藏但未更改：动画和其他帧均保留（撤销可删除副本）
 Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)|已合并图层：{}。这些图层无法合并到下层的像素中，因此动画定格在当前帧（撤销可恢复图层）
+Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin|播放对此设备负担较重：预览已降至 50%，暂停和导出仍为完整质量。更快的方法：“仅播放当前场景”（“场景”窗口）、减少带效果的图层、洋葱皮的“播放时精简”
 """
 
 ZH_BY_RU = r"""

@@ -64,6 +64,21 @@ class PlaySceneCache<T : Any>(private val budgetBytes: Long, private val sizeOf:
     companion object {
         const val DEFAULT_BUDGET = 48L * 1024 * 1024
 
+        /** 0.5.5 (аудит): бюджет на слабых устройствах - вдвое меньше (кэш сцен лежит в куче Java рядом с рисунками). */
+        const val LOW_BUDGET = 24L * 1024 * 1024
+
+        /**
+         * 0.5.5: бюджет кэша сцен Play по классу устройства, как у кэша рисунков ([com.vibetoon.domain.perf.CellCachePolicy]):
+         * isLowRamDevice или куча приложения (memoryClass) до 192 МБ - [LOW_BUDGET], иначе прежние [DEFAULT_BUDGET].
+         * Неизвестный memoryClass (0 и меньше) - прежний бюджет. На качество не влияет: сцена сверх бюджета просто
+         * собирается заново (как первый проход Play).
+         */
+        fun budgetFor(memoryClassMb: Int, lowRam: Boolean): Long =
+            if (lowRam || memoryClassMb in 1..LOW_HEAP_MB) LOW_BUDGET else DEFAULT_BUDGET
+
+        /** Куча приложения (МБ), с которой и ниже устройство считается слабым для кэша сцен. */
+        const val LOW_HEAP_MB = 192
+
         /** Оценка памяти сцены по её массивам (int/float - 4 байта) и картам рамок. */
         fun sceneBytes(s: SceneData): Long =
             256L + 4L * (s.ops.size + s.params.size + s.textureIds.size + s.warpIds.size + s.warpData.size + s.meshIds.size +

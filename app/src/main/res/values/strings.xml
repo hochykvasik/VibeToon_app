@@ -3165,4 +3165,5 @@
     <string name="ui_merge_and_lose_the_animation_undo_re">Слить с потерей анимации (Undo вернёт)</string>
     <string name="ui_frame_baked_into_the_new_layer_the_s">Кадр запечён в новый слой «{}». Исходные слои скрыты, но не изменены: анимация и остальные кадры сохранены (Undo уберёт копию)</string>
     <string name="ui_layers_merged_these_layers_cannot_be">Слито слоёв: {}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)</string>
+    <string name="ui_play_is_heavy_for_this_device_the_pr">Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки</string>
 </resources>

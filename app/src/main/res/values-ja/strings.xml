@@ -3165,4 +3165,5 @@
     <string name="ui_merge_and_lose_the_animation_undo_re">アニメーションを失って結合（Undoで戻せます）</string>
     <string name="ui_frame_baked_into_the_new_layer_the_s">フレームを新しいレイヤー「{}」に焼き込みました。元のレイヤーは非表示ですが変更されていません。アニメーションと他のフレームは保持されます（Undoでコピーを削除）</string>
     <string name="ui_layers_merged_these_layers_cannot_be">結合したレイヤー：{}。これらのレイヤーは下のレイヤーのピクセルに結合できないため、アニメーションは現在のフレームで固定されました（Undoでレイヤーを戻せます）</string>
+    <string name="ui_play_is_heavy_for_this_device_the_pr">この端末では再生が重いため、プレビューを50%に下げました。一時停止とエクスポートは元の品質のままです。軽くするには：「現在のシーンのみ再生」（「シーン」ウィンドウ）、エフェクト付きレイヤーを減らす、オニオンスキンの「再生中は軽量表示」</string>
 </resources>

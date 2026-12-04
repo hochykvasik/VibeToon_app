@@ -2811,6 +2811,7 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Создать общий символ (анимация сохранится)" to R.string.ui_create_a_shared_symbol_animation_is_,
     "Запечь кадр в новый слой (исходные слои скроются)" to R.string.ui_bake_the_frame_into_a_new_layer_sour,
     "Слить с потерей анимации (Undo вернёт)" to R.string.ui_merge_and_lose_the_animation_undo_re,
+    "Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки" to R.string.ui_play_is_heavy_for_this_device_the_pr,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
