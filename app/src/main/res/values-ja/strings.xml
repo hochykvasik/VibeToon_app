@@ -3187,6 +3187,6 @@
     <string name="ui_brush_studio_the_down_arrow_in_the_t">ブラシスタジオ、上の列の下向き矢印</string>
     <string name="ui_the_choice_window_after_export">「書き出し…」の後の選択ウィンドウ</string>
     <string name="ui_the_choice_window_after_import">「読み込む…」の後の選択ウィンドウ</string>
-    <string name="ui_export_in_the_brush_studio_in_landsc">ブラシスタジオの「書き出し…」（横向きでは「QR コード…」）</string>
-    <string name="ui_import_in_the_brush_studio_in_landsc">ブラシスタジオの「読み込む…」（横向きでは「QR コードから…」）</string>
+    <string name="ui_the_choice_window_after_export_in_la">「書き出し…」の後の選択ウィンドウ（横向きでは「QR コード…」）</string>
+    <string name="ui_the_choice_window_after_import_in_la">「読み込む…」の後の選択ウィンドウ（横向きでは「QR コードから…」）</string>
 </resources>

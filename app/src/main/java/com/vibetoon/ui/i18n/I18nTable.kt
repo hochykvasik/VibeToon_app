@@ -2832,8 +2832,8 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "конструктор кистей, стрелка вниз в ряду сверху" to R.string.ui_brush_studio_the_down_arrow_in_the_t,
     "окно выбора после «Экспорт…»" to R.string.ui_the_choice_window_after_export,
     "окно выбора после «Импорт…»" to R.string.ui_the_choice_window_after_import,
-    "«Экспорт…» в конструкторе кистей (в альбомной - «QR-код…»)" to R.string.ui_export_in_the_brush_studio_in_landsc,
-    "«Импорт…» в конструкторе кистей (в альбомной - «Из QR-кода…»)" to R.string.ui_import_in_the_brush_studio_in_landsc,
+    "окно выбора после «Экспорт…» (в альбомной - «QR-код…»)" to R.string.ui_the_choice_window_after_export_in_la,
+    "окно выбора после «Импорт…» (в альбомной - «Из QR-кода…»)" to R.string.ui_the_choice_window_after_import_in_la,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

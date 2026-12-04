@@ -3187,6 +3187,6 @@
     <string name="ui_brush_studio_the_down_arrow_in_the_t">画笔工作室，顶部一行的向下箭头</string>
     <string name="ui_the_choice_window_after_export">“导出…”之后的选择窗口</string>
     <string name="ui_the_choice_window_after_import">“导入…”之后的选择窗口</string>
-    <string name="ui_export_in_the_brush_studio_in_landsc">画笔工作室中的“导出…”（横屏时为“二维码…”）</string>
-    <string name="ui_import_in_the_brush_studio_in_landsc">画笔工作室中的“导入…”（横屏时为“从二维码…”）</string>
+    <string name="ui_the_choice_window_after_export_in_la">“导出…”之后的选择窗口（横屏时为“二维码…”）</string>
+    <string name="ui_the_choice_window_after_import_in_la">“导入…”之后的选择窗口（横屏时为“从二维码…”）</string>
 </resources>

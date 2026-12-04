@@ -3187,6 +3187,6 @@
     <string name="ui_brush_studio_the_down_arrow_in_the_t">brush studio, the down arrow in the top row</string>
     <string name="ui_the_choice_window_after_export">the choice window after “Export…”</string>
     <string name="ui_the_choice_window_after_import">the choice window after “Import…”</string>
-    <string name="ui_export_in_the_brush_studio_in_landsc">“Export…” in the brush studio (in landscape: “QR code…”)</string>
-    <string name="ui_import_in_the_brush_studio_in_landsc">“Import…” in the brush studio (in landscape: “From QR code…”)</string>
+    <string name="ui_the_choice_window_after_export_in_la">the choice window after “Export…” (in landscape: “QR code…”)</string>
+    <string name="ui_the_choice_window_after_import_in_la">the choice window after “Import…” (in landscape: “From QR code…”)</string>
 </resources>
