@@ -14802,6 +14802,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 0.5.5: проект, в котором уже была подсказка о тяжёлом Play (один раз за открытый проект). */
     private var playLoadHintFor: String? = null
+    /** 0.5.5: проект, в котором уже была подсказка «Play отстаёт при фиксированных 75%/50%». */
+    private var playFixedHintFor: String? = null
     private var playSession = 0
     /** Спринт 54: pushScene вызван сменой кадра (setFrame), а не правкой состояния. */
     private var pushForFrame = false
@@ -17812,11 +17814,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         var shownAt = -1L   // 0.4.8: когда показан текущий кадр (для мягкого догоняния на низкой частоте)
         val firstPlay = scene?.start ?: 0
         // 0.4.0: период vsync - запас на дрожание вызова Choreographer (PlaybackSync.elapsedFrames)
-        val vsyncNanos = (1_000_000_000.0 / (RenderHost.view?.display?.refreshRate?.takeIf { it >= 20f } ?: 60f)).toLong()
+        var vsyncNanos = (1_000_000_000.0 / (RenderHost.view?.display?.refreshRate?.takeIf { it >= 20f } ?: 60f)).toLong()
+        // 0.5.5: частота экрана посреди Play (телефон сам переключает 144 <-> 60 Гц) - не чаще раза в полсекунды
+        val refreshWatch = com.vibetoon.domain.render.PlaybackProxy.RefreshRateWatch(autoHz)
+        // 0.5.5: «75%»/«50%», а Play всё равно сильно отстаёт - одна ненавязчивая подсказка за проект
+        val lagMeter = if (com.vibetoon.domain.render.PlaybackProxy.fixedLagHintDue(playProxyMode, projectId, playFixedHintFor))
+            com.vibetoon.domain.render.PlaybackProxy.FixedLagMeter(autoHz) else null
         val cb = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 if (!_playing.value) return
                 if (startNanos < 0) startNanos = frameTimeNanos
+                if (refreshWatch.due(frameTimeNanos) && refreshWatch.accept(runCatching { RenderHost.view?.display?.refreshRate }.getOrNull())) {
+                    // запас на дрожание только растёт: меньший запас мог бы на миг вернуть кадр часов назад (и звук - с начала)
+                    vsyncNanos = maxOf(vsyncNanos, refreshWatch.vsyncNanos())
+                    playAuto.setRefreshHz(refreshWatch.hz)
+                    lagMeter?.setRefreshHz(refreshWatch.hz)
+                    Log.i("VT/Anim", "play refresh -> ${refreshWatch.hz} Hz")
+                }
                 val advanced = com.vibetoon.domain.anim.PlaybackSync.elapsedFrames(frameTimeNanos - startNanos, settings.fps, vsyncNanos)
                 // кадр часов (по нему идёт звук)
                 val target = if (scene != null) com.vibetoon.domain.anim.SceneMath.playFrame(advanced, startFrame, scene, looping)
@@ -17842,6 +17856,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         playLoadHintFor = projectId
                         _state.value = UiState.Message("Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
                     }
+                }
+                if (lagMeter != null && ready && lagMeter.onTick(if (target >= f) target - f else 0) &&
+                    com.vibetoon.domain.render.PlaybackProxy.fixedLagHintDue(playProxyMode, projectId, playFixedHintFor)) {
+                    playFixedHintFor = projectId
+                    Log.i("VT/Anim", "play lags at fixed ${playProxyMode.code}%")
+                    _state.value = UiState.Message("Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
                 }
                 heldSince = if (f == shown && target != shown && !ready) (if (heldSince < 0) frameTimeNanos else heldSince) else -1L
                 if (f != shown) {

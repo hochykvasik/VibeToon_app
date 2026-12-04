@@ -135,11 +135,28 @@ object PlaybackProxy {
     class AutoScale(start: Float = 1f, refreshHz: Float = 60f) {
         var scale: Float = start.coerceIn(MIN_SCALE, 1f)
             private set
-        private val graceTicks = ticksFor(GRACE_TICKS, refreshHz)
-        private val windowTicks = ticksFor(WINDOW, refreshHz)
+        private var graceTicks = ticksFor(GRACE_TICKS, refreshHz)
+        private var windowTicks = ticksFor(WINDOW, refreshHz)
         private var ticks = 0
         private var late = 0
         private var grace = graceTicks
+
+        /** Текущая длина окна в вызовах (для тестов и логов). */
+        val window: Int get() = windowTicks
+
+        /**
+         * 0.5.5: частота экрана сменилась посреди Play (телефон сам переключил 144 <-> 60 Гц). Разогрев и окно
+         * пересчитываются под новую частоту, уже набранные счётчики - пропорционально (та же доля прошедшего времени и
+         * та же доля опозданий). Масштаб не меняется. Возвращает true, если длины изменились.
+         */
+        fun setRefreshHz(hz: Float): Boolean {
+            val g = ticksFor(GRACE_TICKS, hz); val w = ticksFor(WINDOW, hz)
+            if (g == graceTicks && w == windowTicks) return false
+            ticks = rescale(ticks, windowTicks, w); late = rescale(late, windowTicks, w).coerceAtMost(ticks)
+            grace = rescale(grace, graceTicks, g)
+            graceTicks = g; windowTicks = w
+            return true
+        }
 
         /** Один vsync Play: [behind] - на сколько кадров показ отстаёт от часов. Возвращает true, если масштаб снижен. */
         fun onTick(behind: Int): Boolean {
@@ -172,8 +189,102 @@ object PlaybackProxy {
                 if (!hz.isFinite() || hz <= BASE_HZ) return base
                 return maxOf(base, (base * hz.coerceAtMost(240f) / BASE_HZ + 0.5f).toInt())
             }
+
+            /** 0.5.5: счётчик [n] из окна длиной [from] - в окно длиной [to] (та же доля). */
+            fun rescale(n: Int, from: Int, to: Int): Int =
+                if (from <= 0 || n <= 0) 0 else ((n.toLong() * to + from / 2) / from).toInt().coerceIn(0, to)
         }
     }
+
+    /**
+     * 0.5.5: лёгкое слежение за частотой экрана во время Play. Частота читается не чаще раза в [periodNanos]
+     * (по умолчанию полсекунды, по времени vsync - без своих таймеров и без работы на каждом кадре). Принимается только
+     * разумная частота (20-480 Гц), отличающаяся от прежней хотя бы на [MIN_DELTA_HZ]: дрожание 59.94/60 не в счёт.
+     */
+    class RefreshRateWatch(initialHz: Float, private val periodNanos: Long = PERIOD_NANOS) {
+        var hz: Float = sane(initialHz)
+            private set
+        private var lastCheck = Long.MIN_VALUE
+
+        /** Пора ли прочитать частоту на кадре со временем [nowNanos]. Первый вызов только запоминает время. */
+        fun due(nowNanos: Long): Boolean {
+            if (lastCheck == Long.MIN_VALUE || nowNanos < lastCheck) { lastCheck = nowNanos; return false }
+            if (nowNanos - lastCheck < periodNanos) return false
+            lastCheck = nowNanos
+            return true
+        }
+
+        /** Прочитанная частота [read] (null - не удалось). true - частота сменилась и принята. */
+        fun accept(read: Float?): Boolean {
+            if (read == null || !read.isFinite() || read < MIN_HZ || read > MAX_HZ) return false
+            if (kotlin.math.abs(read - hz) < MIN_DELTA_HZ) return false
+            hz = read
+            return true
+        }
+
+        /** Период vsync при текущей частоте. */
+        fun vsyncNanos(): Long = (1_000_000_000.0 / hz).toLong()
+
+        companion object {
+            const val PERIOD_NANOS = 500_000_000L
+            const val MIN_HZ = 20f
+            const val MAX_HZ = 480f
+            const val MIN_DELTA_HZ = 2f
+
+            fun sane(hz: Float): Float = if (hz.isFinite() && hz >= MIN_HZ && hz <= MAX_HZ) hz else AutoScale.BASE_HZ
+        }
+    }
+
+    /**
+     * 0.5.5: при фиксированных «75%»/«50%» Play всё равно СИЛЬНО отстаёт: опоздание на [AutoScale.LATE_FRAMES]+ кадров
+     * хотя бы в [LATE_PERCENT]% вызовов [STRONG_WINDOWS] окна подряд (окно - [WINDOW] вызовов на 60 Гц, ~1.5 с; всего
+     * ~3 с после разогрева ~1 с). Такты, на которых кадр ждёт загрузку своих рисунков, вызывающий не передаёт (как у
+     * «Авто»). Срабатывает один раз за Play; масштаб ничего не меняет - только повод для подсказки.
+     */
+    class FixedLagMeter(refreshHz: Float = 60f) {
+        private var graceTicks = AutoScale.ticksFor(GRACE_TICKS, refreshHz)
+        private var windowTicks = AutoScale.ticksFor(WINDOW, refreshHz)
+        private var grace = graceTicks
+        private var ticks = 0
+        private var late = 0
+        private var badWindows = 0
+        var fired = false
+            private set
+
+        /** Один vsync Play: [behind] - отставание показа от часов в кадрах. true - один раз, когда отставание устойчивое. */
+        fun onTick(behind: Int): Boolean {
+            if (fired) return false
+            if (grace > 0) { grace--; return false }
+            ticks++
+            if (behind >= AutoScale.LATE_FRAMES) late++
+            if (ticks < windowTicks) return false
+            val bad = late * 100 >= ticks * LATE_PERCENT
+            ticks = 0; late = 0
+            badWindows = if (bad) badWindows + 1 else 0
+            if (badWindows < STRONG_WINDOWS) return false
+            fired = true
+            return true
+        }
+
+        /** Частота экрана сменилась посреди Play - окна в вызовах пересчитываются (как у [AutoScale.setRefreshHz]). */
+        fun setRefreshHz(hz: Float) {
+            val g = AutoScale.ticksFor(GRACE_TICKS, hz); val w = AutoScale.ticksFor(WINDOW, hz)
+            ticks = AutoScale.rescale(ticks, windowTicks, w); late = AutoScale.rescale(late, windowTicks, w).coerceAtMost(ticks)
+            grace = AutoScale.rescale(grace, graceTicks, g)
+            graceTicks = g; windowTicks = w
+        }
+
+        companion object {
+            const val GRACE_TICKS = 60
+            const val WINDOW = 90
+            const val LATE_PERCENT = 50
+            const val STRONG_WINDOWS = 2
+        }
+    }
+
+    /** 0.5.5: подсказка при фиксированном масштабе - только «75%»/«50%», один раз за открытый проект. */
+    fun fixedLagHintDue(mode: Mode, project: String?, shownFor: String?): Boolean =
+        (mode == Mode.P75 || mode == Mode.P50) && project != null && project != shownFor
 }
 
 /**
