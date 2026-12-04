@@ -7937,8 +7937,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _mergeGuard = MutableStateFlow<MergeGuard?>(null)
     val mergeGuard: StateFlow<MergeGuard?> = _mergeGuard.asStateFlow()
 
-    private fun mediaKindOf(id: Int): MediaKind? = media.firstOrNull { it.id == id }?.kind
-
     /** 0.5.3: покадровый слой из двух и более рисунков - снимок кадра оставил бы только рисунок текущего кадра. */
     private fun mergeFramesLayer(id: Int): Boolean = media.firstOrNull { it.id == id }?.let { it.kind == MediaKind.IMAGE && it.cells.size >= 2 } == true
 
