@@ -2880,4 +2880,12 @@ Play отстаёт даже при уменьшенном «Разрешени�
 Весь кадр|Whole image
 QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG|QR code not recognized. Try a sharper photo or screenshot, or the original PNG
 Рамка слишком мала: обведите QR-код целиком|The frame is too small: enclose the whole QR code
+Сетка привязана к рисунку на этом кадре: другие рисунки слоя она больше не деформирует|The mesh is now bound to the drawing on this frame: it no longer deforms the layer's other drawings
+Рисунок с сеткой удалён: создайте сетку заново («Авто-сетка»)|The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)
+Сетка этого слоя - на рисунке кадра {}. Перейдите к нему или нажмите «Авто-сетка», чтобы перенести сетку на этот рисунок|This layer's mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing
+Сетка: {} вершин · сетка перенесена на этот рисунок|Mesh: {} vertices · mesh moved to this drawing
+Сетка по контуру: {} вершин · сетка перенесена на этот рисунок|Outline mesh: {} vertices · mesh moved to this drawing
+Сетка - на рисунке кадра {}|Mesh is on the drawing at frame {}
+Рисунок с сеткой удалён|The drawing with the mesh was deleted
+К рисунку с сеткой|Go to mesh drawing
 """

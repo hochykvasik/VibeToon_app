@@ -3203,4 +3203,12 @@
     <string name="ui_whole_image">Whole image</string>
     <string name="ui_qr_code_not_recognized_try_a_sharper">QR code not recognized. Try a sharper photo or screenshot, or the original PNG</string>
     <string name="ui_the_frame_is_too_small_enclose_the_w">The frame is too small: enclose the whole QR code</string>
+    <string name="ui_the_mesh_is_now_bound_to_the_drawing">The mesh is now bound to the drawing on this frame: it no longer deforms the layer\'s other drawings</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete">The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)</string>
+    <string name="ui_this_layer_s_mesh_is_on_the_drawing_">This layer\'s mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing</string>
+    <string name="ui_mesh_vertices_mesh_moved_to_this_dra">Mesh: {} vertices · mesh moved to this drawing</string>
+    <string name="ui_outline_mesh_vertices_mesh_moved_to_">Outline mesh: {} vertices · mesh moved to this drawing</string>
+    <string name="ui_mesh_is_on_the_drawing_at_frame">Mesh is on the drawing at frame {}</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete_2">The drawing with the mesh was deleted</string>
+    <string name="ui_go_to_mesh_drawing">Go to mesh drawing</string>
 </resources>

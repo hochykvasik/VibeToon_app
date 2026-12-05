@@ -2848,6 +2848,10 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Весь кадр" to R.string.ui_whole_image,
     "QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG" to R.string.ui_qr_code_not_recognized_try_a_sharper,
     "Рамка слишком мала: обведите QR-код целиком" to R.string.ui_the_frame_is_too_small_enclose_the_w,
+    "Сетка привязана к рисунку на этом кадре: другие рисунки слоя она больше не деформирует" to R.string.ui_the_mesh_is_now_bound_to_the_drawing,
+    "Рисунок с сеткой удалён: создайте сетку заново («Авто-сетка»)" to R.string.ui_the_drawing_with_the_mesh_was_delete,
+    "Рисунок с сеткой удалён" to R.string.ui_the_drawing_with_the_mesh_was_delete_2,
+    "К рисунку с сеткой" to R.string.ui_go_to_mesh_drawing,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -2863,6 +2867,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Текстуры\\ уменьшены\\ до\\ (.+?)\\ px,\\ чтобы\\ поместиться\\ в\\ QR\\-код:\\ форма\\ штампа\\ и\\ узор\\ сохранятся,\\ но\\ станут\\ мягче\\.\\ Полное\\ качество\\ \\-\\ пакет\\ \\.vtbrush\$" to R.string.ui_textures_were_reduced_to_px_to_fit_i,
     "^Текстура\\ не\\ поместилась\\ в\\ QR\\-код\\ \\((.+?)\\):\\ получатель\\ увидит\\ кисть\\ без\\ неё\\.\\ Чтобы\\ передать\\ кисть\\ с\\ текстурой,\\ отправьте\\ пакет\\ \\.vtbrush\$" to R.string.ui_the_texture_did_not_fit_in_the_qr_co,
     "^Кадр\\ запечён\\ в\\ новый\\ слой\\ «(.+?)»\\.\\ Исходные\\ слои\\ скрыты,\\ но\\ не\\ изменены:\\ анимация\\ и\\ остальные\\ кадры\\ сохранены\\ \\(Undo\\ уберёт\\ копию\\)\$" to R.string.ui_frame_baked_into_the_new_layer_the_s,
+    "^Сетка\\ этого\\ слоя\\ \\-\\ на\\ рисунке\\ кадра\\ (.+?)\\.\\ Перейдите\\ к\\ нему\\ или\\ нажмите\\ «Авто\\-сетка»,\\ чтобы\\ перенести\\ сетку\\ на\\ этот\\ рисунок\$" to R.string.ui_this_layer_s_mesh_is_on_the_drawing_,
     "^Ключей:\\ (.+?)\\.\\ Ключ\\ времени\\ всегда\\ Hold:\\ символ\\ мгновенно\\ переключается\\ на\\ кадр\\ маркера\\ и\\ держит\\ его\\ до\\ следующего\\ ключа\\.\$" to R.string.ui_keys_a_time_key_is_always_hold_the_s,
     "^Слито\\ слоёв:\\ (.+?)\\.\\ Эти\\ слои\\ нельзя\\ слить\\ в\\ пиксели\\ нижнего,\\ поэтому\\ анимация\\ застыла\\ на\\ текущем\\ кадре\\ \\(Undo\\ вернёт\\ слои\\)\$" to R.string.ui_layers_merged_these_layers_cannot_be,
     "^«(.+?)»\\ правее,\\ за\\ краем\\ панели\\ «(.+?)»:\\ проведите\\ по\\ панели\\ пальцем\\ справа\\ налево\\ \\-\\ кнопки\\ уедут\\ влево,\\ и\\ она\\ появится\$" to R.string.ui_is_further_right_past_the_edge_of_th,
@@ -2913,6 +2918,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Картинка\\ «(.+?)»\\ вписана\\ в\\ холст:\\ разместите\\ её\\ рамкой\\ «Трансформ»\$" to R.string.ui_image_fits_the_canvas_place_it_with_,
     "^Кадры\\ по\\ порядку\\ имён\\ файлов,\\ по\\ одному\\ кадру\\ проекта\\ \\((.+?)\\ fps\\)\$" to R.string.ui_frames_in_file_name_order_one_projec,
     "^Импортировано\\ кистей:\\ (.+?),\\ пропущено\\ с\\ повреждённой\\ текстурой:\\ (.+?)\$" to R.string.ui_brushes_imported_skipped_with_a_dama,
+    "^Сетка\\ по\\ контуру:\\ (.+?)\\ вершин\\ ·\\ сетка\\ перенесена\\ на\\ этот\\ рисунок\$" to R.string.ui_outline_mesh_vertices_mesh_moved_to_,
     "^Слито\\ в\\ «(.+?)»:\\ ключи,\\ кости\\ и\\ деформеры\\ нижнего\\ слоя\\ сохранены\$" to R.string.ui_merged_into_the_lower_layer_s_keys_b,
     "^Длина\\ группы\\ не\\ меняется:\\ рисунки\\ уже\\ (.+?)\\ кадров\\ или\\ нет\\ места\$" to R.string.ui_group_length_unchanged_drawings_are_,
     "^Холст\\ (.+?)×(.+?):\\ слои\\ масштабированы\\.\\ Отмена\\ через\\ Undo\\ недоступна\$" to R.string.ui_canvas_layers_scaled_undo_is_unavail,
@@ -2944,6 +2950,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Проект\\ создан\\ в\\ более\\ новой\\ версии\\ приложения\\ \\(v(.+?)\\)\$" to R.string.ui_project_was_created_by_a_newer_app_v,
     "^Слишком\\ глубокая\\ вложенность\\ символов\\ \\(максимум\\ (.+?)\\)\$" to R.string.ui_symbols_are_nested_too_deeply_maximu,
     "^Выделено\\ рисунков:\\ (.+?)\\ \\-\\ «Копировать»\\ или\\ «Вырезать»\$" to R.string.ui_drawings_selected_copy_or_cut,
+    "^Сетка:\\ (.+?)\\ вершин\\ ·\\ сетка\\ перенесена\\ на\\ этот\\ рисунок\$" to R.string.ui_mesh_vertices_mesh_moved_to_this_dra,
     "^Холст\\ обрезан\\ до\\ (.+?)×(.+?)\\.\\ Отмена\\ через\\ Undo\\ недоступна\$" to R.string.ui_canvas_cropped_to_undo_is_unavailabl,
     "^Текстовые\\ слои\\ PSD\\ стали\\ редактируемым\\ текстом:\\ (.+?)\$" to R.string.ui_psd_text_layers_became_editable_text_3,
     "^Импортировано\\ кистей:\\ (.+?),\\ пропущено\\ повреждённых:\\ (.+?)\$" to R.string.ui_brushes_imported_damaged_skipped,
@@ -3042,6 +3049,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^GIF\\ импортирован:\\ (.+?)\\ кадров\$" to R.string.ui_gif_imported_frames,
     "^Наклон\\ пера\\ (.+?)°\\ →\\ толщина\\ ×(.+?)\$" to R.string.ui_pen_tilt_thickness,
     "^VibeToon:\\ экспорт\\ ждёт\\ (.+?)\\ %\$" to R.string.ui_vibetoon_export_waiting,
+    "^Сетка\\ \\-\\ на\\ рисунке\\ кадра\\ (.+?)\$" to R.string.ui_mesh_is_on_the_drawing_at_frame,
     "^Лишние\\ данные\\ в\\ позиции\\ (.+?)\$" to R.string.ui_extra_data_at_position,
     "^Настройки\\ инструмента\\ «(.+?)»\$" to R.string.ui_tool_settings,
     "^Маркеры\\ продублированы:\\ (.+?)\$" to R.string.ui_markers_duplicated,

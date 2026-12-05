@@ -1634,12 +1634,16 @@ private fun MeshToolRow(vm: MainViewModel) {
     val overlay by vm.meshOverlay.collectAsStateWithLifecycle()
     val fx by vm.fx.collectAsStateWithLifecycle()
     val tool by vm.meshTool.collectAsStateWithLifecycle()
+    // 0.5.9: сетка покадрового слоя принадлежит одному рисунку; на других рисунках - подсказка, где она
+    val elsewhere by vm.meshElsewhere.collectAsStateWithLifecycle()
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             when {
+                elsewhere > 0 -> "Сетка - на рисунке кадра $elsewhere"
+                elsewhere == 0 -> "Рисунок с сеткой удалён"
                 overlay.points.isEmpty() -> "Сетка: выберите слой"
                 tool == MeshTool.PIN_ADD -> "Тап по рисунку ставит пин"
                 tool == MeshTool.PIN_MOVE -> if (fx) "FX вкл: пин пишется в ключи" else "FX выкл: тяните пин (форма привязки)"
@@ -1652,6 +1656,9 @@ private fun MeshToolRow(vm: MainViewModel) {
             },
             fontSize = 12.sp, maxLines = 1, softWrap = false
         )
+        if (elsewhere > 0) OutlinedButton(onClick = vm::goToMeshDrawing, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            Text("К рисунку с сеткой", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
         val pin by vm.pinInfo.collectAsStateWithLifecycle()
         if (tool == MeshTool.SMUDGE) {
             val bm by vm.brushMode.collectAsStateWithLifecycle()
@@ -1683,7 +1690,7 @@ private fun MeshToolRow(vm: MainViewModel) {
             if (skinned) com.vibetoon.ui.IconText(Icons.Default.Check, "Кости") else Text("Кости", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         OutlinedButton(
-            onClick = vm::resetMesh, enabled = overlay.points.isNotEmpty(),
+            onClick = vm::resetMesh, enabled = overlay.points.isNotEmpty() || elsewhere >= 0,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)
         ) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
     }
