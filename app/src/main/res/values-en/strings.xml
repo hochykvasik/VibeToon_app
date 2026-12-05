@@ -3211,4 +3211,16 @@
     <string name="ui_mesh_is_on_the_drawing_at_frame">Mesh is on the drawing at frame {}</string>
     <string name="ui_the_drawing_with_the_mesh_was_delete_2">The drawing with the mesh was deleted</string>
     <string name="ui_go_to_mesh_drawing">Go to mesh drawing</string>
+    <string name="ui_select_all_frames">Select all frames</string>
+    <string name="ui_frames_selected_a_new_effect_will_ap">Frames selected: {} - a new effect will apply only to them</string>
+    <string name="ui_all_frames_of_the_layer_selected">All frames of the layer selected: {}</string>
+    <string name="ui_select_frames_by_long_pressing_drawi">Select frames by long-pressing drawings on a frame-by-frame layer</string>
+    <string name="ui_to_all_frames">To all frames</string>
+    <string name="ui_on_all_frames">On all frames</string>
+    <string name="ui_to_selected_frames">To selected frames ({})</string>
+    <string name="ui_on_frames">On frames: {}</string>
+    <string name="ui_effect_on_all_frames_of_the_layer">Effect “{}” - on all frames of the layer</string>
+    <string name="ui_effect_on_selected_frames">Effect “{}” - on selected frames: {}</string>
+    <string name="ui_per_frame_effects_are_for_frame_by_f">Per-frame effects are for frame-by-frame layers, not groups</string>
+    <string name="ui_the_effect_is_already_on_these_frame">The effect is already on these frames</string>
 </resources>

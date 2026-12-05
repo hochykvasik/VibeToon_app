@@ -2888,4 +2888,16 @@ QR-код не распознан. Попробуйте более чёткий 
 Сетка - на рисунке кадра {}|Mesh is on the drawing at frame {}
 Рисунок с сеткой удалён|The drawing with the mesh was deleted
 К рисунку с сеткой|Go to mesh drawing
+Выбрать все кадры|Select all frames
+Выделено кадров: {} - новый эффект добавится только на них|Frames selected: {} - a new effect will apply only to them
+Выделены все кадры слоя: {}|All frames of the layer selected: {}
+Выделите кадры долгим нажатием на рисунки покадрового слоя|Select frames by long-pressing drawings on a frame-by-frame layer
+На все кадры|To all frames
+На всех кадрах|On all frames
+На выделенные кадры ({})|To selected frames ({})
+На кадрах: {}|On frames: {}
+Эффект «{}» - на всех кадрах слоя|Effect “{}” - on all frames of the layer
+Эффект «{}» - на выделенных кадрах: {}|Effect “{}” - on selected frames: {}
+Эффект на кадрах - у покадрового слоя, не у группы|Per-frame effects are for frame-by-frame layers, not groups
+Эффект уже на этих кадрах|The effect is already on these frames
 """

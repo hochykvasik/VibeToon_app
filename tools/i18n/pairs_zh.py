@@ -3177,6 +3177,18 @@ Outline mesh: {} vertices · mesh moved to this drawing|轮廓网格：{} 个顶
 Mesh is on the drawing at frame {}|网格位于第 {} 帧的画上
 The drawing with the mesh was deleted|带网格的画已删除
 Go to mesh drawing|转到网格所在的画
+Select all frames|选择所有帧
+Frames selected: {} - a new effect will apply only to them|已选帧：{} - 新效果只会应用到这些帧
+All frames of the layer selected: {}|已选中图层的所有帧：{}
+Select frames by long-pressing drawings on a frame-by-frame layer|长按逐帧图层上的画来选择帧
+To all frames|应用到所有帧
+On all frames|作用于所有帧
+To selected frames ({})|应用到所选帧（{}）
+On frames: {}|作用帧数：{}
+Effect “{}” - on all frames of the layer|效果“{}” - 作用于图层的所有帧
+Effect “{}” - on selected frames: {}|效果“{}” - 作用于所选帧：{}
+Per-frame effects are for frame-by-frame layers, not groups|按帧效果用于逐帧图层，不能用于组
+The effect is already on these frames|效果已作用于这些帧
 """
 
 ZH_BY_RU = r"""

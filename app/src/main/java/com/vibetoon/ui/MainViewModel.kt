@@ -3760,7 +3760,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ghostById[id]?.let { g -> return@associateWith ghostTransform(g).let { o -> o.copy(opacity = o.opacity * g.alpha) } }   // призрак кальки идёт за своим слоем
             tweenGhostTransform(id)?.let { return@associateWith it }   // 0.3.5: призрак твиннинга - узел на кадре t ± шаг
             val t0 = effective(id)
-            val t = fxLayers[id]?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, _animation.value, _frame.value, _animation.value.settings.fps)) } ?: t0
+            val t = fxOf(id, _frame.value)?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, _animation.value, _frame.value, _animation.value.settings.fps)) } ?: t0
             val c = _clips.value[id]
             if (layerProps[id]?.visible == false || (c != null && !c.visibleAt(_frame.value)) || id in gaps) t.copy(opacity = 0f)   // глаз выключен: слой не рисуется
             else if (id in ctxIds) t.copy(opacity = t.opacity * ctxAlpha)
@@ -3835,8 +3835,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, tweenLinks(), tweenBones(boneHeads()), inputs.warps,
             tweenBoneSet(independentBones()), tweenMeshes(meshesNow()), inputs.perspectives, tweenBones(boneTails()), tweenSkins(effectiveSkins()), turbNow(), fxNow(), cameraIdNow(),
             options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = dense, leafPivots = withTweenGhosts(pivotOverrides),
-            stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxLayers, _animation.value, _frame.value),
-            stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxLayers, _animation.value, _frame.value),
+            stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxAt(_frame.value), _animation.value, _frame.value),
+            stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxAt(_frame.value), _animation.value, _frame.value),
             layerMasks = options.layerMasks, maskSources = options.maskSources,
             pathPlaces = options.pathPlaces { lid -> effective(com.vibetoon.domain.anim.PathLayerMath.progressId(lid)).dx } + tweenPathPlaces(options),
             virtualNodes = tweenVirtualNodes(),   // 0.3.6: водители призраков твиннинга вне дерева
@@ -4600,6 +4600,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fxLayers = snap.fx
         pinLayers = snap.pins
         setProps(snap.lprops)
+        // 0.5.9 (дополнение): выделение рисунков - только рисунки, которые есть после Undo/Redo (рамка не висит над пустым местом)
+        // и на тех же рисунках, если Undo/Redo сдвинули их (сопоставление по файлу, как при правках)
+        _cellPick.value = _cellPick.value?.let { p ->
+            val was = oldMedia.firstOrNull { it.id == p.first }?.cells
+            val now = cellsOf(p.first)
+            if (was != null && now != null) p.first to com.vibetoon.domain.project.FramePick.followed(p.second, was, now) else p
+        }.let { com.vibetoon.domain.project.FramePick.pruned(it, ::cellsOf) }
         _pathRevision.value++   // спринт 38: панель «Положение на пути» перечитывает значение
         refreshFxState()
         _turb.value = turbTarget()?.let { turbEffective(it) }
@@ -4834,8 +4841,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             base[id]?.let { base[newId] = it }
             _animation.value.tracks[id]?.let { tr -> _animation.value = _animation.value.copy(tracks = _animation.value.tracks + (newId to AnimationTrack(newId, tr.keys))) }
         } else effective(id).let { if (it != LayerTransform()) base[newId] = it }   // спринт 51: как на текущем кадре, без ключей
-        fxLayers[id]?.let { effects ->
-            fxLayers = fxLayers + (newId to effects)
+        fxLayers[id]?.let { effects0 ->
+            // 0.5.9 (дополнение): эффект на выбранных рисунках - на тех же по порядку рисунках копии (у копии свои файлы)
+            val effects = com.vibetoon.domain.project.EffectScope.cloned(effects0, item.cells, copy.cells, _frame.value)
+            if (effects.isNotEmpty()) fxLayers = fxLayers + (newId to effects)
             if (withAnimation) copyEffectTracks(id, newId)
         }
         cloneDeformers(id, newId, withAnimation)   // спринт 51: копия деформируется так же (раньше Warp/Mesh терялись)
@@ -6890,7 +6899,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val anim = _animation.value
         val c = _clips.value[id]
         val t0 = c?.let { anim.evaluate(id, it.animFrame(f), base[id]) } ?: anim.evaluate(id, f, base[id])
-        val t = fxLayers[id]?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, anim, f, anim.settings.fps)) } ?: t0
+        val t = fxOf(id, f)?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, anim, f, anim.settings.fps)) } ?: t0
         return if (layerProps[id]?.visible == false || (c != null && !c.visibleAt(f))) t.copy(opacity = 0f) else t
     }
 
@@ -7372,7 +7381,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         followMeshOwner(id, media[i].cells, cells, media[i].file, renamed)   // 0.5.9: сетка остаётся у своего рисунка
+        followPick(id, media[i].cells, cells, renamed)   // 0.5.9 (дополнение): рамка выделения - на тех же рисунках
         media[i] = media[i].copy(cells = cells)
+        followFxCells(id, renamed.mapValues { listOf(it.value) }, keepOld = false)   // 0.5.9 (дополнение): и эффекты рисунка
         rebuildLayers()
         markDirty()
         if (goto != _frame.value) setFrame(goto) else { updateCells(goto); refreshOnion() }
@@ -7395,6 +7406,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         followMeshOwner(id, media[i].cells, edit.cells, media[i].file)   // 0.5.9: первый «+ Кадр» - сетка у исходного рисунка
+        followPick(id, media[i].cells, edit.cells)   // 0.5.9 (дополнение): рамка выделения - на тех же рисунках после сдвига
         val oldDuration = duration()
         var note = message
         val target = durationAfterCells(id, media[i].cells, edit, allowShrink)
@@ -7560,6 +7572,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
             }
             commitCellEdit(m.id, edit, "Кадр продублирован: ${edit.target + 1}")
+            followFxCells(m.id, mapOf(cur.file to listOf("assets/$name")), keepOld = true)   // 0.5.9 (дополнение): копия - с эффектами рисунка
           } finally { pendingEntryEnd() }
         }
     }
@@ -7698,6 +7711,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearCellPick() { _cellPick.value = null }
 
+    /** 0.5.9 (дополнение): рисунки слоя [id] изменились ([old] -> [new]) - выделение остаётся на тех же рисунках (по файлу). */
+    private fun followPick(id: Int, old: List<FrameCell>, new: List<FrameCell>, renamed: Map<String, String> = emptyMap()) {
+        val p = _cellPick.value?.takeIf { it.first == id } ?: return
+        val next = com.vibetoon.domain.project.FramePick.followed(p.second, old, new, renamed)
+        if (next !== p.second) _cellPick.value = if (next.isEmpty()) null else id to next
+    }
+
+    /**
+     * 0.5.9 (дополнение): «Выбрать все кадры» - выделить все рисунки покадрового слоя (кнопка появляется, когда выделено
+     * больше двух рисунков). Выделение не пишется в историю: Undo/Redo правок рисунков его не теряет и не путает.
+     */
+    fun pickAllCells() {
+        if (_playing.value) return
+        val id = _cellPick.value?.first ?: _selected.value ?: return
+        val m = media.firstOrNull { it.id == id && it.kind == MediaKind.IMAGE } ?: return
+        if (m.cells.size < 2) return
+        val all = com.vibetoon.domain.project.FramePick.all(m.cells)
+        _cellPick.value = id to all
+        if (_selected.value != id) selectLayer(id)
+        _state.value = UiState.Message("Выделены все кадры слоя: ${all.size}")
+    }
+
+    /** 0.5.9 (дополнение): выделенные рисунки покадрового слоя [id] (начала, только существующие) или пусто. */
+    private fun pickedCellsOf(id: Int): Set<Int> {
+        val cells = cellsOf(id) ?: return emptySet()
+        return _cellPick.value?.takeIf { it.first == id }?.second?.let { com.vibetoon.domain.project.FrameClipboard.valid(it, cells) } ?: emptySet()
+    }
+
     // ---- 0.4.8: групповые действия над выделенными рисунками ([com.vibetoon.domain.project.FrameGroup]) ----
 
     /** Выделенная группа (2+ рисунка) слоя [m] или null - тогда действия правят один рисунок, как раньше. */
@@ -7761,6 +7802,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = UiState.Message(if (!ok) "Не удалось скопировать рисунок" else "Слой изменился: кадр не добавлен"); return@launch
             }
             commitGroup(m, r, "Группа продублирована: ${names.size} рисунков с кадра ${r.edit.target + 1}", undoKey = null, allowShrink = false)
+            // 0.5.9 (дополнение): копия рисунка с эффектом выглядит так же - эффект и на копии (Undo - вместе с группой)
+            followFxCells(m.id, src.indices.groupBy({ src[it].file }, { "assets/${names[it]}" }), keepOld = true)
           } finally {
             // имена «в работе» больше не нужны: файлы либо записаны (их видит exists()), либо удалены
             cellNamesInFlight.removeAll(names.toSet())
@@ -7831,6 +7874,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             _cellPick.value = null
             commitCellEdit(m.id, edit, "Вставлено рисунков: ${names.size} с кадра ${at + 1}")
+            // 0.5.9 (дополнение): вставка в тот же слой - копии рисунков с эффектом получают его
+            followFxCells(m.id, clip.entries.indices.groupBy({ clip.entries[it].file }, { "assets/${names[it]}" }), keepOld = true)
           } finally { pendingEntryEnd() }
         }
     }
@@ -11455,6 +11500,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 checkpoint("grow-layer", force = true)
                 val index = media.indexOfFirst { it.id == m.id }
                 media[index] = grown.copy(cells = cells, file = if (projects.fileOf(pid, names.getValue(m.file)).exists()) names.getValue(m.file) else m.file)
+                followFxCells(m.id, names.mapValues { listOf(it.value) }, keepOld = false)   // 0.5.9 (дополнение): эффекты рисунков - на новые файлы
                 pivotOverrides = nextPivots
                 published = true
                 rebuildLayers(); pushScene()
@@ -13747,8 +13793,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (now != LayerTransform()) base[to] = com.vibetoon.domain.raster.LayerDetach.transform(now, k)
         }
         _clips.value[from]?.let { _clips.value = _clips.value + (to to it) }
-        fxLayers[from]?.let { effects ->
-            fxLayers = fxLayers + (to to effects)
+        fxLayers[from]?.let { effects0 ->
+            // 0.5.9 (дополнение): эффект на выбранных рисунках покадрового слоя - по рисункам копии
+            val effects = com.vibetoon.domain.project.EffectScope.cloned(effects0, media.firstOrNull { it.id == from }?.cells.orEmpty(),
+                media.firstOrNull { it.id == to }?.cells.orEmpty(), _frame.value)
+            if (effects.isNotEmpty()) fxLayers = fxLayers + (to to effects)
             if (animated) copyEffectTracks(from, to)
         }
         cloneDeformers(from, to, animated)
@@ -15311,7 +15360,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun fxNow(): Map<Int, List<FloatArray>> {
         // 0.3.5: список листьев для затемнения перехода сцены - только когда переход идёт (раньше - HashSet всех слоёв на каждом кадре)
         val look = sceneLookNow()
-        val base = sceneLookFx(fxRecords(fxLayers, _colors.value, _animation.value, _frame.value, _animation.value.settings.fps), look, if (look.overlay > 0f) leafIdsForLook() else emptySet())
+        val base = sceneLookFx(fxRecords(fxAt(_frame.value), _colors.value, _animation.value, _frame.value, _animation.value.settings.fps), look, if (look.overlay > 0f) leafIdsForLook() else emptySet())
         if (ghosts.isEmpty() && tweenGhostNodes.isEmpty()) return base
         val out = HashMap(base)
         for (g in ghosts) if (g.tint) out[g.id] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f))   // оттенок кадров-ориентиров (спринт 37: цвета до/после из настроек)
@@ -15332,6 +15381,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (r.isNotEmpty()) out[id] = r
         }
         return out
+    }
+
+    /** 0.5.9 (дополнение): эффекты слоёв на кадре [frame]: эффект на выбранных рисунках покадрового слоя - только на их кадрах. */
+    private fun fxAt(frame: Int): Map<Int, List<Effect>> = com.vibetoon.domain.project.EffectScope.active(fxLayers, frame, ::cellsOf)
+
+    /** 0.5.9 (дополнение): эффекты слоя [id] на кадре [frame] (без наборов рисунков - тот же список, без поиска рисунков). */
+    private fun fxOf(id: Int, frame: Int): List<Effect>? = fxLayers[id]?.let { l ->
+        if (l.none { it.cells != null }) l else com.vibetoon.domain.project.EffectScope.at(l, cellsOf(id), frame)
+    }
+
+    /**
+     * 0.5.9 (дополнение): рисунки слоя [id] переименованы или скопированы ([map]: старый файл -> новые): эффекты на
+     * выбранных рисунках идут за ними. Вызывается после записи истории правки рисунков - одна запись Undo вместе с ней.
+     */
+    private fun followFxCells(id: Int, map: Map<String, List<String>>, keepOld: Boolean) {
+        val l = fxLayers[id] ?: return
+        if (map.isEmpty() || l.none { it.cells != null }) return
+        val have = cellsOf(id)?.mapTo(HashSet()) { it.file } ?: return
+        val m = map.mapValues { (_, v) -> v.filter { it in have } }.filterValues { it.isNotEmpty() }
+        val n = com.vibetoon.domain.project.EffectScope.follow(l, m, keepOld)
+        if (n === l) return
+        fxLayers = fxLayers + (id to n)
+        refreshFxState()
+        pushScene()
+    }
+
+    /**
+     * 0.5.9 (дополнение): эффект [index] выделенного слоя - на выделенные рисунки покадрового слоя одной правкой (одна
+     * запись Undo). Невыделенные рисунки рисуются без него; все рисунки выделены - эффект на всём слое.
+     */
+    fun applyEffectToPickedFrames(index: Int) {
+        if (_playing.value) return
+        if (selectedEffectGroup() != null) { _state.value = UiState.Message("Эффект на кадрах - у покадрового слоя, не у группы"); return }
+        val t = warpTarget() ?: return
+        if (isLockedId(t)) { lockedNotice(); return }
+        val cells = cellsOf(t).orEmpty()
+        val picked = pickedCellsOf(t)
+        if (cells.size < 2 || picked.isEmpty()) { _state.value = UiState.Message("Выделите кадры долгим нажатием на рисунки покадрового слоя"); return }
+        val e = fxLayers[t]?.getOrNull(index) ?: return
+        val files = com.vibetoon.domain.project.EffectScope.forPicked(cells, picked)
+        val title = com.vibetoon.domain.anim.EffectMath.def(e.type)?.title ?: ""
+        if (e.cells == files) { _state.value = UiState.Message("Эффект уже на этих кадрах"); return }
+        editFx("fx-cells", force = true) { l -> l.toMutableList().also { it[index] = com.vibetoon.domain.project.EffectScope.scoped(e, files) } }
+        _state.value = UiState.Message(if (files == null) "Эффект «$title» - на всех кадрах слоя" else "Эффект «$title» - на выделенных кадрах: ${picked.size}")
+    }
+
+    /** 0.5.9 (дополнение): эффект [index] снова на всех кадрах слоя (одна запись Undo). */
+    fun applyEffectToAllFrames(index: Int) {
+        if (_playing.value) return
+        if (selectedEffectGroup() != null) return
+        val t = warpTarget() ?: return
+        if (isLockedId(t)) { lockedNotice(); return }
+        val e = fxLayers[t]?.getOrNull(index) ?: return
+        if (e.cells == null) return
+        editFx("fx-cells", force = true) { l -> l.toMutableList().also { it[index] = e.copy(cells = null) } }
+        _state.value = UiState.Message("Эффект «${com.vibetoon.domain.anim.EffectMath.def(e.type)?.title ?: ""}» - на всех кадрах слоя")
     }
 
     private fun editFx(key: String, force: Boolean = false, target: Int? = null, change: (List<Effect>) -> List<Effect>) {
@@ -15366,7 +15471,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }) { _fxLibrary.value = false; return }
         val t = warpTarget() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
         if ((fxLayers[t]?.size ?: 0) >= EffectMath.MAX_PER_LAYER) { _state.value = UiState.Message("На слое не больше ${EffectMath.MAX_PER_LAYER} эффектов"); return }
-        editFx("fx-add", force = true) { com.vibetoon.domain.anim.EffectTracks.assignSlots(it + e) }
+        // 0.5.9 (дополнение): выделены кадры покадрового слоя - новый эффект сразу на них (одна запись Undo)
+        val cells = cellsOf(t).orEmpty()
+        val picked = if (cells.size >= 2) pickedCellsOf(t) else emptySet()
+        val files = if (picked.isEmpty()) null else com.vibetoon.domain.project.EffectScope.forPicked(cells, picked)
+        editFx("fx-add", force = true) { com.vibetoon.domain.anim.EffectTracks.assignSlots(it + e.copy(cells = files)) }
+        if (files != null) _state.value = UiState.Message("Эффект «${EffectMath.def(type)?.title ?: ""}» - на выделенных кадрах: ${picked.size}")
         _fxLibrary.value = false
     }
 
@@ -18585,12 +18695,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 plan += session!!.textures.plan(tm.id, "fx:" + tm.fx.stateKey(tSec, fpsP), 0L, render)
             }
             val batch = if (session != null && plan.isNotEmpty()) session.textures.batch(plan).also { session.track(it) } else null
+            // 0.5.9 (дополнение): эффекты на выбранных рисунках покадрового слоя - только на кадрах этих рисунков (как на холсте)
+            val fxf = com.vibetoon.domain.project.EffectScope.active(fxl, pf) { lid -> cellsExp[lid] }
             val groupInputs = com.vibetoon.domain.render.GroupSceneInputs.build(groupAnchorsExp, wl, pl, pf, baseCopy, anim, true, warpSizesExp)
             try {
             SceneBuilder.buildTree(r, cw, ch, ids.associateWith { id ->
                 if (id in neutral) return@associateWith (if (id in hiddenExp) LayerTransform(opacity = 0f) else LayerTransform())
                 val t0 = clipsCopy[id]?.let { c -> anim.evaluate(id, c.animFrame(pf), baseCopy[id]) } ?: anim.evaluate(id, pf, baseCopy[id])
-                val t = fxl[id]?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, anim, pf, st.fps)) } ?: t0
+                val t = fxf[id]?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, anim, pf, st.fps)) } ?: t0
                 val c = clipsCopy[id]
                 if (id in hiddenExp || id in outsideIds || (c != null && !c.visibleAt(pf)) || heldCells[id]?.let { cs -> FrameMath.visible(cs, pf, durExp) == null } == true) t.copy(opacity = 0f) else withSceneLook(id, t, lookExp, cwExp, fitExp)
             }, f, tids, lnk, bnd, groupInputs.warps, indep,
@@ -18603,9 +18715,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } else v)
                 },
                 groupInputs.perspectives, btl, sk, tl.mapValues { (id, t) -> TurbMath.params(TurbMath.at(id, t, pf, anim), pf) },
-                sceneLookFx(fxRecords(fxl, adjCopy, anim, pf, st.fps), lookExp, leafExp), camId, sceneOptions.nullIds, sceneOptions.depths, groupDeformations = groupInputs.groups, denseWarps = denseExp, leafPivots = pivotOverrides,
-                stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxl, anim, pf),
-                stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxl, anim, pf),
+                sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps), lookExp, leafExp), camId, sceneOptions.nullIds, sceneOptions.depths, groupDeformations = groupInputs.groups, denseWarps = denseExp, leafPivots = pivotOverrides,
+                stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxf, anim, pf),
+                stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxf, anim, pf),
                 layerMasks = sceneOptions.layerMasks, maskSources = sceneOptions.maskSources,
                 pathPlaces = sceneOptions.pathPlaces { lid -> com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx } },
                 deformCache = exportDeformCache, crops = cropsExp).also { sc ->
