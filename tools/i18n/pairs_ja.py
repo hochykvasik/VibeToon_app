@@ -3174,6 +3174,18 @@ Outline mesh: {} vertices · mesh moved to this drawing|輪郭メッシュ：頂
 Mesh is on the drawing at frame {}|メッシュはフレーム {} の絵にあります
 The drawing with the mesh was deleted|メッシュのある絵は削除されました
 Go to mesh drawing|メッシュの絵へ
+Select all frames|すべてのフレームを選択
+Frames selected: {} - a new effect will apply only to them|選択中のフレーム：{} - 新しいエフェクトはそれらだけに適用されます
+All frames of the layer selected: {}|レイヤーの全フレームを選択：{}
+Select frames by long-pressing drawings on a frame-by-frame layer|コマ撮りレイヤーの絵を長押ししてフレームを選択してください
+To all frames|全フレームに
+On all frames|全フレーム
+To selected frames ({})|選択したフレームに（{}）
+On frames: {}|フレーム数：{}
+Effect “{}” - on all frames of the layer|エフェクト「{}」- レイヤーの全フレームに適用
+Effect “{}” - on selected frames: {}|エフェクト「{}」- 選択したフレームに適用：{}
+Per-frame effects are for frame-by-frame layers, not groups|フレームごとのエフェクトはコマ撮りレイヤー用で、グループには使えません
+The effect is already on these frames|エフェクトはすでにこれらのフレームにあります
 """
 
 JA_BY_RU = r"""

@@ -112,6 +112,10 @@ private fun EffectsTab(vm: MainViewModel) {
     val groupFxInfo by vm.groupFxInfo.collectAsStateWithLifecycle()
     val groupFxBlocked by vm.groupFxBlocked.collectAsStateWithLifecycle()
     val fxLibrary by vm.fxLibrary.collectAsStateWithLifecycle()
+    // 0.5.9 (дополнение): выделенные кадры покадрового слоя - эффект можно применить сразу к ним
+    val cellPick by vm.cellPick.collectAsStateWithLifecycle()
+    val selectedId by vm.selected.collectAsStateWithLifecycle()
+    val framePick = cellPick?.takeIf { it.first == selectedId }?.second?.size ?: 0
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         boneStrength?.let { s ->
             TurbSlider("Strength кости (вес при скининге)", s, 0f..1f, "%.2f".format(s)) { vm.setBoneStrength(it) }
@@ -143,6 +147,10 @@ private fun EffectsTab(vm: MainViewModel) {
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             ) { Text("+ Добавить эффект", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
+        if (framePick > 0) Text(
+            "Выделено кадров: $framePick - новый эффект добавится только на них",
+            fontSize = 12.sp, color = com.vibetoon.ui.timeline.PICKED_CELL_COLOR
+        )
         if (layerFx.isEmpty()) Text(
             "Эффектов нет. Нажмите «+ Добавить эффект»: Хромакей, Размытие, Цветокоррекция, Пикселизация, Свечение, Тень и другие. Цепочка применяется сверху вниз.",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
@@ -164,6 +172,23 @@ private fun EffectsTab(vm: MainViewModel) {
                         }
                     }
                     if (def.hint.isNotEmpty()) Text(com.vibetoon.ui.i18n.L(def.hint), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    // 0.5.9 (дополнение): на каких кадрах эффект; применить к выделенным кадрам / ко всем - одной правкой (Undo)
+                    val scoped = e.cells
+                    if (scoped != null || framePick > 0) Row(
+                        Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (scoped != null) "На кадрах: ${scoped.size}" else "На всех кадрах", fontSize = 11.sp,
+                            color = if (scoped != null) com.vibetoon.ui.timeline.PICKED_CELL_COLOR else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        if (framePick > 0) OutlinedButton(
+                            onClick = { vm.applyEffectToPickedFrames(idx) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
+                        ) { Text("На выделенные кадры ($framePick)", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                        if (scoped != null) OutlinedButton(
+                            onClick = { vm.applyEffectToAllFrames(idx) },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
+                        ) { Text("На все кадры", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    }
                     if (def.colorAt >= 0) {
                         val at = def.colorAt
                         val col = Color(e.p[at], e.p[at + 1], e.p[at + 2])

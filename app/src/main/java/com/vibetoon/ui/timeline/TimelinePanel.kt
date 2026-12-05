@@ -126,7 +126,7 @@ private val MARKER_H = 26.dp
 private val NAME_W = 156.dp
 /** 0.3.1: рамка рисунка под плейхедом у выбранного покадрового слоя. */
 /** 0.3.6: выделенный для буфера рисунок. */
-private val PICKED_CELL_COLOR = Color(0xFF29B6F6)
+internal val PICKED_CELL_COLOR = Color(0xFF29B6F6)   // 0.5.9 (дополнение): и в инспекторе эффектов (эффект на кадрах)
 private val SELECTED_CELL_COLOR = Color(0xFFE53935)
 /** 0.3.7: значок зацикленной кривой у ключа (тот же цвет, что линия цикла в окне графика). */
 private val LOOP_KEY_COLOR = Color(0xFF26C6DA)
@@ -471,6 +471,11 @@ fun TimelinePanel(
             if (picked > 0) TextButton(onClick = vm::clearCellPick, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
                 Text("Выделено: $picked ✕", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
+            // 0.5.9 (дополнение): выделено больше двух рисунков - «Выбрать все кадры» слоя (а не по одному долгим нажатием)
+            val totalCells = cellSpans[selected]?.size ?: 0
+            if (com.vibetoon.domain.project.FramePick.offerSelectAll(picked, totalCells)) OutlinedButton(
+                onClick = vm::pickAllCells, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp)
+            ) { Text("Выбрать все кадры", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             Text(if (group) "Длина группы:" else "Длина:", fontSize = 12.sp, maxLines = 1, softWrap = false, color = if (group) PICKED_CELL_COLOR else Color.Unspecified)
             // спринт 52: удержание - автоповтор с ускорением (сначала по 1 кадру, потом по 2 и по 4)
             RepeatIcon(Icons.Default.Remove, "Короче на кадр (удерживайте)", enabled = !playing) { vm.nudgeFrameLength(-it) }

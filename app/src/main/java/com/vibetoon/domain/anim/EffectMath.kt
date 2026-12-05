@@ -19,8 +19,12 @@ class FxDef(
     val hint: String = ""
 )
 
-/** Эффект на слое: тип и до 8 значений параметров. */
-data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1)
+/**
+ * Эффект на слое: тип и до 8 значений параметров.
+ * [cells] - 0.5.9 (дополнение): рисунки покадрового слоя (файлы), на которых эффект действует ([com.vibetoon.domain.project.EffectScope]);
+ * null - на всём слое, как раньше.
+ */
+data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null)
 
 object EffectMath {
     const val CHROMA = 0; const val BLUR = 1; const val COLOR = 2; const val PIXELATE = 3; const val GLOW = 4
