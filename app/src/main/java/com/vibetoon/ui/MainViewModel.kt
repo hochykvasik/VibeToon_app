@@ -363,10 +363,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val scenes: List<com.vibetoon.domain.anim.SceneRange> = emptyList(),
         val stackOrder: Map<Int, List<Int>> = emptyMap(),
         /** 0.3.9: фон проекта (ARGB, 0 - прозрачный); null - запись старого вида, фон не трогается. */
-        val background: Long? = null
+        val background: Long? = null,
+        /** 0.5.9: рисунки-хозяева сеток покадровых слоёв (Undo/Redo возвращает сетку вместе с её рисунком). */
+        val meshCells: Map<Int, String> = emptyMap()
     ) {
-        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background)
-        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background)
+        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells)
+        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells)
     }
     // Пока нет UI для создания рамки и она не активирует деформер.
     private var groupDeformationAnchors: Map<Int, com.vibetoon.domain.project.GroupDeformationAnchor> = emptyMap()
@@ -578,6 +580,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             pivotOverrides = data.pivots.toMap()
             warpLayers = data.warps
             meshLayers = data.meshes
+            meshCells = data.meshCells.filterKeys { it in data.meshes }
             perspLayers = data.persps
             skinLayers = data.skins
             turbLayers = data.turbs
@@ -739,6 +742,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pivotOverrides = emptyMap()
         warpLayers = emptySet()
         meshLayers = emptyMap()
+        meshCells = emptyMap()
         perspLayers = emptySet()
         skinLayers = emptyMap()
         turbLayers = emptyMap()
@@ -806,7 +810,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 paint = { flushPaintSaves().also { ok -> paintFailed = !ok } },
                 metadata = {
                     val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors.toMap(), warpGridSizes.toMap(), denseWarps.toMap(), pivotOverrides.toMap(), (if (layers.isEmpty()) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, layers.mapTo(HashSet()) { it.id })),
-                        stackOrder = if (layers.isEmpty()) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, layers.mapTo(HashSet()) { it.id }))
+                        stackOrder = if (layers.isEmpty()) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, layers.mapTo(HashSet()) { it.id }),
+                        meshCells = meshCells.filterKeys { it in meshLayers })
                     withContext(Dispatchers.IO) { projects.save(data) }
                     // 0.3.9: правки метаданных во время записи (фон, цикл, магнит) не откатываются к снимку начала записи
                     meta = com.vibetoon.domain.project.ProjectBackground.afterSave(meta, data.meta)
@@ -4327,7 +4332,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- Undo / Redo
 
-    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors.toMap(), warpSizes = warpGridSizes.toMap(), denseWarps = denseWarps.toMap(), pivots = pivotOverrides.toMap(), scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background)
+    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors.toMap(), warpSizes = warpGridSizes.toMap(), denseWarps = denseWarps.toMap(), pivots = pivotOverrides.toMap(), scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, meshCells = meshCells)
 
     private fun updateHistoryFlags() {
         _canUndo.value = undoStack.isNotEmpty()
@@ -4588,6 +4593,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pivotOverrides = snap.pivots.toMap()
         warpLayers = snap.warps
         meshLayers = snap.meshes
+        meshCells = snap.meshCells
         perspLayers = snap.persps
         skinLayers = snap.skins
         turbLayers = snap.turbs
@@ -6744,7 +6750,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Призрак кальки; [live] - спринт 51: показывает живую текстуру слоя-рисунка [owner] (через таблицу псевдонимов). */
     private class Ghost(val id: Int, val owner: Int, val r: Float, val g: Float, val b: Float, val alpha: Float, val file: String,
                         val tint: Boolean = true, val frame: Int = 0, val live: Boolean = false)
-    private var ghosts: List<Ghost> = emptyList()
+    @Volatile private var ghosts: List<Ghost> = emptyList()   // 0.5.9: читается и пулом загрузки (проверка устаревших призраков)
 
     private val _onion = MutableStateFlow(false)
     val onion: StateFlow<Boolean> = _onion.asStateFlow()
@@ -6841,11 +6847,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (need.isNotEmpty()) {
                 // Спринт 31: призраки кальки - соседние рисунки, обычно уже в кэше предзагрузки
                 withContext(cellCache.dispatcher) {
-                    for (g in need) runCatching {
-                        val d = cellCache.load(projects.fileOf(pid, g.file))
-                        val uploaded = RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
-                        if (d.owned) d.bitmap.recycle()
-                        if (uploaded) ghostShown[g.id] = g.file
+                    for (g in need) {
+                        // 0.5.9: быстрая протяжка - кадр уже ушёл дальше и этот призрак не нужен: рисунок не декодируется и
+                        // не грузится (раньше каждый шаг протяжки декодировал всех своих призраков, даже устаревших)
+                        if (com.vibetoon.domain.project.OnionPlayback.stale(ghosts.map { it.id to it.file }, g.id, g.file)) continue
+                        runCatching {
+                            val d = cellCache.load(projects.fileOf(pid, g.file))
+                            val uploaded = RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
+                            if (d.owned) d.bitmap.recycle()
+                            if (uploaded) ghostShown[g.id] = g.file
+                        }
                     }
                 }
             }
@@ -7336,7 +7347,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (projectId == pid && !closing) _state.value = UiState.Message("Слой изменился во время вставки: картинка не вставлена")
                     return@launchImport
                 }
-                commitCells(m.id, FrameMath.replaceActive(m.cells, frame, "assets/$name", m.file), frame, "Картинка вставлена в рисунок «${layerName(m.id)}» на кадре ${frame + 1}")
+                commitCells(m.id, FrameMath.replaceActive(m.cells, frame, "assets/$name", m.file), frame, "Картинка вставлена в рисунок «${layerName(m.id)}» на кадре ${frame + 1}",
+                    renamed = mapOf(act.file to "assets/$name"))   // 0.5.9: сетка рисунка остаётся с ним (новый файл)
                 committed = true
             } catch (t: kotlinx.coroutines.CancellationException) {
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { if (!committed) out?.delete() }
@@ -7352,12 +7364,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [undoKey] - спринт 52: правки подряд с одним ключом (удержание «− / +») - одна запись Undo, а не десятки. */
-    private fun commitCells(id: Int, cells: List<FrameCell>, goto: Int, message: String, undoKey: String? = null) {
+    private fun commitCells(id: Int, cells: List<FrameCell>, goto: Int, message: String, undoKey: String? = null, renamed: Map<String, String> = emptyMap()) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
         closeLiquifyStroke()   // 0.5.6: рисунок под плейхедом может смениться без setFrame - мазок Liquify закрывается по своему рисунку
+        closeMeshGesture()   // 0.5.9
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
+        followMeshOwner(id, media[i].cells, cells, media[i].file, renamed)   // 0.5.9: сетка остаётся у своего рисунка
         media[i] = media[i].copy(cells = cells)
         rebuildLayers()
         markDirty()
@@ -7377,8 +7391,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.5.6: подтяжка («−») и другие правки рисунков меняют рисунок под плейхедом через updateCells, без setFrame -
         // мазок Liquify закрывается до записи истории и подмены рисунка (как при смене кадра, 0.5.5)
         closeLiquifyStroke()
+        closeMeshGesture()   // 0.5.9
         if (undoKey != null) checkpoint(undoKey) else checkpoint("frames", force = true)
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
+        followMeshOwner(id, media[i].cells, edit.cells, media[i].file)   // 0.5.9: первый «+ Кадр» - сетка у исходного рисунка
         val oldDuration = duration()
         var note = message
         val target = durationAfterCells(id, media[i].cells, edit, allowShrink)
@@ -11529,7 +11545,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             updateCells(_frame.value)
             return false
         }
-        if (_gradientMode.value && (id in warpLayers || id in meshLayers || id in perspLayers || id in skinLayers || id in denseWarps ||
+        // 0.5.9: сетка другого рисунка покадрового слоя этот рисунок не деформирует - градиент на нём доступен
+        if (_gradientMode.value && (id in warpLayers || (id in meshLayers && meshApplies(id)) || id in perspLayers || (id in skinLayers && meshApplies(id)) || id in denseWarps ||
                 groupDeformationAnchors.keys.any { group -> (group in warpLayers || group in perspLayers) && id in symbolMembers(group) } ||
                 size[0].toLong() * size[1] > 4194304L)) {
             _state.value = UiState.Message("Градиент недоступен для деформированного слоя или текстуры больше 4 Мп")
@@ -13759,9 +13776,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         warpGridSizes[from]?.let { warpGridSizes = warpGridSizes + (to to it) }
         denseWarps[from]?.let { denseWarps = denseWarps + (to to it) }
         if (from in perspLayers) perspLayers = perspLayers + to
-        meshLayers[from]?.let { meshLayers = meshLayers + (to to it) }
-        pinLayers[from]?.let { pinLayers = pinLayers + (to to it) }
-        skinLayers[from]?.let { skinLayers = skinLayers + (to to it) }
+        // 0.5.9: сетка покадрового слоя копируется вместе со своим рисунком (у копии - свой файл того же рисунка); копия
+        // без кадров (выделение в новый слой) получает сетку, только если копируют её рисунок
+        var meshCopied = false
+        meshLayers[from]?.let {
+            val fi = media.firstOrNull { it.id == from }; val ti = media.firstOrNull { it.id == to }
+            val (keep, owner) = com.vibetoon.domain.project.MeshScope.cloned(meshCells[from], fi?.cells.orEmpty(), fi?.file.orEmpty(),
+                ti?.cells.orEmpty(), ti?.file.orEmpty(), _frame.value)
+            if (keep) {
+                meshLayers = meshLayers + (to to it); meshCopied = true
+                meshCells = if (owner != null && ti != null && ti.kind == MediaKind.IMAGE) meshCells + (to to owner) else meshCells - to
+            }
+        }
+        if (meshCopied || from !in meshLayers) pinLayers[from]?.let { pinLayers = pinLayers + (to to it) }
+        if (meshCopied || from !in meshLayers) skinLayers[from]?.let { skinLayers = skinLayers + (to to it) }
         turbLayers[from]?.let { turbLayers = turbLayers + (to to it) }
     }
 
@@ -14657,7 +14685,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun refreshPinInfo() {
         val t = warpTarget()
-        val pins = if (t != null) pinLayers[t].orEmpty() else emptyList()
+        val pins = if (t != null && meshApplies(t)) pinLayers[t].orEmpty() else emptyList()   // 0.5.9: кнопки пинов - только у рисунка сетки
         if (pinSel >= pins.size) pinSel = pins.size - 1
         val sel = pins.getOrNull(pinSel)
         _pinInfo.value = PinInfo(pins.size, pinSel, sel?.stiff ?: pinsStiffDefault, sel?.radius ?: pinRadiusDefault)
@@ -14666,7 +14694,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun refreshPinOverlay() {
         val t = warpTarget()
         val q = if (t != null) scene?.selectionQuads?.get(t) else null
-        val pins = if (t != null) pinLayers[t] else null
+        val pins = if (t != null && meshApplies(t)) pinLayers[t] else null   // 0.5.9: пины - вместе с сеткой своего рисунка
         if (!_meshMode.value || _boneMode.value || t == null || q == null || pins.isNullOrEmpty()) {
             if (_pinOverlay.value.points.isNotEmpty()) _pinOverlay.value = PinOverlay()
             refreshPinInfo()
@@ -14701,10 +14729,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 0.5.9: пины слоя [t], если его сетка действует на этом кадре (пины принадлежат рисунку сетки); иначе null. */
+    private fun pinsHere(t: Int): List<Pin>? = pinLayers[t]?.takeIf { meshApplies(t) }
+
     private fun pinDown(sx: Float, sy: Float): Boolean {
         swallowTap = false
         val t = warpTarget() ?: return false
-        val pins = pinLayers[t] ?: return false
+        val pins = pinsHere(t) ?: return false
         if (_playing.value) return false
         val ov = _pinOverlay.value
         var best = -1; var bd = 64f
@@ -14724,7 +14755,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun pinMove(sx: Float, sy: Float) {
         val k = grab - PIN_GRAB
         val t = warpTarget() ?: return
-        val pins = pinLayers[t] ?: return
+        val pins = pinsHere(t) ?: return
         val p = pins.getOrNull(k) ?: return
         val q = scene?.selectionQuads?.get(t) ?: return
         val (u, v) = unitOf(q, toCanvas(sx, sy)) ?: return
@@ -14740,6 +14771,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_playing.value) return false
         val m = meshLayers[t]
         if (m == null) { generateMeshContour(); _state.value = UiState.Message("Сетка создана по контуру: тапните ещё раз, чтобы поставить пин"); swallowTap = true; return true }
+        if (meshElsewhereNotice(t)) { swallowTap = true; return true }   // 0.5.9: пины - только на рисунке сетки
         val q = scene?.selectionQuads?.get(t) ?: return false
         val (u, v) = unitOf(q, toCanvas(sx, sy)) ?: return false
         // спринт 43: точку пути можно поставить и вне сетки/слоя (корень пряди «в голове» - мягкий корень, как в Live2D)
@@ -14780,7 +14812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pinDeleteSelected() {
         val t = warpTarget() ?: return
-        val pins = pinLayers[t] ?: return
+        val pins = pinsHere(t) ?: return
         val k = pinSel
         if (k !in pins.indices) { _state.value = UiState.Message("Выберите пин (тап по зелёной точке)"); return }
         checkpoint("pin-del", force = true)
@@ -14793,7 +14825,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pinDuplicate() {
         val t = warpTarget() ?: return
-        val pins = pinLayers[t] ?: return
+        val pins = pinsHere(t) ?: return
         val p = pins.getOrNull(pinSel) ?: run { _state.value = UiState.Message("Выберите пин"); return }
         if (pins.size >= PuppetMath.MAX_PINS) return
         checkpoint("pin-dup", force = true)
@@ -14809,7 +14841,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Reset to rest: все пины слоя возвращаются в исходное положение (смещения и ключи пинов удаляются). */
     fun pinResetAll() {
         val t = warpTarget() ?: return
-        val pins = pinLayers[t] ?: return
+        val pins = pinsHere(t) ?: return
         checkpoint("pin-reset", force = true)
         val ids = (0 until pins.size).map { PuppetMath.pinId(t, it) }.toSet()
         for (id in ids) { base.remove(id); override.remove(id) }
@@ -14822,7 +14854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setPinStiff(on: Boolean) {
         pinsStiffDefault = on
         val t = warpTarget()
-        val pins = if (t != null) pinLayers[t] else null
+        val pins = if (t != null) pinsHere(t) else null
         val p = pins?.getOrNull(pinSel)
         if (t != null && pins != null && p != null) {
             checkpoint("pin-type", force = true)
@@ -14836,7 +14868,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val nr = r.coerceIn(30f, 2000f)
         pinRadiusDefault = nr
         val t = warpTarget()
-        val pins = if (t != null) pinLayers[t] else null
+        val pins = if (t != null) pinsHere(t) else null
         val p = pins?.getOrNull(pinSel)
         if (t != null && pins != null && p != null) {
             checkpoint("pin-radius")
@@ -14850,7 +14882,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val delta = sign * maxOf(30f, pinRadiusDefault * 0.2f)
         pinRadiusDefault = (pinRadiusDefault + delta).coerceIn(30f, 2000f)
         val t = warpTarget()
-        val pins = if (t != null) pinLayers[t] else null
+        val pins = if (t != null) pinsHere(t) else null
         val p = pins?.getOrNull(pinSel)
         if (t != null && pins != null && p != null) {
             checkpoint("pin-radius")
@@ -14862,7 +14894,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Add Key для выбранного пина: ключ на текущем кадре с текущим смещением (FX должен быть включён). */
     fun pinAddKey() {
         val t = warpTarget() ?: return
-        val pins = pinLayers[t] ?: return
+        val pins = pinsHere(t) ?: return
         if (pinSel !in pins.indices || _playing.value) { _state.value = UiState.Message("Выберите пин"); return }
         if (!_fx.value) { _state.value = UiState.Message("Включите FX (кнопка со звёздами): ключи пинов пишутся в режиме анимации"); return }
         checkpoint("pin-key", force = true)
@@ -14887,6 +14919,97 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------------------------------------------------------- Mesh (треугольная сетка слоя)
 
     private var meshLayers: Map<Int, Mesh> = emptyMap()
+    /**
+     * 0.5.9: рисунок-хозяин сетки покадрового слоя (id слоя -> файл рисунка, [com.vibetoon.domain.project.MeshScope]):
+     * сетка, пины, кисть сетки и скининг действуют только на кадрах этого рисунка. Нет записи - сетка обычного слоя
+     * (или из проекта прошлой версии, до первой правки).
+     */
+    private var meshCells: Map<Int, String> = emptyMap()
+
+    /** 0.5.9: рисунки покадрового слоя [id] (null - не покадровый слой). */
+    private fun cellsOf(id: Int): List<FrameCell>? = if (id < MEDIA_ID_BASE) null else media.firstOrNull { it.id == id }?.cells
+
+    /** 0.5.9: сетка слоя [id] действует на кадре [frame] (её рисунок-хозяин виден). */
+    private fun meshApplies(id: Int, frame: Int = _frame.value): Boolean =
+        com.vibetoon.domain.project.MeshScope.applies(meshCells[id], cellsOf(id).orEmpty(), frame)
+
+    /** 0.5.9: сетка слоя для правки на текущем кадре: null - сетки нет или она принадлежит другому рисунку. */
+    private fun meshHere(id: Int): Mesh? = meshLayers[id]?.takeIf { meshApplies(id) }
+
+    /**
+     * 0.5.9: рисунок, к которому привязывается новая сетка слоя [id]: показанный в текстуре слоя (по нему читается альфа
+     * «Авто-сетки»), иначе активный на кадре; у обычного слоя - его файл. null - слой не картинка (текст, видео, PSD).
+     */
+    private fun meshOwnerNow(id: Int): String? {
+        val m = media.firstOrNull { it.id == id && it.kind == MediaKind.IMAGE } ?: return null
+        if (m.cells.isEmpty()) return m.file
+        return cellShown[id]?.takeIf { f -> m.cells.any { it.file == f } } ?: FrameMath.active(m.cells, _frame.value)?.file
+    }
+
+    /** 0.5.9: новая сетка слоя [id] принадлежит показанному рисунку. true - сетка до этого была на другом рисунке. */
+    private fun bindMeshHere(id: Int): Boolean {
+        val owner = meshOwnerNow(id)
+        val moved = id in meshLayers && !meshApplies(id)
+        meshCells = if (owner != null) meshCells + (id to owner) else meshCells - id
+        return moved
+    }
+
+    /** 0.5.9: как [bindMeshHere], но рисунок-хозяин уже выбран ([owner] - рисунок, по альфе которого строилась сетка). */
+    private fun bindMeshTo(id: Int, owner: String?): Boolean {
+        val moved = id in meshLayers && meshCells[id] != null && meshCells[id] != owner
+        meshCells = if (owner != null) meshCells + (id to owner) else meshCells - id
+        return moved
+    }
+
+    /** 0.5.9: сообщение о новой сетке; [moved] - сетка ушла с другого рисунка этого слоя. */
+    private fun meshMovedNote(contour: Boolean, n: Int, moved: Boolean): String = when {
+        contour && moved -> "Сетка по контуру: $n вершин · сетка перенесена на этот рисунок"
+        contour -> "Сетка по контуру: $n вершин"
+        moved -> "Сетка: $n вершин · сетка перенесена на этот рисунок"
+        else -> "Сетка: $n вершин"
+    }
+
+    /**
+     * 0.5.9: сетка из проекта прошлой версии (без рисунка-хозяина) на покадровом слое при первой правке привязывается к
+     * показанному рисунку - соседние рисунки больше не деформируются ею.
+     */
+    private fun adoptLegacyMesh(id: Int) {
+        if (id !in meshLayers || id in meshCells) return
+        val cells = cellsOf(id) ?: return
+        if (cells.isEmpty()) return
+        val owner = meshOwnerNow(id) ?: return
+        meshCells = meshCells + (id to owner)
+        _state.value = UiState.Message("Сетка привязана к рисунку на этом кадре: другие рисунки слоя она больше не деформирует")
+    }
+
+    /** 0.5.9: правка рисунков слоя [id] ([old] -> [new]): привязка сетки идёт за переименованным рисунком. */
+    private fun followMeshOwner(id: Int, old: List<FrameCell>, new: List<FrameCell>, file: String, renamed: Map<String, String> = emptyMap()) {
+        val b = meshCells[id]
+        if (id !in meshLayers) return
+        val n = com.vibetoon.domain.project.MeshScope.afterCells(b, old, new, file, renamed)
+        if (n != b && n != null) meshCells = meshCells + (id to n)
+    }
+
+    /** 0.5.9: где сетка выбранного слоя, если не на этом рисунке: кадр её рисунка (с 1), 0 - рисунок удалён, -1 - здесь/нет. */
+    private val _meshElsewhere = MutableStateFlow(-1)
+    val meshElsewhere: StateFlow<Int> = _meshElsewhere.asStateFlow()
+
+    /** 0.5.9: перейти к рисунку, которому принадлежит сетка выбранного слоя. */
+    fun goToMeshDrawing() {
+        val t = warpTarget() ?: return
+        val f = com.vibetoon.domain.project.MeshScope.ownerFrame(meshCells[t], cellsOf(t).orEmpty()) ?: return
+        scrubTo(f)
+    }
+
+    /** 0.5.9: сетка слоя [t] есть, но на другом рисунке - объяснение вместо правки. true - сетка в другом месте. */
+    private fun meshElsewhereNotice(t: Int): Boolean {
+        if (t !in meshLayers || meshApplies(t)) return false
+        val cells = cellsOf(t).orEmpty()
+        val f = com.vibetoon.domain.project.MeshScope.ownerFrame(meshCells[t], cells)
+        _state.value = UiState.Message(if (f == null) "Рисунок с сеткой удалён: создайте сетку заново («Авто-сетка»)"
+            else "Сетка этого слоя - на рисунке кадра ${f + 1}. Перейдите к нему или нажмите «Авто-сетка», чтобы перенести сетку на этот рисунок")
+        return true
+    }
     // ---------------------------------------------------------------- миниатюры слоёв
 
     /** Миниатюры слоёв 48x48 (id -> картинка); Compose перерисовывает строки при появлении новой. */
@@ -14924,7 +15047,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 54: во время Play (смена рисунков покадровки каждый кадр) миниатюра и рамка не пересчитываются -
         // это GL-чтения посреди проигрывания (микрофризы); всё отложенное обновится на паузе
         if (_playing.value) { dropBox(id); staleAfterPlay += id; return }
+        // 0.5.9: быстрая протяжка плейхеда по покадровому слою - то же: миниатюра (GL-чтение) не пересоздаётся на каждом
+        // рисунке, а один раз, когда палец остановился (рамка выделенного слоя считается как обычно - по запросу)
+        if (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) { dropBox(id); staleAfterPlay += id; scheduleScrubSettle(); return }
         thumbs.remove(id); dropBox(id); contentBoxScheduled(id)
+    }
+
+    /** 0.5.9: время последнего шага протяжки плейхеда ([scrubTo]); 0 - протяжки не было. */
+    private var scrubMoveAt = 0L
+    private var scrubSettleJob: kotlinx.coroutines.Job? = null
+
+    /** 0.5.9: после остановки протяжки - отложенные миниатюры слоёв (как после Play). */
+    private fun scheduleScrubSettle() {
+        if (scrubSettleJob?.isActive == true) return
+        scrubSettleJob = viewModelScope.launch {
+            while (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) delay(com.vibetoon.domain.perf.ScrubSettle.POLL_MS)
+            if (_playing.value || staleAfterPlay.isEmpty()) return@launch
+            val ids = staleAfterPlay.toList(); staleAfterPlay.clear()
+            for (id in ids) invalidateThumb(id)
+        }
     }
 
     /** Спринт 54: слои, чьи миниатюры устарели во время Play. */
@@ -15422,6 +15563,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleSkin() {
         val t = warpTarget() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
         if (t !in meshLayers) { _state.value = UiState.Message("Сначала создайте сетку: «Авто-сетка» или «+Пин» по слою"); return }
+        if (meshElsewhereNotice(t)) return   // 0.5.9: сетка - на другом рисунке покадрового слоя
         checkpoint("skin", force = true)
         if (t in skinLayers) {
             skinLayers = skinLayers - t
@@ -15451,7 +15593,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun meshesNow(): Map<Int, Pair<Mesh, FloatArray>> {
         if (meshTrackCache.size() > meshLayers.size) meshTrackCache.retain(meshLayers.keys)
-        return meshLayers.mapValues { (id, m) -> m to fullMeshOffsets(id, m, _frame.value, _fx.value) }
+        // 0.5.9: сетка покадрового слоя - только на кадрах своего рисунка: другие рисунки рисуются без неё (раньше одна
+        // сетка на слой двигала и обрезала все рисунки). Смещения (ARAP пинов) для них даже не считаются.
+        val f = _frame.value
+        val here = com.vibetoon.domain.project.MeshScope.active(meshLayers, meshCells, f, ::cellsOf)
+        return withOnionMeshes(here.mapValues { (id, m) -> m to fullMeshOffsets(id, m, f, _fx.value) })
+    }
+
+    /**
+     * 0.5.9: призрак кальки показывает соседний рисунок в его настоящем виде: призраку рисунка-хозяина сетки - та же
+     * сетка в позе кадра этого рисунка (вершины и пины на его кадре). Остальные призраки - рисунки без сетки, как они и
+     * выглядят на своих кадрах. Слой на костях и обрезанный слой - без сетки у призрака (поза костей и рамка - чужие).
+     */
+    private fun withOnionMeshes(meshes: Map<Int, Pair<Mesh, FloatArray>>): Map<Int, Pair<Mesh, FloatArray>> {
+        val gs = ghosts
+        if (gs.isEmpty() || meshCells.isEmpty()) return meshes
+        var out: HashMap<Int, Pair<Mesh, FloatArray>>? = null
+        for (g in gs) {
+            if (g.live) continue
+            val owner = meshCells[g.owner] ?: continue
+            if (g.file != owner || g.owner in skinLayers || layerProps[g.owner]?.crop != null) continue
+            val m = meshLayers[g.owner] ?: continue
+            val off = runCatching { ghostMeshOffsets(g.owner, m, g.frame) }.getOrNull() ?: continue
+            (out ?: HashMap(meshes).also { out = it })[g.id] = m to off
+        }
+        return out ?: meshes
+    }
+
+    /** 0.5.9: смещения вершин сетки слоя [id] на кадре [frame] (с пинами) - для призрака кальки; без живого мазка. */
+    private fun ghostMeshOffsets(id: Int, m: Mesh, frame: Int): FloatArray {
+        val v = MeshMath.offsets(id, m, frame, base, _animation.value, _fx.value)
+        val pins = pinLayers[id] ?: return v
+        val (w, h) = layerSize(id) ?: return v
+        val lt = _animation.value.evaluate(id, frame, base[id])
+        return PuppetMath.addTo(m, v, pins, PuppetMath.offsets(id, pins.size, frame, base, _animation.value, _fx.value), w, h, lt.scaleX, lt.scaleY)
     }
 
     /** Сетка удалённых слоёв: вершины, форма привязки и ключи. */
@@ -15460,6 +15635,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (gone.isEmpty()) return
         val ids = gone.flatMapTo(HashSet()) { MeshMath.ids(it, meshLayers.getValue(it)) }
         meshLayers = meshLayers - gone.toSet()
+        meshCells = meshCells - gone.toSet()   // 0.5.9
         dropPinData(gone.toSet())
         for (id in ids) { base.remove(id); override.remove(id) }
         _animation.value = _animation.value.copy(tracks = _animation.value.tracks.filterKeys { it !in ids })
@@ -15489,11 +15665,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val l = meshTargetLayer() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
         checkpoint("mesh-gen", force = true)
         prepareFreshMesh(l.id)
+        val moved = bindMeshHere(l.id)   // 0.5.9: сетка - рисунку на этом кадре
         meshLayers = meshLayers + (l.id to MeshMath.generate(l.width, l.height, _meshDensity.value))
         meshActive = -1
         pushScene()
         markDirty()
-        _state.value = UiState.Message("Сетка: ${meshLayers.getValue(l.id).count} вершин")
+        _state.value = UiState.Message(meshMovedNote(false, meshLayers.getValue(l.id).count, moved))
     }
 
     /** Убирает сетку выделенного слоя вместе с формой привязки и ключами вершин. */
@@ -15503,6 +15680,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkpoint("mesh-reset", force = true)
         clearMeshOffsets(MeshMath.ids(t, m))
         meshLayers = meshLayers - t
+        meshCells = meshCells - t   // 0.5.9
         dropPinData(setOf(t))
         skinLayers = skinLayers - t
         _skinned.value = false
@@ -15571,7 +15749,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun refreshMeshOverlay() {
         refreshPinOverlay()
         val t = warpTarget()
-        val m = if (t != null) meshLayers[t] else null
+        // 0.5.9: сетка другого рисунка покадрового слоя не показывается поверх этого рисунка - вместо неё подсказка в панели
+        _meshElsewhere.value = if (t == null || t !in meshLayers || meshApplies(t)) -1
+            else com.vibetoon.domain.project.MeshScope.ownerFrame(meshCells[t], cellsOf(t).orEmpty())?.let { it + 1 } ?: 0
+        val m = if (t != null) meshHere(t) else null
         val q = if (t != null) scene?.selectionQuads?.get(t) else null
         if (!_meshMode.value || _boneMode.value || m == null || q == null) {
             if (_meshOverlay.value.points.isNotEmpty()) _meshOverlay.value = MeshOverlay()
@@ -15596,6 +15777,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         swallowTap = false
         val t = warpTarget() ?: return false
         if (_meshTool.value == MeshTool.PIN_ADD && meshLayers[t] == null) return pinAddAt(sx, sy)
+        // 0.5.9: сетка покадрового слоя - на другом рисунке: её не правят «вслепую» с этого кадра (вершины и ключи пошли
+        // бы чужому рисунку); старая сетка без рисунка-хозяина привязывается к показанному рисунку
+        if (!_playing.value && meshElsewhereNotice(t)) { swallowTap = true; return true }
+        if (!_playing.value) adoptLegacyMesh(t)
         val m = meshLayers[t] ?: return false
         if (_playing.value) return false
         val ov = _meshOverlay.value
@@ -15804,6 +15989,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return com.vibetoon.domain.anim.SkinEdit.nearest(count, { k -> pts[k * 2] to pts[k * 2 + 1] }, sx, sy)
     }
 
+    /**
+     * 0.5.9: кадр сменился посреди жеста Mesh (перетаскивание вершины или пина, кисть сетки, разрез): жест завершается на
+     * своём кадре - мазок кисти записывается, разрез применяется, дальнейшие движения пальца не пишут ключи на кадр
+     * другого рисунка покадрового слоя.
+     */
+    private fun closeMeshGesture() {
+        val g = grab
+        val mesh = g in MESH_GRAB..MESH_SMUDGE
+        val pin = g >= PIN_GRAB && g < PIN_GRAB + PuppetMath.MAX_PINS
+        if (!mesh && !pin) return
+        if (g == MESH_CUT) finishCut()
+        if (g == MESH_SMUDGE) commitBrush()
+        grab = 0
+        meshActive = -1
+    }
+
     /** Конец мазка: одна запись изменённых вершин (форма привязки или ключи кадра), буфер сбрасывается. */
     private fun commitBrush() {
         val live = brushLive
@@ -15822,6 +16023,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun generateMeshContour() {
         val l = meshTargetLayer() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
         val view = RenderHost.view ?: return
+        val owner = meshOwnerNow(l.id)   // 0.5.9: альфа читается из показанного рисунка - сетка принадлежит ему
         view.layerAlpha(l.id) { bytes0 ->
             viewModelScope.launch {
                 // спринт 46: у обрезанного слоя сетка строится по видимой части (квадрат слоя = рамка обрезки)
@@ -15835,11 +16037,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (mesh == null) { _state.value = UiState.Message("Слой полностью прозрачен"); return@launch }
                 checkpoint("mesh-gen-contour", force = true)
                 prepareFreshMesh(l.id)
+                val moved = bindMeshTo(l.id, owner)
                 meshLayers = meshLayers + (l.id to mesh)
                 meshActive = -1
                 pushScene()
                 markDirty()
-                _state.value = UiState.Message("Сетка по контуру: ${mesh.count} вершин")
+                _state.value = UiState.Message(meshMovedNote(true, mesh.count, moved))
             }
         }
     }
@@ -15848,6 +16051,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val l = meshTargetLayer() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
         val view = RenderHost.view ?: return
         val density = _meshDensity.value
+        val owner = meshOwnerNow(l.id)   // 0.5.9
         view.layerAlpha(l.id) { bytes0 ->
             viewModelScope.launch {
                 val crop = com.vibetoon.domain.model.LayerCrop.of(layerProps[l.id]?.crop)   // спринт 46: по видимой части
@@ -15860,11 +16064,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (mesh == null) { _state.value = UiState.Message("Слой полностью прозрачен"); return@launch }
                 checkpoint("mesh-gen-alpha", force = true)
                 prepareFreshMesh(l.id)
+                val moved = bindMeshTo(l.id, owner)
                 meshLayers = meshLayers + (l.id to mesh)
                 meshActive = -1
                 pushScene()
                 markDirty()
-                _state.value = UiState.Message("Сетка по контуру: ${mesh.count} вершин")
+                _state.value = UiState.Message(meshMovedNote(true, mesh.count, moved))
             }
         }
     }
@@ -17726,6 +17931,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val t0 = if (com.vibetoon.render.RenderMetrics.enabled) System.nanoTime() else 0L
         cancelPendingLasso()
         closeLiquifyStroke()   // 0.5.5: мазок Liquify - по рисунку ЭТОГО кадра, до подмены рисунка слоя
+        closeMeshGesture()   // 0.5.9: жест сетки/пина - по рисунку ЭТОГО кадра (ключи не уходят на кадр другого рисунка)
         override.clear()
         _frame.value = f
         // 0.5.2: призраки кальки этого кадра - до сборки его сцены (раньше считались после показа - призрак опаздывал на кадр)
@@ -17886,6 +18092,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Пользователь тянет ползунок: воспроизведение останавливается. */
     fun scrubTo(frame: Int) {
         pause()
+        if (frame != _frame.value) scrubMoveAt = SystemClock.uptimeMillis()   // 0.5.9: идёт протяжка (см. ScrubSettle)
         setFrame(frame)
         // скраббинг звука: короткий фрагмент на новом кадре (не чаще раза в 45 мс)
         val now = SystemClock.uptimeMillis()
@@ -18302,7 +18509,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val heldCells = media.filter { it.kind == MediaKind.IMAGE && it.cells.any { c -> c.hold > 0 } }.associate { it.id to it.cells }
         val durExp = st.durationFrames
         val ids = baseCopy.keys + anim.tracks.keys.filter { it >= 0 } + clipsCopy.keys + fxIdsExp + adjCopy.keys + hiddenExp + outsideIds + neutral + ownedExp + heldCells.keys
-        val r = roots; val cw = canvasW; val ch = canvasH; val f = fit; val tids = textIds; val lnk = (if (neutral.isEmpty()) _links.value else _links.value - neutral).let { l -> if (symMembers0 != null) com.vibetoon.domain.project.SymbolBoneLink.snapshotLinks(l, symMembers0) else l }; val bnd = boneHeads(); val wl = warpLayers; val indep = independentBones(); val ml = meshLayers; val pl = perspLayers; val btl = boneTails(); val sk = effectiveSkins(); val tl = turbLayers; val fxl = if (snapCtx == null || symbol == null) fxLayers else com.vibetoon.domain.project.SymbolPlacement.snapshotFx(fxLayers, symbolMembers(symbol), snapCtx.second, neutral); val camId = if (symbol != null) -1 else cameraIdNow(); val pinl = pinLayers; val lsz = layers.associate { it.id to (it.width.toFloat() to it.height.toFloat()) }
+        val r = roots; val cw = canvasW; val ch = canvasH; val f = fit; val tids = textIds; val lnk = (if (neutral.isEmpty()) _links.value else _links.value - neutral).let { l -> if (symMembers0 != null) com.vibetoon.domain.project.SymbolBoneLink.snapshotLinks(l, symMembers0) else l }; val bnd = boneHeads(); val wl = warpLayers; val indep = independentBones(); val ml = meshLayers; val mcExp = meshCells; val cellsExp = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }; val pl = perspLayers; val btl = boneTails(); val sk = effectiveSkins(); val tl = turbLayers; val fxl = if (snapCtx == null || symbol == null) fxLayers else com.vibetoon.domain.project.SymbolPlacement.snapshotFx(fxLayers, symbolMembers(symbol), snapCtx.second, neutral); val camId = if (symbol != null) -1 else cameraIdNow(); val pinl = pinLayers; val lsz = layers.associate { it.id to (it.width.toFloat() to it.height.toFloat()) }
         // Фиксируем те же опции, что и в редакторе: null-объекты не рисуются,
         // а глубина родительских групп применяется и при экспорте кадров.
         val sceneOptions = com.vibetoon.domain.render.SceneOptions.capture(media, layerProps)
@@ -18387,7 +18594,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val c = clipsCopy[id]
                 if (id in hiddenExp || id in outsideIds || (c != null && !c.visibleAt(pf)) || heldCells[id]?.let { cs -> FrameMath.visible(cs, pf, durExp) == null } == true) t.copy(opacity = 0f) else withSceneLook(id, t, lookExp, cwExp, fitExp)
             }, f, tids, lnk, bnd, groupInputs.warps, indep,
-                ml.mapValues { (lid, m) ->
+                com.vibetoon.domain.project.MeshScope.active(ml, mcExp, pf) { lid -> cellsExp[lid] }.mapValues { (lid, m) ->
                     val v = MeshMath.offsets(lid, m, pf, baseCopy, anim, true)
                     val ps = pinl[lid]
                     val sz = lsz[lid]

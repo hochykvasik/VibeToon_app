@@ -3203,4 +3203,12 @@
     <string name="ui_whole_image">Весь кадр</string>
     <string name="ui_qr_code_not_recognized_try_a_sharper">QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG</string>
     <string name="ui_the_frame_is_too_small_enclose_the_w">Рамка слишком мала: обведите QR-код целиком</string>
+    <string name="ui_the_mesh_is_now_bound_to_the_drawing">Сетка привязана к рисунку на этом кадре: другие рисунки слоя она больше не деформирует</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete">Рисунок с сеткой удалён: создайте сетку заново («Авто-сетка»)</string>
+    <string name="ui_this_layer_s_mesh_is_on_the_drawing_">Сетка этого слоя - на рисунке кадра {}. Перейдите к нему или нажмите «Авто-сетка», чтобы перенести сетку на этот рисунок</string>
+    <string name="ui_mesh_vertices_mesh_moved_to_this_dra">Сетка: {} вершин · сетка перенесена на этот рисунок</string>
+    <string name="ui_outline_mesh_vertices_mesh_moved_to_">Сетка по контуру: {} вершин · сетка перенесена на этот рисунок</string>
+    <string name="ui_mesh_is_on_the_drawing_at_frame">Сетка - на рисунке кадра {}</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete_2">Рисунок с сеткой удалён</string>
+    <string name="ui_go_to_mesh_drawing">К рисунку с сеткой</string>
 </resources>

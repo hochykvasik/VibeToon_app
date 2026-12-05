@@ -278,7 +278,9 @@ data class ProjectData(
     /** Сцены: именованные части таймлайна (пакет 9). */
     val scenes: List<com.vibetoon.domain.anim.SceneRange> = emptyList(),
     /** Пакет 25: явный порядок детей групп (id родителя, -1 - корень -> дети снизу вверх) - смешанный порядок PSD и медиа. */
-    val stackOrder: Map<Int, List<Int>> = emptyMap()
+    val stackOrder: Map<Int, List<Int>> = emptyMap(),
+    /** 0.5.9: рисунок-хозяин сетки покадрового слоя (id слоя -> файл рисунка, см. [MeshScope]); хранится в «meshes» как «cell». */
+    val meshCells: Map<Int, String> = emptyMap()
 ) {
     fun animation() = Animation(ProjectSettings(meta.fps, meta.durationFrames), tracks)
 }

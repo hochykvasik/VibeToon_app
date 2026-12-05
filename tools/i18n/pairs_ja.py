@@ -3166,6 +3166,14 @@ Recognize|認識
 Whole image|画像全体
 QR code not recognized. Try a sharper photo or screenshot, or the original PNG|QR コードを認識できませんでした。より鮮明な写真やスクリーンショット、または元の PNG をお試しください
 The frame is too small: enclose the whole QR code|枠が小さすぎます。QR コード全体を囲んでください
+The mesh is now bound to the drawing on this frame: it no longer deforms the layer's other drawings|メッシュをこのフレームの絵に紐付けました：レイヤーの他の絵は変形されません
+The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)|メッシュのある絵は削除されました：メッシュを作り直してください（「自動メッシュ」）
+This layer's mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing|このレイヤーのメッシュはフレーム {} の絵にあります。その絵に移動するか、「自動メッシュ」をタップしてメッシュをこの絵に移してください
+Mesh: {} vertices · mesh moved to this drawing|メッシュ：頂点 {} · メッシュをこの絵に移しました
+Outline mesh: {} vertices · mesh moved to this drawing|輪郭メッシュ：頂点 {} · メッシュをこの絵に移しました
+Mesh is on the drawing at frame {}|メッシュはフレーム {} の絵にあります
+The drawing with the mesh was deleted|メッシュのある絵は削除されました
+Go to mesh drawing|メッシュの絵へ
 """
 
 JA_BY_RU = r"""

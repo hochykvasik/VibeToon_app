@@ -3203,4 +3203,12 @@
     <string name="ui_whole_image">画像全体</string>
     <string name="ui_qr_code_not_recognized_try_a_sharper">QR コードを認識できませんでした。より鮮明な写真やスクリーンショット、または元の PNG をお試しください</string>
     <string name="ui_the_frame_is_too_small_enclose_the_w">枠が小さすぎます。QR コード全体を囲んでください</string>
+    <string name="ui_the_mesh_is_now_bound_to_the_drawing">メッシュをこのフレームの絵に紐付けました：レイヤーの他の絵は変形されません</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete">メッシュのある絵は削除されました：メッシュを作り直してください（「自動メッシュ」）</string>
+    <string name="ui_this_layer_s_mesh_is_on_the_drawing_">このレイヤーのメッシュはフレーム {} の絵にあります。その絵に移動するか、「自動メッシュ」をタップしてメッシュをこの絵に移してください</string>
+    <string name="ui_mesh_vertices_mesh_moved_to_this_dra">メッシュ：頂点 {} · メッシュをこの絵に移しました</string>
+    <string name="ui_outline_mesh_vertices_mesh_moved_to_">輪郭メッシュ：頂点 {} · メッシュをこの絵に移しました</string>
+    <string name="ui_mesh_is_on_the_drawing_at_frame">メッシュはフレーム {} の絵にあります</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete_2">メッシュのある絵は削除されました</string>
+    <string name="ui_go_to_mesh_drawing">メッシュの絵へ</string>
 </resources>

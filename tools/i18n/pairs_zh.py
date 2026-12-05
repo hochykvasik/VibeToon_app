@@ -3169,6 +3169,14 @@ Recognize|识别
 Whole image|整张图片
 QR code not recognized. Try a sharper photo or screenshot, or the original PNG|无法识别二维码。请尝试更清晰的照片或截图，或使用原始 PNG
 The frame is too small: enclose the whole QR code|框太小：请框住整个二维码
+The mesh is now bound to the drawing on this frame: it no longer deforms the layer's other drawings|网格已绑定到此帧的画：不再变形该图层的其他画
+The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)|带网格的画已删除：请重新创建网格（“自动网格”）
+This layer's mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing|此图层的网格位于第 {} 帧的画上。请转到该画，或点按“自动网格”将网格移到此画
+Mesh: {} vertices · mesh moved to this drawing|网格：{} 个顶点 · 网格已移到此画
+Outline mesh: {} vertices · mesh moved to this drawing|轮廓网格：{} 个顶点 · 网格已移到此画
+Mesh is on the drawing at frame {}|网格位于第 {} 帧的画上
+The drawing with the mesh was deleted|带网格的画已删除
+Go to mesh drawing|转到网格所在的画
 """
 
 ZH_BY_RU = r"""

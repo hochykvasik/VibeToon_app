@@ -3203,4 +3203,12 @@
     <string name="ui_whole_image">整张图片</string>
     <string name="ui_qr_code_not_recognized_try_a_sharper">无法识别二维码。请尝试更清晰的照片或截图，或使用原始 PNG</string>
     <string name="ui_the_frame_is_too_small_enclose_the_w">框太小：请框住整个二维码</string>
+    <string name="ui_the_mesh_is_now_bound_to_the_drawing">网格已绑定到此帧的画：不再变形该图层的其他画</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete">带网格的画已删除：请重新创建网格（“自动网格”）</string>
+    <string name="ui_this_layer_s_mesh_is_on_the_drawing_">此图层的网格位于第 {} 帧的画上。请转到该画，或点按“自动网格”将网格移到此画</string>
+    <string name="ui_mesh_vertices_mesh_moved_to_this_dra">网格：{} 个顶点 · 网格已移到此画</string>
+    <string name="ui_outline_mesh_vertices_mesh_moved_to_">轮廓网格：{} 个顶点 · 网格已移到此画</string>
+    <string name="ui_mesh_is_on_the_drawing_at_frame">网格位于第 {} 帧的画上</string>
+    <string name="ui_the_drawing_with_the_mesh_was_delete_2">带网格的画已删除</string>
+    <string name="ui_go_to_mesh_drawing">转到网格所在的画</string>
 </resources>
