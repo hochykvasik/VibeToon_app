@@ -3188,6 +3188,31 @@ On frames: {}|作用帧数：{}
 Effect “{}” - on all frames of the layer|效果“{}” - 作用于图层的所有帧
 Effect “{}” - on selected frames: {}|效果“{}” - 作用于所选帧：{}
 Per-frame effects are for frame-by-frame layers, not groups|按帧效果用于逐帧图层，不能用于组
+Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second|图层无法绘画：图层的画尚未载入显存。正在重新载入 - 请稍后再试
+Layer not ready for drawing: the canvas is still starting. Try again in a second|图层无法绘画：画布仍在启动。请稍后再试
+Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller|图层无法绘画：显存不足，无法分配笔画缓冲区。请关闭其他应用或缩小图层
+Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again|图层无法绘画：图层纹理无法写入。正在重新载入画 - 请重试
+Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again|图层无法绘画：图层纹理无法写入。请保存项目并重新打开
+Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked|图层无法绘画：用于撤销的图层副本创建失败。请重试 - 副本会重新检查
+Layer not ready for drawing: GPU error at the start of the stroke. Try again|图层无法绘画：开始笔画时显卡出错。请重试
+Layer not ready for drawing: the layer's drawing changed during the stroke. Try again|图层无法绘画：笔画过程中图层的画已更换。请重试
+Place the pins of the first chain first|请先放置第一条链的图钉
+New chain {}: tap to place its pins|新链 {}：轻点以放置它的图钉
+Pin {}, chain {}/{}: drag it, the drawing follows the point|图钉 {}，链 {}/{}：拖动它，画会跟随该点
+No mesh: nothing to erase|没有网格：无可擦除
+No more than {} vertices|顶点不能超过 {} 个
+There is already a mesh here|这里已有网格
+Mesh brush: +{} vertices ({} total)|网格画笔：+{} 个顶点（共 {} 个）
+You can't erase the whole mesh: use “Delete”|不能擦除整个网格：请使用“删除”
+Mesh brush: paint an area - vertices will appear in it|网格画笔：涂抹一个区域 - 其中会出现顶点
+Mesh eraser: swipe - triangles are erased|网格橡皮擦：划过 - 三角形会被擦除
+Chain {}/{}|链 {}/{}
+New chain|新链
+Mesh brush|网格画笔
+Mesh eraser|网格橡皮擦
+Transform frame by drawing|按画内容的变换框
+The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling|带控制柄的框按所画内容生成，而不是按画布大小的图层边缘。组则按其所有图层的画生成。顶部的圆形控制柄只旋转不缩放
+Curve preview: a ball moves along it|曲线预览：小球沿曲线移动
 The effect is already on these frames|效果已作用于这些帧
 """
 

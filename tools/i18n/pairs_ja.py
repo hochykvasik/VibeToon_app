@@ -3185,6 +3185,31 @@ On frames: {}|フレーム数：{}
 Effect “{}” - on all frames of the layer|エフェクト「{}」- レイヤーの全フレームに適用
 Effect “{}” - on selected frames: {}|エフェクト「{}」- 選択したフレームに適用：{}
 Per-frame effects are for frame-by-frame layers, not groups|フレームごとのエフェクトはコマ撮りレイヤー用で、グループには使えません
+Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second|レイヤーに描けません：レイヤーの絵がビデオメモリに読み込まれていません。再読み込み中です - 1秒後にもう一度お試しください
+Layer not ready for drawing: the canvas is still starting. Try again in a second|レイヤーに描けません：キャンバスがまだ起動中です。1秒後にもう一度お試しください
+Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller|レイヤーに描けません：ストロークバッファ用のビデオメモリが足りません。他のアプリを閉じるか、レイヤーを小さくしてください
+Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again|レイヤーに描けません：レイヤーのテクスチャに書き込めません。絵を再読み込み中です - もう一度お試しください
+Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again|レイヤーに描けません：レイヤーのテクスチャに書き込めません。プロジェクトを保存して開き直してください
+Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked|レイヤーに描けません：取り消し用のレイヤーのコピーに失敗しました。もう一度お試しください - コピーを再確認します
+Layer not ready for drawing: GPU error at the start of the stroke. Try again|レイヤーに描けません：ストローク開始時に GPU エラーが発生しました。もう一度お試しください
+Layer not ready for drawing: the layer's drawing changed during the stroke. Try again|レイヤーに描けません：ストローク中にレイヤーの絵が切り替わりました。もう一度お試しください
+Place the pins of the first chain first|まず最初のチェーンのピンを置いてください
+New chain {}: tap to place its pins|新しいチェーン {}：タップしてピンを置いてください
+Pin {}, chain {}/{}: drag it, the drawing follows the point|ピン {}、チェーン {}/{}：ドラッグすると絵が点に追従します
+No mesh: nothing to erase|メッシュがありません：消すものはありません
+No more than {} vertices|頂点は {} 個までです
+There is already a mesh here|ここにはすでにメッシュがあります
+Mesh brush: +{} vertices ({} total)|メッシュブラシ：頂点 +{}（合計 {}）
+You can't erase the whole mesh: use “Delete”|メッシュ全体は消せません：「削除」を使ってください
+Mesh brush: paint an area - vertices will appear in it|メッシュブラシ：範囲を塗ると、そこに頂点ができます
+Mesh eraser: swipe - triangles are erased|メッシュ消しゴム：なぞると三角形が消えます
+Chain {}/{}|チェーン {}/{}
+New chain|新しいチェーン
+Mesh brush|メッシュブラシ
+Mesh eraser|メッシュ消しゴム
+Transform frame by drawing|絵に合わせた変形枠
+The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling|ハンドル付きの枠は、キャンバスサイズのレイヤーの端ではなく、描かれた内容に合わせて作られます。グループではすべてのレイヤーの絵に合わせます。上の丸いハンドルは拡大縮小せずに回転します
+Curve preview: a ball moves along it|カーブのプレビュー：ボールがカーブに沿って動きます
 The effect is already on these frames|エフェクトはすでにこれらのフレームにあります
 """
 

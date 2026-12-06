@@ -2899,5 +2899,30 @@ QR-код не распознан. Попробуйте более чёткий 
 Эффект «{}» - на всех кадрах слоя|Effect “{}” - on all frames of the layer
 Эффект «{}» - на выделенных кадрах: {}|Effect “{}” - on selected frames: {}
 Эффект на кадрах - у покадрового слоя, не у группы|Per-frame effects are for frame-by-frame layers, not groups
+Слой не готов к рисованию: рисунок слоя не загружен в видеопамять. Загружаю его заново - повторите через секунду|Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second
+Слой не готов к рисованию: холст ещё запускается. Повторите через секунду|Layer not ready for drawing: the canvas is still starting. Try again in a second
+Слой не готов к рисованию: не хватает видеопамяти на буфер штриха. Закройте другие приложения или уменьшите слой|Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller
+Слой не готов к рисованию: текстура слоя не принимает запись. Загружаю рисунок заново - повторите|Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again
+Слой не готов к рисованию: текстура слоя не принимает запись. Сохраните проект и откройте его заново|Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again
+Слой не готов к рисованию: не удалась копия слоя для отмены (Undo). Повторите - копия проверится заново|Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked
+Слой не готов к рисованию: ошибка видеокарты при начале штриха. Повторите|Layer not ready for drawing: GPU error at the start of the stroke. Try again
+Слой не готов к рисованию: рисунок слоя сменился во время штриха. Повторите|Layer not ready for drawing: the layer's drawing changed during the stroke. Try again
+Сначала поставьте пины первой цепочки|Place the pins of the first chain first
+Новая цепочка {}: тапами поставьте её пины|New chain {}: tap to place its pins
+Пин {}, цепочка {}/{}: тяните его, рисунок следует за точкой|Pin {}, chain {}/{}: drag it, the drawing follows the point
+Сетки нет: стирать нечего|No mesh: nothing to erase
+Не больше {} вершин|No more than {} vertices
+Здесь сетка уже есть|There is already a mesh here
+Кисть сетки: +{} вершин (всего {})|Mesh brush: +{} vertices ({} total)
+Нельзя стереть всю сетку: используйте «Удалить»|You can't erase the whole mesh: use “Delete”
+Кисть сетки: закрасьте область - в ней появятся вершины|Mesh brush: paint an area - vertices will appear in it
+Ластик сетки: проведите - треугольники стираются|Mesh eraser: swipe - triangles are erased
+Цепочка {}/{}|Chain {}/{}
+Новая цепочка|New chain
+Кисть сетки|Mesh brush
+Ластик сетки|Mesh eraser
+Рамка трансформации по рисунку|Transform frame by drawing
+Рамка с ручками строится по нарисованному, а не по краям слоя размером с холст. У группы - по рисункам всех её слоёв. Круглая ручка сверху поворачивает без масштаба|The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling
+Предпросмотр кривой: шарик движется по ней|Curve preview: a ball moves along it
 Эффект уже на этих кадрах|The effect is already on these frames
 """

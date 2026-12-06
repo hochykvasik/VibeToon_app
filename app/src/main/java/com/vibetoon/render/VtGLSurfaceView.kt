@@ -224,6 +224,8 @@ class VtRenderer(
             gpu?.patternKey ?: 0L, gpu?.pattern?.gray, gpu?.pattern?.w ?: 0, gpu?.pattern?.h ?: 0)
     }
     fun paintGradient(layerId: Int, geometry: FloatArray): Boolean = handle != 0L && RenderNative.paintGradient(handle, layerId, geometry)
+    /** 0.6.0: причина последнего отказа paintBegin / paintGradient (domain/paint/PaintRefusal); нет рендерера - «GL не готов». */
+    fun paintRefusal(): Int = if (handle == 0L) com.vibetoon.domain.paint.PaintRefusal.NO_CONTEXT else RenderNative.paintRefusal(handle)
     fun paintEnd(commit: Boolean): ByteArray? = if (handle == 0L) null else RenderNative.paintEnd(handle, commit)
     fun paintEndAsync(layerId: Int): Boolean = handle != 0L && RenderNative.paintEndAsync(handle, layerId)
     fun paintPoll(): ByteArray? = if (handle == 0L) null else RenderNative.paintPoll(handle)
@@ -675,8 +677,18 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?,
         gpu: com.vibetoon.domain.paint.BrushGpu.Gpu? = null, callback: (Boolean) -> Unit
     ) {
-        queueEvent { flushDabs(); vtRenderer.stageBrushExt(gpu); callback(vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)); requestRender() }
+        queueEvent {
+            flushDabs(); vtRenderer.stageBrushExt(gpu)
+            val ok = vtRenderer.paintBegin(layerId, mode, opacity, alphaLock, r, g, b, shape, hardness, grainKind, grainMode, grainScale, grainContrast, roundness, curve, grain)
+            // 0.6.0: причина отказа читается в том же событии GL-потока (до следующего штриха)
+            lastPaintRefusal = if (ok) 0 else vtRenderer.paintRefusal()
+            callback(ok); requestRender()
+        }
     }
+
+    /** 0.6.0: причина последнего отказа начала штриха / градиента (domain/paint/PaintRefusal); пишется GL-потоком до ответа. */
+    @Volatile var lastPaintRefusal: Int = 0
+        private set
 
     /** Превью кисти w x h (см. RenderNative.brushPreview); callback ИЗ GL-потока. */
     fun brushPreview(
@@ -762,6 +774,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         queueEvent {
             flushDabs()
             if (!vtRenderer.paintGradient(layerId, geometry)) {
+                lastPaintRefusal = vtRenderer.paintRefusal()   // 0.6.0
                 vtRenderer.paintEnd(false); paintReady(callback, null); requestRender(); return@queueEvent
             }
             if (!vtRenderer.paintEndAsync(layerId)) { paintReady(callback, vtRenderer.paintEnd(true)); requestRender(); return@queueEvent }

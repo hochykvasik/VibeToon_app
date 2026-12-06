@@ -7,8 +7,10 @@ import kotlin.math.hypot
 /**
  * Пин «марионетки»: точка в исходном положении слоя (u, v - доли размера слоя), мягкий (Move) или жёсткий (Stiff)
  * и радиус влияния в пикселях слоя. Смещение пина лежит в base и tracks под [PuppetMath.pinId] (как у вершин).
+ * 0.6.0: [chain] - номер цепочки (см. [PinChains]): пины одной цепочки образуют свой путь (прядь, хвост, рука),
+ * разные цепочки на одном рисунке деформируют его независимо. Старые проекты - все пины в цепочке 0.
  */
-data class Pin(val u: Float, val v: Float, val stiff: Boolean = false, val radius: Float = 180f)
+data class Pin(val u: Float, val v: Float, val stiff: Boolean = false, val radius: Float = 180f, val chain: Int = 0)
 
 /**
  * Puppet Mesh: сетка - только основа, рисунком управляют пины. Смещение вершины = взвешенное среднее смещений
@@ -91,8 +93,10 @@ object PuppetMath {
     private class GeoCache(val key: Int, val dist: Array<FloatArray>)
     private class PathCache(val key: Int, val rest: PathMath.Curve, val bind: PathDeformer.Binding)
     private val cache = java.util.WeakHashMap<Mesh, Cached>()
-    private val geoCache = java.util.WeakHashMap<Mesh, GeoCache>()
-    private val pathCache = java.util.WeakHashMap<Mesh, PathCache>()
+    // 0.6.0: по записи на цепочку пинов (раньше одна запись на сетку - цепочки вытесняли бы друг друга каждый кадр)
+    private val geoCache = java.util.WeakHashMap<Mesh, HashMap<Int, GeoCache>>()
+    private val pathCache = java.util.WeakHashMap<Mesh, HashMap<Int, PathCache>>()
+    private const val CACHE_PER_MESH = 16
 
     private fun systemFor(mesh: Mesh, vo: FloatArray, w: Float, h: Float, q: FloatArray): Cached {
         val hash = vo.contentHashCode()
@@ -109,7 +113,7 @@ object PuppetMath {
     private fun geoFor(mesh: Mesh, q: FloatArray, adj: Array<IntArray>, pins: List<Pin>, w: Float, h: Float): Array<FloatArray> {
         val key = (q.contentHashCode() * 31 + pins.hashCode()) * 31 + w.hashCode() * 7 + h.hashCode()
         synchronized(geoCache) {
-            geoCache[mesh]?.let { if (it.key == key) return it.dist }
+            geoCache[mesh]?.get(key)?.let { return it.dist }
             val edge = MeshGraph.meanEdge(q, adj)
             val res = Array(pins.size) { pi ->
                 val px = pins[pi].u * w; val py = pins[pi].v * h
@@ -119,7 +123,9 @@ object PuppetMath {
                 for (k in e.indices) if (e[k] <= nd + 1.5f * edge) { src.add(k); init.add(e[k]) }
                 MeshGraph.geodesic(q, adj, src.toIntArray(), init.toFloatArray())
             }
-            geoCache[mesh] = GeoCache(key, res)
+            val slot = geoCache.getOrPut(mesh) { HashMap() }
+            if (slot.size >= CACHE_PER_MESH) slot.clear()
+            slot[key] = GeoCache(key, res)
             return res
         }
     }
@@ -137,6 +143,25 @@ object PuppetMath {
               scaleX: Float = 1f, scaleY: Float = 1f): FloatArray {
         if (pins.isEmpty() || mesh.count == 0) return vertexOffsets
         if ((0 until pins.size * 2).all { kotlin.math.abs(pinOffsets[it]) < 1e-6f }) return vertexOffsets
+        // 0.6.0: несколько цепочек - каждая считается от одной и той же формы как отдельный деформер, вклады складываются
+        val groups = PinChains.groups(pins)
+        if (groups.size > 1) {
+            val out = vertexOffsets.copyOf()
+            for (g in groups) {
+                val sub = g.map { pins[it] }
+                val po = FloatArray(g.size * 2) { pinOffsets[g[it / 2] * 2 + it % 2] }
+                if (po.all { kotlin.math.abs(it) < 1e-6f }) continue
+                val r = addChain(mesh, vertexOffsets, sub, po, w, h, scaleX, scaleY)
+                for (i in out.indices) out[i] += r[i] - vertexOffsets[i]
+            }
+            return clampMoves(vertexOffsets, out, maxPinMovePx(pinOffsets, w, h), w, h)
+        }
+        return addChain(mesh, vertexOffsets, pins, pinOffsets, w, h, scaleX, scaleY)
+    }
+
+    /** Одна цепочка пинов (прежний расчёт [addTo]): путь при 2+ пинах, ARAP при одном. */
+    private fun addChain(mesh: Mesh, vertexOffsets: FloatArray, pins: List<Pin>, pinOffsets: FloatArray, w: Float, h: Float,
+                         scaleX: Float, scaleY: Float): FloatArray {
         val n = mesh.count
         if (pins.size >= PATH_MIN_PINS) {
             // спринт 43: путь считается в пикселях С УЧЁТОМ масштаба слоя - нормали и ширина верны и у растянутого слоя
@@ -200,6 +225,8 @@ object PuppetMath {
      */
     fun pathNeedsDenserMesh(mesh: Mesh, vertexOffsets: FloatArray, pins: List<Pin>, w: Float, h: Float): Boolean {
         if (pins.size < PATH_MIN_PINS || mesh.count == 0) return false
+        val groups = PinChains.groups(pins)   // 0.6.0: совет - если хоть одной цепочке не хватает рядов
+        if (groups.size > 1) return groups.any { g -> g.size >= PATH_MIN_PINS && pathNeedsDenserMesh(mesh, vertexOffsets, g.map { pins[it] }, w, h) }
         val q = FloatArray(mesh.count * 2) { if (it % 2 == 0) (mesh.u(it / 2) + vertexOffsets.getOrElse(it) { 0f }) * w else (mesh.v(it / 2) + vertexOffsets.getOrElse(it) { 0f }) * h }
         val rest = PathMath.build(FloatArray(pins.size * 2) { if (it % 2 == 0) pins[it / 2].u * w else pins[it / 2].v * h }) ?: return false
         return PathDeformer.needsDenserMesh(PathDeformer.bind(q, mesh.tris, rest, pins.maxOf { it.radius }))
@@ -240,10 +267,11 @@ object PuppetMath {
         val radius = pins.maxOf { it.radius }
         val key = ((q.contentHashCode() * 31 + restPts.contentHashCode()) * 31 + radius.hashCode()) * 31 + w.hashCode() * 7 + h.hashCode()
         val pc = synchronized(pathCache) {
-            val c = pathCache[mesh]
-            if (c != null && c.key == key) c else {
+            val slot = pathCache.getOrPut(mesh) { HashMap() }
+            slot[key] ?: run {
                 val rest = PathMath.build(restPts) ?: return vo
-                PathCache(key, rest, PathDeformer.bind(q, mesh.tris, rest, radius)).also { pathCache[mesh] = it }
+                if (slot.size >= CACHE_PER_MESH) slot.clear()
+                PathCache(key, rest, PathDeformer.bind(q, mesh.tris, rest, radius)).also { slot[key] = it }
             }
         }
         val cur = PathMath.build(curPts) ?: return vo

@@ -69,6 +69,28 @@ inline State initial(const char* renderer) {
     return s;
 }
 
+// 0.6.0 (Redmi Note 13 Pro+ 5G 23090RA98G, Mali-G610 MC4): кусочки штриха на холсте пропадали (штрих «пунктиром»),
+// хотя уровень 0 текстуры слоя верный. Холст при обычном зуме показывает слой mip-уровнями, а glGenerateMipmap на
+// существующей текстуре, в которую только что рисовали через FBO, на драйвере Mali часть пакетов штампов молча не
+// пересчитывает - в уменьшенных уровнях остаются дыры. Запись через FBO (рисование) на Mali видна всегда, поэтому
+// там mip-уровни строятся цепочкой glBlitFramebuffer (уровень i -> i+1), а не glGenerateMipmap. Та же замена - у
+// восстановления прямоугольника (Undo-патч, смаз), отмены штриха, градиента и перезаписи рисунка кадра.
+inline bool mipsByBlit(const State& s) { return s.byGpu; }
+// Число mip-уровней текстуры w x h (как в glTexStorage2D слоёв): 1 + floor(log2(max(w, h))).
+inline int mipLevels(int w, int h) {
+    int m = w > h ? w : h;
+    if (m <= 0) return 0;
+    int n = 1;
+    while (m > 1) { m >>= 1; ++n; }
+    return n;
+}
+// Размер стороны mip-уровня [level] (не меньше 1).
+inline int levelSide(int side, int level) {
+    if (side <= 0 || level < 0) return 0;
+    const int s = level >= 31 ? 0 : side >> level;
+    return s > 0 ? s : 1;
+}
+
 inline bool reuseAllowed(const State& s) { return !s.reuseOff; }
 inline bool pboAllowed(const State& s) { return !s.reuseOff && !s.pboOff; }
 inline bool shouldVerify(const State& s) { return !s.reuseOff && s.checked < kChecksPerPath; }
