@@ -3169,6 +3169,73 @@ Recognize|识别
 Whole image|整张图片
 QR code not recognized. Try a sharper photo or screenshot, or the original PNG|无法识别二维码。请尝试更清晰的照片或截图，或使用原始 PNG
 The frame is too small: enclose the whole QR code|框太小：请框住整个二维码
+The mesh is now bound to the drawing on this frame: it no longer deforms the layer's other drawings|网格已绑定到此帧的画：不再变形该图层的其他画
+The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)|带网格的画已删除：请重新创建网格（“自动网格”）
+This layer's mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing|此图层的网格位于第 {} 帧的画上。请转到该画，或点按“自动网格”将网格移到此画
+Mesh: {} vertices · mesh moved to this drawing|网格：{} 个顶点 · 网格已移到此画
+Outline mesh: {} vertices · mesh moved to this drawing|轮廓网格：{} 个顶点 · 网格已移到此画
+Mesh is on the drawing at frame {}|网格位于第 {} 帧的画上
+The drawing with the mesh was deleted|带网格的画已删除
+Go to mesh drawing|转到网格所在的画
+Select all frames|选择所有帧
+Frames selected: {} - a new effect will apply only to them|已选帧：{} - 新效果只会应用到这些帧
+All frames of the layer selected: {}|已选中图层的所有帧：{}
+Select frames by long-pressing drawings on a frame-by-frame layer|长按逐帧图层上的画来选择帧
+To all frames|应用到所有帧
+On all frames|作用于所有帧
+To selected frames ({})|应用到所选帧（{}）
+On frames: {}|作用帧数：{}
+Effect “{}” - on all frames of the layer|效果“{}” - 作用于图层的所有帧
+Effect “{}” - on selected frames: {}|效果“{}” - 作用于所选帧：{}
+Per-frame effects are for frame-by-frame layers, not groups|按帧效果用于逐帧图层，不能用于组
+Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second|图层无法绘画：图层的画尚未载入显存。正在重新载入 - 请稍后再试
+Layer not ready for drawing: the canvas is still starting. Try again in a second|图层无法绘画：画布仍在启动。请稍后再试
+Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller|图层无法绘画：显存不足，无法分配笔画缓冲区。请关闭其他应用或缩小图层
+Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again|图层无法绘画：图层纹理无法写入。正在重新载入画 - 请重试
+Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again|图层无法绘画：图层纹理无法写入。请保存项目并重新打开
+Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked|图层无法绘画：用于撤销的图层副本创建失败。请重试 - 副本会重新检查
+Layer not ready for drawing: GPU error at the start of the stroke. Try again|图层无法绘画：开始笔画时显卡出错。请重试
+Layer not ready for drawing: the layer's drawing changed during the stroke. Try again|图层无法绘画：笔画过程中图层的画已更换。请重试
+Place the pins of the first chain first|请先放置第一条链的图钉
+New chain {}: tap to place its pins|新链 {}：轻点以放置它的图钉
+Pin {}, chain {}/{}: drag it, the drawing follows the point|图钉 {}，链 {}/{}：拖动它，画会跟随该点
+No mesh: nothing to erase|没有网格：无可擦除
+No more than {} vertices|顶点不能超过 {} 个
+There is already a mesh here|这里已有网格
+Mesh brush: +{} vertices ({} total)|网格画笔：+{} 个顶点（共 {} 个）
+You can't erase the whole mesh: use “Delete”|不能擦除整个网格：请使用“删除”
+Mesh brush: paint an area - vertices will appear in it|网格画笔：涂抹一个区域 - 其中会出现顶点
+Mesh eraser: swipe - triangles are erased|网格橡皮擦：划过 - 三角形会被擦除
+Chain {}/{}|链 {}/{}
+New chain|新链
+Mesh brush|网格画笔
+Mesh eraser|网格橡皮擦
+Transform frame by drawing|按画内容的变换框
+The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling|带控制柄的框按所画内容生成，而不是按画布大小的图层边缘。组则按其所有图层的画生成。顶部的圆形控制柄只旋转不缩放
+Curve preview: a ball moves along it|曲线预览：小球沿曲线移动
+The effect is already on these frames|效果已作用于这些帧
+Points and lines|点和线
+Points|点
+Removal|删除
+Start new line|新线条
+Inner points|内部点
+Auto-fill|自动填充
+Clear points|清除点
+Removal: tap a point to remove it with its lines, tap a line to remove only the line|删除：点按点会连同其线条一起删除，点按线条只删除该线条
+Place points along the outline: each one connects to the previous one|沿轮廓放置点：每个点都会与上一个点相连
+Outline closed: “Auto-fill” will build the triangles|轮廓已闭合：“自动填充”将生成三角形
+Mesh points: drag a point, tap a line to add a point on it|网格点：拖动点，点按线条可在其上添加点
+Points: {} · close the outline by tapping the first point|点数：{} · 点按第一个点以闭合轮廓
+The point stopped here: the lines would cross|点已停止移动：否则线条会交叉
+The line would cross another line - not drawn|该线条会与另一条线交叉 - 未绘制
+Too close to another point|离另一个点太近
+Outline closed: press “Auto-fill”|轮廓已闭合：请点按“自动填充”
+Auto-fill: at least 3 points are needed|自动填充：至少需要 3 个点
+Auto-fill: the outline is not closed - connect the last point to the first|自动填充：轮廓未闭合 - 请将最后一个点与第一个点相连
+Auto-fill: lines cross - fix the outline|自动填充：线条交叉 - 请修正轮廓
+Auto-fill: {} vertices, {} triangles|自动填充：{} 个顶点，{} 个三角形
+Auto-fill: {} vertices, {} triangles · points outside the outline: {}|自动填充：{} 个顶点，{} 个三角形 · 轮廓外的点：{}
+Mesh points removed|网格点已删除
 """
 
 ZH_BY_RU = r"""

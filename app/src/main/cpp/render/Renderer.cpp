@@ -656,9 +656,12 @@ int Renderer::initGL() {
     progDab_ = dabVao_ = dabVbo_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
     verifyFbo_ = 0; uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
+    mipFbo_[0] = mipFbo_[1] = 0; paintRefusal_ = 0;   // 0.6.0
+    strokeLod0_ = false; strokeLodTex_ = 0;   // 0.6.1: текстуры прошлого контекста недействительны
     // 0.5.6 (дополнение): на Mali каждый рисунок кадра - новая текстура (UploadVerifyPolicy::initial)
     uploadVerify_ = uploadverify::initial(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
     if (uploadVerify_.byGpu) LOGI("Mali GPU: frame drawings always go to a new texture (no rewrite of existing textures)");
+    if (uploadVerify_.safeMips) LOGI("safe mip path: layer shown from level 0 during a stroke, mips rebuilt once at its end");
     paintW_ = paintH_ = 0;
     paintActive_ = false;
     for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)
@@ -722,6 +725,52 @@ int Renderer::captureToTexture(int id, int w, int h, bool transparent, int flags
     std::vector<uint8_t> none;
     if (!captureFrame(w, h, transparent, none, flags, id)) return kCaptureToTexFailed;
     return textures_.count(id) ? kCaptureToTexOk : kCaptureToTexNotReady;
+}
+
+// 0.6.0: mip-уровни текстуры после записи в её уровень 0 (см. UploadVerifyPolicy::mipsByBlit). На Mali уровни строятся
+// цепочкой glBlitFramebuffer (уровень i -> i+1, GL_LINEAR) через две служебные FBO: запись рисованием на этих
+// драйверах видна всегда, а glGenerateMipmap существующей текстуры терял часть пакетов штампов (штрих «пунктиром» при
+// обычном зуме). Привязки FBO и scissor возвращаются как были. Уровень не прикрепился (у текстуры меньше уровней) -
+// запасной путь glGenerateMipmap.
+void Renderer::refreshMips(GLuint tex, int w, int h) {
+    if (!tex || w <= 0 || h <= 0) return;
+    if (!uploadverify::mipsByBlit(uploadVerify_)) {
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        return;
+    }
+    GLint readFbo = 0, drawFbo = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (!mipFbo_[0]) glGenFramebuffers(2, mipFbo_);
+    glDisable(GL_SCISSOR_TEST);
+    const int levels = uploadverify::mipLevels(w, h);
+    bool ok = mipFbo_[0] != 0 && mipFbo_[1] != 0;
+    for (int i = 1; ok && i < levels; ++i) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, mipFbo_[0]);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, i - 1);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, mipFbo_[1]);
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, i);
+        if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE ||
+            glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { ok = false; break; }
+        glBlitFramebuffer(0, 0, uploadverify::levelSide(w, i - 1), uploadverify::levelSide(h, i - 1),
+                          0, 0, uploadverify::levelSide(w, i), uploadverify::levelSide(h, i), GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    }
+    if (mipFbo_[0]) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, mipFbo_[0]);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, mipFbo_[1]);
+        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(readFbo));
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(drawFbo));
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+    if (!ok || glGetError() != GL_NO_ERROR) {
+        LOGW("mip chain by blit failed (tex %u %dx%d) - glGenerateMipmap", tex, w, h);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glGenerateMipmap(GL_TEXTURE_2D);
+    }
 }
 
 // Пакет 29: содержимое FBO снимка -> новая текстура [id] (строки перевёрнуты: как у загруженных картинок, строка 0 -
@@ -2800,6 +2849,8 @@ void Renderer::release() {
     if (layerFbo_) glDeleteFramebuffers(1, &layerFbo_);
     if (verifyFbo_) glDeleteFramebuffers(1, &verifyFbo_);   // 0.5.6
     verifyFbo_ = 0;
+    if (mipFbo_[0]) glDeleteFramebuffers(2, mipFbo_);   // 0.6.0
+    mipFbo_[0] = mipFbo_[1] = 0;
     if (dabVbo_) glDeleteBuffers(1, &dabVbo_);
     if (dabVao_) glDeleteVertexArrays(1, &dabVao_);
     if (progDab_) glDeleteProgram(progDab_);

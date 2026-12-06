@@ -1152,9 +1152,23 @@ private fun MeshOverlayLayer(vm: MainViewModel) {
             val b = Offset(p[e[i * 2 + 1] * 2], p[e[i * 2 + 1] * 2 + 1])
             drawLine(Color(0xFF1A1A1A).copy(alpha = 0.9f), a, b, strokeWidth = 1.dp.toPx())
         }
-        // точки вершин не рисуются: сеткой управляют пины (Puppet Mesh), на экране только тонкие рёбра
+        // точки вершин не рисуются: сеткой управляют пины (Puppet Mesh), на экране только тонкие рёбра.
+        // 0.6.1: у ручной сетки («Точки и линии») точки видны: белые с тёмной обводкой, конец текущей линии - оранжевый с кольцом
+        if (ov.build) {
+            val r = 4.5.dp.toPx()
+            for (k in 0 until p.size / 2) {
+                val c = Offset(p[k * 2], p[k * 2 + 1])
+                drawCircle(Color(0xFF1A1A1A), r + 1.2.dp.toPx(), c)
+                drawCircle(if (k == ov.active) Color(0xFFFF8F00) else Color.White, r, c)
+            }
+            if (ov.active in 0 until p.size / 2) drawCircle(Color(0xFFFF8F00), r + 5.dp.toPx(), Offset(p[ov.active * 2], p[ov.active * 2 + 1]),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()))
+        }
     }
 }
+
+/** 0.6.0: цвета цепочек пинов по порядку: первая зелёная (как до 0.6.0), дальше голубая, розовая, жёлтая, фиолетовая. */
+private val PIN_CHAIN_COLORS = listOf(Color(0xFF2ECC71), Color(0xFF29B6F6), Color(0xFFEC407A), Color(0xFFFFCA28), Color(0xFFAB47BC))
 
 /** Пины Puppet Mesh: зелёные точки (жёсткий - квадрат); выбранный окружён радиусом влияния. */
 @Composable
@@ -1164,16 +1178,26 @@ private fun PinOverlayLayer(vm: MainViewModel) {
     if (p.isEmpty()) return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val green = Color(0xFF2ECC71)
-        // с 3 и более пинов прядь гнётся вдоль линии (Deform Path): рисуем сплайн через пины
-        if (p.size / 2 >= com.vibetoon.domain.anim.PuppetMath.PATH_MIN_PINS) {
-            com.vibetoon.domain.anim.PathMath.build(p, 12)?.let { c ->
+        // с 2 и более пинов прядь гнётся вдоль линии (Deform Path): рисуем сплайн через пины.
+        // 0.6.0: у каждой цепочки свой путь и свой цвет (первая - зелёная, как раньше)
+        val n = p.size / 2
+        val chainOf = IntArray(n) { ov.chain.getOrElse(it) { 0 } }
+        val order = LinkedHashMap<Int, ArrayList<Int>>()
+        for (i in 0 until n) order.getOrPut(chainOf[i]) { ArrayList() }.add(i)
+        val colorOf = HashMap<Int, Color>()
+        for ((k, ch) in order.keys.withIndex()) colorOf[ch] = PIN_CHAIN_COLORS[k % PIN_CHAIN_COLORS.size]
+        for ((ch, idx) in order) {
+            if (idx.size < com.vibetoon.domain.anim.PuppetMath.PATH_MIN_PINS) continue
+            val pts = FloatArray(idx.size * 2) { p[idx[it / 2] * 2 + it % 2] }
+            com.vibetoon.domain.anim.PathMath.build(pts, 12)?.let { c ->
                 val path = androidx.compose.ui.graphics.Path()
                 for (k in 0 until c.size) if (k == 0) path.moveTo(c.x[k], c.y[k]) else path.lineTo(c.x[k], c.y[k])
                 drawPath(path, Color.Black.copy(alpha = 0.45f), style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
-                drawPath(path, green, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                drawPath(path, colorOf[ch] ?: green, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
             }
         }
-        for (i in 0 until p.size / 2) {
+        for (i in 0 until n) {
+            val green = colorOf[chainOf[i]] ?: green
             val c = Offset(p[i * 2], p[i * 2 + 1])
             val sel = i == ov.selected
             if (sel) {
@@ -1382,7 +1406,11 @@ private fun LayerHandlesLayer(vm: MainViewModel) {
     val boneMode by vm.boneMode.collectAsStateWithLifecycle()
     val warpTool by vm.warpTool.collectAsStateWithLifecycle()
     val label by vm.handleLabel.collectAsStateWithLifecycle()
+    // 0.6.0: рамка по рисунку - перерисовка, когда посчитаны границы нарисованного или переключена настройка
+    val boxGen = vm.handleFrameGen.collectAsStateWithLifecycle().value
+    val byDrawing = st?.transformFrameByDrawing
     if (id == null || inspector == null || paintTool != null || rasterTool != null || boneMode || warpTool) return
+    if (boxGen < 0 || byDrawing == null && st != null) return   // значения прочитаны - рамка подписана на них
     if (view.width <= 0f || frame < 0) return
     val f = vm.layerHandleFrame() ?: return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
@@ -1533,10 +1561,12 @@ private fun VecRubberLayer(vm: MainViewModel) {
 /** Круг кисти по вершинам: рисуется под пальцем, радиус в экранных пикселях (уже учитывает зум холста). */
 @Composable
 private fun BrushCircleLayer(vm: MainViewModel) {
-    if (!com.vibetoon.domain.input.EditorInputPolicy.showCursor(com.vibetoon.ui.theme.LocalAppSettings.current?.cursorEnabled != false)) return
+    val cursorOn = com.vibetoon.domain.input.EditorInputPolicy.showCursor(com.vibetoon.ui.theme.LocalAppSettings.current?.cursorEnabled != false)
     val c = vm.brushCircle.collectAsStateWithLifecycle()   // 0.4.8: чтение в фазе рисования
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val b = c.value ?: return@Canvas
+        // 0.6.0: показ радиуса при смене размера (4-й элемент = 1) виден всегда, круг под пальцем - по настройке курсора
+        if (b.size < 3 || (!cursorOn && b.size < 4)) return@Canvas
         drawCircle(Color.Black.copy(alpha = 0.5f), b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
         drawCircle(Color.White, b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
     }

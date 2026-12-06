@@ -64,6 +64,15 @@ import com.vibetoon.domain.anim.CurveProc
 import com.vibetoon.domain.anim.CurveView
 import com.vibetoon.domain.anim.UserCurves
 import com.vibetoon.domain.ui.CurveEditorLayout
+import com.vibetoon.domain.ui.CurvePreviewBall
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -457,11 +466,12 @@ fun CurveEditorDialog(
                         Text("Узел ${s + 1}", fontSize = 12.sp)
                         FlowRow(Modifier.coachTarget("curve:nodexy"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val inner = s > 0 && s < curve.nodes.size - 1
+                            // 0.6.1: ввод числа - одна точка отмены на серию нажатий (как ползунки), шарик и график - сразу
                             NumField("X", n.x, inner) { v ->
                                 val lo = curve.nodes[s - 1].x + 0.01f; val hi = curve.nodes[s + 1].x - 0.01f
-                                push(curve.withNode(s, n.copy(x = v.coerceIn(lo, hi))), true)
+                                slide("x$s", curve.withNode(s, n.copy(x = v.coerceIn(lo, hi))))
                             }
-                            NumField("Y", n.y, inner) { v -> push(curve.withNode(s, n.copy(y = v.coerceIn(CurveView.EDIT_MIN, CurveView.EDIT_MAX))), true) }
+                            NumField("Y", n.y, inner) { v -> slide("y$s", curve.withNode(s, n.copy(y = v.coerceIn(CurveView.EDIT_MIN, CurveView.EDIT_MAX)))) }
                         }
                         Text("Узлов: ${curve.nodes.size}", fontSize = 12.sp, color = dim)
                         Text(
@@ -553,10 +563,28 @@ fun CurveEditorDialog(
             }
         }
 
+        // 0.6.0: живой предпросмотр - шарик бежит по дорожке рядом с графиком (CurvePreviewBall). Время анимации читается
+        // только при рисовании дорожки: перерисовывается одна дорожка, график и панель не пересобираются.
+        val ballClock = rememberInfiniteTransition(label = "curveBall").animateFloat(
+            0f, (CurvePreviewBall.PERIOD_MS + CurvePreviewBall.HOLD_MS).toFloat(),
+            infiniteRepeatable(tween(CurvePreviewBall.PERIOD_MS + CurvePreviewBall.HOLD_MS, easing = LinearEasing), RepeatMode.Restart), label = "curveBallT"
+        )
+        // 0.6.1: форма для шарика - та же, что уходит в ключи (с циклом), без кэша по ключам remember: каждая правка узла,
+        // усика, X / Y, добавление и удаление узла сразу дают новую кривую дорожке (CurvePreviewBall.shown)
+        val ballCurve = CurvePreviewBall.shown(curve, loop)
+        val ball = @Composable { m: Modifier, axis: CurvePreviewBall.Axis ->
+            CurveBallTrack(m, axis, ballCurve, view.first, view.second, ballClock, line, ink, over)
+        }
+
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val plan = CurveEditorLayout.plan(maxWidth.value, maxHeight.value)
+            val split = CurvePreviewBall.split(plan)
             if (plan.mode == CurveEditorLayout.Mode.SIDE) Row(horizontalArrangement = Arrangement.spacedBy(CurveEditorLayout.GAP_DP.dp)) {
-                graph(Modifier.size(plan.graphWidthDp.dp, plan.graphHeightDp.dp))
+                // широкое окно: дорожка под графиком, шарик едет слева направо
+                Column(verticalArrangement = Arrangement.spacedBy(CurvePreviewBall.TRACK_GAP_DP.dp)) {
+                    graph(Modifier.size(split.graphWidthDp.dp, split.graphHeightDp.dp))
+                    if (split.trackHeightDp > 0f) ball(Modifier.size(split.trackWidthDp.dp, split.trackHeightDp.dp), split.axis)
+                }
                 // 0.3.7: высота колонки параметров постоянная (= высота графика) - смена вкладки, строка «Перелёт» и
                 // подсказки цикла не меняют размер окна (окно по центру экрана больше не прыгает)
                 Column(
@@ -564,7 +592,11 @@ fun CurveEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) { panel() }
             } else Column(verticalArrangement = Arrangement.spacedBy(CurveEditorLayout.GAP_DP.dp)) {
-                graph(Modifier.fillMaxWidth().height(plan.graphHeightDp.dp))
+                // портрет: график чуть левее, вертикальная дорожка справа - шарик едет снизу вверх на высоте точки кривой
+                Row(horizontalArrangement = Arrangement.spacedBy(CurvePreviewBall.TRACK_GAP_DP.dp)) {
+                    graph(Modifier.width(split.graphWidthDp.dp).height(plan.graphHeightDp.dp))
+                    if (split.trackWidthDp > 0f) ball(Modifier.size(split.trackWidthDp.dp, split.trackHeightDp.dp), split.axis)
+                }
                 Column(
                     Modifier.fillMaxWidth().height(plan.panelHeightDp.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -581,6 +613,53 @@ fun CurveEditorDialog(
             title = { Text("Удалить кривую «$name»?") },
             text = { Text("Кривая пропадёт из «Моих кривых». Ключи, которым она уже назначена, не изменятся.") }
         )
+    }
+}
+
+/**
+ * 0.6.0: дорожка предпросмотра кривой: шарик в положении «значение кривой в текущей доле времени» (CurvePreviewBall).
+ * Окно значений [lo]..[hi] - то же, что у графика (у вертикальной дорожки и отступы те же: шарик на высоте точки кривой).
+ * Отметки - значения ключей 0 % и 100 %, зона перелёта / замаха подкрашена. [clock] читается только при рисовании.
+ */
+@Composable
+private fun CurveBallTrack(
+    m: Modifier, axis: CurvePreviewBall.Axis, curve: Curve, lo: Float, hi: Float, clock: androidx.compose.runtime.State<Float>,
+    color: Color, ink: Color, over: Color
+) {
+    val describe = L("Предпросмотр кривой: шарик движется по ней")
+    // 0.6.1: кривая и окно значений читаются при рисовании через состояния: правка кривой перерисовывает дорожку сразу,
+    // даже если Compose оставил прежнюю лямбду рисования (график и шарик не расходятся ни на кадр)
+    val curveNow = androidx.compose.runtime.rememberUpdatedState(curve)
+    val loNow = androidx.compose.runtime.rememberUpdatedState(lo)
+    val hiNow = androidx.compose.runtime.rememberUpdatedState(hi)
+    Canvas(m.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+        .semantics { contentDescription = describe }) {
+        val lo = loNow.value; val hi = hiNow.value
+        val pos = CurvePreviewBall.at(curveNow.value, clock.value.toLong(), lo, hi)
+        val p0 = CurvePreviewBall.position(0f, lo, hi); val p1 = CurvePreviewBall.position(1f, lo, hi)
+        val r = 8.dp.toPx()
+        val rail = ink.copy(alpha = 0.35f)
+        if (axis == CurvePreviewBall.Axis.HORIZONTAL) {
+            val a = PAD_LEFT_DP.dp.toPx(); val b = (size.width - PAD_DP.dp.toPx()).coerceAtLeast(a + 1f)
+            val cy = size.height / 2f
+            fun x(p: Float) = a + p * (b - a)
+            if (p0 > 0f) drawLine(over.copy(alpha = 0.5f), Offset(a, cy), Offset(x(p0), cy), 3.dp.toPx())
+            if (p1 < 1f) drawLine(over.copy(alpha = 0.5f), Offset(x(p1), cy), Offset(b, cy), 3.dp.toPx())
+            drawLine(rail, Offset(x(p0), cy), Offset(x(p1), cy), 3.dp.toPx())
+            for (p in floatArrayOf(p0, p1)) drawLine(ink.copy(alpha = 0.6f), Offset(x(p), cy - 7.dp.toPx()), Offset(x(p), cy + 7.dp.toPx()), 1.5.dp.toPx())
+            val c = Offset(x(pos), cy)
+            drawCircle(Color.White, r + 2.dp.toPx(), c); drawCircle(color, r, c)
+        } else {
+            val top = PAD_DP.dp.toPx(); val bottom = (size.height - PAD_BOTTOM_DP.dp.toPx()).coerceAtLeast(top + 1f)
+            val cx = size.width / 2f
+            fun y(p: Float) = bottom - p * (bottom - top)
+            if (p0 > 0f) drawLine(over.copy(alpha = 0.5f), Offset(cx, bottom), Offset(cx, y(p0)), 3.dp.toPx())
+            if (p1 < 1f) drawLine(over.copy(alpha = 0.5f), Offset(cx, y(p1)), Offset(cx, top), 3.dp.toPx())
+            drawLine(rail, Offset(cx, y(p0)), Offset(cx, y(p1)), 3.dp.toPx())
+            for (p in floatArrayOf(p0, p1)) drawLine(ink.copy(alpha = 0.6f), Offset(cx - 7.dp.toPx(), y(p)), Offset(cx + 7.dp.toPx(), y(p)), 1.5.dp.toPx())
+            val c = Offset(cx, y(pos))
+            drawCircle(Color.White, r + 2.dp.toPx(), c); drawCircle(color, r, c)
+        }
     }
 }
 
@@ -658,7 +737,12 @@ private fun CurvePreview(c: Curve, color: Color, modifier: Modifier = Modifier.s
 
 @Composable
 private fun NumField(label: String, value: Float, enabled: Boolean, onValue: (Float) -> Unit) {
-    var text by remember(value) { mutableStateOf("%.3f".format(value)) }
+    // 0.6.1: набираемый текст не сбрасывается на каждом нажатии (раньше «0.» превращалось в «0.000» и курсор прыгал);
+    // значение, изменённое снаружи (перетаскивание узла, пресет), подставляется, если оно не то, что набрано
+    var text by remember { mutableStateOf("%.3f".format(value)) }
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (!com.vibetoon.domain.ui.CurvePreviewBall.sameNumber(text, value)) text = "%.3f".format(value)
+    }
     OutlinedTextField(
         value = text, onValueChange = { t -> text = t; t.replace(',', '.').toFloatOrNull()?.let(onValue) },
         label = { Text(label, fontSize = 11.sp) }, enabled = enabled, singleLine = true,

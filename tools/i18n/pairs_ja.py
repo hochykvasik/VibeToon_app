@@ -3166,6 +3166,73 @@ Recognize|認識
 Whole image|画像全体
 QR code not recognized. Try a sharper photo or screenshot, or the original PNG|QR コードを認識できませんでした。より鮮明な写真やスクリーンショット、または元の PNG をお試しください
 The frame is too small: enclose the whole QR code|枠が小さすぎます。QR コード全体を囲んでください
+The mesh is now bound to the drawing on this frame: it no longer deforms the layer's other drawings|メッシュをこのフレームの絵に紐付けました：レイヤーの他の絵は変形されません
+The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)|メッシュのある絵は削除されました：メッシュを作り直してください（「自動メッシュ」）
+This layer's mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing|このレイヤーのメッシュはフレーム {} の絵にあります。その絵に移動するか、「自動メッシュ」をタップしてメッシュをこの絵に移してください
+Mesh: {} vertices · mesh moved to this drawing|メッシュ：頂点 {} · メッシュをこの絵に移しました
+Outline mesh: {} vertices · mesh moved to this drawing|輪郭メッシュ：頂点 {} · メッシュをこの絵に移しました
+Mesh is on the drawing at frame {}|メッシュはフレーム {} の絵にあります
+The drawing with the mesh was deleted|メッシュのある絵は削除されました
+Go to mesh drawing|メッシュの絵へ
+Select all frames|すべてのフレームを選択
+Frames selected: {} - a new effect will apply only to them|選択中のフレーム：{} - 新しいエフェクトはそれらだけに適用されます
+All frames of the layer selected: {}|レイヤーの全フレームを選択：{}
+Select frames by long-pressing drawings on a frame-by-frame layer|コマ撮りレイヤーの絵を長押ししてフレームを選択してください
+To all frames|全フレームに
+On all frames|全フレーム
+To selected frames ({})|選択したフレームに（{}）
+On frames: {}|フレーム数：{}
+Effect “{}” - on all frames of the layer|エフェクト「{}」- レイヤーの全フレームに適用
+Effect “{}” - on selected frames: {}|エフェクト「{}」- 選択したフレームに適用：{}
+Per-frame effects are for frame-by-frame layers, not groups|フレームごとのエフェクトはコマ撮りレイヤー用で、グループには使えません
+Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second|レイヤーに描けません：レイヤーの絵がビデオメモリに読み込まれていません。再読み込み中です - 1秒後にもう一度お試しください
+Layer not ready for drawing: the canvas is still starting. Try again in a second|レイヤーに描けません：キャンバスがまだ起動中です。1秒後にもう一度お試しください
+Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller|レイヤーに描けません：ストロークバッファ用のビデオメモリが足りません。他のアプリを閉じるか、レイヤーを小さくしてください
+Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again|レイヤーに描けません：レイヤーのテクスチャに書き込めません。絵を再読み込み中です - もう一度お試しください
+Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again|レイヤーに描けません：レイヤーのテクスチャに書き込めません。プロジェクトを保存して開き直してください
+Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked|レイヤーに描けません：取り消し用のレイヤーのコピーに失敗しました。もう一度お試しください - コピーを再確認します
+Layer not ready for drawing: GPU error at the start of the stroke. Try again|レイヤーに描けません：ストローク開始時に GPU エラーが発生しました。もう一度お試しください
+Layer not ready for drawing: the layer's drawing changed during the stroke. Try again|レイヤーに描けません：ストローク中にレイヤーの絵が切り替わりました。もう一度お試しください
+Place the pins of the first chain first|まず最初のチェーンのピンを置いてください
+New chain {}: tap to place its pins|新しいチェーン {}：タップしてピンを置いてください
+Pin {}, chain {}/{}: drag it, the drawing follows the point|ピン {}、チェーン {}/{}：ドラッグすると絵が点に追従します
+No mesh: nothing to erase|メッシュがありません：消すものはありません
+No more than {} vertices|頂点は {} 個までです
+There is already a mesh here|ここにはすでにメッシュがあります
+Mesh brush: +{} vertices ({} total)|メッシュブラシ：頂点 +{}（合計 {}）
+You can't erase the whole mesh: use “Delete”|メッシュ全体は消せません：「削除」を使ってください
+Mesh brush: paint an area - vertices will appear in it|メッシュブラシ：範囲を塗ると、そこに頂点ができます
+Mesh eraser: swipe - triangles are erased|メッシュ消しゴム：なぞると三角形が消えます
+Chain {}/{}|チェーン {}/{}
+New chain|新しいチェーン
+Mesh brush|メッシュブラシ
+Mesh eraser|メッシュ消しゴム
+Transform frame by drawing|絵に合わせた変形枠
+The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling|ハンドル付きの枠は、キャンバスサイズのレイヤーの端ではなく、描かれた内容に合わせて作られます。グループではすべてのレイヤーの絵に合わせます。上の丸いハンドルは拡大縮小せずに回転します
+Curve preview: a ball moves along it|カーブのプレビュー：ボールがカーブに沿って動きます
+The effect is already on these frames|エフェクトはすでにこれらのフレームにあります
+Points and lines|点と線
+Points|点
+Removal|削除
+Start new line|新しい線
+Inner points|内部の点
+Auto-fill|自動塗りつぶし
+Clear points|点を消去
+Removal: tap a point to remove it with its lines, tap a line to remove only the line|削除：点をタップすると線ごと削除、線をタップすると線だけを削除
+Place points along the outline: each one connects to the previous one|輪郭に沿って点を置きます：各点は前の点とつながります
+Outline closed: “Auto-fill” will build the triangles|輪郭が閉じました：「自動塗りつぶし」で三角形を作成します
+Mesh points: drag a point, tap a line to add a point on it|メッシュの点：点をドラッグ、線をタップするとその上に点を追加
+Points: {} · close the outline by tapping the first point|点：{} · 最初の点をタップして輪郭を閉じます
+The point stopped here: the lines would cross|点はここで止まりました：線が交差してしまいます
+The line would cross another line - not drawn|線が別の線と交差するため引けません
+Too close to another point|別の点に近すぎます
+Outline closed: press “Auto-fill”|輪郭が閉じました：「自動塗りつぶし」を押してください
+Auto-fill: at least 3 points are needed|自動塗りつぶし：3 つ以上の点が必要です
+Auto-fill: the outline is not closed - connect the last point to the first|自動塗りつぶし：輪郭が閉じていません - 最後の点を最初の点につないでください
+Auto-fill: lines cross - fix the outline|自動塗りつぶし：線が交差しています - 輪郭を直してください
+Auto-fill: {} vertices, {} triangles|自動塗りつぶし：頂点 {} 個、三角形 {} 個
+Auto-fill: {} vertices, {} triangles · points outside the outline: {}|自動塗りつぶし：頂点 {} 個、三角形 {} 個 · 輪郭外の点：{}
+Mesh points removed|メッシュの点を削除しました
 """
 
 JA_BY_RU = r"""

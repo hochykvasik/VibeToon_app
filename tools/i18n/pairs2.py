@@ -2880,4 +2880,71 @@ Play отстаёт даже при уменьшенном «Разрешени�
 Весь кадр|Whole image
 QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG|QR code not recognized. Try a sharper photo or screenshot, or the original PNG
 Рамка слишком мала: обведите QR-код целиком|The frame is too small: enclose the whole QR code
+Сетка привязана к рисунку на этом кадре: другие рисунки слоя она больше не деформирует|The mesh is now bound to the drawing on this frame: it no longer deforms the layer's other drawings
+Рисунок с сеткой удалён: создайте сетку заново («Авто-сетка»)|The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)
+Сетка этого слоя - на рисунке кадра {}. Перейдите к нему или нажмите «Авто-сетка», чтобы перенести сетку на этот рисунок|This layer's mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing
+Сетка: {} вершин · сетка перенесена на этот рисунок|Mesh: {} vertices · mesh moved to this drawing
+Сетка по контуру: {} вершин · сетка перенесена на этот рисунок|Outline mesh: {} vertices · mesh moved to this drawing
+Сетка - на рисунке кадра {}|Mesh is on the drawing at frame {}
+Рисунок с сеткой удалён|The drawing with the mesh was deleted
+К рисунку с сеткой|Go to mesh drawing
+Выбрать все кадры|Select all frames
+Выделено кадров: {} - новый эффект добавится только на них|Frames selected: {} - a new effect will apply only to them
+Выделены все кадры слоя: {}|All frames of the layer selected: {}
+Выделите кадры долгим нажатием на рисунки покадрового слоя|Select frames by long-pressing drawings on a frame-by-frame layer
+На все кадры|To all frames
+На всех кадрах|On all frames
+На выделенные кадры ({})|To selected frames ({})
+На кадрах: {}|On frames: {}
+Эффект «{}» - на всех кадрах слоя|Effect “{}” - on all frames of the layer
+Эффект «{}» - на выделенных кадрах: {}|Effect “{}” - on selected frames: {}
+Эффект на кадрах - у покадрового слоя, не у группы|Per-frame effects are for frame-by-frame layers, not groups
+Слой не готов к рисованию: рисунок слоя не загружен в видеопамять. Загружаю его заново - повторите через секунду|Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second
+Слой не готов к рисованию: холст ещё запускается. Повторите через секунду|Layer not ready for drawing: the canvas is still starting. Try again in a second
+Слой не готов к рисованию: не хватает видеопамяти на буфер штриха. Закройте другие приложения или уменьшите слой|Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller
+Слой не готов к рисованию: текстура слоя не принимает запись. Загружаю рисунок заново - повторите|Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again
+Слой не готов к рисованию: текстура слоя не принимает запись. Сохраните проект и откройте его заново|Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again
+Слой не готов к рисованию: не удалась копия слоя для отмены (Undo). Повторите - копия проверится заново|Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked
+Слой не готов к рисованию: ошибка видеокарты при начале штриха. Повторите|Layer not ready for drawing: GPU error at the start of the stroke. Try again
+Слой не готов к рисованию: рисунок слоя сменился во время штриха. Повторите|Layer not ready for drawing: the layer's drawing changed during the stroke. Try again
+Сначала поставьте пины первой цепочки|Place the pins of the first chain first
+Новая цепочка {}: тапами поставьте её пины|New chain {}: tap to place its pins
+Пин {}, цепочка {}/{}: тяните его, рисунок следует за точкой|Pin {}, chain {}/{}: drag it, the drawing follows the point
+Сетки нет: стирать нечего|No mesh: nothing to erase
+Не больше {} вершин|No more than {} vertices
+Здесь сетка уже есть|There is already a mesh here
+Кисть сетки: +{} вершин (всего {})|Mesh brush: +{} vertices ({} total)
+Нельзя стереть всю сетку: используйте «Удалить»|You can't erase the whole mesh: use “Delete”
+Кисть сетки: закрасьте область - в ней появятся вершины|Mesh brush: paint an area - vertices will appear in it
+Ластик сетки: проведите - треугольники стираются|Mesh eraser: swipe - triangles are erased
+Цепочка {}/{}|Chain {}/{}
+Новая цепочка|New chain
+Кисть сетки|Mesh brush
+Ластик сетки|Mesh eraser
+Рамка трансформации по рисунку|Transform frame by drawing
+Рамка с ручками строится по нарисованному, а не по краям слоя размером с холст. У группы - по рисункам всех её слоёв. Круглая ручка сверху поворачивает без масштаба|The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling
+Предпросмотр кривой: шарик движется по ней|Curve preview: a ball moves along it
+Эффект уже на этих кадрах|The effect is already on these frames
+Точки и линии|Points and lines
+Точки|Points
+Удаление|Removal
+Новая линия|Start new line
+Внутренние точки|Inner points
+Автозаполнение|Auto-fill
+Очистить точки|Clear points
+Удаление: тап по точке убирает её с линиями, по линии - только линию|Removal: tap a point to remove it with its lines, tap a line to remove only the line
+Ставьте точки по контуру: каждая соединяется с предыдущей|Place points along the outline: each one connects to the previous one
+Контур замкнут: «Автозаполнение» построит треугольники|Outline closed: “Auto-fill” will build the triangles
+Точки сетки: тяните точку, тап по линии добавляет точку на ней|Mesh points: drag a point, tap a line to add a point on it
+Точек: {} · замкните контур тапом по первой точке|Points: {} · close the outline by tapping the first point
+Точка не сдвинулась дальше: линии пересеклись бы|The point stopped here: the lines would cross
+Линия пересекла бы другую линию - не проведена|The line would cross another line - not drawn
+Слишком близко к другой точке|Too close to another point
+Контур замкнут: нажмите «Автозаполнение»|Outline closed: press “Auto-fill”
+Автозаполнение: нужно хотя бы 3 точки|Auto-fill: at least 3 points are needed
+Автозаполнение: контур не замкнут - соедините последнюю точку с первой|Auto-fill: the outline is not closed - connect the last point to the first
+Автозаполнение: линии пересекаются - исправьте контур|Auto-fill: lines cross - fix the outline
+Автозаполнение: {} вершин, {} треугольников|Auto-fill: {} vertices, {} triangles
+Автозаполнение: {} вершин, {} треугольников · точек вне контура: {}|Auto-fill: {} vertices, {} triangles · points outside the outline: {}
+Точки сетки удалены|Mesh points removed
 """

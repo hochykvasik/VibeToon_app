@@ -73,8 +73,10 @@ class AppSettings(context: Context) {
     var pivotEditing by mutableStateOf(p.getBoolean("pivot_editing", true))
     /** 0.3.9: рамка с ручками у выделенного слоя (углы, стороны, поворот) - трансформация одним пальцем. */
     var transformHandles by mutableStateOf(p.getBoolean("transform_handles", true))
+    /** 0.6.0: рамка с ручками по нарисованному (границы по альфе), а не по рамке слоя размером с холст. */
+    var transformFrameByDrawing by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.HandleFrame.PREF, com.vibetoon.domain.ui.HandleFrame.DEFAULT))
     var rotateCanvas by mutableStateOf(p.getBoolean("rotate_canvas_2f", true))
-    fun savePixelModes() { p.edit().putBoolean("rotate_canvas_2f", rotateCanvas).putBoolean("vector_workflow", vectorWorkflow).putBoolean("auto_pixel_edit", autoPixelEdit).putBoolean("only_erase_selected_paths", onlyEraseSelectedPaths).putBoolean("temporary_pivots", temporaryPivots).putBoolean("pivot_editing", pivotEditing).putBoolean("transform_handles", transformHandles).apply() }
+    fun savePixelModes() { p.edit().putBoolean("rotate_canvas_2f", rotateCanvas).putBoolean("vector_workflow", vectorWorkflow).putBoolean("auto_pixel_edit", autoPixelEdit).putBoolean("only_erase_selected_paths", onlyEraseSelectedPaths).putBoolean("temporary_pivots", temporaryPivots).putBoolean("pivot_editing", pivotEditing).putBoolean("transform_handles", transformHandles).putBoolean(com.vibetoon.domain.ui.HandleFrame.PREF, transformFrameByDrawing).apply() }
     var checkerThumbnails by mutableStateOf(p.getBoolean("checker_thumbnails", false))
     /** Спринт 31: плавное появление панелей и окон (вместе с системным масштабом анимаций; 0 в Android - мгновенно). */
     var uiAnimations by mutableStateOf(p.getBoolean("ui_animations", true))
@@ -288,6 +290,7 @@ class AppSettings(context: Context) {
         temporaryPivots = p.getBoolean("temporary_pivots", false)
         pivotEditing = p.getBoolean("pivot_editing", true)
         transformHandles = p.getBoolean("transform_handles", true)
+        transformFrameByDrawing = p.getBoolean(com.vibetoon.domain.ui.HandleFrame.PREF, com.vibetoon.domain.ui.HandleFrame.DEFAULT)
         rotateCanvas = p.getBoolean("rotate_canvas_2f", true)
         checkerThumbnails = p.getBoolean("checker_thumbnails", false)
         uiAnimations = p.getBoolean("ui_animations", true)

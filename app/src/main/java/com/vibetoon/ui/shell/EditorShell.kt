@@ -1628,18 +1628,35 @@ private fun TransformAnchorMenu(onPick: (Int, Int) -> Unit) {
     }
 }
 
+/** 0.6.1: подсказка инструмента «Точки и линии» по состоянию черновика (каждая строка - целиком, для перевода). */
+private fun buildHint(b: com.vibetoon.ui.MeshBuildInfo?): String = when {
+    b == null -> "Сетка: выберите слой"
+    b.erase -> "Удаление: тап по точке убирает её с линиями, по линии - только линию"
+    b.points == 0 -> "Ставьте точки по контуру: каждая соединяется с предыдущей"
+    b.closed && b.changed -> "Контур замкнут: «Автозаполнение» построит треугольники"
+    b.closed -> "Точки сетки: тяните точку, тап по линии добавляет точку на ней"
+    else -> "Точек: ${b.points} · замкните контур тапом по первой точке"
+}
+
 /** Панель Mesh: сгенерировать сетку с выбранной плотностью и сбросить её. */
 @Composable
 private fun MeshToolRow(vm: MainViewModel) {
     val overlay by vm.meshOverlay.collectAsStateWithLifecycle()
     val fx by vm.fx.collectAsStateWithLifecycle()
     val tool by vm.meshTool.collectAsStateWithLifecycle()
+    // 0.5.9: сетка покадрового слоя принадлежит одному рисунку; на других рисунках - подсказка, где она
+    val elsewhere by vm.meshElsewhere.collectAsStateWithLifecycle()
+    // 0.6.1: инструмент «Точки и линии» - своя подсказка и кнопки
+    val build by vm.meshBuild.collectAsStateWithLifecycle()
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             when {
+                elsewhere > 0 -> "Сетка - на рисунке кадра $elsewhere"
+                elsewhere == 0 -> "Рисунок с сеткой удалён"
+                tool == MeshTool.BUILD -> buildHint(build)
                 overlay.points.isEmpty() -> "Сетка: выберите слой"
                 tool == MeshTool.PIN_ADD -> "Тап по рисунку ставит пин"
                 tool == MeshTool.PIN_MOVE -> if (fx) "FX вкл: пин пишется в ключи" else "FX выкл: тяните пин (форма привязки)"
@@ -1647,12 +1664,26 @@ private fun MeshToolRow(vm: MainViewModel) {
                 tool == MeshTool.DELETE -> "Тап по вершине удаляет её, сетка перестраивается"
                 tool == MeshTool.CUT -> "Проведите по сетке: треугольники удаляются"
                 tool == MeshTool.SMUDGE -> "Кисть: проведите по сетке, двигаются вершины"
+                tool == MeshTool.PAINT -> "Кисть сетки: закрасьте область - в ней появятся вершины"
+                tool == MeshTool.ERASE -> "Ластик сетки: проведите - треугольники стираются"
                 fx -> "FX вкл: вершины пишутся в ключи"
                 else -> "FX выкл: форма привязки"
             },
             fontSize = 12.sp, maxLines = 1, softWrap = false
         )
+        if (elsewhere > 0) OutlinedButton(onClick = vm::goToMeshDrawing, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            Text("К рисунку с сеткой", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
         val pin by vm.pinInfo.collectAsStateWithLifecycle()
+        val b = build
+        if (tool == MeshTool.BUILD && b != null && elsewhere < 0) {
+            androidx.compose.material3.FilterChip(selected = !b.erase, onClick = { vm.setMeshBuildErase(false) }, label = { Text("Точки", fontSize = 12.sp) })
+            androidx.compose.material3.FilterChip(selected = b.erase, onClick = { vm.setMeshBuildErase(true) }, label = { Text("Удаление", fontSize = 12.sp) })
+            OutlinedButton(onClick = vm::meshBuildNewLine, enabled = b.drawing, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Новая линия", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            androidx.compose.material3.FilterChip(selected = b.interior, onClick = { vm.setMeshBuildInterior(!b.interior) }, label = { Text("Внутренние точки", fontSize = 12.sp) })
+            Button(onClick = vm::meshBuildFill, enabled = b.points >= 3, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Автозаполнение", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = vm::meshBuildClear, enabled = b.points > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Очистить точки", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        }
         if (tool == MeshTool.SMUDGE) {
             val bm by vm.brushMode.collectAsStateWithLifecycle()
             val br by vm.brushRadius.collectAsStateWithLifecycle()
@@ -1660,10 +1691,20 @@ private fun MeshToolRow(vm: MainViewModel) {
                 com.vibetoon.domain.anim.BrushMath.Mode.GRAB to "Сдвиг", com.vibetoon.domain.anim.BrushMath.Mode.SMOOTH to "Разгладить",
                 com.vibetoon.domain.anim.BrushMath.Mode.BLOAT to "Раздуть", com.vibetoon.domain.anim.BrushMath.Mode.PINCH to "Сжать"
             )) androidx.compose.material3.FilterChip(selected = bm == mode, onClick = { vm.setBrushMode(mode) }, label = { Text(label, fontSize = 12.sp) })
-            com.vibetoon.ui.inspector.ScrubBox("R", br, 30f, 600f, { vm.setBrushRadius(it) }, log = true)
+            com.vibetoon.ui.inspector.ScrubBox("R", br, 30f, 600f, { vm.setBrushRadius(it) }, log = true,
+                onHold = { vm.meshRadiusPreview(it) }, onStep = { vm.meshRadiusPreviewStep() })
+        }
+        // 0.6.0: кисть и ластик сетки - размер с показом радиуса в середине холста, пока он меняется
+        if (tool == MeshTool.PAINT || tool == MeshTool.ERASE) {
+            val br by vm.brushRadius.collectAsStateWithLifecycle()
+            com.vibetoon.ui.inspector.ScrubBox("R", br, 30f, 600f, { vm.setBrushRadius(it) }, log = true,
+                onHold = { vm.meshRadiusPreview(it) }, onStep = { vm.meshRadiusPreviewStep() })
         }
         if (tool == MeshTool.PIN_ADD || tool == MeshTool.PIN_MOVE) {
             Text("Пин ${if (pin.selected >= 0) pin.selected + 1 else "-"}/${pin.count}", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            // 0.6.0: несколько независимых цепочек пинов на одном рисунке
+            if (pin.chains > 1 || pin.chain > pin.chains) Text("Цепочка ${pin.chain}/${maxOf(pin.chains, pin.chain)}", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            OutlinedButton(onClick = vm::pinNewChain, enabled = pin.count > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Новая цепочка", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             androidx.compose.material3.FilterChip(selected = !pin.stiff, onClick = { vm.setPinStiff(false) }, label = { Text("Move", fontSize = 12.sp) })
             androidx.compose.material3.FilterChip(selected = pin.stiff, onClick = { vm.setPinStiff(true) }, label = { Text("Stiff", fontSize = 12.sp) })
             com.vibetoon.ui.inspector.ScrubBox("R", pin.radius, 30f, 2000f, { vm.setPinRadius(it) }, log = true)
@@ -1683,7 +1724,7 @@ private fun MeshToolRow(vm: MainViewModel) {
             if (skinned) com.vibetoon.ui.IconText(Icons.Default.Check, "Кости") else Text("Кости", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         OutlinedButton(
-            onClick = vm::resetMesh, enabled = overlay.points.isNotEmpty(),
+            onClick = vm::resetMesh, enabled = overlay.points.isNotEmpty() || elsewhere >= 0,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)
         ) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
     }
@@ -1843,7 +1884,12 @@ private fun railItems(
         out += RailItem(Icons.Default.PinDrop, "+Пин", meshTool == MeshTool.PIN_ADD) { vm.setMeshTool(MeshTool.PIN_ADD) }
         out += RailItem(Icons.Default.OpenWith, "Пин", meshTool == MeshTool.PIN_MOVE, dividerAfter = true) { vm.setMeshTool(MeshTool.PIN_MOVE) }
         out += RailItem(Icons.Default.ContentCut, "Разрез", meshTool == MeshTool.CUT) { vm.setMeshTool(MeshTool.CUT) }
-        out += RailItem(Icons.Default.Gesture, "Кисть", meshTool == MeshTool.SMUDGE, dividerAfter = true) { vm.setMeshTool(MeshTool.SMUDGE) }
+        out += RailItem(Icons.Default.Gesture, "Кисть", meshTool == MeshTool.SMUDGE) { vm.setMeshTool(MeshTool.SMUDGE) }
+        // 0.6.0: ручная кисть и ластик сетки
+        out += RailItem(Icons.Default.Brush, "Кисть сетки", meshTool == MeshTool.PAINT) { vm.setMeshTool(MeshTool.PAINT) }
+        // 0.6.1: ручная сетка по точкам и линиям (как в Live2D) + «Автозаполнение»
+        out += RailItem(Icons.Default.Polyline, "Точки и линии", meshTool == MeshTool.BUILD) { vm.setMeshTool(MeshTool.BUILD) }
+        out += RailItem(Icons.Default.Backspace, "Ластик сетки", meshTool == MeshTool.ERASE, dividerAfter = true) { vm.setMeshTool(MeshTool.ERASE) }
     }
     for (t in ToolId.values()) out += RailItem(t.icon, t.title, t.name == selected && !boneMode && !mesh) { onPick(t) }
     return out

@@ -26,10 +26,19 @@ object EffectTracks {
         }
     }
 
-    fun at(layer: Int, effects: List<Effect>, anim: Animation, frame: Float): List<Effect> = effects.map { e ->
+    fun at(layer: Int, effects: List<Effect>, anim: Animation, frame: Float): List<Effect> =
+        // 0.5.9 (дополнение): без ключей параметров - тот же список (раньше - копия каждого эффекта на каждом кадре Play)
+        if (!animated(layer, effects, anim)) effects else effects.map { e ->
         if (layer !in 0..MAX_LAYER || e.slot !in 0 until SLOTS) e else e.copy(p = e.p.mapIndexed { i, value ->
             if (i >= PARAMS) value else anim.tracks[id(layer, e.slot, i)]?.evaluate(frame)?.dx ?: value
         })
+    }
+
+    /** Есть ли у эффектов [effects] слоя [layer] дорожки параметров (иначе [at] возвращает тот же список). */
+    fun animated(layer: Int, effects: List<Effect>, anim: Animation): Boolean {
+        if (layer !in 0..MAX_LAYER || anim.tracks.isEmpty()) return false
+        for (e in effects) if (e.slot in 0 until SLOTS) for (i in 0 until PARAMS) if (anim.tracks.containsKey(id(layer, e.slot, i))) return true
+        return false
     }
 
     /**

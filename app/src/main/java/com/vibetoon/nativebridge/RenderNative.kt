@@ -89,6 +89,8 @@ object RenderNative {
         renderer: Long, layerId: Int, mode: Int, opacity: Float, alphaLock: Boolean, r: Float, g: Float, b: Float, shape: Int, hardness: Float,
         grainKind: Int, grainMode: Int, grainScale: Float, grainContrast: Float, roundness: Float, curve: Int, grain: ByteArray?
     ): Boolean
+    /** 0.6.0: причина последнего отказа paintBegin / paintGradient (см. domain/paint/PaintRefusal.kt; 0 - не было). Только из GL-потока. */
+    external fun paintRefusal(renderer: Long): Int
     /** Превью кисти w x h (RGBA premultiplied, строка 0 - верх): те же штампы в Offscreen FBO; null - не удалось. Только из GL-потока. */
     external fun brushPreview(
         renderer: Long, mode: Int, r: Float, g: Float, b: Float, shape: Int, hardness: Float,

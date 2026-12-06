@@ -138,6 +138,8 @@ public:
     // Gradient in screen-space affine layer coordinates; writes into the active paint transaction.
     // 0.4.5: geometry - 11 чисел (g[10] != 0 - радиальный); режим ластика - стирающий градиент.
     bool paintGradient(int layerId, const float* geometry);
+    // 0.6.0: причина последнего отказа paintBegin / paintGradient (render/PaintRefusal.h; 0 - отказа не было).
+    int paintRefusal() const { return paintRefusal_; }
     // Конец штриха. commit = true: в out кладутся x, y, w, h (int32 LE) и два буфера RGBA premultiplied (до, после) для Undo;
     // false - возвращает слой к состоянию до штриха. Результат true, если штрих что-то изменил.
     bool paintEnd(bool commit, std::vector<uint8_t>& out);
@@ -270,6 +272,16 @@ private:
     // 0.5.6 (RMX3085): первые записи в существующую текстуру сверяются чтением текселей (UploadVerifyPolicy)
     int verifyUpload(GLuint tex, const PendingUpload& up);   // 1 - совпало, 0 - не совпало, -1 - проверить нельзя
     uploadverify::State uploadVerify_;
+    // 0.6.0: mip-уровни существующей текстуры слоя после записи в неё (штрих, Undo-патч, градиент). На Mali - цепочкой
+    // glBlitFramebuffer уровень i -> i+1 (UploadVerifyPolicy::mipsByBlit), иначе glGenerateMipmap.
+    void refreshMips(GLuint tex, int w, int h);
+    GLuint mipFbo_[2] = {0, 0};
+    // 0.6.1 (StrokeMipPolicy): на безопасном пути слой во время штриха показывается уровнем 0, все уровни - в конце
+    void strokeLodBegin(GLuint tex);
+    void strokeLodEnd();
+    bool strokeLod0_ = false;
+    GLuint strokeLodTex_ = 0;
+    int paintRefusal_ = 0;
     GLuint verifyFbo_ = 0;
     bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)
     const Tex* resolveTex(int layerId, float rect[4]) const;   // + под-прямоугольник квадрата слоя (форма символа)
