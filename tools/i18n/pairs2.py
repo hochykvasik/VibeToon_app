@@ -2947,4 +2947,43 @@ QR-код не распознан. Попробуйте более чёткий 
 Автозаполнение: {} вершин, {} треугольников|Auto-fill: {} vertices, {} triangles
 Автозаполнение: {} вершин, {} треугольников · точек вне контура: {}|Auto-fill: {} vertices, {} triangles · points outside the outline: {}
 Точки сетки удалены|Mesh points removed
+Заливка: коснитесь замкнутой области; «Все слои» берёт контур и со слоя линий, «Зазор» закрывает щели|Fill: tap a closed area; “All layers” also takes the outline from the line layer, “Gap” closes gaps
+Пустой кадр: создан новый рисунок - обведите область ещё раз|Empty frame: a new drawing was created - outline the area again
+Пустой кадр: создан новый рисунок для заливки|Empty frame: a new drawing was created for the fill
+Новый рисунок ещё готовится: коснитесь заливкой ещё раз|The new drawing is still being prepared: tap with Fill again
+Касание вне рисунка слоя: коснитесь внутри кадра|The tap is outside the layer drawing: tap inside the frame
+Заливка дошла до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было|The fill reached the frame edges: the outline is not closed - increase “Gap”; “Undo” restores it
+Заливка дошла до краёв кадра: контур не замкнут или он на другом слое - включите «Все слои» или увеличьте «Зазор»|The fill reached the frame edges: the outline is not closed or is on another layer - turn on “All layers” or increase “Gap”
+Остановите воспроизведение, затем повторите|Stop playback, then try again
+Сначала примените или отмените трансформ выделения|First apply or cancel the selection transform
+Фрагмент вырезан: перейдите на другой кадр или слой и нажмите «Вставить фрагмент»|Fragment cut: go to another frame or layer and press “Paste fragment”
+Фрагмент скопирован: перейдите на другой кадр или слой и нажмите «Вставить фрагмент»|Fragment copied: go to another frame or layer and press “Paste fragment”
+Буфер пуст: сначала скопируйте или вырежьте фрагмент|The clipboard is empty: copy or cut a fragment first
+Вставка - в слой-картинку: выберите его или создайте «Новый слой»|Paste goes into an image layer: select one or create a “New layer”
+Пустой кадр: создан новый рисунок для вставки|Empty frame: a new drawing was created for the paste
+Новый рисунок ещё готовится: повторите вставку|The new drawing is still being prepared: paste again
+Фрагмент целиком за краем кадра: вставка не выполнена|The fragment is entirely outside the frame: nothing was pasted
+Фрагмент уже здесь: пиксели не изменились|The fragment is already here: pixels did not change
+Фрагмент вставлен, часть за краем кадра обрезана; «Отменить» уберёт вставку|Fragment pasted, the part outside the frame was clipped; “Undo” removes the paste
+Фрагмент вставлен и выделен: тяните его инструментом «Выделение»; «Отменить» уберёт вставку|Fragment pasted and selected: drag it with the “Selection” tool; “Undo” removes the paste
+Сетки нет: «Авто-сетка», «Кисть сетки» (ластик стирает лишнее) или вручную «Точки и линии» → «Автозаполнение»|No mesh: “Auto mesh”, “Mesh brush” (the eraser removes extra) or manually “Points and lines” → “Auto-fill”
+В режиме «Сетка» выберите слой. Сетку можно создать автоматически («Авто-сетка» или первое касание «+Пин»), кистью («Кисть сетки» - по закрашенной области, «Ластик сетки» стирает лишнее) или вручную: «Точки и линии» - точки по контуру, замкните его и нажмите «Автозаполнение». Пины гнут картинку плавно, как резину: «+Пин» ставит пин, «Пин» тянет его.|In “Mesh” mode, select a layer. A mesh can be created automatically (“Auto mesh” or the first “+Pin” tap), with a brush (“Mesh brush” - over the painted area, “Mesh eraser” removes extra) or manually: “Points and lines” - points along the outline, close it and press “Auto-fill”. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.
+«Заливка» закрашивает замкнутую область цветом кисти одним касанием. «Все слои» берёт контур и с видимых слоёв того же места (линии на отдельном слое), зазор закрывает щели в контуре. На пустом кадре покадрового слоя заливка создаёт новый рисунок. «Лассо-заливка» заливает фигуру, которую вы обводите пальцем: при отпускании контур замкнётся сам.|“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place (lines on a separate layer), and the gap closes gaps in the outline. On an empty frame of a frame-by-frame layer, the fill creates a new drawing. “Lasso fill” fills the shape you outline with your finger: the outline closes itself on release.
+Фрагмент на другой кадр|A fragment to another frame
+Обведите область инструментом «Выделение» и нажмите «Копировать фрагмент» или «Вырезать фрагмент». Перейдите на другой кадр или слой и нажмите «Вставить фрагмент»: он встанет на то же место, с прозрачностью, и сразу будет выделен - тяните его. На пустом кадре покадрового слоя сначала создаётся новый рисунок. Каждую операцию снимает одно «Отменить».|Outline an area with the “Selection” tool and press “Copy fragment” or “Cut fragment”. Go to another frame or layer and press “Paste fragment”: it lands in the same place, with transparency, and is selected right away - drag it. On an empty frame of a frame-by-frame layer a new drawing is created first. One “Undo” reverts each operation.
+Копировать фрагмент|Copy fragment
+над холстом, когда включено «Выделение»|above the canvas, when “Selection” is on
+Вставить фрагмент|Paste fragment
+Четыре способа создать сетку|Four ways to create a mesh
+1) Автоматически: «Авто-сетка» или первое касание «+Пин». 2) «Кисть сетки»: закрасьте область - в ней появятся вершины. 3) «Ластик сетки» стирает лишние треугольники. 4) Вручную: «Точки и линии» - точки по контуру (каждая соединяется с предыдущей), тап по первой точке замыкает контур, затем «Автозаполнение»; «Внутренние точки» добавят вершины внутри.|1) Automatically: “Auto mesh” or the first “+Pin” tap. 2) “Mesh brush”: paint an area and vertices appear in it. 3) “Mesh eraser” removes extra triangles. 4) Manually: “Points and lines” - points along the outline (each connects to the previous one), a tap on the first point closes the outline, then “Auto-fill”; “Inner points” add vertices inside.
+Способы сочетаются: начните с «Точки и линии», затем добавьте область инструментом «Кисть сетки» или сотрите лишнее инструментом «Ластик сетки».|The ways combine: start with “Points and lines”, then add an area with the “Mesh brush” tool or remove extra with the “Mesh eraser” tool.
+Вырезать фрагмент|Cut fragment
+Этот слой|This layer
+Сетки нет: «Авто-сетка», «Кисть сетки» или «Точки и линии» → «Автозаполнение»|No mesh: “Auto mesh”, “Mesh brush” or “Points and lines” → “Auto-fill”
+Копировать фрагмент (с Ctrl)|Copy fragment (with Ctrl)
+Вырезать фрагмент (с Ctrl)|Cut fragment (with Ctrl)
+Вставить фрагмент (с Ctrl)|Paste fragment (with Ctrl)
+Нужна физическая клавиатура. Отмена, повтор, копирование, вырезание и вставка фрагмента работают вместе с Ctrl.|A physical keyboard is needed. Undo, redo, copying, cutting and pasting a fragment work together with Ctrl.
+С клавиатурой: Ctrl+C, Ctrl+X, Ctrl+V.|With a keyboard: Ctrl+C, Ctrl+X, Ctrl+V.
+над холстом, когда включена «Заливка»|above the canvas, when “Fill” is on
 """

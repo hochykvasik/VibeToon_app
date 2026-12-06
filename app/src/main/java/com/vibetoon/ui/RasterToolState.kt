@@ -9,7 +9,8 @@ enum class RasterTool { FILL, PIPETTE, SELECT, SMUDGE, PATH, LASSO_FILL }
 enum class SelMode { RECT, OVAL, LASSO, WAND }
 
 /** Параметры заливки: порог цвета (0..255), расширение под контур (px), закрытие зазоров (px). */
-data class FillParams(val threshold: Int = 32, val expand: Int = 1, val gap: Int = 2)
+/** 0.6.2: [allLayers] - образец «Все слои»: контур берётся и с видимых слоёв того же места (линии на слое выше). */
+data class FillParams(val threshold: Int = 32, val expand: Int = 1, val gap: Int = 2, val allLayers: Boolean = true)
 
 /** Параметры смазки: диаметр в пикселях слоя и сила (0..1). */
 data class SmudgeParams(val size: Float = 48f, val strength: Float = 0.6f)
