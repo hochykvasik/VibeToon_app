@@ -129,9 +129,18 @@ class PinOverlay(val points: FloatArray = FloatArray(0), val radius: FloatArray 
 /** 0.6.0: [chain] - номер текущей цепочки по порядку (1..), [chains] - сколько цепочек (новая, ещё без пинов, - chain = chains + 1). */
 data class PinInfo(val count: Int = 0, val selected: Int = -1, val stiff: Boolean = false, val radius: Float = 180f, val chain: Int = 1, val chains: Int = 0)
 
-class MeshOverlay(val points: FloatArray = FloatArray(0), val edges: IntArray = IntArray(0), val active: Int = -1)
+class MeshOverlay(val points: FloatArray = FloatArray(0), val edges: IntArray = IntArray(0), val active: Int = -1,
+                  /** 0.6.1: показан черновик ручной сетки (точки и линии): точки рисуются, [active] - конец текущей линии. */
+                  val build: Boolean = false)
 
-enum class MeshTool { ADD, MOVE, CUT, SMUDGE, DELETE, PIN_ADD, PIN_MOVE, /** 0.6.0 */ PAINT, /** 0.6.0 */ ERASE }
+enum class MeshTool { ADD, MOVE, CUT, SMUDGE, DELETE, PIN_ADD, PIN_MOVE, /** 0.6.0 */ PAINT, /** 0.6.0 */ ERASE, /** 0.6.1: точки и линии */ BUILD }
+
+/**
+ * 0.6.1: ручная сетка (инструмент «Точки и линии»): точек и линий в черновике, замкнут ли контур (есть что заполнять),
+ * продолжается ли линия от последней точки, отличается ли черновик от сетки слоя, режим удаления.
+ */
+data class MeshBuildInfo(val points: Int = 0, val edges: Int = 0, val closed: Boolean = false, val drawing: Boolean = false,
+                         val changed: Boolean = false, val erase: Boolean = false, val interior: Boolean = true)
 
 class BoneOverlay(val bones: List<BoneShape> = emptyList(), val draft: FloatArray? = null, val lasso: List<Float> = emptyList())
 
@@ -368,10 +377,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** 0.3.9: фон проекта (ARGB, 0 - прозрачный); null - запись старого вида, фон не трогается. */
         val background: Long? = null,
         /** 0.5.9: рисунки-хозяева сеток покадровых слоёв (Undo/Redo возвращает сетку вместе с её рисунком). */
-        val meshCells: Map<Int, String> = emptyMap()
+        val meshCells: Map<Int, String> = emptyMap(),
+        /** 0.6.1: черновики ручной сетки (точки и линии) - Undo/Redo возвращает каждую поставленную точку и линию. */
+        val drafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap()
     ) {
-        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells)
-        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells)
+        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts)
+        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts)
     }
     // Пока нет UI для создания рамки и она не активирует деформер.
     private var groupDeformationAnchors: Map<Int, com.vibetoon.domain.project.GroupDeformationAnchor> = emptyMap()
@@ -584,6 +595,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             warpLayers = data.warps
             meshLayers = data.meshes
             meshCells = data.meshCells.filterKeys { it in data.meshes }
+            meshDrafts = data.meshDrafts   // 0.6.1: начатая ручная сетка (точки и линии) переживает закрытие проекта
             perspLayers = data.persps
             skinLayers = data.skins
             turbLayers = data.turbs
@@ -786,6 +798,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         warpLayers = emptySet()
         meshLayers = emptyMap()
         meshCells = emptyMap()
+        meshDrafts = emptyMap()
         perspLayers = emptySet()
         skinLayers = emptyMap()
         turbLayers = emptyMap()
@@ -855,7 +868,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 metadata = {
                     val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors.toMap(), warpGridSizes.toMap(), denseWarps.toMap(), pivotOverrides.toMap(), (if (layers.isEmpty()) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, layers.mapTo(HashSet()) { it.id })),
                         stackOrder = if (layers.isEmpty()) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, layers.mapTo(HashSet()) { it.id }),
-                        meshCells = meshCells.filterKeys { it in meshLayers })
+                        meshCells = meshCells.filterKeys { it in meshLayers },
+                        meshDrafts = meshDrafts.filterValues { it.changed })
                     withContext(Dispatchers.IO) { projects.save(data) }
                     // 0.3.9: правки метаданных во время записи (фон, цикл, магнит) не откатываются к снимку начала записи
                     meta = com.vibetoon.domain.project.ProjectBackground.afterSave(meta, data.meta)
@@ -4403,7 +4417,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- Undo / Redo
 
-    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors.toMap(), warpSizes = warpGridSizes.toMap(), denseWarps = denseWarps.toMap(), pivots = pivotOverrides.toMap(), scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, meshCells = meshCells)
+    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors.toMap(), warpSizes = warpGridSizes.toMap(), denseWarps = denseWarps.toMap(), pivots = pivotOverrides.toMap(), scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, meshCells = meshCells, drafts = meshDrafts)
 
     private fun updateHistoryFlags() {
         _canUndo.value = undoStack.isNotEmpty()
@@ -4665,6 +4679,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         warpLayers = snap.warps
         meshLayers = snap.meshes
         meshCells = snap.meshCells
+        meshDrafts = snap.drafts   // 0.6.1
         perspLayers = snap.persps
         skinLayers = snap.skins
         turbLayers = snap.turbs
@@ -15177,6 +15192,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.5.9: правка рисунков слоя [id] ([old] -> [new]): привязка сетки идёт за переименованным рисунком. */
     private fun followMeshOwner(id: Int, old: List<FrameCell>, new: List<FrameCell>, file: String, renamed: Map<String, String> = emptyMap()) {
         val b = meshCells[id]
+        // 0.6.1: черновик ручной сетки идёт за своим рисунком так же, как сетка
+        meshDrafts[id]?.let { dr -> com.vibetoon.domain.project.MeshScope.afterCells(dr.cell, old, new, file, renamed)?.takeIf { it != dr.cell }?.let { meshDrafts = meshDrafts + (id to dr.copy(cell = it)) } }
         if (id !in meshLayers) return
         val n = com.vibetoon.domain.project.MeshScope.afterCells(b, old, new, file, renamed)
         if (n != b && n != null) meshCells = meshCells + (id to n)
@@ -15885,6 +15902,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Сетка удалённых слоёв: вершины, форма привязки и ключи. */
     private fun dropMeshData(layerIds: Set<Int>) {
+        meshDrafts = meshDrafts - layerIds   // 0.6.1
         val gone = layerIds.filter { it in meshLayers }
         if (gone.isEmpty()) return
         val ids = gone.flatMapTo(HashSet()) { MeshMath.ids(it, meshLayers.getValue(it)) }
@@ -15930,8 +15948,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Убирает сетку выделенного слоя вместе с формой привязки и ключами вершин. */
     fun resetMesh() {
         val t = warpTarget() ?: return
-        val m = meshLayers[t] ?: return
+        // 0.6.1: без сетки «Удалить» убирает начатые точки и линии
+        val m = meshLayers[t] ?: run {
+            if (meshDrafts[t]?.changed != true) return
+            checkpoint("mesh-reset", force = true)
+            meshDrafts = meshDrafts - t
+            markDirty(); refreshMeshOverlay()
+            _state.value = UiState.Message("Точки сетки удалены")
+            return
+        }
         checkpoint("mesh-reset", force = true)
+        meshDrafts = meshDrafts - t
         clearMeshOffsets(MeshMath.ids(t, m))
         meshLayers = meshLayers - t
         meshCells = meshCells - t   // 0.5.9
@@ -16008,6 +16035,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else com.vibetoon.domain.project.MeshScope.ownerFrame(meshCells[t], cellsOf(t).orEmpty())?.let { it + 1 } ?: 0
         val m = if (t != null) meshHere(t) else null
         val q = if (t != null) scene?.selectionQuads?.get(t) else null
+        if (refreshBuildOverlay(t, q)) return   // 0.6.1: «Точки и линии» - черновик вместо сетки
         if (!_meshMode.value || _boneMode.value || m == null || q == null) {
             if (_meshOverlay.value.points.isNotEmpty()) _meshOverlay.value = MeshOverlay()
             return
@@ -16037,6 +16065,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_playing.value) adoptLegacyMesh(t)
         // 0.6.0: кисть и ластик сетки (кисть работает и без сетки - строит её мазком)
         if (_meshTool.value == MeshTool.PAINT || _meshTool.value == MeshTool.ERASE) return meshPaintDown(t, sx, sy)
+        // 0.6.1: точки и линии (работает и без сетки - черновик строится с нуля)
+        if (_meshTool.value == MeshTool.BUILD) return meshBuildDown(t, sx, sy)
         val m = meshLayers[t] ?: return false
         if (_playing.value) return false
         val ov = _meshOverlay.value
@@ -16384,6 +16414,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (g == MESH_CUT || g == MESH_ERASE) finishCut()
         if (g == MESH_SMUDGE) commitBrush()
         if (g == MESH_PAINT) finishMeshPaint()
+        if (g == MESH_BUILD) meshBuildCancel()   // 0.6.1: тап не переносится на кадр другого рисунка
         grab = 0
         meshActive = -1
     }
@@ -16493,7 +16524,238 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
+    // ---------------------------------------------------------------- 0.6.1: ручная сетка (точки и линии, как в Live2D)
+
+    /**
+     * Черновики ручной сетки по слоям ([com.vibetoon.domain.anim.MeshBuild]): точки и линии, которые художник ставит сам.
+     * Пока черновик не правлен, он повторяет сетку слоя (все её вершины и рёбра) и строится заново после правок сетки
+     * другими инструментами. Черновик принадлежит рисунку покадрового слоя, как сетка ([com.vibetoon.domain.project.MeshScope]).
+     */
+    private var meshDrafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap()
+    private val draftOfMesh = java.util.WeakHashMap<Mesh, com.vibetoon.domain.anim.MeshDraft>()
+
+    private val _meshBuild = MutableStateFlow<MeshBuildInfo?>(null)
+    /** 0.6.1: состояние инструмента «Точки и линии» (null - инструмент не выбран или нет слоя). */
+    val meshBuild: StateFlow<MeshBuildInfo?> = _meshBuild.asStateFlow()
+    private val _meshBuildErase = MutableStateFlow(false)
+    private val _meshBuildInterior = MutableStateFlow(true)
+
+    /** «Удаление»: тап по точке убирает её вместе с линиями, по линии - только линию. */
+    fun setMeshBuildErase(on: Boolean) { _meshBuildErase.value = on; refreshMeshOverlay() }
+    /** «Внутренние точки»: «Автозаполнение» добавляет точки внутри контура (без них - только треугольники по контуру). */
+    fun setMeshBuildInterior(on: Boolean) { _meshBuildInterior.value = on; refreshMeshOverlay() }
+
+    /** Черновик действует на этом рисунке: у покадрового слоя - черновик показанного рисунка (или старый без рисунка). */
+    private fun draftHere(t: Int, d: com.vibetoon.domain.anim.MeshDraft): Boolean =
+        cellsOf(t).isNullOrEmpty() || d.cell == null || d.cell == meshOwnerNow(t)
+
+    /** Черновик слоя [t] на этом кадре: начатый художником или повторяющий сетку слоя (пустой - сетки нет). */
+    private fun buildDraft(t: Int): com.vibetoon.domain.anim.MeshDraft {
+        val m = meshHere(t)
+        val d = meshDrafts[t]
+        if (d != null && draftHere(t, d) && (d.changed || draftMatches(d, m))) return d
+        val owner = meshOwnerNow(t)
+        if (m == null) return com.vibetoon.domain.anim.MeshBuild.empty(owner)
+        val cached = draftOfMesh[m]
+        if (cached != null && cached.cell == owner) return cached
+        return com.vibetoon.domain.anim.MeshBuild.fromMesh(m, owner).also { draftOfMesh[m] = it }
+    }
+
+    /** Неправленный черновик [d] взят из сетки [m] (та же сетка: вершины и рёбра совпадают). */
+    private fun draftMatches(d: com.vibetoon.domain.anim.MeshDraft, m: Mesh?): Boolean =
+        if (m == null) d.count == 0 else d.pts.contentEquals(m.verts) && d.edgeCount * 2 == meshEdges(m).size
+
+    /** Экранные точки черновика: исходная форма рисунка (без деформации) в рамке слоя. */
+    private fun draftScreen(d: com.vibetoon.domain.anim.MeshDraft, q: FloatArray): FloatArray {
+        val ex = q[2] - q[0]; val ey = q[3] - q[1]
+        val fx = q[6] - q[0]; val fy = q[7] - q[1]
+        val pts = FloatArray(d.count * 2)
+        for (k in 0 until d.count) {
+            val u = d.u(k); val v = d.v(k)
+            toScreen(q[0] + u * ex + v * fx, q[1] + u * ey + v * fy).let { pts[k * 2] = it.first; pts[k * 2 + 1] = it.second }
+        }
+        return pts
+    }
+
+    /** Показ черновика вместо сетки, пока выбран инструмент «Точки и линии». true - показан. */
+    private fun refreshBuildOverlay(t: Int?, q: FloatArray?): Boolean {
+        if (_meshTool.value != MeshTool.BUILD || !_meshMode.value || _boneMode.value || t == null || q == null || _meshElsewhere.value >= 0) {
+            _meshBuild.value = null
+            return false
+        }
+        val d = buildDraft(t)
+        _meshOverlay.value = MeshOverlay(draftScreen(d, q), d.edges, d.last, build = true)
+        _meshBuild.value = MeshBuildInfo(d.count, d.edgeCount, com.vibetoon.domain.anim.MeshBuild.closed(d), d.last >= 0, d.changed,
+            _meshBuildErase.value, _meshBuildInterior.value)
+        return true
+    }
+
+    private val MESH_BUILD = 19_995
+    private var buildHitPoint = -1
+    private var buildHitEdge = -1
+    private var buildDownX = 0f
+    private var buildDownY = 0f
+    private var buildMoved = false
+    private var buildRefused = false
+    private val BUILD_HIT_PX = 36f
+    private val BUILD_EDGE_PX = 22f
+    private val BUILD_SLOP_PX = 10f
+
+    /** Палец опустился инструментом «Точки и линии»: что под пальцем, решается на отпускании (тап) или в движении (перетаскивание). */
+    private fun meshBuildDown(t: Int, sx: Float, sy: Float): Boolean {
+        if (_playing.value) return false
+        val q = scene?.selectionQuads?.get(t) ?: return false
+        unitOf(q, toCanvas(sx, sy)) ?: return false
+        val d = buildDraft(t)
+        val pts = draftScreen(d, q)
+        buildHitPoint = com.vibetoon.domain.anim.MeshBuild.nearest(pts, sx, sy, BUILD_HIT_PX)
+        buildHitEdge = if (buildHitPoint < 0) com.vibetoon.domain.anim.MeshBuild.nearestEdge(pts, d.edges, sx, sy, BUILD_EDGE_PX) else -1
+        buildDownX = sx; buildDownY = sy
+        buildMoved = false; buildRefused = false
+        grab = MESH_BUILD
+        swallowTap = true
+        return true
+    }
+
+    /** Перетаскивание точки черновика: положение, при котором линии пересеклись бы, не принимается (точка ждёт под пальцем). */
+    private fun meshBuildMove(sx: Float, sy: Float) {
+        val k = buildHitPoint
+        if (k < 0 || _meshBuildErase.value) return
+        if (!buildMoved && kotlin.math.hypot(sx - buildDownX, sy - buildDownY) < BUILD_SLOP_PX) return
+        val t = warpTarget() ?: return
+        val q = scene?.selectionQuads?.get(t) ?: return
+        val (u, v) = unitOf(q, toCanvas(sx, sy)) ?: return
+        val (w, h) = meshPx(t) ?: return
+        val d = buildDraft(t)
+        if (k >= d.count) return
+        val st = com.vibetoon.domain.anim.MeshBuild.move(d, k, u, v, w, h)
+        if (!st.edited) { if (st.code != com.vibetoon.domain.anim.MeshBuild.Code.NOTHING) buildRefused = true; return }
+        if (!buildMoved) checkpoint("mesh-build-move", force = true)
+        buildMoved = true
+        meshDrafts = meshDrafts + (t to st.draft.copy(last = k))
+        refreshMeshOverlay()
+    }
+
+    private fun meshBuildUp() {
+        val t = warpTarget()
+        val moved = buildMoved
+        val refused = buildRefused
+        val hp = buildHitPoint; val he = buildHitEdge
+        buildMoved = false; buildRefused = false; buildHitPoint = -1; buildHitEdge = -1
+        if (t == null) return
+        if (moved) {
+            markDirty()
+            if (refused) _state.value = UiState.Message("Точка не сдвинулась дальше: линии пересеклись бы")
+            return
+        }
+        if (refused) { _state.value = UiState.Message("Точка не сдвинулась дальше: линии пересеклись бы"); return }
+        val q = scene?.selectionQuads?.get(t) ?: return
+        val (u, v) = unitOf(q, toCanvas(buildDownX, buildDownY)) ?: return
+        val (w, h) = meshPx(t) ?: return
+        val d = buildDraft(t)
+        val st = if (_meshBuildErase.value) com.vibetoon.domain.anim.MeshBuild.removeAt(d, hp, he)
+            else com.vibetoon.domain.anim.MeshBuild.tap(d, u, v, w, h, hp, he)
+        applyBuildStep(t, d, st)
+    }
+
+    /** Правка черновика: запись в истории (Undo), сохранение проекта и объяснение отказа. */
+    private fun applyBuildStep(t: Int, before: com.vibetoon.domain.anim.MeshDraft, st: com.vibetoon.domain.anim.MeshBuild.Step) {
+        when (st.code) {
+            com.vibetoon.domain.anim.MeshBuild.Code.CROSSES -> { _state.value = UiState.Message("Линия пересекла бы другую линию - не проведена"); return }
+            com.vibetoon.domain.anim.MeshBuild.Code.TOO_CLOSE -> { _state.value = UiState.Message("Слишком близко к другой точке"); return }
+            com.vibetoon.domain.anim.MeshBuild.Code.LIMIT -> { _state.value = UiState.Message("Не больше ${MeshMath.MAX_VERTS} вершин"); return }
+            com.vibetoon.domain.anim.MeshBuild.Code.NOTHING -> return
+            else -> {}
+        }
+        if (st.edited) checkpoint("mesh-build", force = true)
+        meshDrafts = meshDrafts + (t to st.draft)
+        if (st.edited) markDirty()
+        refreshMeshOverlay()
+        if (st.edited && !com.vibetoon.domain.anim.MeshBuild.closed(before) && com.vibetoon.domain.anim.MeshBuild.closed(st.draft))
+            _state.value = UiState.Message("Контур замкнут: нажмите «Автозаполнение»")
+    }
+
+    private fun meshBuildCancel() {
+        val moved = buildMoved
+        buildMoved = false; buildRefused = false; buildHitPoint = -1; buildHitEdge = -1
+        if (moved) markDirty()
+    }
+
+    /** «Новая линия»: следующая точка не соединяется с последней. */
+    fun meshBuildNewLine() {
+        val t = warpTarget() ?: return
+        val d = buildDraft(t)
+        val st = com.vibetoon.domain.anim.MeshBuild.endLine(d)
+        if (st.code == com.vibetoon.domain.anim.MeshBuild.Code.NOTHING) return
+        meshDrafts = meshDrafts + (t to st.draft)
+        refreshMeshOverlay()
+    }
+
+    /** «Очистить точки»: черновик пустой (сетка слоя остаётся до «Автозаполнения»; «Отменить» вернёт точки). */
+    fun meshBuildClear() {
+        val t = warpTarget() ?: return
+        val d = buildDraft(t)
+        if (d.count == 0) return
+        checkpoint("mesh-build-clear", force = true)
+        meshDrafts = meshDrafts + (t to com.vibetoon.domain.anim.MeshBuild.empty(meshOwnerNow(t)).copy(changed = true))
+        markDirty()
+        refreshMeshOverlay()
+    }
+
+    /**
+     * «Автозаполнение»: треугольники внутри замкнутого контура черновика (ограниченная триангуляция Делоне, все линии -
+     * рёбра сетки). Вершины прежней сетки, оставшиеся на месте, сохраняют свои смещения и ключи (id идут за индексом),
+     * новые получают форму привязки соседей. Сетка принадлежит показанному рисунку (MeshScope); одна запись Undo.
+     */
+    fun meshBuildFill() {
+        val t = warpTarget() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
+        if (meshElsewhereNotice(t)) return
+        if (!_playing.value) adoptLegacyMesh(t)
+        val (w, h) = meshPx(t) ?: return
+        val d = buildDraft(t)
+        val res = com.vibetoon.domain.anim.MeshBuild.fill(d, w, h, _meshBuildInterior.value)
+        val f = res.filled ?: run {
+            _state.value = UiState.Message(when (res.error) {
+                com.vibetoon.domain.anim.MeshBuild.FillError.TOO_FEW -> "Автозаполнение: нужно хотя бы 3 точки"
+                com.vibetoon.domain.anim.MeshBuild.FillError.NOT_CLOSED -> "Автозаполнение: контур не замкнут - соедините последнюю точку с первой"
+                else -> "Автозаполнение: линии пересекаются - исправьте контур"
+            })
+            return
+        }
+        checkpoint("mesh-build-fill", force = true)
+        val old = meshHere(t)
+        val nm = f.mesh
+        if (old == null) {
+            prepareFreshMesh(t)
+            bindMeshTo(t, meshOwnerNow(t))
+        } else {
+            val bind = MeshMath.offsets(t, old, _frame.value, base, _animation.value, false)
+            val map = com.vibetoon.domain.anim.MeshBuild.carryMap(d, f, old)
+            if (nm.count > old.count) clearMeshOffsets((old.count until nm.count).mapTo(HashSet()) { MeshMath.vertexId(t, it) })
+            remapMeshIds(t, old, nm, map)
+            val carried = BooleanArray(nm.count)
+            for (j in map) if (j in 0 until nm.count) carried[j] = true
+            for (j in 0 until nm.count) if (!carried[j]) {
+                val o = com.vibetoon.domain.anim.MeshBuild.interpolate(old, bind, nm.u(j), nm.v(j)) ?: continue
+                if (o[0] != 0f || o[1] != 0f) base[MeshMath.vertexId(t, j)] = LayerTransform(dx = o[0], dy = o[1])
+            }
+            arapMemo.remove(t)
+            brushLive = null
+        }
+        meshLayers = meshLayers + (t to nm)
+        meshDrafts = meshDrafts - t   // черновик снова повторяет сетку: её можно править точками дальше
+        meshActive = -1
+        pushScene()
+        markDirty()
+        refreshMeshOverlay()
+        _state.value = UiState.Message(when {
+            f.dropped > 0 -> "Автозаполнение: ${nm.count} вершин, ${nm.tris.size / 3} треугольников · точек вне контура: ${f.dropped}"
+            else -> "Автозаполнение: ${nm.count} вершин, ${nm.tris.size / 3} треугольников"
+        })
+    }
+
     private fun meshMove(sx: Float, sy: Float) {
+        if (grab == MESH_BUILD) { meshBuildMove(sx, sy); return }   // 0.6.1
         if (grab == MESH_PAINT) { meshPaintMove(sx, sy); return }
         if (grab == MESH_ERASE) { meshEraseMove(sx, sy); return }
         if (grab == MESH_CUT) { cutMove(sx, sy); return }
@@ -16742,6 +17004,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun boneUp() {
         if (grab == PATH_GRAB) { pathUp(); return }
         if (grab == LIQ_GRAB) { finishLiquify(); grab = 0; return }
+        if (grab == MESH_BUILD) { meshBuildUp(); grab = 0; return }   // 0.6.1
         if (grab >= 20) { if (grab == MESH_CUT || grab == MESH_ERASE) finishCut(); if (grab == MESH_SMUDGE) commitBrush(); if (grab == MESH_PAINT) finishMeshPaint(); perspSideDrag = null; grab = 0; return }
         if (grab == 4) { finishLasso(); grab = 0; return }
         val d = draft
@@ -16760,6 +17023,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (grab == MESH_CUT || grab == MESH_ERASE) finishCut()
         if (grab == MESH_SMUDGE) commitBrush()
         if (grab == MESH_PAINT) finishMeshPaint()
+        if (grab == MESH_BUILD) meshBuildCancel()
         lassoPts = ArrayList()
         draft = null
         grab = 0

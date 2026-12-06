@@ -64,6 +64,21 @@ object CurvePreviewBall {
         return if (v.isFinite()) v else tt
     }
 
+    /** 0.6.1: кривая, которую показывает шарик: форма редактора [base] с циклом [loop] - та же, что уходит в ключи. */
+    fun shown(base: Curve, loop: com.vibetoon.domain.anim.CurveLoop?): Curve = base.looped(loop)
+
+    /** 0.6.1: положение шарика 0..1 для кривой [curve] во время анимации [ms] в окне значений [lo]..[hi]. */
+    fun at(curve: Curve, ms: Long, lo: Float, hi: Float): Float = position(value(curve, timeAt(ms)), lo, hi)
+
+    /**
+     * 0.6.1: набранный в поле X / Y текст [text] уже означает значение [value] (с точностью поля): поле не перезаписывает
+     * набираемое число, а значение, изменённое снаружи (перетаскивание), подставляет.
+     */
+    fun sameNumber(text: String, value: Float): Boolean {
+        val v = text.trim().replace(',', '.').toFloatOrNull() ?: return false
+        return kotlin.math.abs(v - value) < 5e-4f
+    }
+
     /** Положение шарика 0..1 вдоль дорожки для значения [v] в окне значений графика [lo]..[hi]. */
     fun position(v: Float, lo: Float, hi: Float): Float {
         if (!v.isFinite() || !lo.isFinite() || !hi.isFinite() || hi - lo < 1e-6f) return 0f

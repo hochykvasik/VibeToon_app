@@ -125,6 +125,10 @@ object ProjectJson {
             id.toString() to linkedMapOf<String, Any?>("v" to MiniJson.Compact(m.verts.asList()), "t" to MiniJson.Compact(m.tris.asList()))
                 .also { o -> d.meshCells[id]?.let { o["cell"] = it } }   // 0.5.9: рисунок-хозяин сетки покадрового слоя
         }
+        // 0.6.1: черновики ручной сетки (точки и линии) - только начатые, по одному на слой
+        if (d.meshDrafts.isNotEmpty()) root["meshDrafts"] = d.meshDrafts.entries.associate { (id, dr) ->
+            id.toString() to com.vibetoon.domain.anim.MeshBuild.toJson(dr).mapValues { (_, v) -> if (v is List<*>) MiniJson.Compact(v) else v }
+        }
         root["base"] = LazyValues(d.base) { MiniJson.Compact(transformToMap(it)) }
         root["tracks"] = LazyValues(d.tracks) { track -> LazyList(track.keys) { MiniJson.Compact(keyToMap(it)) } }
         return root
@@ -351,6 +355,13 @@ object ProjectJson {
                 if (n in 3..com.vibetoon.domain.anim.MeshMath.MAX_VERTS && tt.isNotEmpty() && tt.size % 3 == 0 && tt.all { it in 0 until n })
                     meshes[i] = com.vibetoon.domain.anim.Mesh(vv.toFloatArray(), tt.toIntArray()).also { (o["cell"] as? String)?.takeIf { c -> c.isNotEmpty() }?.let { c -> meshCells[i] = c } }
             }
+            // 0.6.1: повреждённый черновик ручной сетки пропускается (проект открывается, сетки слоя не трогаются)
+            val meshDrafts = HashMap<Int, com.vibetoon.domain.anim.MeshDraft>()
+            root.obj("meshDrafts")?.forEach { (key, v) ->
+                val i = key.toIntOrNull() ?: return@forEach
+                val o = v as? Map<*, *> ?: return@forEach
+                com.vibetoon.domain.anim.MeshBuild.fromJson(o)?.let { meshDrafts[i] = it }
+            }
             val skins = HashMap<Int, Map<Int, Float>>()
             root.obj("skins")?.forEach { (key, v) ->
                 val i = key.toIntOrNull() ?: return@forEach
@@ -438,7 +449,7 @@ object ProjectJson {
                 if (list.isNotEmpty()) stackOrder[parent] = list
             }
             Result.success(ProjectData(meta, psd, base, tracks, media, deleted, clips, markers, links, bones, regroup, warps, meshes,
-                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells))
+                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts))
         }
     } catch (e: JsonException) {
         Result.failure(IllegalStateException("Повреждённый файл проекта: ${e.message}"))

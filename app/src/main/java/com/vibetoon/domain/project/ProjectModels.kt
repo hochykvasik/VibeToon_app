@@ -280,7 +280,12 @@ data class ProjectData(
     /** Пакет 25: явный порядок детей групп (id родителя, -1 - корень -> дети снизу вверх) - смешанный порядок PSD и медиа. */
     val stackOrder: Map<Int, List<Int>> = emptyMap(),
     /** 0.5.9: рисунок-хозяин сетки покадрового слоя (id слоя -> файл рисунка, см. [MeshScope]); хранится в «meshes» как «cell». */
-    val meshCells: Map<Int, String> = emptyMap()
+    val meshCells: Map<Int, String> = emptyMap(),
+    /**
+     * 0.6.1: начатые черновики ручной сетки (точки и линии, ещё не заполненные «Автозаполнением»): id слоя -> черновик.
+     * Хранятся в «meshDrafts»; старые версии приложения это поле пропускают, их сетки читаются как раньше.
+     */
+    val meshDrafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap()
 ) {
     fun animation() = Animation(ProjectSettings(meta.fps, meta.durationFrames), tracks)
 }

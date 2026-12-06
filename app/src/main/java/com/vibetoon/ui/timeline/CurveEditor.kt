@@ -466,11 +466,12 @@ fun CurveEditorDialog(
                         Text("Узел ${s + 1}", fontSize = 12.sp)
                         FlowRow(Modifier.coachTarget("curve:nodexy"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val inner = s > 0 && s < curve.nodes.size - 1
+                            // 0.6.1: ввод числа - одна точка отмены на серию нажатий (как ползунки), шарик и график - сразу
                             NumField("X", n.x, inner) { v ->
                                 val lo = curve.nodes[s - 1].x + 0.01f; val hi = curve.nodes[s + 1].x - 0.01f
-                                push(curve.withNode(s, n.copy(x = v.coerceIn(lo, hi))), true)
+                                slide("x$s", curve.withNode(s, n.copy(x = v.coerceIn(lo, hi))))
                             }
-                            NumField("Y", n.y, inner) { v -> push(curve.withNode(s, n.copy(y = v.coerceIn(CurveView.EDIT_MIN, CurveView.EDIT_MAX))), true) }
+                            NumField("Y", n.y, inner) { v -> slide("y$s", curve.withNode(s, n.copy(y = v.coerceIn(CurveView.EDIT_MIN, CurveView.EDIT_MAX)))) }
                         }
                         Text("Узлов: ${curve.nodes.size}", fontSize = 12.sp, color = dim)
                         Text(
@@ -568,7 +569,9 @@ fun CurveEditorDialog(
             0f, (CurvePreviewBall.PERIOD_MS + CurvePreviewBall.HOLD_MS).toFloat(),
             infiniteRepeatable(tween(CurvePreviewBall.PERIOD_MS + CurvePreviewBall.HOLD_MS, easing = LinearEasing), RepeatMode.Restart), label = "curveBallT"
         )
-        val ballCurve = remember(curve, loop) { curve.looped(loop) }
+        // 0.6.1: форма для шарика - та же, что уходит в ключи (с циклом), без кэша по ключам remember: каждая правка узла,
+        // усика, X / Y, добавление и удаление узла сразу дают новую кривую дорожке (CurvePreviewBall.shown)
+        val ballCurve = CurvePreviewBall.shown(curve, loop)
         val ball = @Composable { m: Modifier, axis: CurvePreviewBall.Axis ->
             CurveBallTrack(m, axis, ballCurve, view.first, view.second, ballClock, line, ink, over)
         }
@@ -624,10 +627,15 @@ private fun CurveBallTrack(
     color: Color, ink: Color, over: Color
 ) {
     val describe = L("Предпросмотр кривой: шарик движется по ней")
+    // 0.6.1: кривая и окно значений читаются при рисовании через состояния: правка кривой перерисовывает дорожку сразу,
+    // даже если Compose оставил прежнюю лямбду рисования (график и шарик не расходятся ни на кадр)
+    val curveNow = androidx.compose.runtime.rememberUpdatedState(curve)
+    val loNow = androidx.compose.runtime.rememberUpdatedState(lo)
+    val hiNow = androidx.compose.runtime.rememberUpdatedState(hi)
     Canvas(m.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
         .semantics { contentDescription = describe }) {
-        val t = CurvePreviewBall.timeAt(clock.value.toLong())
-        val pos = CurvePreviewBall.position(CurvePreviewBall.value(curve, t), lo, hi)
+        val lo = loNow.value; val hi = hiNow.value
+        val pos = CurvePreviewBall.at(curveNow.value, clock.value.toLong(), lo, hi)
         val p0 = CurvePreviewBall.position(0f, lo, hi); val p1 = CurvePreviewBall.position(1f, lo, hi)
         val r = 8.dp.toPx()
         val rail = ink.copy(alpha = 0.35f)
@@ -729,7 +737,12 @@ private fun CurvePreview(c: Curve, color: Color, modifier: Modifier = Modifier.s
 
 @Composable
 private fun NumField(label: String, value: Float, enabled: Boolean, onValue: (Float) -> Unit) {
-    var text by remember(value) { mutableStateOf("%.3f".format(value)) }
+    // 0.6.1: набираемый текст не сбрасывается на каждом нажатии (раньше «0.» превращалось в «0.000» и курсор прыгал);
+    // значение, изменённое снаружи (перетаскивание узла, пресет), подставляется, если оно не то, что набрано
+    var text by remember { mutableStateOf("%.3f".format(value)) }
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (!com.vibetoon.domain.ui.CurvePreviewBall.sameNumber(text, value)) text = "%.3f".format(value)
+    }
     OutlinedTextField(
         value = text, onValueChange = { t -> text = t; t.replace(',', '.').toFloatOrNull()?.let(onValue) },
         label = { Text(label, fontSize = 11.sp) }, enabled = enabled, singleLine = true,

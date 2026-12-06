@@ -657,9 +657,11 @@ int Renderer::initGL() {
     progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
     verifyFbo_ = 0; uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
     mipFbo_[0] = mipFbo_[1] = 0; paintRefusal_ = 0;   // 0.6.0
+    strokeLod0_ = false; strokeLodTex_ = 0;   // 0.6.1: текстуры прошлого контекста недействительны
     // 0.5.6 (дополнение): на Mali каждый рисунок кадра - новая текстура (UploadVerifyPolicy::initial)
     uploadVerify_ = uploadverify::initial(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
     if (uploadVerify_.byGpu) LOGI("Mali GPU: frame drawings always go to a new texture (no rewrite of existing textures)");
+    if (uploadVerify_.safeMips) LOGI("safe mip path: layer shown from level 0 during a stroke, mips rebuilt once at its end");
     paintW_ = paintH_ = 0;
     paintActive_ = false;
     for (GLuint& gt : grainTex_) gt = 0;   // все виды зерна (раньше обнулялись только первые 4 из 8)

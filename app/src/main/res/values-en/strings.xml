@@ -3248,4 +3248,26 @@
     <string name="ui_the_handle_frame_is_built_around_wha">The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling</string>
     <string name="ui_curve_preview_a_ball_moves_along_it">Curve preview: a ball moves along it</string>
     <string name="ui_the_effect_is_already_on_these_frame">The effect is already on these frames</string>
+    <string name="ui_points_and_lines">Points and lines</string>
+    <string name="ui_points">Points</string>
+    <string name="ui_removal">Removal</string>
+    <string name="ui_start_new_line">Start new line</string>
+    <string name="ui_inner_points">Inner points</string>
+    <string name="ui_auto_fill">Auto-fill</string>
+    <string name="ui_clear_points">Clear points</string>
+    <string name="ui_removal_tap_a_point_to_remove_it_wit">Removal: tap a point to remove it with its lines, tap a line to remove only the line</string>
+    <string name="ui_place_points_along_the_outline_each_">Place points along the outline: each one connects to the previous one</string>
+    <string name="ui_outline_closed_auto_fill_will_build_">Outline closed: “Auto-fill” will build the triangles</string>
+    <string name="ui_mesh_points_drag_a_point_tap_a_line_">Mesh points: drag a point, tap a line to add a point on it</string>
+    <string name="ui_points_close_the_outline_by_tapping_">Points: {} · close the outline by tapping the first point</string>
+    <string name="ui_the_point_stopped_here_the_lines_wou">The point stopped here: the lines would cross</string>
+    <string name="ui_the_line_would_cross_another_line_no">The line would cross another line - not drawn</string>
+    <string name="ui_too_close_to_another_point">Too close to another point</string>
+    <string name="ui_outline_closed_press_auto_fill">Outline closed: press “Auto-fill”</string>
+    <string name="ui_auto_fill_at_least_3_points_are_need">Auto-fill: at least 3 points are needed</string>
+    <string name="ui_auto_fill_the_outline_is_not_closed_">Auto-fill: the outline is not closed - connect the last point to the first</string>
+    <string name="ui_auto_fill_lines_cross_fix_the_outlin">Auto-fill: lines cross - fix the outline</string>
+    <string name="ui_auto_fill_vertices_triangles">Auto-fill: {} vertices, {} triangles</string>
+    <string name="ui_auto_fill_vertices_triangles_points_">Auto-fill: {} vertices, {} triangles · points outside the outline: {}</string>
+    <string name="ui_mesh_points_removed">Mesh points removed</string>
 </resources>

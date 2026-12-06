@@ -39,6 +39,7 @@ struct State {
     bool reuseOff = false;   // запись в существующую текстуру неверна - каждый рисунок новой текстурой
     int checked = 0;         // удачных проверок на текущем пути
     bool byGpu = false;      // reuseOff задан сразу по GL_RENDERER (Mali), без проверки
+    bool safeMips = false;   // 0.6.1: mip-уровни - безопасным путём (Mali, Immortalis, GL_RENDERER не прочитан)
 };
 
 // 0.5.6 (дополнение, Realme RMX3085 / Mali-G76, Redmi Note - Mali-G52): на Mali перезапись существующей текстуры
@@ -62,10 +63,15 @@ inline bool rewriteUnsafeGpu(const char* renderer) {
     return containsNoCase(renderer, "mali") || containsNoCase(renderer, "immortalis");
 }
 
+// 0.6.1: GL_RENDERER не прочитан (null или пустая строка) - GPU неизвестен. Mip-уровни на таком устройстве строятся
+// безопасным путём (StrokeMipPolicy): он стоит одну цепочку blit в конце штриха, а ошибка выбора на Mali - дырявый штрих.
+inline bool unknownGpu(const char* renderer) { return !renderer || !*renderer; }
+
 // Состояние нового GL-контекста: на Mali запись в существующую текстуру выключена сразу (проверять нечего).
 inline State initial(const char* renderer) {
     State s;
     if (rewriteUnsafeGpu(renderer)) { s.reuseOff = true; s.byGpu = true; }
+    s.safeMips = s.byGpu || unknownGpu(renderer);   // 0.6.1
     return s;
 }
 
@@ -75,7 +81,8 @@ inline State initial(const char* renderer) {
 // пересчитывает - в уменьшенных уровнях остаются дыры. Запись через FBO (рисование) на Mali видна всегда, поэтому
 // там mip-уровни строятся цепочкой glBlitFramebuffer (уровень i -> i+1), а не glGenerateMipmap. Та же замена - у
 // восстановления прямоугольника (Undo-патч, смаз), отмены штриха, градиента и перезаписи рисунка кадра.
-inline bool mipsByBlit(const State& s) { return s.byGpu; }
+// 0.6.1: и на GPU с непрочитанным GL_RENDERER ([State::safeMips]).
+inline bool mipsByBlit(const State& s) { return s.byGpu || s.safeMips; }
 // Число mip-уровней текстуры w x h (как в glTexStorage2D слоёв): 1 + floor(log2(max(w, h))).
 inline int mipLevels(int w, int h) {
     int m = w > h ? w : h;
