@@ -3214,6 +3214,28 @@ Transform frame by drawing|按画内容的变换框
 The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling|带控制柄的框按所画内容生成，而不是按画布大小的图层边缘。组则按其所有图层的画生成。顶部的圆形控制柄只旋转不缩放
 Curve preview: a ball moves along it|曲线预览：小球沿曲线移动
 The effect is already on these frames|效果已作用于这些帧
+Points and lines|点和线
+Points|点
+Removal|删除
+Start new line|新线条
+Inner points|内部点
+Auto-fill|自动填充
+Clear points|清除点
+Removal: tap a point to remove it with its lines, tap a line to remove only the line|删除：点按点会连同其线条一起删除，点按线条只删除该线条
+Place points along the outline: each one connects to the previous one|沿轮廓放置点：每个点都会与上一个点相连
+Outline closed: “Auto-fill” will build the triangles|轮廓已闭合：“自动填充”将生成三角形
+Mesh points: drag a point, tap a line to add a point on it|网格点：拖动点，点按线条可在其上添加点
+Points: {} · close the outline by tapping the first point|点数：{} · 点按第一个点以闭合轮廓
+The point stopped here: the lines would cross|点已停止移动：否则线条会交叉
+The line would cross another line - not drawn|该线条会与另一条线交叉 - 未绘制
+Too close to another point|离另一个点太近
+Outline closed: press “Auto-fill”|轮廓已闭合：请点按“自动填充”
+Auto-fill: at least 3 points are needed|自动填充：至少需要 3 个点
+Auto-fill: the outline is not closed - connect the last point to the first|自动填充：轮廓未闭合 - 请将最后一个点与第一个点相连
+Auto-fill: lines cross - fix the outline|自动填充：线条交叉 - 请修正轮廓
+Auto-fill: {} vertices, {} triangles|自动填充：{} 个顶点，{} 个三角形
+Auto-fill: {} vertices, {} triangles · points outside the outline: {}|自动填充：{} 个顶点，{} 个三角形 · 轮廓外的点：{}
+Mesh points removed|网格点已删除
 """
 
 ZH_BY_RU = r"""

@@ -1628,6 +1628,16 @@ private fun TransformAnchorMenu(onPick: (Int, Int) -> Unit) {
     }
 }
 
+/** 0.6.1: подсказка инструмента «Точки и линии» по состоянию черновика (каждая строка - целиком, для перевода). */
+private fun buildHint(b: com.vibetoon.ui.MeshBuildInfo?): String = when {
+    b == null -> "Сетка: выберите слой"
+    b.erase -> "Удаление: тап по точке убирает её с линиями, по линии - только линию"
+    b.points == 0 -> "Ставьте точки по контуру: каждая соединяется с предыдущей"
+    b.closed && b.changed -> "Контур замкнут: «Автозаполнение» построит треугольники"
+    b.closed -> "Точки сетки: тяните точку, тап по линии добавляет точку на ней"
+    else -> "Точек: ${b.points} · замкните контур тапом по первой точке"
+}
+
 /** Панель Mesh: сгенерировать сетку с выбранной плотностью и сбросить её. */
 @Composable
 private fun MeshToolRow(vm: MainViewModel) {
@@ -1636,6 +1646,8 @@ private fun MeshToolRow(vm: MainViewModel) {
     val tool by vm.meshTool.collectAsStateWithLifecycle()
     // 0.5.9: сетка покадрового слоя принадлежит одному рисунку; на других рисунках - подсказка, где она
     val elsewhere by vm.meshElsewhere.collectAsStateWithLifecycle()
+    // 0.6.1: инструмент «Точки и линии» - своя подсказка и кнопки
+    val build by vm.meshBuild.collectAsStateWithLifecycle()
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -1644,6 +1656,7 @@ private fun MeshToolRow(vm: MainViewModel) {
             when {
                 elsewhere > 0 -> "Сетка - на рисунке кадра $elsewhere"
                 elsewhere == 0 -> "Рисунок с сеткой удалён"
+                tool == MeshTool.BUILD -> buildHint(build)
                 overlay.points.isEmpty() -> "Сетка: выберите слой"
                 tool == MeshTool.PIN_ADD -> "Тап по рисунку ставит пин"
                 tool == MeshTool.PIN_MOVE -> if (fx) "FX вкл: пин пишется в ключи" else "FX выкл: тяните пин (форма привязки)"
@@ -1662,6 +1675,15 @@ private fun MeshToolRow(vm: MainViewModel) {
             Text("К рисунку с сеткой", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         val pin by vm.pinInfo.collectAsStateWithLifecycle()
+        val b = build
+        if (tool == MeshTool.BUILD && b != null && elsewhere < 0) {
+            androidx.compose.material3.FilterChip(selected = !b.erase, onClick = { vm.setMeshBuildErase(false) }, label = { Text("Точки", fontSize = 12.sp) })
+            androidx.compose.material3.FilterChip(selected = b.erase, onClick = { vm.setMeshBuildErase(true) }, label = { Text("Удаление", fontSize = 12.sp) })
+            OutlinedButton(onClick = vm::meshBuildNewLine, enabled = b.drawing, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Новая линия", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            androidx.compose.material3.FilterChip(selected = b.interior, onClick = { vm.setMeshBuildInterior(!b.interior) }, label = { Text("Внутренние точки", fontSize = 12.sp) })
+            Button(onClick = vm::meshBuildFill, enabled = b.points >= 3, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Автозаполнение", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = vm::meshBuildClear, enabled = b.points > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Очистить точки", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        }
         if (tool == MeshTool.SMUDGE) {
             val bm by vm.brushMode.collectAsStateWithLifecycle()
             val br by vm.brushRadius.collectAsStateWithLifecycle()
@@ -1865,6 +1887,8 @@ private fun railItems(
         out += RailItem(Icons.Default.Gesture, "Кисть", meshTool == MeshTool.SMUDGE) { vm.setMeshTool(MeshTool.SMUDGE) }
         // 0.6.0: ручная кисть и ластик сетки
         out += RailItem(Icons.Default.Brush, "Кисть сетки", meshTool == MeshTool.PAINT) { vm.setMeshTool(MeshTool.PAINT) }
+        // 0.6.1: ручная сетка по точкам и линиям (как в Live2D) + «Автозаполнение»
+        out += RailItem(Icons.Default.Polyline, "Точки и линии", meshTool == MeshTool.BUILD) { vm.setMeshTool(MeshTool.BUILD) }
         out += RailItem(Icons.Default.Backspace, "Ластик сетки", meshTool == MeshTool.ERASE, dividerAfter = true) { vm.setMeshTool(MeshTool.ERASE) }
     }
     for (t in ToolId.values()) out += RailItem(t.icon, t.title, t.name == selected && !boneMode && !mesh) { onPick(t) }

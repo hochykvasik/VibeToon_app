@@ -3248,4 +3248,26 @@
     <string name="ui_the_handle_frame_is_built_around_wha">Рамка с ручками строится по нарисованному, а не по краям слоя размером с холст. У группы - по рисункам всех её слоёв. Круглая ручка сверху поворачивает без масштаба</string>
     <string name="ui_curve_preview_a_ball_moves_along_it">Предпросмотр кривой: шарик движется по ней</string>
     <string name="ui_the_effect_is_already_on_these_frame">Эффект уже на этих кадрах</string>
+    <string name="ui_points_and_lines">Точки и линии</string>
+    <string name="ui_points">Точки</string>
+    <string name="ui_removal">Удаление</string>
+    <string name="ui_start_new_line">Новая линия</string>
+    <string name="ui_inner_points">Внутренние точки</string>
+    <string name="ui_auto_fill">Автозаполнение</string>
+    <string name="ui_clear_points">Очистить точки</string>
+    <string name="ui_removal_tap_a_point_to_remove_it_wit">Удаление: тап по точке убирает её с линиями, по линии - только линию</string>
+    <string name="ui_place_points_along_the_outline_each_">Ставьте точки по контуру: каждая соединяется с предыдущей</string>
+    <string name="ui_outline_closed_auto_fill_will_build_">Контур замкнут: «Автозаполнение» построит треугольники</string>
+    <string name="ui_mesh_points_drag_a_point_tap_a_line_">Точки сетки: тяните точку, тап по линии добавляет точку на ней</string>
+    <string name="ui_points_close_the_outline_by_tapping_">Точек: {} · замкните контур тапом по первой точке</string>
+    <string name="ui_the_point_stopped_here_the_lines_wou">Точка не сдвинулась дальше: линии пересеклись бы</string>
+    <string name="ui_the_line_would_cross_another_line_no">Линия пересекла бы другую линию - не проведена</string>
+    <string name="ui_too_close_to_another_point">Слишком близко к другой точке</string>
+    <string name="ui_outline_closed_press_auto_fill">Контур замкнут: нажмите «Автозаполнение»</string>
+    <string name="ui_auto_fill_at_least_3_points_are_need">Автозаполнение: нужно хотя бы 3 точки</string>
+    <string name="ui_auto_fill_the_outline_is_not_closed_">Автозаполнение: контур не замкнут - соедините последнюю точку с первой</string>
+    <string name="ui_auto_fill_lines_cross_fix_the_outlin">Автозаполнение: линии пересекаются - исправьте контур</string>
+    <string name="ui_auto_fill_vertices_triangles">Автозаполнение: {} вершин, {} треугольников</string>
+    <string name="ui_auto_fill_vertices_triangles_points_">Автозаполнение: {} вершин, {} треугольников · точек вне контура: {}</string>
+    <string name="ui_mesh_points_removed">Точки сетки удалены</string>
 </resources>

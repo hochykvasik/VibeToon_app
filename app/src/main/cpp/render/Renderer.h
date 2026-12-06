@@ -276,6 +276,11 @@ private:
     // glBlitFramebuffer уровень i -> i+1 (UploadVerifyPolicy::mipsByBlit), иначе glGenerateMipmap.
     void refreshMips(GLuint tex, int w, int h);
     GLuint mipFbo_[2] = {0, 0};
+    // 0.6.1 (StrokeMipPolicy): на безопасном пути слой во время штриха показывается уровнем 0, все уровни - в конце
+    void strokeLodBegin(GLuint tex);
+    void strokeLodEnd();
+    bool strokeLod0_ = false;
+    GLuint strokeLodTex_ = 0;
     int paintRefusal_ = 0;
     GLuint verifyFbo_ = 0;
     bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)

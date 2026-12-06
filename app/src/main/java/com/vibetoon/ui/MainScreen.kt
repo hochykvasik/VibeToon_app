@@ -1152,7 +1152,18 @@ private fun MeshOverlayLayer(vm: MainViewModel) {
             val b = Offset(p[e[i * 2 + 1] * 2], p[e[i * 2 + 1] * 2 + 1])
             drawLine(Color(0xFF1A1A1A).copy(alpha = 0.9f), a, b, strokeWidth = 1.dp.toPx())
         }
-        // точки вершин не рисуются: сеткой управляют пины (Puppet Mesh), на экране только тонкие рёбра
+        // точки вершин не рисуются: сеткой управляют пины (Puppet Mesh), на экране только тонкие рёбра.
+        // 0.6.1: у ручной сетки («Точки и линии») точки видны: белые с тёмной обводкой, конец текущей линии - оранжевый с кольцом
+        if (ov.build) {
+            val r = 4.5.dp.toPx()
+            for (k in 0 until p.size / 2) {
+                val c = Offset(p[k * 2], p[k * 2 + 1])
+                drawCircle(Color(0xFF1A1A1A), r + 1.2.dp.toPx(), c)
+                drawCircle(if (k == ov.active) Color(0xFFFF8F00) else Color.White, r, c)
+            }
+            if (ov.active in 0 until p.size / 2) drawCircle(Color(0xFFFF8F00), r + 5.dp.toPx(), Offset(p[ov.active * 2], p[ov.active * 2 + 1]),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()))
+        }
     }
 }
 

@@ -2925,4 +2925,26 @@ QR-код не распознан. Попробуйте более чёткий 
 Рамка с ручками строится по нарисованному, а не по краям слоя размером с холст. У группы - по рисункам всех её слоёв. Круглая ручка сверху поворачивает без масштаба|The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling
 Предпросмотр кривой: шарик движется по ней|Curve preview: a ball moves along it
 Эффект уже на этих кадрах|The effect is already on these frames
+Точки и линии|Points and lines
+Точки|Points
+Удаление|Removal
+Новая линия|Start new line
+Внутренние точки|Inner points
+Автозаполнение|Auto-fill
+Очистить точки|Clear points
+Удаление: тап по точке убирает её с линиями, по линии - только линию|Removal: tap a point to remove it with its lines, tap a line to remove only the line
+Ставьте точки по контуру: каждая соединяется с предыдущей|Place points along the outline: each one connects to the previous one
+Контур замкнут: «Автозаполнение» построит треугольники|Outline closed: “Auto-fill” will build the triangles
+Точки сетки: тяните точку, тап по линии добавляет точку на ней|Mesh points: drag a point, tap a line to add a point on it
+Точек: {} · замкните контур тапом по первой точке|Points: {} · close the outline by tapping the first point
+Точка не сдвинулась дальше: линии пересеклись бы|The point stopped here: the lines would cross
+Линия пересекла бы другую линию - не проведена|The line would cross another line - not drawn
+Слишком близко к другой точке|Too close to another point
+Контур замкнут: нажмите «Автозаполнение»|Outline closed: press “Auto-fill”
+Автозаполнение: нужно хотя бы 3 точки|Auto-fill: at least 3 points are needed
+Автозаполнение: контур не замкнут - соедините последнюю точку с первой|Auto-fill: the outline is not closed - connect the last point to the first
+Автозаполнение: линии пересекаются - исправьте контур|Auto-fill: lines cross - fix the outline
+Автозаполнение: {} вершин, {} треугольников|Auto-fill: {} vertices, {} triangles
+Автозаполнение: {} вершин, {} треугольников · точек вне контура: {}|Auto-fill: {} vertices, {} triangles · points outside the outline: {}
+Точки сетки удалены|Mesh points removed
 """
