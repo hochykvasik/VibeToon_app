@@ -3236,6 +3236,45 @@ Auto-fill: lines cross - fix the outline|自动填充：线条交叉 - 请修正
 Auto-fill: {} vertices, {} triangles|自动填充：{} 个顶点，{} 个三角形
 Auto-fill: {} vertices, {} triangles · points outside the outline: {}|自动填充：{} 个顶点，{} 个三角形 · 轮廓外的点：{}
 Mesh points removed|网格点已删除
+Fill: tap a closed area; “All layers” also takes the outline from the line layer, “Gap” closes gaps|填充：点按闭合区域；“所有图层”也从线稿图层获取轮廓，“间隙”可封闭缺口
+Empty frame: a new drawing was created - outline the area again|空白帧：已创建新画面 - 请再圈选一次区域
+Empty frame: a new drawing was created for the fill|空白帧：已为填充创建新画面
+The new drawing is still being prepared: tap with Fill again|新画面仍在准备中：请再用填充点按一次
+The tap is outside the layer drawing: tap inside the frame|点按位置在图层画面之外：请在帧内点按
+The fill reached the frame edges: the outline is not closed - increase “Gap”; “Undo” restores it|填充到达了帧边缘：轮廓未闭合 - 请增大“间隙”；“撤销”可恢复原样
+The fill reached the frame edges: the outline is not closed or is on another layer - turn on “All layers” or increase “Gap”|填充到达了帧边缘：轮廓未闭合或位于其他图层 - 请开启“所有图层”或增大“间隙”
+Stop playback, then try again|请停止播放后重试
+First apply or cancel the selection transform|请先应用或取消选区变换
+Fragment cut: go to another frame or layer and press “Paste fragment”|片段已剪切：转到其他帧或图层并点按“粘贴片段”
+Fragment copied: go to another frame or layer and press “Paste fragment”|片段已复制：转到其他帧或图层并点按“粘贴片段”
+The clipboard is empty: copy or cut a fragment first|剪贴板为空：请先复制或剪切片段
+Paste goes into an image layer: select one or create a “New layer”|粘贴需要图像图层：请选择一个或创建“新建图层”
+Empty frame: a new drawing was created for the paste|空白帧：已为粘贴创建新画面
+The new drawing is still being prepared: paste again|新画面仍在准备中：请再次粘贴
+The fragment is entirely outside the frame: nothing was pasted|片段完全在帧外：未粘贴
+The fragment is already here: pixels did not change|片段已在此处：像素未改变
+Fragment pasted, the part outside the frame was clipped; “Undo” removes the paste|片段已粘贴，超出帧的部分已裁掉；“撤销”可移除粘贴
+Fragment pasted and selected: drag it with the “Selection” tool; “Undo” removes the paste|片段已粘贴并选中：用“选区”工具拖动它；“撤销”可移除粘贴
+No mesh: “Auto mesh”, “Mesh brush” (the eraser removes extra) or manually “Points and lines” → “Auto-fill”|没有网格：“自动网格”、“网格画笔”（橡皮擦去除多余部分），或手动“点和线”→“自动填充”
+In “Mesh” mode, select a layer. A mesh can be created automatically (“Auto mesh” or the first “+Pin” tap), with a brush (“Mesh brush” - over the painted area, “Mesh eraser” removes extra) or manually: “Points and lines” - points along the outline, close it and press “Auto-fill”. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.|在“网格”模式下选择图层。网格可以自动创建（“自动网格”或首次用“+图钉”点按），用画笔创建（“网格画笔”按涂抹区域创建，“网格橡皮擦”去除多余部分），或手动创建：“点和线”沿轮廓放置点，闭合后点按“自动填充”。图钉像橡皮一样平滑地弯曲图片：“+图钉”放置图钉，“图钉”拖动它。
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place (lines on a separate layer), and the gap closes gaps in the outline. On an empty frame of a frame-by-frame layer, the fill creates a new drawing. “Lasso fill” fills the shape you outline with your finger: the outline closes itself on release.|“填充”一次点按即可用画笔颜色填充闭合区域。“所有图层”也从同一位置的可见图层获取轮廓（线稿在单独图层上），间隙可封闭轮廓中的缺口。在逐帧图层的空白帧上，填充会创建新画面。“套索填充”填充您用手指圈出的形状：松开时轮廓自动闭合。
+A fragment to another frame|把片段移到其他帧
+Outline an area with the “Selection” tool and press “Copy fragment” or “Cut fragment”. Go to another frame or layer and press “Paste fragment”: it lands in the same place, with transparency, and is selected right away - drag it. On an empty frame of a frame-by-frame layer a new drawing is created first. One “Undo” reverts each operation.|用“选区”工具圈出一个区域，点按“复制片段”或“剪切片段”。转到其他帧或图层并点按“粘贴片段”：它会落在相同位置，保留透明度，并立即被选中 - 可以拖动它。在逐帧图层的空白帧上会先创建新画面。每个操作都可用一次“撤销”撤回。
+Copy fragment|复制片段
+above the canvas, when “Selection” is on|画布上方，开启“选区”时
+Paste fragment|粘贴片段
+Four ways to create a mesh|创建网格的四种方式
+1) Automatically: “Auto mesh” or the first “+Pin” tap. 2) “Mesh brush”: paint an area and vertices appear in it. 3) “Mesh eraser” removes extra triangles. 4) Manually: “Points and lines” - points along the outline (each connects to the previous one), a tap on the first point closes the outline, then “Auto-fill”; “Inner points” add vertices inside.|1）自动：“自动网格”或首次用“+图钉”点按。2）“网格画笔”：涂抹一个区域，其中会出现顶点。3）“网格橡皮擦”去除多余的三角形。4）手动：“点和线” - 沿轮廓放置点（每个点与上一个相连），点按第一个点闭合轮廓，然后点按“自动填充”；“内部点”会在内部添加顶点。
+The ways combine: start with “Points and lines”, then add an area with the “Mesh brush” tool or remove extra with the “Mesh eraser” tool.|这些方式可以组合使用：先用“点和线”，再用“网格画笔”工具添加区域，或用“网格橡皮擦”工具去除多余部分。
+Cut fragment|剪切片段
+This layer|此图层
+No mesh: “Auto mesh”, “Mesh brush” or “Points and lines” → “Auto-fill”|没有网格：“自动网格”、“网格画笔”或“点和线”→“自动填充”
+Copy fragment (with Ctrl)|复制片段（配合 Ctrl）
+Cut fragment (with Ctrl)|剪切片段（配合 Ctrl）
+Paste fragment (with Ctrl)|粘贴片段（配合 Ctrl）
+A physical keyboard is needed. Undo, redo, copying, cutting and pasting a fragment work together with Ctrl.|需要物理键盘。撤销、重做以及复制、剪切、粘贴片段需配合 Ctrl 使用。
+With a keyboard: Ctrl+C, Ctrl+X, Ctrl+V.|键盘：Ctrl+C、Ctrl+X、Ctrl+V。
+above the canvas, when “Fill” is on|画布上方，开启“填充”时
 """
 
 ZH_BY_RU = r"""

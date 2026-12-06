@@ -425,6 +425,7 @@ private fun ToolsPanel(vm: MainViewModel, tool: String, columns: Int, onTool: (T
 @Composable
 private fun SelectionPanel(vm: MainViewModel, onTool: (ToolId) -> Unit, close: () -> Unit) {
     val has by vm.hasSel.collectAsStateWithLifecycle()
+    val hasFragment by vm.hasFragment.collectAsStateWithLifecycle()   // 0.6.2
     val mode by vm.selMode.collectAsStateWithLifecycle()
     val partName = L("часть")
     PanelTitle("Выделение")
@@ -437,6 +438,10 @@ private fun SelectionPanel(vm: MainViewModel, onTool: (ToolId) -> Unit, close: (
         PanelAction("Снять", enabled = has) { vm.clearSelection(); close() }
         PanelAction("Инверсия", enabled = has) { vm.invertSelection(); close() }
         PanelAction("Очистить", enabled = has) { vm.clearSelectionContent(); close() }
+        // 0.6.2: буфер фрагмента между кадрами и слоями
+        PanelAction("Копировать фрагмент", enabled = has) { vm.copyFragment(); close() }
+        PanelAction("Вырезать фрагмент", enabled = has) { vm.cutFragment(); close() }
+        PanelAction("Вставить фрагмент", enabled = hasFragment) { vm.pasteFragment(); close() }
         PanelAction("Копировать в новый слой", enabled = has) { vm.copySelectionToNewLayer(partName); close() }
         PanelAction("Вырезать в новый слой", enabled = has) { vm.selectionToNewLayer(partName); close() }
         PanelAction("Трансформ", enabled = has) { onTool(ToolId.SELECTION); vm.beginSelectionTransform(); close() }

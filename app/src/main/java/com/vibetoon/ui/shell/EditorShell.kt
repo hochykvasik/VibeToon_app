@@ -1216,6 +1216,7 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
     val mode by vm.selMode.collectAsStateWithLifecycle()
     val has by vm.hasSel.collectAsStateWithLifecycle()
     val pendingLasso by vm.pendingLasso.collectAsStateWithLifecycle()
+    val hasFragment by vm.hasFragment.collectAsStateWithLifecycle()   // 0.6.2: буфер фрагмента
     val pen by vm.penCount.collectAsStateWithLifecycle()
     val fillOn by vm.vecFill.collectAsStateWithLifecycle()
     val combine by vm.selCombine.collectAsStateWithLifecycle()
@@ -1238,6 +1239,10 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 com.vibetoon.ui.inspector.ScrubBox("Порог", fp.threshold.toFloat(), 0f, 128f, { v -> vm.setFillParams { it.copy(threshold = v.toInt()) } }, perPx = 0.4f)
                 com.vibetoon.ui.inspector.ScrubBox("Расшир.", fp.expand.toFloat(), 0f, 6f, { v -> vm.setFillParams { it.copy(expand = v.toInt()) } }, perPx = 0.05f)
                 com.vibetoon.ui.inspector.ScrubBox("Зазор", fp.gap.toFloat(), 0f, 8f, { v -> vm.setFillParams { it.copy(gap = v.toInt()) } }, perPx = 0.05f)
+                // 0.6.2: образец заливки - контур с видимых слоёв того же места (линии на отдельном слое) или только этот слой
+                androidx.compose.material3.FilterChip(modifier = Modifier.coachTarget("Все слои"), selected = fp.allLayers, onClick = { vm.setFillParams { it.copy(allLayers = true) } }, label = { Text("Все слои", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                androidx.compose.material3.FilterChip(selected = !fp.allLayers, onClick = { vm.setFillParams { it.copy(allLayers = false) } }, label = { Text("Этот слой", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                if (hasFragment) OutlinedButton(onClick = vm::pasteFragment, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Вставить фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             }
             RasterTool.PIPETTE -> Text("Пипетка: ведите по холсту, отпустите - цвет взят", fontSize = 12.sp, maxLines = 1, softWrap = false)
             RasterTool.LASSO_FILL -> {
@@ -1283,6 +1288,12 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                     }
                 }
                 OutlinedButton(onClick = vm::selectAllPixels, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Выделить всё", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                // 0.6.2: буфер фрагмента - копировать/вырезать выделенное, перейти на другой кадр или слой и вставить
+                if (has) {
+                    Button(onClick = vm::copyFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Копировать фрагмент")) { Text("Копировать фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    OutlinedButton(onClick = vm::cutFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Вырезать фрагмент")) { Text("Вырезать фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                }
+                if (hasFragment) OutlinedButton(onClick = vm::pasteFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Вставить фрагмент")) { Text("Вставить фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (has) {
                     OutlinedButton(onClick = vm::beginSelectionTransform, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Трансформ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                     OutlinedButton(onClick = { vm.growSelection(2) }, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Расширить на 2 px", fontSize = 12.sp, maxLines = 1, softWrap = false) }
@@ -1648,6 +1659,7 @@ private fun MeshToolRow(vm: MainViewModel) {
     val elsewhere by vm.meshElsewhere.collectAsStateWithLifecycle()
     // 0.6.1: инструмент «Точки и линии» - своя подсказка и кнопки
     val build by vm.meshBuild.collectAsStateWithLifecycle()
+    val selectedLayer by vm.selected.collectAsStateWithLifecycle()   // 0.6.2
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -1657,6 +1669,12 @@ private fun MeshToolRow(vm: MainViewModel) {
                 elsewhere > 0 -> "Сетка - на рисунке кадра $elsewhere"
                 elsewhere == 0 -> "Рисунок с сеткой удалён"
                 tool == MeshTool.BUILD -> buildHint(build)
+                // 0.6.2: слой выбран, сетки ещё нет - подсказать все способы создать её (а не «выберите слой»)
+                overlay.points.isEmpty() && selectedLayer != null -> when (tool) {
+                    MeshTool.PAINT -> "Кисть сетки: закрасьте область - в ней появятся вершины"
+                    MeshTool.ERASE -> "Сетки нет: стирать нечего"
+                    else -> "Сетки нет: «Авто-сетка», «Кисть сетки» или «Точки и линии» → «Автозаполнение»"
+                }
                 overlay.points.isEmpty() -> "Сетка: выберите слой"
                 tool == MeshTool.PIN_ADD -> "Тап по рисунку ставит пин"
                 tool == MeshTool.PIN_MOVE -> if (fx) "FX вкл: пин пишется в ключи" else "FX выкл: тяните пин (форма привязки)"

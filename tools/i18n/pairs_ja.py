@@ -3233,6 +3233,45 @@ Auto-fill: lines cross - fix the outline|自動塗りつぶし：線が交差し
 Auto-fill: {} vertices, {} triangles|自動塗りつぶし：頂点 {} 個、三角形 {} 個
 Auto-fill: {} vertices, {} triangles · points outside the outline: {}|自動塗りつぶし：頂点 {} 個、三角形 {} 個 · 輪郭外の点：{}
 Mesh points removed|メッシュの点を削除しました
+Fill: tap a closed area; “All layers” also takes the outline from the line layer, “Gap” closes gaps|塗りつぶし：閉じた領域をタップ。「すべてのレイヤー」は線画レイヤーの輪郭も使い、「隙間」はすき間を閉じます
+Empty frame: a new drawing was created - outline the area again|空のフレーム：新しい絵を作成しました - もう一度範囲を囲んでください
+Empty frame: a new drawing was created for the fill|空のフレーム：塗りつぶし用に新しい絵を作成しました
+The new drawing is still being prepared: tap with Fill again|新しい絵はまだ準備中です：もう一度塗りつぶしでタップしてください
+The tap is outside the layer drawing: tap inside the frame|タップがレイヤーの絵の外です：フレームの内側をタップしてください
+The fill reached the frame edges: the outline is not closed - increase “Gap”; “Undo” restores it|塗りつぶしがフレームの端まで広がりました：輪郭が閉じていません - 「隙間」を大きくしてください。「元に戻す」で戻せます
+The fill reached the frame edges: the outline is not closed or is on another layer - turn on “All layers” or increase “Gap”|塗りつぶしがフレームの端まで広がりました：輪郭が閉じていないか、別のレイヤーにあります - 「すべてのレイヤー」をオンにするか「隙間」を大きくしてください
+Stop playback, then try again|再生を止めてから、もう一度お試しください
+First apply or cancel the selection transform|先に選択範囲の変形を適用するかキャンセルしてください
+Fragment cut: go to another frame or layer and press “Paste fragment”|断片を切り取りました：別のフレームまたはレイヤーに移動して「断片を貼り付け」を押してください
+Fragment copied: go to another frame or layer and press “Paste fragment”|断片をコピーしました：別のフレームまたはレイヤーに移動して「断片を貼り付け」を押してください
+The clipboard is empty: copy or cut a fragment first|クリップボードは空です：先に断片をコピーまたは切り取ってください
+Paste goes into an image layer: select one or create a “New layer”|貼り付け先は画像レイヤーです：レイヤーを選ぶか「新規レイヤー」を作成してください
+Empty frame: a new drawing was created for the paste|空のフレーム：貼り付け用に新しい絵を作成しました
+The new drawing is still being prepared: paste again|新しい絵はまだ準備中です：もう一度貼り付けてください
+The fragment is entirely outside the frame: nothing was pasted|断片が完全にフレームの外にあります：貼り付けませんでした
+The fragment is already here: pixels did not change|断片はすでにここにあります：ピクセルは変わりません
+Fragment pasted, the part outside the frame was clipped; “Undo” removes the paste|断片を貼り付けました。フレーム外の部分は切り取られました。「元に戻す」で貼り付けを取り消せます
+Fragment pasted and selected: drag it with the “Selection” tool; “Undo” removes the paste|断片を貼り付けて選択しました：「選択範囲」ツールでドラッグできます。「元に戻す」で貼り付けを取り消せます
+No mesh: “Auto mesh”, “Mesh brush” (the eraser removes extra) or manually “Points and lines” → “Auto-fill”|メッシュがありません：「自動メッシュ」、「メッシュブラシ」（消しゴムで余分を消去）、または手動で「点と線」→「自動塗りつぶし」
+In “Mesh” mode, select a layer. A mesh can be created automatically (“Auto mesh” or the first “+Pin” tap), with a brush (“Mesh brush” - over the painted area, “Mesh eraser” removes extra) or manually: “Points and lines” - points along the outline, close it and press “Auto-fill”. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.|「メッシュ」モードでレイヤーを選びます。メッシュは自動（「自動メッシュ」または最初の「+ピン」タップ）、ブラシ（「メッシュブラシ」で塗った範囲、「メッシュ消しゴム」で余分を消去）、または手動で作成できます：「点と線」で輪郭に沿って点を置き、閉じて「自動塗りつぶし」を押します。ピンはゴムのように画像を滑らかに曲げます：「+ピン」でピンを置き、「ピン」で引っ張ります。
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place (lines on a separate layer), and the gap closes gaps in the outline. On an empty frame of a frame-by-frame layer, the fill creates a new drawing. “Lasso fill” fills the shape you outline with your finger: the outline closes itself on release.|「塗りつぶし」はタップ一回で閉じた領域をブラシの色で塗ります。「すべてのレイヤー」は同じ位置の表示中レイヤーの輪郭も使い（線画が別レイヤーの場合）、隙間は輪郭のすき間を閉じます。コマ撮りレイヤーの空のフレームでは新しい絵を作成します。「投げなわ塗り」は指で囲んだ形を塗ります：離すと輪郭は自動で閉じます。
+A fragment to another frame|断片を別のフレームへ
+Outline an area with the “Selection” tool and press “Copy fragment” or “Cut fragment”. Go to another frame or layer and press “Paste fragment”: it lands in the same place, with transparency, and is selected right away - drag it. On an empty frame of a frame-by-frame layer a new drawing is created first. One “Undo” reverts each operation.|「選択範囲」ツールで範囲を囲み、「断片をコピー」または「断片を切り取り」を押します。別のフレームやレイヤーに移動して「断片を貼り付け」を押すと、透明度を保ったまま同じ位置に置かれ、すぐに選択されるのでドラッグできます。コマ撮りレイヤーの空のフレームでは、まず新しい絵が作成されます。各操作は「元に戻す」一回で取り消せます。
+Copy fragment|断片をコピー
+above the canvas, when “Selection” is on|キャンバスの上、「選択範囲」がオンのとき
+Paste fragment|断片を貼り付け
+Four ways to create a mesh|メッシュを作る4つの方法
+1) Automatically: “Auto mesh” or the first “+Pin” tap. 2) “Mesh brush”: paint an area and vertices appear in it. 3) “Mesh eraser” removes extra triangles. 4) Manually: “Points and lines” - points along the outline (each connects to the previous one), a tap on the first point closes the outline, then “Auto-fill”; “Inner points” add vertices inside.|1）自動：「自動メッシュ」または最初の「+ピン」タップ。2）「メッシュブラシ」：範囲を塗ると、そこに頂点ができます。3）「メッシュ消しゴム」は余分な三角形を消します。4）手動：「点と線」で輪郭に沿って点を置き（各点は前の点とつながります）、最初の点をタップして輪郭を閉じ、「自動塗りつぶし」を押します。「内部の点」は内側に頂点を追加します。
+The ways combine: start with “Points and lines”, then add an area with the “Mesh brush” tool or remove extra with the “Mesh eraser” tool.|これらの方法は組み合わせられます：「点と線」から始め、「メッシュブラシ」ツールで範囲を追加したり、「メッシュ消しゴム」ツールで余分を消したりできます。
+Cut fragment|断片を切り取り
+This layer|このレイヤー
+No mesh: “Auto mesh”, “Mesh brush” or “Points and lines” → “Auto-fill”|メッシュがありません：「自動メッシュ」、「メッシュブラシ」または「点と線」→「自動塗りつぶし」
+Copy fragment (with Ctrl)|断片をコピー（Ctrl と）
+Cut fragment (with Ctrl)|断片を切り取り（Ctrl と）
+Paste fragment (with Ctrl)|断片を貼り付け（Ctrl と）
+A physical keyboard is needed. Undo, redo, copying, cutting and pasting a fragment work together with Ctrl.|物理キーボードが必要です。元に戻す、やり直し、断片のコピー・切り取り・貼り付けは Ctrl と組み合わせて使います。
+With a keyboard: Ctrl+C, Ctrl+X, Ctrl+V.|キーボード：Ctrl+C、Ctrl+X、Ctrl+V。
+above the canvas, when “Fill” is on|キャンバスの上、「塗りつぶし」がオンのとき
 """
 
 JA_BY_RU = r"""

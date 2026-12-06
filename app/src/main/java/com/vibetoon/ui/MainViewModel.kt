@@ -10402,6 +10402,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.vibetoon.domain.HotkeyAction.BRUSH_SMALLER -> { updatePaint { it.copy(size = com.vibetoon.domain.Hotkeys.resize(it.size, false)) }; if (_paintTool.value != null) pulseSizePreview() }
             com.vibetoon.domain.HotkeyAction.BRUSH_BIGGER -> { updatePaint { it.copy(size = com.vibetoon.domain.Hotkeys.resize(it.size, true)) }; if (_paintTool.value != null) pulseSizePreview() }
             com.vibetoon.domain.HotkeyAction.DELETE -> if (_keySel.value.isNotEmpty()) deleteSelectedKeys() else deleteSelected()
+            com.vibetoon.domain.HotkeyAction.COPY -> copyFragment()   // 0.6.2: буфер фрагмента
+            com.vibetoon.domain.HotkeyAction.CUT -> cutFragment()
+            com.vibetoon.domain.HotkeyAction.PASTE -> pasteFragment()
         }
     }
 
@@ -12836,7 +12839,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (t != null) {
             ensurePixelTarget()?.let { requestPaintSize(it) }
             _state.value = UiState.Message(when (t) {
-                RasterTool.FILL -> "Заливка: коснитесь замкнутой области (порог, расширение и зазор - в панели над холстом)"
+                RasterTool.FILL -> "Заливка: коснитесь замкнутой области; «Все слои» берёт контур и со слоя линий, «Зазор» закрывает щели"
                 RasterTool.PIPETTE -> "Пипетка: ведите по холсту, отпустите - цвет взят"
                 RasterTool.SELECT -> "Выделение: обведите область или коснитесь палочкой; внутри выделения тяните, чтобы перенести"
                 RasterTool.SMUDGE -> "Смазка: проведите по рисунку слоя-картинки"
@@ -12950,6 +12953,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (paintSizes[id] == null) { requestPaintSize(id); _state.value = UiState.Message("Слой готовится, повторите"); return false }
         swallowTap = true
+        // 0.6.2: пустой промежуток покадрового слоя - правка не уходит в невидимый прошлый рисунок (GapPolicy)
+        val gapOp = when (t) {
+            RasterTool.FILL -> com.vibetoon.domain.raster.GapPolicy.Op.FILL
+            RasterTool.LASSO_FILL -> com.vibetoon.domain.raster.GapPolicy.Op.LASSO_FILL
+            RasterTool.SMUDGE -> com.vibetoon.domain.raster.GapPolicy.Op.SMUDGE
+            else -> null
+        }
+        if (gapOp != null) when (com.vibetoon.domain.raster.GapPolicy.action(gapOp, inFrameGap(id))) {
+            com.vibetoon.domain.raster.GapPolicy.Action.REFUSE -> { _state.value = UiState.Message("Пустой кадр: здесь нет рисунка"); return true }
+            com.vibetoon.domain.raster.GapPolicy.Action.NEW_DRAWING -> {
+                if (t == RasterTool.FILL) { fillInNewDrawing(id, sx, sy); return true }
+                addEmptyFrameAt("Пустой кадр: создан новый рисунок - обведите область ещё раз")
+                return true
+            }
+            com.vibetoon.domain.raster.GapPolicy.Action.PROCEED -> Unit
+        }
         return when (t) {
             RasterTool.FILL -> { fillAt(id, sx, sy); true }
             RasterTool.SMUDGE -> pxSmudgeDown(id, sx, sy)
@@ -12981,29 +13000,124 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- заливка ----
 
+    /** 0.6.2: кадр [frame] слоя [id] - пустой промежуток покадрового слоя (рисунка не видно, текстура держит прошлый). */
+    private fun inFrameGap(id: Int, frame: Int = _frame.value): Boolean {
+        val m = media.firstOrNull { it.id == id } ?: return false
+        return m.cells.isNotEmpty() && FrameMath.visible(m.cells, frame, duration()) == null
+    }
+
+    /**
+     * 0.6.2: ждёт, пока новый рисунок кадра [frame] встанет в текстуру слоя [id] (см. GapPolicy.drawingReady).
+     * false - не дождались (кадр сменили, слой убрали) за [timeoutMs].
+     */
+    private suspend fun awaitDrawingShown(id: Int, frame: Int, timeoutMs: Long = 4000L): Boolean {
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            val m = media.firstOrNull { it.id == id } ?: return false
+            if (_frame.value != frame || projectId == null) return false
+            val vis = FrameMath.visible(m.cells, frame, duration())?.file
+            if (paintSizes[id] == null) requestPaintSize(id)
+            if (com.vibetoon.domain.raster.GapPolicy.drawingReady(vis, cellShown[id], id in cellBusy, paintSizes[id] != null)) return true
+            kotlinx.coroutines.delay(32)
+        }
+        return false
+    }
+
+    /**
+     * 0.6.2: заливка в пустом промежутке: сначала новый пустой рисунок на этом кадре (как у кисти), затем заливка
+     * в нём по тому же касанию - контур берётся со слоёв линий («Все слои»), а не из невидимого прошлого рисунка.
+     */
+    private fun fillInNewDrawing(id: Int, sx: Float, sy: Float) {
+        if (rasterBusy) return
+        val frame = _frame.value
+        val pid = projectId
+        rasterBusy = true
+        addEmptyFrameAt("Пустой кадр: создан новый рисунок для заливки")
+        viewModelScope.launch {
+            val ready = try { awaitDrawingShown(id, frame) } finally { rasterBusy = false }
+            if (!ready || projectId != pid) { _state.value = UiState.Message("Новый рисунок ещё готовится: коснитесь заливкой ещё раз"); return@launch }
+            fillAt(id, sx, sy)
+        }
+    }
+
+    /**
+     * 0.6.2: слои-образцы заливки «Все слои»: сам слой [target] и видимые на этом кадре растровые слои с тем же размером
+     * текстуры и той же рамкой на холсте (пиксели - одна система; так устроены покадровые слои линий и цвета). Слои
+     * с другой рамкой (сдвинутые, повёрнутые) в образец не входят. Не больше [FILL_REFS] слоёв (память на слабых устройствах).
+     */
+    private val FILL_REFS = 5
+    private fun fillReferenceIds(target: Int): List<Int> {
+        val out = arrayListOf(target)
+        if (!_fillParams.value.allLayers) return out
+        val size = paintSizes[target] ?: return out
+        val q = texQuad(target) ?: return out
+        val hidden = hiddenIds()
+        val f = _frame.value
+        for (l in layers) {
+            if (out.size >= FILL_REFS) break
+            val id = l.id
+            if (id == target || l.kind != LayerKind.LAYER || !l.isVisible || id in hidden || id in cellBusy) continue
+            val props = layerPropsOf(id)
+            if (!props.visible || props.opacity <= 0.01f) continue
+            if (_clips.value[id]?.visibleAt(f) == false) continue
+            val m = media.firstOrNull { it.id == id }
+            if (m != null) {
+                if (m.kind != MediaKind.IMAGE || m.vector || m.background) continue
+                if (m.cells.isNotEmpty() && FrameMath.visible(m.cells, f, duration()) == null) continue
+            } else if (id >= MEDIA_ID_BASE) continue
+            val s = paintSizes[id] ?: run { requestPaintSize(id); null } ?: continue
+            if (s[0] != size[0] || s[1] != size[1]) continue
+            if (!com.vibetoon.domain.raster.FragmentClipboard.sameQuad(q, texQuad(id), 0.5f)) continue
+            out += id
+        }
+        return out
+    }
+
     private fun fillAt(id: Int, sx: Float, sy: Float) {
         val pt = layerPoint(id, sx, sy) ?: return
         if (rasterBusy) return
-        rasterBusy = true
         val fp = _fillParams.value
+        val px = pt.first.toInt(); val py = pt.second.toInt()
+        val size = paintSizes[id]
+        if (size != null && (px !in 0 until size[0] || py !in 0 until size[1])) {
+            _state.value = UiState.Message("Касание вне рисунка слоя: коснитесь внутри кадра"); return
+        }
+        rasterBusy = true
         val color = _brush.value.color or (0xFF shl 24)
         val readCell = cellShown[id]
         val clipSel = selClipFor(id)
+        val frame = _frame.value
+        val refs = fillReferenceIds(id)
         viewModelScope.launch {
             try {
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
+                val lines = ByteArray(lp.w * lp.h)
+                withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.addBarrier(lines, lp.bytes, 8, lp.w, lp.h, px, py, fp.threshold) }
+                var used = 1
+                for (rid in refs) {
+                    if (rid == id) continue
+                    val rp = readLayer(rid) ?: continue
+                    if (rp.w != lp.w || rp.h != lp.h) continue
+                    withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.addBarrier(lines, rp.bytes, 8, rp.w, rp.h, px, py, fp.threshold) }
+                    used++
+                }
+                if (_frame.value != frame) { _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены"); return@launch }
                 // тяжёлая часть (flood fill, расширение) - в фоновом потоке, интерфейс не ждёт
                 val res = withContext(Dispatchers.Default) {
-                    val region = com.vibetoon.domain.raster.RasterMath.floodRegion(lp.bytes, 8, lp.w, lp.h, pt.first.toInt(), pt.second.toInt(), fp.threshold, fp.gap)
-                    val full = com.vibetoon.domain.raster.RasterMath.fillResult(lp.bytes, 8, lp.w, lp.h, region, color, fp.expand, fp.gap)
+                    val region = com.vibetoon.domain.raster.RasterMath.floodPlan(lines, lp.w, lp.h, px, py, fp.gap)
+                    val leaked = com.vibetoon.domain.raster.RasterMath.touchesAllEdges(region, lp.w, lp.h)
+                    val full = com.vibetoon.domain.raster.RasterMath.fillResult(lp.bytes, 8, lp.w, lp.h, region, color, fp.expand, fp.gap, lines)
                     // 0.4.4: заливка не выходит за выделение (мягкий край - частично)
                     val cov = clipSel?.takeIf { it.w == lp.w && it.h == lp.h }?.clip()?.coverage
-                    if (full == null || cov == null) full to false
-                    else com.vibetoon.domain.raster.SelectionClip.clipResult(full, cov, lp.w) to true
+                    val out = if (full == null || cov == null) full else com.vibetoon.domain.raster.SelectionClip.clipResult(full, cov, lp.w)
+                    Triple(out, cov != null, leaked && cov == null)
                 }
                 val fill = res.first
                 if (fill == null) _state.value = UiState.Message(if (res.second) "Заливка вне выделения: коснитесь внутри выделенной области" else "Здесь нечего заливать: область уже этого цвета или точка попала на линию")
-                else commitRaster(id, fill.rect, fill.before, fill.after, readCell)
+                else if (commitRaster(id, fill.rect, fill.before, fill.after, readCell) && res.third)
+                    _state.value = UiState.Message(if (used > 1 || refs.size > 1) "Заливка дошла до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
+                        else "Заливка дошла до краёв кадра: контур не замкнут или он на другом слое - включите «Все слои» или увеличьте «Зазор»")
             } finally { rasterBusy = false }
         }
     }
@@ -13821,6 +13935,112 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (projectId != pid || _frame.value != frame || sel !== s || paintTargetId() != s.id) return@launch
                 if (res == null) _state.value = UiState.Message("Под выделением пусто") else commitRaster(s.id, res.rect, res.before, res.after, readCell)
+            } finally { rasterBusy = false }
+        }
+    }
+
+    // ---------------------------------------------------------------- 0.6.2: буфер выделенного фрагмента
+
+    /** Скопированный фрагмент (пиксели premultiplied под выделением, с альфой); null - буфер пуст. Один на приложение. */
+    private var fragmentClip: com.vibetoon.domain.raster.FragmentClipboard.Fragment? = null
+    private val _hasFragment = MutableStateFlow(false)
+    /** В буфере есть фрагмент - кнопка «Вставить фрагмент» доступна и без выделения. */
+    val hasFragment: StateFlow<Boolean> = _hasFragment.asStateFlow()
+
+    /** «Копировать фрагмент»: пиксели под выделением - в буфер (слой не меняется). */
+    fun copyFragment() = fragmentCopy(cut = false)
+    /** «Вырезать фрагмент»: в буфер и прозрачность на месте; одно «Отменить» возвращает пиксели. */
+    fun cutFragment() = fragmentCopy(cut = true)
+
+    private fun fragmentCopy(cut: Boolean) {
+        val s = sel ?: run { _state.value = UiState.Message("Сначала выделите область"); return }
+        if (_playing.value) { _state.value = UiState.Message("Остановите воспроизведение, затем повторите"); return }
+        if (_pendingLasso.value) { _state.value = UiState.Message("Сначала замкните или отмените контур лассо"); return }
+        if (_selectionExtractBusy.value || rasterBusy) { _state.value = UiState.Message("Подождите завершения операции"); return }
+        if (selTransformActive()) { _state.value = UiState.Message("Сначала примените или отмените трансформ выделения"); return }
+        val route = selectionRoute(s.id)
+        if (route == com.vibetoon.domain.raster.SelectionRoute.Route.EMPTY_FRAME) { _state.value = UiState.Message("Пустой кадр: здесь нет рисунка"); return }
+        if (cut) {
+            if (isLockedId(s.id)) { lockedNotice(); return }
+            if (paintTargetId() != s.id) { _state.value = UiState.Message("Выделение сделано на другом слое: выберите его или выделите область заново"); return }
+        }
+        val pid = projectId
+        val frame = _frame.value
+        val readCell = cellShown[s.id]
+        val quad = texQuad(s.id)?.copyOf()
+        rasterBusy = true
+        viewModelScope.launch {
+            try {
+                val lp = readLayer(s.id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                if (lp.w != s.w || lp.h != s.h) { _state.value = UiState.Message("Размер рисунка не совпадает с выделением: выделите заново"); clearSelection(); return@launch }
+                val frag = withContext(Dispatchers.Default) {
+                    val cov = s.clip()?.coverage ?: return@withContext null
+                    com.vibetoon.domain.raster.FragmentClipboard.copy(lp.bytes, 8, lp.w, lp.h, cov, s.id, quad)
+                }
+                if (projectId != pid || _frame.value != frame || sel !== s) { _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены"); return@launch }
+                if (frag == null) { _state.value = UiState.Message("Под выделением пусто"); return@launch }
+                if (!com.vibetoon.domain.project.CellSync.commitAllowed(readCell, cellShown[s.id], s.id in cellBusy)) {
+                    _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены"); return@launch
+                }
+                if (cut) {
+                    val res = withContext(Dispatchers.Default) {
+                        s.soft?.let { com.vibetoon.domain.raster.SelectionEdge.clearSoft(lp.bytes, 8, lp.w, lp.h, it) } ?: com.vibetoon.domain.raster.RasterMath.clearResult(lp.bytes, 8, lp.w, lp.h, s.mask)
+                    }
+                    if (projectId != pid || _frame.value != frame || sel !== s || paintTargetId() != s.id) { _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены"); return@launch }
+                    if (res != null && !commitRaster(s.id, res.rect, res.before, res.after, readCell)) return@launch
+                }
+                fragmentClip = frag
+                _hasFragment.value = true
+                _state.value = UiState.Message(if (cut) "Фрагмент вырезан: перейдите на другой кадр или слой и нажмите «Вставить фрагмент»"
+                    else "Фрагмент скопирован: перейдите на другой кадр или слой и нажмите «Вставить фрагмент»")
+            } finally { rasterBusy = false }
+        }
+    }
+
+    /** Идёт свободная трансформация выделения (рамка с ручками). */
+    private fun selTransformActive(): Boolean = _selTransform.value != null
+
+    /**
+     * «Вставить фрагмент»: в рисунок выбранного слоя на текущем кадре, на то же место (тот же слой или слой с той же
+     * рамкой - пиксель в пиксель, иначе - туда же на холсте), поверх, с альфой, обрезка по краю кадра. Пустой промежуток
+     * покадрового слоя - сначала новый рисунок. Одна запись Undo; вставленное сразу выделено - его можно тянуть.
+     */
+    fun pasteFragment() {
+        val f = fragmentClip ?: run { _state.value = UiState.Message("Буфер пуст: сначала скопируйте или вырежьте фрагмент"); return }
+        if (_playing.value) { _state.value = UiState.Message("Остановите воспроизведение, затем повторите"); return }
+        if (_pendingLasso.value) { _state.value = UiState.Message("Сначала замкните или отмените контур лассо"); return }
+        if (_selectionExtractBusy.value || rasterBusy) { _state.value = UiState.Message("Подождите завершения операции"); return }
+        if (selTransformActive()) { _state.value = UiState.Message("Сначала примените или отмените трансформ выделения"); return }
+        (warpTarget() ?: primaryLeafLayer())?.let { if (isLockedId(it)) { lockedNotice(); return } }
+        val id = paintTargetId() ?: run { _state.value = UiState.Message("Вставка - в слой-картинку: выберите его или создайте «Новый слой»"); return }
+        val pid = projectId
+        val frame = _frame.value
+        val gap = com.vibetoon.domain.raster.GapPolicy.action(com.vibetoon.domain.raster.GapPolicy.Op.PASTE, inFrameGap(id)) == com.vibetoon.domain.raster.GapPolicy.Action.NEW_DRAWING
+        rasterBusy = true
+        if (gap) addEmptyFrameAt("Пустой кадр: создан новый рисунок для вставки")
+        viewModelScope.launch {
+            try {
+                if (gap && !awaitDrawingShown(id, frame)) { _state.value = UiState.Message("Новый рисунок ещё готовится: повторите вставку"); return@launch }
+                val size = paintSizes[id] ?: run { requestPaintSize(id); _state.value = UiState.Message("Слой готовится, повторите"); return@launch }
+                val readCell = cellShown[id]
+                val tq = texQuad(id)?.copyOf()
+                val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                if (lp.w != size[0] || lp.h != size[1]) { _state.value = UiState.Message("Слой готовится, повторите"); return@launch }
+                // то же место: тот же слой или та же система пикселей; иначе - центр фрагмента на холсте -> пиксель этого слоя
+                val same = f.layerId == id || com.vibetoon.domain.raster.FragmentClipboard.sameQuad(f.quad, tq, 0.5f)
+                val at = if (same && f.layerW == lp.w && f.layerH == lp.h) null
+                    else if (f.hasCanvasCenter && tq != null) paintUnit(id, tq, f.canvasX to f.canvasY)?.let { it.first * lp.w to it.second * lp.h } else null
+                val o = com.vibetoon.domain.raster.FragmentClipboard.origin(f, lp.w, lp.h, same, at?.first ?: Float.NaN, at?.second ?: Float.NaN)
+                if (!com.vibetoon.domain.raster.FragmentClipboard.overlaps(f, lp.w, lp.h, o[0], o[1])) {
+                    _state.value = UiState.Message("Фрагмент целиком за краем кадра: вставка не выполнена"); return@launch
+                }
+                val res = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.FragmentClipboard.paste(lp.bytes, 8, lp.w, lp.h, f, o[0], o[1]) }
+                if (projectId != pid || _frame.value != frame || paintTargetId() != id) { _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены"); return@launch }
+                if (res == null) { _state.value = UiState.Message("Фрагмент уже здесь: пиксели не изменились"); return@launch }
+                if (!commitRaster(id, res.change.rect, res.change.before, res.change.after, readCell)) return@launch
+                setSelection(Sel(id, lp.w, lp.h, res.mask))
+                _state.value = UiState.Message(if (res.clipped) "Фрагмент вставлен, часть за краем кадра обрезана; «Отменить» уберёт вставку"
+                    else "Фрагмент вставлен и выделен: тяните его инструментом «Выделение»; «Отменить» уберёт вставку")
             } finally { rasterBusy = false }
         }
     }
@@ -15918,7 +16138,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _meshMode.value = on
         meshActive = -1
         refreshMeshOverlay()
-        if (on) _state.value = UiState.Message("Сетка: выберите слой и нажмите «Авто-сетка» или коснитесь его инструментом «+Пин»")
+        // 0.6.2: у выбранного слоя без сетки - все способы её создать (авто, кисть, ластик, вручную по точкам и линиям)
+        val leaf = primaryLeafLayer()
+        if (on) _state.value = UiState.Message(if (leaf != null && meshLayers[leaf] == null) "Сетки нет: «Авто-сетка», «Кисть сетки» (ластик стирает лишнее) или вручную «Точки и линии» → «Автозаполнение»"
+            else "Сетка: выберите слой и нажмите «Авто-сетка» или коснитесь его инструментом «+Пин»")
     }
 
     fun setMeshTool(t: MeshTool) { _meshTool.value = t; meshActive = -1; refreshMeshOverlay() }
