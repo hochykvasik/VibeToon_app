@@ -82,6 +82,8 @@ jobs:
           /tmp/vibetoon-playback-scale-test
           g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/PaintBackupPolicyTest.cpp -o /tmp/vibetoon-paint-backup-test
           /tmp/vibetoon-paint-backup-test
+          g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/PaintRefusalTest.cpp -o /tmp/vibetoon-paint-refusal-test
+          /tmp/vibetoon-paint-refusal-test
       - name: Run native policy tests as 32-bit (armeabi-v7a size_t math)
         # спринт 66: APK включает armeabi-v7a - политики памяти/упаковки/очереди проверяются и с 32-битным size_t.
         # -msse2 -mfpmath=sse: числа с плавающей точкой по IEEE, как VFP/NEON у ARMv7 (без 80-битного x87 у i386)

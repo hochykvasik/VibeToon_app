@@ -96,7 +96,7 @@ object ProjectJson {
             root["pivots"] = d.pivots.toSortedMap().mapKeys { it.key.toString() }.mapValues { (_, p) -> listOf(p.first.toDouble(), p.second.toDouble()) }
         }
         if (d.pins.isNotEmpty()) root["pins"] = d.pins.entries.associate { (id, l) ->
-            id.toString() to l.map { p -> linkedMapOf<String, Any?>("u" to p.u.toDouble(), "v" to p.v.toDouble(), "s" to p.stiff, "r" to p.radius.toDouble()) }
+            id.toString() to l.map { p -> linkedMapOf<String, Any?>("u" to p.u.toDouble(), "v" to p.v.toDouble(), "s" to p.stiff, "r" to p.radius.toDouble()).also { m -> if (p.chain != 0) m["c"] = p.chain } }
         }
         if (d.fx.isNotEmpty()) root["fx"] = d.fx.entries.associate { (id, l) ->
             id.toString() to l.map { e -> linkedMapOf<String, Any?>("t" to e.type, "p" to e.p.map { it.toDouble() }).also { if (e.slot >= 0) it["slot"] = e.slot; e.cells?.let { c -> it["cells"] = c.toList() } } }   // 0.5.9 (дополнение): рисунки эффекта
@@ -402,7 +402,8 @@ object ProjectJson {
                 val list = (v as? List<*>).orEmpty().mapNotNull { item ->
                     val o = item as? Map<*, *> ?: return@mapNotNull null
                     fun f(k: String, d: Float) = (o[k] as? Number)?.toFloat()?.takeIf { it.isFinite() } ?: d
-                    com.vibetoon.domain.anim.Pin(f("u", 0f).coerceIn(-0.5f, 1.5f), f("v", 0f).coerceIn(-0.5f, 1.5f), o["s"] == true, f("r", 180f).coerceIn(10f, 2000f))
+                    com.vibetoon.domain.anim.Pin(f("u", 0f).coerceIn(-0.5f, 1.5f), f("v", 0f).coerceIn(-0.5f, 1.5f), o["s"] == true, f("r", 180f).coerceIn(10f, 2000f),
+                        com.vibetoon.domain.anim.PinChains.clampChain((o["c"] as? Number)?.toInt() ?: 0))   // 0.6.0: цепочка пина
                 }.take(com.vibetoon.domain.anim.PuppetMath.MAX_PINS)
                 if (list.isNotEmpty()) pins[i] = list
             }
