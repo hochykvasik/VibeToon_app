@@ -3467,4 +3467,6 @@
     <string name="ui_path_shapes_2">パスの形状</string>
     <string name="ui_text_tab">「テキスト」タブ</string>
     <string name="ui_not_possible_the_path_layer_is_insid">できません：パスレイヤーがこのグループ内にあります</string>
+    <string name="ui_clip_speed_slower">クリップ速度：遅く</string>
+    <string name="ui_clip_speed_faster">クリップ速度：速く</string>
 </resources>

@@ -3144,4 +3144,6 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 фигуры пути|path shapes
 вкладка «Текст»|Text tab
 Нельзя: слой «Путь» лежит внутри этой группы|Not possible: the Path layer is inside this group
+Скорость клипа: медленнее|Clip speed: slower
+Скорость клипа: быстрее|Clip speed: faster
 """

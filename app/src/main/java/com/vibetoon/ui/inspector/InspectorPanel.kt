@@ -609,14 +609,14 @@ private fun ClipSpeedControl(vm: MainViewModel, id: Int, applied: Float, enabled
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { vm.setClipSpeed(com.vibetoon.domain.anim.ClipSpeed.nudge(applied, up = false)) }, enabled = enabled && applied > com.vibetoon.domain.anim.ClipSpeed.MIN,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Icon(androidx.compose.material.icons.Icons.Default.Remove, "−0.05x", Modifier.size(18.dp)) }
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Icon(androidx.compose.material.icons.Icons.Default.Remove, com.vibetoon.ui.i18n.L("Скорость клипа: медленнее"), Modifier.size(18.dp)) }
             androidx.compose.material3.Slider(
                 value = pos, onValueChange = { pos = it }, enabled = enabled,
                 onValueChangeFinished = { vm.setClipSpeed(com.vibetoon.domain.anim.ClipSpeed.fromSlider(pos)) },
                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
             )
             OutlinedButton(onClick = { vm.setClipSpeed(com.vibetoon.domain.anim.ClipSpeed.nudge(applied, up = true)) }, enabled = enabled && applied < com.vibetoon.domain.anim.ClipSpeed.MAX,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Icon(androidx.compose.material.icons.Icons.Default.Add, "+0.05x", Modifier.size(18.dp)) }
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Icon(androidx.compose.material.icons.Icons.Default.Add, com.vibetoon.ui.i18n.L("Скорость клипа: быстрее"), Modifier.size(18.dp)) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (sp in com.vibetoon.domain.anim.ClipSpeed.PRESETS) {
