@@ -34,11 +34,17 @@ object ClipRetime {
         val fx: Map<Int, List<Effect>> = emptyMap()
     )
 
-    /** Сколько полученных состояний помнит происхождение (Undo по шагам скорости). */
-    const val PRODUCED_LIMIT = 24
+    /** Сколько полученных состояний помнит происхождение (Undo по шагам скорости). 0.7.0: 24 -> 64. */
+    const val PRODUCED_LIMIT = 64
 
-    /** Исходное время слоя на 1x и состояния, полученные из него сменой скорости. */
-    class Origin(val base: Timing) {
+    /**
+     * Исходное время слоя на 1x и состояния, полученные из него сменой скорости.
+     * 0.7.0: [frames0] - длина проекта, когда снималась база; [lastDur] - длина, которую поставила последняя смена
+     * скорости. Пока длину проекта не меняли вручную, 1x (и любая скорость) считает её от [frames0]: замедление
+     * продлевало проект, а возврат на 1x оставлял лишние пустые кадры - Play шёл с паузой в конце, «не как было».
+     */
+    class Origin(val base: Timing, val frames0: Int = 0) {
+        var lastDur: Int = frames0
         private val produced = ArrayList<Timing>(4).apply { add(base) }
 
         fun matches(t: Timing): Boolean = produced.any { it == t }
@@ -164,6 +170,16 @@ object ClipRetime {
                 tracks[pid]?.let { keys -> tracks[pid] = keys.map { k -> k.copy(dx = k.dx - delta) } }
             }
         }
+    }
+
+    /**
+     * 0.7.0: длина проекта для плашки [start, start + [length]) при смене скорости: от исходной длины [Origin.frames0],
+     * если текущую [current] поставила прошлая смена скорости (её не меняли вручную), иначе от текущей. Не короче
+     * [keep] (кадры, нужные остальным слоям) и не длиннее [max]. Пара (длина, плашка влезла целиком).
+     */
+    fun projectFrames(origin: Origin, current: Int, start: Int, length: Int, keep: Int, max: Int): Pair<Int, Boolean> {
+        val from = if (origin.frames0 > 0 && current == origin.lastDur) maxOf(origin.frames0, keep.coerceAtMost(current)) else current
+        return ClipSpeed.durationFor(start, length, from.coerceAtLeast(1), max)
     }
 
     /** Длина плашки на скорости [target] из длины [base] на 1x (одно округление, не короче 1). */

@@ -3146,4 +3146,6 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 Нельзя: слой «Путь» лежит внутри этой группы|Not possible: the Path layer is inside this group
 Скорость клипа: медленнее|Clip speed: slower
 Скорость клипа: быстрее|Clip speed: faster
+Скорость {}: ключи и рисунки слоя пересчитаны, плашка {} → {} кадров, длина проекта снова {} кадров|Speed {}: the layer's keys and drawings were retimed, clip {} → {} frames, the project length is back to {} frames
+Фигура пути - одна на всех кадрах: ключи этого параметра сняты (Undo вернёт)|The path shape is now the same on all frames: keys of this parameter were removed (Undo restores them)
 """

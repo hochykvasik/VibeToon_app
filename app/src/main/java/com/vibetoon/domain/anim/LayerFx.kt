@@ -200,6 +200,75 @@ object MovePath {
             rotation = t.rotation + (if (oa.isFinite()) oa else 0f))
     }
 
+    /**
+     * 0.7.0: параметры фигуры пути, которые правятся сразу на всех кадрах: «Фигура» и «По касательной» (варианты -
+     * всегда), «Ширина», «Высота», «Поворот фигуры», «Скругление углов» - без автоключа. Раньше у слоя с ключами
+     * (ромб «Движения по пути» хранит все параметры) правка писала ключ только на текущем кадре: на других кадрах
+     * слой ехал по старой фигуре и старому размеру, а прицел опорной точки «прилипал» к прежнему месту.
+     */
+    fun shapeParam(param: Int, autoKey: Boolean): Boolean = when (param) {
+        0, 5 -> true
+        1, 2, 6, 7 -> !autoKey
+        else -> false
+    }
+
+    /** 0.7.0: итог правки фигуры: новые эффекты, анимация без дорожек этих параметров, остальные правки, сняты ли ключи. */
+    class ShapeEdit(val effects: List<Effect>, val anim: Animation, val rest: Map<Int, Float>, val flattened: Boolean)
+
+    /**
+     * 0.7.0: правка параметров фигуры ([shapeParam]) эффекта [index] слоя [layer]: значение пишется в сам эффект, дорожки
+     * этих параметров снимаются - фигура и размер одни на всех кадрах (холст, Play, протяжка, экспорт). null - эффект не
+     * «Движение по пути» или среди правок нет параметров фигуры. [ShapeEdit.flattened] - снятая дорожка менялась во времени.
+     */
+    fun shapeEdit(anim: Animation, layer: Int, effects: List<Effect>, index: Int, changes: Map<Int, Float>, autoKey: Boolean): ShapeEdit? {
+        val e = effects.getOrNull(index) ?: return null
+        if (e.type != EffectMath.MOVE_PATH) return null
+        val shape = changes.filterKeys { it in e.p.indices && shapeParam(it, autoKey) }
+        if (shape.isEmpty()) return null
+        val p = e.p.toMutableList()
+        for ((i, v) in shape) p[i] = EffectMath.clamp(e.type, i, v)
+        var flattened = false
+        var a = anim
+        if (layer in 0..EffectTracks.MAX_LAYER && e.slot in 0 until EffectTracks.SLOTS) {
+            val drop = HashSet<Int>()
+            for (i in shape.keys) {
+                if (i >= EffectTracks.PARAMS) continue
+                val tid = EffectTracks.id(layer, e.slot, i)
+                val tr = anim.tracks[tid] ?: continue
+                drop += tid
+                if (tr.keys.any { it.dx != tr.keys[0].dx }) flattened = true
+            }
+            if (drop.isNotEmpty()) a = anim.copy(tracks = anim.tracks - drop)
+        }
+        val list = effects.toMutableList().also { it[index] = e.copy(p = p) }
+        return ShapeEdit(list, a, changes - shape.keys, flattened)
+    }
+
+    /**
+     * 0.7.0: прикреплённые к слою «Путь» слои, у которых на этом кадре есть «Движение по пути» (любая фигура): их место
+     * задаёт эффект, а не точка прикрепления. Раньше после смены «Свой путь» -> «Прямоугольник» прикрепление ставило
+     * слой в точку старого пути (и пунктир показывал старый путь) - объект ехал по прежней форме.
+     */
+    fun ownIds(attach: Map<Int, PathFollow.Attach>, fx: Map<Int, List<Effect>>): Set<Int> {
+        if (attach.isEmpty() || fx.isEmpty()) return emptySet()
+        var out: HashSet<Int>? = null
+        for (id in attach.keys) if (fx[id]?.any { it.type == EffectMath.MOVE_PATH } == true) (out ?: HashSet<Int>().also { out = it }) += id
+        return out ?: emptySet()
+    }
+
+    /**
+     * 0.7.0: сдвиг своего пути [sh] (единицы пути без трансформации слоя «Путь») - в оси холста с трансформацией слоя
+     * «Путь» [pathWorld] (только линейная часть, на месте). В сцене слой привязан к слою «Путь», и привязка так же
+     * масштабирует и поворачивает его сдвиг; пунктир строится той же матрицей.
+     */
+    fun scaledShift(sh: FloatArray, pathWorld: com.vibetoon.domain.model.Affine2D): FloatArray {
+        if (sh.size < 2) return sh
+        val x = pathWorld.a * sh[0] + pathWorld.c * sh[1]
+        val y = pathWorld.b * sh[0] + pathWorld.d * sh[1]
+        if (x.isFinite() && y.isFinite()) { sh[0] = x; sh[1] = y }
+        return sh
+    }
+
     /** Доля пути (0..1) из положения в процентах [percent]: замкнутый - по кругу, открытый - туда и обратно. */
     fun fraction(percent: Float, closed: Boolean): Float {
         val u = (if (percent.isFinite()) percent else 0f) / 100f

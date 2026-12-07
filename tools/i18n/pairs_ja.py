@@ -3430,6 +3430,8 @@ Text tab|「テキスト」タブ
 Not possible: the Path layer is inside this group|できません：パスレイヤーがこのグループ内にあります
 Clip speed: slower|クリップ速度：遅く
 Clip speed: faster|クリップ速度：速く
+Speed {}: the layer's keys and drawings were retimed, clip {} → {} frames, the project length is back to {} frames|速度 {}：レイヤーのキーと絵のタイミングを変更、クリップ {} → {} フレーム、プロジェクトの長さは {} フレームに戻りました
+The path shape is now the same on all frames: keys of this parameter were removed (Undo restores them)|パスの形はすべてのフレームで共通になりました：このパラメーターのキーを削除しました（元に戻すで復元）
 """
 
 JA_BY_RU = r"""

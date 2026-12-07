@@ -3469,4 +3469,6 @@
     <string name="ui_not_possible_the_path_layer_is_insid">Нельзя: слой «Путь» лежит внутри этой группы</string>
     <string name="ui_clip_speed_slower">Скорость клипа: медленнее</string>
     <string name="ui_clip_speed_faster">Скорость клипа: быстрее</string>
+    <string name="ui_speed_the_layer_s_keys_and_drawings__3">Скорость {}: ключи и рисунки слоя пересчитаны, плашка {} → {} кадров, длина проекта снова {} кадров</string>
+    <string name="ui_the_path_shape_is_now_the_same_on_al">Фигура пути - одна на всех кадрах: ключи этого параметра сняты (Undo вернёт)</string>
 </resources>

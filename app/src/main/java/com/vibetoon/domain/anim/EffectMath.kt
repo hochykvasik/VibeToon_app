@@ -254,6 +254,23 @@ object EffectMath {
 
     fun def(type: Int): FxDef? = DEFS.firstOrNull { it.type == type }
 
+    /**
+     * 0.7.0: биты параметров-вариантов эффекта [type] (Фигура, Режим, Вкл/Выкл). У «Движения по пути» они не
+     * интерполируются между ключами - значение держится до следующего ключа (раньше «Фигура» между ключами Круг и
+     * Прямоугольник проходила через Овал, а слой ехал по старой фигуре); см. EffectTracks.at.
+     */
+    fun optionMask(type: Int): Int = OPTION_MASKS[type] ?: 0
+
+    private val OPTION_MASKS: Map<Int, Int> by lazy {
+        val m = HashMap<Int, Int>()
+        for (d in DEFS) {
+            var bits = 0
+            for ((i, p) in d.params.withIndex()) if (p.options.isNotEmpty() && i < 31) bits = bits or (1 shl i)
+            if (bits != 0) m[d.type] = bits
+        }
+        m
+    }
+
     fun create(type: Int): Effect? = def(type)?.let { d -> Effect(type, List(8) { i -> d.params.getOrNull(i)?.def ?: 0f }) }
 
     /** Значение параметра в допустимых пределах. */

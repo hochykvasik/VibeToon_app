@@ -3433,6 +3433,8 @@ Text tab|“文字”选项卡
 Not possible: the Path layer is inside this group|不可行：路径图层位于此组内
 Clip speed: slower|剪辑速度：更慢
 Clip speed: faster|剪辑速度：更快
+Speed {}: the layer's keys and drawings were retimed, clip {} → {} frames, the project length is back to {} frames|速度 {}：图层的关键帧和绘画已重定时，片段 {} → {} 帧，项目长度恢复为 {} 帧
+The path shape is now the same on all frames: keys of this parameter were removed (Undo restores them)|路径形状现在在所有帧上相同：已移除该参数的关键帧（撤销可恢复）
 """
 
 ZH_BY_RU = r"""
