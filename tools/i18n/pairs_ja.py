@@ -3300,6 +3300,72 @@ Custom path|カスタムパス
 Speed along path|パス上の速度
 Corner rounding|角の丸み
 Select a text layer first|先にテキストレイヤーを選択してください
+Sweep: speed, 1/s|スイープ：速度、1/秒
+Letters appear one by one|文字が1文字ずつ現れます
+Nested layers|ネストされたレイヤー
+Height, px|高さ、px
+Motion|モーション
+Move Along Path|パスに沿って移動
+Taper length, px|テーパーの長さ、px
+For a line layer: stroke ends taper, “Thickness” thickens or thins, “Calligraphy” is an angled nib|線画レイヤー向け：線の端が細くなり、「太さ」で太く・細く、「カリグラフィー」は斜めのペン先
+Letters jitter; strength and frequency with keys|文字が震えます。強さと頻度はキーで設定
+End taper|端のテーパー
+Gold|ゴールド
+From the center|中心から
+Frames per second|1秒あたりのフレーム数
+Calligraphy, px|カリグラフィー、px
+Time Quantization|時間の量子化
+Contour and line|輪郭と線
+Contour Gradient|輪郭グラデーション
+Copies|コピー数
+Ice|氷
+Edge softness|エッジの柔らかさ
+The weight changes from and to|太さが開始値から終了値へ変わります
+Neon|ネオン
+Edge roughness|エッジの粗さ
+Fire|炎
+Frame Echo|フレームエコー
+Color flows along the drawing's edge; key “Offset” or set “Speed” to make the color run around the contour|絵の縁に沿って色が流れます。「オフセット」にキーを打つか「速度」を設定すると色が輪郭を巡ります
+A smooth tween updates in steps (for example 8 or 12 frames per second) for a frame-by-frame look|滑らかなトゥイーンを段階的に更新（例：毎秒8または12フレーム）し、コマ撮り風の質感にします
+Along a wave|波に沿って
+In a circle|円状に
+By direction|方向に沿って
+In a line|直線状に
+Shape rotation, °|図形の回転、°
+Position, %|位置、%
+A semi-transparent trail of previous frames, for tweens and frame-by-frame; “Tint” colors the trail|過去のフレームの半透明の残像（トゥイーンとコマ撮り）。「色付け」で残像に色を付けます
+Appear|出現
+Drawing Progress|描画プログレス
+Progress, %|進行度、%
+Path and time|パスと時間
+Rainbow|虹
+Duplicates the drawing: in a circle (radial repeat, “Angle” is the arc), in a line, along a wave or in a grid; keys on “Phase” make the copies run|絵を複製します：円状（放射状リピート、「角度」が弧）、直線状、波状、グリッド状。「位相」にキーを打つとコピーが流れます
+Tip glow|先端のグロー
+Edge Glow|エッジグロー
+A glow on the shape's border; “Sweep” runs a light band across the edge (Glow Scan)|図形の境界が光ります。「スイープ」で光の帯が縁を走ります（Glow Scan）
+Phase shift|位相のずれ
+In a grid|グリッド状に
+Speed, rev/s|速度、回転/秒
+The layer travels along the shape starting from its own place; keys on “Position” and “Speed” use curves. For your own drawn path use the “Path” layer → “Attach to path…”|レイヤーは自分の位置から図形に沿って移動します。「位置」と「速度」のキーはカーブ付き。自分で描いたパスは「パス」レイヤー →「パスに取り付け…」
+Random characters settle into the text|ランダムな文字がテキストに変わります
+Lines first|線から先に
+Method|方式
+Line, arc or shape; position with keys|行、弧、図形。位置はキーで設定
+Stroke Taper|線のテーパー
+Text on a path and contour|パスと輪郭に沿うテキスト
+Thickness, px|太さ、px
+Tint|色付け
+Sweep angle, °|スイープの角度、°
+Nib angle, °|ペン先の角度、°
+Phase|位相
+Shape and path|形とパス
+Numbers and time|数字と時間
+A number or time runs from and to|数字や時間が開始値から終了値まで進みます
+Step, px|間隔、px
+Step, frames|間隔、フレーム
+Sweep width|スイープの幅
+Width, px|幅、px
+Speed, %/s|速度、%/秒
 """
 
 JA_BY_RU = r"""

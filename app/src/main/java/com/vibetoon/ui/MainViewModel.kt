@@ -4026,6 +4026,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         override[id] ?: _clips.value[id]?.let { c -> _animation.value.evaluate(id, c.animFrame(_frame.value), base[id]) }
             ?: _animation.value.evaluate(id, _frame.value, base[id])
 
+    /** 0.6.4: ключи узла [id] на кадре [f] проекта (с плашкой), без живой правки - для ступенчатого кадра. */
+    private fun evaluateAt(id: Int, f: Int): LayerTransform =
+        _clips.value[id]?.let { c -> _animation.value.evaluate(id, c.animFrame(f), base[id]) } ?: _animation.value.evaluate(id, f, base[id])
+
+    /** 0.6.4: копии «Отголосков кадров» этого кадра (считаются при сборке сцены, до трансформаций и эффектов). */
+    private var echoCopies: List<com.vibetoon.domain.anim.FrameEcho.Copy> = emptyList()
+    private var echoById: Map<Int, com.vibetoon.domain.anim.FrameEcho.Copy> = emptyMap()
+
+    private fun updateEchoes() {
+        val list = if (fxLayers.isEmpty()) emptyList() else com.vibetoon.domain.anim.FrameEcho.copies(fxAt(_frame.value), _animation.value, _frame.value)
+        if (list.isEmpty() && echoCopies.isEmpty()) return
+        echoCopies = list
+        echoById = if (list.isEmpty()) emptyMap() else list.associateBy { it.id }
+    }
+
+    /** 0.6.4: копия - трансформация слоя на кадре копии (с ключами, Spin/Swing, путём) и непрозрачность копии. */
+    private fun echoTransform(c: com.vibetoon.domain.anim.FrameEcho.Copy): LayerTransform {
+        val t = transformAt(c.owner, c.frame)
+        val hidden = layerProps[c.owner]?.visible == false || _clips.value[c.owner]?.visibleAt(_frame.value) == false
+        return t.copy(opacity = if (hidden) 0f else t.opacity * c.alpha)
+    }
+
+    /** 0.6.4: текстуры копий: рисунок кадра копии из текстур Play (покадровый слой), иначе текстура самого слоя. */
+    private fun echoAliasPairs(): List<Pair<Int, Int>> {
+        if (echoCopies.isEmpty()) return emptyList()
+        val scale = playCellScale
+        val pid = projectId
+        val playing = _playing.value
+        return echoCopies.map { c ->
+            var tex = c.owner
+            val m = if (scale != null && pid != null && !appBackground) media.firstOrNull { it.id == c.owner } else null
+            if (m != null && m.cells.isNotEmpty()) {
+                val file = FrameMath.active(m.cells, c.frame)?.file
+                if (file != null) {
+                    val key = playCells.key(m.id, file, scale!!)
+                    val e = if (playing) ensurePlayCell(pid!!, m, file, key, holdFrame = false)
+                        else playCells.get(key)?.takeIf { it.state == com.vibetoon.domain.render.PlayCellTextures.State.READY }
+                    if (e != null) tex = e.texId
+                }
+            }
+            c.id to tex
+        }
+    }
+
+    /** 0.6.4: ступенчатые кадры слоёв «Квантования времени» на кадре [f] (память на кадр и состояние проекта). */
+    private var quantMemo: Triple<Int, Any, Any>? = null
+    private var quantMemoValue: Map<Int, Int> = emptyMap()
+    private fun quantFrames(f: Int): Map<Int, Int> {
+        if (fxLayers.values.none { l -> l.any { it.type == EffectMath.TIME_QUANT } }) return emptyMap()
+        val anim = _animation.value
+        val memo = quantMemo
+        if (memo != null && memo.first == f && memo.second === anim && memo.third === fxLayers) return quantMemoValue
+        val kids: Map<Int, List<Int>> by lazy { layers.filter { it.parentId >= 0 }.groupBy({ it.parentId }, { it.id }) }
+        val v = com.vibetoon.domain.anim.TimeQuant.frames(fxAt(f), anim, f, anim.settings.fps) { id -> kids[id].orEmpty() }
+        quantMemo = Triple(f, anim, fxLayers); quantMemoValue = v
+        return v
+    }
+
     /**
      * Спринт 37: трансформация призрака кальки. Обычно - текущая трансформация слоя (призрак едет вместе с рисунком).
      * «Out of Pegs» - трансформация слоя на кадре самого рисунка-призрака (с ключами и плашкой), без живой правки
@@ -4051,7 +4109,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (id in _animation.value.tracks.keys) if (node(id)) add(id)
             addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); addAll(ghosts.map { it.id })
             addAll(tweenGhostNodes.keys)   // 0.3.5: узлы призраков твиннинга
+            addAll(echoById.keys)   // 0.6.4: копии «Отголосков кадров»
         }
+        val tq = quantFrames(_frame.value)   // 0.6.4: «Квантование времени» - ступенчатый кадр слоёв
         val look = sceneLookNow()   // пакет 24: свои слои сцен и переходы
         ids.addAll(look.alpha.keys); ids.addAll(look.shiftX.keys)
         // вне клипа слой невидим: нулевая прозрачность (у группы скрывает и всех потомков)
@@ -4065,8 +4125,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return ids.filter { !(rest && it >= BONE_ID_BASE && it < GHOST_BASE && !com.vibetoon.domain.project.OnionTween.isGhostId(it)) }.associateWith { id ->
             ghostById[id]?.let { g -> return@associateWith ghostTransform(g).let { o -> o.copy(opacity = o.opacity * g.alpha) } }   // призрак кальки идёт за своим слоем
             tweenGhostTransform(id)?.let { return@associateWith it }   // 0.3.5: призрак твиннинга - узел на кадре t ± шаг
-            val t0 = effective(id)
-            val t = fxOf(id, _frame.value)?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, _animation.value, _frame.value, _animation.value.settings.fps)) } ?: t0
+            echoById[id]?.let { c -> return@associateWith echoTransform(c) }   // 0.6.4: копия - слой в состоянии прошлого кадра
+            val qf = tq[id]
+            // живая правка (перетаскивание) - как есть; иначе ключи на ступенчатом кадре
+            val t0 = if (qf != null && override[id] == null) evaluateAt(id, qf) else effective(id)
+            val fr = qf ?: _frame.value
+            val t = fxOf(id, fr)?.let { l -> com.vibetoon.domain.anim.EffectTracks.applyTransform(id, l, _animation.value, fr, _animation.value.settings.fps, t0) } ?: t0
             val c = _clips.value[id]
             if (layerProps[id]?.visible == false || (c != null && !c.visibleAt(_frame.value)) || id in gaps) t.copy(opacity = 0f)   // глаз выключен: слой не рисуется
             else if (id in ctxIds) t.copy(opacity = t.opacity * ctxAlpha)
@@ -4135,6 +4199,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun buildEditorSceneRaw(warpIds: Set<Int>, perspIds: Set<Int>, useGroups: Boolean, dense: Map<Int, com.vibetoon.domain.anim.DenseWarpGrid>): SceneData {
         updateTweenGhosts()   // 0.3.5: калька твиннинга - призраки этого кадра (до transformsNow/fxNow/псевдонимов)
+        updateEchoes()   // 0.6.4: копии «Отголосков кадров» этого кадра
         val options = com.vibetoon.domain.render.SceneOptions.capture(media, layerProps)
         val inputs = com.vibetoon.domain.render.GroupSceneInputs.build(groupDeformationAnchors, warpIds, perspIds,
             _frame.value, base, _animation.value, _fx.value, warpGridSizes)
@@ -4256,6 +4321,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sc = applySymbolContext(sc0)   // пакет 22: главная сцена вокруг открытого символа
         // формы символов едут вместе со сценой: на любом кадре экземпляр показывает форму именно этого кадра
         if (projectId != null && !appBackground) sc.aliases = buildAliases(_frame.value, sc.textureIds)
+        if (cached != null) updateEchoes()   // 0.6.4: копии этого кадра и для готовой сцены Play
+        if (echoCopies.isNotEmpty() && projectId != null && !appBackground) sc.aliases = com.vibetoon.domain.anim.FrameEcho.aliases(sc.aliases, echoAliasPairs())
         // спринт 45/46: обрезка слоёв уже в сцене (SceneBuilder: геометрия и таблица cropIds из одной рамки)
         scene = sc
         RenderHost.view?.setScene(sc)
@@ -7147,6 +7214,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Корни сцены: слои проекта и (если включена калька) призраки соседних рисунков выбранного покадрового слоя. */
     private fun sceneRoots(): List<com.vibetoon.domain.model.Node> {
         val roots = withTweenRoots(this.roots)   // 0.3.5: калька твиннинга - копии слоя под ним
+            .let { rs -> if (echoCopies.isEmpty()) rs else com.vibetoon.domain.anim.FrameEcho.insert(rs, com.vibetoon.domain.anim.FrameEcho.byOwner(echoCopies)) }   // 0.6.4: отголоски кадров
         if (ghosts.isEmpty()) return roots
         val extra = ghosts.mapNotNull { g ->
             val m = media.firstOrNull { it.id == g.owner } ?: return@mapNotNull null
@@ -7255,7 +7323,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val anim = _animation.value
         val c = _clips.value[id]
         val t0 = c?.let { anim.evaluate(id, it.animFrame(f), base[id]) } ?: anim.evaluate(id, f, base[id])
-        val t = fxOf(id, f)?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, anim, f, anim.settings.fps)) } ?: t0
+        val t = fxOf(id, f)?.let { l -> com.vibetoon.domain.anim.EffectTracks.applyTransform(id, l, anim, f, anim.settings.fps, t0) } ?: t0
         return if (layerProps[id]?.visible == false || (c != null && !c.visibleAt(f))) t.copy(opacity = 0f) else t
     }
 
@@ -7393,7 +7461,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var tweenSilent: Set<Int> = emptySet()
 
     /** Таблица слоя [table] с записями и для призраков твиннинга (опорные точки, обрезка, глубина у копий - как у исходных). */
-    private fun <V> withTweenGhosts(table: Map<Int, V>): Map<Int, V> {
+    private fun <V> withTweenGhosts(table0: Map<Int, V>): Map<Int, V> {
+        val table = com.vibetoon.domain.anim.FrameEcho.withCopies(table0, echoCopies)   // 0.6.4: и копии «Отголосков кадров»
         if (tweenGhostNodes.isEmpty() || table.isEmpty()) return table
         var out: HashMap<Int, V>? = null
         for ((gid, p) in tweenGhostNodes) {
@@ -16013,9 +16082,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun fxNow(): Map<Int, List<FloatArray>> {
         // 0.3.5: список листьев для затемнения перехода сцены - только когда переход идёт (раньше - HashSet всех слоёв на каждом кадре)
         val look = sceneLookNow()
-        val base = sceneLookFx(fxRecords(fxAt(_frame.value), _colors.value, _animation.value, _frame.value, _animation.value.settings.fps), look, if (look.overlay > 0f) leafIdsForLook() else emptySet())
-        if (ghosts.isEmpty() && tweenGhostNodes.isEmpty()) return base
+        val base = sceneLookFx(fxRecords(fxAt(_frame.value), _colors.value, _animation.value, _frame.value, _animation.value.settings.fps, quantFrames(_frame.value)), look, if (look.overlay > 0f) leafIdsForLook() else emptySet())
+        if (ghosts.isEmpty() && tweenGhostNodes.isEmpty() && echoCopies.isEmpty()) return base
         val out = HashMap(base)
+        for (c in echoCopies) c.tintRecord()?.let { out[c.id] = listOf(it) }   // 0.6.4: тонировка отголосков
         for (g in ghosts) if (g.tint) out[g.id] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f))   // оттенок кадров-ориентиров (спринт 37: цвета до/после из настроек)
         // 0.3.5: призраки твиннинга - только тонировка (эффекты слоя у ориентира не считаются: экономия проходов)
         for ((gid, p) in tweenGhostNodes) if (p.first.g.tint && p.second in p.first.full) { val g = p.first.g; out[gid] = listOf(floatArrayOf(TINT_FX, g.r, g.g, g.b, 0.85f, 0f, 0f, 0f, 0f, 0f)) }
@@ -16023,14 +16093,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Записи эффектов слоёв: цветокоррекция слоя - неявный первый эффект «Цветокоррекция». Общий путь для экрана и экспорта. */
-    private fun fxRecords(fx: Map<Int, List<Effect>>, colors: Map<Int, ColorAdjust>, anim: Animation, frame: Int, fps: Int): Map<Int, List<FloatArray>> {
-        val sec = frame.toFloat() / fps.coerceAtLeast(1)
+    private fun fxRecords(fx: Map<Int, List<Effect>>, colors: Map<Int, ColorAdjust>, anim: Animation, frame: Int, fps: Int, quant: Map<Int, Int> = emptyMap()): Map<Int, List<FloatArray>> {
         val adj = colors.filterValues { !it.isIdentity }
         if (fx.isEmpty() && adj.isEmpty()) return emptyMap()
         val out = HashMap<Int, List<FloatArray>>()
         for (id in fx.keys + adj.keys) {
             val own = adj[id]?.let { listOf(Effect(EffectMath.COLOR, listOf(it.exposure / 50f, it.contrast / 100f, it.saturation / 100f, it.hue * 1.8f, 0f, 0f, 0f, 0f))) }.orEmpty()
-            val r = EffectMath.records(own + com.vibetoon.domain.anim.EffectTracks.at(id, fx[id].orEmpty(), anim, frame.toFloat()), sec)
+            val fr = quant[id] ?: frame   // 0.6.4: «Квантование времени» - эффекты слоя на ступенчатом кадре
+            val r = EffectMath.records(own + com.vibetoon.domain.anim.EffectTracks.at(id, fx[id].orEmpty(), anim, fr.toFloat()), fr.toFloat() / fps.coerceAtLeast(1))
             if (r.isNotEmpty()) out[id] = r
         }
         return out
@@ -19659,6 +19729,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val durExp = st.durationFrames
         val ids = baseCopy.keys + anim.tracks.keys.filter { it >= 0 } + clipsCopy.keys + fxIdsExp + adjCopy.keys + hiddenExp + outsideIds + neutral + ownedExp + heldCells.keys
         val r = roots; val cw = canvasW; val ch = canvasH; val f = fit; val tids = textIds; val lnk = (if (neutral.isEmpty()) _links.value else _links.value - neutral).let { l -> if (symMembers0 != null) com.vibetoon.domain.project.SymbolBoneLink.snapshotLinks(l, symMembers0) else l }; val bnd = boneHeads(); val wl = warpLayers; val indep = independentBones(); val ml = meshLayers; val mcExp = meshCells; val cellsExp = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }; val pl = perspLayers; val btl = boneTails(); val sk = effectiveSkins(); val tl = turbLayers; val fxl = if (snapCtx == null || symbol == null) fxLayers else com.vibetoon.domain.project.SymbolPlacement.snapshotFx(fxLayers, symbolMembers(symbol), snapCtx.second, neutral); val camId = if (symbol != null) -1 else cameraIdNow(); val pinl = pinLayers; val lsz = layers.associate { it.id to (it.width.toFloat() to it.height.toFloat()) }
+        val kidsExp = layers.filter { it.parentId >= 0 }.groupBy({ it.parentId }, { it.id })   // 0.6.4: «Вложенные слои» квантования
         // Фиксируем те же опции, что и в редакторе: null-объекты не рисуются,
         // а глубина родительских групп применяется и при экспорте кадров.
         val sceneOptions = com.vibetoon.domain.render.SceneOptions.capture(media, layerProps)
@@ -19737,15 +19808,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (shadow) { val b = render(); RenderNative.uploadShadowBitmap(tm.id, b); b.recycle(); continue }
                 plan += session!!.textures.plan(tm.id, "fx:" + com.vibetoon.domain.anim.TextFxTracks.stateKey(tNow, tKeyed, tSec, fpsP), 0L, render)
             }
-            val batch = if (session != null && plan.isNotEmpty()) session.textures.batch(plan).also { session.track(it) } else null
             // 0.5.9 (дополнение): эффекты на выбранных рисунках покадрового слоя - только на кадрах этих рисунков (как на холсте)
             val fxf = com.vibetoon.domain.project.EffectScope.active(fxl, pf) { lid -> cellsExp[lid] }
+            // 0.6.4: «Отголоски кадров» (копия покадрового слоя - рисунок своего кадра) и «Квантование времени» - как на холсте
+            val echoExp = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf)
+            val echoOf = if (echoExp.isEmpty()) emptyMap() else echoExp.associateBy { it.id }
+            val echoAl = ArrayList<Pair<Int, Int>>()
+            for (c in echoExp) {
+                val act = cellsExp[c.owner]?.let { cs -> FrameMath.active(cs, c.frame) }
+                if (act != null && pidExp != null && session != null && !shadow)
+                    plan += session.textures.plan(c.id, "cell:" + act.file, 0L) { importer.decodeImage(projects.fileOf(pidExp, act.file)).bitmap }
+                else echoAl += c.id to c.owner
+            }
+            val tqExp = com.vibetoon.domain.anim.TimeQuant.frames(fxf, anim, pf, st.fps) { kidsExp[it].orEmpty() }
+            val batch = if (session != null && plan.isNotEmpty()) session.textures.batch(plan).also { session.track(it) } else null
             val groupInputs = com.vibetoon.domain.render.GroupSceneInputs.build(groupAnchorsExp, wl, pl, pf, baseCopy, anim, true, warpSizesExp)
             try {
-            SceneBuilder.buildTree(r, cw, ch, ids.associateWith { id ->
+            SceneBuilder.buildTree(if (echoExp.isEmpty()) r else com.vibetoon.domain.anim.FrameEcho.insert(r, com.vibetoon.domain.anim.FrameEcho.byOwner(echoExp)), cw, ch, (if (echoOf.isEmpty()) ids else ids + echoOf.keys).associateWith { id ->
                 if (id in neutral) return@associateWith (if (id in hiddenExp) LayerTransform(opacity = 0f) else LayerTransform())
-                val t0 = clipsCopy[id]?.let { c -> anim.evaluate(id, c.animFrame(pf), baseCopy[id]) } ?: anim.evaluate(id, pf, baseCopy[id])
-                val t = fxf[id]?.let { l -> t0.copy(rotation = t0.rotation + com.vibetoon.domain.anim.EffectTracks.extraRotation(id, l, anim, pf, st.fps)) } ?: t0
+                echoOf[id]?.let { c ->   // 0.6.4: копия - слой на кадре копии
+                    val o = c.owner
+                    val e0 = clipsCopy[o]?.let { cl -> anim.evaluate(o, cl.animFrame(c.frame), baseCopy[o]) } ?: anim.evaluate(o, c.frame, baseCopy[o])
+                    val e1 = fxf[o]?.let { l -> com.vibetoon.domain.anim.EffectTracks.applyTransform(o, l, anim, c.frame, st.fps, e0) } ?: e0
+                    val gone = o in hiddenExp || o in outsideIds || clipsCopy[o]?.visibleAt(pf) == false
+                    return@associateWith e1.copy(opacity = if (gone) 0f else e1.opacity * c.alpha)
+                }
+                val qf = tqExp[id] ?: pf   // 0.6.4: ступенчатый кадр
+                val t0 = clipsCopy[id]?.let { c -> anim.evaluate(id, c.animFrame(qf), baseCopy[id]) } ?: anim.evaluate(id, qf, baseCopy[id])
+                val t = fxf[id]?.let { l -> com.vibetoon.domain.anim.EffectTracks.applyTransform(id, l, anim, qf, st.fps, t0) } ?: t0
                 val c = clipsCopy[id]
                 if (id in hiddenExp || id in outsideIds || (c != null && !c.visibleAt(pf)) || heldCells[id]?.let { cs -> FrameMath.visible(cs, pf, durExp) == null } == true) t.copy(opacity = 0f) else withSceneLook(id, t, lookExp, cwExp, fitExp)
             }, f, tids, lnk, bnd, groupInputs.warps, indep,
@@ -19758,7 +19848,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     } else v)
                 },
                 groupInputs.perspectives, btl, sk, tl.mapValues { (id, t) -> TurbMath.params(TurbMath.at(id, t, pf, anim), pf) },
-                sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps), lookExp, leafExp), camId, sceneOptions.nullIds, sceneOptions.depths, groupDeformations = groupInputs.groups, denseWarps = denseExp, leafPivots = pivotOverrides,
+                com.vibetoon.domain.anim.FrameEcho.withTints(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), echoExp), camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = denseExp, leafPivots = com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp),
                 stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxf, anim, pf),
                 stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxf, anim, pf),
                 layerMasks = sceneOptions.layerMasks, maskSources = sceneOptions.maskSources,
@@ -19766,6 +19856,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 deformCache = exportDeformCache, crops = cropsExp).also { sc ->
                 sc.backgroundOverride = lookExp.background
                 if (formAliases.isNotEmpty()) sc.aliases = com.vibetoon.domain.project.ExportSymbolForms.aliases(formAliases)
+                if (echoAl.isNotEmpty()) sc.aliases = com.vibetoon.domain.anim.FrameEcho.aliases(sc.aliases, echoAl)   // 0.6.4: копии - текстура своего слоя
                 if (batch != null && session != null) sc.beforeDraw = { session.textures.commit(batch) }
             }
             } catch (e: IllegalArgumentException) {

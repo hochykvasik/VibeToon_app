@@ -161,9 +161,17 @@ private fun EffectsTab(vm: MainViewModel) {
         layerFx.forEachIndexed { idx, e ->
             val def = com.vibetoon.domain.anim.EffectMath.def(e.type) ?: return@forEachIndexed
             androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
+                // 0.6.4: карточка эффекта - миниатюра, название и группа; касание шапки сворачивает настройки
+                var open by remember(idx, e.type) { mutableStateOf(true) }
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${idx + 1}. ${com.vibetoon.ui.i18n.L(def.title)}", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Row(Modifier.weight(1f).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EffectThumb(def.type, Modifier.size(44.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("${idx + 1}. ${com.vibetoon.ui.i18n.L(def.title)}", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2)
+                                Text((if (open) "▾ " else "▸ ") + com.vibetoon.ui.i18n.L(def.category.title), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 1)
+                            }
+                        }
                         androidx.compose.material3.IconButton(onClick = { vm.moveEffect(idx, -1) }, enabled = idx > 0, modifier = Modifier.size(32.dp)) {
                             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, com.vibetoon.ui.i18n.L("Выше"))
                         }
@@ -174,6 +182,7 @@ private fun EffectsTab(vm: MainViewModel) {
                             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить эффект"))
                         }
                     }
+                    if (open) {
                     if (def.hint.isNotEmpty()) Text(com.vibetoon.ui.i18n.L(def.hint), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     // 0.5.9 (дополнение): на каких кадрах эффект; применить к выделенным кадрам / ко всем - одной правкой (Undo)
                     val scoped = e.cells
@@ -237,6 +246,7 @@ private fun EffectsTab(vm: MainViewModel) {
                         } else TurbSlider(p.name, e.p[pi], p.min..p.max, if (p.whole) "%.0f".format(e.p[pi]) else if (p.name.contains("°")) "%.1f°".format(e.p[pi]) else "%.2f".format(e.p[pi])) {
                             vm.setEffectParam(idx, pi, if (p.whole) kotlin.math.round(it) else it)   // Спринт 35: целые параметры (октавы, зерно, цикл)
                         }
+                    }
                     }
                 }
             }
@@ -979,42 +989,85 @@ private fun NumberField(
     }
 }
 
-/** «Эффекты текста»: печать, счётчик, тряска, контур, толщина, рандомизатор. Время считается от начала проекта. */
+/**
+ * «Эффекты текста»: печать, счётчик, тряска, контур, толщина, рандомизатор. Время считается от начала проекта.
+ * 0.6.4: карточки с миниатюрой и переключателем, разложенные по группам (Появление, Числа и время, Движение,
+ * Форма и путь, Начертание); настройки - внутри включённой карточки.
+ */
 @Composable
 private fun TextFxSection(t: TextState, vm: MainViewModel) {
     val fx = t.fx
     fun sec(v: Float) = "${"%.1f".format(v)} с"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Эффекты текста", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-        FilterChip(selected = fx.progress, onClick = { vm.setTextFx { it.copy(progress = !it.progress) } }, label = { Text("Печать (по буквам)") })
-        if (fx.progress) ScrubSlider("Время печати", fx.progressDur, 0.2f..10f, sec(fx.progressDur)) { v -> vm.setTextFx { it.copy(progressDur = v) } }
-        FilterChip(selected = fx.counter, onClick = { vm.setTextFx { it.copy(counter = !it.counter) } }, label = { Text("Счётчик / таймкод") })
-        if (fx.counter) {
+        TextFxGroup("Появление")
+        TextFxCard("Ab|", "Печать (по буквам)", "Буквы появляются по одной", fx.progress, { vm.setTextFx { it.copy(progress = !it.progress) } }) {
+            ScrubSlider("Время печати", fx.progressDur, 0.2f..10f, sec(fx.progressDur)) { v -> vm.setTextFx { it.copy(progressDur = v) } }
+        }
+        TextFxCard("A?#", "Рандомизатор символов", "Случайные символы складываются в текст", fx.random, { vm.setTextFx { it.copy(random = !it.random) } }) {
+            ScrubSlider("Время проявления", fx.randomDur, 0.2f..10f, sec(fx.randomDur)) { v -> vm.setTextFx { it.copy(randomDur = v) } }
+        }
+        TextFxGroup("Числа и время")
+        TextFxCard(if (fx.timecode) "00:12" else "123", "Счётчик / таймкод", "Число или время бежит от и до", fx.counter, { vm.setTextFx { it.copy(counter = !it.counter) } }) {
             FilterChip(selected = fx.timecode, onClick = { vm.setTextFx { it.copy(timecode = !it.timecode) } }, label = { Text("Таймкод ММ:СС:КК") })
             ScrubSlider("От", fx.countFrom, 0f..100000f, "%,.0f".format(fx.countFrom)) { v -> vm.setTextFx { it.copy(countFrom = v) } }
             ScrubSlider("До", fx.countTo, 0f..100000f, "%,.0f".format(fx.countTo)) { v -> vm.setTextFx { it.copy(countTo = v) } }
             ScrubSlider("Время", fx.countDur, 0.2f..10f, sec(fx.countDur)) { v -> vm.setTextFx { it.copy(countDur = v) } }
             Text("Текст слоя заменяется числом; «#» в тексте - место числа (например «$#»).", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         }
+        TextFxGroup("Движение")
         // 0.6.3: сила и частота тряски анимируются ключами (плавности, кривые, редактор кривых - как у трансформации)
         val now = t.now
         val shakeOn = fx.shake > 0f || (t.tracked and (1 shl TextFxTracks.SHAKE)) != 0
-        FilterChip(selected = shakeOn, onClick = { vm.setTextShake(!shakeOn) }, label = { Text("Тряска") })
-        if (shakeOn) {
+        TextFxCard("≋A≋", "Тряска", "Дрожание букв, сила и частота с ключами", shakeOn, { vm.setTextShake(!shakeOn) }) {
             ScrubSlider("Сила", now.shake, 0f..1f, "${(now.shake * 100).toInt()}%") { v -> vm.setTextParam(TextFxTracks.SHAKE, v) }
             TextKeyRow(t, TextFxTracks.SHAKE, vm)
             ScrubSlider("Частота", now.shakeHz, 1f..30f, "${now.shakeHz.toInt()} Гц") { v -> vm.setTextParam(TextFxTracks.SHAKE_HZ, v) }
             TextKeyRow(t, TextFxTracks.SHAKE_HZ, vm)
         }
-        TextPathSection(t, vm)
-        FilterChip(selected = fx.weight, onClick = { vm.setTextFx { it.copy(weight = !it.weight) } }, label = { Text("Толщина шрифта") })
-        if (fx.weight) {
+        TextFxGroup("Форма и путь")
+        TextFxCard("⌒ab", "Текст по пути и контуру", "Строка, дуга или фигура; положение с ключами", null, {}) {
+            TextPathSection(t, vm)
+        }
+        TextFxGroup("Начертание")
+        TextFxCard("Aa", "Толщина шрифта", "Начертание меняется от и до", fx.weight, { vm.setTextFx { it.copy(weight = !it.weight) } }) {
             ScrubSlider("От", fx.weightFrom.toFloat(), 300f..800f, "${fx.weightFrom}") { v -> vm.setTextFx { it.copy(weightFrom = v.toInt()) } }
             ScrubSlider("До", fx.weightTo.toFloat(), 300f..800f, "${fx.weightTo}") { v -> vm.setTextFx { it.copy(weightTo = v.toInt()) } }
             ScrubSlider("Время", fx.weightDur, 0.2f..10f, sec(fx.weightDur)) { v -> vm.setTextFx { it.copy(weightDur = v) } }
         }
-        FilterChip(selected = fx.random, onClick = { vm.setTextFx { it.copy(random = !it.random) } }, label = { Text("Рандомизатор символов") })
-        if (fx.random) ScrubSlider("Время проявления", fx.randomDur, 0.2f..10f, sec(fx.randomDur)) { v -> vm.setTextFx { it.copy(randomDur = v) } }
+    }
+}
+
+/** 0.6.4: заголовок группы эффектов текста. */
+@Composable
+private fun TextFxGroup(title: String) {
+    Text(title, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+}
+
+/**
+ * 0.6.4: карточка эффекта текста - миниатюра-образец [glyph], название, подсказка и переключатель [on] (null - без
+ * переключателя, настройки видны всегда). Настройки [content] - под шапкой включённой карточки.
+ */
+@Composable
+private fun TextFxCard(glyph: String, title: String, hint: String, on: Boolean?, onToggle: () -> Unit, content: @Composable () -> Unit) {
+    val active = on ?: true
+    androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(
+        containerColor = if (on == true) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().then(if (on != null) Modifier.clickable { onToggle() } else Modifier),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(44.dp).background(Color(0xFF2B2E4A), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Text(glyph, color = if (active) Color(0xFFF08A3C) else Color.White.copy(alpha = 0.75f), fontSize = 14.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(title, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2)
+                    Text(hint, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 2)
+                }
+                if (on != null) androidx.compose.material3.Switch(checked = on, onCheckedChange = { onToggle() })
+            }
+            if (active) content()
+        }
     }
 }
 

@@ -3303,6 +3303,72 @@ Custom path|自定义路径
 Speed along path|沿路径速度
 Corner rounding|圆角
 Select a text layer first|请先选择文字图层
+Sweep: speed, 1/s|扫光：速度，1/秒
+Letters appear one by one|字母逐个出现
+Nested layers|嵌套图层
+Height, px|高度，px
+Motion|运动
+Move Along Path|沿路径运动
+Taper length, px|尖细长度，px
+For a line layer: stroke ends taper, “Thickness” thickens or thins, “Calligraphy” is an angled nib|用于线条图层：笔画末端变尖，“粗细”加粗或变细，“书法”为斜角笔尖
+Letters jitter; strength and frequency with keys|字母抖动，强度和频率可设关键帧
+End taper|末端尖细
+Gold|金色
+From the center|从中心
+Frames per second|每秒帧数
+Calligraphy, px|书法，px
+Time Quantization|时间量化
+Contour and line|轮廓与线条
+Contour Gradient|轮廓渐变
+Copies|副本数
+Ice|冰
+Edge softness|边缘柔和度
+The weight changes from and to|字重从起始值变到结束值
+Neon|霓虹
+Edge roughness|边缘粗糙度
+Fire|火焰
+Frame Echo|帧回声
+Color flows along the drawing's edge; key “Offset” or set “Speed” to make the color run around the contour|颜色沿绘画边缘流动；为“偏移”设置关键帧或设置“速度”，颜色就会沿轮廓流动
+A smooth tween updates in steps (for example 8 or 12 frames per second) for a frame-by-frame look|平滑补间按步更新（例如每秒 8 或 12 帧），呈现逐帧动画质感
+Along a wave|沿波浪
+In a circle|沿圆周
+By direction|按方向
+In a line|沿直线
+Shape rotation, °|形状旋转，°
+Position, %|位置，%
+A semi-transparent trail of previous frames, for tweens and frame-by-frame; “Tint” colors the trail|过去帧的半透明拖影，适用于补间和逐帧；“着色”为拖影上色
+Appear|出现
+Drawing Progress|绘制进度
+Progress, %|进度，%
+Path and time|路径与时间
+Rainbow|彩虹
+Duplicates the drawing: in a circle (radial repeat, “Angle” is the arc), in a line, along a wave or in a grid; keys on “Phase” make the copies run|复制绘画：沿圆周（径向重复，“角度”为弧度）、沿直线、沿波浪或成网格；为“相位”设置关键帧可让副本移动
+Tip glow|笔尖发光
+Edge Glow|边缘发光
+A glow on the shape's border; “Sweep” runs a light band across the edge (Glow Scan)|沿形状边界发光；“扫光”让一道光带掠过边缘（Glow Scan）
+Phase shift|相位偏移
+In a grid|成网格
+Speed, rev/s|速度，转/秒
+The layer travels along the shape starting from its own place; keys on “Position” and “Speed” use curves. For your own drawn path use the “Path” layer → “Attach to path…”|图层从自身位置开始沿形状移动；“位置”和“速度”的关键帧带曲线。使用自己绘制的路径：“路径”图层 → “附加到路径…”
+Random characters settle into the text|随机字符逐渐组成文本
+Lines first|先显示线条
+Method|方式
+Line, arc or shape; position with keys|直线、弧线或形状；位置可设关键帧
+Stroke Taper|描边收尖
+Text on a path and contour|沿路径和轮廓排列文字
+Thickness, px|粗细，px
+Tint|着色
+Sweep angle, °|扫光角度，°
+Nib angle, °|笔尖角度，°
+Phase|相位
+Shape and path|形状与路径
+Numbers and time|数字与时间
+A number or time runs from and to|数字或时间从起始值跑到结束值
+Step, px|步长，px
+Step, frames|步长，帧
+Sweep width|扫光宽度
+Width, px|宽度，px
+Speed, %/s|速度，%/秒
 """
 
 ZH_BY_RU = r"""

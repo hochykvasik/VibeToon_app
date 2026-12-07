@@ -241,7 +241,8 @@ void main() {
 // uMode: 0 ChromaKey, 1 Blur, 2 ColorCorrection, 3 Pixelate, 4 Glow, 5 DropShadow, 6 Invert, 7 Vignette,
 // 8 Stroke, 9 Wave, 10 Mirror, 11 Tiles, 12 Noise, 13 Shake, 14 MotionBlur, 15 ZoomBlur (16 Spin - на CPU),
 // 17 RGB Split / Glitch, 18 Pulse, 19 Displacement (процедурная карта смещения),
-// 22 Inner Glow, 23 Halftone, 24 Line Boil (Спринт 35).
+// 22 Inner Glow, 23 Halftone, 24 Line Boil (Спринт 35),
+// 26 Drawing Progress, 27 Contour Gradient, 28 Stroke Taper, 29 Edge Glow, 30 Repeat (0.6.4).
 // Параметры p0..p7 = uP0.xyzw, uP1.xyzw. Расстояния в параметрах - пиксели холста, здесь умножаются на uView.x.
 const char* kFragFx = R"(#version 300 es
 precision highp float;
@@ -300,6 +301,20 @@ float boilNoise(vec2 p, int kind, int oct) {
         a *= 0.5;
     }
     return n / max(sum, 0.0001);
+}
+
+// 0.6.4: палитры «Контурного градиента» (циклические: конец переходит в начало без шва).
+vec3 hsv2rgb(vec3 h) {
+    vec3 p = abs(fract(h.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return h.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), h.y);
+}
+vec3 fxPalette(float t, int m) {
+    if (m == 0) return hsv2rgb(vec3(t, 0.85, 1.0));                          // радуга
+    float w = 0.5 + 0.5 * cos(6.2831853 * t);
+    if (m == 1) return mix(vec3(0.6, 0.06, 0.02), vec3(1.0, 0.82, 0.22), w);  // огонь
+    if (m == 2) return mix(vec3(0.1, 0.28, 0.78), vec3(0.86, 0.97, 1.0), w);  // лёд
+    if (m == 3) return mix(vec3(1.0, 0.12, 0.8), vec3(0.1, 1.0, 0.9), w);     // неон
+    return mix(vec3(0.55, 0.35, 0.05), vec3(1.0, 0.92, 0.55), w);             // золото
 }
 
 // Гауссово размытие по спирали (золотой угол): веса exp(-r^2 / 2s^2), s = радиус / 2.
@@ -500,6 +515,136 @@ void main() {
         o = tx(uv + vec2(d.x, -d.y) * 2.0 * uP0.x * k / uSize);
         float gr = vnoise(m * 4.0 + 31.7);
         o *= clamp(1.0 - uP1.w * (gr - 0.3) * 1.4, 0.0, 1.0);               // дрожание текстуры (прозрачное зерно)
+    } else if (uMode == 26) {                       // 0.6.4 Drawing Progress: прогресс %, способ, угол, мягкость, центр x, y, кончик, неровность
+        if (c.a > 0.0001) {
+            vec2 n01 = q / uCanvas;
+            vec2 cen = uP1.xy;
+            int md = int(uP0.y + 0.5);
+            float ra = radians(uP0.z);
+            float u;
+            if (md == 1) { float t = (atan(n01.y - cen.y, n01.x - cen.x) - ra) / 6.2831853; u = t - floor(t); }   // по кругу, по часовой
+            else if (md == 2) u = clamp(length(n01 - cen) / 0.7072, 0.0, 1.0);                                    // из центра
+            else if (md == 3) u = clamp(fbmFx(q / 36.0, 3) * 1.6 - 0.3, 0.0, 1.0);                                // растворение
+            else if (md == 4) u = clamp(lum(unpre(c)), 0.0, 1.0);                                                 // сначала тёмные линии
+            else { vec2 d = vec2(cos(ra), sin(ra)); u = clamp(0.5 + dot(n01 - 0.5, d) / max(abs(d.x) + abs(d.y), 0.0001), 0.0, 1.0); }
+            if (md != 3 && md != 4) u = clamp(u + (vnoise(q / 14.0) - 0.5) * clamp(uP1.w, 0.0, 1.0) * 0.12, 0.0, 1.0);
+            float s = max(clamp(uP0.w, 0.0, 1.0) * 0.25, 0.002);
+            float e = clamp(uP0.x / 100.0, 0.0, 1.0) * (1.0 + s);
+            float v = 1.0 - smoothstep(e - s, e, u);
+            float tip = (1.0 - smoothstep(0.0, s + 0.02, abs(u - (e - s * 0.5)))) * clamp(uP1.z, 0.0, 1.0) * step(0.0001, v);
+            vec3 col = mix(unpre(c), vec3(1.0, 0.95, 0.8), clamp(tip, 0.0, 1.0));
+            o = vec4(col * c.a * v, c.a * v);
+        }
+    } else if (uMode == 27) {                       // 0.6.4 Contour Gradient: ширина, сдвиг, скорость, повторов, палитра, сила, центр x, y
+        if (c.a > 0.0001) {
+            float edge = 1.0;
+            if (uP0.x < 199.0) edge = clamp((1.0 - blurAt(uv, max(uP0.x * k, 0.5)).a) * 2.0, 0.0, 1.0);
+            vec2 cp = uP1.zw * uCanvas;
+            float t = atan(q.y - cp.y, q.x - cp.x) / 6.2831853 * clamp(floor(uP0.w + 0.5), 1.0, 8.0) + uP0.y + uP0.z * uView.w;
+            vec3 pal = fxPalette(t - floor(t), int(uP1.x + 0.5));
+            o = vec4(mix(unpre(c), pal, edge * clamp(uP1.y, 0.0, 1.0)) * c.a, c.a);
+        }
+    } else if (uMode == 28) {                       // 0.6.4 Stroke Taper: толщина, заострение, длина заострения, каллиграфия, угол пера
+        float th = uP0.x * k;
+        vec4 base = c;
+        if (abs(th) >= 0.5) {                                                 // утолщение (max альфы) / утончение (min)
+            float m = c.a; vec4 best = c;
+            for (int ring = 1; ring <= 2; ++ring) {
+                float r = abs(th) * float(ring) * 0.5;
+                for (int i = 0; i < 12; ++i) {
+                    float a = float(i) * 0.5235988;
+                    vec4 sm = tx(uv + vec2(cos(a), sin(a)) * r / uSize);
+                    if (th > 0.0) { if (sm.a > m) { m = sm.a; best = sm; } } else m = min(m, sm.a);
+                }
+            }
+            base = th > 0.0 ? best : (c.a > 0.0001 ? c * (m / c.a) : c);
+        }
+        float pl = uP0.w * k;
+        if (pl >= 0.5) {                                                      // каллиграфия: перо - отрезок под углом
+            float pa = radians(uP1.x);
+            vec2 dir = vec2(cos(pa), sin(pa));
+            for (int i = -4; i <= 4; ++i) {
+                if (i == 0) continue;
+                vec4 sm = tx(uv + dir * (float(i) / 4.0) * pl * 0.5 / uSize);
+                if (sm.a > base.a) base = sm;
+            }
+        }
+        float tp = clamp(uP0.y, 0.0, 1.0);
+        if (tp > 0.001 && base.a > 0.0001) {                                  // заострение концов: «центр масс» штриха смещён внутрь
+            float R = max(uP0.z * k, 2.0);
+            vec2 g = vec2(0.0); float sum = 0.0;
+            for (int ring = 1; ring <= 2; ++ring) {
+                float r = R * float(ring) * 0.5;
+                for (int i = 0; i < 16; ++i) {
+                    float a = float(i) * 0.3926991;
+                    vec2 d = vec2(cos(a), sin(a));
+                    float w = tx(uv + d * r / uSize).a;
+                    g += d * w * float(ring) * 0.5; sum += w;
+                }
+            }
+            float shift = sum > 0.0001 ? length(g) / sum : 0.0;
+            float endness = smoothstep(0.3, 0.65, shift);
+            float core = 0.0;
+            for (int i = 0; i < 8; ++i) {
+                float a = float(i) * 0.7853982;
+                core += tx(uv + vec2(cos(a), sin(a)) * 1.5 * k / uSize).a;
+            }
+            core /= 8.0;
+            float cut = tp * endness;
+            base *= smoothstep(cut * 0.9 - 0.1, cut * 0.9 + 0.05, core) * (1.0 - 0.5 * cut);
+        }
+        o = base;
+    } else if (uMode == 29) {                       // 0.6.4 Edge Glow: цвет rgb, ширина, сила, скорость блика, угол блика, ширина блика
+        float ba = blurAt(uv, max(uP0.w * k, 0.5)).a;
+        float edge = 1.0 - abs(ba * 2.0 - 1.0);                              // 1 на границе формы
+        float amt = clamp(uP1.x, 0.0, 3.0);
+        if (uP1.y > 0.0) {                                                    // блик (Glow Scan): полоса бежит по холсту под углом
+            float sa = radians(uP1.z);
+            vec2 d = vec2(cos(sa), sin(sa));
+            float pr = dot(q / uCanvas - 0.5, d) / max(abs(d.x) + abs(d.y), 0.0001);
+            float bw = max(uP1.w, 0.01);
+            float cen = mix(-0.5 - bw, 0.5 + bw, fract(uView.w * uP1.y));
+            amt *= 0.25 + 1.75 * (1.0 - smoothstep(0.0, bw, abs(pr - cen)));
+        }
+        float a = clamp(edge * amt, 0.0, 1.0);
+        vec3 gc = clamp(uP0.xyz, 0.0, 1.0);
+        o = vec4(min(c.rgb + gc * a * c.a, vec3(c.a)), c.a) + vec4(gc * a, a) * (1.0 - c.a);
+    } else if (uMode == 30) {                       // 0.6.4 Repeat: режим, копий, шаг, угол, фаза, затухание, центр x, y
+        int md = int(uP0.x + 0.5);
+        int n = int(clamp(floor(uP0.y + 0.5), 1.0, 24.0));
+        int side = int(clamp(floor(sqrt(float(n)) + 0.5), 1.0, 5.0));
+        int total = md == 3 ? side * side : n;
+        float ang = radians(uP0.w);
+        bool full = abs(uP0.w) >= 359.9;
+        vec2 cen = uP1.zw * uCanvas;
+        vec4 acc = vec4(0.0);
+        for (int kk = 24; kk >= 0; --kk) {                                    // дальние копии - снизу, исходная (k = 0) - сверху
+            if (kk >= total) continue;
+            float fk = float(kk) + uP1.x;
+            vec2 sp;
+            if (md == 0) {
+                float th = ang * fk / float(full ? max(n, 1) : max(n - 1, 1));
+                vec2 r = q - cen;
+                float cs = cos(th), sn = sin(th);
+                sp = cen + vec2(r.x * cs + r.y * sn, -r.x * sn + r.y * cs);   // поворот на -th: копия повёрнута на th
+            } else {
+                vec2 off;
+                if (md == 3) {
+                    float gx = (float(kk - (kk / side) * side) + uP1.x) * uP0.z;
+                    float gy = float(kk / side) * uP0.z;
+                    off = vec2(gx * cos(ang) - gy * sin(ang), gx * sin(ang) + gy * cos(ang));
+                } else {
+                    float al = fk * uP0.z;
+                    float ac = md == 2 ? sin(fk * 1.0472) * uP0.z * 0.6 : 0.0;
+                    off = vec2(al * cos(ang) - ac * sin(ang), al * sin(ang) + ac * cos(ang));
+                }
+                sp = q - off;
+            }
+            float w = 1.0 - clamp(uP1.y, 0.0, 1.0) * float(kk) / float(max(total - 1, 1));
+            vec4 sm = tx(uvOf(sp)) * w;
+            acc = sm + acc * (1.0 - sm.a);
+        }
+        o = acc;
     }
     outColor = o;
 }

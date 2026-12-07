@@ -1,0 +1,232 @@
+package com.vibetoon.domain.anim
+
+import com.vibetoon.domain.model.LeafNode
+import com.vibetoon.domain.model.Node
+import com.vibetoon.domain.project.OnionTween
+import com.vibetoon.domain.project.TextFx
+import com.vibetoon.domain.project.TextPathMath
+import com.vibetoon.domain.render.LayerTransform
+import kotlin.math.floor
+
+/**
+ * 0.6.4: «Движение по пути» для рисунков, слоёв и групп. Слой едет по фигуре (круг, овал, прямоугольник, прямая, дуга -
+ * та же модель пути, что у текста 0.6.3, с тем же кэшем геометрии и таблицей длин), начиная со своего места: при
+ * положении 0 % смещение нулевое, поэтому добавление эффекта не сдвигает слой. Положение - ключевой параметр плюс
+ * интеграл скорости (ключ на скорости не дёргает слой); замкнутая фигура - по кругу, открытая - туда и обратно.
+ */
+object MovePath {
+    private val KIND_BY_OPTION = intArrayOf(TextPathMath.KIND_CIRCLE, TextPathMath.KIND_OVAL, TextPathMath.KIND_RECT, TextPathMath.KIND_LINE, TextPathMath.KIND_ARC)
+
+    /** Фигура пути для параметров [p] эффекта (без аллокаций при повторе: TextPathMath.cached). */
+    fun path(p: List<Float>): PathLayerMath.Path? {
+        val opt = EffectMath.option(EffectMath.MOVE_PATH, 0, p.getOrElse(0) { 0f })
+        val kind = KIND_BY_OPTION[opt.coerceIn(0, KIND_BY_OPTION.lastIndex)]
+        val w = p.getOrElse(1) { 400f }.takeIf { it.isFinite() }?.coerceIn(10f, 4000f) ?: 400f
+        val h = p.getOrElse(2) { 260f }.takeIf { it.isFinite() }?.coerceIn(10f, 4000f) ?: 260f
+        val fx = TextFx(layout = TextFx.LAYOUT_PATH, pathKind = kind, pathW = w, pathH = h,
+            pathCorner = p.getOrElse(7) { 0.3f }.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.3f,
+            pathRot = p.getOrElse(6) { 0f }.takeIf { it.isFinite() } ?: 0f)
+        return TextPathMath.cached(fx, w, 48f)
+    }
+
+    /** Доля пути (0..1) из положения в процентах [percent]: замкнутый - по кругу, открытый - туда и обратно. */
+    fun fraction(percent: Float, closed: Boolean): Float {
+        val u = (if (percent.isFinite()) percent else 0f) / 100f
+        if (closed) return u - floor(u)
+        val m = u - 2f * floor(u / 2f)          // 0..2
+        return if (m <= 1f) m else 2f - m
+    }
+
+    /**
+     * Смещение слоя и поворот по касательной для параметров [p] при положении [percent] (%, уже с интегралом скорости)
+     * в [out] = [dx, dy, rotation]. false - путь вырожден (смещения нет).
+     */
+    fun place(p: List<Float>, percent: Float, out: FloatArray): Boolean {
+        val path = path(p) ?: return false
+        val tmp = FloatArray(2)
+        val len = path.length
+        val d = fraction(percent, path.closed) * len
+        if (!TextPathMath.pointAt(path, d, tmp)) return false
+        val x = tmp[0]; val y = tmp[1]
+        if (!TextPathMath.pointAt(path, 0f, tmp)) return false
+        out[0] = x - tmp[0]; out[1] = y - tmp[1]
+        out[2] = if (p.getOrElse(5) { 1f } >= 0.5f) {
+            val win = (len * 0.01f).coerceAtLeast(2f)
+            TextPathMath.angleAt(path, d, win, tmp) - TextPathMath.angleAt(path, 0f, win, tmp)
+        } else 0f
+        return true
+    }
+}
+
+/**
+ * 0.6.4: «Отголоски кадров» - полупрозрачные копии слоя в состояниях прошлых кадров (шаг, число, непрозрачность,
+ * затухание, тонировка). Копия - лист сцены под исходным слоем (как калька), с трансформацией слоя на своём кадре и
+ * рисунком своего кадра у покадрового слоя; в экспорте - так же.
+ */
+object FrameEcho {
+    const val MAX = 8
+    /** id копий: свой диапазон над призраками кальки (900 000 + слот), ниже Warp (1 000 000). */
+    const val ID_BASE = 950_000
+    private const val MEDIA_BASE = 100_000
+    /** Слоёв с отголосками (по id) не больше: дальше диапазон упирается в id точек Warp. */
+    const val MAX_OWNER = MEDIA_BASE + (1_000_000 - ID_BASE) / MAX - 1
+
+    class Echo(val k: Int, val frame: Int, val alpha: Float, val tint: Float, val r: Float, val g: Float, val b: Float)
+
+    fun id(owner: Int, k: Int): Int? =
+        if (owner < MEDIA_BASE || owner > MAX_OWNER || k !in 1..MAX) null else ID_BASE + (owner - MEDIA_BASE) * MAX + (k - 1)
+
+    fun isId(id: Int): Boolean = id >= ID_BASE && id < ID_BASE + (MAX_OWNER - MEDIA_BASE + 1) * MAX
+    fun ownerOf(id: Int): Int = MEDIA_BASE + (id - ID_BASE) / MAX
+
+    /**
+     * Копии на кадре [frame] для параметров [p]: k-я - на кадре frame - k·шаг (не раньше [first]), непрозрачность
+     * p2·(1 - p3)^(k-1). Пустой список - эффект ничего не рисует (кадр в начале, нулевая непрозрачность).
+     */
+    fun plan(p: List<Float>, frame: Int, first: Int = 0): List<Echo> {
+        val n = p.getOrElse(0) { 4f }.let { if (it.isFinite()) Math.round(it).coerceIn(1, MAX) else 4 }
+        val step = p.getOrElse(1) { 2f }.let { if (it.isFinite()) Math.round(it).coerceIn(1, 12) else 2 }
+        val a0 = p.getOrElse(2) { 0.5f }.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
+        val fade = p.getOrElse(3) { 0.5f }.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
+        val tint = p.getOrElse(4) { 0f }.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
+        val out = ArrayList<Echo>(n)
+        var a = a0
+        for (k in 1..n) {
+            val f = frame - k * step
+            if (f < first) break
+            if (a > 0.004f) out += Echo(k, f, a, tint, p.getOrElse(5) { 0.45f }, p.getOrElse(6) { 0.6f }, p.getOrElse(7) { 1f })
+            a *= (1f - fade)
+        }
+        return out
+    }
+
+    /**
+     * Листья копий [echoes] (исходный id -> id копий, дальние первыми) встают в дерево прямо под своими исходными листьями,
+     * с их местом и размером. Исходный лист не найден - копии не добавляются.
+     */
+    fun insert(roots: List<Node>, echoes: Map<Int, List<Int>>): List<Node> {
+        if (echoes.isEmpty()) return roots
+        var out = roots
+        for ((src, ids) in echoes) {
+            if (ids.isEmpty()) continue
+            val leaf = find(out, src) ?: continue
+            val nodes = ids.map { LeafNode(it, "echo", true, 1f, "norm", false, leaf.x, leaf.y, leaf.w, leaf.h) }
+            out = OnionTween.insert(out, src, nodes)
+        }
+        return out
+    }
+
+    /** Копия слоя [owner] на кадре этого кадра: id листа, кадр состояния, непрозрачность, тонировка и её цвет. */
+    class Copy(val id: Int, val owner: Int, val frame: Int, val alpha: Float, val tint: Float, val r: Float, val g: Float, val b: Float) {
+        /** Запись тонировки для шейдера (uMode 20, как у кальки) или null без тонировки. */
+        fun tintRecord(): FloatArray? = if (tint <= 0.004f) null else floatArrayOf(TINT_MODE, r, g, b, tint, 0f, 0f, 0f, 0f, 0f)
+    }
+
+    /** uMode тонировки (тот же проход, что у призраков кальки). */
+    const val TINT_MODE = 20f
+
+    /**
+     * Копии всех слоёв с эффектом на кадре [frame] (параметры - с ключами на этом кадре), не раньше [first]. Слой с
+     * несколькими эффектами «Отголоски» - по первому. Порядок: дальние копии первыми (ниже в стопке).
+     */
+    fun copies(fx: Map<Int, List<Effect>>, anim: Animation, frame: Int, first: Int = 0): List<Copy> {
+        if (fx.isEmpty()) return emptyList()
+        var out: ArrayList<Copy>? = null
+        for ((owner, list) in fx) {
+            if (list.none { it.type == EffectMath.FRAME_ECHO }) continue
+            val e = EffectTracks.at(owner, list, anim, frame.toFloat()).firstOrNull { it.type == EffectMath.FRAME_ECHO } ?: continue
+            val plan = plan(e.p, frame, first)
+            for (c in plan.asReversed()) {
+                val id = id(owner, c.k) ?: continue
+                (out ?: ArrayList<Copy>().also { out = it }) += Copy(id, owner, c.frame, c.alpha, c.tint, c.r, c.g, c.b)
+            }
+        }
+        return out ?: emptyList()
+    }
+
+    /** Записи эффектов [records] с тонировкой копий (копия без тонировки - без проходов эффектов). */
+    fun withTints(records: Map<Int, List<FloatArray>>, copies: List<Copy>): Map<Int, List<FloatArray>> {
+        if (copies.isEmpty()) return records
+        var out: HashMap<Int, List<FloatArray>>? = null
+        for (c in copies) { val t = c.tintRecord() ?: continue; (out ?: HashMap(records).also { out = it })[c.id] = listOf(t) }
+        return out ?: records
+    }
+
+    /** Исходный лист -> id копий (дальние первыми) для [insert]. */
+    fun byOwner(copies: List<Copy>): Map<Int, List<Int>> =
+        if (copies.isEmpty()) emptyMap() else LinkedHashMap<Int, MutableList<Int>>().apply { for (c in copies) getOrPut(c.owner) { ArrayList() } += c.id }
+
+    /**
+     * Таблица псевдонимов текстур [base] плюс копии [pairs] (id копии -> текстура-источник): копия рисует текстуру
+     * своего слоя (или рисунка своего кадра). Без копий - та же таблица.
+     */
+    fun aliases(base: com.vibetoon.domain.render.TextureAliases, pairs: List<Pair<Int, Int>>): com.vibetoon.domain.render.TextureAliases {
+        if (pairs.isEmpty()) return base
+        val n0 = base.ids.size
+        val n = n0 + pairs.size
+        val ids = IntArray(n); val prim = IntArray(n); val fb = IntArray(n); val rects = FloatArray(n * 8)
+        base.ids.copyInto(ids); base.primary.copyInto(prim); base.fallback.copyInto(fb); base.rects.copyInto(rects)
+        for ((j, pr) in pairs.withIndex()) {
+            val i = n0 + j
+            ids[i] = pr.first; prim[i] = pr.second; fb[i] = -1
+            FULL_RECT.copyInto(rects, i * 8)
+        }
+        return com.vibetoon.domain.render.TextureAliases(ids, prim, fb, rects)
+    }
+    private val FULL_RECT = floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f)
+
+    /** Таблица слоя [table] с записями и для копий (опорная точка, обрезка, глубина - как у исходного слоя). */
+    fun <V> withCopies(table: Map<Int, V>, copies: List<Copy>): Map<Int, V> {
+        if (copies.isEmpty() || table.isEmpty()) return table
+        var out: HashMap<Int, V>? = null
+        for (c in copies) { val v = table[c.owner] ?: continue; (out ?: HashMap(table).also { out = it })[c.id] = v }
+        return out ?: table
+    }
+
+    fun find(list: List<Node>, id: Int): LeafNode? {
+        for (n in list) {
+            if (n.id == id && n is LeafNode) return n
+            if (n is com.vibetoon.domain.model.GroupNode) find(n.children, id)?.let { return it }
+        }
+        return null
+    }
+}
+
+/**
+ * 0.6.4: «Квантование времени» - ключи слоя (и, по выбору, вложенных слоёв) оцениваются на ступенчатом кадре: плавный
+ * твин обновляется [targetFps] раз в секунду, как покадровая анимация «на двойках/тройках».
+ */
+object TimeQuant {
+    /** Кадр оценки для кадра [frame] проекта с частотой [projectFps] при [targetFps] обновлениях в секунду и сдвиге [phase]. */
+    fun frame(frame: Int, projectFps: Int, targetFps: Float, phase: Float): Int {
+        val fps = projectFps.coerceAtLeast(1).toFloat()
+        val t = if (targetFps.isFinite()) targetFps.coerceIn(1f, fps) else fps
+        val step = fps / t
+        if (step <= 1.0001f || frame <= 0) return frame
+        val off = (if (phase.isFinite()) phase.coerceIn(0f, 1f) else 0f) * step
+        val q = floor((frame - off) / step) * step + off
+        return floor(q + 1e-3f).toInt().coerceIn(0, frame)
+    }
+
+    /**
+     * Ступенчатые кадры слоёв на кадре [frame]: слой с эффектом и (если включены «Вложенные слои») его потомки ->
+     * кадр оценки. Слои, у которых кадр совпал с [frame], в таблицу не попадают.
+     */
+    fun frames(fx: Map<Int, List<Effect>>, anim: Animation, frame: Int, projectFps: Int, childrenOf: (Int) -> List<Int>): Map<Int, Int> {
+        if (fx.isEmpty()) return emptyMap()
+        var out: HashMap<Int, Int>? = null
+        for ((id, list) in fx) {
+            if (list.none { it.type == EffectMath.TIME_QUANT }) continue
+            val e = EffectTracks.at(id, list, anim, frame.toFloat()).firstOrNull { it.type == EffectMath.TIME_QUANT } ?: continue
+            val q = frame(frame, projectFps, e.p.getOrElse(0) { 8f }, e.p.getOrElse(1) { 0f })
+            if (q == frame) continue
+            val m = out ?: HashMap<Int, Int>().also { out = it }
+            m[id] = q
+            if (e.p.getOrElse(2) { 1f } >= 0.5f) {
+                val stack = ArrayDeque(childrenOf(id)); var guard = 0
+                while (stack.isNotEmpty() && guard++ < 4096) { val c = stack.removeFirst(); if (c !in m) m[c] = q; stack.addAll(childrenOf(c)) }
+            }
+        }
+        return out ?: emptyMap()
+    }
+}

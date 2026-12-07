@@ -1273,8 +1273,8 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 Button(onClick = vm::applySelectionTransform, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Применить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 OutlinedButton(onClick = vm::cancelSelectionTransform, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Отмена", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             } else {
-                for ((m, t) in listOf(SelMode.RECT to "Прямоугольник", SelMode.OVAL to "Овал", SelMode.LASSO to "Лассо", SelMode.WAND to "Палочка"))
-                    androidx.compose.material3.FilterChip(selected = mode == m, onClick = { vm.setSelMode(m) }, label = { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                // 0.6.4: режимы - значками (пунктирные прямоугольник, овал, петля и палочка с искрами)
+                for ((m, t) in SEL_MODE_TITLES) SelModeIcon(m, t, mode == m) { vm.setSelMode(m) }
                 if (pendingLasso) OutlinedButton(onClick = vm::cancelPendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Отменить контур", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (mode == SelMode.WAND) com.vibetoon.ui.inspector.ScrubBox("Порог", fp.threshold.toFloat(), 0f, 128f, { v -> vm.setFillParams { it.copy(threshold = v.toInt()) } }, perPx = 0.4f)
                 // Sprint 33: как новый контур сочетается с выделением
@@ -1289,11 +1289,10 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 }
                 OutlinedButton(onClick = vm::selectAllPixels, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Выделить всё", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 // 0.6.2: буфер фрагмента - копировать/вырезать выделенное, перейти на другой кадр или слой и вставить
-                if (has) {
-                    Button(onClick = vm::copyFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Копировать фрагмент")) { Text("Копировать фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                    OutlinedButton(onClick = vm::cutFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Вырезать фрагмент")) { Text("Вырезать фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                }
+                // 0.6.4: «Копировать» и «Вставить» - рядом (два касания), «Вырезать» - после них
+                if (has) Button(onClick = vm::copyFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Копировать фрагмент")) { Text("Копировать фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (hasFragment) OutlinedButton(onClick = vm::pasteFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Вставить фрагмент")) { Text("Вставить фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                if (has) OutlinedButton(onClick = vm::cutFragment, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("Вырезать фрагмент")) { Text("Вырезать фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (has) {
                     OutlinedButton(onClick = vm::beginSelectionTransform, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Трансформ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                     OutlinedButton(onClick = { vm.growSelection(2) }, enabled = !pendingLasso, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Расширить на 2 px", fontSize = 12.sp, maxLines = 1, softWrap = false) }
