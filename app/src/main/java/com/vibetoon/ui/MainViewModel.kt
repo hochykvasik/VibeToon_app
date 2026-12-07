@@ -9671,16 +9671,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (nativeSpeed(id)) {
             if (kotlin.math.abs(clip.speed - target) < 0.005f) return
             // 0.6.9: длина на 1x запоминается - возврат на 1x без накопленного округления
-            val cur = cr.Timing(clip)
+            val cur = com.vibetoon.domain.anim.ClipRetime.Timing(clip)
             val org = speedOrigins[id]?.takeIf { it.matches(cur) }
-                ?: cr.Origin(cr.Timing(clip.copy(speed = 1f, end = clip.start + Math.round(clip.length * clip.speed).coerceAtLeast(1)))).also { speedOrigins[id] = it }
+                ?: com.vibetoon.domain.anim.ClipRetime.Origin(com.vibetoon.domain.anim.ClipRetime.Timing(clip.copy(speed = 1f, end = clip.start + Math.round(clip.length * clip.speed).coerceAtLeast(1)))).also { speedOrigins[id] = it }
             val len = cr.lengthAt(org.base.clip.length, target)
             val (dur, _) = com.vibetoon.domain.anim.ClipSpeed.durationFor(clip.start, len, st.durationFrames, maxDur)
             checkpoint("clipspeed$id", force = true)
             setDurationInPlace(dur)
             val next = if (target == 1f && org.base.clip.end <= dur) org.base.clip else org.base.clip.copy(speed = target, end = clip.start + minOf(len, dur - clip.start))
             storeClip(id, next)
-            org.remember(cr.Timing(clipOf(id)))
+            org.remember(com.vibetoon.domain.anim.ClipRetime.Timing(clipOf(id)))
             override.clear(); pushScene(); markDirty()
             _state.value = UiState.Message("Скорость ${com.vibetoon.domain.anim.ClipSpeed.label(target)}: плашка ${clip.length} → ${next.length} кадров")
             return
@@ -9703,7 +9703,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 cr.retime(cur, anchor, fs.keys, 1f / clip.rateSpeed, d1 - 1, d1, native,
                     clip.copy(end = anchor + minOf(len1, d1 - anchor), speed = 1f, keySpeed = 1f, rateSpeed = 1f), st.fps)
             }
-            cr.Origin(base).also { speedOrigins[id] = it }
+            com.vibetoon.domain.anim.ClipRetime.Origin(base).also { speedOrigins[id] = it }
         }
         val base = org.base
         val newLen = cr.lengthAt(base.clip.length, target)
