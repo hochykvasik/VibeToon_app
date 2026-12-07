@@ -3089,6 +3089,8 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "фигуры пути" to R.string.ui_path_shapes_2,
     "вкладка «Текст»" to R.string.ui_text_tab,
     "Нельзя: слой «Путь» лежит внутри этой группы" to R.string.ui_not_possible_the_path_layer_is_insid,
+    "Скорость клипа: медленнее" to R.string.ui_clip_speed_slower,
+    "Скорость клипа: быстрее" to R.string.ui_clip_speed_faster,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

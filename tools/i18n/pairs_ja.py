@@ -3428,6 +3428,8 @@ path shapes, Text layout block|パスの形、「テキストの配置」ブロ�
 path shapes|パスの形状
 Text tab|「テキスト」タブ
 Not possible: the Path layer is inside this group|できません：パスレイヤーがこのグループ内にあります
+Clip speed: slower|クリップ速度：遅く
+Clip speed: faster|クリップ速度：速く
 """
 
 JA_BY_RU = r"""
