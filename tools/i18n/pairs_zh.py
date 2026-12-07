@@ -3275,6 +3275,34 @@ Paste fragment (with Ctrl)|粘贴片段（配合 Ctrl）
 A physical keyboard is needed. Undo, redo, copying, cutting and pasting a fragment work together with Ctrl.|需要物理键盘。撤销、重做以及复制、剪切、粘贴片段需配合 Ctrl 使用。
 With a keyboard: Ctrl+C, Ctrl+X, Ctrl+V.|键盘：Ctrl+C、Ctrl+X、Ctrl+V。
 above the canvas, when “Fill” is on|画布上方，开启“填充”时
+{} %/s|{} %/秒
+Font library|字体库
+As a block|整体
+Turn on “Path brush” and swipe a finger or stylus across the canvas|打开“路径画笔”，用手指或触控笔在画布上划动
+Diameter|直径
+Closed|闭合
+Path brush|路径画笔
+Path brush is off|路径画笔已关闭
+Draw again to replace the path. Ending near the start closes the path.|重新绘制即可替换路径。终点靠近起点时路径闭合。
+Reverse direction|反向
+Per letter|逐字
+Along a path|沿路径
+Path rotation|路径旋转
+Position on path|路径上的位置
+An edit will set a key on this frame|修改会在此帧设置关键帧
+Anchor|锚点
+Swipe a finger or stylus across the canvas: the text will follow the drawn path|用手指或触控笔在画布上划动：文字将沿绘制的路径排列
+Sag|弯度
+Straight line|直线
+Straight line of text|直线文本
+Text path drawn|文字路径已绘制
+Text layout|文字排列
+Your fonts are stored in the app: they are available in all texts and projects without picking the file again.|自定义字体保存在应用中：无需重新选择文件，即可在所有文字和项目中使用。
+No custom fonts yet|还没有自定义字体
+Custom path|自定义路径
+Speed along path|沿路径速度
+Corner rounding|圆角
+Select a text layer first|请先选择文字图层
 """
 
 ZH_BY_RU = r"""

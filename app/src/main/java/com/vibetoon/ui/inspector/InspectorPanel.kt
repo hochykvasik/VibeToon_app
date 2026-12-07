@@ -73,6 +73,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibetoon.data.FontEntry
 import com.vibetoon.domain.project.Clip
+import com.vibetoon.domain.anim.TextFxTracks
+import com.vibetoon.domain.project.TextFx
+import com.vibetoon.domain.project.TextPathMath
 import com.vibetoon.ui.ColorAdjust
 import com.vibetoon.ui.InspectorState
 import com.vibetoon.ui.MAX_GRADIENT_STOPS
@@ -682,8 +685,134 @@ private fun TextTab(t: TextState, fonts: List<FontEntry>, vm: MainViewModel, onI
         FillSection(t, vm)
         StrokeSection(t, vm)
         TextFxSection(t, vm)
-        OutlinedButton(onClick = onImportFont, modifier = Modifier.fillMaxWidth()) {
-            Text("Импорт шрифта (TTF, OTF)", fontSize = 13.sp)
+        FontLibrarySection(t, fonts, vm, onImportFont)
+    }
+}
+
+/**
+ * 0.6.3: «Библиотека шрифтов» - сворачиваемый блок. Импортированные шрифты хранятся в приложении (не в проекте):
+ * они сразу доступны любому тексту и в других проектах без повторного выбора файла; в .tsproj шрифт едет вместе с проектом.
+ */
+@Composable
+private fun FontLibrarySection(t: TextState, fonts: List<FontEntry>, vm: MainViewModel, onImportFont: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val own = fonts.filter { it.imported }
+    Column(
+        Modifier.fillMaxWidth().border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)), RoundedCornerShape(10.dp)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            Text("Библиотека шрифтов", fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("${own.size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
+        }
+        if (open) {
+            Text("Свои шрифты хранятся в приложении: они доступны во всех текстах и проектах без повторного выбора файла.", fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            if (own.isEmpty()) Text("Своих шрифтов пока нет", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            for (f in own) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { vm.setFont(f.key) }.padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(f.title, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    if (f.key == t.font) Icon(Icons.Default.Check, null)
+                }
+            }
+            OutlinedButton(onClick = onImportFont, modifier = Modifier.fillMaxWidth()) {
+                Text("Импорт шрифта (TTF, OTF)", fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** 0.6.3: кнопка ключа параметра текста на текущем кадре (как у «Положения на пути»). */
+@Composable
+private fun TextKeyRow(t: TextState, k: Int, vm: MainViewModel) {
+    val keyed = (t.keyed and (1 shl k)) != 0
+    val tracked = (t.tracked and (1 shl k)) != 0
+    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (keyed) OutlinedButton(onClick = { vm.deleteTextKey(k) }, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("◇ Удалить ключ", fontSize = 11.sp) }
+        else OutlinedButton(onClick = { vm.addTextKey(k) }, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("◆ Добавить ключ", fontSize = 11.sp) }
+        if (tracked && !keyed) Text("Правка поставит ключ на этом кадре", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+    }
+}
+
+/**
+ * 0.6.3: раскладка текста - прямая строка (с дугой «Изгиб») или по пути: круг, овал, прямоугольник со скруглением, прямая,
+ * дуга или свой путь, нарисованный «Кистью пути». Положение на пути и изгиб анимируются ключами.
+ */
+@Composable
+private fun TextPathSection(t: TextState, vm: MainViewModel) {
+    val fx = t.fx
+    val now = t.now
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Раскладка текста", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            FilterChip(selected = !fx.onPath, onClick = { vm.setTextLayout(false) }, label = { Text("Прямая строка") })
+            FilterChip(selected = fx.onPath, onClick = { vm.setTextLayout(true) }, label = { Text("По пути") })
+        }
+        if (!fx.onPath) {
+            val bendOn = fx.pathBend != 0f || (t.tracked and (1 shl TextFxTracks.BEND)) != 0
+            FilterChip(selected = bendOn, onClick = { vm.setTextBend(!bendOn) }, label = { Text("Текст по контуру") })
+            if (bendOn) {
+                ScrubSlider("Изгиб дуги", now.pathBend, -100f..100f, "${now.pathBend.toInt()}") { v -> vm.setTextParam(TextFxTracks.BEND, v) }
+                TextKeyRow(t, TextFxTracks.BEND, vm)
+            }
+        } else TextPathControls(t, vm)
+    }
+}
+
+/** 0.6.3: фигура пути, её размер и поворот, положение (с ключами), скорость, привязка и режимы раскладки. */
+@Composable
+private fun TextPathControls(t: TextState, vm: MainViewModel) {
+    val fx = t.fx
+    val now = t.now
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            for ((k, title) in listOf(TextPathMath.KIND_CIRCLE to "Круг", TextPathMath.KIND_OVAL to "Овал", TextPathMath.KIND_RECT to "Прямоугольник",
+                TextPathMath.KIND_LINE to "Прямая", TextPathMath.KIND_ARC to "Дуга", TextPathMath.KIND_CUSTOM to "Свой путь"))
+                FilterChip(selected = fx.pathKind == k, onClick = { vm.setTextPathKind(k) }, label = { Text(title, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        }
+        when (fx.pathKind) {
+            TextPathMath.KIND_CIRCLE ->
+                ScrubSlider("Диаметр", fx.pathW, 16f..4000f, "${fx.pathW.toInt()} px") { v -> vm.setTextPathValue { it.copy(pathW = v, pathH = v) } }
+            TextPathMath.KIND_OVAL, TextPathMath.KIND_RECT -> {
+                ScrubSlider("Ширина", fx.pathW, 16f..4000f, "${fx.pathW.toInt()} px") { v -> vm.setTextPathValue { it.copy(pathW = v) } }
+                ScrubSlider("Высота", fx.pathH, 16f..4000f, "${fx.pathH.toInt()} px") { v -> vm.setTextPathValue { it.copy(pathH = v) } }
+                if (fx.pathKind == TextPathMath.KIND_RECT)
+                    ScrubSlider("Скругление углов", fx.pathCorner, 0f..1f, "${(fx.pathCorner * 100).toInt()}%") { v -> vm.setTextPathValue { it.copy(pathCorner = v) } }
+            }
+            TextPathMath.KIND_LINE ->
+                ScrubSlider("Длина", fx.pathW, 16f..4000f, "${fx.pathW.toInt()} px") { v -> vm.setTextPathValue { it.copy(pathW = v) } }
+            TextPathMath.KIND_ARC -> {
+                ScrubSlider("Ширина", fx.pathW, 16f..4000f, "${fx.pathW.toInt()} px") { v -> vm.setTextPathValue { it.copy(pathW = v) } }
+                ScrubSlider("Прогиб", fx.pathH, -2000f..2000f, "${fx.pathH.toInt()} px") { v -> vm.setTextPathValue { it.copy(pathH = v) } }
+            }
+            else -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    FilterChip(selected = t.drawing, onClick = { vm.setTextPathDraw(!t.drawing) }, label = { Text("Кисть пути") })
+                    if (fx.pathPts.size >= 4) FilterChip(selected = fx.pathClosed, onClick = { vm.setTextPathValue { it.copy(pathClosed = !it.pathClosed) } }, label = { Text("Замкнутый") })
+                }
+                Text(if (fx.pathPts.size >= 4) "Нарисуйте заново, чтобы заменить путь. Конец рядом с началом замыкает путь." else "Включите «Кисть пути» и проведите пальцем или стилусом по холсту",
+                    fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            }
+        }
+        ScrubSlider("Поворот пути", fx.pathRot, -180f..180f, "${fx.pathRot.toInt()}°") { v -> vm.setTextPathValue { it.copy(pathRot = v) } }
+        ScrubSlider("Положение на пути", now.pathOffset, -100f..200f, "${now.pathOffset.toInt()}%") { v -> vm.setTextParam(TextFxTracks.PATH, v) }
+        TextKeyRow(t, TextFxTracks.PATH, vm)
+        ScrubSlider("Скорость по пути", fx.pathSpeed, -100f..100f, "${fx.pathSpeed.toInt()} %/с") { v -> vm.setTextPathValue { it.copy(pathSpeed = v) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Text("Привязка", fontSize = 12.sp)
+            for ((a, title) in listOf(TextFx.ANCHOR_START to "Начало", TextFx.ANCHOR_CENTER to "Центр", TextFx.ANCHOR_END to "Конец"))
+                FilterChip(selected = fx.pathAnchor == a, onClick = { vm.setTextPathValue { it.copy(pathAnchor = a) } }, label = { Text(title, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            FilterChip(selected = fx.pathPerChar, onClick = { vm.setTextPathValue { it.copy(pathPerChar = true) } }, label = { Text("По буквам", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            FilterChip(selected = !fx.pathPerChar, onClick = { vm.setTextPathValue { it.copy(pathPerChar = false) } }, label = { Text("Блоком", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            FilterChip(selected = fx.pathTangent, onClick = { vm.setTextPathValue { it.copy(pathTangent = !it.pathTangent) } }, label = { Text("По касательной", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            FilterChip(selected = fx.pathReverse, onClick = { vm.setTextPathValue { it.copy(pathReverse = !it.pathReverse) } }, label = { Text("Обратное направление", fontSize = 12.sp, maxLines = 1, softWrap = false) })
         }
     }
 }
@@ -867,13 +996,17 @@ private fun TextFxSection(t: TextState, vm: MainViewModel) {
             ScrubSlider("Время", fx.countDur, 0.2f..10f, sec(fx.countDur)) { v -> vm.setTextFx { it.copy(countDur = v) } }
             Text("Текст слоя заменяется числом; «#» в тексте - место числа (например «$#»).", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         }
-        FilterChip(selected = fx.shake > 0f, onClick = { vm.setTextFx { it.copy(shake = if (it.shake > 0f) 0f else 0.3f) } }, label = { Text("Тряска") })
-        if (fx.shake > 0f) {
-            ScrubSlider("Сила", fx.shake, 0.02f..1f, "${(fx.shake * 100).toInt()}%") { v -> vm.setTextFx { it.copy(shake = v) } }
-            ScrubSlider("Частота", fx.shakeHz, 1f..30f, "${fx.shakeHz.toInt()} Гц") { v -> vm.setTextFx { it.copy(shakeHz = v) } }
+        // 0.6.3: сила и частота тряски анимируются ключами (плавности, кривые, редактор кривых - как у трансформации)
+        val now = t.now
+        val shakeOn = fx.shake > 0f || (t.tracked and (1 shl TextFxTracks.SHAKE)) != 0
+        FilterChip(selected = shakeOn, onClick = { vm.setTextShake(!shakeOn) }, label = { Text("Тряска") })
+        if (shakeOn) {
+            ScrubSlider("Сила", now.shake, 0f..1f, "${(now.shake * 100).toInt()}%") { v -> vm.setTextParam(TextFxTracks.SHAKE, v) }
+            TextKeyRow(t, TextFxTracks.SHAKE, vm)
+            ScrubSlider("Частота", now.shakeHz, 1f..30f, "${now.shakeHz.toInt()} Гц") { v -> vm.setTextParam(TextFxTracks.SHAKE_HZ, v) }
+            TextKeyRow(t, TextFxTracks.SHAKE_HZ, vm)
         }
-        FilterChip(selected = fx.pathBend != 0f, onClick = { vm.setTextFx { it.copy(pathBend = if (it.pathBend != 0f) 0f else 40f) } }, label = { Text("Текст по контуру") })
-        if (fx.pathBend != 0f) ScrubSlider("Изгиб дуги", fx.pathBend, -100f..100f, "${fx.pathBend.toInt()}") { v -> vm.setTextFx { it.copy(pathBend = if (v == 0f) 1f else v) } }
+        TextPathSection(t, vm)
         FilterChip(selected = fx.weight, onClick = { vm.setTextFx { it.copy(weight = !it.weight) } }, label = { Text("Толщина шрифта") })
         if (fx.weight) {
             ScrubSlider("От", fx.weightFrom.toFloat(), 300f..800f, "${fx.weightFrom}") { v -> vm.setTextFx { it.copy(weightFrom = v.toInt()) } }
