@@ -5,6 +5,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Link
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -575,8 +578,10 @@ private fun ClipTab(vm: MainViewModel, id: Int?, clips: Map<Int, Clip>, duration
             NumberField("Конец (кадр)", clip.end.toFloat(), "fr", enabled, { vm.setClip(id, clip.start, it.toInt()) }, Modifier.weight(1f), perPx = 0.2f, min = 1f, max = duration.toFloat())
         }
         ClipSpeedControl(vm, id, vm.clipSpeedOf(id), enabled)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = clip.reverse, onClick = vm::toggleClipReverse, enabled = enabled, label = { Text("⏪ Реверс") })
+        // 0.6.9: векторные значки в одном стиле вместо эмодзи; перенос строки - подписи не обрезаются на узкой панели
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = clip.reverse, onClick = vm::toggleClipReverse, enabled = enabled, label = { com.vibetoon.ui.IconText(Icons.Default.FastRewind, "Реверс", 14.sp) })
             FilterChip(selected = clip.freeze, onClick = vm::toggleClipFreeze, enabled = enabled, label = { com.vibetoon.ui.IconText(Icons.Default.AcUnit, "Стоп-кадр", 14.sp) })
             FilterChip(selected = clip.loop, onClick = vm::toggleClipLoop, enabled = enabled, label = { com.vibetoon.ui.IconText(Icons.Default.Repeat, "Цикл", 14.sp) })
         }
@@ -604,14 +609,14 @@ private fun ClipSpeedControl(vm: MainViewModel, id: Int, applied: Float, enabled
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { vm.setClipSpeed(com.vibetoon.domain.anim.ClipSpeed.nudge(applied, up = false)) }, enabled = enabled && applied > com.vibetoon.domain.anim.ClipSpeed.MIN,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Text("−", fontSize = 18.sp) }
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Icon(androidx.compose.material.icons.Icons.Default.Remove, "−0.05x", Modifier.size(18.dp)) }
             androidx.compose.material3.Slider(
                 value = pos, onValueChange = { pos = it }, enabled = enabled,
                 onValueChangeFinished = { vm.setClipSpeed(com.vibetoon.domain.anim.ClipSpeed.fromSlider(pos)) },
                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
             )
             OutlinedButton(onClick = { vm.setClipSpeed(com.vibetoon.domain.anim.ClipSpeed.nudge(applied, up = true)) }, enabled = enabled && applied < com.vibetoon.domain.anim.ClipSpeed.MAX,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Text("+", fontSize = 18.sp) }
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(36.dp)) { Icon(androidx.compose.material.icons.Icons.Default.Add, "+0.05x", Modifier.size(18.dp)) }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (sp in com.vibetoon.domain.anim.ClipSpeed.PRESETS) {

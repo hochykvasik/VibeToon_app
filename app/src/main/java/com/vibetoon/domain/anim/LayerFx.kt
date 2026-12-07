@@ -187,17 +187,17 @@ object MovePath {
     }
 
     /**
-     * 0.6.8: опорная точка в центре нарисованного: рамка слоя [x], [y], [w], [h] и границы содержимого [box]
-     * (доли слоя: minU, minV, maxU, maxV). null - слой пуст, границы неизвестны или центр почти совпадает с центром
-     * рамки (меньше 1 px - переносить незачем).
+     * 0.6.9: трансформация [t] со сдвигом своего пути [sh] (x, y на холсте, поворот) - как в SceneBuilder.local:
+     * сдвиг переводится в оси родителя [parent] (только линейная часть), поворот добавляется. Опорная точка узла на
+     * холсте после этого - ровно опорная точка в покое плюс (sh[0], sh[1]), то есть точка пути C(s).
      */
-    fun contentPivot(x: Float, y: Float, w: Float, h: Float, box: FloatArray): Pair<Float, Float>? {
-        if (box.size < 4 || !(w > 0f) || !(h > 0f)) return null
-        val u = (box[0] + box[2]) / 2f; val v = (box[1] + box[3]) / 2f
-        if (!u.isFinite() || !v.isFinite() || box[2] < box[0] || box[3] < box[1]) return null
-        val px = x + u.coerceIn(0f, 1f) * w; val py = y + v.coerceIn(0f, 1f) * h
-        if (kotlin.math.abs(px - (x + w / 2f)) < 1f && kotlin.math.abs(py - (y + h / 2f)) < 1f) return null
-        return px to py
+    fun withShift(t: LayerTransform, parent: com.vibetoon.domain.model.Affine2D, sh: FloatArray): LayerTransform {
+        if (sh.size < 2) return t
+        val inv = com.vibetoon.domain.model.Affine2D(parent.a, parent.b, parent.c, parent.d, 0f, 0f).inverse() ?: return t
+        val ox = inv.applyX(sh[0], sh[1]); val oy = inv.applyY(sh[0], sh[1])
+        val oa = sh.getOrElse(2) { 0f }
+        return t.copy(dx = t.dx + (if (ox.isFinite()) ox else 0f), dy = t.dy + (if (oy.isFinite()) oy else 0f),
+            rotation = t.rotation + (if (oa.isFinite()) oa else 0f))
     }
 
     /** Доля пути (0..1) из положения в процентах [percent]: замкнутый - по кругу, открытый - туда и обратно. */

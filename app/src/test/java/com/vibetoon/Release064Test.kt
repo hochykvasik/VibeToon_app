@@ -209,7 +209,7 @@ class Release064Test {
 
     @Test fun viewModelAppliesCpuEffectsOnCanvasTweenGhostsAndExport() {
         val vm = src("ui/MainViewModel.kt")
-        assertEquals(4, Regex("EffectTracks\\.applyTransform\\(").findAll(vm).count())   // холст, призраки твиннинга, экспорт, копии экспорта
+        assertEquals(5, Regex("EffectTracks\\.applyTransform\\(").findAll(vm).count())   // холст, призраки твиннинга, экспорт, копии экспорта, 0.6.9: прицел опорной точки (liveTransform)
         assertTrue("echoById[id]?.let { c -> return@associateWith echoTransform(c) }" in vm)
         assertTrue("val t0 = if (qf != null && override[id] == null) evaluateAt(id, qf) else effective(id)" in vm)   // перетаскивание - живое
         assertTrue("updateEchoes()   // 0.6.4: копии «Отголосков кадров» этого кадра" in vm)

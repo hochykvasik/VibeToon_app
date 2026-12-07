@@ -128,18 +128,6 @@ class Release068Test {
 
     private fun assertNotNullArr(a: FloatArray?): FloatArray { assertNotNull(a); return a!! }
 
-    // ---------------------------------------------------------------- 3. опорная точка по нарисованному
-
-    @Test fun contentPivotMovesDefaultPivotToTheDrawing() {
-        // рисунок в левом нижнем углу холста 1000×500
-        val c = MovePath.contentPivot(0f, 0f, 1000f, 500f, floatArrayOf(0.1f, 0.7f, 0.2f, 0.9f))!!
-        assertEquals(150f, c.first, 1e-3f); assertEquals(400f, c.second, 1e-3f)
-        assertNull(MovePath.contentPivot(0f, 0f, 1000f, 500f, floatArrayOf(0.4f, 0.4f, 0.6f, 0.6f)))   // уже в центре
-        assertNull(MovePath.contentPivot(0f, 0f, 1000f, 500f, FloatArray(0)))                         // пустой слой
-        assertNull(MovePath.contentPivot(0f, 0f, 1000f, 500f, floatArrayOf(-1f)))                     // границ нет
-        assertNull(MovePath.contentPivot(0f, 0f, 0f, 500f, floatArrayOf(0.1f, 0.1f, 0.2f, 0.2f)))
-    }
-
     // ---------------------------------------------------------------- 4. проводка
 
     @Test fun guidesAreBuiltFromTheRestPivotNotTheCurrentPose() {
@@ -153,8 +141,7 @@ class Release068Test {
         assertTrue("anchorStroke(pts, restPivot(id))" in vm)
         assertTrue("data class PathOverlay(" in vm)   // неподвижный пунктир не перерисовывает Compose
         assertTrue("PathLayerMath.pathOfCached(it.vectors) }   // 0.6.8" in vm)
-        assertTrue("if (type == EffectMath.MOVE_PATH) pivotToContent(t)" in vm)
-        assertTrue("pivotToContent(id, history = true)" in vm)
+        assertFalse("pivotToContent" in vm)   // 0.6.9: опорная точка сама не переносится
         assertTrue("treeAncestors(pathId).contains(id)" in vm)
         assertFalse("a.orient, sh)" in vm)
     }
