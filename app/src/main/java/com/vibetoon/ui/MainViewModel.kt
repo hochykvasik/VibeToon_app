@@ -16766,8 +16766,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Турбулентность выделенного слоя (null - выключена). */
     val turb: StateFlow<Turb?> = _turb.asStateFlow()
 
-    private fun turbNow(): Map<Int, FloatArray> =
-        turbLayers.mapValues { (id, t) -> TurbMath.params(TurbMath.at(id, t, _frame.value, _animation.value), _frame.value) }
+    private fun turbNow(): Map<Int, FloatArray> {
+        if (turbLayers.isEmpty()) return emptyMap()
+        val tq = quantFrames(_frame.value)   // 0.7.1: Turbulent на ступенчатом кадре «Квантования времени»
+        return turbLayers.mapValues { (id, t) ->
+            val f = com.vibetoon.domain.anim.TimeQuant.deformFrame(id, _frame.value, tq)
+            TurbMath.params(TurbMath.at(id, t, f, _animation.value), f)
+        }
+    }
+
+    /** 0.7.1: сетку (вершины, пины) слоя [id] сейчас правят - она показывается на текущем кадре, не на ступенчатом. */
+    private fun meshEditing(id: Int): Boolean = brushLive?.first == id || (_meshMode.value && !_playing.value && warpTarget() == id)
 
     private fun turbEffective(id: Int): Turb? = turbLayers[id]?.let { TurbMath.at(id, it, _frame.value, _animation.value) }
 
@@ -16857,7 +16866,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // сетка на слой двигала и обрезала все рисунки). Смещения (ARAP пинов) для них даже не считаются.
         val f = _frame.value
         val here = com.vibetoon.domain.project.MeshScope.active(meshLayers, meshCells, f, ::cellsOf)
-        return withEchoMeshes(withOnionMeshes(here.mapValues { (id, m) -> m to fullMeshOffsets(id, m, f, _fx.value) }))
+        // 0.7.1: «Квантование времени» - вершины и пины на ступенчатом кадре слоя (как его трансформация); правка сетки - на текущем
+        val tq = quantFrames(f)
+        return withEchoMeshes(withOnionMeshes(here.mapValues { (id, m) ->
+            m to fullMeshOffsets(id, m, if (id !in tq) f else com.vibetoon.domain.anim.TimeQuant.deformFrame(id, f, tq, meshEditing(id)), _fx.value)
+        }))
     }
 
     /**
@@ -20335,11 +20348,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }, f, tids, com.vibetoon.domain.anim.EchoRig.merge(lnk, rigExp.links), com.vibetoon.domain.anim.EchoRig.merge(bnd, rigExp.heads), groupInputs.warps,
                 com.vibetoon.domain.anim.EchoRig.merge(indep, rigExp.independent),
                 com.vibetoon.domain.project.MeshScope.active(ml, mcExp, pf) { lid -> cellsExp[lid] }.mapValues { (lid, m) ->
-                    val v = MeshMath.offsets(lid, m, pf, baseCopy, anim, true)
+                    val mf = com.vibetoon.domain.anim.TimeQuant.deformFrame(lid, pf, tqExp)   // 0.7.1: сетка - на ступенчатом кадре, как на холсте
+                    val v = MeshMath.offsets(lid, m, mf, baseCopy, anim, true)
                     val ps = pinl[lid]
                     val sz = lsz[lid]
-                    m to (if (ps != null && sz != null) anim.evaluate(lid, pf, baseCopy[lid]).let { lt ->
-                        PuppetMath.addTo(m, v, ps, PuppetMath.offsets(lid, ps.size, pf, baseCopy, anim, true), sz.first, sz.second, lt.scaleX, lt.scaleY)
+                    m to (if (ps != null && sz != null) anim.evaluate(lid, mf, baseCopy[lid]).let { lt ->
+                        PuppetMath.addTo(m, v, ps, PuppetMath.offsets(lid, ps.size, mf, baseCopy, anim, true), sz.first, sz.second, lt.scaleX, lt.scaleY)
                     } else v)
                 }.let { mm: Map<Int, Pair<Mesh, FloatArray>> ->   // 0.6.5: копии «Отголосков» слоя с сеткой - сетка в позе кадра копии (как на холсте)
                     if (echoExp.isEmpty() || ml.isEmpty()) mm else HashMap<Int, Pair<Mesh, FloatArray>>(mm).apply {
@@ -20355,7 +20369,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 },
-                groupInputs.perspectives, com.vibetoon.domain.anim.EchoRig.merge(btl, rigExp.tails), com.vibetoon.domain.anim.EchoRig.merge(sk, rigExp.skins), tl.mapValues { (id, t) -> TurbMath.params(TurbMath.at(id, t, pf, anim), pf) },
+                groupInputs.perspectives, com.vibetoon.domain.anim.EchoRig.merge(btl, rigExp.tails), com.vibetoon.domain.anim.EchoRig.merge(sk, rigExp.skins), tl.mapValues { (id, t) -> com.vibetoon.domain.anim.TimeQuant.deformFrame(id, pf, tqExp).let { tf -> TurbMath.params(TurbMath.at(id, t, tf, anim), tf) } },
                 com.vibetoon.domain.anim.FrameEcho.withTints(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), echoExp), camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = denseExp, leafPivots = com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp),
                 stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxf, anim, pf),
                 stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxf, anim, pf),

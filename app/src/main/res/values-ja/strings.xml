@@ -3471,4 +3471,14 @@
     <string name="ui_clip_speed_faster">クリップ速度：速く</string>
     <string name="ui_speed_the_layer_s_keys_and_drawings__3">速度 {}：レイヤーのキーと絵のタイミングを変更、クリップ {} → {} フレーム、プロジェクトの長さは {} フレームに戻りました</string>
     <string name="ui_the_path_shape_is_now_the_same_on_al">パスの形はすべてのフレームで共通になりました：このパラメーターのキーを削除しました（元に戻すで復元）</string>
+    <string name="ui_the_properties_tab_position_scale_ro_2">「プロパティ」タブ：位置、拡大縮小、回転、色、「切り抜き」、「クリップ」（速度）、「エフェクト」：色、ぼかし、グロー、輪郭と線、リピート、パスと時間、Turbulent。不透明度「不透明」と描画モード（Multiply、Screen…）は、選択したレイヤーのレイヤー一覧の下にあります。</string>
+    <string name="ui_shape_size_and_pivot_point">図形のサイズとピボット</string>
+    <string name="ui_width_px_and_height_px_change_the_sh">「幅、px」と「高さ、px」で図形のサイズ、「図形の回転、°」で回転、「角の丸み」で角を丸めます。レイヤーのピボットは動きません：パスはその周りで変わります。「形状」と「接線に沿う」は全フレーム共通です：新しい図形はキャンバス、再生、書き出しで即座に古い図形と置き換わります。「キーを自動追加」がオフの間は、サイズと回転も共通です。</string>
+    <string name="ui_along_tangent_only_rotates_the_layer">「接線に沿う」はレイヤーを線に沿って回転させるだけで、パスからずらしません。</string>
+    <string name="ui_frames_per_second_sets_how_many_time">「1秒あたりのフレーム数」はレイヤーの動きが1秒に何回更新されるか、「位相のずれ」はステップをずらし、「ネストされたレイヤー」はグループの中身もステップ化します。変形、エフェクトのキー、メッシュの頂点とピン、Turbulent がステップで動きます。「メッシュ」モードでメッシュを編集している間は、キーが入る現在のフレームで表示されます。</string>
+    <string name="ui_contour_repeat_and_several_effects">輪郭、リピート、複数のエフェクト</string>
+    <string name="ui_the_contour_and_line_group_drawing_p">「輪郭と線」グループ（「描画プログレス」「輪郭グラデーション」「線のテーパー」「エッジグロー」）と「リピート」はボーンとメッシュの後に描かれます：エフェクトは既に曲げられたレイヤー画像を使います。エフェクトはカードの順に重なり、静的なエフェクトを持つ静止レイヤーは一度だけ計算され、再生中に再計算されません。</string>
+    <string name="ui_drag_the_yellow_marker_on_the_canvas_2">キャンバス上の黄色いマーカーをドラッグします。「プロパティ」タブの「ピボットを中央へ」で枠の中央に置きます。ピボットはプロジェクトに保存され、書き出しにも反映されます。エフェクト、パスの図形やサイズの変更、クリップ速度ではピボットは動きません：オブジェクトに結び付いたままです。</string>
+    <string name="ui_clip_speed">クリップ速度</string>
+    <string name="ui_the_clip_tab_in_properties_the_speed">「プロパティ」の「クリップ」タブ：「速度」スライダー（0.10x〜3.0x）、− / + ボタン、クイック値。アニメーションするレイヤーでは、エフェクトのキーも含めすべてのキーのタイミングが再計算されます：「パスに沿って移動」はパス上の位置を保ちます。1x でキーは元のフレームに正確に戻り、「元に戻す」でも同様です。</string>
 </resources>

@@ -3435,6 +3435,16 @@ Clip speed: slower|剪辑速度：更慢
 Clip speed: faster|剪辑速度：更快
 Speed {}: the layer's keys and drawings were retimed, clip {} → {} frames, the project length is back to {} frames|速度 {}：图层的关键帧和绘画已重定时，片段 {} → {} 帧，项目长度恢复为 {} 帧
 The path shape is now the same on all frames: keys of this parameter were removed (Undo restores them)|路径形状现在在所有帧上相同：已移除该参数的关键帧（撤销可恢复）
+The "Properties" tab: position, scale, rotation, color, "Crop", "Clip" (speed) and "Effects": color, blur, glow, contour and line, repeat, path and time, Turbulent. Opacity "Opac." and the blend mode (Multiply, Screen…) are under the layer list for the selected layer.|“属性”选项卡：位置、缩放、旋转、颜色、“裁剪”、“片段”（速度）和“效果”：颜色、模糊、发光、轮廓与线条、重复、路径与时间、Turbulent。不透明度“不透明”和混合模式（Multiply、Screen…）位于所选图层的图层列表下方。
+Shape size and pivot point|形状大小与轴心
+"Width, px" and "Height, px" change the shape size, "Shape rotation, °" rotates it, "Corner rounding" rounds the corners. The layer's pivot point does not move: the path changes around it. "Shape" and "Along tangent" are the same on all frames: a new shape instantly replaces the old one on the canvas, in Play and in export. Size and rotation are shared too while "Auto-Add Keys" is off.|“宽度，px”和“高度，px”改变形状大小，“形状旋转，°”旋转形状，“圆角”使角变圆。图层的轴心不会移动：路径围绕它变化。“形状”和“沿切线”在所有帧上相同：新形状会立即在画布、播放和导出中替换旧形状。关闭“自动添加关键帧”时，大小和旋转也是共用的。
+"Along tangent" only rotates the layer along the line and does not move it off the path.|“沿切线”只会让图层沿线条旋转，不会使它偏离路径。
+"Frames per second" sets how many times per second the layer motion updates, "Phase shift" shifts the steps, "Nested layers" steps the group contents too. Transform, effect keys, mesh vertices and pins, and Turbulent all move in steps. While the mesh is being edited in "Mesh" mode, it is shown on the current frame, where the key will go.|“每秒帧数”决定图层运动每秒更新几次，“相位偏移”移动步进，“嵌套图层”让组内内容也按步进变化。变换、效果关键帧、网格顶点与图钉以及 Turbulent 都按步进运动。在“网格”模式下编辑网格时，网格显示在当前帧，也就是关键帧将要写入的位置。
+Contour, repeat and several effects|轮廓、重复与多个效果
+The "Contour and line" group ("Drawing Progress", "Contour Gradient", "Stroke Taper", "Edge Glow") and "Repeat" are drawn after bones and mesh: the effect takes the already bent layer image. Effects stack in card order; a still layer with static effects is computed once and is not recalculated in Play.|“轮廓与线条”组（“绘制进度”、“轮廓渐变”、“描边收尖”、“边缘发光”）和“重复”在骨骼和网格之后绘制：效果使用已经弯曲的图层画面。效果按卡片顺序叠加；带静态效果的静止图层只计算一次，播放时不会重新计算。
+Drag the yellow marker on the canvas; "Pivot to center" in the "Properties" tab puts the point in the center of the frame. The pivot is saved in the project and used in export. Effects, changing the path shape or size, and clip speed do not move the pivot point: it stays bound to the object.|拖动画布上的黄色标记；“属性”选项卡中的“轴心居中”把轴心放到边框中心。轴心保存在项目中，并在导出时生效。效果、更改路径形状或大小以及片段速度都不会移动轴心：它始终绑定在对象上。
+Clip speed|片段速度
+The "Clip" tab in "Properties": the "Speed" slider from 0.10x to 3.0x, the − / + buttons and quick values. For an animated layer the timing of all keys is recalculated, effect keys included: "Move Along Path" stays at its place on the path. The 1x value returns the keys exactly to their original frames, and so does "Undo".|“属性”中的“片段”选项卡：“速度”滑块范围 0.10x–3.0x，− / + 按钮和快速值。对动画图层，所有关键帧的时间都会重新计算，效果关键帧也一样：“沿路径运动”保持在路径上的原位置。1x 会把关键帧精确恢复到原来的帧，“撤销”也一样。
 """
 
 ZH_BY_RU = r"""
