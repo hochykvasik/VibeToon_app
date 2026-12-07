@@ -233,6 +233,14 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.7.1: финальный аудит — разделы сцены по содержимому, квантование сетки, уроки
+
+- **Разделы сцены (GL-поток):** `SceneSectionTracker(slots, byContent = CONTENT_SLOTS)`; `CONTENT_SLOTS` = WARPS, MESHES, PERSP, TURB, FX, ALIASES, CROPS — при несовпадении ссылок массивы сравниваются `contentEquals` (Float — побитно), совпадение запоминает новые массивы и увеличивает `contentHits`. SCENE и CANVAS — как раньше (ссылка / значение). `VtGLSurfaceView.applyScene` без изменений.
+- **«Квантование времени» и деформации:** `TimeQuant.deformFrame(id, frame, quant, editing)`; VM `meshesNow()` — `quantFrames(f)` и кадр сетки/пинов `deformFrame(id, f, tq, meshEditing(id))`; `meshEditing(id)` = `brushLive` на слое или режим «Сетка» вне Play у выбранного слоя; `turbNow()` — Turbulent на ступенчатом кадре. Экспорт: `mf = deformFrame(lid, pf, tqExp)` для `MeshMath.offsets`, `anim.evaluate` (масштаб для ARAP) и `PuppetMath.offsets`; Turbulent — `deformFrame(id, pf, tqExp)`.
+- **Уроки:** `TutorialsScreen` — тур (все группы эффектов, «Клип»), урок эффектов (+3 шага, совет), «Опорная точка», «Расширение клипа» → «Скорость клипа»; цель подсказки `props:clip` на вкладке «Клип» (`InspectorPanel`).
+- **Версия:** `versionCode` 71, `versionName` "0.7.1".
+- **Настройки:** новых нет. **Переводы:** +10 строк, всего 3480. **Тесты:** `Release071Test` (15); `Release056Test` («Что нового в 0.4.8–0.7.1»).
+
 #### 0.7.0: «Движение по пути» — размер и смена фигуры, точный 1x скорости клипа
 
 - **Прицел и пунктир (VM):** `_sceneRev`/`sceneRev` (номер сборки сцены вне Play) — в `pushScene` после `scene = sc`, там же `refreshPathOverlay()` для выделенного слоя с «Движением по пути»; `PivotOverlay` читает `vm.sceneRev` (во время Play не меняется — без лишних перекомпоновок).

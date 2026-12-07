@@ -365,6 +365,7 @@ fun InspectorPanel(vm: MainViewModel, modifier: Modifier = Modifier) {
                         TAB_TRANSFORM -> Modifier.coachTarget("props:transform")
                         TAB_EFFECTS -> Modifier.coachTarget("props:effects")
                         TAB_CROP -> Modifier.coachTarget("props:crop")
+                        TAB_CLIP -> Modifier.coachTarget("props:clip")   // 0.7.1: урок «Расширение клипа» - скорость клипа
                         else -> Modifier
                     },
                     selected = selectedIndex == i,
