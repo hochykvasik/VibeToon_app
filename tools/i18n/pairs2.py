@@ -3014,4 +3014,72 @@ QR-код не распознан. Попробуйте более чёткий 
 Скорость по пути|Speed along path
 Скругление углов|Corner rounding
 Сначала выберите текстовый слой|Select a text layer first
+Блик: скорость, 1/с|Sweep: speed, 1/s
+Буквы появляются по одной|Letters appear one by one
+Вложенные слои|Nested layers
+Высота, px|Height, px
+Движение|Motion
+Движение по пути|Move Along Path
+Длина заострения, px|Taper length, px
+Для слоя линий: концы штрихов заостряются, «Толщина» утолщает или утончает, «Каллиграфия» - перо под углом|For a line layer: stroke ends taper, “Thickness” thickens or thins, “Calligraphy” is an angled nib
+Дрожание букв, сила и частота с ключами|Letters jitter; strength and frequency with keys
+Заострение концов|End taper
+Золото|Gold
+Из центра|From the center
+Кадров в секунду|Frames per second
+Каллиграфия, px|Calligraphy, px
+Квантование времени|Time Quantization
+Контур и линия|Contour and line
+Контурный градиент|Contour Gradient
+Копий|Copies
+Лёд|Ice
+Мягкость края|Edge softness
+Начертание|Font weight
+Начертание меняется от и до|The weight changes from and to
+Неон|Neon
+Неровность края|Edge roughness
+Огонь|Fire
+Отголоски кадров|Frame Echo
+Перелив цвета вдоль края рисунка; «Сдвиг» с ключами или «Скорость» - цвет бежит по контуру|Color flows along the drawing's edge; key “Offset” or set “Speed” to make the color run around the contour
+Плавный твин обновляется шагами (например, 8 или 12 кадров в секунду) - фактура покадровой анимации|A smooth tween updates in steps (for example 8 or 12 frames per second) for a frame-by-frame look
+По волне|Along a wave
+По кругу|In a circle
+По направлению|By direction
+По прямой|In a line
+Поворот фигуры, °|Shape rotation, °
+Положение, %|Position, %
+Полупрозрачный след прошлых кадров: твин и покадровая; «Тонировка» окрашивает след|A semi-transparent trail of previous frames, for tweens and frame-by-frame; “Tint” colors the trail
+Появление|Appear
+Прогресс рисования|Drawing Progress
+Прогресс, %|Progress, %
+Путь и время|Path and time
+Радуга|Rainbow
+Размножает рисунок: по кругу (радиальный повтор, «Угол» - дуга), по прямой, по волне или сеткой; ключи «Фазы» - копии бегут|Duplicates the drawing: in a circle (radial repeat, “Angle” is the arc), in a line, along a wave or in a grid; keys on “Phase” make the copies run
+Свечение кончика|Tip glow
+Свечение краёв|Edge Glow
+Свечение по границе формы; «Блик» - световая полоса пробегает по краю (Glow Scan)|A glow on the shape's border; “Sweep” runs a light band across the edge (Glow Scan)
+Сдвиг фазы|Phase shift
+Сеткой|In a grid
+Скорость, об/с|Speed, rev/s
+Слой едет по фигуре, начиная со своего места; ключи «Положения» и «Скорости» - с кривыми. Свой нарисованный путь - слой «Путь» → «Прикрепить к пути…»|The layer travels along the shape starting from its own place; keys on “Position” and “Speed” use curves. For your own drawn path use the “Path” layer → “Attach to path…”
+Случайные символы складываются в текст|Random characters settle into the text
+Сначала линии|Lines first
+Способ|Method
+Строка, дуга или фигура; положение с ключами|Line, arc or shape; position with keys
+Сужение обводки|Stroke Taper
+Текст по пути и контуру|Text on a path and contour
+Толщина, px|Thickness, px
+Тонировка|Tint
+Угол блика, °|Sweep angle, °
+Угол пера, °|Nib angle, °
+Фаза|Phase
+Фигура|Shape
+Форма и путь|Shape and path
+Числа и время|Numbers and time
+Число или время бежит от и до|A number or time runs from and to
+Шаг, px|Step, px
+Шаг, кадров|Step, frames
+Ширина блика|Sweep width
+Ширина, px|Width, px
+Скорость, %/с|Speed, %/s
 """

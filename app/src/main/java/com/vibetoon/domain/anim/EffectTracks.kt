@@ -82,6 +82,33 @@ object EffectTracks {
     fun extraRotation(layer: Int, effects: List<Effect>, anim: Animation, frame: Int, fps: Int): Float =
         spinAngle(layer, effects, anim, frame, fps) + swingAngle(layer, effects, anim, frame, fps)
 
+    /**
+     * 0.6.4: положение «Движения по пути» (проценты) на кадре: ключевое «Положение» + интеграл «Скорости» (%/с) по
+     * кадрам - ключ на скорости не дёргает слой.
+     */
+    fun movePercent(layer: Int, effect: Effect, current: Effect, anim: Animation, frame: Int, fps: Int): Float =
+        current.p.getOrElse(3) { 0f } + (integral(layer, effect, 4, anim, frame) / fps.coerceAtLeast(1)).toFloat()
+
+    /**
+     * 0.6.4: трансформация слоя [t0] с CPU-эффектами на кадре [frame]: поворот Spin + Swing и смещение/поворот
+     * «Движения по пути» (по касательной). Без таких эффектов - тот же объект (без копий на каждом кадре Play).
+     */
+    fun applyTransform(layer: Int, effects: List<Effect>, anim: Animation, frame: Int, fps: Int, t0: LayerTransform): LayerTransform {
+        var rot = 0f
+        if (effects.any { it.type == EffectMath.SPIN || it.type == EffectMath.SWING }) rot = extraRotation(layer, effects, anim, frame, fps)
+        var dx = 0f; var dy = 0f
+        if (effects.any { it.type == EffectMath.MOVE_PATH }) {
+            val cur = at(layer, effects, anim, frame.toFloat())
+            val out = FloatArray(3)
+            for ((i, e) in effects.withIndex()) if (e.type == EffectMath.MOVE_PATH) {
+                val c = cur[i]
+                if (MovePath.place(c.p, movePercent(layer, e, c, anim, frame, fps), out)) { dx += out[0]; dy += out[1]; rot += out[2] }
+            }
+        }
+        if (rot == 0f && dx == 0f && dy == 0f) return t0
+        return t0.copy(dx = t0.dx + dx, dy = t0.dy + dy, rotation = t0.rotation + rot)
+    }
+
     /** Линейная часть всех «Осей растяжения» слоя на кадре (в осях слоя, вокруг его опорной точки) или null. */
     fun stretch(layer: Int, effects: List<Effect>, anim: Animation, frame: Int): com.vibetoon.domain.model.Affine2D? {
         if (effects.none { it.type == EffectMath.STRETCH_AXIS }) return null

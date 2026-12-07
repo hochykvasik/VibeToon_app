@@ -430,8 +430,8 @@ private fun SelectionPanel(vm: MainViewModel, onTool: (ToolId) -> Unit, close: (
     val partName = L("часть")
     PanelTitle("Выделение")
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((m, t) in listOf(SelMode.RECT to "Прямоугольник", SelMode.OVAL to "Овал", SelMode.LASSO to "Лассо", SelMode.WAND to "Палочка"))
-            FilterChip(selected = mode == m, onClick = { vm.setSelMode(m); onTool(ToolId.SELECTION) }, label = { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        // 0.6.4: режимы - значками (пунктирные прямоугольник, овал, петля и палочка с искрами)
+        for ((m, t) in SEL_MODE_TITLES) SelModeIcon(m, t, mode == m) { vm.setSelMode(m); onTool(ToolId.SELECTION) }
     }
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PanelAction("Выделить всё") { vm.selectAllPixels(); close() }
@@ -439,9 +439,10 @@ private fun SelectionPanel(vm: MainViewModel, onTool: (ToolId) -> Unit, close: (
         PanelAction("Инверсия", enabled = has) { vm.invertSelection(); close() }
         PanelAction("Очистить", enabled = has) { vm.clearSelectionContent(); close() }
         // 0.6.2: буфер фрагмента между кадрами и слоями
+        // 0.6.4: «Копировать» и «Вставить» - рядом (два касания)
         PanelAction("Копировать фрагмент", enabled = has) { vm.copyFragment(); close() }
-        PanelAction("Вырезать фрагмент", enabled = has) { vm.cutFragment(); close() }
         PanelAction("Вставить фрагмент", enabled = hasFragment) { vm.pasteFragment(); close() }
+        PanelAction("Вырезать фрагмент", enabled = has) { vm.cutFragment(); close() }
         PanelAction("Копировать в новый слой", enabled = has) { vm.copySelectionToNewLayer(partName); close() }
         PanelAction("Вырезать в новый слой", enabled = has) { vm.selectionToNewLayer(partName); close() }
         PanelAction("Трансформ", enabled = has) { onTool(ToolId.SELECTION); vm.beginSelectionTransform(); close() }
