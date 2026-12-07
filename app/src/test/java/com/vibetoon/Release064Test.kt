@@ -219,7 +219,7 @@ class Release064Test {
         assertTrue("sc.aliases = com.vibetoon.domain.anim.FrameEcho.aliases(sc.aliases, echoAliasPairs())" in vm)
         assertTrue("val fr = quant[id] ?: frame" in vm)
         // экспорт: те же копии, ступени и тонировка
-        assertTrue("val echoExp = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf, roots = r)" in vm)
+        assertTrue("val echoBase = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf, roots = r)" in vm)   // 0.6.6: + водители EchoRig
         assertTrue("val tqExp = com.vibetoon.domain.anim.TimeQuant.frames(fxf, anim, pf, st.fps)" in vm)
         assertTrue("fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp)" in vm)
         // память ступеней: пересчёт только при смене кадра, анимации или эффектов

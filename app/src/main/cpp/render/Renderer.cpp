@@ -30,6 +30,7 @@
 #include "render/LayerBounds.h"
 #include "render/EffectRenderPolicy.h"
 #include "render/GroupFxPolicy.h"
+#include "render/HitPolicy.h"
 #include "render/MeshPosition.h"
 #include "render/UploadQueue.h"
 
@@ -1361,6 +1362,7 @@ bool Renderer::readLayerPixels(int layerId, std::vector<uint8_t>& out, int& w, i
 int Renderer::hitTest(float sx, float sy) const {
     float a[6];
     viewAffine(a);
+    const float* va = a;   // 0.6.6: вид холста для допуска касания (в цикле имя a занято матрицей слоя)
     const float det = a[0] * a[3] - a[2] * a[1];
     if (std::fabs(det) < 1e-12f) return -1;
     const float dx = sx - a[4], dy = sy - a[5];
@@ -1420,6 +1422,13 @@ int Renderer::hitTest(float sx, float sy) const {
         if (!texalias::toForm(qu, qv, rr, su, sv)) continue;   // форма символа - в своём под-прямоугольнике
         const int tx = std::min(tex.w - 1, static_cast<int>(su * tex.w));
         const int ty = std::min(tex.h - 1, static_cast<int>(sv * tex.h));
+        if (it.flags & hitpolicy::kHitNear) {
+            // 0.6.6: текст по пути - по буквам с допуском ~14 px экрана (длина стороны u картинки на экране)
+            const float ux = va[0] * it.m[0] + va[2] * it.m[1], uy = va[1] * it.m[0] + va[3] * it.m[1];
+            const int r = hitpolicy::radius(std::sqrt(ux * ux + uy * uy), tex.w);
+            if (hitpolicy::alphaNear(tex.alpha.data(), tex.w, tex.h, tx, ty, r)) return it.layerId;
+            continue;
+        }
         if (tex.alpha[static_cast<size_t>(ty) * tex.w + tx] > 20) return it.layerId;
     }
     return -1;

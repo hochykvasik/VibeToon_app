@@ -76,7 +76,8 @@ class Sprint53WiringTest {
         val lits = HashSet<String>()
         for (f in sources) if (!f.name.endsWith("TutorialsScreen.kt")) Regex(""""((?:[^"\\]++|\\.)*+)"""").findAll(f.readText()).forEach { lits += it.groupValues[1] }
         // склонения, названия самих уроков и описательные имена
-        val allowed = setOf("Действиях", "Настройках", "Обучения", "Покадровая анимация", "Новый кадр: N", "ключ", "на двойках", "на единицах")
+        val allowed = setOf("Действиях", "Настройках", "Обучения", "Покадровая анимация", "Новый кадр: N", "ключ", "на двойках", "на единицах",
+            "Текст по пути, шрифты и эффекты текста", "Эффекты: путь, отголоски и группы")   // 0.6.6: ссылки на соседние уроки
         val bad = Regex("«([^»]+)»").findAll(tutorials).map { it.groupValues[1] }.distinct().filter { n ->
             val head = n.substringBefore("…")
             n !in allowed && n !in lits && lits.none { it.startsWith(head) }

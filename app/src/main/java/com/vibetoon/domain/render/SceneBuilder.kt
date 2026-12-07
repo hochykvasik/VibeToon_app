@@ -171,6 +171,11 @@ object SceneBuilder {
     /** Слой выделяется тапом по всей рамке, а не только по непрозрачным пикселям (тонкий текст). */
     const val FLAG_HIT_BBOX = 2
     /**
+     * 0.6.6: слой ловится по непрозрачным пикселям с допуском ~14 px экрана (HitPolicy.h): текст по пути - его картинка
+     * во всю фигуру пути, и касание по всей рамке забирало выбор у слоёв под ним.
+     */
+    const val FLAG_HIT_NEAR = 64
+    /**
      * Пакет 26, «Маска по слою» у «Оси растяжения». Группа (OP_BEGIN/END_GROUP) с [FLAG_MASK_SRC] - маска: слой или
      * группа без своего растяжения рисуется в отдельный буфер и не накладывается; следующая группа с [FLAG_MASKED] -
      * растянутый слой (группа), который умножается на альфу маски. Слои внутри маски несут [FLAG_MASK_SRC]: рисуются
@@ -342,7 +347,9 @@ object SceneBuilder {
          * 0.3.6: виртуальные узлы (калька твиннинга): id копии -> id узла дерева. Копии нет в дереве, она лишь «водитель»
          * для привязок (links) других копий: мир родителя и опорная точка - как у исходного узла, трансформация - своя.
          */
-        virtualNodes: Map<Int, Int> = emptyMap()
+        virtualNodes: Map<Int, Int> = emptyMap(),
+        /** 0.6.6: узлы, которые ловятся касанием по пикселям с допуском ([FLAG_HIT_NEAR]; важнее [bboxHitIds]). */
+        nearHitIds: Set<Int> = emptySet()
     ): SceneData {
         // Камера: dx, dy - смещение центра кадра, scaleX - приближение, rotation - поворот вида
         val cam = transforms[cameraId]
@@ -679,7 +686,7 @@ object SceneBuilder {
                         // сетка, Warp, перспектива, эффекты и обтравка слоя сохраняются и складываются с групповыми.
                         if (groupChain.isNotEmpty()) leafStacks[n.id] = groupChain.asReversed().toList() to m
                         if (denseWarps[n.id]?.valid() == true) denseLeaves += n.id
-                        val hitFlag = if (n.id in bboxHitIds) FLAG_HIT_BBOX else 0
+                        val hitFlag = if (n.id in nearHitIds) FLAG_HIT_NEAR else if (n.id in bboxHitIds) FLAG_HIT_BBOX else 0
                         val leafMask = if (!clipped && maskPass == 0 && !(n.id in stretchMasks && stretches[n.id] != null)) layerMasks[n.id] else null
                         if (leafMask != null && emitLayerMask(leafMask)) {
                             // Спринт 38: маска слоя - буфер маски, затем слой в группе под маской; прозрачность и режим наложения

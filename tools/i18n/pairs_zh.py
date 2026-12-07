@@ -3386,6 +3386,50 @@ The layer moves along the shape (dashed on the canvas) starting from where it is
 The layer is also attached to path “{}”: the offsets add up|图层还附加在路径“{}”上：偏移量会叠加
 No Path layers: draw a path|没有“路径”图层：请绘制路径
 Add the Move Along Path effect first|请先添加“沿路径运动”效果
+Effect paths during playback|播放时显示效果轨迹
+The dashed shape or custom path of the selected layer's Move Along Path effect stays visible during Play; not exported|所选图层“沿路径运动”效果的形状或自定义路径虚线在播放时也可见；不会导出
+Text on a path, your own fonts and text effects are covered in the lesson “Text on a path, fonts and text effects”.|沿路径文字、自定义字体和文字效果，请看课程“沿路径文字、字体和文字效果”。
+Text on a path, fonts and text effects|沿路径文字、字体和文字效果
+Layout, path shapes, keys and your own fonts|排列、路径形状、关键帧和自定义字体
+Where the text settings are|文字设置在哪里
+Select a text layer: the Text tab opens in the Properties panel. Path layout, text effects and fonts exist only for text layers. To move an image, drawing, group, PSD layer or symbol along a path, use the Move Along Path effect (lesson “Effects: path, echo and groups”).|选择文本图层：“属性”面板会打开“文本”选项卡。沿路径排列、文字效果和字体只适用于文本图层。图片、绘画、组、PSD 图层或元件沿路径移动请用“沿路径运动”效果（课程“效果：路径、回声和组”）。
+On the Text tab open Text effects → Shape and path → Text on a path and contour. In the Text layout block choose Straight line of text or Along a path. For a straight line, Text on path bends it into an arc: Arc bend from -100 to 100.|在“文本”选项卡中打开“文字效果”→“形状与路径”→“沿路径和轮廓排列文字”。在“文字排列”中选择“直线文本”或“沿路径”。直线文本时，“路径文字”把它弯成弧形：“弧形弯曲”从 -100 到 100。
+Path shapes|路径形状
+Along a path places the letters on a shape: Circle (Diameter), Oval and Rectangle (Width and Height, plus Corner rounding for the rectangle), Straight line (Length), Arc (Width and Sag). Path rotation turns the shape. The dashed line on the canvas is the path of the selected text.|“沿路径”把字母排在形状上：“圆形”（直径）、“椭圆”和“矩形”（宽度和高度，矩形还有“圆角”）、“直线”（长度）、“弧形”（宽度和弯度）。“路径旋转”旋转形状。画布上的虚线是所选文字的路径。
+Custom path and the Path brush|自定义路径和“路径画笔”
+Choose Custom path and turn on Path brush, then draw on the canvas with a finger or stylus: the text follows the drawn line. While the brush is on, canvas touches only draw the path: the layer does not move and no other layer gets selected. Ending near the start closes the path; Closed toggles it manually.|选择“自定义路径”并打开“路径画笔”，然后用手指或手写笔在画布上画：文字会沿画出的线排列。画笔开启时，触摸画布只绘制路径：图层不会移动，也不会选中其他图层。终点靠近起点会闭合路径，“闭合”可手动切换。
+Text on a path is selected by tapping its letters (or near them): empty space inside a large path passes the tap to the layers below.|沿路径的文字通过点按字母（或其附近）选中：大路径内部的空白处会把点按传给下面的图层。
+Position, speed and anchor|位置、速度和锚点
+Position on path shifts the text along the path in percent; Speed along path moves it by itself during playback (%/s). Anchor is the Start, Center or End of the line. Per letter places each letter on the path, As a block places the whole line; Along tangent turns the letters along the line, Reverse direction runs the text the other way.|“路径上的位置”按百分比沿路径移动文字，“沿路径速度”在播放时自动移动它（%/秒）。“锚点”为行的“起点”、“居中”或“终点”。“逐字”把每个字母放到路径上，“整体”放整行；“沿切线”让字母顺着线旋转，“反向”让文字朝另一方向走。
+Text parameter keys|文字参数关键帧
+Under Arc bend, Position on path and the Shake effect parameters there is ◆ Add key: a key on the current frame with the parameter value; ◇ Delete key removes it. The hint “An edit will set a key on this frame” means the parameter already has keys and any edit becomes a key at once. Between keys the value changes smoothly, like a transform.|“弧形弯曲”、“路径上的位置”和“抖动”效果参数下方有“◆ 添加关键帧”：在当前帧以参数值设置关键帧；“◇ 删除关键帧”将其删除。提示“修改会在此帧设置关键帧”表示该参数已有关键帧，任何修改都会立即成为关键帧。关键帧之间数值平滑变化，与变换相同。
+Text effects are grouped: Appear (Typewriter (by letter), Character randomizer), Numbers and time (Counter / timecode), Motion (Shake), Shape and path (Text on a path and contour), Font weight (Font weight). Tapping a card turns the effect on; its parameters are under the card. Effects combine: for example, a typewriter on a path.|“文字效果”按组排列：“出现”（“打字机（逐字）”、“字符随机”）、“数字与时间”（“计数器 / 时间码”）、“运动”（“抖动”）、“形状与路径”（“沿路径和轮廓排列文字”）、“字重”（“字重”）。点按卡片开启效果，参数在卡片下方。效果可以叠加：例如沿路径的打字机。
+On the Text tab expand Font library and tap Import font (TTF, OTF). The font is stored in the app: it is available at once to all texts and other projects. A .tsproj file carries the text fonts with the project; on another device they appear after the file is opened.|在“文本”选项卡展开“字体库”并点按“导入字体（TTF、OTF）”。字体保存在应用中：所有文字和其他项目都能立即使用。.tsproj 文件会随项目带上文字字体，在其他设备上打开文件后即可使用。
+Long text on a large path makes a heavy image: on a weak device reduce the font size or the path shape.|大路径上的长文字会生成很大的图像：在性能较弱的设备上请减小字号或路径形状。
+Warp, Mesh and layer effects (Properties → Effects) also work on text: they bend the finished image of the text.|网格变形（Warp）、Mesh 和图层效果（“属性”→“效果”）也适用于文字：它们弯曲已生成的文字图像。
+Effects: path, echo and groups|效果：路径、回声和组
+Move Along Path, Frame Echo and effect keys|“沿路径运动”、“帧回声”和效果关键帧
+Where the effects are|效果在哪里
+Select a layer, open Properties → Effects and add an effect from the Path and time group: Move Along Path, Frame Echo, Time Quantization. The effects work on images, drawings and frame-by-frame layers, text, PSD layers, groups and symbol instances.|选择图层，打开“属性”→“效果”，从“路径与时间”组添加效果：“沿路径运动”、“帧回声”、“时间量化”。效果适用于图片、绘画和逐帧图层、文字、PSD 图层、组以及元件实例。
+Shape is Circle, Oval, Rectangle, Straight line, Arc or Custom path. The layer moves along the shape from where it is; Position, % and Speed, %/s are animated with keys. The dashed line on the canvas shows the path; during Play it stays visible while the setting “Effect paths during playback” is on.|“形状”可选“圆形”、“椭圆”、“矩形”、“直线”、“弧形”或“自定义路径”。图层从当前位置沿形状移动，“位置，%”和“速度，%/秒”可用关键帧动画。画布上的虚线显示轨迹；开启“播放时显示效果轨迹”设置时，播放中也可见。
+The effect's custom path|效果的自定义路径
+Tap Draw path and draw on the canvas with a finger: a new path layer appears and the layer moves along it. While drawing, the canvas does not move or stretch the layer and does not select other layers; an accidental tap does not cancel drawing. Cancel drawing turns it off, Detach from path removes the attachment.|点按“绘制路径”并用手指在画布上画：会出现新的路径图层，图层沿它移动。绘制期间画布不会移动或拉伸图层，也不会选中其他图层；误点不会取消绘制。“取消绘制”关闭绘制，“从路径分离”解除附着。
+A semi-transparent trail of past frames: Repeats, Step, frames, Opacity, Damping and Tint. For a frame-by-frame layer each copy shows the drawing of its frame. For a group or PSD layer the whole content is copied (up to 96 layers in a group): bones, meshes and links inside also repeat the pose of the past frame.|过去帧的半透明拖尾：“重复次数”、“步长，帧”、“不透明度”、“阻尼”和“着色”。逐帧图层的副本显示其所在帧的画。组和 PSD 图层复制全部内容（组内最多 96 个图层）：内部的骨骼、网格和链接也重现过去帧的姿态。
+Effect keys|效果关键帧
+Put the playhead on a frame, tap ◆ Add Key on the timeline and change the effect parameters: the values are written into that key. With the Auto-Add Keys setting a key is set automatically when you edit. Effect keys appear on the timeline as a star above the layer key.|把播放头放到某帧，点按时间轴上的“◆ Add Key”，然后修改效果参数：数值会写入该关键帧。开启“自动添加关键帧”设置时，修改会自动设置关键帧。效果关键帧在时间轴上显示为图层关键帧上方的星形。
+Layer type specifics|各类图层的特点
+Group: the effect moves the whole group, echoes copy its subtree. PSD layer: offsets are in the coordinates of the PSD fitted to the canvas. Symbol: the effect is on the instance, the form inside changes with its own animation. Text: Move Along Path carries the whole block; Text on a path and contour lays out the letters on the path. Hidden layers and mask layers produce no echoes.|组：效果移动整个组，回声复制其子树。PSD 图层：偏移使用适配到画布的 PSD 坐标。元件：效果作用于实例，内部形态按自身动画变化。文字：“沿路径运动”移动整个文本块，“沿路径和轮廓排列文字”把字母排在路径上。隐藏图层和蒙版图层不产生回声。
+Several effects combine in card order: for example, Move Along Path and then Frame Echo makes the trail follow the path.|多个效果按卡片顺序叠加：例如先“沿路径运动”再“帧回声”，拖尾会沿轨迹出现。
+On a weak device keep Repeats at 3-4 for large groups: each copy is one more drawing pass.|在性能较弱的设备上，大组的“重复次数”保持 3-4：每个副本都多一次绘制。
+Text layout block|“文字排列”区
+Text tab, right panel|“文本”选项卡，右侧面板
+in the Font library block|在“字体库”区块中
+Move Along Path card|“沿路径运动”卡片
+under the parameter on the Text tab|在“文本”选项卡的参数下方
+under the path shapes|在路径形状下方
+path shapes, Text layout block|路径形状，“文字排列”区
+path shapes|路径形状
+Text tab|“文字”选项卡
 """
 
 ZH_BY_RU = r"""
