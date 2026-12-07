@@ -135,11 +135,11 @@ internal fun CleanDrawOverlay(
         }
         if (spec.topVertical) Column(
             Modifier.align(Alignment.TopEnd).padding(top = (CleanDrawLayout.CORNER_H_DP + CleanDrawLayout.GAP_DP).dp, end = CleanDrawLayout.EDGE_DP.dp)
-                .coachTarget("clean:top"),
+                .coachTarget("clean:top").canvasTopBand("clean:top"),
             verticalArrangement = Arrangement.spacedBy(CleanDrawLayout.GAP_DP.dp)
         ) { topContent() }
         else Row(
-            Modifier.align(Alignment.TopStart).padding(CleanDrawLayout.EDGE_DP.dp).coachTarget("clean:top"),
+            Modifier.align(Alignment.TopStart).padding(CleanDrawLayout.EDGE_DP.dp).coachTarget("clean:top").canvasTopBand("clean:top"),
             horizontalArrangement = Arrangement.spacedBy(CleanDrawLayout.GAP_DP.dp)
         ) { topContent() }
 

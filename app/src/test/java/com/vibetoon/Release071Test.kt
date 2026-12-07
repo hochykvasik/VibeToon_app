@@ -265,7 +265,9 @@ class Release071Test {
 
     @Test fun versionAndDocsAre071() {
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionName = \"0.7.1\""))
+        // 0.7.2: версия - 0.7.1 или новее (versionCode не меньше 71)
+        val code = Regex("versionCode = (\\d+)").find(gradle)!!.groupValues[1].toInt()
+        assertTrue(code >= 71 && Regex("versionName = \"0\\.7\\.\\d+\"").containsMatchIn(gradle))
         val notes = File("../docs/RELEASE_NOTES_RU.md").readText()
         assertTrue(notes.contains("0.7.1"))
         assertTrue(File("../docs/CHANGELOG_RU.md").readText().contains("0.7.1"))

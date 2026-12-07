@@ -233,6 +233,15 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.7.2: портрет телефона — окно «Кисти», бейдж угла; кэш записей эффектов
+
+- **Окно «Кисти»:** `BrushPickerSpec.layout(w, h, cornerWDp, cornerHDp)` → `Layout(..., topInsetDp, sideInsetDp)`; без зоны угла или если окно кончается левее неё — прежняя раскладка; иначе из «ниже угла» (`topInsetDp` = `CORNER_H_DP`) и «уже по бокам» (`sideInsetDp` = `CORNER_W_DP`, ширина не меньше `SIDE_MIN_DP`/`MIN_SIDE_AVOID_DP` = 300) берётся большая площадь; `cardRect(w, h, l)` — рамка окна наибольшей высоты. `CleanBrushPicker` передаёт `CleanDrawLayout.CORNER_W_DP`/`CORNER_H_DP`, отступ сверху `topInsetDp - EDGE_DP`.
+- **Бейдж угла:** `ui/shell/CanvasTopBands` (`bands` — рамки в корневых координатах) и `Modifier.canvasTopBand(key)` (снимается при уходе из композиции): строка/колонка верхних кнопок режима рисования (`clean:top`), кнопки угла (`corner:exit`, `corner:draw`), строки инструментов (`toolrow1..7`), баннер символа, подпись инструмента. `domain/ui/AngleBadgePlacement.topPx(...)` — ниже рамок над центром холста (± `HALF_WIDTH_DP` = 40) в верхней половине, `MIN_TOP_DP` 8, `GAP_DP` 6, не ниже холста (`HEIGHT_DP` 32). `CameraAngleBadge` читает рамку холста (`boundsInRoot`).
+- **Эффекты:** `domain/anim/EffectRecordCache` (по слою: та же цепочка по ссылке + та же `ColorAdjust` → прежние записи; `isStatic` — как время в `EffectMath.records`; `retain(ids)`); `fxRecords(..., cache)` — кэш только из `fxNow()` (главный поток), экспорт без кэша.
+- **Уроки:** «Чистый холст», «Окно кистей» — по предложению.
+- **Версия:** `versionCode` 72, `versionName` "0.7.2".
+- **Настройки:** новых нет. **Переводы:** 2 строки обновлены, всего 3480. **Тесты:** `Release072Test` (11); `Release071Test` — версия ≥ 0.7.1; `Release056Test` («Что нового в 0.4.8–0.7.2»).
+
 #### 0.7.1: финальный аудит — разделы сцены по содержимому, квантование сетки, уроки
 
 - **Разделы сцены (GL-поток):** `SceneSectionTracker(slots, byContent = CONTENT_SLOTS)`; `CONTENT_SLOTS` = WARPS, MESHES, PERSP, TURB, FX, ALIASES, CROPS — при несовпадении ссылок массивы сравниваются `contentEquals` (Float — побитно), совпадение запоминает новые массивы и увеличивает `contentHits`. SCENE и CANVAS — как раньше (ссылка / значение). `VtGLSurfaceView.applyScene` без изменений.

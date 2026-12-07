@@ -2965,14 +2965,14 @@
     <string name="ui_duration_and_fps_window">“时长和 FPS”窗口</string>
     <string name="ui_layers_panel_on_the_clean_canvas">干净画布上的“图层”面板</string>
     <string name="ui_under_the_layer_list">图层列表下方</string>
-    <string name="ui_full_screen_on_the_top_bar_hides_all">顶部栏的“全屏”隐藏所有编辑器面板：只留下画布，可以用双指自由旋转和缩放。适合查看整幅绘画 - 也可以直接在这个视图中绘画。手机上该按钮藏在 ⋮ 菜单中 - 课程会用脉动箭头指向它。</string>
+    <string name="ui_full_screen_on_the_top_bar_hides_all">顶部栏的“全屏”隐藏所有编辑器面板：只留下画布，可以用双指自由旋转和缩放。适合查看整幅绘画 - 也可以直接在这个视图中绘画。手机上该按钮藏在 ⋮ 菜单中 - 课程会用脉动箭头指向它。旋转角度显示在顶部按钮下方：轻点即可恢复为0°。</string>
     <string name="ui_layers_opens_a_large_panel_every_lay">“图层”打开大面板：每个图层都有缩略图、眼睛、锁和不透明度百分比；底部有带 − 和 + 的滑块以及操作。“绘画图层”添加空白图层，旁边的 ⋮ 菜单添加矢量图层和组（文件夹）。手机横屏时，大小和不透明度滑块与底部栏位于同一行。课程会自动打开面板。</string>
     <string name="ui_the_simplify_bar_arrow_leaves_only_t">“简化栏”箭头只在底部保留画笔、橡皮擦切换、颜色和退出 - 给画布留出更多空间；向上箭头恢复完整栏。“结束绘画”隐藏栏并返回干净画布的普通浏览。</string>
     <string name="ui_blending_alpha_lock_and_clip">混合模式、锁定透明度和剪贴蒙版</string>
     <string name="ui_under_the_layer_list_blend_mode_norm">图层列表下方：“混合模式”（正常、正片叠底、叠加、变暗、变亮等），“锁定透明度”- 画笔只在已画的内容上绘画，“剪贴蒙版”- 图层只在下方图层内部显示。请先选择图层。课程会自动打开图层面板。</string>
     <string name="ui_layers_panel_on_the_clean_canvas_und">干净画布上的“图层”面板，列表下方</string>
     <string name="ui_brush_window">画笔窗口</string>
-    <string name="ui_for_the_brush_and_the_eraser_tool_se">对于画笔和橡皮擦，“工具设置”打开“画笔”窗口：带笔画预览的画笔列表，以及大小、不透明度、硬度、平滑度和速度 → 粗细滑块。− 和 + 按钮用于微调，“重置”恢复所选画笔的设置。课程会自动打开窗口。</string>
+    <string name="ui_for_the_brush_and_the_eraser_tool_se">对于画笔和橡皮擦，“工具设置”打开“画笔”窗口：带笔画预览的画笔列表，以及大小、不透明度、硬度、平滑度和速度 → 粗细滑块。− 和 + 按钮用于微调，“重置”恢复所选画笔的设置。课程会自动打开窗口。窗口位于角落圆形按钮下方，这些按钮仍可点击。</string>
     <string name="ui_window_over_the_clean_canvas">干净画布上方的窗口</string>
     <string name="ui_brushes_window">“画笔”窗口</string>
     <string name="ui_brushes_window_under_the_sliders">“画笔”窗口，滑块下方</string>
