@@ -3272,6 +3272,34 @@ Paste fragment (with Ctrl)|断片を貼り付け（Ctrl と）
 A physical keyboard is needed. Undo, redo, copying, cutting and pasting a fragment work together with Ctrl.|物理キーボードが必要です。元に戻す、やり直し、断片のコピー・切り取り・貼り付けは Ctrl と組み合わせて使います。
 With a keyboard: Ctrl+C, Ctrl+X, Ctrl+V.|キーボード：Ctrl+C、Ctrl+X、Ctrl+V。
 above the canvas, when “Fill” is on|キャンバスの上、「塗りつぶし」がオンのとき
+{} %/s|{} %/秒
+Font library|フォントライブラリ
+As a block|ブロックで
+Turn on “Path brush” and swipe a finger or stylus across the canvas|「パスブラシ」をオンにして、指またはスタイラスでキャンバスをなぞります
+Diameter|直径
+Closed|閉じる
+Path brush|パスブラシ
+Path brush is off|パスブラシはオフです
+Draw again to replace the path. Ending near the start closes the path.|もう一度描くとパスが置き換わります。始点の近くで終えるとパスが閉じます。
+Reverse direction|逆方向
+Per letter|文字ごと
+Along a path|パスに沿う
+Path rotation|パスの回転
+Position on path|パス上の位置
+An edit will set a key on this frame|編集するとこのフレームにキーが打たれます
+Anchor|アンカー
+Swipe a finger or stylus across the canvas: the text will follow the drawn path|指またはスタイラスでキャンバスをなぞると、テキストが描いたパスに沿います
+Sag|たわみ
+Straight line|直線
+Straight line of text|直線のテキスト
+Text path drawn|テキストのパスを描きました
+Text layout|テキストの配置
+Your fonts are stored in the app: they are available in all texts and projects without picking the file again.|独自のフォントはアプリに保存され、ファイルを選び直さなくてもすべてのテキストとプロジェクトで使えます。
+No custom fonts yet|独自のフォントはまだありません
+Custom path|カスタムパス
+Speed along path|パス上の速度
+Corner rounding|角の丸み
+Select a text layer first|先にテキストレイヤーを選択してください
 """
 
 JA_BY_RU = r"""

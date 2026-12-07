@@ -595,7 +595,24 @@ object ProjectJson {
         "bend" to f.pathBend.toDouble(),
         "wt" to f.weight, "wtFrom" to f.weightFrom, "wtTo" to f.weightTo, "wtDur" to f.weightDur.toDouble(),
         "rnd" to f.random, "rndDur" to f.randomDur.toDouble()
-    )
+    ).also { m ->
+        // 0.6.3: текст по пути - только если отличается от умолчаний (старые проекты сохраняются байт в байт)
+        val d = TextFx()
+        if (f.layout != d.layout) m["lay"] = f.layout
+        if (f.pathKind != d.pathKind) m["pk"] = f.pathKind
+        if (f.pathW != d.pathW) m["pw"] = f.pathW.toDouble()
+        if (f.pathH != d.pathH) m["ph"] = f.pathH.toDouble()
+        if (f.pathCorner != d.pathCorner) m["pcr"] = f.pathCorner.toDouble()
+        if (f.pathRot != d.pathRot) m["prot"] = f.pathRot.toDouble()
+        if (f.pathPts.isNotEmpty()) m["ppts"] = f.pathPts.map { it.toDouble() }
+        if (f.pathClosed) m["pcl"] = true
+        if (f.pathOffset != d.pathOffset) m["poff"] = f.pathOffset.toDouble()
+        if (f.pathSpeed != d.pathSpeed) m["pspd"] = f.pathSpeed.toDouble()
+        if (f.pathAnchor != d.pathAnchor) m["panc"] = f.pathAnchor
+        if (f.pathTangent != d.pathTangent) m["ptan"] = f.pathTangent
+        if (f.pathPerChar != d.pathPerChar) m["pchr"] = f.pathPerChar
+        if (f.pathReverse) m["prev"] = true
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun textFxFromMap(m: Map<*, *>): TextFx {
@@ -610,7 +627,21 @@ object ProjectJson {
             pathBend = o.dbl("bend", 0.0).toFloat(),
             weight = o["wt"] as? Boolean ?: d.weight, weightFrom = o.int("wtFrom", d.weightFrom), weightTo = o.int("wtTo", d.weightTo),
             weightDur = o.dbl("wtDur", d.weightDur.toDouble()).toFloat(),
-            random = o["rnd"] as? Boolean ?: d.random, randomDur = o.dbl("rndDur", d.randomDur.toDouble()).toFloat()
+            random = o["rnd"] as? Boolean ?: d.random, randomDur = o.dbl("rndDur", d.randomDur.toDouble()).toFloat(),
+            layout = o.int("lay", d.layout).takeIf { it == TextFx.LAYOUT_LINE || it == TextFx.LAYOUT_PATH } ?: d.layout,
+            pathKind = o.int("pk", d.pathKind).takeIf { it in TextPathMath.KINDS } ?: d.pathKind,
+            pathW = o.dbl("pw", 0.0).toFloat().takeIf { it.isFinite() } ?: 0f,
+            pathH = o.dbl("ph", 0.0).toFloat().takeIf { it.isFinite() } ?: 0f,
+            pathCorner = o.dbl("pcr", d.pathCorner.toDouble()).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.pathCorner,
+            pathRot = o.dbl("prot", 0.0).toFloat().takeIf { it.isFinite() } ?: 0f,
+            pathPts = (o["ppts"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat()?.takeIf { v -> v.isFinite() } }?.let { if (it.size % 2 == 0) it else it.dropLast(1) } ?: emptyList(),
+            pathClosed = o["pcl"] == true,
+            pathOffset = o.dbl("poff", 0.0).toFloat().takeIf { it.isFinite() } ?: 0f,
+            pathSpeed = o.dbl("pspd", 0.0).toFloat().takeIf { it.isFinite() } ?: 0f,
+            pathAnchor = o.int("panc", d.pathAnchor).coerceIn(TextFx.ANCHOR_START, TextFx.ANCHOR_END),
+            pathTangent = o["ptan"] as? Boolean ?: d.pathTangent,
+            pathPerChar = o["pchr"] as? Boolean ?: d.pathPerChar,
+            pathReverse = o["prev"] == true
         )
     }
 

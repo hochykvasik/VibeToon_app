@@ -18,6 +18,8 @@ import com.vibetoon.data.TextRenderer
 import com.vibetoon.data.ProjectRepository
 import com.vibetoon.data.PsdRepository
 import com.vibetoon.domain.anim.Animation
+import com.vibetoon.domain.anim.TextFxTracks
+import com.vibetoon.domain.project.TextPathMath
 import com.vibetoon.domain.anim.Mesh
 import com.vibetoon.domain.anim.MeshMath
 import com.vibetoon.domain.paint.BrushParams
@@ -186,7 +188,11 @@ data class TextState(
     val stroke: Boolean = false, val strokeWidth: Float = 4f, val strokeColor: Long = 0xFF000000L,
     val align: Int = 0, val lineSpacing: Float = 1f, val letterSpacing: Float = 0f,
     /** Спринт 39: направление письма (TextBidi.AUTO/LTR/RTL) и итоговое направление текста для поля ввода. */
-    val dir: Int = 0, val rtl: Boolean = false
+    val dir: Int = 0, val rtl: Boolean = false,
+    /** 0.6.3: эффекты на текущем кадре (с ключами) и биты параметров TextFxTracks: ключ на кадре / есть ключи. */
+    val now: com.vibetoon.domain.project.TextFx = fx, val keyed: Int = 0, val tracked: Int = 0,
+    /** Включена «Кисть пути» (следующий жест по холсту - путь текста). */
+    val drawing: Boolean = false
 )
 
 /** Дорожка аудио на таймлайне: имя и длина в кадрах проекта. Звук пока не декодируется. */
@@ -436,6 +442,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _fontList = MutableStateFlow(fonts.list())
     val fontList: StateFlow<List<FontEntry>> = _fontList.asStateFlow()
     private val _textState = MutableStateFlow<TextState?>(null)
+    /** 0.6.3 */
+    private val _textPathDraw = MutableStateFlow(false)
+    /** «Кисть пути»: следующий жест одним пальцем (или стилусом) по холсту становится путём выделенного текста. */
+    val textPathDraw: StateFlow<Boolean> = _textPathDraw.asStateFlow()
+
     /** Не null, когда выделен текстовый слой: показывает вкладку "Текст" в инспекторе. */
     val textState: StateFlow<TextState?> = _textState.asStateFlow()
     private var textJob: Job? = null
@@ -824,7 +835,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _keySel.value = emptySet()
         _boneMode.value = false
         _boneOverlay.value = BoneOverlay()
-        _pathDraw.value = false; pathStroke = null; activeBoneLayer = null; _pathOverlay.value = PathOverlay()   // спринт 38
+        _pathDraw.value = false; _textPathDraw.value = false; pathStroke = null; activeBoneLayer = null; _pathOverlay.value = PathOverlay()   // спринт 38; 0.6.3
         _colors.value = emptyMap()
         clearHistory()
         audioEngine.setSources(emptyMap())
@@ -2253,8 +2264,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         invalidateThumb(m.id)
         val fps = _animation.value.settings.fps.coerceAtLeast(1)
         val tSec = frame.toFloat() / fps
-        textFxKeys[m.id] = m.fx.stateKey(tSec, fps)
-        val r = textRenderer.renderFx(m.text, m.textColor.toInt(), m.font, m.textSize, m.gradient, m.gradientAngle, m.fx, tSec, fps, if (m.stroke) m.strokeWidth else 0f, m.strokeColor.toInt(), m.textAlign, m.lineSpacing, m.letterSpacing, m.textDir)
+        val now = textFxNow(m, frame)
+        textFxKeys[m.id] = textStateKey(m, now, tSec, fps)
+        val r = textRenderer.renderFx(m.text, m.textColor.toInt(), m.font, m.textSize, m.gradient, m.gradientAngle, now, tSec, fps, if (m.stroke) m.strokeWidth else 0f, m.strokeColor.toInt(), m.textAlign, m.lineSpacing, m.letterSpacing, m.textDir, textFxBox(m))
         val ok = RenderNative.uploadBitmapIfCurrent(m.id, r.bitmap, uploadTicket)
         r.bitmap.recycle()
         if (!ok) error("Не удалось передать текст в графику")
@@ -2411,7 +2423,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun pathDown(sx: Float, sy: Float): Boolean {
-        if (_playing.value || selectedPathLayer() == null) return false
+        if (_playing.value || (selectedPathLayer() == null && !(_textPathDraw.value && selectedText() != null))) return false
         val (cx, cy) = toCanvas(sx, sy)
         pathStroke = arrayListOf(cx, cy)
         grab = PATH_GRAB
@@ -2429,6 +2441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pts = pathStroke
         pathStroke = null
         grab = 0
+        if (_textPathDraw.value) { textPathUp(pts); return }   // 0.6.3: «Кисть пути» текста
         val m = selectedPathLayer()
         if (m != null && pts != null) {
             // нарисованное - в координатах холста; путь хранится без трансформации слоя-пути
@@ -2460,6 +2473,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pathId = if (sm?.kind == MediaKind.PATH) sm.id else sel?.let { layerProps[it]?.path }?.takeIf { it >= 0 }
         val pm = pathId?.let { id -> media.firstOrNull { it.id == id && it.kind == MediaKind.PATH } }
         val draft = pathStroke?.let { s -> (0 until s.size / 2).flatMap { k -> toScreen(s[k * 2], s[k * 2 + 1]).toList() } }.orEmpty()
+        // 0.6.3: путь выделенного текста (фигура или нарисованный «Кистью пути») и рисуемый жест
+        val tm = if (_boneMode.value) null else selectedText()?.takeIf { it.fx.onPath || _textPathDraw.value }
+        if (tm != null) {
+            val tp = textPathOf(tm)
+            if (tp == null) { _pathOverlay.value = PathOverlay(draft = draft); return }
+            val w = textWorld(tm) ?: Affine2D.IDENTITY
+            val (cx, cy) = textCenter(tm)
+            val pts = ArrayList<Float>(tp.pts.size)
+            for (k in 0 until tp.count) {
+                val x = cx + tp.pts[k * 2]; val y = cy + tp.pts[k * 2 + 1]
+                val sc = toScreen(w.applyX(x, y), w.applyY(x, y))
+                pts += sc.first; pts += sc.second
+            }
+            _pathOverlay.value = PathOverlay(pts, tp.closed, draft, true)
+            return
+        }
         val p = if (_boneMode.value) null else pm?.let { com.vibetoon.domain.anim.PathLayerMath.pathOf(it.vectors) }
         if (p == null || pm == null) {
             val cur = _pathOverlay.value
@@ -2725,7 +2754,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun refreshText() {
         val id = _selected.value
         val m = media.firstOrNull { it.id == id && it.isText }
-        _textState.value = m?.let { TextState(it.id, it.text, it.textColor, it.font, fonts.title(it.font), it.textSize, it.gradient, it.gradientAngle, it.fx, it.stroke, it.strokeWidth, it.strokeColor, it.textAlign, it.lineSpacing, it.letterSpacing, it.textDir, com.vibetoon.domain.project.TextBidi.resolveRtl(it.textDir, it.text)) }
+        _textState.value = m?.let { TextState(it.id, it.text, it.textColor, it.font, fonts.title(it.font), it.textSize, it.gradient, it.gradientAngle, it.fx, it.stroke, it.strokeWidth, it.strokeColor, it.textAlign, it.lineSpacing, it.letterSpacing, it.textDir, com.vibetoon.domain.project.TextBidi.resolveRtl(it.textDir, it.text),
+            textFxNow(it, _frame.value), textParamBits(it.id, true), textParamBits(it.id, false), _textPathDraw.value) }
     }
 
     /** Правка свойства выделенного текста: сразу в модель, перерисовка Bitmap - с небольшой задержкой. */
@@ -2753,12 +2783,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val fps = _animation.value.settings.fps.coerceAtLeast(1)
         val tSec = f.toFloat() / fps
         for (m in media) {
-            if (!m.isText || !m.fx.animated) continue
-            if (m.id in textFxBusy || textFxKeys[m.id] == m.fx.stateKey(tSec, fps)) continue
+            if (!m.isText || !textAnimated(m)) continue
+            if (m.id in textFxBusy || textFxKeys[m.id] == textStateKey(m, textFxNow(m, f), tSec, fps)) continue
             textFxBusy += m.id
             viewModelScope.launch {
                 try {
-                    withContext(decodeDispatcher) { renderAndUpload(m, f) }
+                    val (w, h) = withContext(decodeDispatcher) { renderAndUpload(m, f) }
+                    // 0.6.3: ключи тряски или изгиба поменяли размер блока - рамка слоя под новую текстуру (центр на месте)
+                    val i = media.indexOfFirst { it.id == m.id }
+                    if (i >= 0 && (kotlin.math.abs(media[i].w - w) > 0.5f || kotlin.math.abs(media[i].h - h) > 0.5f)) {
+                        val cur = media[i]
+                        media[i] = cur.copy(x = cur.x + cur.w / 2f - w / 2f, y = cur.y + cur.h / 2f - h / 2f, w = w, h = h)
+                        rebuildLayers(); pushScene()
+                    }
                     RenderHost.view?.requestRender()
                 } catch (t: kotlinx.coroutines.CancellationException) {
                     throw t
@@ -2978,6 +3015,215 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (_textState.value != null) setFont(entry.key)
             }.onFailure { _state.value = UiState.Error(it.message ?: "Не удалось добавить шрифт") }
         }
+    }
+
+    // ---------------------------------------------------------------- 0.6.3: текст по пути и ключи параметров текста
+
+    /** Эффекты текста на кадре [frame]: значения ключей (тряска, частота, изгиб, положение на пути) подставлены. */
+    private fun textFxNow(m: MediaItem, frame: Int): com.vibetoon.domain.project.TextFx =
+        TextFxTracks.at(m.id, m.fx, frame.toFloat(), _animation.value.tracks, base)
+
+    /** Эффекты для размера блока (самые большие значения ключей): размер текстуры не зависит от кадра. */
+    private fun textFxBox(m: MediaItem): com.vibetoon.domain.project.TextFx = TextFxTracks.box(m.id, m.fx, _animation.value.tracks, base)
+
+    /** Картинка текста зависит от кадра: эффекты во времени или ключи параметров текста. */
+    private fun textAnimated(m: MediaItem): Boolean = m.fx.animated || TextFxTracks.has(m.id, _animation.value.tracks)
+
+    private fun textStateKey(m: MediaItem, now: com.vibetoon.domain.project.TextFx, t: Float, fps: Int): String =
+        TextFxTracks.stateKey(now, TextFxTracks.overridden(m.id, _animation.value.tracks, base), t, fps)
+
+    /** Биты параметров текста слоя [id]: [atFrame] - ключ на текущем кадре, иначе - есть ли у параметра ключи. */
+    private fun textParamBits(id: Int, atFrame: Boolean): Int {
+        val tracks = _animation.value.tracks
+        val f = _frame.value
+        var bits = 0
+        for (k in 0 until TextFxTracks.COUNT) {
+            val tr = tracks[TextFxTracks.id(id, k)] ?: continue
+            if (tr.isEmpty()) continue
+            if (!atFrame || tr.keyAt(f) != null) bits = bits or (1 shl k)
+        }
+        return bits
+    }
+
+    private fun selectedText(): MediaItem? = _selected.value?.let { id -> media.firstOrNull { it.id == id && it.isText } }
+
+    /** После правки ключей текста: перерисовка с подгонкой рамки (размер блока зависит от самых больших значений ключей). */
+    private fun afterTextKeys(id: Int) {
+        refreshText()
+        scheduleTextRender(id)
+        pushScene()
+        markDirty()
+    }
+
+    /**
+     * Параметр текста [k] ([TextFxTracks]): если на кадре есть ключ, у параметра уже есть ключи или включён автоключ,
+     * правка ставит ключ на текущем кадре (как в After Effects с включённым секундомером); иначе меняется само значение.
+     */
+    fun setTextParam(k: Int, value: Float) {
+        if (_playing.value || k !in 0 until TextFxTracks.COUNT || !value.isFinite()) return
+        val m = selectedText() ?: return
+        val id = TextFxTracks.id(m.id, k)
+        val f = _frame.value
+        val v = TextFxTracks.clamp(k, value)
+        val anim = _animation.value
+        if (anim.hasKey(id, f) || anim.hasTrack(id) || autoKeyEnabled()) {
+            checkpoint("textkey$id:$f")
+            _animation.value = anim.withKey(id, f, LayerTransform(dx = v))
+            base.remove(id)
+            afterTextKeys(m.id)
+        } else editSelectedText { base.remove(id); it.copy(fx = TextFxTracks.set(it.fx, k, v)) }
+    }
+
+    /** Ключ параметра текста [k] на текущем кадре с его текущим значением. */
+    fun addTextKey(k: Int) {
+        if (_playing.value || k !in 0 until TextFxTracks.COUNT) return
+        val m = selectedText() ?: return
+        val id = TextFxTracks.id(m.id, k)
+        val f = _frame.value
+        if (_animation.value.hasKey(id, f)) return
+        checkpoint("textkey", force = true)
+        val v = TextFxTracks.value(m.id, m.fx, k, f.toFloat(), _animation.value.tracks, base)
+        _animation.value = _animation.value.withKey(id, f, LayerTransform(dx = v))
+        afterTextKeys(m.id)
+    }
+
+    /** Удаляет ключ параметра текста [k] на текущем кадре; после последнего ключа значение остаётся прежним. */
+    fun deleteTextKey(k: Int) {
+        if (_playing.value || k !in 0 until TextFxTracks.COUNT) return
+        val m = selectedText() ?: return
+        val id = TextFxTracks.id(m.id, k)
+        val f = _frame.value
+        if (!_animation.value.hasKey(id, f)) return
+        checkpoint("textkeydel", force = true)
+        val (next, last) = _animation.value.withoutKey(id, f)
+        _animation.value = next
+        if (last != null) base[id] = LayerTransform(dx = last.dx)
+        afterTextKeys(m.id)
+    }
+
+    /** Ключи и значение после ключей параметров [ks] слоя [layer] убираются (эффект выключили; Undo вернёт). */
+    private fun clearTextParams(layer: Int, vararg ks: Int) {
+        var anim = _animation.value
+        for (k in ks) { val id = TextFxTracks.id(layer, k); anim = anim.copy(tracks = anim.tracks - id); base.remove(id) }
+        _animation.value = anim
+    }
+
+    /** «Тряска» вкл/выкл: выключение убирает и ключи силы и частоты. */
+    fun setTextShake(on: Boolean) = editSelectedText {
+        if (!on) clearTextParams(it.id, TextFxTracks.SHAKE, TextFxTracks.SHAKE_HZ)
+        it.copy(fx = it.fx.copy(shake = if (on) 0.3f else 0f))
+    }
+
+    /** «Изгиб дуги» вкл/выкл (раскладка «Прямая строка»): выключение убирает и ключи изгиба. */
+    fun setTextBend(on: Boolean) = editSelectedText {
+        if (!on) clearTextParams(it.id, TextFxTracks.BEND)
+        it.copy(fx = it.fx.copy(pathBend = if (on) 40f else 0f))
+    }
+
+    /** Ширина самой длинной строки - оценка для размера фигуры по умолчанию (без измерения шрифтом). */
+    private fun textLineEstimate(m: MediaItem): Float {
+        val fps = _animation.value.settings.fps.coerceAtLeast(1)
+        val s = if (m.fx.counter) com.vibetoon.domain.project.TextFxMath.counterWidest(m.text, m.fx, fps) else m.text
+        val chars = s.split('\n').maxOf { it.length }.coerceAtLeast(1)
+        return chars * textSizeOf(m) * 0.55f
+    }
+
+    private fun textSizeOf(m: MediaItem): Float =
+        com.vibetoon.domain.project.TextSizing.size(m.textSize, TextRenderer.MIN_SIZE, TextRenderer.MAX_SIZE)
+
+    /** Фигура [fx] с размером по умолчанию для этого текста (явные числа: путь не зависит от измерения шрифта). */
+    private fun withPathDims(m: MediaItem, fx: com.vibetoon.domain.project.TextFx): com.vibetoon.domain.project.TextFx {
+        if (fx.pathKind == TextPathMath.KIND_CUSTOM) return fx
+        val d = TextPathMath.dims(fx.copy(pathW = 0f, pathH = 0f), textLineEstimate(m), textSizeOf(m))
+        return fx.copy(pathW = d[0], pathH = d[1])
+    }
+
+    /** Раскладка текста: прямая строка (с дугой «Изгиб») или по пути. */
+    fun setTextLayout(onPath: Boolean) {
+        if (_playing.value) return
+        if (!onPath) _textPathDraw.value = false
+        editSelectedText { m ->
+            val fx = m.fx.copy(layout = if (onPath) com.vibetoon.domain.project.TextFx.LAYOUT_PATH else com.vibetoon.domain.project.TextFx.LAYOUT_LINE)
+            m.copy(fx = if (onPath && fx.pathW == 0f && fx.pathKind != TextPathMath.KIND_CUSTOM) withPathDims(m, fx) else fx)
+        }
+        refreshPathOverlay()
+    }
+
+    /** Фигура пути: круг, овал, прямоугольник, прямая, дуга или свой путь (тогда включается «Кисть пути», если пути ещё нет). */
+    fun setTextPathKind(kind: Int) {
+        if (_playing.value || kind !in TextPathMath.KINDS) return
+        val m = selectedText() ?: return
+        editSelectedText { it.copy(fx = withPathDims(it, it.fx.copy(layout = com.vibetoon.domain.project.TextFx.LAYOUT_PATH, pathKind = kind))) }
+        if (kind == TextPathMath.KIND_CUSTOM && m.fx.pathPts.size < 4) setTextPathDraw(true) else refreshPathOverlay()
+    }
+
+    /** Числовой параметр фигуры или движения по пути (размер, скругление, поворот, скорость). */
+    fun setTextPathValue(change: (com.vibetoon.domain.project.TextFx) -> com.vibetoon.domain.project.TextFx) {
+        if (_playing.value) return
+        editSelectedText { m ->
+            val fx = change(m.fx)
+            m.copy(fx = fx.copy(
+                pathW = if (fx.pathW.isFinite()) fx.pathW.coerceIn(-TextPathMath.MAX_DIM, TextPathMath.MAX_DIM) else m.fx.pathW,
+                pathH = if (fx.pathH.isFinite()) fx.pathH.coerceIn(-TextPathMath.MAX_DIM, TextPathMath.MAX_DIM) else m.fx.pathH,
+                pathCorner = if (fx.pathCorner.isFinite()) fx.pathCorner.coerceIn(0f, 1f) else m.fx.pathCorner,
+                pathRot = if (fx.pathRot.isFinite()) fx.pathRot else m.fx.pathRot,
+                pathSpeed = if (fx.pathSpeed.isFinite()) fx.pathSpeed.coerceIn(-1000f, 1000f) else m.fx.pathSpeed
+            ))
+        }
+        refreshPathOverlay()
+    }
+
+    fun setTextPathDraw(on: Boolean) {
+        if (on && (selectedText() == null || _playing.value)) { _state.value = UiState.Message("Сначала выберите текстовый слой"); return }
+        if (on && _boneMode.value) setBoneMode(false)
+        if (on) _pathDraw.value = false
+        _textPathDraw.value = on
+        pathStroke = null
+        refreshText()
+        refreshPathOverlay()
+        _state.value = UiState.Message(if (on) "Проведите пальцем или стилусом по холсту: текст ляжет на нарисованный путь" else "Кисть пути выключена")
+    }
+
+    /** Мир текстового слоя: точка блока текста (координаты холста без трансформации слоя) -> холст с трансформацией. */
+    private fun textWorld(m: MediaItem): Affine2D? {
+        val q = texQuad(m.id) ?: return null
+        return com.vibetoon.domain.anim.PathLayerMath.quadMap(q, m.x.roundToInt().toFloat(), m.y.roundToInt().toFloat(),
+            m.w.roundToInt().coerceAtLeast(1).toFloat(), m.h.roundToInt().coerceAtLeast(1).toFloat())
+    }
+
+    /** Центр блока текста (там начало координат пути) в координатах слоя. */
+    private fun textCenter(m: MediaItem): Pair<Float, Float> =
+        (m.x.roundToInt() + m.w.roundToInt().coerceAtLeast(1) / 2f) to (m.y.roundToInt() + m.h.roundToInt().coerceAtLeast(1) / 2f)
+
+    /** Путь текста (тот же кэш, что у отрисовки) или null - текст не на пути. */
+    private fun textPathOf(m: MediaItem): com.vibetoon.domain.anim.PathLayerMath.Path? =
+        if (!m.fx.onPath) null else TextPathMath.cached(m.fx, textLineEstimate(m), textSizeOf(m))
+
+    /** Жест «Кисти пути» закончен: точки холста -> координаты от центра текста, сглаживание, путь текста. */
+    private fun textPathUp(pts: List<Float>?) {
+        val m = selectedText()
+        if (m != null && pts != null) {
+            val w = textWorld(m)?.inverse()
+            val (cx, cy) = textCenter(m)
+            // поворот фигуры применяется к своему пути тоже: нарисованное поворачивается обратно, чтобы лечь как провели
+            val r = Math.toRadians(-m.fx.pathRot.toDouble())
+            val c = kotlin.math.cos(r).toFloat(); val sn = kotlin.math.sin(r).toFloat()
+            val local = ArrayList<Float>(pts.size)
+            for (k in 0 until pts.size / 2) {
+                val x0 = pts[k * 2]; val y0 = pts[k * 2 + 1]
+                val lx = (w?.applyX(x0, y0) ?: x0) - cx
+                val ly = (w?.applyY(x0, y0) ?: y0) - cy
+                local += lx * c - ly * sn; local += lx * sn + ly * c
+            }
+            val smooth = TextPathMath.smoothStroke(local)
+            if (smooth != null) {
+                _textPathDraw.value = false
+                editSelectedText { it.copy(fx = it.fx.copy(layout = com.vibetoon.domain.project.TextFx.LAYOUT_PATH, pathKind = TextPathMath.KIND_CUSTOM,
+                    pathPts = smooth.first, pathClosed = smooth.second, pathReverse = false)) }
+                _state.value = UiState.Message("Путь текста нарисован")
+            } else _state.value = UiState.Message("Слишком короткий путь: проведите пальцем дальше")
+        }
+        refreshPathOverlay()
     }
 
     /** Текстура медиа-слоя из файла проекта (текст рисуется заново из его свойств). */
@@ -3370,6 +3616,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _selected.value = primary
         if (primary != null && media.any { it.id == primary && it.kind == MediaKind.BONES }) activeBoneLayer = primary   // спринт 38
         if (_pathDraw.value && (primary == null || media.none { it.id == primary && it.kind == MediaKind.PATH })) { _pathDraw.value = false; pathStroke = null }
+        if (_textPathDraw.value && (primary == null || media.none { it.id == primary && it.isText })) { _textPathDraw.value = false; pathStroke = null }   // 0.6.3
         refreshPathOverlay()
         // размер текстуры заранее: первый мазок, заливка или выделение не ждут (спринт 50: при любом инструменте, и у слоёв PSD)
         if (primary != null) (paintTargetId() ?: primaryLeafLayer())?.let { requestPaintSize(it) }
@@ -3484,6 +3731,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tracks = _animation.value.tracks
         for (id in _selection.value) if (tracks[id]?.keyAt(f) != null) out += id
         for (id in _selection.value) if (id < BONE_ID_BASE) com.vibetoon.domain.anim.PathLayerMath.progressId(id).let { if (tracks[it]?.keyAt(f) != null) out += it }   // спринт 38: положение на пути
+        for (id in _selection.value) if (id in 0 until BONE_ID_BASE) for (tid in TextFxTracks.ids(id)) if (tracks[tid]?.keyAt(f) != null) out += tid   // 0.6.3: параметры текста
         warpTarget()?.let { t ->
             for ((id, tr) in tracks) {
                 val mine = (WarpMath.isPointId(id) && (id - WarpMath.ID_BASE) / WarpMath.POINTS == t) ||
@@ -4016,6 +4264,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_playing.value) {
             turbTarget()?.let { id -> if (id in turbLayers) _turb.value = turbEffective(id) }
             refreshFxState()
+            // 0.6.3: значения ключей текста на этом кадре - в панель; правка ключей на том же кадре перерисовывает текст
+            if (_textState.value != null) refreshText()
+            updateTextFx(_frame.value)
         }
         refreshBoneOverlay()
         updateSelectionFrame(overlays = false)   // спринт 54: Warp/Mesh/Perspective уже обновил refreshBoneOverlay
@@ -4025,6 +4276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun refreshPanelsAfterPlay() {
         turbTarget()?.let { id -> if (id in turbLayers) _turb.value = turbEffective(id) }
+        if (_textState.value != null) refreshText()   // 0.6.3
         refreshFxState()
         refreshInspector()
     }
@@ -4146,7 +4398,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Пивот правится только в обычном режиме Transform (не кости/деформации/рисование). */
-    private fun pivotToolActive(): Boolean = appSettings()?.pivotEditing != false && !_boneMode.value && !_warpTool.value && !_pathDraw.value &&
+    private fun pivotToolActive(): Boolean = appSettings()?.pivotEditing != false && !_boneMode.value && !_warpTool.value && !_pathDraw.value && !_textPathDraw.value &&
         !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
         _selected.value.let { it != null && it < BONE_ID_BASE }
 
@@ -4244,7 +4496,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ручки рамки слоя: режим Transform, один выделенный слой (не кость), не Play и не заблокирован. */
     private fun handlesActive(): Boolean = appSettings()?.transformHandles != false && !_playing.value && !_boneMode.value && !_warpTool.value &&
-        !_pathDraw.value && !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
+        !_pathDraw.value && !_textPathDraw.value && !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
         _selected.value.let { it != null && it < BONE_ID_BASE && !isLockedId(it) } && transformTargets().size == 1
 
     /** Рамка ручек на экране: 8 float (углы слоя (0,0), (1,0), (1,1), (0,1)) + 2 float опорной точки; null - ручек нет. */
@@ -4648,6 +4900,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun restore(snap: Snapshot) {
         val oldMedia = media.toList()
+        val oldTextKeys = textKeySignature()   // 0.6.3: Undo/Redo ключей текста перерисовывает текст
         lastCheckKey = null
         _cropDraft.value = null   // спринт 45: черновик рамки «Обрезки» не переживает Undo/Redo
         base.clear(); base.putAll(snap.base)
@@ -4711,12 +4964,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         invalidateFormsIfChanged()   // Undo/Redo ключей времени формы не пересъёмка; правка содержимого символа - пересъёмка
         pushScene()
         // текст, у которого изменилось содержимое, перерисовывается заново
+        val newTextKeys = textKeySignature()
         val changedText = media.filter { m ->
             m.isText && oldMedia.firstOrNull { it.id == m.id }.let { o ->
                 o != null && (o.text != m.text || o.textColor != m.textColor || o.font != m.font || o.textSize != m.textSize ||
                     o.gradient != m.gradient || o.gradientAngle != m.gradientAngle || o.fx != m.fx ||
                     o.stroke != m.stroke || o.strokeWidth != m.strokeWidth || o.strokeColor != m.strokeColor ||
-                    o.textAlign != m.textAlign || o.lineSpacing != m.lineSpacing || o.letterSpacing != m.letterSpacing || o.textDir != m.textDir)
+                    o.textAlign != m.textAlign || o.lineSpacing != m.lineSpacing || o.letterSpacing != m.letterSpacing || o.textDir != m.textDir ||
+                    oldTextKeys[m.id] != newTextKeys[m.id])
             }
         }
         if (changedText.isNotEmpty()) rerenderTexts(changedText)
@@ -4726,6 +4981,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         updateCells(_frame.value)
         refreshOnion()
         markDirty()
+    }
+
+    /** 0.6.3: ключи и значения параметров текста по слоям (сравнение до и после Undo/Redo). */
+    private fun textKeySignature(): Map<Int, List<Any?>> {
+        val tracks = _animation.value.tracks
+        val out = HashMap<Int, List<Any?>>()
+        for (m in media) if (m.isText) out[m.id] = TextFxTracks.ids(m.id).flatMap { listOf(tracks[it]?.keys, base[it]) }
+        return out
     }
 
     private fun rerenderTexts(items: List<MediaItem>) {
@@ -4921,6 +5184,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val ok = runCatching { projects.fileOf(pid, c.file).copyTo(projects.mediaFile(pid, name), overwrite = true) }.isSuccess
             if (ok) c.copy(file = "assets/$name") else c
         })
+        if (item.isText) {   // 0.6.3: ключи параметров текста (тряска, изгиб, положение на пути) - вместе со слоем или значением кадра
+            if (withAnimation) for (k in 0 until TextFxTracks.COUNT) {
+                val a = TextFxTracks.id(id, k); val b = TextFxTracks.id(newId, k)
+                base[a]?.let { base[b] = it }
+                _animation.value.tracks[a]?.let { tr -> _animation.value = _animation.value.copy(tracks = _animation.value.tracks + (b to AnimationTrack(b, tr.keys))) }
+            } else copy = copy.copy(fx = textFxNow(item, _frame.value))
+        }
         media += copy
         _clips.value[id]?.let { _clips.value = _clips.value + (newId to it) }
         if (withAnimation) {
@@ -5480,7 +5750,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 m.kind == MediaKind.VIDEO -> { videoFrames.forget(id); videos = true }
                 m.kind == MediaKind.IMAGE && m.cells.isNotEmpty() -> { cellShown.remove(id); cells = true }
-                m.isText && m.fx.animated -> { textFxKeys.remove(id); fx = true }
+                m.isText && textAnimated(m) -> { textFxKeys.remove(id); fx = true }
                 else -> viewModelScope.launch {
                     runCatching { withContext(decodeDispatcher) { uploadTextureFor(pid, m) } }
                         .onFailure { Log.w("VT/Tex", "texture ${m.id} not reloaded: ${it.message}") }
@@ -7341,7 +7611,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // экспорт и так грузит на каждом своём кадре
         val ids = residency.toReload(media.map { it.id }.toIntArray(), Long.MAX_VALUE - 1)
         val statics = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }
-            .filter { (it.kind == MediaKind.IMAGE && it.cells.isEmpty()) || (it.isText && !it.fx.animated) }
+            .filter { (it.kind == MediaKind.IMAGE && it.cells.isEmpty()) || (it.isText && !textAnimated(it)) }
         for (id in ids) if (media.firstOrNull { it.id == id }?.cells?.isNotEmpty() == true) cellShown.remove(id)
         if (statics.isEmpty()) return
         Log.i("VT/Export", "reloading ${statics.size} evicted textures before export")
@@ -8411,11 +8681,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Message("Слой PSD уже растровый: рисуйте, выделяйте и отделяйте части прямо на нём"); return
         }
         if (m == null || !m.isText) { _state.value = UiState.Message("Слой уже растровый"); return }
+        val fxNow = textFxNow(m, _frame.value)   // 0.6.3: как на текущем кадре (с ключами текста)
+        val fxBox = textFxBox(m)
         viewModelScope.launch {
             val fps = _animation.value.settings.fps.coerceAtLeast(1)
             val file = "m$id.png"
             val size = withContext(decodeDispatcher) {
-                val r = textRenderer.renderFx(m.text, m.textColor.toInt(), m.font, m.textSize, m.gradient, m.gradientAngle, m.fx, _frame.value.toFloat() / fps, fps, if (m.stroke) m.strokeWidth else 0f, m.strokeColor.toInt(), m.textAlign, m.lineSpacing, m.letterSpacing, m.textDir)
+                val r = textRenderer.renderFx(m.text, m.textColor.toInt(), m.font, m.textSize, m.gradient, m.gradientAngle, fxNow, _frame.value.toFloat() / fps, fps, if (m.stroke) m.strokeWidth else 0f, m.strokeColor.toInt(), m.textAlign, m.lineSpacing, m.letterSpacing, m.textDir, fxBox)
                 projects.mediaFile(pid, file).outputStream().use { r.bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
                 RenderNative.uploadBitmap(id, r.bitmap)
                 val sz = r.bitmap.width to r.bitmap.height
@@ -17054,7 +17326,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sel = _selection.value
         val prim = _selected.value
         if (on) savedLayerSel = if (sel.none { it >= BONE_ID_BASE }) sel to prim else null
-        if (on) { _pathDraw.value = false; pathStroke = null }   // спринт 38
+        if (on) { _pathDraw.value = false; _textPathDraw.value = false; pathStroke = null }   // спринт 38; 0.6.3
         _boneMode.value = on
         val back = savedLayerSel
         if (!on && back != null) {
@@ -17159,6 +17431,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Палец опустился в режиме костей; true - жест забирает кость (иначе палец двигает камеру). */
     fun boneDown(sx: Float, sy: Float): Boolean {
         swallowTap = false
+        if (_textPathDraw.value && !_boneMode.value) return pathDown(sx, sy)   // 0.6.3: «Кисть пути» текста
         if (_pathDraw.value && !_boneMode.value) return pathDown(sx, sy)   // спринт 38: рисование пути слоя-пути
         if (_liquifyTool.value && !_boneMode.value && !_meshMode.value) return liquifyDown(sx, sy)
         if (_perspTool.value && !_boneMode.value && !_meshMode.value) return perspDown(sx, sy)
@@ -18383,6 +18656,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             skinLayers = com.vibetoon.domain.anim.BoneLayers.withoutSkinBones(skinLayers, goneBones)   // 0.4.9: и из скининга
         }
         for (id in all.toList()) if (id < BONE_ID_BASE) all += com.vibetoon.domain.anim.PathLayerMath.progressId(id)
+        for (id in all.toList()) if (id in 0 until BONE_ID_BASE) TextFxTracks.ids(id).forEach { all += it }   // 0.6.3: ключи параметров текста
         if (layerProps.values.any { it.mask in all || it.path in all } || layerProps.keys.any { it in all }) setProps(com.vibetoon.domain.model.LayerMasks.cleared(layerProps, all))
         for (id in all) { base.remove(id); override.remove(id) }
         _links.value = _links.value.filter { (c, p) -> c !in all && p !in all }
@@ -19392,7 +19666,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val warpSizesExp = warpGridSizes.toMap()
         val denseExp = denseWarps.toMap()
         val symMembers = if (symbol != null) symbolMembers(symbol) else null
-        val fxTexts = media.filter { it.isText && it.fx.animated && (symMembers == null || it.id in symMembers) }
+        val fxTexts = media.filter { it.isText && textAnimated(it) && (symMembers == null || it.id in symMembers) }
         val cellLayers = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() && (symMembers == null || it.id in symMembers) }
         val symInside = HashSet<Int>().also { st0 -> media.filter { it.kind == MediaKind.GROUP && it.symDur > 0 }.forEach { st0 += symbolMembers(it.id) } }
         val symInst = if (symbol == null) media.filter { it.kind == MediaKind.SYMBOL && it.id !in symInside } else emptyList()
@@ -19455,9 +19729,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             for (tm in fxTexts) {   // текст с эффектами: картинка этого кадра заливается в текстуру до отрисовки
                 val tSec = pf.toFloat() / fpsP
-                val render = { textRenderer.renderFx(tm.text, tm.textColor.toInt(), tm.font, tm.textSize, tm.gradient, tm.gradientAngle, tm.fx, tSec, fpsP, if (tm.stroke) tm.strokeWidth else 0f, tm.strokeColor.toInt(), tm.textAlign, tm.lineSpacing, tm.letterSpacing, tm.textDir).bitmap }
+                // 0.6.3: ключи параметров текста - из снимка анимации экспорта (как на холсте)
+                val tNow = com.vibetoon.domain.anim.TextFxTracks.at(tm.id, tm.fx, pf.toFloat(), anim.tracks, baseCopy)
+                val tBox = com.vibetoon.domain.anim.TextFxTracks.box(tm.id, tm.fx, anim.tracks, baseCopy)
+                val tKeyed = com.vibetoon.domain.anim.TextFxTracks.overridden(tm.id, anim.tracks, baseCopy)
+                val render = { textRenderer.renderFx(tm.text, tm.textColor.toInt(), tm.font, tm.textSize, tm.gradient, tm.gradientAngle, tNow, tSec, fpsP, if (tm.stroke) tm.strokeWidth else 0f, tm.strokeColor.toInt(), tm.textAlign, tm.lineSpacing, tm.letterSpacing, tm.textDir, tBox).bitmap }
                 if (shadow) { val b = render(); RenderNative.uploadShadowBitmap(tm.id, b); b.recycle(); continue }
-                plan += session!!.textures.plan(tm.id, "fx:" + tm.fx.stateKey(tSec, fpsP), 0L, render)
+                plan += session!!.textures.plan(tm.id, "fx:" + com.vibetoon.domain.anim.TextFxTracks.stateKey(tNow, tKeyed, tSec, fpsP), 0L, render)
             }
             val batch = if (session != null && plan.isNotEmpty()) session.textures.batch(plan).also { session.track(it) } else null
             // 0.5.9 (дополнение): эффекты на выбранных рисунках покадрового слоя - только на кадрах этих рисунков (как на холсте)

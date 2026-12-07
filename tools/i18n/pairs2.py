@@ -2986,4 +2986,32 @@ QR-код не распознан. Попробуйте более чёткий 
 Нужна физическая клавиатура. Отмена, повтор, копирование, вырезание и вставка фрагмента работают вместе с Ctrl.|A physical keyboard is needed. Undo, redo, copying, cutting and pasting a fragment work together with Ctrl.
 С клавиатурой: Ctrl+C, Ctrl+X, Ctrl+V.|With a keyboard: Ctrl+C, Ctrl+X, Ctrl+V.
 над холстом, когда включена «Заливка»|above the canvas, when “Fill” is on
+{} %/с|{} %/s
+Библиотека шрифтов|Font library
+Блоком|As a block
+Включите «Кисть пути» и проведите пальцем или стилусом по холсту|Turn on “Path brush” and swipe a finger or stylus across the canvas
+Диаметр|Diameter
+Замкнутый|Closed
+Кисть пути|Path brush
+Кисть пути выключена|Path brush is off
+Нарисуйте заново, чтобы заменить путь. Конец рядом с началом замыкает путь.|Draw again to replace the path. Ending near the start closes the path.
+Обратное направление|Reverse direction
+По буквам|Per letter
+По пути|Along a path
+Поворот пути|Path rotation
+Положение на пути|Position on path
+Правка поставит ключ на этом кадре|An edit will set a key on this frame
+Привязка|Anchor
+Проведите пальцем или стилусом по холсту: текст ляжет на нарисованный путь|Swipe a finger or stylus across the canvas: the text will follow the drawn path
+Прогиб|Sag
+Прямая|Straight line
+Прямая строка|Straight line of text
+Путь текста нарисован|Text path drawn
+Раскладка текста|Text layout
+Свои шрифты хранятся в приложении: они доступны во всех текстах и проектах без повторного выбора файла.|Your fonts are stored in the app: they are available in all texts and projects without picking the file again.
+Своих шрифтов пока нет|No custom fonts yet
+Свой путь|Custom path
+Скорость по пути|Speed along path
+Скругление углов|Corner rounding
+Сначала выберите текстовый слой|Select a text layer first
 """
