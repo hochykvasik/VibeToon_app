@@ -216,7 +216,9 @@ class Release064Test {
         assertTrue("com.vibetoon.domain.anim.FrameEcho.insertCopies(rs, echoCopies, this.roots)" in vm)
         assertTrue("for (c in echoCopies) c.tintRecord()?.let { out[c.id] = listOf(it) }" in vm)
         assertTrue("com.vibetoon.domain.anim.FrameEcho.withCopies(table0, echoCopies)" in vm)
-        assertTrue("sc.aliases = com.vibetoon.domain.anim.FrameEcho.aliases(sc.aliases, echoAliasPairs())" in vm)
+        // 0.6.7: псевдонимы копий - одно место (pushScene и таблица форм refreshFormAliases)
+        assertTrue("if (echoCopies.isEmpty()) base else com.vibetoon.domain.anim.FrameEcho.aliases(base, echoAliasPairs())" in vm)
+        assertTrue("sc.aliases = withEchoAliases(sc.aliases)" in vm)
         assertTrue("val fr = quant[id] ?: frame" in vm)
         // экспорт: те же копии, ступени и тонировка
         assertTrue("val echoBase = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf, roots = r)" in vm)   // 0.6.6: + водители EchoRig

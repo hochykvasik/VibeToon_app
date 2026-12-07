@@ -349,7 +349,13 @@ object SceneBuilder {
          */
         virtualNodes: Map<Int, Int> = emptyMap(),
         /** 0.6.6: узлы, которые ловятся касанием по пикселям с допуском ([FLAG_HIT_NEAR]; важнее [bboxHitIds]). */
-        nearHitIds: Set<Int> = emptySet()
+        nearHitIds: Set<Int> = emptySet(),
+        /**
+         * 0.6.7: «Движение по пути» со своим путём - id -> [dx, dy, поворот]: сдвиг C(s) - C(0) в осях пути (холст без
+         * трансформации слоя «Путь»). В отличие от [pathPlaces] опорная точка не встаёт в точку пути: слой едет от своего
+         * места, сдвиг переводится в оси родителя (M_parent⁻¹), трансформация слоя «Путь» поворачивает его через привязку.
+         */
+        pathShifts: Map<Int, FloatArray> = emptyMap()
     ): SceneData {
         // Камера: dx, dy - смещение центра кадра, scaleX - приближение, rotation - поворот вида
         val cam = transforms[cameraId]
@@ -399,9 +405,21 @@ object SceneBuilder {
         }
 
         val fitInv0 = rootWorld0.inverse() ?: Affine2D.IDENTITY
+        // Предпроход: для каждого узла локальная матрица и мир его родителя в дереве (без привязок).
+        val pw0 = HashMap<Int, Affine2D>()
+        val loc0 = HashMap<Int, Affine2D>()
         fun local(t: LayerTransform, px: Float, py: Float, id: Int = Int.MIN_VALUE): Affine2D {
             val pl = if (pathPlaces.isEmpty()) null else pathPlaces[id]
-            val m = if (pl == null) Affine2D.translate(px + t.dx, py + t.dy) * Affine2D.rotate(t.rotation) * Affine2D.scale(t.scaleX, t.scaleY)
+            val sh = if (pl != null || pathShifts.isEmpty()) null else pathShifts[id]
+            val m = if (pl == null && sh != null) {
+                // 0.6.7: свой путь эффекта - сдвиг от своего места: ΔP_local = M_parent⁻¹ · (C(s) - C(0)) (только линейная часть)
+                val par = pw0[id] ?: (if (SceneDomain.isMedia(id)) Affine2D.IDENTITY else rootWorld0)
+                val inv = Affine2D(par.a, par.b, par.c, par.d, 0f, 0f).inverse() ?: Affine2D.IDENTITY
+                val ox = inv.applyX(sh[0], sh[1]); val oy = inv.applyY(sh[0], sh[1])
+                val oa = sh.getOrElse(2) { 0f }
+                Affine2D.translate(px + t.dx + (if (ox.isFinite()) ox else 0f), py + t.dy + (if (oy.isFinite()) oy else 0f)) *
+                    Affine2D.rotate(t.rotation + (if (oa.isFinite()) oa else 0f)) * Affine2D.scale(t.scaleX, t.scaleY)
+            } else if (pl == null) Affine2D.translate(px + t.dx, py + t.dy) * Affine2D.rotate(t.rotation) * Affine2D.scale(t.scaleX, t.scaleY)
             else {
                 // спринт 38: слой на пути - опорная точка в точке пути (путь в координатах холста; у слоя PSD - через вписывание)
                 val media = id >= MEDIA_ID_BASE
@@ -449,15 +467,14 @@ object SceneBuilder {
             }
         }
 
-        // Предпроход: для каждого узла локальная матрица и мир его родителя в дереве (без привязок).
-        val pw0 = HashMap<Int, Affine2D>()
-        val loc0 = HashMap<Int, Affine2D>()
+        // (pw0/loc0 объявлены выше: 0.6.7 - сдвиг своего пути переводится в оси родителя)
         val leafNodes = HashMap<Int, LeafNode>()
-        if (links.isNotEmpty() || bones.isNotEmpty() || layerMasks.isNotEmpty()) {
+        if (links.isNotEmpty() || bones.isNotEmpty() || layerMasks.isNotEmpty() || pathShifts.isNotEmpty()) {
             fun pre(nodes: List<Node>, parentWorld0: Affine2D, parentMedia: Boolean) {
                 for (n in nodes) {
                     val parentWorld = crossed(parentWorld0, parentMedia, n.id)
                     val t = transforms[n.id] ?: LayerTransform()
+                    pw0[n.id] = parentWorld   // 0.6.7: до local() - сдвигу своего пути нужны оси родителя
                     val l = when (n) {
                         is GroupNode -> local(t, n.pivotX, n.pivotY, n.id)
                         is LeafNode -> local(t, leafPivots[n.id]?.first ?: (n.x + n.w / 2f), leafPivots[n.id]?.second ?: (n.y + n.h / 2f), n.id)

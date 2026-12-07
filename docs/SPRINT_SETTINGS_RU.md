@@ -233,6 +233,15 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.6.7: «Отголоски кадров» видны всегда, свой путь «Движения по пути» относительно объекта
+
+- **Псевдонимы копий (VM):** `withEchoAliases(base)` = `FrameEcho.aliases(base, echoAliasPairs())` — в `pushScene` и в `refreshFormAliases()` (таблица форм больше не стирает копии: загрузка рисунка, старт Play, пауза, формы). `prebuildPlayScene` в `finally` вызывает `updateEchoes()` (копии текущего кадра после сборки чужого).
+- **Пины копий:** `echoMeshOffsets(src, m, frame, base, anim, fx, memo)` — `MeshMath.offsets` + `PuppetMath.addTo` на кадре копии; память `echoArap` по ключу (слой << 32 | кадр), предел `ECHO_ARAP_LIMIT` = 96 (очистка целиком). Экспорт — то же через `pinl`/`lsz` без памяти.
+- **Свой путь (`domain/anim/LayerFx.kt`, `MovePath`):** `customIds(attach, fx, anim, frame)`, `shiftAt(id, list, path, anim, frame, fps, base, orient, out)` → [C(s).x − C(0).x, C(s).y − C(0).y, угол(s) − угол(0) при «По касательной»]; открытый путь — `fraction` туда и обратно, замкнутый — по кругу; `customShifts(...)`, `anchorStroke(pts, anchor)`, `customGuide(path, shift)`.
+- **`SceneBuilder.buildTree(…, pathShifts)`:** для id без `pathPlaces` — `translate(px + dx + ox, py + dy + oy) · rotate(r + oa) · scale · translate(−px, −py)`, где (ox, oy) = (линейная часть мира родителя)⁻¹ · сдвиг; мир родителя `pw0` пишется в предпроходе до `local()` (предпроход идёт и при непустом `pathShifts`). `pathPlaces` (спринт 38) главнее.
+- **VM:** `fxPathPlaces` убирает слои со своим путём из точек пути; `fxPathShifts(options)` — сдвиги слоёв и копий «Отголосков» (на кадре копии); экспорт — `customIds` + `customShifts` + копии. `attachToPath(id, pathId, keepOffset)` — из эффекта (`fxPathUp`, `chooseMovePath`) с `keepOffset = true` (сдвиг слоя не сбрасывается). `fxPathUp` — `anchorStroke(pts, restAnchor(id))`; `customPathGuide` — пунктир от `anchorNow(id)` в осях слоя «Путь».
+- **Настройки:** новых нет (`show_fx_paths_play` 0.6.6 — по умолчанию включена). **Переводы:** без новых строк, всего 3465. **Тесты:** `Release067Test` (10); пины `Release064Test` (псевдонимы копий), `Release065Test` (экспорт своего пути), `Release056Test` («Что нового в 0.4.8–0.6.7»).
+
 #### 0.6.6: касание текста по пути, «Нарисовать путь», траектория на Play, отголоски групп на костях и сетке, уроки
 
 - **Касание (`render/HitPolicy.h`, `Renderer::hitTest`):** флаг слоя `kHitNear` = 64 (`SceneBuilder.FLAG_HIT_NEAR`, важнее `FLAG_HIT_BBOX`) — непрозрачный тексель (> 20) в квадрате допуска `radius(screenLen, texW)` = 14 px экрана в текселях (1..`kMaxRadius` 48), выборка ≤ `kMaxSamples`² (13² = 169) + центр. `buildTree(…, nearHitIds)`; **VM** `pathTextIds()` — тексты с `fx.onPath`. Нативный `app/src/test/cpp/HitPolicyTest.cpp` — в CI.

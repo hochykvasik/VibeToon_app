@@ -2472,13 +2472,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshPathOverlay()
     }
 
-    /** 0.6.5: точки прикреплений с эффектом «Движение по пути» (свой путь): положение эффекта добавляется к положению на пути. */
+    /**
+     * 0.6.5: точки прикреплений с эффектом «Движение по пути» (свой путь). 0.6.7: такие слои больше не ставят опорную
+     * точку в точку пути - они едут от своего места сдвигом C(s) - C(0) ([fxPathShifts]); здесь их точки убираются.
+     */
     private fun fxPathPlaces(places: Map<Int, FloatArray>, options: com.vibetoon.domain.render.SceneOptions): Map<Int, FloatArray> {
-        if (options.attachments.isEmpty() || fxLayers.isEmpty()) return places
+        if (options.attachments.isEmpty() || fxLayers.isEmpty() || places.isEmpty()) return places
         val f = _frame.value
-        return com.vibetoon.domain.anim.MovePath.customPlaces(places, options.attachments, options.paths, fxAt(f), _animation.value, f, _animation.value.settings.fps) { lid ->
+        val ids = com.vibetoon.domain.anim.MovePath.customIds(options.attachments, fxAt(f), _animation.value, f)
+        return if (ids.isEmpty()) places else places - ids
+    }
+
+    /**
+     * 0.6.7: сдвиги своего пути «Движения по пути» этого кадра (вход SceneBuilder.pathShifts): ΔP = C(s) - C(0), s - из
+     * «Положения на пути», ключей «Положения» и интеграла «Скорости». Копии «Отголосков» таких слоёв - со сдвигом
+     * своего кадра (след повторяет путь).
+     */
+    private fun fxPathShifts(options: com.vibetoon.domain.render.SceneOptions): Map<Int, FloatArray> {
+        if (options.attachments.isEmpty() || fxLayers.isEmpty()) return emptyMap()
+        val f = _frame.value
+        val anim = _animation.value
+        val fps = anim.settings.fps
+        val own = com.vibetoon.domain.anim.MovePath.customShifts(options.attachments, options.paths, fxAt(f), anim, f, fps) { lid ->
             effective(com.vibetoon.domain.anim.PathLayerMath.progressId(lid)).dx
         }
+        if (echoCopies.isEmpty()) return own
+        var out: HashMap<Int, FloatArray>? = null
+        for (c in echoCopies) {
+            val a = options.attachments[c.src] ?: continue
+            val path = options.paths[a.path] ?: continue
+            val list = fxOf(c.src, c.frame) ?: continue
+            val sh = FloatArray(3)
+            val b = transformAt(com.vibetoon.domain.anim.PathLayerMath.progressId(c.src), c.frame).dx
+            if (com.vibetoon.domain.anim.MovePath.shiftAt(c.src, list, path, anim, c.frame, fps, b, a.orient, sh)) (out ?: HashMap(own).also { out = it })[c.id] = sh
+        }
+        return out ?: own
     }
 
     // ---- 0.6.5: свой путь «Движения по пути» прямо из эффекта ----
@@ -2535,7 +2563,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_playing.value || movePathIndex(id) < 0) return
         checkpoint("fx-path", force = true)
         setMovePathCustom(id)
-        if (layerProps[id]?.path != pathId) attachToPath(id, pathId) else { pushScene(); markDirty() }
+        if (layerProps[id]?.path != pathId) attachToPath(id, pathId, keepOffset = true) else { pushScene(); markDirty() }
         refreshFxState(); refreshPathOverlay()
     }
 
@@ -2546,8 +2574,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.6.6: случайный тап (без протяжки) не выключает рисование - ждём штрих
         if (pts == null || pts.size < 4) { refreshPathOverlay(); return }
         val cur = layerProps[id]?.path?.takeIf { it >= 0 }?.let { pid -> media.firstOrNull { it.id == pid && it.kind == MediaKind.PATH } }
+        // 0.6.7: путь привязан к объекту - начало штриха (s = 0) переносится в опорную точку слоя на его месте
+        val pts1 = com.vibetoon.domain.anim.MovePath.anchorStroke(pts, restAnchor(id))
         val w = cur?.let { pathWorld(it)?.inverse() }
-        val local = if (w == null) pts else (0 until pts.size / 2).flatMap { k -> listOf(w.applyX(pts[k * 2], pts[k * 2 + 1]), w.applyY(pts[k * 2], pts[k * 2 + 1])) }
+        val local = if (w == null) pts1 else (0 until pts1.size / 2).flatMap { k -> listOf(w.applyX(pts1[k * 2], pts1[k * 2 + 1]), w.applyY(pts1[k * 2], pts1[k * 2 + 1])) }
         val shape = com.vibetoon.domain.anim.PathLayerMath.fromStroke(local)
         if (shape == null) { _state.value = UiState.Message("Слишком короткий путь: проведите пальцем дальше"); refreshPathOverlay(); return }
         _fxPathDraw.value = false; fxPathTarget = null
@@ -2560,7 +2590,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val n = media.count { it.kind == MediaKind.PATH } + 1
             media += pathItem(MediaItem(pid, MediaKind.PATH, "${dn("Путь")} $n", ""), shape)
             rebuildLayers()
-            attachToPath(id, pid)
+            attachToPath(id, pid, keepOffset = true)
             _state.value = UiState.Message("Путь нарисован: слой едет по нему («Положение» и «Скорость» эффекта)")
         }
         refreshFxState(); refreshPathOverlay()
@@ -2594,6 +2624,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             toScreen(x, y).let { pts += it.first; pts += it.second }
         }
         return PathOverlay(pts, closed, emptyList(), false)
+    }
+
+    /**
+     * 0.6.7: пунктир своего пути «Движения по пути» слоя [id]: точки пути [p] слоя-пути [pm] относительно текущей точки
+     * C(s), приложенные к опорной точке слоя сейчас (в осях слоя «Путь»). null - у слоя нет такого эффекта на кадре.
+     */
+    private fun customPathGuide(id: Int, pm: MediaItem, p: com.vibetoon.domain.anim.PathLayerMath.Path): PathOverlay? {
+        val f = _frame.value
+        val list = fxOf(id, f) ?: return null
+        val anim = _animation.value
+        val orient = false   // пунктиру нужен только сдвиг
+        val sh = FloatArray(3)
+        val b = effective(com.vibetoon.domain.anim.PathLayerMath.progressId(id)).dx
+        if (!com.vibetoon.domain.anim.MovePath.shiftAt(id, list, p, anim, f, anim.settings.fps, b, orient, sh)) return null
+        val (ax, ay) = anchorNow(id) ?: return null
+        val w = pathWorld(pm) ?: Affine2D.IDENTITY
+        val g = com.vibetoon.domain.anim.MovePath.customGuide(p, sh) ?: return null
+        val pts = ArrayList<Float>(g.size)
+        for (k in 0 until g.size / 2) {
+            val x = ax + w.a * g[k * 2] + w.c * g[k * 2 + 1]
+            val y = ay + w.b * g[k * 2] + w.d * g[k * 2 + 1]
+            toScreen(x, y).let { pts += it.first; pts += it.second }
+        }
+        return PathOverlay(pts, p.closed, emptyList(), false)
+    }
+
+    /** 0.6.7: опорная точка слоя [id] на холсте сейчас (пивот или центр рамки). */
+    private fun anchorNow(id: Int): Pair<Float, Float>? {
+        pivotWorld(id)?.let { return it }
+        val q = scene?.selectionQuads?.get(id) ?: return null
+        return (q[0] + q[2] + q[4] + q[6]) / 4f to (q[1] + q[3] + q[5] + q[7]) / 4f
+    }
+
+    /**
+     * 0.6.7: опорная точка слоя [id] на его месте (без сдвига своего пути на этом кадре) - сюда встаёт начало
+     * нарисованного пути (s = 0). null - слоя нет в сцене (штрих остаётся как нарисован).
+     */
+    private fun restAnchor(id: Int): Pair<Float, Float>? {
+        val (ax, ay) = anchorNow(id) ?: return null
+        val pm = movePathLayer(id)?.let { (pid, _) -> media.firstOrNull { it.id == pid } } ?: return ax to ay
+        val p = com.vibetoon.domain.anim.PathLayerMath.pathOf(pm.vectors) ?: return ax to ay
+        val f = _frame.value
+        val list = fxOf(id, f) ?: return ax to ay
+        val sh = FloatArray(3)
+        val b = effective(com.vibetoon.domain.anim.PathLayerMath.progressId(id)).dx
+        if (!com.vibetoon.domain.anim.MovePath.shiftAt(id, list, p, _animation.value, f, _animation.value.settings.fps, b, false, sh)) return ax to ay
+        val w = pathWorld(pm) ?: Affine2D.IDENTITY
+        return (ax - (w.a * sh[0] + w.c * sh[1])) to (ay - (w.b * sh[0] + w.d * sh[1]))
     }
 
     /** Оси родителя слоя [id] на холсте (линейная часть): группа - по её рамке, слой PSD в корне - вписывание PSD. */
@@ -2647,6 +2725,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.6.5: фигура «Движения по пути» выбранного слоя - пунктиром (свой путь - пунктир слоя «Путь»)
         // 0.6.6: и в Play, если включены «Траектории эффектов при воспроизведении» (по умолчанию да)
         val fxGuide = com.vibetoon.domain.ui.FxTrajectory.visible(_playing.value, !_playing.value || fxPathsOnPlay(), _boneMode.value)
+        // 0.6.7: свой путь эффекта - пунктир от опорной точки слоя (слой едет по нему от своего места)
+        if (p != null && pm != null && sel != null && pm.id != sel && fxGuide && fxLayers[sel] != null) {
+            customPathGuide(sel, pm, p)?.let { g -> _pathOverlay.value = PathOverlay(g.pts, g.closed, draft, false); return }
+        }
         if (p == null && sel != null && fxGuide && fxLayers[sel] != null) {
             movePathGuide(sel)?.let { g -> _pathOverlay.value = PathOverlay(g.pts, g.closed, draft, false); return }
         }
@@ -2679,7 +2761,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun pathKeyAt(id: Int): Boolean = _animation.value.hasKey(com.vibetoon.domain.anim.PathLayerMath.progressId(id), _frame.value)
 
     /** Прикрепляет слой [id] к слою-пути [pathId]: привязка к пути (едет с его трансформацией) и опорная точка - на путь. */
-    fun attachToPath(id: Int, pathId: Int) {
+    fun attachToPath(id: Int, pathId: Int, keepOffset: Boolean = false) {
         if (_playing.value) return
         val pm = media.firstOrNull { it.id == pathId && it.kind == MediaKind.PATH } ?: return
         val item = media.firstOrNull { it.id == id }
@@ -2693,7 +2775,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pid = com.vibetoon.domain.anim.PathLayerMath.progressId(id)
         if (base[pid] == null && !_animation.value.hasTrack(pid)) base[pid] = LayerTransform(dx = 0f)
         // собственный сдвиг становится смещением от точки пути: без ключей трансформации он сбрасывается - слой встаёт на путь
-        if (!_animation.value.hasTrack(id)) base[id]?.let { base[id] = it.copy(dx = 0f, dy = 0f) }
+        // 0.6.7: свой путь «Движения по пути» ([keepOffset]) - слой едет от своего места: сдвиг не сбрасывается
+        if (!keepOffset && !_animation.value.hasTrack(id)) base[id]?.let { base[id] = it.copy(dx = 0f, dy = 0f) }
         override.remove(id)
         rebuildLayers(); pushScene(); markDirty()
         _pathRevision.value++
@@ -4231,6 +4314,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return t.copy(opacity = if (hidden) 0f else t.opacity * c.alpha)
     }
 
+    /** 0.6.7: таблица псевдонимов [base] плюс копии «Отголосков» этого кадра (единое место для pushScene и таблицы форм). */
+    private fun withEchoAliases(base: TextureAliases): TextureAliases =
+        if (echoCopies.isEmpty()) base else com.vibetoon.domain.anim.FrameEcho.aliases(base, echoAliasPairs())
+
     /** 0.6.4: текстуры копий: рисунок кадра копии из текстур Play (покадровый слой), иначе текстура самого слоя. */
     private fun echoAliasPairs(): List<Pair<Int, Int>> {
         if (echoCopies.isEmpty()) return emptyList()
@@ -4398,6 +4485,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxAt(_frame.value), _animation.value, _frame.value),
             layerMasks = options.layerMasks, maskSources = options.maskSources,
             pathPlaces = options.pathPlaces { lid -> effective(com.vibetoon.domain.anim.PathLayerMath.progressId(lid)).dx }.let { fxPathPlaces(it, options) } + tweenPathPlaces(options),
+            pathShifts = fxPathShifts(options),   // 0.6.7: свой путь эффекта - сдвиг от своего места
             virtualNodes = tweenVirtualNodes().let { com.vibetoon.domain.anim.EchoRig.merge(it, rig.virtualNodes) },   // 0.3.6: водители призраков твиннинга вне дерева (0.6.6: и отголосков)
             nearHitIds = pathTextIds(),   // 0.6.6: текст по пути - касание по буквам
             deformCache = deformCache, crops = cropTable())
@@ -4523,7 +4611,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // формы символов едут вместе со сценой: на любом кадре экземпляр показывает форму именно этого кадра
         if (projectId != null && !appBackground) sc.aliases = buildAliases(_frame.value, sc.textureIds)
         if (cached != null) updateEchoes()   // 0.6.4: копии этого кадра и для готовой сцены Play
-        if (echoCopies.isNotEmpty() && projectId != null && !appBackground) sc.aliases = com.vibetoon.domain.anim.FrameEcho.aliases(sc.aliases, echoAliasPairs())
+        if (echoCopies.isNotEmpty() && projectId != null && !appBackground) sc.aliases = withEchoAliases(sc.aliases)
         // спринт 45/46: обрезка слоёв уже в сцене (SceneBuilder: геометрия и таблица cropIds из одной рамки)
         scene = sc
         RenderHost.view?.setScene(sc)
@@ -6385,7 +6473,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Переставить таблицу форм в текущую сцену (форма готова / ключи времени изменились) без пересборки сцены. */
     private fun refreshFormAliases() {
         val sc = scene ?: return
-        val a = buildAliases(_frame.value)
+        // 0.6.7: и псевдонимы копий «Отголосков» - раньше таблица форм их стирала (после смены кадра, загрузки рисунка,
+        // старта Play и паузы копии оставались без текстуры и пропадали до следующей правки в инспекторе)
+        val a = withEchoAliases(buildAliases(_frame.value))
         val o = sc.aliases
         if (a.ids contentEquals o.ids && a.primary contentEquals o.primary && a.fallback contentEquals o.fallback && a.rects contentEquals o.rects) return
         sc.aliases = a
@@ -16670,11 +16760,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!c.leaf || (c.src in skinLayers && c.id !in echoRig.skins)) continue
             val m = meshLayers[c.src] ?: continue
             if (!meshApplies(c.src, c.frame)) continue
-            val off = runCatching { MeshMath.offsets(c.src, m, c.frame, base, _animation.value, _fx.value) }.getOrNull() ?: continue
+            val off = runCatching { echoMeshOffsets(c.src, m, c.frame, base, _animation.value, _fx.value, echoArap) }.getOrNull() ?: continue
             (out ?: HashMap(meshes).also { out = it })[c.id] = m to off
         }
         return out ?: meshes
     }
+
+    /**
+     * 0.6.7: сетка копии «Отголосков» в полной позе кадра копии: ключи вершин и пины (ARAP) на этом кадре - копия руки
+     * на сетке повторяет её изгиб, а не только сдвиг. Решение пинов запоминается по (слой, кадр) в [memo] (Play и
+     * скраббинг не решают одно и то же заново); экспорт передаёт свою таблицу.
+     */
+    private fun echoMeshOffsets(src: Int, m: Mesh, frame: Int, b: Map<Int, LayerTransform>, anim: com.vibetoon.domain.anim.Animation,
+                                fx: Boolean, memo: HashMap<Long, ArapMemo>?): FloatArray {
+        val v = MeshMath.offsets(src, m, frame, b, anim, fx)
+        val pins = pinLayers[src] ?: return v
+        if (pins.isEmpty()) return v
+        val (w, h) = layerSize(src) ?: return v
+        val poff = PuppetMath.offsets(src, pins.size, frame, b, anim, fx)
+        val lt = anim.evaluate(src, frame, b[src]); val sx = lt.scaleX; val sy = lt.scaleY
+        val key = (src.toLong() shl 32) or (frame.toLong() and 0xffffffffL)
+        val hit = memo?.get(key)
+        if (hit != null && hit.mesh === m && hit.pins === pins && hit.w == w && hit.h == h && hit.sx == sx && hit.sy == sy && hit.v.contentEquals(v) && hit.poff.contentEquals(poff)) return hit.out
+        val out = PuppetMath.addTo(m, v, pins, poff, w, h, sx, sy)
+        if (memo != null) {
+            if (memo.size >= ECHO_ARAP_LIMIT) memo.clear()
+            memo[key] = ArapMemo(m, pins, v, poff, w, h, sx, sy, out)
+        }
+        return out
+    }
+
+    /** 0.6.7: решения пинов копий «Отголосков» по (слой, кадр); не больше [ECHO_ARAP_LIMIT] записей. */
+    private val echoArap = HashMap<Long, ArapMemo>()
+    private val ECHO_ARAP_LIMIT = 96
 
     /**
      * 0.5.9: призрак кальки показывает соседний рисунок в его настоящем виде: призраку рисунка-хозяина сетки - та же
@@ -19764,6 +19882,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } finally {
             _frame.value = keep
             ghosts = keepGhosts
+            updateEchoes()   // 0.6.7: копии «Отголосков» - снова текущего кадра (сборка чужого кадра их подменяла)
         }
     }
 
@@ -20106,7 +20225,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         for (c in echoExp) {
                             val m = ml[c.src] ?: continue
                             if (!c.leaf || (c.src in sk && c.id !in rigExp.skins) || !com.vibetoon.domain.project.MeshScope.applies(mcExp[c.src], cellsExp[c.src].orEmpty(), c.frame)) continue
-                            put(c.id, m to MeshMath.offsets(c.src, m, c.frame, baseCopy, anim, true))
+                            // 0.6.7: и пины (ARAP) на кадре копии - как на холсте
+                            val v = MeshMath.offsets(c.src, m, c.frame, baseCopy, anim, true)
+                            val ps = pinl[c.src]; val sz = lsz[c.src]
+                            put(c.id, m to (if (ps != null && sz != null && ps.isNotEmpty()) anim.evaluate(c.src, c.frame, baseCopy[c.src]).let { lt ->
+                                PuppetMath.addTo(m, v, ps, PuppetMath.offsets(c.src, ps.size, c.frame, baseCopy, anim, true), sz.first, sz.second, lt.scaleX, lt.scaleY)
+                            } else v))
                         }
                     }
                 },
@@ -20117,7 +20241,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 layerMasks = sceneOptions.layerMasks, maskSources = sceneOptions.maskSources,
                 pathPlaces = sceneOptions.pathPlaces { lid -> com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx } }.let { pl ->
                     // 0.6.5: «Движение по пути» со своим путём - как на холсте
-                    com.vibetoon.domain.anim.MovePath.customPlaces(pl, sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps) { lid -> com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx } }
+                    // 0.6.7: такие слои едут сдвигом от своего места (pathShifts ниже), точка пути им не нужна
+                    com.vibetoon.domain.anim.MovePath.customIds(sceneOptions.attachments, fxf, anim, pf).let { ids -> if (ids.isEmpty()) pl else pl - ids }
+                },
+                pathShifts = com.vibetoon.domain.anim.MovePath.customShifts(sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps) { lid ->
+                    com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx }
+                }.let { own ->
+                    if (echoExp.isEmpty()) own else HashMap(own).apply {
+                        for (c in echoExp) {
+                            val a = sceneOptions.attachments[c.src] ?: continue
+                            val path = sceneOptions.paths[a.path] ?: continue
+                            val list = fxf[c.src] ?: continue
+                            val sh = FloatArray(3)
+                            val b = com.vibetoon.domain.anim.PathLayerMath.progressId(c.src).let { pidP -> anim.evaluate(pidP, c.frame, baseCopy[pidP]).dx }
+                            if (com.vibetoon.domain.anim.MovePath.shiftAt(c.src, list, path, anim, c.frame, st.fps, b, a.orient, sh)) put(c.id, sh)
+                        }
+                    }
                 },
                 virtualNodes = rigExp.virtualNodes,   // 0.6.6: водители-узлы копий «Отголосков»
                 deformCache = exportDeformCache, crops = cropsExp).also { sc ->

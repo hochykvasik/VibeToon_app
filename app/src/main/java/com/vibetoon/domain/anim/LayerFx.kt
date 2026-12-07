@@ -85,6 +85,89 @@ object MovePath {
         return out ?: places
     }
 
+    /**
+     * 0.6.7: слои со своим путём «Движения по пути» (прикреплены к слою «Путь», у эффекта «Фигура» = свой путь), у которых
+     * эффект действует на этом кадре. Их точка на пути - не место опорной точки, а сдвиг от своего места ([customShifts]).
+     */
+    fun customIds(attach: Map<Int, PathFollow.Attach>, fx: Map<Int, List<Effect>>, anim: Animation, frame: Int): Set<Int> {
+        if (attach.isEmpty() || fx.isEmpty()) return emptySet()
+        var out: HashSet<Int>? = null
+        for (id in attach.keys) {
+            val list = fx[id] ?: continue
+            if (list.none { it.type == EffectMath.MOVE_PATH }) continue
+            val cur = EffectTracks.at(id, list, anim, frame.toFloat())
+            if (list.indices.any { i -> list[i].type == EffectMath.MOVE_PATH && custom(cur[i].p) }) (out ?: HashSet<Int>().also { out = it }) += id
+        }
+        return out ?: emptySet()
+    }
+
+    /**
+     * 0.6.7: сдвиг слоя [id] по своему пути на кадре [frame] в [out] = [dx, dy, поворот] (единицы пути - холст без
+     * трансформации слоя «Путь»): ΔP = C(s) - C(0), где s - собственное «Положение на пути» [base] плюс «Положение» и
+     * интеграл «Скорости» эффекта. При s = 0 слой стоит на своём месте (раньше опорная точка прыгала в точку пути, и слой
+     * с ключами или в сдвинутой группе ехал в стороне от нарисованной кривой). Поворот «По касательной» - разница углов
+     * касательной (как у встроенных фигур). false - эффекта со своим путём нет или путь вырожден.
+     */
+    fun shiftAt(id: Int, list: List<Effect>, path: PathLayerMath.Path, anim: Animation, frame: Int, fps: Int, base: Float, orient0: Boolean, out: FloatArray): Boolean {
+        if (list.none { it.type == EffectMath.MOVE_PATH } || path.count < 2 || !(path.length > 0f)) return false
+        val cur = EffectTracks.at(id, list, anim, frame.toFloat())
+        var extra = 0f; var orient = orient0; var any = false
+        for ((i, e) in list.withIndex()) if (e.type == EffectMath.MOVE_PATH && custom(cur[i].p)) {
+            any = true
+            extra += EffectTracks.movePercent(id, e, cur[i], anim, frame, fps)
+            if (cur[i].p.getOrElse(5) { 1f } >= 0.5f) orient = true
+        }
+        if (!any) return false
+        val v = (if (base.isFinite()) base else 0f) + (if (extra.isFinite()) extra else 0f)
+        val pct = if (path.closed) v else fraction(v, false) * 100f
+        val p = PathLayerMath.place(path, pct)
+        val p0 = PathLayerMath.place(path, 0f)
+        out[0] = p.x - p0.x; out[1] = p.y - p0.y
+        out[2] = if (orient) p.angle - p0.angle else 0f
+        if (!out[0].isFinite() || !out[1].isFinite() || !out[2].isFinite()) { out[0] = 0f; out[1] = 0f; out[2] = 0f }
+        return true
+    }
+
+    /** 0.6.7: сдвиги всех слоёв со своим путём на кадре [frame] (вход SceneBuilder.pathShifts); [base] - «Положение на пути» слоя. */
+    fun customShifts(attach: Map<Int, PathFollow.Attach>, paths: Map<Int, PathLayerMath.Path>, fx: Map<Int, List<Effect>>,
+                     anim: Animation, frame: Int, fps: Int, base: (Int) -> Float): Map<Int, FloatArray> {
+        if (attach.isEmpty() || fx.isEmpty()) return emptyMap()
+        var out: HashMap<Int, FloatArray>? = null
+        for ((id, a) in attach) {
+            val list = fx[id] ?: continue
+            val path = paths[a.path] ?: continue
+            val s = FloatArray(3)
+            if (shiftAt(id, list, path, anim, frame, fps, base(id), a.orient, s)) (out ?: HashMap<Int, FloatArray>().also { out = it })[id] = s
+        }
+        return out ?: emptyMap()
+    }
+
+    /**
+     * 0.6.7: штрих «Нарисовать путь» [pts] (x, y, ...) переносится так, чтобы его начало (s = 0) совпало с опорной
+     * точкой слоя [anchor]; без опорной точки или пустой штрих - как есть.
+     */
+    fun anchorStroke(pts: List<Float>, anchor: Pair<Float, Float>?): List<Float> {
+        if (anchor == null || pts.size < 2) return pts
+        val dx = anchor.first - pts[0]; val dy = anchor.second - pts[1]
+        if (!dx.isFinite() || !dy.isFinite() || (dx == 0f && dy == 0f)) return pts
+        val out = ArrayList<Float>(pts.size)
+        for (k in pts.indices) out += pts[k] + if (k % 2 == 0) dx else dy
+        return out
+    }
+
+    /**
+     * 0.6.7: точки своего пути [path] относительно текущего места на нём (сдвиг [shift] от начала): пунктир, приложенный
+     * к опорной точке слоя сейчас, проходит через неё, а его начало - место слоя при s = 0. null - вырожденный путь.
+     */
+    fun customGuide(path: PathLayerMath.Path, shift: FloatArray): FloatArray? {
+        if (path.count < 2) return null
+        val p0 = PathLayerMath.place(path, 0f)
+        val ox = p0.x + shift[0]; val oy = p0.y + shift[1]
+        val out = FloatArray(path.count * 2)
+        for (k in 0 until path.count) { out[k * 2] = path.pts[k * 2] - ox; out[k * 2 + 1] = path.pts[k * 2 + 1] - oy }
+        return out
+    }
+
     /** Доля пути (0..1) из положения в процентах [percent]: замкнутый - по кругу, открытый - туда и обратно. */
     fun fraction(percent: Float, closed: Boolean): Float {
         val u = (if (percent.isFinite()) percent else 0f) / 100f
