@@ -233,6 +233,14 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.6.9: опорная точка при «Движении по пути», скорость клипа без потерь, кнопки «Клипа»
+
+- **Опорная точка (VM):** `livePivotWorld(id)` = `PivotMath.world(pw, liveTransform(id, pw), px, py)`; `liveTransform` — `effective(id)` + `EffectTracks.applyTransform` + `MovePath.shiftAt` своего пути через `MovePath.withShift(t, pw, sh)` (как `SceneBuilder.local`). По ней — `pivotScreen`, `pivotDown`, `layerHandleFrame`, `pivotMove` (`PivotMath.toLocal(pw, liveTransform(id, pw), …)`). `restPivot` (начало неподвижного пути) — по-прежнему `pivotWorld` (без эффекта). `pivotToContent` и `MovePath.contentPivot` удалены.
+- **Скорость клипа (`domain/anim/ClipRetime.kt`):** `Timing` (своя плашка, дорожки слоя/потомков/костей, плашки потомков, рисунки, ключи времени, громкость, эффекты), `Origin(base)` — время на 1x и до 24 полученных состояний (`matches`/`remember`, база не вытесняется); `retime(base, anchor, keyFactor, rateFactor, last, dur, native, ownClip, fps)` — кадры через `ClipSpeed.retimeAll`, параметры-скорости (`rateParams`: Spin p0, Swing p0, MOVE_PATH p4) и их ключи ×`rateFactor`, поправка «Положения» (p3) на разницу интегралов на кадре `anchor`; `lengthAt(base, target)`. VM: `speedOrigins` (сброс при открытии/закрытии), `speedTiming(id, subtree, boneIds)`; база — текущее время на 1x или пересчёт к 1x (`ClipSpeed.factors(…, 1f)`, `1f / clip.rateSpeed`) один раз. Видео/звук — то же для длины плашки.
+- **`Clip.rateSpeed`** (JSON `rspeed`, по умолчанию 1).
+- **UI:** `ClipTab` — `FlowRow`, `IconText(Icons.Default.FastRewind, "Реверс")`, `AcUnit`, `Repeat`; − / + — `Icons.Default.Remove`/`Add`.
+- **Настройки:** новых нет. **Переводы:** без новых строк, всего 3466. **Тесты:** `Release069Test` (10); пины `Release068Test` (без `pivotToContent`), `Release064Test` (5 вызовов `applyTransform`), `Sprint54WiringTest`/`Sprint55WiringTest` (пересчёт через `ClipRetime`), `Release056Test` («Что нового в 0.4.8–0.6.9»).
+
 #### 0.6.8: «Движение по пути» — неподвижный путь, «По касательной» только для поворота
 
 - **Причина дрейфа 0.6.7:** `movePathGuide` брал центр из `selectionQuads` (поза уже со сдвигом и поворотом эффекта) и `movePercent`, а `customPathGuide` — `shiftAt` текущего кадра: база пунктира ехала с объектом. `Attach.orient` у своего пути принудительно включал поворот.

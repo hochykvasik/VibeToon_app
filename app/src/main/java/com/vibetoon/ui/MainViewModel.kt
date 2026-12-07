@@ -399,6 +399,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var denseWarps: Map<Int, com.vibetoon.domain.anim.DenseWarpGrid> = emptyMap()
     /** Переопределения опорных точек узлов (пивотов): id -> (x, y) в координатах холста. */
     private var pivotOverrides: Map<Int, Pair<Float, Float>> = emptyMap()
+    /** 0.6.9: происхождение скорости клипа по слою (время на 1x) - только в памяти сеанса. */
+    private val speedOrigins = HashMap<Int, com.vibetoon.domain.anim.ClipRetime.Origin>()
+
     private val rasterTransactionGate = com.vibetoon.domain.raster.RasterTransactionGate()
     // При неизвестном исходе GL нельзя сохранять проект с потенциально рассогласованной текстурой.
     private var rasterRecoveryRequired = false
@@ -606,6 +609,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             warpGridSizes = data.warpGridSizes.toMap()
             denseWarps = data.denseWarps.toMap()
             pivotOverrides = data.pivots.toMap()
+            speedOrigins.clear()   // 0.6.9
             warpLayers = data.warps
             meshLayers = data.meshes
             meshCells = data.meshCells.filterKeys { it in data.meshes }
@@ -809,6 +813,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         warpGridSizes = emptyMap()
         denseWarps = emptyMap()
         pivotOverrides = emptyMap()
+        speedOrigins.clear()   // 0.6.9
         warpLayers = emptySet()
         meshLayers = emptyMap()
         meshCells = emptyMap()
@@ -2552,7 +2557,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_perspTool.value) setPerspTool(false)
         if (_liquifyTool.value) setLiquifyTool(false)
         _pathDraw.value = false; _textPathDraw.value = false
-        pivotToContent(id, history = true)   // 0.6.8: начало пути - в центре нарисованного
         fxPathTarget = id
         _fxPathDraw.value = true
         pathStroke = null
@@ -2566,7 +2570,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_playing.value || movePathIndex(id) < 0) return
         checkpoint("fx-path", force = true)
         setMovePathCustom(id)
-        pivotToContent(id)
         if (layerProps[id]?.path != pathId) attachToPath(id, pathId, keepOffset = true) else { pushScene(); markDirty() }
         refreshFxState(); refreshPathOverlay()
     }
@@ -4745,6 +4748,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return com.vibetoon.domain.render.PivotMath.world(pw, effective(id), px, py)
     }
 
+    /**
+     * 0.6.9: опорная точка узла [id] там, где он нарисован сейчас - с Spin/Swing, встроенной фигурой и своим путём
+     * «Движения по пути». Прицел и его перетаскивание - по ней: раньше прицел стоял в позе без эффекта (в начале пути),
+     * а объект ехал дальше по пути - точка «улетала» на кривую, а поставленная пальцем в центр объекта опорная точка
+     * сохранялась со сдвигом эффекта (объект ехал не центром по пути).
+     */
+    private fun livePivotWorld(id: Int): Pair<Float, Float>? {
+        val (px, py) = pivots[id] ?: return null
+        val pw = scene?.parentWorlds?.get(id) ?: return null
+        return com.vibetoon.domain.render.PivotMath.world(pw, liveTransform(id, pw), px, py)
+    }
+
+    /**
+     * 0.6.9: трансформация узла [id] как на холсте: ключи + эффекты-трансформации ([com.vibetoon.domain.anim.EffectTracks.applyTransform])
+     * + сдвиг и поворот своего пути, переведённые в оси родителя [pw] (как в SceneBuilder.local).
+     */
+    private fun liveTransform(id: Int, pw: Affine2D): LayerTransform {
+        val t0 = effective(id)
+        if (fxLayers.isEmpty()) return t0
+        val f = _frame.value
+        val anim = _animation.value
+        val fps = anim.settings.fps
+        val list = fxOf(id, f) ?: return t0
+        val t = com.vibetoon.domain.anim.EffectTracks.applyTransform(id, list, anim, f, fps, t0)
+        val pid = layerProps[id]?.path?.takeIf { it >= 0 } ?: return t
+        val pm = media.firstOrNull { it.id == pid && it.kind == MediaKind.PATH } ?: return t
+        val path = com.vibetoon.domain.anim.PathLayerMath.pathOfCached(pm.vectors) ?: return t
+        val sh = FloatArray(3)
+        val b = effective(com.vibetoon.domain.anim.PathLayerMath.progressId(id)).dx
+        if (!com.vibetoon.domain.anim.MovePath.shiftAt(id, list, path, anim, f, fps, b, sh)) return t
+        return com.vibetoon.domain.anim.MovePath.withShift(t, pw, sh)
+    }
+
     /** Пивот правится только в обычном режиме Transform (не кости/деформации/рисование). */
     private fun pivotToolActive(): Boolean = appSettings()?.pivotEditing != false && !_boneMode.value && !_warpTool.value && !pathDrawing() &&
         !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
@@ -4753,7 +4789,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Пивот в экранных координатах для оверлея. */
     fun pivotScreen(id: Int): Pair<Float, Float>? {
         if (!pivotToolActive()) return null
-        val (wx, wy) = pivotWorld(id) ?: return null
+        val (wx, wy) = livePivotWorld(id) ?: return null
         return toScreen(wx, wy)
     }
 
@@ -4780,22 +4816,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         markDirty()
     }
 
-    /**
-     * 0.6.8: «Движение по пути» на рисунке: по пути едет опорная точка (Pivot). У рисунка во весь холст опорная точка
-     * по умолчанию - центр холста, и путь начинался в стороне от нарисованного. Здесь она один раз переносится в центр
-     * нарисованного (без скачка картинки: сдвиг и ключи компенсируются, как при переносе пивота рукой). Своя опорная
-     * точка, обрезанный слой, группа или неизвестные границы - без изменений.
-     */
-    private fun pivotToContent(id: Int, history: Boolean = false) {
-        if (id in pivotOverrides || layerProps[id]?.crop != null || _playing.value) return
-        val l = layers.firstOrNull { it.id == id } ?: return
-        if (l.kind != com.vibetoon.nativebridge.LayerKind.LAYER || l.width <= 0 || l.height <= 0) return
-        val b = contentBox[id] ?: run { contentBoxScheduled(id); return }
-        val p = com.vibetoon.domain.anim.MovePath.contentPivot(l.x.toFloat(), l.y.toFloat(), l.width.toFloat(), l.height.toFloat(), b) ?: return
-        if (history) checkpoint("pivot", force = true)   // своя запись Undo, если вызывающий её не сделал
-        applyPivot(id, p.first, p.second)
-    }
-
     /** Пивот по умолчанию: центр рамки листа или центр рамки детей группы (без переопределения). */
     private fun defaultPivot(id: Int): Pair<Float, Float>? {
         if (id !in pivotOverrides) return pivots[id]
@@ -4816,7 +4836,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_playing.value || !pivotToolActive()) return false
         val id = _selected.value ?: return false
         val start = pivots[id] ?: return false
-        val (wx0, wy0) = pivotWorld(id) ?: return false
+        val (wx0, wy0) = livePivotWorld(id) ?: return false
         val sp = toScreen(wx0, wy0)
         if (kotlin.math.hypot(sx - sp.first, sy - sp.second) > PIVOT_HIT_PX) return false
         if (isLockedId(id)) { lockedNotice(); return false }
@@ -4843,7 +4863,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!snapped && kotlin.math.hypot(x - canvasW / 2f, y - canvasH / 2f) < snap) { x = canvasW / 2f; y = canvasH / 2f }
         val pw = scene?.parentWorlds?.get(id) ?: return
-        val (lx, ly) = com.vibetoon.domain.render.PivotMath.toLocal(pw, effective(id), px, py, x, y) ?: return
+        // 0.6.9: точка под пальцем - в позе, как нарисовано (с эффектом), иначе опорная точка сохранялась со сдвигом пути
+        val (lx, ly) = com.vibetoon.domain.render.PivotMath.toLocal(pw, liveTransform(id, pw), px, py, x, y) ?: return
         applyPivot(id, lx, ly)
     }
 
@@ -4873,7 +4894,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = com.vibetoon.domain.ui.HandleFrame.choose(appSettings()?.frameByDrawing != false, layerQ, handleContentQuad(id, layerQ))
         val out = FloatArray(10)
         for (i in 0..3) { val sp = toScreen(q[i * 2], q[i * 2 + 1]); out[i * 2] = sp.first; out[i * 2 + 1] = sp.second }
-        val (wx, wy) = pivotWorld(id) ?: return null
+        val (wx, wy) = livePivotWorld(id) ?: return null
         val pp = toScreen(wx, wy); out[8] = pp.first; out[9] = pp.second
         return if (out.all { it.isFinite() }) out else null
     }
@@ -9646,71 +9667,81 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val clip = clipOf(id)
         val st = _animation.value.settings
         val maxDur = TimeFormat.MAX_DURATION_FRAMES
+        val cr = com.vibetoon.domain.anim.ClipRetime
         if (nativeSpeed(id)) {
             if (kotlin.math.abs(clip.speed - target) < 0.005f) return
-            val len = Math.round(clip.length * clip.speed / target).coerceAtLeast(1)
+            // 0.6.9: длина на 1x запоминается - возврат на 1x без накопленного округления
+            val cur = cr.Timing(clip)
+            val org = speedOrigins[id]?.takeIf { it.matches(cur) }
+                ?: cr.Origin(cr.Timing(clip.copy(speed = 1f, end = clip.start + Math.round(clip.length * clip.speed).coerceAtLeast(1)))).also { speedOrigins[id] = it }
+            val len = cr.lengthAt(org.base.clip.length, target)
             val (dur, _) = com.vibetoon.domain.anim.ClipSpeed.durationFor(clip.start, len, st.durationFrames, maxDur)
             checkpoint("clipspeed$id", force = true)
             setDurationInPlace(dur)
-            storeClip(id, clip.copy(speed = target, end = clip.start + minOf(len, dur - clip.start)))
+            val next = if (target == 1f && org.base.clip.end <= dur) org.base.clip else org.base.clip.copy(speed = target, end = clip.start + minOf(len, dur - clip.start))
+            storeClip(id, next)
+            org.remember(cr.Timing(clipOf(id)))
             override.clear(); pushScene(); markDirty()
-            _state.value = UiState.Message("Скорость ${com.vibetoon.domain.anim.ClipSpeed.label(target)}: плашка ${clip.length} → ${minOf(len, dur - clip.start)} кадров")
+            _state.value = UiState.Message("Скорость ${com.vibetoon.domain.anim.ClipSpeed.label(target)}: плашка ${clip.length} → ${next.length} кадров")
             return
         }
         val current = com.vibetoon.domain.anim.ClipSpeed.clamp(clip.keySpeed * clip.speed)
         if (kotlin.math.abs(current - target) < 0.005f && clip.speed == 1f) return
         val anchor = clip.start
-        // спринт 55: старая скорость клипа (до спринта 54) влияла через animFrame только на трансформацию; все дорожки
-        // пересчитываются множителем keySpeed / target, длина плашки - (keySpeed * speed) / target (ClipSpeed.factors)
-        val fs = com.vibetoon.domain.anim.ClipSpeed.factors(clip.keySpeed, clip.speed, target)
-        val factor = fs.keys
-        val newLen = com.vibetoon.domain.anim.ClipSpeed.length(clip.length, fs.length)
-        val (dur, fits) = com.vibetoon.domain.anim.ClipSpeed.durationFor(anchor, newLen, st.durationFrames, maxDur)
-        val last = dur - 1
         val parentOf = layers.filter { it.parentId >= 0 }.associate { it.id to it.parentId }
         val subtree = HashSet<Int>().apply { add(id); addAll(SymbolMath.descendants(id, parentOf)) }
         val boneIds = _bones.value.filter { b -> b.layer in subtree }.map { it.id }
+        val native = subtree.filterTo(HashSet()) { nativeSpeed(it) }
+        // 0.6.9: время на 1x (происхождение) - любая скорость из него одним округлением, 1x - в точности исходное
+        val cur = speedTiming(id, subtree, boneIds)
+        val org = speedOrigins[id]?.takeIf { it.base.clip.start == anchor && it.matches(cur) } ?: run {
+            val base = if (clip.keySpeed == 1f && clip.speed == 1f && clip.rateSpeed == 1f) cur else {
+                // старый проект или правка на другой скорости: база 1x - пересчётом от текущего (как до 0.6.9, один раз)
+                val fs = com.vibetoon.domain.anim.ClipSpeed.factors(clip.keySpeed, clip.speed, 1f)
+                val len1 = com.vibetoon.domain.anim.ClipSpeed.length(clip.length, fs.length)
+                val (d1, _) = com.vibetoon.domain.anim.ClipSpeed.durationFor(anchor, len1, st.durationFrames, maxDur)
+                cr.retime(cur, anchor, fs.keys, 1f / clip.rateSpeed, d1 - 1, d1, native,
+                    clip.copy(end = anchor + minOf(len1, d1 - anchor), speed = 1f, keySpeed = 1f, rateSpeed = 1f), st.fps)
+            }
+            cr.Origin(base).also { speedOrigins[id] = it }
+        }
+        val base = org.base
+        val newLen = cr.lengthAt(base.clip.length, target)
+        val (dur, fits) = com.vibetoon.domain.anim.ClipSpeed.durationFor(anchor, newLen, st.durationFrames, maxDur)
+        val last = dur - 1
+        val ownEnd = anchor + minOf(newLen, dur - anchor)
+        val next = if (target == 1f) base.copy(clip = base.clip.copy(end = ownEnd))
+            else cr.retime(base, anchor, 1f / target, target, last, dur, native,
+                base.clip.copy(start = anchor, end = ownEnd, speed = 1f, keySpeed = target, rateSpeed = target), st.fps)
         checkpoint("clipspeed$id", force = true)
         setDurationInPlace(dur)
-        var anim = _animation.value
-        val done = HashSet<Int>()
-        fun retimeTrack(tid: Int, f: Float) {
-            val tr = anim.tracks[tid] ?: return
-            if (tr.isEmpty()) return
-            val nf = com.vibetoon.domain.anim.ClipSpeed.retimeAll(tr.keys.map { it.frame }, anchor, f, last)
-            anim = anim.copy(tracks = anim.tracks + (tid to AnimationTrack(tid, tr.keys.mapIndexed { i, k -> k.copy(frame = nf[i]) })))
-        }
-        for (node in subtree + boneIds) for (tid in TrackGroups.ids(node, anim.tracks)) if (done.add(tid)) retimeTrack(tid, factor)
-        _animation.value = anim
-        fun rt(f: Int) = com.vibetoon.domain.anim.ClipSpeed.retime(f, anchor, factor).coerceIn(0, last)
-        // потомки: плашки (видео и звук внутри - ещё и нативная скорость), рисунки, ключи времени, громкость
+        // дорожки: ровно набор базы (лишние - от состояния на другой скорости - снимаются)
+        val tracks = HashMap(_animation.value.tracks)
+        for (tid in cur.tracks.keys) if (tid !in next.tracks) tracks.remove(tid)
+        for ((tid, keys) in next.tracks) tracks[tid] = AnimationTrack(tid, keys)
+        _animation.value = _animation.value.copy(tracks = tracks)
         val clipsNow = _clips.value.toMutableMap()
-        for (node in subtree) {
-            if (node == id) continue
-            val c = clipsNow[node] ?: continue
-            val s0 = rt(c.start); val e0 = maxOf(s0 + 1, rt(c.end)).coerceAtMost(dur)
-            clipsNow[node] = c.copy(start = s0.coerceAtMost(dur - 1), end = e0,
-                speed = if (nativeSpeed(node)) com.vibetoon.domain.anim.ClipSpeed.clamp(c.speed / factor) else c.speed,
-                keySpeed = if (nativeSpeed(node)) c.keySpeed else com.vibetoon.domain.anim.ClipSpeed.clamp(c.keySpeed / factor))
-        }
+        for (node in cur.clips.keys) if (node !in next.clips) clipsNow.remove(node)
+        clipsNow.putAll(next.clips)
         _clips.value = clipsNow
-        val ownEnd = anchor + minOf(newLen, dur - anchor)
+        if (next.fx.isNotEmpty() || cur.fx.isNotEmpty()) {
+            var fx = fxLayers
+            for (node in cur.fx.keys) if (node !in next.fx) fx = fx - node
+            for ((node, list) in next.fx) fx = if (list.isEmpty()) fx - node else fx + (node to list)
+            fxLayers = fx
+            refreshFxState()
+        }
         var symbolsSynth = 0
         for (i in media.indices) {
             val m = media[i]
             if (m.id !in subtree) continue
             var n = m
-            if (m.cells.isNotEmpty()) {
-                val sorted = m.cells.sortedBy { it.start }
-                val starts = com.vibetoon.domain.anim.ClipSpeed.retimeAll(sorted.map { it.start }, anchor, factor, last)
-                n = n.copy(cells = sorted.mapIndexed { k, c -> c.copy(start = starts[k], hold = if (c.hold > 0) Math.round(c.hold * factor).coerceAtLeast(1) else 0) })
-            }
+            next.cells[m.id]?.let { if (it != m.cells) n = n.copy(cells = it) }
+            next.volKeys[m.id]?.let { if (it != m.volKeys) n = n.copy(volKeys = it) }
             if (m.kind == MediaKind.SYMBOL) {
-                if (m.timeKeys.isNotEmpty()) {
-                    val sorted = m.timeKeys.sortedBy { it.frame }
-                    val fr = com.vibetoon.domain.anim.ClipSpeed.retimeAll(sorted.map { it.frame }, anchor, factor, last)
-                    n = n.copy(timeKeys = sorted.mapIndexed { k, t -> t.copy(frame = fr[k]) })
-                } else if (m.symLoop || m.symOnce) {
+                val tk = next.timeKeys[m.id] ?: m.timeKeys
+                if (tk.isNotEmpty() || target == 1f || !(m.symLoop || m.symOnce)) { if (tk != n.timeKeys) n = n.copy(timeKeys = tk) }
+                else {
                     // содержимое символа (Цикл / Один раз) тоже идёт со скоростью: ключи времени по проходам
                     val def = media.firstOrNull { it.id == m.symRef }
                     val ic = if (m.id == id) Clip(anchor, ownEnd) else (clipsNow[m.id] ?: Clip(anchor, ownEnd))
@@ -9720,10 +9751,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (keys.size >= 2) { n = n.copy(timeKeys = keys); symbolsSynth++ }
                 }
             }
-            if (m.volKeys.isNotEmpty()) n = n.copy(volKeys = m.volKeys.map { it.copy(frame = rt(it.frame)) }.distinctBy { it.frame }.sortedBy { it.frame })
             if (n !== m) media[i] = n
         }
-        storeClip(id, clip.copy(start = anchor, end = ownEnd, speed = 1f, keySpeed = target))
+        storeClip(id, next.clip)
+        org.remember(speedTiming(id, subtree, boneIds))
         override.clear()
         rebuildLayers()
         refreshSymbolState()
@@ -9732,12 +9763,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushScene()
         markDirty()
         val label = com.vibetoon.domain.anim.ClipSpeed.label(target)
-        val newShown = ownEnd - anchor
+        val newShown = clipOf(id).length
         _state.value = UiState.Message(when {
             !fits -> "Скорость $label: плашка ${clip.length} → $newShown кадров, проект продлён до предела $dur кадров"
             dur != st.durationFrames -> "Скорость $label: ключи и рисунки слоя пересчитаны, плашка ${clip.length} → $newShown кадров, проект продлён до $dur кадров"
             else -> "Скорость $label: ключи и рисунки слоя пересчитаны, плашка ${clip.length} → $newShown кадров"
         })
+    }
+
+    /** 0.6.9: время слоя [id], его потомков [subtree] и костей [boneIds], которое меняет скорость клипа. */
+    private fun speedTiming(id: Int, subtree: Set<Int>, boneIds: List<Int>): com.vibetoon.domain.anim.ClipRetime.Timing {
+        val anim = _animation.value
+        val tracks = HashMap<Int, List<com.vibetoon.domain.anim.Keyframe>>()
+        for (node in subtree + boneIds) for (tid in TrackGroups.ids(node, anim.tracks)) anim.tracks[tid]?.let { if (it.keys.isNotEmpty()) tracks[tid] = it.keys }
+        val clips = HashMap<Int, Clip>()
+        val fx = HashMap<Int, List<Effect>>()
+        for (node in subtree) {
+            if (node != id) _clips.value[node]?.let { clips[node] = it }
+            fxLayers[node]?.let { if (it.isNotEmpty()) fx[node] = it }
+        }
+        val cells = HashMap<Int, List<com.vibetoon.domain.project.FrameCell>>()
+        val timeKeys = HashMap<Int, List<com.vibetoon.domain.project.TimeKey>>()
+        val volKeys = HashMap<Int, List<com.vibetoon.domain.project.VolKey>>()
+        for (m in media) {
+            if (m.id !in subtree) continue
+            if (m.cells.isNotEmpty()) cells[m.id] = m.cells
+            if (m.kind == MediaKind.SYMBOL) timeKeys[m.id] = m.timeKeys
+            if (m.volKeys.isNotEmpty()) volKeys[m.id] = m.volKeys
+        }
+        return com.vibetoon.domain.anim.ClipRetime.Timing(clipOf(id), tracks, clips, cells, timeKeys, volKeys, fx)
     }
     fun toggleClipReverse() = editClip { it.copy(reverse = !it.reverse) }
     fun toggleClipFreeze() = editClip { it.copy(freeze = !it.freeze) }
@@ -16522,7 +16576,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val picked = if (cells.size >= 2) pickedCellsOf(t) else emptySet()
         val files = if (picked.isEmpty()) null else com.vibetoon.domain.project.EffectScope.forPicked(cells, picked)
         editFx("fx-add", force = true) { com.vibetoon.domain.anim.EffectTracks.assignSlots(it + e.copy(cells = files)) }
-        if (type == EffectMath.MOVE_PATH) pivotToContent(t)   // 0.6.8: путь - от нарисованного, а не от центра холста
         if (files != null) _state.value = UiState.Message("Эффект «${EffectMath.def(type)?.title ?: ""}» - на выделенных кадрах: ${picked.size}")
         _fxLibrary.value = false
     }

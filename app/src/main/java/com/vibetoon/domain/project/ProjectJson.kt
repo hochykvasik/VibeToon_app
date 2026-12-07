@@ -275,7 +275,8 @@ object ProjectJson {
                 clips[i] = Clip(
                     s, o.int("e", meta.durationFrames).coerceAtLeast(s + 1),
                     o.dbl("speed", 1.0).toFloat(), o["rev"] == true, o["freeze"] == true, o.int("off", 0), o["loop"] == true,
-                    o.dbl("kspeed", 1.0).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f
+                    o.dbl("kspeed", 1.0).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f,
+                    o.dbl("rspeed", 1.0).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f   // 0.6.9
                 )
             }
             val markers = (root["markers"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.filter { it >= 0 }.distinct().sorted()
@@ -647,7 +648,7 @@ object ProjectJson {
 
     private fun clipToMap(c: Clip) = linkedMapOf<String, Any?>(
         "s" to c.start, "e" to c.end, "speed" to c.speed.toDouble(), "rev" to c.reverse, "freeze" to c.freeze, "off" to c.offset, "loop" to c.loop
-    ).also { if (c.keySpeed != 1f) it["kspeed"] = c.keySpeed.toDouble() }
+    ).also { if (c.keySpeed != 1f) it["kspeed"] = c.keySpeed.toDouble(); if (c.rateSpeed != 1f) it["rspeed"] = c.rateSpeed.toDouble() }
 
     // 0.4.4: Float пишется коротко (MiniJson.floatText), читается как прежде - через Double в тот же Float
     private fun transformToMap(t: LayerTransform) = linkedMapOf<String, Any?>(

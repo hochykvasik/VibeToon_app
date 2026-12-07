@@ -175,7 +175,12 @@ data class Clip(
      * Спринт 54: скорость, уже применённая к ключам и рисункам анимированного слоя ([com.vibetoon.domain.anim.ClipSpeed]).
      * Только для показа и следующего пересчёта: [animFrame] её НЕ использует (время ключей уже пересчитано).
      */
-    val keySpeed: Float = 1f
+    val keySpeed: Float = 1f,
+    /**
+     * 0.6.9: множитель, уже применённый к параметрам-скоростям эффектов слоя и потомков («Скорость» пути, Spin, частота
+     * Swing - [com.vibetoon.domain.anim.ClipRetime]). До 0.6.9 их не меняли - у старых проектов 1.
+     */
+    val rateSpeed: Float = 1f
 ) {
     val length get() = end - start
 
