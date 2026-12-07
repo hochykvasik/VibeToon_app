@@ -14,7 +14,11 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 /** Результат отрисовки текста: Bitmap для текстуры и размер блока в пикселях холста. */
-class RenderedText(val bitmap: Bitmap, val layoutWidth: Float, val layoutHeight: Float)
+class RenderedText(val bitmap: Bitmap, val layoutWidth: Float, val layoutHeight: Float) {
+    /** 0.6.5: картинка из пула [TextRenderer] - вернуть [TextRenderer.release] вместо recycle(). */
+    var pooled: Boolean = false
+        internal set
+}
 
 /**
  * Текст -> Bitmap средствами Android (TextPaint и StaticLayout), без нативного рендера шрифтов.
@@ -166,8 +170,12 @@ class TextRenderer(private val fonts: FontRegistry) {
             paint.strokeWidth = strokeMax * (TextFxMath.weightAt(fx, t) - TextFxMath.WEIGHT_MIN) / (TextFxMath.WEIGHT_MAX - TextFxMath.WEIGHT_MIN)
             paint.strokeJoin = android.graphics.Paint.Join.ROUND
         }
-        val side = com.vibetoon.domain.project.TextSizing.bitmap(totalW, totalH, MAX_SIDE)
-        val bmp = Bitmap.createBitmap(side[0], side[1], Bitmap.Config.ARGB_8888)
+        // 0.6.5: в Play у текста на пути (картинка - вся фигура пути, до 2048²) - меньший предел стороны и картинка из пула:
+        // раньше каждый кадр выделялось и заливалось до 16 МБ, отсюда падение FPS. Размер слоя (в единицах раскладки) тот же.
+        val bud = budget.get()
+        val side = if (bud != null && bud.maxSide < MAX_SIDE) com.vibetoon.domain.project.TextSizing.bitmap(totalW, totalH, bud.maxSide)
+            else com.vibetoon.domain.project.TextSizing.bitmap(totalW, totalH, MAX_SIDE)
+        val bmp = if (bud?.pool == true) acquire(side[0], side[1]) else Bitmap.createBitmap(side[0], side[1], Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.scale(bmp.width / totalW, bmp.height / totalH)
         val geometry = TextFxMath.display(text, fx.copy(progress = false), t, fps).split('\n')   // раскладка без обрезки печати
@@ -190,6 +198,8 @@ class TextRenderer(private val fonts: FontRegistry) {
             // строка без RTL - позиции как раньше, по ширине начала строки (с кернингом)
             val plain = units.all { it.level == 0 }
             val lineW = if (plain) paint.measureText(line) else widths.sum()
+            // 0.6.5: позиции начала букв - один раз на строку (раньше measureText от начала строки для каждой буквы: n²)
+            val starts = if (plain) prefixWidths(paint, line, units) else null
             val startX = if (fx.counter) (layoutW - lineW) / 2f else TextBidi.lineStartX(align, layoutW, lineW)
             val baseY = pad - metrics.ascent + li * lineH
             val maskLine = masked.getOrNull(li)
@@ -197,7 +207,7 @@ class TextRenderer(private val fonts: FontRegistry) {
             var before = 0f
             for ((ui, u) in units.withIndex()) {
                 val gw = widths[ui]
-                val center = startX + (if (plain) paint.measureText(line, 0, u.range.first) else before) + gw / 2f
+                val center = startX + (if (starts != null) starts[ui] else before) + gw / 2f
                 before += gw
                 if (TextBidi.isControlUnit(line, u.range)) continue
                 // счёт букв для тряски идёт по логическому порядку, как и раньше (первая введённая буква - первая)
@@ -244,7 +254,58 @@ class TextRenderer(private val fonts: FontRegistry) {
             }
             glyph += line.length
         }
-        return RenderedText(bmp, totalW, totalH)
+        return RenderedText(bmp, totalW, totalH).also { it.pooled = bud?.pool == true }
+    }
+
+    // ---- 0.6.5: бюджет картинок текста в Play ----
+    private class Budget(val maxSide: Float, val pool: Boolean)
+    private val budget = ThreadLocal<Budget?>()
+    private val free = ArrayList<Bitmap>()
+
+    /**
+     * Рисование текста в [block] с пределом стороны картинки [maxSide] и (при [pool]) картинками из пула: результат с
+     * [RenderedText.pooled] возвращается [release] после заливки в текстуру. Настройка - только для текущего потока.
+     */
+    fun <T> withBudget(maxSide: Float, pool: Boolean, block: () -> T): T {
+        val prev = budget.get()
+        budget.set(Budget(maxSide.coerceIn(MIN_PLAY_SIDE, MAX_SIDE), pool))
+        try { return block() } finally { budget.set(prev) }
+    }
+
+    /** Картинка нужного размера из пула (очищенная) или новая. */
+    private fun acquire(w: Int, h: Int): Bitmap {
+        synchronized(free) {
+            val i = free.indexOfFirst { it.width == w && it.height == h && !it.isRecycled }
+            if (i >= 0) return free.removeAt(i).also { it.eraseColor(0) }
+        }
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /** Вернуть картинку текста: из пула - обратно в пул (не больше [POOL_MAX] штук), иначе recycle(). */
+    fun release(r: RenderedText) {
+        val b = r.bitmap
+        if (!r.pooled || b.isRecycled) { if (!b.isRecycled) b.recycle(); return }
+        val drop = synchronized(free) {
+            free += b
+            if (free.size > POOL_MAX) free.removeAt(0) else null
+        }
+        drop?.recycle()
+    }
+
+    /**
+     * Ширина строки до начала каждой единицы - ровно как прежний measureText(line, 0, start) (с кернингом), но один раз на
+     * строку и шрифт: в Play текст на пути перерисовывается каждый кадр, а раскладка строк не меняется.
+     */
+    private fun prefixWidths(paint: TextPaint, line: String, units: List<TextBidi.VisualUnit>): FloatArray {
+        val key = PrefixKey(System.identityHashCode(paint.typeface), paint.textSize, paint.letterSpacing, line)
+        synchronized(prefixCache) { prefixCache[key]?.let { if (it.size == units.size) return it } }
+        val out = FloatArray(units.size) { ui -> paint.measureText(line, 0, units[ui].range.first) }
+        synchronized(prefixCache) { prefixCache[key] = out }
+        return out
+    }
+    private data class PrefixKey(val face: Int, val size: Float, val spacing: Float, val line: String)
+    private val prefixCache = object : LinkedHashMap<PrefixKey, FloatArray>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<PrefixKey, FloatArray>?): Boolean = size > 128
     }
 
     /** Единица текста: RTL-слово рисуется как RTL-ран (формы арабских букв), остальное - обычным drawText. */
@@ -277,6 +338,10 @@ class TextRenderer(private val fonts: FontRegistry) {
 
         const val MAX_STROKE = 50f
         const val MAX_SIDE = 2048f
+        /** 0.6.5: предел стороны картинки анимированного текста в Play (вся фигура пути - до 4 раз меньше пикселей). */
+        const val PLAY_SIDE = 1024f
+        const val MIN_PLAY_SIDE = 256f
+        const val POOL_MAX = 4
         const val MIN_SIZE = 4f
         const val MAX_SIZE = 1500f
     }

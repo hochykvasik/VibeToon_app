@@ -213,13 +213,13 @@ class Release064Test {
         assertTrue("echoById[id]?.let { c -> return@associateWith echoTransform(c) }" in vm)
         assertTrue("val t0 = if (qf != null && override[id] == null) evaluateAt(id, qf) else effective(id)" in vm)   // перетаскивание - живое
         assertTrue("updateEchoes()   // 0.6.4: копии «Отголосков кадров» этого кадра" in vm)
-        assertTrue("com.vibetoon.domain.anim.FrameEcho.insert(rs, com.vibetoon.domain.anim.FrameEcho.byOwner(echoCopies))" in vm)
+        assertTrue("com.vibetoon.domain.anim.FrameEcho.insertCopies(rs, echoCopies, this.roots)" in vm)
         assertTrue("for (c in echoCopies) c.tintRecord()?.let { out[c.id] = listOf(it) }" in vm)
         assertTrue("com.vibetoon.domain.anim.FrameEcho.withCopies(table0, echoCopies)" in vm)
         assertTrue("sc.aliases = com.vibetoon.domain.anim.FrameEcho.aliases(sc.aliases, echoAliasPairs())" in vm)
         assertTrue("val fr = quant[id] ?: frame" in vm)
         // экспорт: те же копии, ступени и тонировка
-        assertTrue("val echoExp = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf)" in vm)
+        assertTrue("val echoExp = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf, roots = r)" in vm)
         assertTrue("val tqExp = com.vibetoon.domain.anim.TimeQuant.frames(fxf, anim, pf, st.fps)" in vm)
         assertTrue("fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp)" in vm)
         // память ступеней: пересчёт только при смене кадра, анимации или эффектов
