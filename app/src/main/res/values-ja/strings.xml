@@ -3405,4 +3405,21 @@
     <string name="ui_sweep_width">スイープの幅</string>
     <string name="ui_width_px">幅、px</string>
     <string name="ui_speed_s_2">速度、%/秒</string>
+    <string name="ui_group_selected_the_mesh_belongs_to_l">グループを選択中：メッシュはレイヤー「{}」にあります</string>
+    <string name="ui_go_to_meshed_layer">メッシュのレイヤーへ</string>
+    <string name="ui_choose_a_path_layer">「パス」レイヤーを選択</string>
+    <string name="ui_cancel_drawing">描画をキャンセル</string>
+    <string name="ui_detach_from_path">パスから外す</string>
+    <string name="ui_redraw_path">パスを描き直す</string>
+    <string name="ui_swipe_across_the_canvas_the_layer_wi">キャンバスをなぞってください：レイヤーが描いたパスに沿って動きます</string>
+    <string name="ui_swipe_across_the_canvas_this_will_be">キャンバスをなぞってください：これがレイヤーのパスになります</string>
+    <string name="ui_the_dashed_line_on_the_canvas_shows_">キャンバス上の点線がパスの形と大きさです</string>
+    <string name="ui_path_redrawn">パス「{}」を描き直しました</string>
+    <string name="ui_path_drawn_the_layer_follows_it_the_">パスを描きました：レイヤーがそれに沿って動きます（エフェクトの「位置」と「速度」）</string>
+    <string name="ui_no_custom_path_yet_draw_one_or_choos">カスタムパスが未設定です：描くか「パス」レイヤーを選んでください</string>
+    <string name="ui_custom_path_layer_the_layer_follows_">カスタムパス：レイヤー「{}」に沿って動きます</string>
+    <string name="ui_the_layer_moves_along_the_shape_dash">レイヤーは現在の位置から図形（キャンバス上の点線）に沿って動きます。「位置」と「速度」のキーはカーブ付きです。カスタムパス：エフェクトのボタンでパスを描くか、「パス」レイヤーを選択</string>
+    <string name="ui_the_layer_is_also_attached_to_path_t">レイヤーはパス「{}」にも取り付けられています：オフセットは加算されます</string>
+    <string name="ui_no_path_layers_draw_a_path">「パス」レイヤーがありません：パスを描いてください</string>
+    <string name="ui_add_the_move_along_path_effect_first">先に「パスに沿って移動」エフェクトを追加してください</string>
 </resources>

@@ -3405,4 +3405,21 @@
     <string name="ui_sweep_width">Ширина блика</string>
     <string name="ui_width_px">Ширина, px</string>
     <string name="ui_speed_s_2">Скорость, %/с</string>
+    <string name="ui_group_selected_the_mesh_belongs_to_l">Выбрана группа: сетка - у слоя «{}»</string>
+    <string name="ui_go_to_meshed_layer">К слою с сеткой</string>
+    <string name="ui_choose_a_path_layer">Выбрать слой «Путь»</string>
+    <string name="ui_cancel_drawing">Отменить рисование</string>
+    <string name="ui_detach_from_path">Отцепить от пути</string>
+    <string name="ui_redraw_path">Перерисовать путь</string>
+    <string name="ui_swipe_across_the_canvas_the_layer_wi">Проведите пальцем по холсту: слой поедет по нарисованному пути</string>
+    <string name="ui_swipe_across_the_canvas_this_will_be">Проведите пальцем по холсту: это будет путь слоя</string>
+    <string name="ui_the_dashed_line_on_the_canvas_shows_">Пунктир на холсте - фигура и размер пути</string>
+    <string name="ui_path_redrawn">Путь «{}» перерисован</string>
+    <string name="ui_path_drawn_the_layer_follows_it_the_">Путь нарисован: слой едет по нему («Положение» и «Скорость» эффекта)</string>
+    <string name="ui_no_custom_path_yet_draw_one_or_choos">Свой путь не задан: нарисуйте его или выберите слой «Путь»</string>
+    <string name="ui_custom_path_layer_the_layer_follows_">Свой путь: слой «{}» - слой едет по нему</string>
+    <string name="ui_the_layer_moves_along_the_shape_dash">Слой едет по фигуре (пунктир на холсте), начиная со своего места; ключи «Положения» и «Скорости» - с кривыми. «Свой путь» - нарисуйте путь кнопкой в эффекте или выберите слой «Путь»</string>
+    <string name="ui_the_layer_is_also_attached_to_path_t">Слой ещё и прикреплён к пути «{}»: смещения складываются</string>
+    <string name="ui_no_path_layers_draw_a_path">Слоёв «Путь» нет - нарисуйте путь</string>
+    <string name="ui_add_the_move_along_path_effect_first">Сначала добавьте эффект «Движение по пути»</string>
 </resources>

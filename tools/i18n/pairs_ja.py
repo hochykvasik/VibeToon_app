@@ -3366,6 +3366,23 @@ Step, frames|間隔、フレーム
 Sweep width|スイープの幅
 Width, px|幅、px
 Speed, %/s|速度、%/秒
+Group selected: the mesh belongs to layer “{}”|グループを選択中：メッシュはレイヤー「{}」にあります
+Go to meshed layer|メッシュのレイヤーへ
+Choose a Path layer|「パス」レイヤーを選択
+Cancel drawing|描画をキャンセル
+Detach from path|パスから外す
+Redraw path|パスを描き直す
+Swipe across the canvas: the layer will follow the drawn path|キャンバスをなぞってください：レイヤーが描いたパスに沿って動きます
+Swipe across the canvas: this will be the layer's path|キャンバスをなぞってください：これがレイヤーのパスになります
+The dashed line on the canvas shows the path shape and size|キャンバス上の点線がパスの形と大きさです
+Path “{}” redrawn|パス「{}」を描き直しました
+Path drawn: the layer follows it (the effect's Position and Speed)|パスを描きました：レイヤーがそれに沿って動きます（エフェクトの「位置」と「速度」）
+No custom path yet: draw one or choose a Path layer|カスタムパスが未設定です：描くか「パス」レイヤーを選んでください
+Custom path: layer “{}”, the layer follows it|カスタムパス：レイヤー「{}」に沿って動きます
+The layer moves along the shape (dashed on the canvas) starting from where it is; Position and Speed keys use curves. Custom path: draw a path with the button in the effect or choose a Path layer|レイヤーは現在の位置から図形（キャンバス上の点線）に沿って動きます。「位置」と「速度」のキーはカーブ付きです。カスタムパス：エフェクトのボタンでパスを描くか、「パス」レイヤーを選択
+The layer is also attached to path “{}”: the offsets add up|レイヤーはパス「{}」にも取り付けられています：オフセットは加算されます
+No Path layers: draw a path|「パス」レイヤーがありません：パスを描いてください
+Add the Move Along Path effect first|先に「パスに沿って移動」エフェクトを追加してください
 """
 
 JA_BY_RU = r"""

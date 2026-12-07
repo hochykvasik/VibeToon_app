@@ -247,12 +247,56 @@ private fun EffectsTab(vm: MainViewModel) {
                             vm.setEffectParam(idx, pi, if (p.whole) kotlin.math.round(it) else it)   // Спринт 35: целые параметры (октавы, зерно, цикл)
                         }
                     }
+                    // 0.6.5: свой путь прямо в эффекте - нарисовать или выбрать слой «Путь»; пунктир фигуры - на холсте
+                    if (e.type == com.vibetoon.domain.anim.EffectMath.MOVE_PATH) MovePathTools(vm, e, selectedId)
                     }
                 }
             }
         }
     }
     if (fxLibrary) EffectLibraryDialog(onPick = { vm.addEffect(it) }, onDismiss = { vm.openFxLibrary(false) })
+}
+
+/** 0.6.5: «Движение по пути» - свой путь: «Нарисовать путь» (жест по холсту), выбор слоя «Путь», связь и «Отцепить». */
+@Composable
+private fun MovePathTools(vm: MainViewModel, e: com.vibetoon.domain.anim.Effect, selectedId: Int?) {
+    val drawing by vm.fxPathDraw.collectAsStateWithLifecycle()
+    val revision by vm.pathRevision.collectAsStateWithLifecycle()
+    val custom = com.vibetoon.domain.anim.MovePath.custom(e.p)
+    val link = remember(selectedId, revision, e) { selectedId?.let { vm.movePathLayer(it) } }
+    val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    Text(
+        when {
+            drawing -> "Проведите пальцем по холсту: это будет путь слоя"
+            custom && link != null -> "Свой путь: слой «${link.second}» - слой едет по нему"
+            custom -> "Свой путь не задан: нарисуйте его или выберите слой «Путь»"
+            link != null -> "Слой ещё и прикреплён к пути «${link.second}»: смещения складываются"
+            else -> "Пунктир на холсте - фигура и размер пути"
+        },
+        fontSize = 11.sp, color = if (custom && link == null) MaterialTheme.colorScheme.error else dim
+    )
+    var menu by remember { mutableStateOf(false) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+        if (drawing) androidx.compose.material3.Button(onClick = { vm.drawMovePath(false) }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+            Text("Отменить рисование", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        } else androidx.compose.material3.Button(onClick = { vm.drawMovePath(true) }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+            Text(if (link != null && custom) "Перерисовать путь" else "Нарисовать путь", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        Box {
+            OutlinedButton(onClick = { menu = true }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+                Text("Выбрать слой «Путь»", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            }
+            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                val paths = remember(revision, menu) { vm.pathLayers() }
+                if (paths.isEmpty()) androidx.compose.material3.DropdownMenuItem(text = { Text("Слоёв «Путь» нет - нарисуйте путь", fontSize = 12.sp) }, onClick = { menu = false; vm.drawMovePath(true) })
+                for ((pid, name) in paths) androidx.compose.material3.DropdownMenuItem(text = { Text(name, fontSize = 13.sp) }, onClick = { menu = false; vm.chooseMovePath(pid) })
+            }
+        }
+        if (link != null && selectedId != null) OutlinedButton(onClick = { vm.detachFromPath(selectedId) }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+            Text("Отцепить от пути", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+    }
 }
 
 @Composable
@@ -1051,13 +1095,17 @@ private fun TextFxGroup(title: String) {
 @Composable
 private fun TextFxCard(glyph: String, title: String, hint: String, on: Boolean?, onToggle: () -> Unit, content: @Composable () -> Unit) {
     val active = on ?: true
+    // 0.6.5: нейтральный фон карточки и миниатюры (раньше - тёмно-синяя плашка и голубой фон включённой карточки, на
+    // светлой теме - «синее пятно»): цвета из темы, включённая карточка - рамкой акцентного цвета
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
     androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(
-        containerColor = if (on == true) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
+        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+        border = if (on == true) androidx.compose.foundation.BorderStroke(1.dp, TEXT_FX_ACCENT.copy(alpha = 0.7f)) else null) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth().then(if (on != null) Modifier.clickable { onToggle() } else Modifier),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(44.dp).background(Color(0xFF2B2E4A), androidx.compose.foundation.shape.RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Text(glyph, color = if (active) Color(0xFFF08A3C) else Color.White.copy(alpha = 0.75f), fontSize = 14.sp,
+                Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.surface, shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape), contentAlignment = Alignment.Center) {
+                    androidx.compose.material3.Text(glyph, color = if (active) TEXT_FX_ACCENT else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), fontSize = 14.sp,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
                 Column(Modifier.weight(1f)) {
@@ -1070,6 +1118,9 @@ private fun TextFxCard(glyph: String, title: String, hint: String, on: Boolean?,
         }
     }
 }
+
+/** 0.6.5: акцент миниатюр эффектов текста - тот же оранжевый, что в превью эффектов слоя (читается на светлой и тёмной теме). */
+private val TEXT_FX_ACCENT = Color(0xFFF08A3C)
 
 /** «Обводка»: переключатель, толщина 0..50 px и цвет контура (рисуется под заливкой). */
 @Composable

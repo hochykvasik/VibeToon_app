@@ -1659,6 +1659,7 @@ private fun MeshToolRow(vm: MainViewModel) {
     // 0.6.1: инструмент «Точки и линии» - своя подсказка и кнопки
     val build by vm.meshBuild.collectAsStateWithLifecycle()
     val selectedLayer by vm.selected.collectAsStateWithLifecycle()   // 0.6.2
+    val inGroup by vm.meshInGroup.collectAsStateWithLifecycle()   // 0.6.5: выбрана группа со слоем с сеткой внутри
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -1667,6 +1668,7 @@ private fun MeshToolRow(vm: MainViewModel) {
             when {
                 elsewhere > 0 -> "Сетка - на рисунке кадра $elsewhere"
                 elsewhere == 0 -> "Рисунок с сеткой удалён"
+                inGroup != null -> "Выбрана группа: сетка - у слоя «$inGroup»"
                 tool == MeshTool.BUILD -> buildHint(build)
                 // 0.6.2: слой выбран, сетки ещё нет - подсказать все способы создать её (а не «выберите слой»)
                 overlay.points.isEmpty() && selectedLayer != null -> when (tool) {
@@ -1688,6 +1690,9 @@ private fun MeshToolRow(vm: MainViewModel) {
             },
             fontSize = 12.sp, maxLines = 1, softWrap = false
         )
+        if (inGroup != null) OutlinedButton(onClick = vm::selectMeshChild, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            Text("К слою с сеткой", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
         if (elsewhere > 0) OutlinedButton(onClick = vm::goToMeshDrawing, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
             Text("К рисунку с сеткой", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }

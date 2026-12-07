@@ -3405,4 +3405,21 @@
     <string name="ui_sweep_width">Sweep width</string>
     <string name="ui_width_px">Width, px</string>
     <string name="ui_speed_s_2">Speed, %/s</string>
+    <string name="ui_group_selected_the_mesh_belongs_to_l">Group selected: the mesh belongs to layer “{}”</string>
+    <string name="ui_go_to_meshed_layer">Go to meshed layer</string>
+    <string name="ui_choose_a_path_layer">Choose a Path layer</string>
+    <string name="ui_cancel_drawing">Cancel drawing</string>
+    <string name="ui_detach_from_path">Detach from path</string>
+    <string name="ui_redraw_path">Redraw path</string>
+    <string name="ui_swipe_across_the_canvas_the_layer_wi">Swipe across the canvas: the layer will follow the drawn path</string>
+    <string name="ui_swipe_across_the_canvas_this_will_be">Swipe across the canvas: this will be the layer\'s path</string>
+    <string name="ui_the_dashed_line_on_the_canvas_shows_">The dashed line on the canvas shows the path shape and size</string>
+    <string name="ui_path_redrawn">Path “{}” redrawn</string>
+    <string name="ui_path_drawn_the_layer_follows_it_the_">Path drawn: the layer follows it (the effect\'s Position and Speed)</string>
+    <string name="ui_no_custom_path_yet_draw_one_or_choos">No custom path yet: draw one or choose a Path layer</string>
+    <string name="ui_custom_path_layer_the_layer_follows_">Custom path: layer “{}”, the layer follows it</string>
+    <string name="ui_the_layer_moves_along_the_shape_dash">The layer moves along the shape (dashed on the canvas) starting from where it is; Position and Speed keys use curves. Custom path: draw a path with the button in the effect or choose a Path layer</string>
+    <string name="ui_the_layer_is_also_attached_to_path_t">The layer is also attached to path “{}”: the offsets add up</string>
+    <string name="ui_no_path_layers_draw_a_path">No Path layers: draw a path</string>
+    <string name="ui_add_the_move_along_path_effect_first">Add the Move Along Path effect first</string>
 </resources>

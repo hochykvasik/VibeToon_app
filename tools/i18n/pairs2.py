@@ -3082,4 +3082,21 @@ QR-код не распознан. Попробуйте более чёткий 
 Ширина блика|Sweep width
 Ширина, px|Width, px
 Скорость, %/с|Speed, %/s
+Выбрана группа: сетка - у слоя «{}»|Group selected: the mesh belongs to layer “{}”
+К слою с сеткой|Go to meshed layer
+Выбрать слой «Путь»|Choose a Path layer
+Отменить рисование|Cancel drawing
+Отцепить от пути|Detach from path
+Перерисовать путь|Redraw path
+Проведите пальцем по холсту: слой поедет по нарисованному пути|Swipe across the canvas: the layer will follow the drawn path
+Проведите пальцем по холсту: это будет путь слоя|Swipe across the canvas: this will be the layer's path
+Пунктир на холсте - фигура и размер пути|The dashed line on the canvas shows the path shape and size
+Путь «{}» перерисован|Path “{}” redrawn
+Путь нарисован: слой едет по нему («Положение» и «Скорость» эффекта)|Path drawn: the layer follows it (the effect's Position and Speed)
+Свой путь не задан: нарисуйте его или выберите слой «Путь»|No custom path yet: draw one or choose a Path layer
+Свой путь: слой «{}» - слой едет по нему|Custom path: layer “{}”, the layer follows it
+Слой едет по фигуре (пунктир на холсте), начиная со своего места; ключи «Положения» и «Скорости» - с кривыми. «Свой путь» - нарисуйте путь кнопкой в эффекте или выберите слой «Путь»|The layer moves along the shape (dashed on the canvas) starting from where it is; Position and Speed keys use curves. Custom path: draw a path with the button in the effect or choose a Path layer
+Слой ещё и прикреплён к пути «{}»: смещения складываются|The layer is also attached to path “{}”: the offsets add up
+Слоёв «Путь» нет - нарисуйте путь|No Path layers: draw a path
+Сначала добавьте эффект «Движение по пути»|Add the Move Along Path effect first
 """

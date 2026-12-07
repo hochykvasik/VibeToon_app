@@ -3369,6 +3369,23 @@ Step, frames|步长，帧
 Sweep width|扫光宽度
 Width, px|宽度，px
 Speed, %/s|速度，%/秒
+Group selected: the mesh belongs to layer “{}”|已选中组：网格属于图层“{}”
+Go to meshed layer|转到有网格的图层
+Choose a Path layer|选择“路径”图层
+Cancel drawing|取消绘制
+Detach from path|从路径分离
+Redraw path|重新绘制路径
+Swipe across the canvas: the layer will follow the drawn path|在画布上滑动：图层将沿绘制的路径移动
+Swipe across the canvas: this will be the layer's path|在画布上滑动：这将成为图层的路径
+The dashed line on the canvas shows the path shape and size|画布上的虚线表示路径的形状和大小
+Path “{}” redrawn|路径“{}”已重新绘制
+Path drawn: the layer follows it (the effect's Position and Speed)|路径已绘制：图层沿其移动（效果的“位置”和“速度”）
+No custom path yet: draw one or choose a Path layer|尚未设置自定义路径：请绘制或选择“路径”图层
+Custom path: layer “{}”, the layer follows it|自定义路径：图层“{}”，图层沿其移动
+The layer moves along the shape (dashed on the canvas) starting from where it is; Position and Speed keys use curves. Custom path: draw a path with the button in the effect or choose a Path layer|图层从当前位置起沿形状（画布上的虚线）移动；“位置”和“速度”关键帧使用曲线。自定义路径：用效果中的按钮绘制路径，或选择“路径”图层
+The layer is also attached to path “{}”: the offsets add up|图层还附加在路径“{}”上：偏移量会叠加
+No Path layers: draw a path|没有“路径”图层：请绘制路径
+Add the Move Along Path effect first|请先添加“沿路径运动”效果
 """
 
 ZH_BY_RU = r"""

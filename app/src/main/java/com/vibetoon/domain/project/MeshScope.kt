@@ -76,4 +76,21 @@ object MeshScope {
         if (i < 0) return true to bound
         return true to (toCells.getOrNull(i)?.file ?: bound)
     }
+
+    /**
+     * 0.6.5: слой с сеткой внутри группы [group] (в порядке [order], обычно визуальный сверху вниз): после «Объединить в
+     * группу» выделена группа, и раньше панель Mesh писала «Сетки нет» - казалось, что сетка пропала. Теперь панель
+     * показывает, у какого вложенного слоя сетка, и переводит выбор на него. null - в группе слоёв с сеткой нет.
+     */
+    fun meshedInside(group: Int, parentOf: Map<Int, Int>, meshed: Collection<Int>, order: List<Int>): Int? {
+        if (meshed.isEmpty()) return null
+        val set = meshed as? Set<Int> ?: meshed.toHashSet()
+        for (id in order) {
+            if (id !in set || id == group) continue
+            var p = parentOf[id] ?: -1
+            var guard = 0
+            while (p >= 0 && guard++ < 256) { if (p == group) return id; p = parentOf[p] ?: -1 }
+        }
+        return null
+    }
 }
