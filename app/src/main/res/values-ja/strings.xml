@@ -2965,14 +2965,14 @@
     <string name="ui_duration_and_fps_window">「長さと FPS」ウィンドウ</string>
     <string name="ui_layers_panel_on_the_clean_canvas">クリーンキャンバスの「レイヤー」パネル</string>
     <string name="ui_under_the_layer_list">レイヤー一覧の下</string>
-    <string name="ui_full_screen_on_the_top_bar_hides_all">上部バーの「全画面」でエディターのすべてのパネルを隠します：キャンバスだけが残り、2 本指で自由に回転・ズームできます。絵全体を見るのにも、そのまま描くのにも便利です。スマートフォンではボタンは ⋮ メニューの中にあり、レッスンが点滅する矢印で示します。</string>
+    <string name="ui_full_screen_on_the_top_bar_hides_all">上部バーの「全画面」でエディターのすべてのパネルを隠します：キャンバスだけが残り、2 本指で自由に回転・ズームできます。絵全体を見るのにも、そのまま描くのにも便利です。スマートフォンではボタンは ⋮ メニューの中にあり、レッスンが点滅する矢印で示します。回転角度は上部ボタンの下に表示され、タップで0°に戻ります。</string>
     <string name="ui_layers_opens_a_large_panel_every_lay">「レイヤー」で大きなパネルが開きます：各レイヤーにサムネイル、目、鍵、不透明度（%）があり、下に − と + 付きのスライダーと操作があります。「描画レイヤー」で空のレイヤーを追加し、隣の ⋮ メニューでベクターレイヤーとグループ（フォルダー）を追加します。スマートフォンの横向きでは、サイズと不透明度のスライダーが下部バーと同じ行に並びます。レッスンがパネルを開きます。</string>
     <string name="ui_the_simplify_bar_arrow_leaves_only_t">「単純化バー」の矢印で、下部にはブラシ、消しゴムの切り替え、色、終了だけが残り、キャンバスが広くなります。上向きの矢印でフルバーに戻ります。「描画を終了」でバーを隠し、クリーンキャンバスの通常の表示に戻ります。</string>
     <string name="ui_blending_alpha_lock_and_clip">描画モード、透明ピクセルをロック、クリップ</string>
     <string name="ui_under_the_layer_list_blend_mode_norm">レイヤー一覧の下：「描画モード」（通常、乗算、オーバーレイ、比較（暗）、比較（明）など）、「透明ピクセルをロック」：すでに描いた部分の上だけにブラシが塗ります。「クリッピング」：下のレイヤーの内側にだけレイヤーを表示します。先にレイヤーを選択してください。レッスンがレイヤーパネルを開きます。</string>
     <string name="ui_layers_panel_on_the_clean_canvas_und">クリーンキャンバスの「レイヤー」パネル、一覧の下</string>
     <string name="ui_brush_window">ブラシウィンドウ</string>
-    <string name="ui_for_the_brush_and_the_eraser_tool_se">ブラシと消しゴムでは「ツール設定」で「ブラシ」ウィンドウが開きます：ストロークのプレビュー付きのブラシ一覧と、サイズ、不透明度、硬さ、補正、速度 → 太さのスライダー。− と + で微調整し、「リセット」で選んだブラシの設定に戻します。レッスンがウィンドウを開きます。</string>
+    <string name="ui_for_the_brush_and_the_eraser_tool_se">ブラシと消しゴムでは「ツール設定」で「ブラシ」ウィンドウが開きます：ストロークのプレビュー付きのブラシ一覧と、サイズ、不透明度、硬さ、補正、速度 → 太さのスライダー。− と + で微調整し、「リセット」で選んだブラシの設定に戻します。レッスンがウィンドウを開きます。ウィンドウは角の丸いボタンの下に表示されるので、ボタンはそのまま押せます。</string>
     <string name="ui_window_over_the_clean_canvas">クリーンキャンバスの上のウィンドウ</string>
     <string name="ui_brushes_window">「ブラシ」ウィンドウ</string>
     <string name="ui_brushes_window_under_the_sliders">「ブラシ」ウィンドウ、スライダーの下</string>

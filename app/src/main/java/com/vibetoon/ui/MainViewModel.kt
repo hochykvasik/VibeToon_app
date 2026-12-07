@@ -16493,7 +16493,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun fxNow(): Map<Int, List<FloatArray>> {
         // 0.3.5: список листьев для затемнения перехода сцены - только когда переход идёт (раньше - HashSet всех слоёв на каждом кадре)
         val look = sceneLookNow()
-        val base = sceneLookFx(fxRecords(fxAt(_frame.value), _colors.value, _animation.value, _frame.value, _animation.value.settings.fps, quantFrames(_frame.value)), look, if (look.overlay > 0f) leafIdsForLook() else emptySet())
+        val base = sceneLookFx(fxRecords(fxAt(_frame.value), _colors.value, _animation.value, _frame.value, _animation.value.settings.fps, quantFrames(_frame.value), fxRecordCache), look, if (look.overlay > 0f) leafIdsForLook() else emptySet())
         if (ghosts.isEmpty() && tweenGhostNodes.isEmpty() && echoCopies.isEmpty()) return base
         val out = HashMap(base)
         for (c in echoCopies) c.tintRecord()?.let { out[c.id] = listOf(it) }   // 0.6.4: тонировка отголосков
@@ -16504,18 +16504,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Записи эффектов слоёв: цветокоррекция слоя - неявный первый эффект «Цветокоррекция». Общий путь для экрана и экспорта. */
-    private fun fxRecords(fx: Map<Int, List<Effect>>, colors: Map<Int, ColorAdjust>, anim: Animation, frame: Int, fps: Int, quant: Map<Int, Int> = emptyMap()): Map<Int, List<FloatArray>> {
+    private fun fxRecords(fx: Map<Int, List<Effect>>, colors: Map<Int, ColorAdjust>, anim: Animation, frame: Int, fps: Int, quant: Map<Int, Int> = emptyMap(),
+                          cache: com.vibetoon.domain.anim.EffectRecordCache? = null): Map<Int, List<FloatArray>> {
         val adj = colors.filterValues { !it.isIdentity }
-        if (fx.isEmpty() && adj.isEmpty()) return emptyMap()
+        if (fx.isEmpty() && adj.isEmpty()) { cache?.clear(); return emptyMap() }
         val out = HashMap<Int, List<FloatArray>>()
-        for (id in fx.keys + adj.keys) {
-            val own = adj[id]?.let { listOf(Effect(EffectMath.COLOR, listOf(it.exposure / 50f, it.contrast / 100f, it.saturation / 100f, it.hue * 1.8f, 0f, 0f, 0f, 0f))) }.orEmpty()
+        val ids = fx.keys + adj.keys
+        for (id in ids) {
             val fr = quant[id] ?: frame   // 0.6.4: «Квантование времени» - эффекты слоя на ступенчатом кадре
-            val r = EffectMath.records(own + com.vibetoon.domain.anim.EffectTracks.at(id, fx[id].orEmpty(), anim, fr.toFloat()), fr.toFloat() / fps.coerceAtLeast(1))
+            val chain = com.vibetoon.domain.anim.EffectTracks.at(id, fx[id].orEmpty(), anim, fr.toFloat())
+            val a = adj[id]
+            val compute = {
+                val own = a?.let { listOf(Effect(EffectMath.COLOR, listOf(it.exposure / 50f, it.contrast / 100f, it.saturation / 100f, it.hue * 1.8f, 0f, 0f, 0f, 0f))) }.orEmpty()
+                EffectMath.records(own + chain, fr.toFloat() / fps.coerceAtLeast(1))
+            }
+            // 0.7.2: статичная цепочка (без ключей и без эффектов со временем) - прежние записи, без сборки на каждом кадре
+            val r = cache?.records(id, chain, a, compute) ?: compute()
             if (r.isNotEmpty()) out[id] = r
         }
+        cache?.retain(ids)
         return out
     }
+    private val fxRecordCache = com.vibetoon.domain.anim.EffectRecordCache()
 
     /** 0.5.9 (дополнение): эффекты слоёв на кадре [frame]: эффект на выбранных рисунках покадрового слоя - только на их кадрах. */
     private fun fxAt(frame: Int): Map<Int, List<Effect>> = com.vibetoon.domain.project.EffectScope.active(fxLayers, frame, ::cellsOf)

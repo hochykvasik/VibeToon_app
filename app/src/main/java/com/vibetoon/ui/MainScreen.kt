@@ -72,6 +72,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -1390,8 +1392,21 @@ private fun androidx.compose.foundation.layout.BoxScope.CameraAngleBadge(vm: Mai
     val rot = view.camera.rotDeg
     if (kotlin.math.abs(rot) < 0.5f) return
     val shown = ((rot % 360f) + 360f) % 360f
+    // 0.7.2: бейдж встаёт ниже панелей, лежащих поверх верха холста (кнопки режима рисования, строка инструмента)
+    val canvasRect = remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val bands = com.vibetoon.ui.shell.CanvasTopBands.bands
+    val topDp = canvasRect.value?.let { r ->
+        with(density) {
+            com.vibetoon.domain.ui.AngleBadgePlacement.topPx(r.left, r.top, r.width, r.height,
+                com.vibetoon.domain.ui.AngleBadgePlacement.HALF_WIDTH_DP.dp.toPx(), bands.values,
+                com.vibetoon.domain.ui.AngleBadgePlacement.MIN_TOP_DP.dp.toPx(), com.vibetoon.domain.ui.AngleBadgePlacement.GAP_DP.dp.toPx(),
+                com.vibetoon.domain.ui.AngleBadgePlacement.HEIGHT_DP.dp.toPx()).toDp()
+        }
+    } ?: com.vibetoon.domain.ui.AngleBadgePlacement.MIN_TOP_DP.dp
+    Box(Modifier.matchParentSize().then(Modifier.onGloballyPositioned { c -> canvasRect.value = c.boundsInRoot() }))
     Box(
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = topDp)
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF20242B).copy(alpha = 0.85f))
             .combinedClickable(onClick = { vm.resetCameraRotation() }, onLongClick = { vm.rotateCamera90() })
