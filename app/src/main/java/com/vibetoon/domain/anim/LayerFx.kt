@@ -69,7 +69,8 @@ object MovePath {
             val list = fx[id] ?: continue
             if (list.none { it.type == EffectMath.MOVE_PATH }) continue
             val cur = EffectTracks.at(id, list, anim, frame.toFloat())
-            var extra = 0f; var orient = a.orient; var any = false
+            // 0.6.8: «По касательной» решает переключатель эффекта (свойство прикрепления слоя его больше не включает)
+            var extra = 0f; var orient = false; var any = false
             for ((i, e) in list.withIndex()) if (e.type == EffectMath.MOVE_PATH && custom(cur[i].p)) {
                 any = true
                 extra += EffectTracks.movePercent(id, e, cur[i], anim, frame, fps)
@@ -106,18 +107,20 @@ object MovePath {
      * трансформации слоя «Путь»): ΔP = C(s) - C(0), где s - собственное «Положение на пути» [base] плюс «Положение» и
      * интеграл «Скорости» эффекта. При s = 0 слой стоит на своём месте (раньше опорная точка прыгала в точку пути, и слой
      * с ключами или в сдвинутой группе ехал в стороне от нарисованной кривой). Поворот «По касательной» - разница углов
-     * касательной (как у встроенных фигур). false - эффекта со своим путём нет или путь вырожден.
+     * касательной (как у встроенных фигур). false - эффекта со своим путём нет. 0.6.8: «По касательной» - только
+     * переключатель эффекта (поворот самого объекта; путь не поворачивается); вырожденный путь - нулевой сдвиг (true).
      */
-    fun shiftAt(id: Int, list: List<Effect>, path: PathLayerMath.Path, anim: Animation, frame: Int, fps: Int, base: Float, orient0: Boolean, out: FloatArray): Boolean {
-        if (list.none { it.type == EffectMath.MOVE_PATH } || path.count < 2 || !(path.length > 0f)) return false
+    fun shiftAt(id: Int, list: List<Effect>, path: PathLayerMath.Path, anim: Animation, frame: Int, fps: Int, base: Float, out: FloatArray): Boolean {
+        if (list.none { it.type == EffectMath.MOVE_PATH }) return false
         val cur = EffectTracks.at(id, list, anim, frame.toFloat())
-        var extra = 0f; var orient = orient0; var any = false
+        var extra = 0f; var orient = false; var any = false
         for ((i, e) in list.withIndex()) if (e.type == EffectMath.MOVE_PATH && custom(cur[i].p)) {
             any = true
             extra += EffectTracks.movePercent(id, e, cur[i], anim, frame, fps)
             if (cur[i].p.getOrElse(5) { 1f } >= 0.5f) orient = true
         }
         if (!any) return false
+        if (path.count < 2 || !(path.length > 0f)) { out[0] = 0f; out[1] = 0f; out[2] = 0f; return true }
         val v = (if (base.isFinite()) base else 0f) + (if (extra.isFinite()) extra else 0f)
         val pct = if (path.closed) v else fraction(v, false) * 100f
         val p = PathLayerMath.place(path, pct)
@@ -137,7 +140,7 @@ object MovePath {
             val list = fx[id] ?: continue
             val path = paths[a.path] ?: continue
             val s = FloatArray(3)
-            if (shiftAt(id, list, path, anim, frame, fps, base(id), a.orient, s)) (out ?: HashMap<Int, FloatArray>().also { out = it })[id] = s
+            if (shiftAt(id, list, path, anim, frame, fps, base(id), s)) (out ?: HashMap<Int, FloatArray>().also { out = it })[id] = s
         }
         return out ?: emptyMap()
     }
@@ -156,16 +159,45 @@ object MovePath {
     }
 
     /**
-     * 0.6.7: точки своего пути [path] относительно текущего места на нём (сдвиг [shift] от начала): пунктир, приложенный
-     * к опорной точке слоя сейчас, проходит через неё, а его начало - место слоя при s = 0. null - вырожденный путь.
+     * 0.6.8: неподвижный пунктир своего пути: точки [path] относительно его начала C(0). Прикладывается к опорной
+     * точке слоя В ПОКОЕ (без сдвига эффекта) - не зависит от кадра, положения и поворота «По касательной», поэтому на
+     * Play и при протяжке стоит на месте, а опорная точка слоя едет по нему. null - вырожденный путь.
      */
-    fun customGuide(path: PathLayerMath.Path, shift: FloatArray): FloatArray? {
+    fun customGuide(path: PathLayerMath.Path): FloatArray? {
         if (path.count < 2) return null
-        val p0 = PathLayerMath.place(path, 0f)
-        val ox = p0.x + shift[0]; val oy = p0.y + shift[1]
+        val ox = path.pts[0]; val oy = path.pts[1]
         val out = FloatArray(path.count * 2)
         for (k in 0 until path.count) { out[k * 2] = path.pts[k * 2] - ox; out[k * 2 + 1] = path.pts[k * 2 + 1] - oy }
         return out
+    }
+
+    /**
+     * 0.6.8: неподвижный пунктир встроенной фигуры (в единицах родителя слоя) относительно её начала C(0) - точки,
+     * где опорная точка слоя стоит при положении 0 %. Не зависит от кадра (раньше пунктир строился от центра рамки
+     * слоя в текущей позе: с поворотом «По касательной» вокруг смещённой опорной точки он ездил и крутился).
+     */
+    fun restGuide(p: List<Float>): Pair<FloatArray, Boolean>? {
+        val path = path(p) ?: return null
+        val s0 = FloatArray(2)
+        if (!TextPathMath.pointAt(path, 0f, s0)) return null
+        val n = path.count
+        val out = FloatArray(n * 2)
+        for (k in 0 until n) { out[k * 2] = path.pts[k * 2] - s0[0]; out[k * 2 + 1] = path.pts[k * 2 + 1] - s0[1] }
+        return out to path.closed
+    }
+
+    /**
+     * 0.6.8: опорная точка в центре нарисованного: рамка слоя [x], [y], [w], [h] и границы содержимого [box]
+     * (доли слоя: minU, minV, maxU, maxV). null - слой пуст, границы неизвестны или центр почти совпадает с центром
+     * рамки (меньше 1 px - переносить незачем).
+     */
+    fun contentPivot(x: Float, y: Float, w: Float, h: Float, box: FloatArray): Pair<Float, Float>? {
+        if (box.size < 4 || !(w > 0f) || !(h > 0f)) return null
+        val u = (box[0] + box[2]) / 2f; val v = (box[1] + box[3]) / 2f
+        if (!u.isFinite() || !v.isFinite() || box[2] < box[0] || box[3] < box[1]) return null
+        val px = x + u.coerceIn(0f, 1f) * w; val py = y + v.coerceIn(0f, 1f) * h
+        if (kotlin.math.abs(px - (x + w / 2f)) < 1f && kotlin.math.abs(py - (y + h / 2f)) < 1f) return null
+        return px to py
     }
 
     /** Доля пути (0..1) из положения в процентах [percent]: замкнутый - по кругу, открытый - туда и обратно. */

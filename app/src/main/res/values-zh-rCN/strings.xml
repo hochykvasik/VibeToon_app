@@ -3466,4 +3466,5 @@
     <string name="ui_path_shapes_text_layout_block">路径形状，“文字排列”区</string>
     <string name="ui_path_shapes_2">路径形状</string>
     <string name="ui_text_tab">“文字”选项卡</string>
+    <string name="ui_not_possible_the_path_layer_is_insid">不可行：路径图层位于此组内</string>
 </resources>

@@ -50,11 +50,18 @@ object EffectTracks {
         val track = if (layer in 0..MAX_LAYER && effect.slot in 0 until SLOTS) anim.tracks[id(layer, effect.slot, param)] else null
         if (track == null || track.keys.isEmpty()) return effect.p.getOrElse(param) { 0f } * end.toDouble()
         var acc = 0.0
-        val boundaries = (listOf(0f, end) + track.keys.map { it.frame.toFloat().coerceIn(0f, end) }).distinct().sorted()
-        for ((a, b) in boundaries.zipWithNext()) {
-            val n = 32
+        // 0.6.8: границы отрезков без списков и упаковки (вызывается на каждом кадре Play для каждого слоя с эффектом)
+        val keys = track.keys
+        val bounds = FloatArray(keys.size + 2)
+        bounds[0] = 0f; bounds[1] = end
+        for (i in keys.indices) bounds[i + 2] = keys[i].frame.toFloat().coerceIn(0f, end)
+        bounds.sort()
+        val n = 32
+        for (j in 1 until bounds.size) {
+            val a = bounds[j - 1]; val b = bounds[j]
+            if (b <= a) continue
             val step = (b - a) / n
-            repeat(n) { i -> acc += track.evaluate(a + (i + 0.5f) * step)!!.dx * step }
+            for (i in 0 until n) acc += track.evaluate(a + (i + 0.5f) * step)!!.dx * step
         }
         return acc
     }

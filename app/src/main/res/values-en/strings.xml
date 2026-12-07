@@ -3466,4 +3466,5 @@
     <string name="ui_path_shapes_text_layout_block">path shapes, Text layout block</string>
     <string name="ui_path_shapes_2">path shapes</string>
     <string name="ui_text_tab">Text tab</string>
+    <string name="ui_not_possible_the_path_layer_is_insid">Not possible: the Path layer is inside this group</string>
 </resources>

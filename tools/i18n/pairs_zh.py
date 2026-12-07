@@ -3430,6 +3430,7 @@ under the path shapes|在路径形状下方
 path shapes, Text layout block|路径形状，“文字排列”区
 path shapes|路径形状
 Text tab|“文字”选项卡
+Not possible: the Path layer is inside this group|不可行：路径图层位于此组内
 """
 
 ZH_BY_RU = r"""
