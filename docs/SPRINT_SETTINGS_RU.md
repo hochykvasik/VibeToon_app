@@ -239,7 +239,7 @@
 - **«Квантование времени» и деформации:** `TimeQuant.deformFrame(id, frame, quant, editing)`; VM `meshesNow()` — `quantFrames(f)` и кадр сетки/пинов `deformFrame(id, f, tq, meshEditing(id))`; `meshEditing(id)` = `brushLive` на слое или режим «Сетка» вне Play у выбранного слоя; `turbNow()` — Turbulent на ступенчатом кадре. Экспорт: `mf = deformFrame(lid, pf, tqExp)` для `MeshMath.offsets`, `anim.evaluate` (масштаб для ARAP) и `PuppetMath.offsets`; Turbulent — `deformFrame(id, pf, tqExp)`.
 - **Уроки:** `TutorialsScreen` — тур (все группы эффектов, «Клип»), урок эффектов (+3 шага, совет), «Опорная точка», «Расширение клипа» → «Скорость клипа»; цель подсказки `props:clip` на вкладке «Клип» (`InspectorPanel`).
 - **Версия:** `versionCode` 71, `versionName` "0.7.1".
-- **Настройки:** новых нет. **Переводы:** +10 строк, всего 3480. **Тесты:** `Release071Test` (15); `Release056Test` («Что нового в 0.4.8–0.7.1»).
+- **Настройки:** новых нет. **Переводы:** +10 строк, всего 3480. **Тесты:** `Release071Test` (13); `Release056Test` («Что нового в 0.4.8–0.7.1»).
 
 #### 0.7.0: «Движение по пути» — размер и смена фигуры, точный 1x скорости клипа
 
