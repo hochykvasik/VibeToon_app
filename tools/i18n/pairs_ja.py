@@ -3383,6 +3383,50 @@ The layer moves along the shape (dashed on the canvas) starting from where it is
 The layer is also attached to path “{}”: the offsets add up|レイヤーはパス「{}」にも取り付けられています：オフセットは加算されます
 No Path layers: draw a path|「パス」レイヤーがありません：パスを描いてください
 Add the Move Along Path effect first|先に「パスに沿って移動」エフェクトを追加してください
+Effect paths during playback|再生中にエフェクトの軌跡を表示
+The dashed shape or custom path of the selected layer's Move Along Path effect stays visible during Play; not exported|選択レイヤーの「パスに沿って移動」の形状またはカスタムパスの破線を再生中も表示します。書き出しには含まれません
+Text on a path, your own fonts and text effects are covered in the lesson “Text on a path, fonts and text effects”.|パス上のテキスト、自分のフォント、テキストエフェクトはレッスン「パス上のテキスト、フォント、テキストエフェクト」で説明しています。
+Text on a path, fonts and text effects|パス上のテキスト、フォント、テキストエフェクト
+Layout, path shapes, keys and your own fonts|配置、パスの形、キー、自分のフォント
+Where the text settings are|テキスト設定の場所
+Select a text layer: the Text tab opens in the Properties panel. Path layout, text effects and fonts exist only for text layers. To move an image, drawing, group, PSD layer or symbol along a path, use the Move Along Path effect (lesson “Effects: path, echo and groups”).|テキストレイヤーを選ぶと「プロパティ」パネルに「テキスト」タブが開きます。パス配置、テキストエフェクト、フォントはテキストレイヤー専用です。画像、描画、グループ、PSD レイヤー、シンボルをパスに沿って動かすには「パスに沿って移動」エフェクトを使います（レッスン「エフェクト：パス、エコー、グループ」）。
+On the Text tab open Text effects → Shape and path → Text on a path and contour. In the Text layout block choose Straight line of text or Along a path. For a straight line, Text on path bends it into an arc: Arc bend from -100 to 100.|「テキスト」タブで「テキストエフェクト」→「形とパス」→「パスと輪郭に沿うテキスト」を開きます。「テキストの配置」で「直線のテキスト」か「パスに沿う」を選びます。直線では「パスに沿ったテキスト」で円弧に曲げられます：「円弧の曲げ」は -100〜100。
+Path shapes|パスの形
+Along a path places the letters on a shape: Circle (Diameter), Oval and Rectangle (Width and Height, plus Corner rounding for the rectangle), Straight line (Length), Arc (Width and Sag). Path rotation turns the shape. The dashed line on the canvas is the path of the selected text.|「パスに沿う」は文字を形に並べます：「円」（直径）、「楕円」と「長方形」（幅と高さ、長方形は「角の丸み」も）、「直線」（長さ）、「円弧」（幅とたわみ）。「パスの回転」で形を回します。キャンバスの破線が選択テキストのパスです。
+Custom path and the Path brush|カスタムパスと「パスブラシ」
+Choose Custom path and turn on Path brush, then draw on the canvas with a finger or stylus: the text follows the drawn line. While the brush is on, canvas touches only draw the path: the layer does not move and no other layer gets selected. Ending near the start closes the path; Closed toggles it manually.|「カスタムパス」を選び「パスブラシ」をオンにして、指かスタイラスでキャンバスに描きます。テキストが描いた線に沿います。ブラシがオンの間、キャンバスのタッチはパスを描くだけで、レイヤーは動かず他のレイヤーも選択されません。終点を始点の近くにするとパスが閉じ、「閉じる」で手動切り替えできます。
+Text on a path is selected by tapping its letters (or near them): empty space inside a large path passes the tap to the layers below.|パス上のテキストは文字（またはその近く）をタップして選択します。大きなパスの内側の空白は、タップを下のレイヤーに通します。
+Position, speed and anchor|位置、速度、アンカー
+Position on path shifts the text along the path in percent; Speed along path moves it by itself during playback (%/s). Anchor is the Start, Center or End of the line. Per letter places each letter on the path, As a block places the whole line; Along tangent turns the letters along the line, Reverse direction runs the text the other way.|「パス上の位置」はテキストをパスに沿ってパーセントで動かし、「パス上の速度」は再生中に自動で動かします（%/秒）。「アンカー」は行の「開始」「中央」「終了」。「文字ごと」は各文字を、「ブロックで」は行全体をパスに置きます。「接線に沿う」は文字を線に沿って回転し、「逆方向」はテキストを反対向きに流します。
+Text parameter keys|テキストパラメーターのキー
+Under Arc bend, Position on path and the Shake effect parameters there is ◆ Add key: a key on the current frame with the parameter value; ◇ Delete key removes it. The hint “An edit will set a key on this frame” means the parameter already has keys and any edit becomes a key at once. Between keys the value changes smoothly, like a transform.|「円弧の曲げ」「パス上の位置」「シェイク」エフェクトのパラメーターの下に「◆ キーを追加」があります：現在のフレームにパラメーター値でキーを打ちます。「◇ キーを削除」で消せます。「編集するとこのフレームにキーが打たれます」は、そのパラメーターに既にキーがあり、編集がすぐキーになるという意味です。キーの間の値はトランスフォームと同じく滑らかに変わります。
+Text effects are grouped: Appear (Typewriter (by letter), Character randomizer), Numbers and time (Counter / timecode), Motion (Shake), Shape and path (Text on a path and contour), Font weight (Font weight). Tapping a card turns the effect on; its parameters are under the card. Effects combine: for example, a typewriter on a path.|「テキストエフェクト」はグループに分かれています：「出現」（「タイプライター（1 文字ずつ）」「文字ランダマイザー」）、「数字と時間」（「カウンター / タイムコード」）、「モーション」（「シェイク」）、「形とパス」（「パスと輪郭に沿うテキスト」）、「フォントの太さ」（「フォントの太さ」）。カードをタップするとオンになり、パラメーターはカードの下にあります。エフェクトは重ねられます：例えばパス上のタイプライター。
+On the Text tab expand Font library and tap Import font (TTF, OTF). The font is stored in the app: it is available at once to all texts and other projects. A .tsproj file carries the text fonts with the project; on another device they appear after the file is opened.|「テキスト」タブで「フォントライブラリ」を開き「フォントを読み込む（TTF、OTF）」をタップします。フォントはアプリに保存され、すべてのテキストと他のプロジェクトですぐ使えます。.tsproj ファイルにはテキストのフォントがプロジェクトと一緒に入り、別の端末ではファイルを開くと使えるようになります。
+Long text on a large path makes a heavy image: on a weak device reduce the font size or the path shape.|大きなパス上の長いテキストは重い画像になります。非力な端末ではフォントサイズかパスの形を小さくしてください。
+Warp, Mesh and layer effects (Properties → Effects) also work on text: they bend the finished image of the text.|ワープ（Warp）、Mesh、レイヤーエフェクト（「プロパティ」→「エフェクト」）もテキストに使えます。完成した文字の画像を曲げます。
+Effects: path, echo and groups|エフェクト：パス、エコー、グループ
+Move Along Path, Frame Echo and effect keys|「パスに沿って移動」「フレームエコー」とエフェクトのキー
+Where the effects are|エフェクトの場所
+Select a layer, open Properties → Effects and add an effect from the Path and time group: Move Along Path, Frame Echo, Time Quantization. The effects work on images, drawings and frame-by-frame layers, text, PSD layers, groups and symbol instances.|レイヤーを選び「プロパティ」→「エフェクト」を開き、「パスと時間」グループからエフェクトを追加します：「パスに沿って移動」「フレームエコー」「時間の量子化」。画像、描画、コマ撮りレイヤー、テキスト、PSD レイヤー、グループ、シンボルのインスタンスで使えます。
+Shape is Circle, Oval, Rectangle, Straight line, Arc or Custom path. The layer moves along the shape from where it is; Position, % and Speed, %/s are animated with keys. The dashed line on the canvas shows the path; during Play it stays visible while the setting “Effect paths during playback” is on.|「形状」は「円」「楕円」「長方形」「直線」「円弧」「カスタムパス」から選びます。レイヤーは今の位置から形に沿って動き、「位置、%」と「速度、%/秒」はキーでアニメーションできます。キャンバスの破線が軌跡で、「再生中にエフェクトの軌跡を表示」設定がオンなら再生中も見えます。
+The effect's custom path|エフェクトのカスタムパス
+Tap Draw path and draw on the canvas with a finger: a new path layer appears and the layer moves along it. While drawing, the canvas does not move or stretch the layer and does not select other layers; an accidental tap does not cancel drawing. Cancel drawing turns it off, Detach from path removes the attachment.|「パスを描く」をタップして指でキャンバスに描くと新しいパスレイヤーができ、レイヤーがそれに沿って動きます。描画中はキャンバスがレイヤーを動かしたり伸ばしたりせず、他のレイヤーも選択しません。うっかりタップしても描画は取り消されません。「描画をキャンセル」でオフ、「パスから外す」で取り付けを解除します。
+A semi-transparent trail of past frames: Repeats, Step, frames, Opacity, Damping and Tint. For a frame-by-frame layer each copy shows the drawing of its frame. For a group or PSD layer the whole content is copied (up to 96 layers in a group): bones, meshes and links inside also repeat the pose of the past frame.|過去のフレームの半透明の残像：「繰り返し数」「間隔、フレーム」「不透明度」「減衰」「色付け」。コマ撮りレイヤーのコピーはそのフレームの絵を表示します。グループと PSD レイヤーは中身全体をコピーし（グループ内 96 レイヤーまで）、中のボーン、メッシュ、リンクも過去のフレームのポーズを再現します。
+Effect keys|エフェクトのキー
+Put the playhead on a frame, tap ◆ Add Key on the timeline and change the effect parameters: the values are written into that key. With the Auto-Add Keys setting a key is set automatically when you edit. Effect keys appear on the timeline as a star above the layer key.|再生ヘッドをフレームに置き、タイムラインの「◆ Add Key」をタップしてエフェクトのパラメーターを変えると、値がそのキーに書き込まれます。「キーを自動追加」設定がオンなら編集時に自動でキーが打たれます。エフェクトのキーはタイムラインでレイヤーのキーの上の星で表示されます。
+Layer type specifics|レイヤーの種類ごとの特徴
+Group: the effect moves the whole group, echoes copy its subtree. PSD layer: offsets are in the coordinates of the PSD fitted to the canvas. Symbol: the effect is on the instance, the form inside changes with its own animation. Text: Move Along Path carries the whole block; Text on a path and contour lays out the letters on the path. Hidden layers and mask layers produce no echoes.|グループ：エフェクトはグループ全体を動かし、エコーはその中身をコピーします。PSD レイヤー：オフセットはキャンバスに合わせた PSD の座標です。シンボル：エフェクトはインスタンスに掛かり、中のフォームは自身のアニメーションで変わります。テキスト：「パスに沿って移動」はブロック全体を運び、「パスと輪郭に沿うテキスト」は文字をパスに並べます。非表示レイヤーとマスクレイヤーにはエコーが出ません。
+Several effects combine in card order: for example, Move Along Path and then Frame Echo makes the trail follow the path.|複数のエフェクトはカードの順に重なります。例えば「パスに沿って移動」の後に「フレームエコー」を置くと、残像が軌跡に沿います。
+On a weak device keep Repeats at 3-4 for large groups: each copy is one more drawing pass.|非力な端末では大きなグループの「繰り返し数」を 3〜4 にしてください。コピーごとに描画パスが 1 回増えます。
+Text layout block|「テキストの配置」ブロック
+Text tab, right panel|「テキスト」タブ、右パネル
+in the Font library block|「フォントライブラリ」ブロック内
+Move Along Path card|「パスに沿って移動」カード
+under the parameter on the Text tab|「テキスト」タブのパラメーターの下
+under the path shapes|パスの形の下
+path shapes, Text layout block|パスの形、「テキストの配置」ブロック
+path shapes|パスの形状
+Text tab|「テキスト」タブ
 """
 
 JA_BY_RU = r"""

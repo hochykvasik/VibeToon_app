@@ -2430,8 +2430,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = UiState.Message(if (on) "Проведите пальцем по холсту: новый путь заменит текущий" else "Рисование пути выключено")
     }
 
+    /**
+     * 0.6.6: идёт рисование пути (слоя «Путь», «Кисть пути» текста или «Нарисовать путь» эффекта): касание холста -
+     * только штрих пути. Ручки рамки, опорная точка и выбор слоя тапом в это время не работают - палец не растягивает
+     * слой и не перехватывает выбор другим слоем.
+     */
+    fun pathDrawing(): Boolean = _pathDraw.value || _textPathDraw.value || _fxPathDraw.value
+
     private fun pathDown(sx: Float, sy: Float): Boolean {
-        if (_playing.value || (selectedPathLayer() == null && !(_textPathDraw.value && selectedText() != null) && !(_fxPathDraw.value && fxPathTarget == _selected.value))) return false
+        if (_playing.value || (selectedPathLayer() == null && !(_textPathDraw.value && selectedText() != null) && !(_fxPathDraw.value && fxPathTarget != null))) return false
         val (cx, cy) = toCanvas(sx, sy)
         pathStroke = arrayListOf(cx, cy)
         grab = PATH_GRAB
@@ -2508,6 +2515,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (movePathIndex(id) < 0) { _state.value = UiState.Message("Сначала добавьте эффект «Движение по пути»"); return }
         if (isLockedId(id)) { lockedNotice(); return }
         if (_boneMode.value) setBoneMode(false)
+        // 0.6.6: другие инструменты холста не перехватывают касание до штриха пути
+        if (_paintTool.value != null) setPaintTool(null)
+        if (_meshMode.value) setMeshMode(false)
+        if (_warpTool.value) setWarpTool(false)
+        if (_perspTool.value) setPerspTool(false)
+        if (_liquifyTool.value) setLiquifyTool(false)
         _pathDraw.value = false; _textPathDraw.value = false
         fxPathTarget = id
         _fxPathDraw.value = true
@@ -2529,13 +2542,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Жест «Нарисовать путь» эффекта закончен: путь слоя-пути заменяется или создаётся новый слой «Путь» с прикреплением. */
     private fun fxPathUp(pts: List<Float>?) {
         val id = fxPathTarget
-        _fxPathDraw.value = false; fxPathTarget = null
-        if (id == null || pts == null || pts.size < 4) { refreshPathOverlay(); return }
+        if (id == null) { _fxPathDraw.value = false; refreshPathOverlay(); return }
+        // 0.6.6: случайный тап (без протяжки) не выключает рисование - ждём штрих
+        if (pts == null || pts.size < 4) { refreshPathOverlay(); return }
         val cur = layerProps[id]?.path?.takeIf { it >= 0 }?.let { pid -> media.firstOrNull { it.id == pid && it.kind == MediaKind.PATH } }
         val w = cur?.let { pathWorld(it)?.inverse() }
         val local = if (w == null) pts else (0 until pts.size / 2).flatMap { k -> listOf(w.applyX(pts[k * 2], pts[k * 2 + 1]), w.applyY(pts[k * 2], pts[k * 2 + 1])) }
         val shape = com.vibetoon.domain.anim.PathLayerMath.fromStroke(local)
         if (shape == null) { _state.value = UiState.Message("Слишком короткий путь: проведите пальцем дальше"); refreshPathOverlay(); return }
+        _fxPathDraw.value = false; fxPathTarget = null
         checkpoint("fx-path", force = true)
         setMovePathCustom(id)
         if (cur != null) {
@@ -2550,6 +2565,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshFxState(); refreshPathOverlay()
     }
+
+    /** 0.6.6: настройка «Траектории эффектов при воспроизведении» (vt_app; по умолчанию включена). */
+    private fun fxPathsOnPlay(): Boolean = runCatching {
+        getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+            .getBoolean(com.vibetoon.domain.ui.FxTrajectory.PREF, com.vibetoon.domain.ui.FxTrajectory.DEFAULT)
+    }.getOrDefault(com.vibetoon.domain.ui.FxTrajectory.DEFAULT)
 
     /** 0.6.5: пунктир фигуры «Движения по пути» выбранного слоя (экранные точки) или null. */
     private fun movePathGuide(id: Int): PathOverlay? {
@@ -2623,9 +2644,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val p = if (_boneMode.value) null else pm?.let { com.vibetoon.domain.anim.PathLayerMath.pathOf(it.vectors) }
-        // 0.6.5: фигура «Движения по пути» выбранного слоя - пунктиром (не в Play; свой путь - пунктир слоя «Путь»)
-        if (p == null && sel != null && !_boneMode.value && !_playing.value && fxLayers[sel] != null) {
+        // 0.6.5: фигура «Движения по пути» выбранного слоя - пунктиром (свой путь - пунктир слоя «Путь»)
+        // 0.6.6: и в Play, если включены «Траектории эффектов при воспроизведении» (по умолчанию да)
+        val fxGuide = com.vibetoon.domain.ui.FxTrajectory.visible(_playing.value, !_playing.value || fxPathsOnPlay(), _boneMode.value)
+        if (p == null && sel != null && fxGuide && fxLayers[sel] != null) {
             movePathGuide(sel)?.let { g -> _pathOverlay.value = PathOverlay(g.pts, g.closed, draft, false); return }
+        }
+        // 0.6.6: настройка выключена - в Play скрыт и свой путь эффекта (пунктир слоя «Путь» у слоя с «Движением по пути»)
+        if (p != null && !fxGuide && pm != null && pm.id != sel && sel != null && movePathIndex(sel) >= 0) {
+            if (_pathOverlay.value.pts.isNotEmpty() || _pathOverlay.value.draft.isNotEmpty()) _pathOverlay.value = PathOverlay()
+            return
         }
         if (p == null || pm == null) {
             val cur = _pathOverlay.value
@@ -3678,6 +3706,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (swallowTap) { swallowTap = false; return }
         if (_eyedropper.value) { sampleAt(x, y); return }
         if (_boneMode.value) { boneTap(x, y); return }
+        if (pathDrawing()) return   // 0.6.6: во время рисования пути тап не меняет выбор (короткий штрих - подсказка pathUp)
         if (!com.vibetoon.domain.input.EditorInputPolicy.canSelectCanvasLayer(selectOnCanvas)) return
         val seq = tapSequence.incrementAndGet()
         RenderHost.view?.hitTest(x, y) { hit -> viewModelScope.launch {
@@ -4176,11 +4205,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun updateEchoes() {
         // 0.6.5: по дереву сцены - группа и слой PSD получают копии всего поддерева
-        val list = if (fxLayers.isEmpty()) emptyList() else com.vibetoon.domain.anim.FrameEcho.copies(fxAt(_frame.value), _animation.value, _frame.value, roots = roots)
-        if (list.isEmpty() && echoCopies.isEmpty()) return
+        val list0 = if (fxLayers.isEmpty()) emptyList() else com.vibetoon.domain.anim.FrameEcho.copies(fxAt(_frame.value), _animation.value, _frame.value, roots = roots)
+        if (list0.isEmpty() && echoCopies.isEmpty()) return
+        // 0.6.6: копии следуют за костями, null-объектами и привязками в позе своего кадра (EchoRig), листья на костях - со скинингом
+        val rig = if (list0.isEmpty()) com.vibetoon.domain.anim.EchoRig.EMPTY
+            else com.vibetoon.domain.anim.EchoRig.build(list0, _links.value, effectiveSkins(), boneHeads(), boneTails(), independentBones(), ::echoMoves)
+        val list = if (rig.drivers.isEmpty()) list0 else list0 + rig.drivers
+        echoRig = rig
         echoCopies = list
         echoById = if (list.isEmpty()) emptyMap() else list.associateBy { it.id }
     }
+
+    /** 0.6.6: водители копий «Отголосков» (кости, null-объекты, привязки) этого кадра. */
+    private var echoRig: com.vibetoon.domain.anim.EchoRig.Rig = com.vibetoon.domain.anim.EchoRig.EMPTY
+
+    /** 0.6.6: поза водителя зависит от кадра (ключи, путь или эффекты) - копии нужна его виртуальная копия. */
+    private fun echoMoves(id: Int): Boolean = tweenMoves(id) || fxLayers[id]?.isNotEmpty() == true
 
     /** 0.6.4: копия - трансформация слоя на кадре копии (с ключами, Spin/Swing, путём) и непрозрачность копии. */
     private fun echoTransform(c: com.vibetoon.domain.anim.FrameEcho.Copy): LayerTransform {
@@ -4348,15 +4388,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val options = com.vibetoon.domain.render.SceneOptions.capture(media, layerProps)
         val inputs = com.vibetoon.domain.render.GroupSceneInputs.build(groupDeformationAnchors, warpIds, perspIds,
             _frame.value, base, _animation.value, _fx.value, warpGridSizes)
-        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, tweenLinks(), tweenBones(boneHeads()), inputs.warps,
-            tweenBoneSet(independentBones()), tweenMeshes(meshesNow()), inputs.perspectives, tweenBones(boneTails()), tweenSkins(effectiveSkins()), turbNow(), fxNow(), cameraIdNow(),
+        val rig = echoRig   // 0.6.6: водители копий «Отголосков» (кости, привязки, скининг)
+        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, com.vibetoon.domain.anim.EchoRig.merge(tweenLinks(), rig.links),
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneHeads()), rig.heads), inputs.warps,
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBoneSet(independentBones()), rig.independent), tweenMeshes(meshesNow()), inputs.perspectives,
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), turbNow(), fxNow(), cameraIdNow(),
             options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = dense, leafPivots = withTweenGhosts(pivotOverrides),
             stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxAt(_frame.value), _animation.value, _frame.value),
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxAt(_frame.value), _animation.value, _frame.value),
             layerMasks = options.layerMasks, maskSources = options.maskSources,
             pathPlaces = options.pathPlaces { lid -> effective(com.vibetoon.domain.anim.PathLayerMath.progressId(lid)).dx }.let { fxPathPlaces(it, options) } + tweenPathPlaces(options),
-            virtualNodes = tweenVirtualNodes(),   // 0.3.6: водители призраков твиннинга вне дерева
+            virtualNodes = tweenVirtualNodes().let { com.vibetoon.domain.anim.EchoRig.merge(it, rig.virtualNodes) },   // 0.3.6: водители призраков твиннинга вне дерева (0.6.6: и отголосков)
+            nearHitIds = pathTextIds(),   // 0.6.6: текст по пути - касание по буквам
             deformCache = deformCache, crops = cropTable())
+    }
+
+    /** 0.6.6: текст по пути ловится касанием по буквам (с допуском), а не по всей картинке пути во весь холст. */
+    private fun pathTextIds(): Set<Int> {
+        if (textIds.isEmpty()) return emptySet()
+        var out: HashSet<Int>? = null
+        for (m in media) if (m.isText && m.fx.onPath) {
+            val set = out ?: HashSet<Int>()
+            set.add(m.id)
+            out = set
+        }
+        return out ?: emptySet()
     }
 
     // ---- 0.3.6: водители призраков твиннинга (кости, null-объекты, слои по привязке) в позе кадра призрака ----
@@ -4610,7 +4666,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Пивот правится только в обычном режиме Transform (не кости/деформации/рисование). */
-    private fun pivotToolActive(): Boolean = appSettings()?.pivotEditing != false && !_boneMode.value && !_warpTool.value && !_pathDraw.value && !_textPathDraw.value &&
+    private fun pivotToolActive(): Boolean = appSettings()?.pivotEditing != false && !_boneMode.value && !_warpTool.value && !pathDrawing() &&
         !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
         _selected.value.let { it != null && it < BONE_ID_BASE }
 
@@ -4708,7 +4764,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ручки рамки слоя: режим Transform, один выделенный слой (не кость), не Play и не заблокирован. */
     private fun handlesActive(): Boolean = appSettings()?.transformHandles != false && !_playing.value && !_boneMode.value && !_warpTool.value &&
-        !_pathDraw.value && !_textPathDraw.value && !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
+        !pathDrawing() && !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
         _selected.value.let { it != null && it < BONE_ID_BASE && !isLockedId(it) } && transformTargets().size == 1
 
     /** Рамка ручек на экране: 8 float (углы слоя (0,0), (1,0), (1,1), (0,1)) + 2 float опорной точки; null - ручек нет. */
@@ -16610,7 +16666,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (echoCopies.isEmpty() || meshLayers.isEmpty()) return meshes
         var out: HashMap<Int, Pair<Mesh, FloatArray>>? = null
         for (c in echoCopies) {
-            if (!c.leaf || c.src in skinLayers) continue
+            // 0.6.6: лист на костях - тоже (скининг копии - к костям в позе кадра копии, EchoRig)
+            if (!c.leaf || (c.src in skinLayers && c.id !in echoRig.skins)) continue
             val m = meshLayers[c.src] ?: continue
             if (!meshApplies(c.src, c.frame)) continue
             val off = runCatching { MeshMath.offsets(c.src, m, c.frame, base, _animation.value, _fx.value) }.getOrNull() ?: continue
@@ -17690,6 +17747,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         swallowTap = false
         if (_textPathDraw.value && !_boneMode.value) return pathDown(sx, sy)   // 0.6.3: «Кисть пути» текста
         if (_pathDraw.value && !_boneMode.value) return pathDown(sx, sy)   // спринт 38: рисование пути слоя-пути
+        if (_fxPathDraw.value && !_boneMode.value) return pathDown(sx, sy)   // 0.6.6: «Нарисовать путь» эффекта «Движение по пути»
         if (_liquifyTool.value && !_boneMode.value && !_meshMode.value) return liquifyDown(sx, sy)
         if (_perspTool.value && !_boneMode.value && !_meshMode.value) return perspDown(sx, sy)
         if (_meshMode.value && !_boneMode.value) return meshDown(sx, sy)
@@ -20000,7 +20058,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val fxf = com.vibetoon.domain.project.EffectScope.active(fxl, pf) { lid -> cellsExp[lid] }
             // 0.6.4: «Отголоски кадров» (копия покадрового слоя - рисунок своего кадра) и «Квантование времени» - как на холсте
             // 0.6.5: по дереву кадра - группы и слои PSD тоже (копия поддерева, листья - текстуры своих слоёв)
-            val echoExp = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf, roots = r)
+            val echoBase = com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf, roots = r)
+            // 0.6.6: водители копий (кости, null-объекты, привязки) в позе кадра копии - как на холсте
+            val rigExp = if (echoBase.isEmpty()) com.vibetoon.domain.anim.EchoRig.EMPTY else com.vibetoon.domain.anim.EchoRig.build(echoBase, lnk, sk, bnd, btl, indep, { id ->
+                anim.tracks[id]?.keys?.isNotEmpty() == true || anim.tracks[com.vibetoon.domain.anim.PathLayerMath.progressId(id)]?.keys?.isNotEmpty() == true || fxf[id]?.isNotEmpty() == true
+            })
+            val echoExp = if (rigExp.drivers.isEmpty()) echoBase else echoBase + rigExp.drivers
             val echoOf = if (echoExp.isEmpty()) emptyMap() else echoExp.associateBy { it.id }
             val echoAl = ArrayList<Pair<Int, Int>>()
             for (c in echoExp) {
@@ -20029,7 +20092,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val t = fxf[id]?.let { l -> com.vibetoon.domain.anim.EffectTracks.applyTransform(id, l, anim, qf, st.fps, t0) } ?: t0
                 val c = clipsCopy[id]
                 if (id in hiddenExp || id in outsideIds || (c != null && !c.visibleAt(pf)) || heldCells[id]?.let { cs -> FrameMath.visible(cs, pf, durExp) == null } == true) t.copy(opacity = 0f) else withSceneLook(id, t, lookExp, cwExp, fitExp)
-            }, f, tids, lnk, bnd, groupInputs.warps, indep,
+            }, f, tids, com.vibetoon.domain.anim.EchoRig.merge(lnk, rigExp.links), com.vibetoon.domain.anim.EchoRig.merge(bnd, rigExp.heads), groupInputs.warps,
+                com.vibetoon.domain.anim.EchoRig.merge(indep, rigExp.independent),
                 com.vibetoon.domain.project.MeshScope.active(ml, mcExp, pf) { lid -> cellsExp[lid] }.mapValues { (lid, m) ->
                     val v = MeshMath.offsets(lid, m, pf, baseCopy, anim, true)
                     val ps = pinl[lid]
@@ -20041,12 +20105,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (echoExp.isEmpty() || ml.isEmpty()) mm else HashMap<Int, Pair<Mesh, FloatArray>>(mm).apply {
                         for (c in echoExp) {
                             val m = ml[c.src] ?: continue
-                            if (!c.leaf || c.src in sk || !com.vibetoon.domain.project.MeshScope.applies(mcExp[c.src], cellsExp[c.src].orEmpty(), c.frame)) continue
+                            if (!c.leaf || (c.src in sk && c.id !in rigExp.skins) || !com.vibetoon.domain.project.MeshScope.applies(mcExp[c.src], cellsExp[c.src].orEmpty(), c.frame)) continue
                             put(c.id, m to MeshMath.offsets(c.src, m, c.frame, baseCopy, anim, true))
                         }
                     }
                 },
-                groupInputs.perspectives, btl, sk, tl.mapValues { (id, t) -> TurbMath.params(TurbMath.at(id, t, pf, anim), pf) },
+                groupInputs.perspectives, com.vibetoon.domain.anim.EchoRig.merge(btl, rigExp.tails), com.vibetoon.domain.anim.EchoRig.merge(sk, rigExp.skins), tl.mapValues { (id, t) -> TurbMath.params(TurbMath.at(id, t, pf, anim), pf) },
                 com.vibetoon.domain.anim.FrameEcho.withTints(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), echoExp), camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = denseExp, leafPivots = com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp),
                 stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxf, anim, pf),
                 stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxf, anim, pf),
@@ -20055,6 +20119,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // 0.6.5: «Движение по пути» со своим путём - как на холсте
                     com.vibetoon.domain.anim.MovePath.customPlaces(pl, sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps) { lid -> com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx } }
                 },
+                virtualNodes = rigExp.virtualNodes,   // 0.6.6: водители-узлы копий «Отголосков»
                 deformCache = exportDeformCache, crops = cropsExp).also { sc ->
                 sc.backgroundOverride = lookExp.background
                 if (formAliases.isNotEmpty()) sc.aliases = com.vibetoon.domain.project.ExportSymbolForms.aliases(formAliases)

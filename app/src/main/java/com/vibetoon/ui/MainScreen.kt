@@ -914,7 +914,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             if (!multiTransformStarted) multiTransformStarted = com.vibetoon.domain.input.EditorInputPolicy.transformGestureStarted(maxMove, slop)
                             if (!multiTransformStarted) { event.changes.forEach { it.consume() }; continue }
                             val pan = event.calculatePan()
-                            if (vm.hasSelection() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) {
+                            if (vm.hasSelection() && !vm.pathDrawing() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) {
                                 // Выделен слой или группа: два пальца вращают, масштабируют и двигают ЕГО.
                                 // Цепочка включена: пропорционально; выключена: ScaleX по горизонтали,
                                 // ScaleY по вертикали.
@@ -945,7 +945,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                 pressed[0].consume()
                             } else if (moved) {
                                 // Выделено -> тащим слой или группу, иначе двигаем камеру
-                                if (vm.hasSelection() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) vm.onDragLayer(d.x, d.y) else vm.onPan(d.x, d.y)
+                                if (vm.hasSelection() && !vm.pathDrawing() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) vm.onDragLayer(d.x, d.y) else vm.onPan(d.x, d.y)
                                 pressed[0].consume()
                             }
                         }
