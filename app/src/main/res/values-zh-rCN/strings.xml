@@ -3469,4 +3469,6 @@
     <string name="ui_not_possible_the_path_layer_is_insid">不可行：路径图层位于此组内</string>
     <string name="ui_clip_speed_slower">剪辑速度：更慢</string>
     <string name="ui_clip_speed_faster">剪辑速度：更快</string>
+    <string name="ui_speed_the_layer_s_keys_and_drawings__3">速度 {}：图层的关键帧和绘画已重定时，片段 {} → {} 帧，项目长度恢复为 {} 帧</string>
+    <string name="ui_the_path_shape_is_now_the_same_on_al">路径形状现在在所有帧上相同：已移除该参数的关键帧（撤销可恢复）</string>
 </resources>

@@ -401,6 +401,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var pivotOverrides: Map<Int, Pair<Float, Float>> = emptyMap()
     /** 0.6.9: происхождение скорости клипа по слою (время на 1x) - только в памяти сеанса. */
     private val speedOrigins = HashMap<Int, com.vibetoon.domain.anim.ClipRetime.Origin>()
+    private val _sceneRev = MutableStateFlow(0)
+    /** 0.7.0: номер сборки сцены вне Play - оверлеи (прицел опорной точки) перерисовываются после любой правки. */
+    val sceneRev: StateFlow<Int> = _sceneRev.asStateFlow()
 
     private val rasterTransactionGate = com.vibetoon.domain.raster.RasterTransactionGate()
     // При неизвестном исходе GL нельзя сохранять проект с потенциально рассогласованной текстурой.
@@ -2484,9 +2487,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun fxPathPlaces(places: Map<Int, FloatArray>, options: com.vibetoon.domain.render.SceneOptions, shifts: Map<Int, FloatArray>): Map<Int, FloatArray> {
         // 0.6.8: слои со своим путём - ключи сдвигов этого же кадра (без второго обхода эффектов)
-        if (options.attachments.isEmpty() || shifts.isEmpty() || places.isEmpty()) return places
+        if (options.attachments.isEmpty() || places.isEmpty()) return places
+        // 0.7.0: и слои со встроенной фигурой эффекта (после «Свой путь» -> «Прямоугольник» прикрепление к старому пути остаётся)
+        val own = com.vibetoon.domain.anim.MovePath.ownIds(options.attachments, fxAt(_frame.value))
+        if (shifts.isEmpty() && own.isEmpty()) return places
         var out: HashMap<Int, FloatArray>? = null
         for (id in shifts.keys) if (id in places) (out ?: HashMap(places).also { out = it }).remove(id)
+        for (id in own) if (id in places) (out ?: HashMap(places).also { out = it }).remove(id)
         return out ?: places
     }
 
@@ -2721,7 +2728,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (p != null && pm != null && sel != null && pm.id != sel && fxGuide && fxLayers[sel] != null) {
             customPathGuide(sel, pm, p)?.let { g -> _pathOverlay.value = PathOverlay(g.pts, g.closed, draft, false); return }
         }
-        if (p == null && sel != null && fxGuide && fxLayers[sel] != null) {
+        // 0.7.0: встроенная фигура эффекта - даже если слой ещё прикреплён к прежнему слою «Путь» (смена «Свой путь» -> «Круг»)
+        if (sel != null && fxGuide && fxLayers[sel] != null && pm?.id != sel) {
             movePathGuide(sel)?.let { g -> _pathOverlay.value = PathOverlay(g.pts, g.closed, draft, false); return }
         }
         // 0.6.6: настройка выключена - в Play скрыт и свой путь эффекта (пунктир слоя «Путь» у слоя с «Движением по пути»)
@@ -4610,6 +4618,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 45/46: обрезка слоёв уже в сцене (SceneBuilder: геометрия и таблица cropIds из одной рамки)
         scene = sc
         RenderHost.view?.setScene(sc)
+        if (!_playing.value) {
+            // 0.7.0: правка эффекта (фигура, ширина, высота, положение) - пунктир пути и прицел опорной точки сразу по новой сцене
+            // (раньше оставались на старом месте до смены кадра или выделения)
+            _sceneRev.value = _sceneRev.value + 1
+            if (fxLayers.isNotEmpty() && _selected.value?.let { movePathIndex(it) >= 0 } == true) refreshPathOverlay()
+        }
         // Во время Play панели (инспектор, эффекты, турбулентность) не пересчитываются каждый кадр: их перерисовка в Compose
         // съедала UI-поток. Значения обновляются при паузе (pause() -> refreshPanelsAfterPlay).
         if (!_playing.value) {
@@ -4778,6 +4792,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sh = FloatArray(3)
         val b = effective(com.vibetoon.domain.anim.PathLayerMath.progressId(id)).dx
         if (!com.vibetoon.domain.anim.MovePath.shiftAt(id, list, path, anim, f, fps, b, sh)) return t
+        // 0.7.0: сдвиг в осях слоя «Путь» с его трансформацией (масштаб, поворот) - как в сцене через привязку и как пунктир:
+        // раньше при увеличенном слое «Путь» объект ехал по большому пути, а прицел - по исходному
+        pathWorld(pm)?.let { w -> com.vibetoon.domain.anim.MovePath.scaledShift(sh, w) }
         return com.vibetoon.domain.anim.MovePath.withShift(t, pw, sh)
     }
 
@@ -9673,11 +9690,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 0.6.9: длина на 1x запоминается - возврат на 1x без накопленного округления
             val cur = com.vibetoon.domain.anim.ClipRetime.Timing(clip)
             val org = speedOrigins[id]?.takeIf { it.matches(cur) }
-                ?: com.vibetoon.domain.anim.ClipRetime.Origin(com.vibetoon.domain.anim.ClipRetime.Timing(clip.copy(speed = 1f, end = clip.start + Math.round(clip.length * clip.speed).coerceAtLeast(1)))).also { speedOrigins[id] = it }
+                ?: com.vibetoon.domain.anim.ClipRetime.Origin(com.vibetoon.domain.anim.ClipRetime.Timing(clip.copy(speed = 1f, end = clip.start + Math.round(clip.length * clip.speed).coerceAtLeast(1))), st.durationFrames).also { speedOrigins[id] = it }
             val len = cr.lengthAt(org.base.clip.length, target)
-            val (dur, _) = com.vibetoon.domain.anim.ClipSpeed.durationFor(clip.start, len, st.durationFrames, maxDur)
+            // 0.7.0: длина проекта - от исходной (продление при замедлении снимается на 1x)
+            val (dur, _) = cr.projectFrames(org, st.durationFrames, clip.start, len, speedKeep(setOf(id)), maxDur)
             checkpoint("clipspeed$id", force = true)
             setDurationInPlace(dur)
+            org.lastDur = dur
             val next = if (target == 1f && org.base.clip.end <= dur) org.base.clip else org.base.clip.copy(speed = target, end = clip.start + minOf(len, dur - clip.start))
             storeClip(id, next)
             org.remember(com.vibetoon.domain.anim.ClipRetime.Timing(clipOf(id)))
@@ -9703,11 +9722,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 cr.retime(cur, anchor, fs.keys, 1f / clip.rateSpeed, d1 - 1, d1, native,
                     clip.copy(end = anchor + minOf(len1, d1 - anchor), speed = 1f, keySpeed = 1f, rateSpeed = 1f), st.fps)
             }
-            com.vibetoon.domain.anim.ClipRetime.Origin(base).also { speedOrigins[id] = it }
+            com.vibetoon.domain.anim.ClipRetime.Origin(base, st.durationFrames).also { speedOrigins[id] = it }
         }
         val base = org.base
         val newLen = cr.lengthAt(base.clip.length, target)
-        val (dur, fits) = com.vibetoon.domain.anim.ClipSpeed.durationFor(anchor, newLen, st.durationFrames, maxDur)
+        // 0.7.0: длина проекта считается от исходной: продление при замедлении снимается при возврате на 1x
+        val keep = maxOf(speedKeep(subtree + boneIds), base.tracks.values.maxOfOrNull { k -> k.maxOfOrNull { it.frame } ?: -1 }?.plus(1) ?: 0)
+        val (dur, fits) = cr.projectFrames(org, st.durationFrames, anchor, newLen, keep, maxDur)
         val last = dur - 1
         val ownEnd = anchor + minOf(newLen, dur - anchor)
         val next = if (target == 1f) base.copy(clip = base.clip.copy(end = ownEnd))
@@ -9715,6 +9736,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 base.clip.copy(start = anchor, end = ownEnd, speed = 1f, keySpeed = target, rateSpeed = target), st.fps)
         checkpoint("clipspeed$id", force = true)
         setDurationInPlace(dur)
+        org.lastDur = dur
         // дорожки: ровно набор базы (лишние - от состояния на другой скорости - снимаются)
         val tracks = HashMap(_animation.value.tracks)
         for (tid in cur.tracks.keys) if (tid !in next.tracks) tracks.remove(tid)
@@ -9766,9 +9788,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val newShown = clipOf(id).length
         _state.value = UiState.Message(when {
             !fits -> "Скорость $label: плашка ${clip.length} → $newShown кадров, проект продлён до предела $dur кадров"
+            dur < st.durationFrames -> "Скорость $label: ключи и рисунки слоя пересчитаны, плашка ${clip.length} → $newShown кадров, длина проекта снова $dur кадров"
             dur != st.durationFrames -> "Скорость $label: ключи и рисунки слоя пересчитаны, плашка ${clip.length} → $newShown кадров, проект продлён до $dur кадров"
             else -> "Скорость $label: ключи и рисунки слоя пересчитаны, плашка ${clip.length} → $newShown кадров"
         })
+    }
+
+    /**
+     * 0.7.0: сколько кадров проекта нужно остальным слоям (кроме [ids]): ключи, плашки, рисунки. Возврат длины проекта
+     * на 1x не короче этого - чужая анимация, добавленная, пока проект был продлён, не обрезается.
+     */
+    private fun speedKeep(ids: Set<Int>): Int {
+        var keep = lastKeyExcept(ids) + 1
+        for ((node, c) in _clips.value) if (node !in ids && c.end > keep) keep = c.end
+        for (m in media) if (m.id !in ids) for (c in m.cells) if (c.start + 1 > keep) keep = c.start + 1
+        return keep
     }
 
     /** 0.6.9: время слоя [id], его потомков [subtree] и костей [boneIds], которое меняет скорость клипа. */
@@ -16643,17 +16677,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // свой эффект слоя или собственная трансформация группы (ключи - на дорожках самой группы)
         val layer = (if (route != null) selectedEffectGroup() else warpTarget()) ?: return
         val idx = route?.second ?: index
-        val list = fxLayers[layer].orEmpty()
-        val effect = list.getOrNull(idx) ?: return
+        var list = fxLayers[layer].orEmpty()
+        var effect = list.getOrNull(idx) ?: return
         if (changes.keys.any { it !in effect.p.indices }) return
         val tracks = com.vibetoon.domain.anim.EffectTracks
         val currentEffect = tracks.at(layer, list, _animation.value, _frame.value.toFloat()).getOrNull(idx) ?: return
         if (changes.all { (param, value) -> EffectMath.clamp(effect.type, param, value) == currentEffect.p[param] }) return
         checkpoint("$tag:${_frame.value}", force)
         val auto = autoKeyEnabled()
+        // 0.7.0: фигура и размер «Движения по пути» - сразу на всех кадрах (холст, Play, протяжка, экспорт), без ключа на одном кадре
+        var changes = changes
+        var shapeIds = emptySet<Int>()
+        com.vibetoon.domain.anim.MovePath.shapeEdit(_animation.value, layer, list, idx, changes, auto)?.let { se ->
+            shapeIds = if (effect.slot in 0 until tracks.SLOTS && layer in 0..tracks.MAX_LAYER)
+                (changes.keys - se.rest.keys).filter { it < tracks.PARAMS }.mapTo(HashSet()) { tracks.id(layer, effect.slot, it) } else emptySet()
+            _animation.value = se.anim
+            fxLayers = fxLayers + (layer to se.effects)
+            list = se.effects; effect = se.effects[idx]
+            changes = se.rest
+            if (se.flattened) _state.value = UiState.Message("Фигура пути - одна на всех кадрах: ключи этого параметра сняты (Undo вернёт)")
+            override.remove(layer)
+        }
+        if (changes.isEmpty()) { pushScene(); markDirty(); return }
         val canAuto = layer in 0..tracks.MAX_LAYER && effect.slot in 0 until tracks.SLOTS && changes.keys.all { it < tracks.PARAMS } && canAutoKeyTransform(layer)
         if (auto && canAuto) {
             _animation.value = com.vibetoon.domain.anim.AutoKeyEdits.effect(_animation.value, layer, _frame.value, effective(layer), list, effect, changes)
+            if (shapeIds.isNotEmpty()) _animation.value = _animation.value.copy(tracks = _animation.value.tracks - shapeIds)
             override.remove(layer)
             pushScene(); markDirty()
             return
@@ -16666,7 +16715,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var anim = tracks.snapshot(layer, list, _animation.value, _frame.value)
             for ((param, value) in changes) anim = anim.withKey(tracks.id(layer, effect.slot, param), _frame.value,
                 LayerTransform(dx = EffectMath.clamp(effect.type, param, value)))
-            _animation.value = anim
+            // 0.7.0: снимок ромба не возвращает ключи фигуры, только что применённой ко всем кадрам
+            _animation.value = if (shapeIds.isEmpty()) anim else anim.copy(tracks = anim.tracks - shapeIds)
         } else {
             val updated = effect.copy(p = effect.p.toMutableList().also { p ->
                 for ((param, value) in changes) p[param] = EffectMath.clamp(effect.type, param, value)
@@ -20313,7 +20363,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 pathPlaces = sceneOptions.pathPlaces { lid -> com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx } }.let { pl ->
                     // 0.6.5: «Движение по пути» со своим путём - как на холсте
                     // 0.6.7: такие слои едут сдвигом от своего места (pathShifts ниже), точка пути им не нужна
-                    com.vibetoon.domain.anim.MovePath.customIds(sceneOptions.attachments, fxf, anim, pf).let { ids -> if (ids.isEmpty()) pl else pl - ids }
+                    // 0.7.0: и встроенные фигуры (смена «Свой путь» -> «Прямоугольник» сразу и в экспорте)
+                    com.vibetoon.domain.anim.MovePath.ownIds(sceneOptions.attachments, fxf).let { ids -> if (ids.isEmpty()) pl else pl - ids }
                 },
                 pathShifts = com.vibetoon.domain.anim.MovePath.customShifts(sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps) { lid ->
                     com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx }

@@ -1494,12 +1494,14 @@ private fun PivotOverlay(vm: MainViewModel) {
     val rasterTool by vm.rasterTool.collectAsStateWithLifecycle()
     val boneMode by vm.boneMode.collectAsStateWithLifecycle()
     val warpTool by vm.warpTool.collectAsStateWithLifecycle()
+    // 0.7.0: любая правка сцены (ширина/высота/фигура пути, положение) - прицел сразу на новом месте объекта
+    val sceneRev by vm.sceneRev.collectAsStateWithLifecycle()
     // спринт 55: во время Play - выход ДО чтения кадра: иначе оверлей подписан на кадр и перекомпонуется 24-60 раз в секунду впустую
     if (playing) return
     val sel = id ?: return
     if (paintTool != null || rasterTool != null || boneMode || warpTool) return
     val info = inspector ?: return
-    if (view.width <= 0f || frame < 0) return
+    if (view.width <= 0f || frame < 0 || sceneRev < 0) return
     val p = vm.pivotScreen(sel) ?: return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val c = Offset(p.first, p.second)

@@ -3469,4 +3469,6 @@
     <string name="ui_not_possible_the_path_layer_is_insid">できません：パスレイヤーがこのグループ内にあります</string>
     <string name="ui_clip_speed_slower">クリップ速度：遅く</string>
     <string name="ui_clip_speed_faster">クリップ速度：速く</string>
+    <string name="ui_speed_the_layer_s_keys_and_drawings__3">速度 {}：レイヤーのキーと絵のタイミングを変更、クリップ {} → {} フレーム、プロジェクトの長さは {} フレームに戻りました</string>
+    <string name="ui_the_path_shape_is_now_the_same_on_al">パスの形はすべてのフレームで共通になりました：このパラメーターのキーを削除しました（元に戻すで復元）</string>
 </resources>

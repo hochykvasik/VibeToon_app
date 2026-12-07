@@ -3469,4 +3469,6 @@
     <string name="ui_not_possible_the_path_layer_is_insid">Not possible: the Path layer is inside this group</string>
     <string name="ui_clip_speed_slower">Clip speed: slower</string>
     <string name="ui_clip_speed_faster">Clip speed: faster</string>
+    <string name="ui_speed_the_layer_s_keys_and_drawings__3">Speed {}: the layer\'s keys and drawings were retimed, clip {} → {} frames, the project length is back to {} frames</string>
+    <string name="ui_the_path_shape_is_now_the_same_on_al">The path shape is now the same on all frames: keys of this parameter were removed (Undo restores them)</string>
 </resources>

@@ -233,6 +233,16 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.7.0: «Движение по пути» — размер и смена фигуры, точный 1x скорости клипа
+
+- **Прицел и пунктир (VM):** `_sceneRev`/`sceneRev` (номер сборки сцены вне Play) — в `pushScene` после `scene = sc`, там же `refreshPathOverlay()` для выделенного слоя с «Движением по пути»; `PivotOverlay` читает `vm.sceneRev` (во время Play не меняется — без лишних перекомпоновок).
+- **Свой путь в трансформированном слое «Путь»:** `liveTransform` переводит сдвиг `MovePath.scaledShift(sh, pathWorld(pm))` (линейная часть мира слоя «Путь», как у пунктира `customPathGuide`; в сцене сдвиг умножается на дельту привязки).
+- **Фигура на всех кадрах:** `MovePath.shapeParam(param, autoKey)` (0, 5 — всегда; 1, 2, 6, 7 — без автоключа), `MovePath.shapeEdit(anim, layer, effects, index, changes, autoKey)` → `ShapeEdit(effects, anim, rest, flattened)`: значение в эффект, дорожки параметров сняты; в `editEffectValues` — до ветвей ключей, снимок ромба не возвращает эти дорожки (`anim.tracks - shapeIds`). Сообщение при снятой анимации.
+- **Варианты держатся:** `EffectMath.optionMask(type)` (биты параметров с вариантами, лениво), `EffectTracks.held(track, frame)`; в `EffectTracks.at` — только для `MOVE_PATH` (у прочих эффектов варианты ключуются как раньше — `Package35FxTest`).
+- **Встроенная фигура и старое прикрепление:** `MovePath.ownIds(attach, fx)` — прикреплённые слои с любым «Движением по пути»; убираются из `pathPlaces` в `fxPathPlaces` (холст) и в экспорте (вместо `customIds`). `refreshPathOverlay`: пунктир встроенной фигуры раньше пунктира прежнего слоя «Путь».
+- **Скорость клипа:** `ClipRetime.Origin(base, frames0)` + `lastDur`; `ClipRetime.projectFrames(origin, current, start, length, keep, max)`; VM `speedKeep(ids)` (ключи, плашки, рисунки остальных слоёв) — длина проекта от исходной, пока её не меняли вручную. `PRODUCED_LIMIT` 64. `ClipSpeed.fromSlider` — «магнит» 1x (`SNAP_ONE` = 0.04).
+- **Настройки:** новых нет. **Переводы:** +2 строки, всего 3470. **Тесты:** `Release070Test` (12); `Release056Test` («Что нового в 0.4.8–0.7.0»).
+
 #### 0.6.9: опорная точка при «Движении по пути», скорость клипа без потерь, кнопки «Клипа»
 
 - **Опорная точка (VM):** `livePivotWorld(id)` = `PivotMath.world(pw, liveTransform(id, pw), px, py)`; `liveTransform` — `effective(id)` + `EffectTracks.applyTransform` + `MovePath.shiftAt` своего пути через `MovePath.withShift(t, pw, sh)` (как `SceneBuilder.local`). По ней — `pivotScreen`, `pivotDown`, `layerHandleFrame`, `pivotMove` (`PivotMath.toLocal(pw, liveTransform(id, pw), …)`). `restPivot` (начало неподвижного пути) — по-прежнему `pivotWorld` (без эффекта). `pivotToContent` и `MovePath.contentPivot` удалены.

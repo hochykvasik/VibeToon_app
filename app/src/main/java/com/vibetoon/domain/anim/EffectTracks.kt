@@ -29,9 +29,24 @@ object EffectTracks {
     fun at(layer: Int, effects: List<Effect>, anim: Animation, frame: Float): List<Effect> =
         // 0.5.9 (дополнение): без ключей параметров - тот же список (раньше - копия каждого эффекта на каждом кадре Play)
         if (!animated(layer, effects, anim)) effects else effects.map { e ->
-        if (layer !in 0..MAX_LAYER || e.slot !in 0 until SLOTS) e else e.copy(p = e.p.mapIndexed { i, value ->
-            if (i >= PARAMS) value else anim.tracks[id(layer, e.slot, i)]?.evaluate(frame)?.dx ?: value
-        })
+        if (layer !in 0..MAX_LAYER || e.slot !in 0 until SLOTS) e else {
+            // 0.7.0: варианты «Движения по пути» (Фигура, По касательной) держатся до следующего ключа (у прочих эффектов - как раньше)
+            val options = if (e.type == EffectMath.MOVE_PATH) EffectMath.optionMask(e.type) else 0
+            e.copy(p = e.p.mapIndexed { i, value ->
+                if (i >= PARAMS) value else anim.tracks[id(layer, e.slot, i)]?.let { tr ->
+                    if (options and (1 shl i) != 0) held(tr, frame) else tr.evaluate(frame)?.dx
+                } ?: value
+            })
+        }
+    }
+
+    /** 0.7.0: значение параметра-варианта на кадре [frame] - ключ слева (до первого ключа - первый), без интерполяции. */
+    fun held(track: AnimationTrack, frame: Float): Float? {
+        val keys = track.keys
+        if (keys.isEmpty()) return null
+        var v = keys[0].dx
+        for (k in keys) if (k.frame <= frame) v = k.dx else break
+        return v
     }
 
     /** Есть ли у эффектов [effects] слоя [layer] дорожки параметров (иначе [at] возвращает тот же список). */
