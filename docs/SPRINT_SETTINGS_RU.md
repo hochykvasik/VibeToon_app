@@ -233,6 +233,14 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.6.8: «Движение по пути» — неподвижный путь, «По касательной» только для поворота
+
+- **Причина дрейфа 0.6.7:** `movePathGuide` брал центр из `selectionQuads` (поза уже со сдвигом и поворотом эффекта) и `movePercent`, а `customPathGuide` — `shiftAt` текущего кадра: база пунктира ехала с объектом. `Attach.orient` у своего пути принудительно включал поворот.
+- **`MovePath` (`domain/anim/LayerFx.kt`):** `restGuide(p)` — фигура относительно C(0) (неподвижная, без положения); `customGuide(path)` — точки пути относительно `pts[0]`; `shiftAt(id, list, path, anim, frame, fps, base, out)` — без параметра `orient`, поворот только от p5; вырожденный путь — нулевой сдвиг; `customPlaces` — поворот только от p5; `contentPivot(x, y, w, h, box)` — центр рисунка (`alphaBox`) в координатах слоя или null (пусто, w/h ≤ 0, уже в центре ±1 px).
+- **VM:** `restPivot(id)` = `pivotWorld(id)` (мир родителя · ключи слоя без эффекта · опорная точка); `movePathGuide` — `MovePath.restGuide(cur[i].p)` в `parentAxes` от `restPivot`; `customPathGuide` — `MovePath.customGuide(p)` в линейных осях `pathWorld` от `restPivot`; `anchorStroke(pts, restPivot(id))`. `val shifts = fxPathShifts(options)` — один раз на сборку (`fxPathPlaces(it, options, shifts)` и `pathShifts = shifts`). `data class PathOverlay`; `refreshPathOverlay` — `PathLayerMath.pathOfCached`. `pivotToContent(id, history)` — из `addEffect` (MOVE_PATH), `drawMovePath` (с историей), `chooseMovePath`; пропуск при своей опорной точке, обрезке, Play, пустом слое, ещё не посчитанном `contentBox` (планируется). `attachToPath` — отказ, если слой «Путь» внутри группы (`treeAncestors(pathId).contains(id)`).
+- **`EffectTracks.integral`:** границы отрезков в `FloatArray` (без списков, `distinct`, упаковки).
+- **Настройки:** новых нет. **Переводы:** +1 строка, всего 3466. **Тесты:** `Release068Test` (9); пины `Release067Test` (`shiftAt`, `customGuide`, `shifts`, `restPivot`), `Release065Test` (`fxPathPlaces(it, options, shifts)`), `Release056Test` («Что нового в 0.4.8–0.6.8»).
+
 #### 0.6.7: «Отголоски кадров» видны всегда, свой путь «Движения по пути» относительно объекта
 
 - **Псевдонимы копий (VM):** `withEchoAliases(base)` = `FrameEcho.aliases(base, echoAliasPairs())` — в `pushScene` и в `refreshFormAliases()` (таблица форм больше не стирает копии: загрузка рисунка, старт Play, пауза, формы). `prebuildPlayScene` в `finally` вызывает `updateEchoes()` (копии текущего кадра после сборки чужого).

@@ -49,14 +49,16 @@ class Release067Test {
     @Test fun customPathShiftIsRelativeToPathStart() {
         val out = FloatArray(3)
         // s = 0: объект на своём месте (раньше опорная точка прыгала в начало пути - (200, 300))
-        assertTrue(MovePath.shiftAt(layer, custom(0f), line, Animation(), 0, 24, 0f, false, out))
+        assertTrue(MovePath.shiftAt(layer, custom(0f), line, Animation(), 0, 24, 0f, out))
         assertEquals(0f, out[0], 1e-4f); assertEquals(0f, out[1], 1e-4f)
         // 40 % эффекта + 10 % собственного «Положения на пути» = 50 px вдоль пути
-        assertTrue(MovePath.shiftAt(layer, custom(40f), line, Animation(), 0, 24, 10f, false, out))
+        assertTrue(MovePath.shiftAt(layer, custom(40f), line, Animation(), 0, 24, 10f, out))
         assertEquals(50f, out[0], 1e-3f); assertEquals(0f, out[1], 1e-4f)
         // без своего пути (встроенная фигура) и на вырожденном пути - сдвига нет
-        assertFalse(MovePath.shiftAt(layer, listOf(fx(EffectMath.MOVE_PATH, 0 to 0f)), line, Animation(), 0, 24, 0f, false, out))
-        assertFalse(MovePath.shiftAt(layer, custom(10f), PathLayerMath.Path(floatArrayOf(5f, 5f), false), Animation(), 0, 24, 0f, false, out))
+        assertFalse(MovePath.shiftAt(layer, listOf(fx(EffectMath.MOVE_PATH, 0 to 0f)), line, Animation(), 0, 24, 0f, out))
+        // 0.6.8: вырожденный путь - нулевой сдвиг (слой стоит на месте, точка пути спринта 38 его не перехватывает)
+        assertTrue(MovePath.shiftAt(layer, custom(10f), PathLayerMath.Path(floatArrayOf(5f, 5f), false), Animation(), 0, 24, 0f, out))
+        assertEquals(0f, out[0], 0f); assertEquals(0f, out[1], 0f)
     }
 
     @Test fun customPathPositionIsKeyedAndOrientIsATangentDelta() {
@@ -65,13 +67,13 @@ class Release067Test {
         val anim = Animation(tracks = mapOf(EffectTracks.id(layer, e.slot, 3) to AnimationTrack(EffectTracks.id(layer, e.slot, 3),
             listOf(Keyframe.of(0, LayerTransform(dx = 0f)), Keyframe.of(10, LayerTransform(dx = 100f))))))
         val out = FloatArray(3)
-        assertTrue(MovePath.shiftAt(layer, listOf(e), line, anim, 5, 24, 0f, false, out))
+        assertTrue(MovePath.shiftAt(layer, listOf(e), line, anim, 5, 24, 0f, out))
         assertEquals(50f, out[0], 1.5f)
         // «По касательной» по прямой - поворота нет (разница касательных, а не абсолютный угол пути)
         val bent = PathLayerMath.Path(floatArrayOf(0f, 0f, 100f, 0f, 100f, 100f), false)
-        assertTrue(MovePath.shiftAt(layer, listOf(e), bent, Animation(), 0, 24, 0f, false, out))
+        assertTrue(MovePath.shiftAt(layer, listOf(e), bent, Animation(), 0, 24, 0f, out))
         assertEquals(0f, out[2], 1e-4f)
-        assertTrue(MovePath.shiftAt(layer, custom(75f, orient = 1f), bent, Animation(), 0, 24, 0f, false, out))
+        assertTrue(MovePath.shiftAt(layer, custom(75f, orient = 1f), bent, Animation(), 0, 24, 0f, out))
         assertEquals((Math.PI / 2).toFloat(), out[2], 1e-3f)
         assertEquals(100f, out[0], 1e-3f); assertEquals(50f, out[1], 1e-3f)
     }
@@ -119,11 +121,11 @@ class Release067Test {
         assertEquals(listOf(100f, 200f, 150f, 200f, 150f, 250f), MovePath.anchorStroke(stroke, 100f to 200f))
         assertSame(stroke, MovePath.anchorStroke(stroke, null))
         assertSame(stroke, MovePath.anchorStroke(stroke, 10f to 20f))
-        // пунктир: точка пути, где объект сейчас (сдвиг 30), приходится на опорную точку (0, 0), начало - на -30
-        val g = MovePath.customGuide(line, floatArrayOf(30f, 0f, 0f))
+        // 0.6.8: пунктир неподвижен - начало пути в опорной точке покоя (0, 0), не зависит от сдвига кадра
+        val g = MovePath.customGuide(line)
         assertNotNull(g); g!!
-        assertEquals(-30f, g[0], 1e-4f); assertEquals(0f, g[1], 1e-4f)
-        assertEquals(70f, g[2], 1e-4f)
+        assertEquals(0f, g[0], 1e-4f); assertEquals(0f, g[1], 1e-4f)
+        assertEquals(100f, g[2], 1e-4f)
     }
 
     // ---------------------------------------------------------------- 4. «Отголоски»: копии не пропадают
@@ -156,12 +158,12 @@ class Release067Test {
 
     @Test fun customPathIsWiredOnCanvasExportAndDrawFlow() {
         val vm = src("ui/MainViewModel.kt")
-        assertTrue("pathShifts = fxPathShifts(options)" in vm)
+        assertTrue("val shifts = fxPathShifts(options)" in vm && "pathShifts = shifts," in vm)   // 0.6.8: один расчёт на сборку
         assertTrue("pathShifts = com.vibetoon.domain.anim.MovePath.customShifts(sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps)" in vm)
         assertTrue("attachToPath(id, pid, keepOffset = true)" in vm)
         assertTrue("attachToPath(id, pathId, keepOffset = true)" in vm)
         assertTrue("if (!keepOffset && !_animation.value.hasTrack(id))" in vm)
-        assertTrue("com.vibetoon.domain.anim.MovePath.anchorStroke(pts, restAnchor(id))" in vm)
+        assertTrue("com.vibetoon.domain.anim.MovePath.anchorStroke(pts, restPivot(id))" in vm)
         assertTrue("customPathGuide(sel, pm, p)?.let" in vm)
         val sb = src("domain/render/SceneBuilder.kt")
         assertTrue("pathShifts: Map<Int, FloatArray> = emptyMap()" in sb)

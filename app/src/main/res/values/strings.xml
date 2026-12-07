@@ -3466,4 +3466,5 @@
     <string name="ui_path_shapes_text_layout_block">фигуры пути, блок «Раскладка текста»</string>
     <string name="ui_path_shapes_2">фигуры пути</string>
     <string name="ui_text_tab">вкладка «Текст»</string>
+    <string name="ui_not_possible_the_path_layer_is_insid">Нельзя: слой «Путь» лежит внутри этой группы</string>
 </resources>

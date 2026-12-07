@@ -3427,6 +3427,7 @@ under the path shapes|パスの形の下
 path shapes, Text layout block|パスの形、「テキストの配置」ブロック
 path shapes|パスの形状
 Text tab|「テキスト」タブ
+Not possible: the Path layer is inside this group|できません：パスレイヤーがこのグループ内にあります
 """
 
 JA_BY_RU = r"""

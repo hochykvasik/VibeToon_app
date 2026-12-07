@@ -3143,4 +3143,5 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 фигуры пути, блок «Раскладка текста»|path shapes, Text layout block
 фигуры пути|path shapes
 вкладка «Текст»|Text tab
+Нельзя: слой «Путь» лежит внутри этой группы|Not possible: the Path layer is inside this group
 """
