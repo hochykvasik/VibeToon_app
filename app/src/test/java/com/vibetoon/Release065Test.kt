@@ -193,7 +193,8 @@ class Release065Test {
     @Test fun moveAlongPathToolsAreWiredInViewModelAndInspector() {
         val vm = src("ui/MainViewModel.kt")
         assertTrue(".let { fxPathPlaces(it, options) }" in vm)                     // холст
-        assertTrue("com.vibetoon.domain.anim.MovePath.customPlaces(pl, sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps)" in vm)   // экспорт
+        // 0.6.7: экспорт - свой путь сдвигом от своего места (как на холсте)
+        assertTrue("pathShifts = com.vibetoon.domain.anim.MovePath.customShifts(sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps)" in vm)
         for (f in listOf("fun drawMovePath(on: Boolean = true)", "fun chooseMovePath(pathId: Int)", "private fun movePathGuide(id: Int): PathOverlay?", "val fxPathDraw"))
             assertTrue(f, f in vm)
         assertTrue("movePathGuide(sel)?.let { g -> _pathOverlay.value = PathOverlay(g.pts, g.closed, draft, false); return }" in vm)   // пунктир
