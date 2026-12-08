@@ -101,7 +101,9 @@ class Release073Test {
         assertArrayEquals("начало доли второго цвета", floatArrayOf(0f, 1f, 0f), ContourStyle.mixCustom(colors, 1f / 3f), 1e-4f)
         assertArrayEquals("круг без шва", ContourStyle.mixCustom(colors, 0f), ContourStyle.mixCustom(colors, 1f), 1e-5f)
         assertArrayEquals(ContourStyle.mixCustom(colors, 0.25f), ContourStyle.mixCustom(colors, 1.25f), 1e-5f)
-        val mid = ContourStyle.mixCustom(colors, 0.5f / 3f)
+        // 0.7.7: середина доли - ещё чистый цвет (ContourStyle.HOLD), середина перехода - на 0.8 доли
+        assertArrayEquals("середина доли - чистый цвет", floatArrayOf(1f, 0f, 0f), ContourStyle.mixCustom(colors, 0.5f / 3f), 1e-5f)
+        val mid = ContourStyle.mixCustom(colors, 0.8f / 3f)
         // 0.7.6: переход в OKLCh - середина красный -> зелёный тёплая и не темнее концов (раньше sRGB 0.5/0.5 - оливковый)
         assertTrue("середина перехода", mid[0] > 0.6f && mid[1] > 0.45f && mid[2] < 0.2f)
         assertTrue(ContourStyle.Ok.lab(mid)[0] >= ContourStyle.Ok.lab(floatArrayOf(1f, 0f, 0f))[0] - 1e-3f)

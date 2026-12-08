@@ -61,10 +61,11 @@ class Release076Test {
 
     @Test fun hueTravelsTheShortArcAndEndsExactly() {
         // красный -> зелёный: через оранжевый и жёлтый (красный и зелёный каналы, без синего), а не через оливковый
-        val mid = ContourStyle.mixCustom(listOf(0xFF0000, 0x00FF00), 0.25f)
+        // 0.7.7: середина перехода - 0.8 доли (первые ContourStyle.HOLD доли цвет чистый)
+        val mid = ContourStyle.mixCustom(listOf(0xFF0000, 0x00FF00), 0.4f)
         assertTrue(mid[0] > 0.6f && mid[1] > 0.45f && mid[2] < 0.2f)
         // фиолетовый -> зелёный: через синий и бирюзовый (зелёный и синий каналы), без серого
-        val pg = ContourStyle.mixCustom(listOf(0x8000FF, 0x00FF00), 0.25f)
+        val pg = ContourStyle.mixCustom(listOf(0x8000FF, 0x00FF00), 0.4f)
         assertTrue(pg[1] > 0.4f && pg[2] > 0.4f && pg[0] < 0.3f)
         // каждый цвет в начале своей доли - ровно он сам (палитра читается)
         val cs = listOf(0xFF0000, 0x00FF00, 0x8000FF, 0xFFFF00, 0x00FFFF)
@@ -81,12 +82,12 @@ class Release076Test {
         for (n in 2..5) {
             val pal = cs.take(n)
             var prev = ContourStyle.mixCustom(pal, 0f)
-            for (k in 1..2000) {
-                val c = ContourStyle.mixCustom(pal, k / 2000f)
+            for (k in 1..4000) {
+                val c = ContourStyle.mixCustom(pal, k / 4000f)
                 // разница на глаз (расстояние OKLab): у канала около нуля sRGB-кривая крутая, сравнивать каналы нечестно
                 val la = lab(c); val lp = lab(prev)
                 val d = kotlin.math.sqrt((0..2).sumOf { ((la[it] - lp[it]) * (la[it] - lp[it])).toDouble() }).toFloat()
-                assertTrue("без скачков ($n цветов, t=${k / 2000f}): $d", d < 0.01f)
+                assertTrue("без скачков ($n цветов, t=${k / 4000f}): $d", d < 0.02f)
                 prev = c
             }
         }

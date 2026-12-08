@@ -233,6 +233,15 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.7.7: доли своих цветов «Контурного градиента», аудит звука, импорта и экспорта
+
+- **Шейдер (`kFragFx`):** `const float FX_HOLD = 0.6;` — `fxCustom`: доля цвета `a <= FX_HOLD` — чистый `fxCustomColor(i)`, дальше `u = (a − FX_HOLD) / (1 − FX_HOLD)`, `w = smoothstep(u)` → `okMixHue`. `okMixHue`: L и C линейно по `w`, оттенок по `wh = smoothstep(w)` (кратчайшая дуга, задержка у концов). Режим 27 (стороны, течение, `okMix` у «Внутри», «Снаружи» под рисунком), упаковка `uP2`/`uP3` и запись эффекта не менялись.
+- **Kotlin-зеркало:** `ContourStyle.HOLD = 0.6f`, `mixCustom` (плато + переход), `pureRange(i, n)`, `Ok.mixHue` с `wh`.
+- **Звук:** `Clip.sourceAtOrNaN(time): Double` (NaN — клип молчит), `sourceAt` = обёртка; `AudioMix.render`, `ScrubAudio.render` — цикл по индексу и `sourceAtOrNaN`; `AudioEngine.Session` — `sourceAtOrNaN` на сэмпл. `AudioEngine.decode`: `setDataSource` и `configure`/`start` кодека внутри `try` (освобождение в `finally`).
+- **Видео:** `VideoFrames`, `VideoThumbs`, `ExportVideoFrames` — `MediaMetadataRetriever.release()` при ошибке `setDataSource`; `ExportVideoFrames`: общий `pxBuf` (рост по размеру кадра, сброс в `close`), `badFiles` — файл, который не открылся, не открывается на каждом кадре.
+- **Версия:** `versionCode` 77, `versionName` "0.7.7".
+- **Переводы:** новых строк нет (3556). **Тесты:** `Release077Test` (12); обновлены `Release073Test`, `Release076Test`, `Release056Test`.
+
 #### 0.7.6: переходы цветов «Контурного градиента» в OKLab, окно графика без пересоздания, уроки 0.7.5
 
 - **Шейдер (`kFragFx`, режим 27):** `okLab` / `okLinRgb` / `okRgb` (охват: сдвиг к серому той же яркости `L³` до края куба, без итераций), `okMixHue` (L и C линейно, оттенок по кратчайшей дуге; оба цвета почти серые — прямо в OKLab), `okMix` (прямо в OKLab). `fxCustom` — `okMixHue` при 0 < w < 1 (w = smoothstep доли), «Внутри» — `okMix(unpre(c), pal, edge * str)`. Гамма 2.2 (как раньше в эффектах). Готовые палитры (`fxPalette`), «Снаружи» под рисунком, упаковка `uP2`/`uP3` и запись эффекта (18 чисел) не менялись.

@@ -103,8 +103,15 @@ object ContourStyle {
     private fun ch(rgb: Int, shift: Int) = ((rgb shr shift) and 0xFF) / 255f
 
     /**
-     * Свои цвета по кругу (конец переходит в начало без шва): [t] 0..1 вдоль контура, цвета делят круг поровну, между
-     * соседними - плавный переход. Возвращает r, g, b (0..1).
+     * 0.7.7: доля каждого своего цвета, в которой он держится чистым (остаток доли - переход к следующему). Раньше переход
+     * занимал всю долю, и чистым цвет был только в одной точке - рядом с ярким соседом (фиолетовый и зелёный, жёлтый и
+     * синий) он почти не читался. То же число - FX_HOLD в шейдере.
+     */
+    const val HOLD = 0.6f
+
+    /**
+     * Свои цвета по кругу (конец переходит в начало без шва): [t] 0..1 вдоль контура, цвета делят круг поровну; в своей
+     * доле цвет держится чистым первые [HOLD], затем плавно (smoothstep, OKLCh) переходит в следующий. Возвращает r, g, b (0..1).
      */
     fun mixCustom(colors: List<Int>, t: Float): FloatArray {
         if (colors.isEmpty()) return floatArrayOf(0f, 0f, 0f)
@@ -112,12 +119,17 @@ object ContourStyle {
         val f = (t - kotlin.math.floor(t)) * n
         val i = kotlin.math.floor(f).toInt().coerceIn(0, n - 1)
         val a = f - i
-        val w = a * a * (3f - 2f * a)   // smoothstep: цвет держится в середине своей доли
-        val c0 = rgbOf(colors[i]); val c1 = rgbOf(colors[(i + 1) % n])
-        if (w <= 0f) return c0
+        val c0 = rgbOf(colors[i])
+        if (a <= HOLD) return c0
+        val u = ((a - HOLD) / (1f - HOLD)).coerceIn(0f, 1f)
+        val w = u * u * (3f - 2f * u)
+        val c1 = rgbOf(colors[(i + 1) % n])
         if (w >= 1f) return c1
         return Ok.mixHue(c0, c1, w)
     }
+
+    /** Доля, на которой цвет [i] из [n] своих цветов чистый: [начало, конец) по [t] (для тестов и подсказок). */
+    fun pureRange(i: Int, n: Int): ClosedFloatingPointRange<Float> = (i.toFloat() / n)..((i + HOLD) / n)
 
     /** 0.7.6: смешение цвета рисунка [c0] с цветом палитры [c1] у края (OKLab: без тёмного кольца на стыке), как okMix шейдера. */
     fun mixEdge(c0: FloatArray, c1: FloatArray, w: Float): FloatArray = when {
@@ -187,7 +199,9 @@ object ContourStyle {
             var dh = hb - ha
             val tau = (2 * Math.PI).toFloat()
             dh -= tau * kotlin.math.floor((dh + Math.PI.toFloat()) / tau)
-            val h = ha + dh * w
+            // 0.7.7: оттенок держится у концов и быстро проходит середину (как wh в шейдере)
+            val wh = w * w * (3f - 2f * w)
+            val h = ha + dh * wh
             val c = ca + (cb - ca) * w
             return rgb(floatArrayOf(a[0] + (b[0] - a[0]) * w, c * kotlin.math.cos(h), c * kotlin.math.sin(h)))
         }
