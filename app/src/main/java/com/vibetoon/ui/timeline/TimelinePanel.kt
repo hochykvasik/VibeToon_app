@@ -1300,6 +1300,8 @@ fun TimelinePanel(
                                 // 0.3.7: зацикленная кривая ключа - маленькое голубое кольцо справа снизу от ключа
                                 if (com.vibetoon.domain.anim.CurveLoop.isLooped(k.curve)) drawCircle(LOOP_KEY_COLOR, kh * 0.1f,
                                     Offset(x + kh * 0.3f, size.height / 2f + kh * 0.24f), style = androidx.compose.ui.graphics.drawscope.Stroke(kh * 0.05f))
+                                // 0.7.5: ключ не всех свойств (раздельные ключи) - белая точка в центре ромба
+                                if (k.mask != com.vibetoon.domain.anim.Channels.ALL) drawCircle(Color.White, kh * 0.08f, Offset(x, size.height / 2f))
                             }
                             // ключи времени символа: ровно на своём кадре (по центру, как ромбы ключей и плейхед).
                             // Раньше засечка рисовалась со сдвигом +3dp вправо и выглядела «сбоку» от красной линии.

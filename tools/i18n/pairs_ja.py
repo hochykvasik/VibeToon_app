@@ -3480,6 +3480,28 @@ Effect eye|エフェクトの目のアイコン
 “Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger. “Fill color” - the circle at the start of the row - changes the color right away.|「塗りつぶし」はタップ1回で閉じた領域をブラシの色で塗ります。「すべてのレイヤー」は同じ位置の表示中のレイヤーからも輪郭を取り、「輪郭レイヤー」は選んだ線画レイヤーだけから取ります：色はアクティブレイヤーに塗られ、線は変わりません。すき間は隙間を閉じます。「投げなわ塗り」は指でなぞった形を塗ります。「塗りつぶしの色」（行の先頭の丸）ですぐに色を変えられます。
 effect card header|エフェクトカードの見出し
 effect card header, “Effects” tab|エフェクトカードの見出し、「エフェクト」タブ
+Asymmetric wave|非対称の波
+Steps|ステップ
+Position X|位置 X
+Position Y|位置 Y
+All properties|すべてのプロパティ
+Separate keys: an edit keys only the changed property|個別キー：編集すると変更したプロパティだけにキーが付きます
+Shared keys: a key sets all layer properties|共通キー：キーがレイヤーのすべてのプロパティを設定します
+A key must keep at least one property: to remove the whole key, delete it|キーには少なくとも1つのプロパティが必要です。キー全体を消すには削除してください
+Linked handles|連動ハンドル
+Flat|フラット
+Balance|バランス
+Symmetric|対称
+Mirror shape|形を反転
+Reset cycle settings|サイクル設定をリセット
+Balance 50 % is a symmetric wave; lower means a fast rise and a slow fall, higher means the opposite. Phase shift sets where in the cycle the motion starts.|バランス 50 % は対称の波です。小さいと速く上がってゆっくり下がり、大きいとその逆です。位相のずれはサイクルのどこから動きが始まるかを決めます。
+With a phase shift or reverse the motion does not start at the key value: there will be a jump at the key.|位相のずれや逆再生があると、動きはキーの値から始まりません。キーで値が飛びます。
+The cycle does not end at the next key's value: the value will jump there.|サイクルは次のキーの値で終わりません。そこで値が飛びます。
+Key properties|キーのプロパティ
+Separate keys|個別キー
+Reset property curves|プロパティのカーブをリセット
+An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|編集すると変更したプロパティだけにキーが付きます。「f(x)」はそのプロパティ専用のカーブがあることを示します（「グラフ…」ウィンドウで選択）
+Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|プロパティをタップするとキーに追加・削除できます。「個別キー」では編集したプロパティだけにキーが付きます
 """
 
 JA_BY_RU = r"""

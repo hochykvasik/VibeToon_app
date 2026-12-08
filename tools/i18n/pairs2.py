@@ -3196,4 +3196,32 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 «Заливка» закрашивает замкнутую область цветом кисти одним касанием. «Все слои» берёт контур и с видимых слоёв того же места, «Слой контура» - только с выбранного слоя линий: цвет ложится на активный слой, линии не меняются. Зазор закрывает щели. «Лассо-заливка» заливает фигуру, которую вы обводите пальцем. «Цвет заливки» - кружок в начале строки - меняет цвет сразу.|“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger. “Fill color” - the circle at the start of the row - changes the color right away.
 шапка карточки эффекта|effect card header
 шапка карточки эффекта, вкладка «Эффекты»|effect card header, “Effects” tab
+Циклы|Cycles
+Асимметричная волна|Asymmetric wave
+Пульс|Pulse
+Шаги|Steps
+Положение X|Position X
+Положение Y|Position Y
+Поворот|Rotation
+Прозрачность|Opacity
+Все свойства|All properties
+Раздельные ключи: правка ставит ключ только изменённому свойству|Separate keys: an edit keys only the changed property
+Общие ключи: ключ задаёт все свойства слоя|Shared keys: a key sets all layer properties
+У ключа должно остаться хотя бы одно свойство: чтобы убрать ключ целиком, удалите его|A key must keep at least one property: to remove the whole key, delete it
+Связанные усики|Linked handles
+Сгладить|Smooth
+Ровно|Flat
+Баланс|Balance
+Симметрично|Symmetric
+Обратный ход|Reverse
+Отразить форму|Mirror shape
+Сбросить настройки цикла|Reset cycle settings
+Баланс 50 % - симметричная волна; меньше - быстрый подъём и медленный спад, больше - наоборот. Сдвиг фазы - с какого места цикла начинается движение.|Balance 50 % is a symmetric wave; lower means a fast rise and a slow fall, higher means the opposite. Phase shift sets where in the cycle the motion starts.
+Со сдвигом фазы или обратным ходом движение начинается не со значения ключа: на ключе будет скачок.|With a phase shift or reverse the motion does not start at the key value: there will be a jump at the key.
+Цикл заканчивается не на значении следующего ключа: на нём значение перескочит.|The cycle does not end at the next key's value: the value will jump there.
+Свойства ключа|Key properties
+Раздельные ключи|Separate keys
+Сбросить кривые свойств|Reset property curves
+Правка ставит ключ только изменённому свойству; «f(x)» - у свойства своя кривая (выберите его в окне «График…»)|An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)
+Тап по свойству добавляет его в ключ или убирает; «Раздельные ключи» - правка ставит ключ только изменённому свойству|Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property
 """

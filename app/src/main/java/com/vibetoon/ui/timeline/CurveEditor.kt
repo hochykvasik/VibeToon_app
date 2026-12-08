@@ -129,6 +129,8 @@ fun CurveEditorDialog(
     // спринт 49: буфер обмена кривой и свои кривые (общие для всех проектов)
     clipboard: List<Float>? = null, onCopy: ((Curve) -> Unit)? = null,
     userCurves: List<UserCurves.Saved> = emptyList(), onSaveUser: ((String, Curve) -> Unit)? = null, onDeleteUser: ((String) -> Unit)? = null,
+    // 0.7.5: кривая отдельного свойства трансформации (null - выбора нет: у ключей окна нет трансформации)
+    channel: Int = com.vibetoon.domain.anim.Channels.ALL, onChannel: ((Int) -> Unit)? = null, ownChannels: Set<Int> = emptySet(),
     onDismiss: () -> Unit
 ) {
     // 0.3.7: форма одного цикла (её правят узлы, пресеты и физика) и цикл отдельно; в ключи уходит форма с циклом
@@ -151,6 +153,8 @@ fun CurveEditorDialog(
     var readout by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     // ползунки физики: одна точка отмены на одно движение ползунка
     var slideKey by remember { mutableStateOf("") }
+    // 0.7.5: связанные усики - у гладкого узла второй усик поворачивается вслед (как в Alight Motion); у угла - раздельно
+    var linkHandles by remember { mutableStateOf(true) }
     var slideAt by remember { mutableLongStateOf(0L) }
     val pasted = remember(clipboard) { com.vibetoon.domain.anim.CurveClipboard.valid(clipboard) }
     val line = MaterialTheme.colorScheme.primary
@@ -312,7 +316,7 @@ fun CurveEditorDialog(
                                     if (curve !== mine) break
                                     ch.consume()
                                     val p = ch.position - grab
-                                    val updated = CurveHit.drag(mine, hit, gx(p.x), gy(p.y))
+                                    val updated = CurveHit.drag(mine, hit, gx(p.x), gy(p.y), linkHandles)
                                     if (updated !== mine) {
                                         mine = updated; curve = updated; emit(updated, false)
                                         readout = CurveHit.positionOf(updated, hit)
@@ -418,6 +422,13 @@ fun CurveEditorDialog(
         val panel = @Composable {
             // спринт 44: «Кривая ключа» - какой ключ правится (остальные не меняются)
             if (note != null) Text(note, fontSize = 12.sp, color = dim)
+            // 0.7.5: свойство, чью кривую правит окно: все (общая кривая ключа) или одно - X, Y, поворот, масштаб, прозрачность
+            if (onChannel != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = channel == com.vibetoon.domain.anim.Channels.ALL, onClick = { onChannel(com.vibetoon.domain.anim.Channels.ALL) },
+                    label = { Text("Все свойства", maxLines = 1, softWrap = false) })
+                for ((g, title) in com.vibetoon.domain.anim.Channels.GROUPS) FilterChip(selected = channel == g, onClick = { onChannel(g) },
+                    label = { androidx.compose.material3.Text(if (g in ownChannels) L(title) + " · f(x)" else L(title), maxLines = 1, softWrap = false) })
+            }
             // перелёт / замах текущей формы
             // 0.3.7: строка всегда на месте и одной высоты (раньше появлялась и исчезала - окно прыгало); меняется только текст
             val up = CurveView.overshoot(curve); val down = CurveView.undershoot(curve)
@@ -473,6 +484,13 @@ fun CurveEditorDialog(
                             }
                             NumField("Y", n.y, inner) { v -> slide("y$s", curve.withNode(s, n.copy(y = v.coerceIn(CurveView.EDIT_MIN, CurveView.EDIT_MAX)))) }
                         }
+                        // 0.7.5: форма узла и связь усиков
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(selected = linkHandles, onClick = { linkHandles = !linkHandles }, label = { Text("Связанные усики", maxLines = 1, softWrap = false) })
+                            if (s > 0 && s < curve.nodes.size - 1) OutlinedButton(onClick = { push(CurveHit.smooth(curve, s), true) }) { Text("Сгладить", maxLines = 1, softWrap = false) }
+                            OutlinedButton(onClick = { push(CurveHit.corner(curve, s), true) }) { Text("Острый угол", maxLines = 1, softWrap = false) }
+                            OutlinedButton(onClick = { push(CurveHit.flat(curve, s), true) }) { Text("Ровно", maxLines = 1, softWrap = false) }
+                        }
                         Text("Узлов: ${curve.nodes.size}", fontSize = 12.sp, color = dim)
                         Text(
                             "Палец берёт ближайшую точку и до отпускания двигает только её. Двойной тап по линии — новый узел, долгое нажатие на узел без движения — удалить. Тяните узел и красный (In) / синий (Out) усики: так делают S-образные кривые, пружины и затухание. Время → вправо, значение ↑ вверх.",
@@ -484,7 +502,7 @@ fun CurveEditorDialog(
                     for ((group, items) in Curve.PRESET_GROUPS) {
                         Text(group, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for ((name, make) in items) PresetCard(name, remember(name) { make() }, line) { val c = make(); choose(c); if (c.proc != null) tab = CurveTab.PHYSICS }
+                            for ((name, make) in items) PresetCard(name, remember(name) { make() }, line) { val c = make(); choose(c, exact = c.loop != null); if (c.proc != null) tab = CurveTab.PHYSICS }
                         }
                     }
                     // спринт 49: свои кривые - выбрать заново или удалить
@@ -556,7 +574,25 @@ fun CurveEditorDialog(
                             CurveLoop.Mode.PING_PONG -> "Туда-обратно: чётные циклы идут обратно по той же кривой - без скачков на стыках."
                             CurveLoop.Mode.OFFSET -> "Со смещением: каждый цикл продолжает с места, где закончился предыдущий, - значение идёт к следующему ключу ступенями."
                         }, fontSize = 12.sp, color = dim)
-                        if (lp.jumpsAtEnd()) Text("Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно.", fontSize = 12.sp, color = over)
+                        // 0.7.5: сдвиг фазы (начало цикла), баланс (асимметрия подъёма и спада), обратный ход, отражение формы
+                        fun slideLoop(key: String, l: CurveLoop) {
+                            val now = System.currentTimeMillis()
+                            val first = slideKey != key || now - slideAt > 700L
+                            slideKey = key; slideAt = now
+                            setLoop(l.clamped(), first)
+                        }
+                        Box(Modifier.fillMaxWidth().coachTarget("curve:loop:phase")) { com.vibetoon.ui.shell.StudioSlider("Сдвиг фазы", lp.phase, 0f..0.99f, CurveView.percent(lp.phase), 0.01f) { v -> slideLoop("phase", lp.copy(phase = v)) } }
+                        Box(Modifier.fillMaxWidth().coachTarget("curve:loop:skew")) { com.vibetoon.ui.shell.StudioSlider("Баланс", lp.skew, CurveLoop.MIN_SKEW..CurveLoop.MAX_SKEW, CurveView.percent(lp.skew), 0.01f) { v -> slideLoop("skew", lp.copy(skew = v)) } }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilterChip(selected = lp.skew == 0.5f, onClick = { setLoop(lp.copy(skew = 0.5f), true) }, label = { Text("Симметрично", maxLines = 1, softWrap = false) })
+                            FilterChip(selected = lp.reverse, onClick = { setLoop(lp.copy(reverse = !lp.reverse), true) }, label = { Text("Обратный ход", maxLines = 1, softWrap = false) })
+                            FilterChip(selected = lp.invert, onClick = { setLoop(lp.copy(invert = !lp.invert), true) }, label = { Text("Отразить форму", maxLines = 1, softWrap = false) })
+                            if (!lp.isClassic) TextButton(onClick = { setLoop(CurveLoop(lp.mode, lp.cycles), true) }) { Text("Сбросить настройки цикла") }
+                        }
+                        Text("Баланс 50 % - симметричная волна; меньше - быстрый подъём и медленный спад, больше - наоборот. Сдвиг фазы - с какого места цикла начинается движение.", fontSize = 11.sp, color = dim)
+                        if (lp.jumpsAtStart()) Text("Со сдвигом фазы или обратным ходом движение начинается не со значения ключа: на ключе будет скачок.", fontSize = 12.sp, color = over)
+                        if (lp.jumpsAtEnd()) Text(if (lp.isClassic) "Чётное число циклов «Туда-обратно» возвращает движение к началу: на следующем ключе значение перескочит. Выберите нечётное число, чтобы прийти к следующему ключу плавно."
+                            else "Цикл заканчивается не на значении следующего ключа: на нём значение перескочит.", fontSize = 12.sp, color = over)
                         Text("Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов.", fontSize = 11.sp, color = dim)
                     }
                 }

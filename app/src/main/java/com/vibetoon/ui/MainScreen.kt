@@ -235,8 +235,11 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
             curveByCoach = false
         }
     }
-    if (curveOpen) com.vibetoon.ui.timeline.CurveEditorDialog(
+    // 0.7.5: смена свойства (Все / X / Y / Поворот / Масштаб / Прозрачность) открывает окно заново с кривой этого свойства
+    val curveChannel by vm.curveChannel.collectAsStateWithLifecycle()
+    if (curveOpen) androidx.compose.runtime.key(curveChannel) { com.vibetoon.ui.timeline.CurveEditorDialog(
         vm.currentCurve(), onChange = { c, first -> vm.setCurve(c, first) }, title = curveTitle, note = curveNote,
+        channel = curveChannel, onChannel = if (vm.curveHasTransform()) vm::setCurveChannel else null, ownChannels = vm.curveOwnGroups(),
         clipboard = curveClip, onCopy = vm::copyCurve,
         userCurves = curveSettings?.userCurves.orEmpty(),
         onSaveUser = curveSettings?.let { st -> { name: String, c: com.vibetoon.domain.anim.Curve ->
@@ -245,7 +248,7 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
             vm.showMessage(if (had) "Кривая перезаписана: $name" else "Кривая сохранена: $name")
         } },
         onDeleteUser = curveSettings?.let { st -> { name: String -> st.saveUserCurves(com.vibetoon.domain.anim.UserCurves.delete(st.userCurves, name)) } }
-    ) { vm.openCurveEditor(false) }
+    ) { vm.openCurveEditor(false) } }
 
     ExportDialog(vm, showExport) { showExport = false }
 

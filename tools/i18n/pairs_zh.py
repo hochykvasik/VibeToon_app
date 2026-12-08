@@ -3483,6 +3483,28 @@ Effect eye|效果的眼睛图标
 “Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger. “Fill color” - the circle at the start of the row - changes the color right away.|“填充”一次点击即可用画笔颜色填充封闭区域。“所有图层”也会从同一位置的可见图层获取轮廓，“轮廓图层”只从所选线稿图层获取：颜色落在当前图层上，线条保持不变。间隙用于封闭缝隙。“套索填充”填充你用手指圈出的形状。“填充颜色”（行首的圆圈）可直接更改颜色。
 effect card header|效果卡片标题
 effect card header, “Effects” tab|效果卡片标题，“效果”选项卡
+Asymmetric wave|不对称波
+Steps|阶梯
+Position X|位置 X
+Position Y|位置 Y
+All properties|所有属性
+Separate keys: an edit keys only the changed property|分离关键帧：编辑只为改动的属性设置关键帧
+Shared keys: a key sets all layer properties|共享关键帧：关键帧设置图层的所有属性
+A key must keep at least one property: to remove the whole key, delete it|关键帧至少要保留一个属性：要整个移除关键帧，请删除它
+Linked handles|联动手柄
+Flat|水平
+Balance|平衡
+Symmetric|对称
+Mirror shape|镜像形状
+Reset cycle settings|重置循环设置
+Balance 50 % is a symmetric wave; lower means a fast rise and a slow fall, higher means the opposite. Phase shift sets where in the cycle the motion starts.|平衡 50 % 为对称波；更小为快速上升、缓慢下降，更大则相反。相位偏移决定运动从循环的哪个位置开始。
+With a phase shift or reverse the motion does not start at the key value: there will be a jump at the key.|有相位偏移或反向时，运动不从关键帧的值开始：关键帧处会跳变。
+The cycle does not end at the next key's value: the value will jump there.|循环不在下一个关键帧的值结束：那里的值会跳变。
+Key properties|关键帧属性
+Separate keys|分离关键帧
+Reset property curves|重置属性曲线
+An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|编辑只为改动的属性设置关键帧；“f(x)” 表示该属性有自己的曲线（在“图表…”窗口中选择它）
+Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|点按属性可将其加入或移出关键帧；“分离关键帧”使编辑只为改动的属性设置关键帧
 """
 
 ZH_BY_RU = r"""
