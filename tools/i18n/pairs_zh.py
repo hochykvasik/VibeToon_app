@@ -2938,14 +2938,14 @@ Drag the edge of the last clip or drawing past the end of the timeline and the p
 “Duration and FPS” window|“时长和 FPS”窗口
 “Layers” panel on the clean canvas|干净画布上的“图层”面板
 under the layer list|图层列表下方
-“Full screen” on the top bar hides all editor panels: only the canvas stays, and you can freely rotate and zoom it with two fingers. Handy for viewing the whole drawing - and for drawing right in this view. On a phone the button hides in the ⋮ menu - the lesson points at it with a pulsing arrow.|顶部栏的“全屏”隐藏所有编辑器面板：只留下画布，可以用双指自由旋转和缩放。适合查看整幅绘画 - 也可以直接在这个视图中绘画。手机上该按钮藏在 ⋮ 菜单中 - 课程会用脉动箭头指向它。
+“Full screen” on the top bar hides all editor panels: only the canvas stays, and you can freely rotate and zoom it with two fingers. Handy for viewing the whole drawing - and for drawing right in this view. On a phone the button hides in the ⋮ menu - the lesson points at it with a pulsing arrow. The rotation angle shows below the top buttons: tap it to reset to 0°.|顶部栏的“全屏”隐藏所有编辑器面板：只留下画布，可以用双指自由旋转和缩放。适合查看整幅绘画 - 也可以直接在这个视图中绘画。手机上该按钮藏在 ⋮ 菜单中 - 课程会用脉动箭头指向它。旋转角度显示在顶部按钮下方：轻点即可恢复为0°。
 “Layers” opens a large panel: every layer has a thumbnail, an eye, a lock and its opacity in percent; at the bottom there is a slider with − and + and the actions. “Drawing layer” adds an empty layer, the ⋮ menu next to it adds a vector layer and a group (folder). On a phone in landscape the size and opacity sliders sit in one row with the bottom bar. The lesson opens the panel itself.|“图层”打开大面板：每个图层都有缩略图、眼睛、锁和不透明度百分比；底部有带 − 和 + 的滑块以及操作。“绘画图层”添加空白图层，旁边的 ⋮ 菜单添加矢量图层和组（文件夹）。手机横屏时，大小和不透明度滑块与底部栏位于同一行。课程会自动打开面板。
 The “Simplify bar” arrow leaves only the brush, the eraser swap, color and exit at the bottom - more room for the canvas; the up arrow brings the full bar back. “Finish drawing” hides the bar and returns to plain viewing of the clean canvas.|“简化栏”箭头只在底部保留画笔、橡皮擦切换、颜色和退出 - 给画布留出更多空间；向上箭头恢复完整栏。“结束绘画”隐藏栏并返回干净画布的普通浏览。
 Blending, Alpha Lock and Clip|混合模式、锁定透明度和剪贴蒙版
 Under the layer list: “Blend mode” (Normal, Multiply, Overlay, Darken, Lighten and more), “Alpha lock” - the brush paints only over what is already drawn, “Clipping mask” - the layer shows only inside the layer below it. Select a layer first. The lesson opens the layers panel itself.|图层列表下方：“混合模式”（正常、正片叠底、叠加、变暗、变亮等），“锁定透明度”- 画笔只在已画的内容上绘画，“剪贴蒙版”- 图层只在下方图层内部显示。请先选择图层。课程会自动打开图层面板。
 “Layers” panel on the clean canvas, under the list|干净画布上的“图层”面板，列表下方
 Brush window|画笔窗口
-For the brush and the eraser “Tool settings” opens the “Brushes” window: a brush list with stroke previews and sliders for size, opacity, hardness, smoothing and speed → thickness. The − and + buttons fine-tune, “Reset” restores the settings of the chosen brush. The lesson opens the window itself.|对于画笔和橡皮擦，“工具设置”打开“画笔”窗口：带笔画预览的画笔列表，以及大小、不透明度、硬度、平滑度和速度 → 粗细滑块。− 和 + 按钮用于微调，“重置”恢复所选画笔的设置。课程会自动打开窗口。
+For the brush and the eraser “Tool settings” opens the “Brushes” window: a brush list with stroke previews and sliders for size, opacity, hardness, smoothing and speed → thickness. The − and + buttons fine-tune, “Reset” restores the settings of the chosen brush. The lesson opens the window itself. The window sits below the round corner buttons, so they stay reachable.|对于画笔和橡皮擦，“工具设置”打开“画笔”窗口：带笔画预览的画笔列表，以及大小、不透明度、硬度、平滑度和速度 → 粗细滑块。− 和 + 按钮用于微调，“重置”恢复所选画笔的设置。课程会自动打开窗口。窗口位于角落圆形按钮下方，这些按钮仍可点击。
 window over the clean canvas|干净画布上方的窗口
 “Brushes” window|“画笔”窗口
 “Brushes” window, under the sliders|“画笔”窗口，滑块下方
@@ -3169,6 +3169,352 @@ Recognize|识别
 Whole image|整张图片
 QR code not recognized. Try a sharper photo or screenshot, or the original PNG|无法识别二维码。请尝试更清晰的照片或截图，或使用原始 PNG
 The frame is too small: enclose the whole QR code|框太小：请框住整个二维码
+The mesh is now bound to the drawing on this frame: it no longer deforms the layer's other drawings|网格已绑定到此帧的画：不再变形该图层的其他画
+The drawing with the mesh was deleted: create the mesh again (“Auto mesh”)|带网格的画已删除：请重新创建网格（“自动网格”）
+This layer's mesh is on the drawing at frame {}. Go to it, or tap “Auto mesh” to move the mesh to this drawing|此图层的网格位于第 {} 帧的画上。请转到该画，或点按“自动网格”将网格移到此画
+Mesh: {} vertices · mesh moved to this drawing|网格：{} 个顶点 · 网格已移到此画
+Outline mesh: {} vertices · mesh moved to this drawing|轮廓网格：{} 个顶点 · 网格已移到此画
+Mesh is on the drawing at frame {}|网格位于第 {} 帧的画上
+The drawing with the mesh was deleted|带网格的画已删除
+Go to mesh drawing|转到网格所在的画
+Select all frames|选择所有帧
+Frames selected: {} - a new effect will apply only to them|已选帧：{} - 新效果只会应用到这些帧
+All frames of the layer selected: {}|已选中图层的所有帧：{}
+Select frames by long-pressing drawings on a frame-by-frame layer|长按逐帧图层上的画来选择帧
+To all frames|应用到所有帧
+On all frames|作用于所有帧
+To selected frames ({})|应用到所选帧（{}）
+On frames: {}|作用帧数：{}
+Effect “{}” - on all frames of the layer|效果“{}” - 作用于图层的所有帧
+Effect “{}” - on selected frames: {}|效果“{}” - 作用于所选帧：{}
+Per-frame effects are for frame-by-frame layers, not groups|按帧效果用于逐帧图层，不能用于组
+Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second|图层无法绘画：图层的画尚未载入显存。正在重新载入 - 请稍后再试
+Layer not ready for drawing: the canvas is still starting. Try again in a second|图层无法绘画：画布仍在启动。请稍后再试
+Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller|图层无法绘画：显存不足，无法分配笔画缓冲区。请关闭其他应用或缩小图层
+Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again|图层无法绘画：图层纹理无法写入。正在重新载入画 - 请重试
+Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again|图层无法绘画：图层纹理无法写入。请保存项目并重新打开
+Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked|图层无法绘画：用于撤销的图层副本创建失败。请重试 - 副本会重新检查
+Layer not ready for drawing: GPU error at the start of the stroke. Try again|图层无法绘画：开始笔画时显卡出错。请重试
+Layer not ready for drawing: the layer's drawing changed during the stroke. Try again|图层无法绘画：笔画过程中图层的画已更换。请重试
+Place the pins of the first chain first|请先放置第一条链的图钉
+New chain {}: tap to place its pins|新链 {}：轻点以放置它的图钉
+Pin {}, chain {}/{}: drag it, the drawing follows the point|图钉 {}，链 {}/{}：拖动它，画会跟随该点
+No mesh: nothing to erase|没有网格：无可擦除
+No more than {} vertices|顶点不能超过 {} 个
+There is already a mesh here|这里已有网格
+Mesh brush: +{} vertices ({} total)|网格画笔：+{} 个顶点（共 {} 个）
+You can't erase the whole mesh: use “Delete”|不能擦除整个网格：请使用“删除”
+Mesh brush: paint an area - vertices will appear in it|网格画笔：涂抹一个区域 - 其中会出现顶点
+Mesh eraser: swipe - triangles are erased|网格橡皮擦：划过 - 三角形会被擦除
+Chain {}/{}|链 {}/{}
+New chain|新链
+Mesh brush|网格画笔
+Mesh eraser|网格橡皮擦
+Transform frame by drawing|按画内容的变换框
+The handle frame is built around what is drawn, not the edges of a canvas-sized layer. For a group - around the drawings of all its layers. The round handle on top rotates without scaling|带控制柄的框按所画内容生成，而不是按画布大小的图层边缘。组则按其所有图层的画生成。顶部的圆形控制柄只旋转不缩放
+Curve preview: a ball moves along it|曲线预览：小球沿曲线移动
+The effect is already on these frames|效果已作用于这些帧
+Points and lines|点和线
+Points|点
+Removal|删除
+Start new line|新线条
+Inner points|内部点
+Auto-fill|自动填充
+Clear points|清除点
+Removal: tap a point to remove it with its lines, tap a line to remove only the line|删除：点按点会连同其线条一起删除，点按线条只删除该线条
+Place points along the outline: each one connects to the previous one|沿轮廓放置点：每个点都会与上一个点相连
+Outline closed: “Auto-fill” will build the triangles|轮廓已闭合：“自动填充”将生成三角形
+Mesh points: drag a point, tap a line to add a point on it|网格点：拖动点，点按线条可在其上添加点
+Points: {} · close the outline by tapping the first point|点数：{} · 点按第一个点以闭合轮廓
+The point stopped here: the lines would cross|点已停止移动：否则线条会交叉
+The line would cross another line - not drawn|该线条会与另一条线交叉 - 未绘制
+Too close to another point|离另一个点太近
+Outline closed: press “Auto-fill”|轮廓已闭合：请点按“自动填充”
+Auto-fill: at least 3 points are needed|自动填充：至少需要 3 个点
+Auto-fill: the outline is not closed - connect the last point to the first|自动填充：轮廓未闭合 - 请将最后一个点与第一个点相连
+Auto-fill: lines cross - fix the outline|自动填充：线条交叉 - 请修正轮廓
+Auto-fill: {} vertices, {} triangles|自动填充：{} 个顶点，{} 个三角形
+Auto-fill: {} vertices, {} triangles · points outside the outline: {}|自动填充：{} 个顶点，{} 个三角形 · 轮廓外的点：{}
+Mesh points removed|网格点已删除
+Fill: tap a closed area; “All layers” also takes the outline from the line layer, “Gap” closes gaps|填充：点按闭合区域；“所有图层”也从线稿图层获取轮廓，“间隙”可封闭缺口
+Empty frame: a new drawing was created - outline the area again|空白帧：已创建新画面 - 请再圈选一次区域
+Empty frame: a new drawing was created for the fill|空白帧：已为填充创建新画面
+The new drawing is still being prepared: tap with Fill again|新画面仍在准备中：请再用填充点按一次
+The tap is outside the layer drawing: tap inside the frame|点按位置在图层画面之外：请在帧内点按
+The fill reached the frame edges: the outline is not closed - increase “Gap”; “Undo” restores it|填充到达了帧边缘：轮廓未闭合 - 请增大“间隙”；“撤销”可恢复原样
+The fill reached the frame edges: the outline is not closed or is on another layer - turn on “All layers” or increase “Gap”|填充到达了帧边缘：轮廓未闭合或位于其他图层 - 请开启“所有图层”或增大“间隙”
+Stop playback, then try again|请停止播放后重试
+First apply or cancel the selection transform|请先应用或取消选区变换
+Fragment cut: go to another frame or layer and press “Paste fragment”|片段已剪切：转到其他帧或图层并点按“粘贴片段”
+Fragment copied: go to another frame or layer and press “Paste fragment”|片段已复制：转到其他帧或图层并点按“粘贴片段”
+The clipboard is empty: copy or cut a fragment first|剪贴板为空：请先复制或剪切片段
+Paste goes into an image layer: select one or create a “New layer”|粘贴需要图像图层：请选择一个或创建“新建图层”
+Empty frame: a new drawing was created for the paste|空白帧：已为粘贴创建新画面
+The new drawing is still being prepared: paste again|新画面仍在准备中：请再次粘贴
+The fragment is entirely outside the frame: nothing was pasted|片段完全在帧外：未粘贴
+The fragment is already here: pixels did not change|片段已在此处：像素未改变
+Fragment pasted, the part outside the frame was clipped; “Undo” removes the paste|片段已粘贴，超出帧的部分已裁掉；“撤销”可移除粘贴
+Fragment pasted and selected: drag it with the “Selection” tool; “Undo” removes the paste|片段已粘贴并选中：用“选区”工具拖动它；“撤销”可移除粘贴
+No mesh: “Auto mesh”, “Mesh brush” (the eraser removes extra) or manually “Points and lines” → “Auto-fill”|没有网格：“自动网格”、“网格画笔”（橡皮擦去除多余部分），或手动“点和线”→“自动填充”
+In “Mesh” mode, select a layer. A mesh can be created automatically (“Auto mesh” or the first “+Pin” tap), with a brush (“Mesh brush” - over the painted area, “Mesh eraser” removes extra) or manually: “Points and lines” - points along the outline, close it and press “Auto-fill”. Pins bend the image smoothly, like rubber: “+Pin” places a pin, “Pin” drags it.|在“网格”模式下选择图层。网格可以自动创建（“自动网格”或首次用“+图钉”点按），用画笔创建（“网格画笔”按涂抹区域创建，“网格橡皮擦”去除多余部分），或手动创建：“点和线”沿轮廓放置点，闭合后点按“自动填充”。图钉像橡皮一样平滑地弯曲图片：“+图钉”放置图钉，“图钉”拖动它。
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place (lines on a separate layer), and the gap closes gaps in the outline. On an empty frame of a frame-by-frame layer, the fill creates a new drawing. “Lasso fill” fills the shape you outline with your finger: the outline closes itself on release.|“填充”一次点按即可用画笔颜色填充闭合区域。“所有图层”也从同一位置的可见图层获取轮廓（线稿在单独图层上），间隙可封闭轮廓中的缺口。在逐帧图层的空白帧上，填充会创建新画面。“套索填充”填充您用手指圈出的形状：松开时轮廓自动闭合。
+A fragment to another frame|把片段移到其他帧
+Outline an area with the “Selection” tool and press “Copy fragment” or “Cut fragment”. Go to another frame or layer and press “Paste fragment”: it lands in the same place, with transparency, and is selected right away - drag it. On an empty frame of a frame-by-frame layer a new drawing is created first. One “Undo” reverts each operation.|用“选区”工具圈出一个区域，点按“复制片段”或“剪切片段”。转到其他帧或图层并点按“粘贴片段”：它会落在相同位置，保留透明度，并立即被选中 - 可以拖动它。在逐帧图层的空白帧上会先创建新画面。每个操作都可用一次“撤销”撤回。
+Copy fragment|复制片段
+above the canvas, when “Selection” is on|画布上方，开启“选区”时
+Paste fragment|粘贴片段
+Four ways to create a mesh|创建网格的四种方式
+1) Automatically: “Auto mesh” or the first “+Pin” tap. 2) “Mesh brush”: paint an area and vertices appear in it. 3) “Mesh eraser” removes extra triangles. 4) Manually: “Points and lines” - points along the outline (each connects to the previous one), a tap on the first point closes the outline, then “Auto-fill”; “Inner points” add vertices inside.|1）自动：“自动网格”或首次用“+图钉”点按。2）“网格画笔”：涂抹一个区域，其中会出现顶点。3）“网格橡皮擦”去除多余的三角形。4）手动：“点和线” - 沿轮廓放置点（每个点与上一个相连），点按第一个点闭合轮廓，然后点按“自动填充”；“内部点”会在内部添加顶点。
+The ways combine: start with “Points and lines”, then add an area with the “Mesh brush” tool or remove extra with the “Mesh eraser” tool.|这些方式可以组合使用：先用“点和线”，再用“网格画笔”工具添加区域，或用“网格橡皮擦”工具去除多余部分。
+Cut fragment|剪切片段
+This layer|此图层
+No mesh: “Auto mesh”, “Mesh brush” or “Points and lines” → “Auto-fill”|没有网格：“自动网格”、“网格画笔”或“点和线”→“自动填充”
+Copy fragment (with Ctrl)|复制片段（配合 Ctrl）
+Cut fragment (with Ctrl)|剪切片段（配合 Ctrl）
+Paste fragment (with Ctrl)|粘贴片段（配合 Ctrl）
+A physical keyboard is needed. Undo, redo, copying, cutting and pasting a fragment work together with Ctrl.|需要物理键盘。撤销、重做以及复制、剪切、粘贴片段需配合 Ctrl 使用。
+With a keyboard: Ctrl+C, Ctrl+X, Ctrl+V.|键盘：Ctrl+C、Ctrl+X、Ctrl+V。
+above the canvas, when “Fill” is on|画布上方，开启“填充”时
+{} %/s|{} %/秒
+Font library|字体库
+As a block|整体
+Turn on “Path brush” and swipe a finger or stylus across the canvas|打开“路径画笔”，用手指或触控笔在画布上划动
+Diameter|直径
+Closed|闭合
+Path brush|路径画笔
+Path brush is off|路径画笔已关闭
+Draw again to replace the path. Ending near the start closes the path.|重新绘制即可替换路径。终点靠近起点时路径闭合。
+Reverse direction|反向
+Per letter|逐字
+Along a path|沿路径
+Path rotation|路径旋转
+Position on path|路径上的位置
+An edit will set a key on this frame|修改会在此帧设置关键帧
+Anchor|锚点
+Swipe a finger or stylus across the canvas: the text will follow the drawn path|用手指或触控笔在画布上划动：文字将沿绘制的路径排列
+Sag|弯度
+Straight line|直线
+Straight line of text|直线文本
+Text path drawn|文字路径已绘制
+Text layout|文字排列
+Your fonts are stored in the app: they are available in all texts and projects without picking the file again.|自定义字体保存在应用中：无需重新选择文件，即可在所有文字和项目中使用。
+No custom fonts yet|还没有自定义字体
+Custom path|自定义路径
+Speed along path|沿路径速度
+Corner rounding|圆角
+Select a text layer first|请先选择文字图层
+Sweep: speed, 1/s|扫光：速度，1/秒
+Letters appear one by one|字母逐个出现
+Nested layers|嵌套图层
+Height, px|高度，px
+Motion|运动
+Move Along Path|沿路径运动
+Taper length, px|尖细长度，px
+For a line layer: stroke ends taper, “Thickness” thickens or thins, “Calligraphy” is an angled nib|用于线条图层：笔画末端变尖，“粗细”加粗或变细，“书法”为斜角笔尖
+Letters jitter; strength and frequency with keys|字母抖动，强度和频率可设关键帧
+End taper|末端尖细
+Gold|金色
+From the center|从中心
+Frames per second|每秒帧数
+Calligraphy, px|书法，px
+Time Quantization|时间量化
+Contour and line|轮廓与线条
+Contour Gradient|轮廓渐变
+Copies|副本数
+Ice|冰
+Edge softness|边缘柔和度
+The weight changes from and to|字重从起始值变到结束值
+Neon|霓虹
+Edge roughness|边缘粗糙度
+Fire|火焰
+Frame Echo|帧回声
+Color flows along the drawing's edge; key “Offset” or set “Speed” to make the color run around the contour|颜色沿绘画边缘流动；为“偏移”设置关键帧或设置“速度”，颜色就会沿轮廓流动
+A smooth tween updates in steps (for example 8 or 12 frames per second) for a frame-by-frame look|平滑补间按步更新（例如每秒 8 或 12 帧），呈现逐帧动画质感
+Along a wave|沿波浪
+In a circle|沿圆周
+By direction|按方向
+In a line|沿直线
+Shape rotation, °|形状旋转，°
+Position, %|位置，%
+A semi-transparent trail of previous frames, for tweens and frame-by-frame; “Tint” colors the trail|过去帧的半透明拖影，适用于补间和逐帧；“着色”为拖影上色
+Appear|出现
+Drawing Progress|绘制进度
+Progress, %|进度，%
+Path and time|路径与时间
+Rainbow|彩虹
+Duplicates the drawing: in a circle (radial repeat, “Angle” is the arc), in a line, along a wave or in a grid; keys on “Phase” make the copies run|复制绘画：沿圆周（径向重复，“角度”为弧度）、沿直线、沿波浪或成网格；为“相位”设置关键帧可让副本移动
+Tip glow|笔尖发光
+Edge Glow|边缘发光
+A glow on the shape's border; “Sweep” runs a light band across the edge (Glow Scan)|沿形状边界发光；“扫光”让一道光带掠过边缘（Glow Scan）
+Phase shift|相位偏移
+In a grid|成网格
+Speed, rev/s|速度，转/秒
+The layer travels along the shape starting from its own place; keys on “Position” and “Speed” use curves. For your own drawn path use the “Path” layer → “Attach to path…”|图层从自身位置开始沿形状移动；“位置”和“速度”的关键帧带曲线。使用自己绘制的路径：“路径”图层 → “附加到路径…”
+Random characters settle into the text|随机字符逐渐组成文本
+Lines first|先显示线条
+Method|方式
+Line, arc or shape; position with keys|直线、弧线或形状；位置可设关键帧
+Stroke Taper|描边收尖
+Text on a path and contour|沿路径和轮廓排列文字
+Thickness, px|粗细，px
+Tint|着色
+Sweep angle, °|扫光角度，°
+Nib angle, °|笔尖角度，°
+Phase|相位
+Shape and path|形状与路径
+Numbers and time|数字与时间
+A number or time runs from and to|数字或时间从起始值跑到结束值
+Step, px|步长，px
+Step, frames|步长，帧
+Sweep width|扫光宽度
+Width, px|宽度，px
+Speed, %/s|速度，%/秒
+Group selected: the mesh belongs to layer “{}”|已选中组：网格属于图层“{}”
+Go to meshed layer|转到有网格的图层
+Choose a Path layer|选择“路径”图层
+Cancel drawing|取消绘制
+Detach from path|从路径分离
+Redraw path|重新绘制路径
+Swipe across the canvas: the layer will follow the drawn path|在画布上滑动：图层将沿绘制的路径移动
+Swipe across the canvas: this will be the layer's path|在画布上滑动：这将成为图层的路径
+The dashed line on the canvas shows the path shape and size|画布上的虚线表示路径的形状和大小
+Path “{}” redrawn|路径“{}”已重新绘制
+Path drawn: the layer follows it (the effect's Position and Speed)|路径已绘制：图层沿其移动（效果的“位置”和“速度”）
+No custom path yet: draw one or choose a Path layer|尚未设置自定义路径：请绘制或选择“路径”图层
+Custom path: layer “{}”, the layer follows it|自定义路径：图层“{}”，图层沿其移动
+The layer moves along the shape (dashed on the canvas) starting from where it is; Position and Speed keys use curves. Custom path: draw a path with the button in the effect or choose a Path layer|图层从当前位置起沿形状（画布上的虚线）移动；“位置”和“速度”关键帧使用曲线。自定义路径：用效果中的按钮绘制路径，或选择“路径”图层
+The layer is also attached to path “{}”: the offsets add up|图层还附加在路径“{}”上：偏移量会叠加
+No Path layers: draw a path|没有“路径”图层：请绘制路径
+Add the Move Along Path effect first|请先添加“沿路径运动”效果
+Effect paths during playback|播放时显示效果轨迹
+The dashed shape or custom path of the selected layer's Move Along Path effect stays visible during Play; not exported|所选图层“沿路径运动”效果的形状或自定义路径虚线在播放时也可见；不会导出
+Text on a path, your own fonts and text effects are covered in the lesson “Text on a path, fonts and text effects”.|沿路径文字、自定义字体和文字效果，请看课程“沿路径文字、字体和文字效果”。
+Text on a path, fonts and text effects|沿路径文字、字体和文字效果
+Layout, path shapes, keys and your own fonts|排列、路径形状、关键帧和自定义字体
+Where the text settings are|文字设置在哪里
+Select a text layer: the Text tab opens in the Properties panel. Path layout, text effects and fonts exist only for text layers. To move an image, drawing, group, PSD layer or symbol along a path, use the Move Along Path effect (lesson “Effects: path, echo and groups”).|选择文本图层：“属性”面板会打开“文本”选项卡。沿路径排列、文字效果和字体只适用于文本图层。图片、绘画、组、PSD 图层或元件沿路径移动请用“沿路径运动”效果（课程“效果：路径、回声和组”）。
+On the Text tab open Text effects → Shape and path → Text on a path and contour. In the Text layout block choose Straight line of text or Along a path. For a straight line, Text on path bends it into an arc: Arc bend from -100 to 100.|在“文本”选项卡中打开“文字效果”→“形状与路径”→“沿路径和轮廓排列文字”。在“文字排列”中选择“直线文本”或“沿路径”。直线文本时，“路径文字”把它弯成弧形：“弧形弯曲”从 -100 到 100。
+Path shapes|路径形状
+Along a path places the letters on a shape: Circle (Diameter), Oval and Rectangle (Width and Height, plus Corner rounding for the rectangle), Straight line (Length), Arc (Width and Sag). Path rotation turns the shape. The dashed line on the canvas is the path of the selected text.|“沿路径”把字母排在形状上：“圆形”（直径）、“椭圆”和“矩形”（宽度和高度，矩形还有“圆角”）、“直线”（长度）、“弧形”（宽度和弯度）。“路径旋转”旋转形状。画布上的虚线是所选文字的路径。
+Custom path and the Path brush|自定义路径和“路径画笔”
+Choose Custom path and turn on Path brush, then draw on the canvas with a finger or stylus: the text follows the drawn line. While the brush is on, canvas touches only draw the path: the layer does not move and no other layer gets selected. Ending near the start closes the path; Closed toggles it manually.|选择“自定义路径”并打开“路径画笔”，然后用手指或手写笔在画布上画：文字会沿画出的线排列。画笔开启时，触摸画布只绘制路径：图层不会移动，也不会选中其他图层。终点靠近起点会闭合路径，“闭合”可手动切换。
+Text on a path is selected by tapping its letters (or near them): empty space inside a large path passes the tap to the layers below.|沿路径的文字通过点按字母（或其附近）选中：大路径内部的空白处会把点按传给下面的图层。
+Position, speed and anchor|位置、速度和锚点
+Position on path shifts the text along the path in percent; Speed along path moves it by itself during playback (%/s). Anchor is the Start, Center or End of the line. Per letter places each letter on the path, As a block places the whole line; Along tangent turns the letters along the line, Reverse direction runs the text the other way.|“路径上的位置”按百分比沿路径移动文字，“沿路径速度”在播放时自动移动它（%/秒）。“锚点”为行的“起点”、“居中”或“终点”。“逐字”把每个字母放到路径上，“整体”放整行；“沿切线”让字母顺着线旋转，“反向”让文字朝另一方向走。
+Text parameter keys|文字参数关键帧
+Under Arc bend, Position on path and the Shake effect parameters there is ◆ Add key: a key on the current frame with the parameter value; ◇ Delete key removes it. The hint “An edit will set a key on this frame” means the parameter already has keys and any edit becomes a key at once. Between keys the value changes smoothly, like a transform.|“弧形弯曲”、“路径上的位置”和“抖动”效果参数下方有“◆ 添加关键帧”：在当前帧以参数值设置关键帧；“◇ 删除关键帧”将其删除。提示“修改会在此帧设置关键帧”表示该参数已有关键帧，任何修改都会立即成为关键帧。关键帧之间数值平滑变化，与变换相同。
+Text effects are grouped: Appear (Typewriter (by letter), Character randomizer), Numbers and time (Counter / timecode), Motion (Shake), Shape and path (Text on a path and contour), Font weight (Font weight). Tapping a card turns the effect on; its parameters are under the card. Effects combine: for example, a typewriter on a path.|“文字效果”按组排列：“出现”（“打字机（逐字）”、“字符随机”）、“数字与时间”（“计数器 / 时间码”）、“运动”（“抖动”）、“形状与路径”（“沿路径和轮廓排列文字”）、“字重”（“字重”）。点按卡片开启效果，参数在卡片下方。效果可以叠加：例如沿路径的打字机。
+On the Text tab expand Font library and tap Import font (TTF, OTF). The font is stored in the app: it is available at once to all texts and other projects. A .tsproj file carries the text fonts with the project; on another device they appear after the file is opened.|在“文本”选项卡展开“字体库”并点按“导入字体（TTF、OTF）”。字体保存在应用中：所有文字和其他项目都能立即使用。.tsproj 文件会随项目带上文字字体，在其他设备上打开文件后即可使用。
+Long text on a large path makes a heavy image: on a weak device reduce the font size or the path shape.|大路径上的长文字会生成很大的图像：在性能较弱的设备上请减小字号或路径形状。
+Warp, Mesh and layer effects (Properties → Effects) also work on text: they bend the finished image of the text.|网格变形（Warp）、Mesh 和图层效果（“属性”→“效果”）也适用于文字：它们弯曲已生成的文字图像。
+Effects: path, echo and groups|效果：路径、回声和组
+Move Along Path, Frame Echo and effect keys|“沿路径运动”、“帧回声”和效果关键帧
+Where the effects are|效果在哪里
+Select a layer, open Properties → Effects and add an effect from the Path and time group: Move Along Path, Frame Echo, Time Quantization. The effects work on images, drawings and frame-by-frame layers, text, PSD layers, groups and symbol instances.|选择图层，打开“属性”→“效果”，从“路径与时间”组添加效果：“沿路径运动”、“帧回声”、“时间量化”。效果适用于图片、绘画和逐帧图层、文字、PSD 图层、组以及元件实例。
+Shape is Circle, Oval, Rectangle, Straight line, Arc or Custom path. The layer moves along the shape from where it is; Position, % and Speed, %/s are animated with keys. The dashed line on the canvas shows the path; during Play it stays visible while the setting “Effect paths during playback” is on.|“形状”可选“圆形”、“椭圆”、“矩形”、“直线”、“弧形”或“自定义路径”。图层从当前位置沿形状移动，“位置，%”和“速度，%/秒”可用关键帧动画。画布上的虚线显示轨迹；开启“播放时显示效果轨迹”设置时，播放中也可见。
+The effect's custom path|效果的自定义路径
+Tap Draw path and draw on the canvas with a finger: a new path layer appears and the layer moves along it. While drawing, the canvas does not move or stretch the layer and does not select other layers; an accidental tap does not cancel drawing. Cancel drawing turns it off, Detach from path removes the attachment.|点按“绘制路径”并用手指在画布上画：会出现新的路径图层，图层沿它移动。绘制期间画布不会移动或拉伸图层，也不会选中其他图层；误点不会取消绘制。“取消绘制”关闭绘制，“从路径分离”解除附着。
+A semi-transparent trail of past frames: Repeats, Step, frames, Opacity, Damping and Tint. For a frame-by-frame layer each copy shows the drawing of its frame. For a group or PSD layer the whole content is copied (up to 96 layers in a group): bones, meshes and links inside also repeat the pose of the past frame.|过去帧的半透明拖尾：“重复次数”、“步长，帧”、“不透明度”、“阻尼”和“着色”。逐帧图层的副本显示其所在帧的画。组和 PSD 图层复制全部内容（组内最多 96 个图层）：内部的骨骼、网格和链接也重现过去帧的姿态。
+Effect keys|效果关键帧
+Put the playhead on a frame, tap ◆ Add Key on the timeline and change the effect parameters: the values are written into that key. With the Auto-Add Keys setting a key is set automatically when you edit. Effect keys appear on the timeline as a star above the layer key.|把播放头放到某帧，点按时间轴上的“◆ Add Key”，然后修改效果参数：数值会写入该关键帧。开启“自动添加关键帧”设置时，修改会自动设置关键帧。效果关键帧在时间轴上显示为图层关键帧上方的星形。
+Layer type specifics|各类图层的特点
+Group: the effect moves the whole group, echoes copy its subtree. PSD layer: offsets are in the coordinates of the PSD fitted to the canvas. Symbol: the effect is on the instance, the form inside changes with its own animation. Text: Move Along Path carries the whole block; Text on a path and contour lays out the letters on the path. Hidden layers and mask layers produce no echoes.|组：效果移动整个组，回声复制其子树。PSD 图层：偏移使用适配到画布的 PSD 坐标。元件：效果作用于实例，内部形态按自身动画变化。文字：“沿路径运动”移动整个文本块，“沿路径和轮廓排列文字”把字母排在路径上。隐藏图层和蒙版图层不产生回声。
+Several effects combine in card order: for example, Move Along Path and then Frame Echo makes the trail follow the path.|多个效果按卡片顺序叠加：例如先“沿路径运动”再“帧回声”，拖尾会沿轨迹出现。
+On a weak device keep Repeats at 3-4 for large groups: each copy is one more drawing pass.|在性能较弱的设备上，大组的“重复次数”保持 3-4：每个副本都多一次绘制。
+Text layout block|“文字排列”区
+Text tab, right panel|“文本”选项卡，右侧面板
+in the Font library block|在“字体库”区块中
+Move Along Path card|“沿路径运动”卡片
+under the parameter on the Text tab|在“文本”选项卡的参数下方
+under the path shapes|在路径形状下方
+path shapes, Text layout block|路径形状，“文字排列”区
+path shapes|路径形状
+Text tab|“文字”选项卡
+Not possible: the Path layer is inside this group|不可行：路径图层位于此组内
+Clip speed: slower|剪辑速度：更慢
+Clip speed: faster|剪辑速度：更快
+Speed {}: the layer's keys and drawings were retimed, clip {} → {} frames, the project length is back to {} frames|速度 {}：图层的关键帧和绘画已重定时，片段 {} → {} 帧，项目长度恢复为 {} 帧
+The path shape is now the same on all frames: keys of this parameter were removed (Undo restores them)|路径形状现在在所有帧上相同：已移除该参数的关键帧（撤销可恢复）
+The "Properties" tab: position, scale, rotation, color, "Crop", "Clip" (speed) and "Effects": color, blur, glow, contour and line, repeat, path and time, Turbulent. Opacity "Opac." and the blend mode (Multiply, Screen…) are under the layer list for the selected layer.|“属性”选项卡：位置、缩放、旋转、颜色、“裁剪”、“片段”（速度）和“效果”：颜色、模糊、发光、轮廓与线条、重复、路径与时间、Turbulent。不透明度“不透明”和混合模式（Multiply、Screen…）位于所选图层的图层列表下方。
+Shape size and pivot point|形状大小与轴心
+"Width, px" and "Height, px" change the shape size, "Shape rotation, °" rotates it, "Corner rounding" rounds the corners. The layer's pivot point does not move: the path changes around it. "Shape" and "Along tangent" are the same on all frames: a new shape instantly replaces the old one on the canvas, in Play and in export. Size and rotation are shared too while "Auto-Add Keys" is off.|“宽度，px”和“高度，px”改变形状大小，“形状旋转，°”旋转形状，“圆角”使角变圆。图层的轴心不会移动：路径围绕它变化。“形状”和“沿切线”在所有帧上相同：新形状会立即在画布、播放和导出中替换旧形状。关闭“自动添加关键帧”时，大小和旋转也是共用的。
+"Along tangent" only rotates the layer along the line and does not move it off the path.|“沿切线”只会让图层沿线条旋转，不会使它偏离路径。
+"Frames per second" sets how many times per second the layer motion updates, "Phase shift" shifts the steps, "Nested layers" steps the group contents too. Transform, effect keys, mesh vertices and pins, and Turbulent all move in steps. While the mesh is being edited in "Mesh" mode, it is shown on the current frame, where the key will go.|“每秒帧数”决定图层运动每秒更新几次，“相位偏移”移动步进，“嵌套图层”让组内内容也按步进变化。变换、效果关键帧、网格顶点与图钉以及 Turbulent 都按步进运动。在“网格”模式下编辑网格时，网格显示在当前帧，也就是关键帧将要写入的位置。
+Contour, repeat and several effects|轮廓、重复与多个效果
+The "Contour and line" group ("Drawing Progress", "Contour Gradient", "Stroke Taper", "Edge Glow") and "Repeat" are drawn after bones and mesh: the effect takes the already bent layer image. Effects stack in card order; a still layer with static effects is computed once and is not recalculated in Play.|“轮廓与线条”组（“绘制进度”、“轮廓渐变”、“描边收尖”、“边缘发光”）和“重复”在骨骼和网格之后绘制：效果使用已经弯曲的图层画面。效果按卡片顺序叠加；带静态效果的静止图层只计算一次，播放时不会重新计算。
+Drag the yellow marker on the canvas; "Pivot to center" in the "Properties" tab puts the point in the center of the frame. The pivot is saved in the project and used in export. Effects, changing the path shape or size, and clip speed do not move the pivot point: it stays bound to the object.|拖动画布上的黄色标记；“属性”选项卡中的“轴心居中”把轴心放到边框中心。轴心保存在项目中，并在导出时生效。效果、更改路径形状或大小以及片段速度都不会移动轴心：它始终绑定在对象上。
+Clip speed|片段速度
+The "Clip" tab in "Properties": the "Speed" slider from 0.10x to 3.0x, the − / + buttons and quick values. For an animated layer the timing of all keys is recalculated, effect keys included: "Move Along Path" stays at its place on the path. The 1x value returns the keys exactly to their original frames, and so does "Undo".|“属性”中的“片段”选项卡：“速度”滑块范围 0.10x–3.0x，− / + 按钮和快速值。对动画图层，所有关键帧的时间都会重新计算，效果关键帧也一样：“沿路径运动”保持在路径上的原位置。1x 会把关键帧精确恢复到原来的帧，“撤销”也一样。
+Custom colors|自定义颜色
+Inside|内侧
+Outside|外侧
+Both|两侧
+As a wave|波浪
+One by one|依次
+Side|位置
+Custom colors: {} of {} - tap a circle to change the color|自定义颜色：{} / {} - 点按圆圈更改颜色
++ Color|+ 颜色
+Remove color|移除颜色
+Color flows along the drawing's edge: inside, outside or on both sides; “Custom colors” - up to 5 colors as a wave or one by one|颜色沿图形边缘流动：内侧、外侧或两侧；“自定义颜色” - 最多 5 种颜色，以波浪或依次流动
+Contour layer|轮廓图层
+Contour: {}|轮廓：{}
+No other layers: add a line layer|没有其他图层：请添加线稿图层
+No contour layer|不使用轮廓图层
+Contour layer: “{}” - the fill goes onto the active layer, the contour stays unchanged|轮廓图层：“{}” - 填充落在当前图层，轮廓保持不变
+The contour layer is gone: choose it again|轮廓图层已不存在：请重新选择
+The contour layer is still loading: tap again|轮廓图层仍在加载：请再点按一次
+The contour layer has no drawing on this frame|轮廓图层在此帧上没有绘图
+The contour layer is not on the canvas: fill is unavailable|轮廓图层不在画布上：无法填充
+Tap outside the contour layer: tap inside its drawing|点按位置在轮廓图层之外：请点按其绘图内部
+The fill reached the frame edges: the outline on the contour layer is not closed - increase “Gap”; “Undo” restores it|填充到达了画面边缘：轮廓图层上的轮廓未闭合 - 请增大“间隙”；“撤销”可恢复原状
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger.|“填充”一次点按即可用画笔颜色填充封闭区域。“所有图层”还会从同一位置的可见图层获取轮廓，“轮廓图层”只从选定的线稿图层获取：颜色落在当前图层，线条保持不变。间隙用于闭合缝隙。“套索填充”填充你用手指描出的形状。
+Contour Gradient: side and custom colors|轮廓渐变：位置与自定义颜色
+“Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.|“位置”选择颜色流动的地方：“内侧”、“外侧”（图形周围的一圈）或“两侧”。“调色板” - “自定义颜色”：最多 5 种颜色，点圆圈更改颜色，“+ 颜色”添加。“波浪” - 所有颜色沿轮廓流动，“依次” - 整个轮廓轮流变色。“速度，转/秒”在播放和导出中让它们移动。
+Color flow|颜色流动
+Fill color|填充颜色
+Effect visibility|效果可见性
+The effect is off: its settings and keys are kept - the eye icon turns it back on|效果已关闭：参数和关键帧都会保留 - 点眼睛图标即可重新开启
+Pause to change the effect: effects can't be changed during playback|请先暂停再修改效果：播放时无法更改效果
+Playing: pause to change effects|正在播放：暂停后才能修改效果
+Effect “{}” is on|效果“{}”已开启
+Effect “{}” is off: its settings and keys are kept|效果“{}”已关闭：参数和关键帧都会保留
+Effect eye|效果的眼睛图标
+“Effect visibility” is the eye in the card header: a disabled effect is not applied to the layer, group or symbol on the canvas, in Play or in export, while its settings and keys stay; tap again to turn it back on, and Undo restores the previous state. Effects can't be changed during Play: pause first.|“效果可见性”是卡片标题中的眼睛图标：关闭的效果不会作用于画布、播放和导出中的图层、组或元件，但参数和关键帧都会保留；再点一次即可重新开启，撤销可恢复原状。播放时无法修改效果：请先暂停。
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger. “Fill color” - the circle at the start of the row - changes the color right away.|“填充”一次点击即可用画笔颜色填充封闭区域。“所有图层”也会从同一位置的可见图层获取轮廓，“轮廓图层”只从所选线稿图层获取：颜色落在当前图层上，线条保持不变。间隙用于封闭缝隙。“套索填充”填充你用手指圈出的形状。“填充颜色”（行首的圆圈）可直接更改颜色。
+effect card header|效果卡片标题
+effect card header, “Effects” tab|效果卡片标题，“效果”选项卡
+Asymmetric wave|不对称波
+Steps|阶梯
+Position X|位置 X
+Position Y|位置 Y
+All properties|所有属性
+Separate keys: an edit keys only the changed property|分离关键帧：编辑只为改动的属性设置关键帧
+Shared keys: a key sets all layer properties|共享关键帧：关键帧设置图层的所有属性
+A key must keep at least one property: to remove the whole key, delete it|关键帧至少要保留一个属性：要整个移除关键帧，请删除它
+Linked handles|联动手柄
+Flat|水平
+Balance|平衡
+Symmetric|对称
+Mirror shape|镜像形状
+Reset cycle settings|重置循环设置
+Balance 50 % is a symmetric wave; lower means a fast rise and a slow fall, higher means the opposite. Phase shift sets where in the cycle the motion starts.|平衡 50 % 为对称波；更小为快速上升、缓慢下降，更大则相反。相位偏移决定运动从循环的哪个位置开始。
+With a phase shift or reverse the motion does not start at the key value: there will be a jump at the key.|有相位偏移或反向时，运动不从关键帧的值开始：关键帧处会跳变。
+The cycle does not end at the next key's value: the value will jump there.|循环不在下一个关键帧的值结束：那里的值会跳变。
+Key properties|关键帧属性
+Separate keys|分离关键帧
+Reset property curves|重置属性曲线
+An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|编辑只为改动的属性设置关键帧；“f(x)” 表示该属性有自己的曲线（在“图表…”窗口中选择它）
+Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|点按属性可将其加入或移出关键帧；“分离关键帧”使编辑只为改动的属性设置关键帧
+Linked handles and node shape|联动手柄与节点形状
+“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|“贝塞尔”标签页，X 和 Y 输入框下方。开启“联动手柄”后，平滑节点的第二个手柄会跟随第一个转动，与 Alight Motion 相同：S 形曲线没有折角。“平滑”让节点的两个手柄处于一条直线上，“角点”去掉手柄 - 节点处出现急转折，“水平”把手柄放平 - 数值在这一刻短暂停住（波峰）。
+“Smooth” is available for inner nodes; the end nodes only move their handles.|“平滑”仅用于中间节点；两端节点只能拖动手柄。
+Cycle settings|循环设置
+Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|循环模式下方是细调。“相位偏移”让循环从波形的另一处开始 - 不同图层上相同的运动不再同步。“平衡” 50 % 是对称波形；更小 - 快速上升、缓慢下降，更大 - 相反。“倒放”让循环倒着播放，“镜像形状”翻转波形。“重置循环设置”恢复原样。
+If the motion starts or ends off the key value, the window warns about the jump.|如果运动不在关键帧的数值上开始或结束，窗口会提示跳变。
+A curve for each property|每个属性的曲线
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线 - X 平滑、Y 带回弹，就像 Alight Motion 中的独立曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。
+graph window, above the overshoot line|曲线图窗口，过冲行上方
+In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|在“关键帧属性”（“属性”标签页）中，“分离关键帧”只为改动的属性设置关键帧；“重置属性曲线”恢复共用曲线。
 """
 
 ZH_BY_RU = r"""

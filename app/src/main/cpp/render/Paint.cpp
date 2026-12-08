@@ -5,6 +5,8 @@
 #include "common/Log.h"
 #include "render/PackPolicy.h"
 #include "render/PaintBackupPolicy.h"
+#include "render/PaintRefusal.h"
+#include "render/StrokeMipPolicy.h"
 #include "render/GlUtil.h"
 #include "render/GlState.h"
 #include "render/GradientMath.h"
@@ -498,6 +500,47 @@ void Renderer::paintAbort(const char* why) {
     LOGW("paint: stroke on layer %d cancelled (%s)", paintLayer_, why);
     paintActive_ = false;
     paintTexId_ = 0;
+    strokeLodEnd();   // 0.6.1: диапазон mip-уровней возвращается (если текстура слоя та же)
+}
+
+// 0.6.1 (StrokeMipPolicy): начало штриха на безопасном пути - текстура слоя показывается только уровнем 0
+// (BASE_LEVEL 0, MAX_LEVEL 0): холст при любом зуме берёт свежие пиксели штриха, mip-уровни между пакетами не нужны.
+void Renderer::strokeLodBegin(GLuint tex) {
+    strokeLod0_ = strokemip::lod0DuringStroke(uploadverify::mipsByBlit(uploadVerify_)) && tex != 0;
+    strokeLodTex_ = strokeLod0_ ? tex : 0;
+    if (!strokeLod0_) return;
+    GLint bound = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, strokemip::maxLevelDuringStroke(true));
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+}
+
+// 0.6.1: конец штриха на безопасном пути (запись, отмена, сброс): текстура открепляется от FBO рисования, диапазон
+// уровней возвращается, все уровни собираются один раз (refreshMips: цепочка blit, запасной путь glGenerateMipmap).
+// Текстура удалена или подменена (paintTargetValid) - её параметры не трогаются: у новой текстуры они свои.
+void Renderer::strokeLodEnd() {
+    if (!strokemip::mipsAtEnd(strokeLod0_)) { strokeLod0_ = false; strokeLodTex_ = 0; return; }
+    const GLuint tex = strokeLodTex_;
+    strokeLod0_ = false;
+    strokeLodTex_ = 0;
+    const auto t = textures_.find(paintLayer_);
+    const GLuint current = t == textures_.end() ? 0 : t->second.id;
+    if (!strokemip::canRestore(tex, current)) return;
+    GLint bound = 0, fb = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fb);
+    if (layerFbo_) {
+        glBindFramebuffer(GL_FRAMEBUFFER, layerFbo_);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(fb));
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, strokemip::maxLevelAtRest());
+    refreshMips(tex, t->second.w, t->second.h);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
 }
 
 void Renderer::paintFreeTargets() {
@@ -641,22 +684,25 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
     bumpEpoch();   // текстура слоя меняется на месте: кэш эффектов устарел
     touchTex(layerId);   // пакет 27: и кэш групп с этим слоем
     markModified(layerId);   // пакет 29: содержимое теперь только в GPU - текстуру не вытеснять
+    paintRefusal_ = paintrefusal::kNone;   // 0.6.0: причина отказа - для точного сообщения в Kotlin
     const auto t = textures_.find(layerId);
-    if (t == textures_.end() || t->second.w <= 0 || t->second.h <= 0 || !vbo_) return false;
+    if (t == textures_.end() || t->second.w <= 0 || t->second.h <= 0) { paintRefusal_ = paintrefusal::kNoTexture; return false; }
+    if (!vbo_) { paintRefusal_ = paintrefusal::kNoContext; return false; }
     if (paintActive_) {  // прерванный штрих (потеря касания и т.п.): слой возвращается к состоянию до него
         std::vector<uint8_t> tmp;
         paintEnd(false, tmp);
     }
     GlSave save;
-    if (!paintInit()) return false;
+    if (!paintInit()) { paintRefusal_ = paintrefusal::kNoContext; return false; }
     if (preset.grainMode != 0) grainTexture(preset.grainKind, grain);   // зерно загружается один раз на контекст
     const int w = t->second.w, h = t->second.h;
-    if (!paintEnsureTargets(w, h)) return false;
+    if (!paintEnsureTargets(w, h)) { paintRefusal_ = paintrefusal::kNoMemory; return false; }
 
     glBindFramebuffer(GL_FRAMEBUFFER, layerFbo_);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t->second.id, 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         LOGW("paint: layer %d texture is not renderable", layerId);
+        paintRefusal_ = paintrefusal::kNotRenderable;
         return false;
     }
     glDisable(GL_SCISSOR_TEST);
@@ -679,6 +725,10 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
     glClear(GL_COLOR_BUFFER_BIT);
     if (!paintbackup::beginSucceeded(copied, checkGl("paintBegin copy"))) {
         LOGW("paint: layer %d backup copy failed - stroke not started", layerId);
+        paintRefusal_ = paintrefusal::kBackupFailed;
+        // 0.6.0: способ копии «сломан» навсегда только до нового контекста - а без копии ни один штрих не открывался.
+        // Следующая попытка проверяет способы копии заново (шейдер -> blit), а не отказывает сразу.
+        if (paintbackup::retryAfterBroken(copyMode_)) { copyMode_ = 0; copyChecks_ = 0; }
         paintActive_ = false;
         paintTexId_ = 0;
         return false;
@@ -696,8 +746,9 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
     paintClipOn_ = paintclip::applies(clip_, layerId, w, h) && clipTex_ != 0 && clipTexKey_ == clip_.key && clipProgram();
     paintTexId_ = t->second.id;
     paintActive_ = true;
+    strokeLodBegin(paintTexId_);   // 0.6.1: на безопасном пути - уровень 0 до конца штриха
     // 0.5.1: ошибка здесь закрывает штрих (раньше он оставался открытым при ответе false - Kotlin продолжал штампы)
-    if (!checkGl("paintBegin")) { paintAbort("GL error at begin"); return false; }
+    if (!checkGl("paintBegin")) { paintAbort("GL error at begin"); paintRefusal_ = paintrefusal::kGlError; return false; }
     return true;
 }
 
@@ -764,6 +815,11 @@ void Renderer::paintBake(int x, int y, int w, int h) {
     glDisable(GL_SCISSOR_TEST);
     if (paintClipOn_) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0); }
 
+    // 0.6.1: безопасный путь (Mali, Immortalis, неизвестный GPU) - слой показан уровнем 0, уровни соберёт конец штриха
+    if (!strokemip::mipsAfterBatch(strokeLod0_)) return;
+    // 0.6.0: на Mali - цепочкой blit (UploadVerifyPolicy::mipsByBlit): glGenerateMipmap терял пакеты штампов;
+    // на остальных GPU - как раньше (решение владельца: mip-уровни во время штриха не меняются)
+    if (uploadverify::mipsByBlit(uploadVerify_)) { refreshMips(t->second.id, t->second.w, t->second.h); return; }
     glBindTexture(GL_TEXTURE_2D, t->second.id);
     glGenerateMipmap(GL_TEXTURE_2D);
 }
@@ -799,13 +855,14 @@ bool Renderer::paintGradient(int layerId, const float* g) {
     bumpEpoch();   // текстура слоя меняется на месте: кэш эффектов устарел
     touchTex(layerId);   // пакет 27: и кэш групп с этим слоем
     // 0.4.5: режим ластика (2) - стирающий градиент: альфа штриха стирает слой при запекании (Destination-Out)
-    if (!paintActive_ || layerId != paintLayer_ || !g) return false;
+    paintRefusal_ = paintrefusal::kNone;
+    if (!paintActive_ || layerId != paintLayer_ || !g) { paintRefusal_ = paintrefusal::kReplaced; return false; }
     for (int i = 0; i < 11; ++i) if (!std::isfinite(g[i])) return false;
     if (!validGradientGesture(g[6], g[7], g[8], g[9])) return false;
-    if (!paintTargetValid()) { paintAbort("layer texture replaced"); return false; }   // 0.5.1
+    if (!paintTargetValid()) { paintAbort("layer texture replaced"); paintRefusal_ = paintrefusal::kReplaced; return false; }   // 0.5.1
     GlSave save;
     const GLuint program = buildProgram(kGradientVert, kGradientFrag);
-    if (!program) return false;
+    if (!program) { paintRefusal_ = paintrefusal::kNoContext; return false; }
     glBindFramebuffer(GL_FRAMEBUFFER, strokeFbo_);
     glViewport(0, 0, paintW_, paintH_);
     glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND);
@@ -819,7 +876,7 @@ bool Renderer::paintGradient(int layerId, const float* g) {
     glUniform1i(glGetUniformLocation(program, "radial"), gradientRadial(g[10]) ? 1 : 0);
     glBindVertexArray(vao_); glDrawArrays(GL_TRIANGLES, 0, 6);
     glDeleteProgram(program);
-    if (!checkGl("paintGradient")) return false;
+    if (!checkGl("paintGradient")) { paintRefusal_ = paintrefusal::kGlError; return false; }
     pbx0_ = 0; pby0_ = 0; pbx1_ = paintW_; pby1_ = paintH_;
     if (paintClipOn_) paintclip::clampRect(clip_, pbx0_, pby0_, pbx1_, pby1_);   // 0.4.4: градиент - только в выделении
     glBlendEquation(GL_FUNC_ADD);
@@ -838,13 +895,13 @@ bool Renderer::paintEnd(bool commit, std::vector<uint8_t>& out) {
     paintTexId_ = 0;
     const int x = pbx0_, y = pby0_, w = pbx1_ - pbx0_, h = pby1_ - pby0_;
     const auto t = textures_.find(paintLayer_);
-    if (t == textures_.end() || w <= 0 || h <= 0) return false;
+    if (t == textures_.end() || w <= 0 || h <= 0) { strokeLodEnd(); return false; }   // 0.6.1: пустой штрих - уровни как были
     GlSave save;
     glDisable(GL_SCISSOR_TEST);
     if (!commit) {   // отмена штриха: прямоугольник возвращается из копии "до"
         paintCopy(backupTex_, backupFbo_, layerFbo_, x, y, w, h);   // 0.5.1: шейдером 1:1
-        glBindTexture(GL_TEXTURE_2D, t->second.id);
-        glGenerateMipmap(GL_TEXTURE_2D);
+        if (strokemip::mipsAtEnd(strokeLod0_)) strokeLodEnd();   // 0.6.1: диапазон уровней и все уровни разом
+        else refreshMips(t->second.id, t->second.w, t->second.h);   // 0.6.0
         return false;
     }
     const size_t bytes = static_cast<size_t>(w) * h * 4;
@@ -866,6 +923,7 @@ bool Renderer::paintEnd(bool commit, std::vector<uint8_t>& out) {
         for (int row = 0; row < h; ++row)
             for (int col = 0; col < w; ++col)
                 tex.alpha[static_cast<size_t>(y + row) * tex.w + (x + col)] = after[(static_cast<size_t>(row) * w + col) * 4 + 3];
+    strokeLodEnd();   // 0.6.1: после чтения «до/после» - уровни слоя собираются один раз
     if (!checkGl("paintEnd")) { out.clear(); return false; }   // нули вместо пикселей в Undo не записываются
     return true;
 }
@@ -878,7 +936,7 @@ bool Renderer::paintEndAsync(int layerId) {
     paintActive_ = false;
     paintTexId_ = 0;
     const int x = pbx0_, y = pby0_, w = pbx1_ - pbx0_, h = pby1_ - pby0_;
-    if (textures_.find(paintLayer_) == textures_.end() || w <= 0 || h <= 0) return false;
+    if (textures_.find(paintLayer_) == textures_.end() || w <= 0 || h <= 0) { strokeLodEnd(); return false; }   // 0.6.1
     const size_t bytes = static_cast<size_t>(w) * h * 4;
     GlSave save;
     glDisable(GL_SCISSOR_TEST);
@@ -894,6 +952,7 @@ bool Renderer::paintEndAsync(int layerId) {
     glBindFramebuffer(GL_FRAMEBUFFER, layerFbo_);
     glReadPixels(x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, reinterpret_cast<void*>(bytes));
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    strokeLodEnd();   // 0.6.1: чтения уже в очереди (порядок GL) - уровни слоя собираются один раз
     pr.fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     glFlush();   // отправить команды, но не ждать их
     paintReads_.push_back(pr);
@@ -914,6 +973,7 @@ void Renderer::dropPaintWork() {
     paintReads_.clear();
     paintActive_ = false;
     paintTexId_ = 0;
+    strokeLodEnd();   // 0.6.1
 }
 
 int Renderer::paintPoll(std::vector<uint8_t>& out) {
@@ -967,7 +1027,9 @@ bool Renderer::paintRestore(int layerId, int x, int y, int w, int h, const uint8
     glBindTexture(GL_TEXTURE_2D, tex.id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);   // прямая перезапись, без смешивания
-    glGenerateMipmap(GL_TEXTURE_2D);
+    // 0.6.1: на слое открытого штриха (безопасный путь) уровни соберёт конец штриха; иначе - сразу (0.6.0: на Mali blit)
+    if (strokemip::mipsAfterPatch(strokeLod0_, paintActive_ && paintLayer_ == layerId)) refreshMips(tex.id, tex.w, tex.h);
+    glActiveTexture(GL_TEXTURE0);
     // Спринт 66: патч по слою, на котором открыт штрих (смаз, восстановление), пишется и в копию «до»: иначе следующее
     // запекание вернуло бы в прямоугольник штриха прежние пиксели, а Undo штриха - записал бы их обратно.
     if (paintActive_ && paintLayer_ == layerId && backupTex_ && paintW_ == tex.w && paintH_ == tex.h) {

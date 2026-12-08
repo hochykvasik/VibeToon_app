@@ -77,12 +77,17 @@ internal fun CleanBrushPicker(vm: MainViewModel, tool: String, onTool: (ToolId) 
     LaunchedEffect(paintTool, own) { vm.requestBrushPreviews() }
     val settings = com.vibetoon.ui.theme.LocalAppSettings.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val lay = remember(maxWidth, maxHeight) { BrushPickerSpec.layout(maxWidth.value, maxHeight.value) }
+        // 0.7.2: окно обходит кнопки правого верхнего угла (выход из полного экрана, кисть) - «×» не под ними
+        val lay = remember(maxWidth, maxHeight) {
+            BrushPickerSpec.layout(maxWidth.value, maxHeight.value, com.vibetoon.domain.ui.CleanDrawLayout.CORNER_W_DP, com.vibetoon.domain.ui.CleanDrawLayout.CORNER_H_DP)
+        }
         // затемнение: тап мимо окна закрывает его и не рисует на холсте
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { onClose() } })
         Surface(
             color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp), tonalElevation = 6.dp, shadowElevation = 12.dp,
-            modifier = Modifier.align(Alignment.Center).width(lay.widthDp.dp).heightIn(max = lay.maxHeightDp.dp)
+            modifier = Modifier.align(Alignment.Center)
+                .padding(top = (lay.topInsetDp - BrushPickerSpec.EDGE_DP).coerceAtLeast(0f).dp)
+                .width(lay.widthDp.dp).heightIn(max = lay.maxHeightDp.dp)
                 .pointerInput(Unit) { detectTapGestures { } }.coachTarget("clean:picker")
         ) {
             Column(Modifier.padding(10.dp)) {

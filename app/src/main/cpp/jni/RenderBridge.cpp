@@ -434,6 +434,12 @@ Java_com_vibetoon_nativebridge_RenderNative_paintBegin(JNIEnv* env, jobject, jlo
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
+// 0.6.0: причина последнего отказа paintBegin / paintGradient (render/PaintRefusal.h; 0 - отказа не было)
+JNIEXPORT jint JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_paintRefusal(JNIEnv*, jobject, jlong h) {
+    return h ? R(h)->paintRefusal() : 0;
+}
+
 // Превью кисти w x h (RGBA premultiplied, строка 0 - верх); null - не удалось
 JNIEXPORT jbyteArray JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_brushPreview(JNIEnv* env, jobject, jlong h, jint mode, jfloat r, jfloat g, jfloat b,

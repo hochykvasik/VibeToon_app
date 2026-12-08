@@ -96,7 +96,10 @@ object LayerKeyFlow {
      *  - [canKey] = false (ретайминг клипа: кадр проекта не совпадает с кадром анимации) - только существующий ключ.
      */
     fun transformEdit(anim: Animation, id: Int, frame: Int, before: LayerTransform, value: LayerTransform,
-                      effects: List<Effect>, auto: Boolean, canKey: Boolean): Animation? = when {
+                      effects: List<Effect>, auto: Boolean, canKey: Boolean, split: Boolean = false): Animation? = when {
+        // 0.7.5: раздельные ключи свойств - ключ получают только изменённые свойства (PropertyKeys.edit); параметры
+        // эффектов - свои дорожки, их ключи при правке трансформации не ставятся
+        split && canKey && PropertyKeys.isTransformTrack(id) -> PropertyKeys.edit(anim, id, frame, before, value, auto)?.first
         auto && canKey -> AutoKeyEdits.transform(anim, id, frame, before, value, effects)
         anim.hasKey(id, frame) -> anim.withKey(id, frame, value)
         anim.hasTrack(id) && canKey -> EffectTracks.snapshot(id, effects, anim.withKey(id, frame, value), frame)
