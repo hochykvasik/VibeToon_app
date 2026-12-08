@@ -14,6 +14,7 @@
 
 #include "render/BrushExtPolicy.h"
 #include "render/LayerBounds.h"
+#include "render/PackPolicy.h"
 #include "render/MaskPolicy.h"
 #include "render/PaintClipPolicy.h"
 #include "render/GroupCachePolicy.h"
@@ -138,6 +139,8 @@ public:
     // Gradient in screen-space affine layer coordinates; writes into the active paint transaction.
     // 0.4.5: geometry - 11 чисел (g[10] != 0 - радиальный); режим ластика - стирающий градиент.
     bool paintGradient(int layerId, const float* geometry);
+    // 0.6.0: причина последнего отказа paintBegin / paintGradient (render/PaintRefusal.h; 0 - отказа не было).
+    int paintRefusal() const { return paintRefusal_; }
     // Конец штриха. commit = true: в out кладутся x, y, w, h (int32 LE) и два буфера RGBA premultiplied (до, после) для Undo;
     // false - возвращает слой к состоянию до штриха. Результат true, если штрих что-то изменил.
     bool paintEnd(bool commit, std::vector<uint8_t>& out);
@@ -270,6 +273,16 @@ private:
     // 0.5.6 (RMX3085): первые записи в существующую текстуру сверяются чтением текселей (UploadVerifyPolicy)
     int verifyUpload(GLuint tex, const PendingUpload& up);   // 1 - совпало, 0 - не совпало, -1 - проверить нельзя
     uploadverify::State uploadVerify_;
+    // 0.6.0: mip-уровни существующей текстуры слоя после записи в неё (штрих, Undo-патч, градиент). На Mali - цепочкой
+    // glBlitFramebuffer уровень i -> i+1 (UploadVerifyPolicy::mipsByBlit), иначе glGenerateMipmap.
+    void refreshMips(GLuint tex, int w, int h);
+    GLuint mipFbo_[2] = {0, 0};
+    // 0.6.1 (StrokeMipPolicy): на безопасном пути слой во время штриха показывается уровнем 0, все уровни - в конце
+    void strokeLodBegin(GLuint tex);
+    void strokeLodEnd();
+    bool strokeLod0_ = false;
+    GLuint strokeLodTex_ = 0;
+    int paintRefusal_ = 0;
     GLuint verifyFbo_ = 0;
     bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)
     const Tex* resolveTex(int layerId, float rect[4]) const;   // + под-прямоугольник квадрата слоя (форма символа)
@@ -291,7 +304,7 @@ private:
     bool fxCacheEnabled() const;
     bool drawFxFromCache(const Item& it, const float va[6], float reach, float opacity, int blend, uint64_t key);
     void storeFxCache(const Item& it, GLuint srcFbo, const int box[4], const float va[6], uint64_t key);
-    uint64_t fxContentKey(const Item& it, const std::vector<std::array<float, 10>>& fx) const;
+    uint64_t fxContentKey(const Item& it, const std::vector<std::array<float, pack::kFxStride>>& fx) const;
     void dropFxEntry(int layerId);
     void dropFxCache();
     void gcFxCache();                            // после кадра: удалить записи слоёв, не нарисованных в этом кадре
@@ -414,8 +427,8 @@ private:
     void sandFree(SandTargets& t);
     void sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor);
     GLuint progFx_ = 0;
-    GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1;
-    std::unordered_map<int, std::vector<std::array<float, 10>>> effects_;
+    GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1, uFxP2_ = -1, uFxP3_ = -1;
+    std::unordered_map<int, std::vector<std::array<float, pack::kFxStride>>> effects_;
     std::unordered_map<int, std::array<float, 4>> turbs_;
     const float* curTurb_ = nullptr;    // параметры турбулентности рисуемого слоя
     const float* curCrop_ = nullptr;    // спринт 45: рамка отбрасывания фрагментов (форма символа обрезанного экземпляра)

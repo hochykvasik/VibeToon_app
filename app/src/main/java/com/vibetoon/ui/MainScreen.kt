@@ -72,6 +72,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -233,8 +235,12 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
             curveByCoach = false
         }
     }
+    // 0.7.6: смена свойства (Все / X / Y / Поворот / Масштаб / Прозрачность) - то же окно с кривой этого свойства (без
+    // ключа по свойству: пересоздание окна-диалога на планшете дёргало экран вверх-вниз и сбрасывало вкладку и прокрутку)
+    val curveChannel by vm.curveChannel.collectAsStateWithLifecycle()
     if (curveOpen) com.vibetoon.ui.timeline.CurveEditorDialog(
         vm.currentCurve(), onChange = { c, first -> vm.setCurve(c, first) }, title = curveTitle, note = curveNote,
+        channel = curveChannel, onChannel = if (vm.curveHasTransform()) vm::setCurveChannel else null, ownChannels = vm.curveOwnGroups(),
         clipboard = curveClip, onCopy = vm::copyCurve,
         userCurves = curveSettings?.userCurves.orEmpty(),
         onSaveUser = curveSettings?.let { st -> { name: String, c: com.vibetoon.domain.anim.Curve ->
@@ -914,7 +920,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             if (!multiTransformStarted) multiTransformStarted = com.vibetoon.domain.input.EditorInputPolicy.transformGestureStarted(maxMove, slop)
                             if (!multiTransformStarted) { event.changes.forEach { it.consume() }; continue }
                             val pan = event.calculatePan()
-                            if (vm.hasSelection() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) {
+                            if (vm.hasSelection() && !vm.pathDrawing() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) {
                                 // Выделен слой или группа: два пальца вращают, масштабируют и двигают ЕГО.
                                 // Цепочка включена: пропорционально; выключена: ScaleX по горизонтали,
                                 // ScaleY по вертикали.
@@ -945,7 +951,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                 pressed[0].consume()
                             } else if (moved) {
                                 // Выделено -> тащим слой или группу, иначе двигаем камеру
-                                if (vm.hasSelection() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) vm.onDragLayer(d.x, d.y) else vm.onPan(d.x, d.y)
+                                if (vm.hasSelection() && !vm.pathDrawing() && !vm.boneMode.value && !vm.warpTool.value && !vm.meshMode.value && !vm.perspTool.value && !vm.liquifyTool.value && vm.paintTool.value == null && vm.rasterTool.value == null) vm.onDragLayer(d.x, d.y) else vm.onPan(d.x, d.y)
                                 pressed[0].consume()
                             }
                         }
@@ -1152,9 +1158,23 @@ private fun MeshOverlayLayer(vm: MainViewModel) {
             val b = Offset(p[e[i * 2 + 1] * 2], p[e[i * 2 + 1] * 2 + 1])
             drawLine(Color(0xFF1A1A1A).copy(alpha = 0.9f), a, b, strokeWidth = 1.dp.toPx())
         }
-        // точки вершин не рисуются: сеткой управляют пины (Puppet Mesh), на экране только тонкие рёбра
+        // точки вершин не рисуются: сеткой управляют пины (Puppet Mesh), на экране только тонкие рёбра.
+        // 0.6.1: у ручной сетки («Точки и линии») точки видны: белые с тёмной обводкой, конец текущей линии - оранжевый с кольцом
+        if (ov.build) {
+            val r = 4.5.dp.toPx()
+            for (k in 0 until p.size / 2) {
+                val c = Offset(p[k * 2], p[k * 2 + 1])
+                drawCircle(Color(0xFF1A1A1A), r + 1.2.dp.toPx(), c)
+                drawCircle(if (k == ov.active) Color(0xFFFF8F00) else Color.White, r, c)
+            }
+            if (ov.active in 0 until p.size / 2) drawCircle(Color(0xFFFF8F00), r + 5.dp.toPx(), Offset(p[ov.active * 2], p[ov.active * 2 + 1]),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()))
+        }
     }
 }
+
+/** 0.6.0: цвета цепочек пинов по порядку: первая зелёная (как до 0.6.0), дальше голубая, розовая, жёлтая, фиолетовая. */
+private val PIN_CHAIN_COLORS = listOf(Color(0xFF2ECC71), Color(0xFF29B6F6), Color(0xFFEC407A), Color(0xFFFFCA28), Color(0xFFAB47BC))
 
 /** Пины Puppet Mesh: зелёные точки (жёсткий - квадрат); выбранный окружён радиусом влияния. */
 @Composable
@@ -1164,16 +1184,26 @@ private fun PinOverlayLayer(vm: MainViewModel) {
     if (p.isEmpty()) return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val green = Color(0xFF2ECC71)
-        // с 3 и более пинов прядь гнётся вдоль линии (Deform Path): рисуем сплайн через пины
-        if (p.size / 2 >= com.vibetoon.domain.anim.PuppetMath.PATH_MIN_PINS) {
-            com.vibetoon.domain.anim.PathMath.build(p, 12)?.let { c ->
+        // с 2 и более пинов прядь гнётся вдоль линии (Deform Path): рисуем сплайн через пины.
+        // 0.6.0: у каждой цепочки свой путь и свой цвет (первая - зелёная, как раньше)
+        val n = p.size / 2
+        val chainOf = IntArray(n) { ov.chain.getOrElse(it) { 0 } }
+        val order = LinkedHashMap<Int, ArrayList<Int>>()
+        for (i in 0 until n) order.getOrPut(chainOf[i]) { ArrayList() }.add(i)
+        val colorOf = HashMap<Int, Color>()
+        for ((k, ch) in order.keys.withIndex()) colorOf[ch] = PIN_CHAIN_COLORS[k % PIN_CHAIN_COLORS.size]
+        for ((ch, idx) in order) {
+            if (idx.size < com.vibetoon.domain.anim.PuppetMath.PATH_MIN_PINS) continue
+            val pts = FloatArray(idx.size * 2) { p[idx[it / 2] * 2 + it % 2] }
+            com.vibetoon.domain.anim.PathMath.build(pts, 12)?.let { c ->
                 val path = androidx.compose.ui.graphics.Path()
                 for (k in 0 until c.size) if (k == 0) path.moveTo(c.x[k], c.y[k]) else path.lineTo(c.x[k], c.y[k])
                 drawPath(path, Color.Black.copy(alpha = 0.45f), style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
-                drawPath(path, green, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                drawPath(path, colorOf[ch] ?: green, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
             }
         }
-        for (i in 0 until p.size / 2) {
+        for (i in 0 until n) {
+            val green = colorOf[chainOf[i]] ?: green
             val c = Offset(p[i * 2], p[i * 2 + 1])
             val sel = i == ov.selected
             if (sel) {
@@ -1296,14 +1326,34 @@ private fun DrawingGuideLayer(vm: MainViewModel) {
     }
 }
 
+/**
+ * 0.6.2: границы кадра анимации во время подгонки (картинка, фон, фрагмент): пока рамка трансформации [frame] выходит
+ * за кадр, кадр обведён пунктиром, а всё за ним затемнено - видно, что попадёт в анимацию (CanvasBounds).
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCanvasBounds(view: MainViewModel.GridView, frame: FloatArray, force: Boolean = false) {
+    val q = com.vibetoon.domain.render.CanvasBounds.screenQuad(view.camera, view.width, view.height, view.canvasWidth, view.canvasHeight) ?: return
+    if (!force && !com.vibetoon.domain.render.CanvasBounds.exceeds(frame, q)) return
+    val border = Path().apply { moveTo(q[0], q[1]); lineTo(q[2], q[3]); lineTo(q[4], q[5]); lineTo(q[6], q[7]); close() }
+    val outside = Path().apply {
+        fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+        addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+        addPath(border)
+    }
+    drawPath(outside, Color.Black.copy(alpha = com.vibetoon.domain.render.CanvasBounds.DIM_ALPHA))
+    drawPath(border, Color.Black.copy(alpha = 0.6f), style = Stroke(3.dp.toPx()))
+    drawPath(border, Color.White, style = Stroke(1.5f.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))))
+}
+
 /** Sprint 33: рамка свободной трансформации выделения - углы, середины сторон и опорная точка. */
 @Composable
 private fun SelectionTransformLayer(vm: MainViewModel) {
     val box by vm.selTransform.collectAsStateWithLifecycle()
     val vecBox by vm.vecTransform.collectAsStateWithLifecycle()   // спринт 36: та же рамка для векторных фигур
+    val view by vm.gridView.collectAsStateWithLifecycle()   // 0.6.2: границы кадра следуют виду
     val p = box ?: vecBox ?: return
     if (p.size < 10) return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        drawCanvasBounds(view, p)   // 0.6.2: фрагмент выходит за кадр - видно, где кадр
         val dark = Color.Black.copy(alpha = .7f)
         val accent = Color(0xFFFFB300)
         fun corner(i: Int) = Offset(p[i * 2], p[i * 2 + 1])
@@ -1346,8 +1396,21 @@ private fun androidx.compose.foundation.layout.BoxScope.CameraAngleBadge(vm: Mai
     val rot = view.camera.rotDeg
     if (kotlin.math.abs(rot) < 0.5f) return
     val shown = ((rot % 360f) + 360f) % 360f
+    // 0.7.2: бейдж встаёт ниже панелей, лежащих поверх верха холста (кнопки режима рисования, строка инструмента)
+    val canvasRect = remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val bands = com.vibetoon.ui.shell.CanvasTopBands.bands
+    val topDp = canvasRect.value?.let { r ->
+        with(density) {
+            com.vibetoon.domain.ui.AngleBadgePlacement.topPx(r.left, r.top, r.width, r.height,
+                com.vibetoon.domain.ui.AngleBadgePlacement.HALF_WIDTH_DP.dp.toPx(), bands.values,
+                com.vibetoon.domain.ui.AngleBadgePlacement.MIN_TOP_DP.dp.toPx(), com.vibetoon.domain.ui.AngleBadgePlacement.GAP_DP.dp.toPx(),
+                com.vibetoon.domain.ui.AngleBadgePlacement.HEIGHT_DP.dp.toPx()).toDp()
+        }
+    } ?: com.vibetoon.domain.ui.AngleBadgePlacement.MIN_TOP_DP.dp
+    Box(Modifier.matchParentSize().then(Modifier.onGloballyPositioned { c -> canvasRect.value = c.boundsInRoot() }))
     Box(
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp)
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = topDp)
             .clip(RoundedCornerShape(12.dp))
             .background(Color(0xFF20242B).copy(alpha = 0.85f))
             .combinedClickable(onClick = { vm.resetCameraRotation() }, onLongClick = { vm.rotateCamera90() })
@@ -1382,10 +1445,15 @@ private fun LayerHandlesLayer(vm: MainViewModel) {
     val boneMode by vm.boneMode.collectAsStateWithLifecycle()
     val warpTool by vm.warpTool.collectAsStateWithLifecycle()
     val label by vm.handleLabel.collectAsStateWithLifecycle()
+    // 0.6.0: рамка по рисунку - перерисовка, когда посчитаны границы нарисованного или переключена настройка
+    val boxGen = vm.handleFrameGen.collectAsStateWithLifecycle().value
+    val byDrawing = st?.transformFrameByDrawing
     if (id == null || inspector == null || paintTool != null || rasterTool != null || boneMode || warpTool) return
+    if (boxGen < 0 || byDrawing == null && st != null) return   // значения прочитаны - рамка подписана на них
     if (view.width <= 0f || frame < 0) return
     val f = vm.layerHandleFrame() ?: return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        drawCanvasBounds(view, f)   // 0.6.2: картинка или фон больше кадра - граница кадра видна при подгонке
         val corners = f.copyOf(8)
         val hs = com.vibetoon.domain.ui.LayerHandles.handles(corners, HANDLE_ROTATE_DP.dp.toPx(), HANDLE_MIN_EDGE_DP.dp.toPx())
         val shadow = Color.Black.copy(alpha = 0.5f)
@@ -1445,12 +1513,14 @@ private fun PivotOverlay(vm: MainViewModel) {
     val rasterTool by vm.rasterTool.collectAsStateWithLifecycle()
     val boneMode by vm.boneMode.collectAsStateWithLifecycle()
     val warpTool by vm.warpTool.collectAsStateWithLifecycle()
+    // 0.7.0: любая правка сцены (ширина/высота/фигура пути, положение) - прицел сразу на новом месте объекта
+    val sceneRev by vm.sceneRev.collectAsStateWithLifecycle()
     // спринт 55: во время Play - выход ДО чтения кадра: иначе оверлей подписан на кадр и перекомпонуется 24-60 раз в секунду впустую
     if (playing) return
     val sel = id ?: return
     if (paintTool != null || rasterTool != null || boneMode || warpTool) return
     val info = inspector ?: return
-    if (view.width <= 0f || frame < 0) return
+    if (view.width <= 0f || frame < 0 || sceneRev < 0) return
     val p = vm.pivotScreen(sel) ?: return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val c = Offset(p.first, p.second)
@@ -1533,10 +1603,12 @@ private fun VecRubberLayer(vm: MainViewModel) {
 /** Круг кисти по вершинам: рисуется под пальцем, радиус в экранных пикселях (уже учитывает зум холста). */
 @Composable
 private fun BrushCircleLayer(vm: MainViewModel) {
-    if (!com.vibetoon.domain.input.EditorInputPolicy.showCursor(com.vibetoon.ui.theme.LocalAppSettings.current?.cursorEnabled != false)) return
+    val cursorOn = com.vibetoon.domain.input.EditorInputPolicy.showCursor(com.vibetoon.ui.theme.LocalAppSettings.current?.cursorEnabled != false)
     val c = vm.brushCircle.collectAsStateWithLifecycle()   // 0.4.8: чтение в фазе рисования
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val b = c.value ?: return@Canvas
+        // 0.6.0: показ радиуса при смене размера (4-й элемент = 1) виден всегда, круг под пальцем - по настройке курсора
+        if (b.size < 3 || (!cursorOn && b.size < 4)) return@Canvas
         drawCircle(Color.Black.copy(alpha = 0.5f), b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
         drawCircle(Color.White, b[2], Offset(b[0], b[1]), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
     }

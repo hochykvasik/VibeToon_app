@@ -73,8 +73,10 @@ class AppSettings(context: Context) {
     var pivotEditing by mutableStateOf(p.getBoolean("pivot_editing", true))
     /** 0.3.9: рамка с ручками у выделенного слоя (углы, стороны, поворот) - трансформация одним пальцем. */
     var transformHandles by mutableStateOf(p.getBoolean("transform_handles", true))
+    /** 0.6.0: рамка с ручками по нарисованному (границы по альфе), а не по рамке слоя размером с холст. */
+    var transformFrameByDrawing by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.HandleFrame.PREF, com.vibetoon.domain.ui.HandleFrame.DEFAULT))
     var rotateCanvas by mutableStateOf(p.getBoolean("rotate_canvas_2f", true))
-    fun savePixelModes() { p.edit().putBoolean("rotate_canvas_2f", rotateCanvas).putBoolean("vector_workflow", vectorWorkflow).putBoolean("auto_pixel_edit", autoPixelEdit).putBoolean("only_erase_selected_paths", onlyEraseSelectedPaths).putBoolean("temporary_pivots", temporaryPivots).putBoolean("pivot_editing", pivotEditing).putBoolean("transform_handles", transformHandles).apply() }
+    fun savePixelModes() { p.edit().putBoolean("rotate_canvas_2f", rotateCanvas).putBoolean("vector_workflow", vectorWorkflow).putBoolean("auto_pixel_edit", autoPixelEdit).putBoolean("only_erase_selected_paths", onlyEraseSelectedPaths).putBoolean("temporary_pivots", temporaryPivots).putBoolean("pivot_editing", pivotEditing).putBoolean("transform_handles", transformHandles).putBoolean(com.vibetoon.domain.ui.HandleFrame.PREF, transformFrameByDrawing).apply() }
     var checkerThumbnails by mutableStateOf(p.getBoolean("checker_thumbnails", false))
     /** Спринт 31: плавное появление панелей и окон (вместе с системным масштабом анимаций; 0 в Android - мгновенно). */
     var uiAnimations by mutableStateOf(p.getBoolean("ui_animations", true))
@@ -96,6 +98,8 @@ class AppSettings(context: Context) {
     var doubleTapMultiSelect by mutableStateOf(p.getBoolean("double_tap_multi_select", false))
     var manualSelectionClose by mutableStateOf(p.getBoolean("manual_selection_close", false))
     var showMotionPath by mutableStateOf(p.getBoolean("show_motion_path", false))
+    /** 0.6.6: пунктир траектории эффекта «Движение по пути» во время Play (по умолчанию включён). */
+    var showFxPathsOnPlay by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.FxTrajectory.PREF, com.vibetoon.domain.ui.FxTrajectory.DEFAULT))
     /** 0.3.6: стрелки у края панели к кнопке урока, которая за краем прокрутки. */
     var coachArrows by mutableStateOf(p.getBoolean("coach_arrows", true))
     var refocusButton by mutableStateOf(p.getBoolean("refocus_button", false))
@@ -106,7 +110,7 @@ class AppSettings(context: Context) {
     var cursorHoverPreview by mutableStateOf(p.getBoolean("cursor_hover_preview", false))
     var quickSelection by mutableStateOf(p.getBoolean("quick_selection", false))
     var selectLayersOnCanvas by mutableStateOf(p.getBoolean("select_layers_canvas", true))
-    fun saveSprint68() { p.edit().putBoolean("shape_assist", shapeAssist).putBoolean("touch_detection", touchDetection).putBoolean("double_tap_multi_select", doubleTapMultiSelect).putBoolean("manual_selection_close", manualSelectionClose).putBoolean("show_motion_path", showMotionPath).putBoolean("coach_arrows", coachArrows).putBoolean("refocus_button", refocusButton).putBoolean("follow_camera", followCamera).putBoolean("long_press_picker", longPressPicker).putBoolean("finger_drawing", fingerDrawing).putBoolean("cursor_enabled", cursorEnabled).putBoolean("cursor_hover_preview", cursorHoverPreview).putBoolean("select_layers_canvas", selectLayersOnCanvas).putBoolean("quick_selection", quickSelection).apply() }
+    fun saveSprint68() { p.edit().putBoolean("shape_assist", shapeAssist).putBoolean("touch_detection", touchDetection).putBoolean("double_tap_multi_select", doubleTapMultiSelect).putBoolean("manual_selection_close", manualSelectionClose).putBoolean("show_motion_path", showMotionPath).putBoolean(com.vibetoon.domain.ui.FxTrajectory.PREF, showFxPathsOnPlay).putBoolean("coach_arrows", coachArrows).putBoolean("refocus_button", refocusButton).putBoolean("follow_camera", followCamera).putBoolean("long_press_picker", longPressPicker).putBoolean("finger_drawing", fingerDrawing).putBoolean("cursor_enabled", cursorEnabled).putBoolean("cursor_hover_preview", cursorHoverPreview).putBoolean("select_layers_canvas", selectLayersOnCanvas).putBoolean("quick_selection", quickSelection).apply() }
     /** Stylus sprint: кривая нажима пера (строка PressureCurve), стабилизация 1–10, ластик на обратном конце пера, индикатор нажима на холсте. */
     var pressureCurve by mutableStateOf(com.vibetoon.domain.input.PressureCurve.decode(p.getString("pressure_curve", null)).encode())
     var stabilization by mutableStateOf(p.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL).coerceIn(1, 10))
@@ -288,6 +292,7 @@ class AppSettings(context: Context) {
         temporaryPivots = p.getBoolean("temporary_pivots", false)
         pivotEditing = p.getBoolean("pivot_editing", true)
         transformHandles = p.getBoolean("transform_handles", true)
+        transformFrameByDrawing = p.getBoolean(com.vibetoon.domain.ui.HandleFrame.PREF, com.vibetoon.domain.ui.HandleFrame.DEFAULT)
         rotateCanvas = p.getBoolean("rotate_canvas_2f", true)
         checkerThumbnails = p.getBoolean("checker_thumbnails", false)
         uiAnimations = p.getBoolean("ui_animations", true)
@@ -301,6 +306,7 @@ class AppSettings(context: Context) {
         doubleTapMultiSelect = p.getBoolean("double_tap_multi_select", false)
         manualSelectionClose = p.getBoolean("manual_selection_close", false)
         showMotionPath = p.getBoolean("show_motion_path", false)
+        showFxPathsOnPlay = p.getBoolean(com.vibetoon.domain.ui.FxTrajectory.PREF, com.vibetoon.domain.ui.FxTrajectory.DEFAULT)
         coachArrows = p.getBoolean("coach_arrows", true)
         refocusButton = p.getBoolean("refocus_button", false)
         followCamera = p.getBoolean("follow_camera", false)
