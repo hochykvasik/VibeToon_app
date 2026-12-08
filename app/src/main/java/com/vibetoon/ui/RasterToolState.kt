@@ -10,7 +10,17 @@ enum class SelMode { RECT, OVAL, LASSO, WAND }
 
 /** Параметры заливки: порог цвета (0..255), расширение под контур (px), закрытие зазоров (px). */
 /** 0.6.2: [allLayers] - образец «Все слои»: контур берётся и с видимых слоёв того же места (линии на слое выше). */
-data class FillParams(val threshold: Int = 32, val expand: Int = 1, val gap: Int = 2, val allLayers: Boolean = true)
+/**
+ * 0.7.3: [refLayer] - «Слой контура» (как слой-образец в ibisPaint): контур берётся только с этого слоя, цвет - на активный
+ * слой ([com.vibetoon.domain.raster.FillReference]); -1 - образец по [allLayers]. Слой контура не меняется.
+ */
+data class FillParams(val threshold: Int = 32, val expand: Int = 1, val gap: Int = 2, val allLayers: Boolean = true, val refLayer: Int = -1) {
+    val source: Int get() = when {
+        refLayer >= 0 -> com.vibetoon.domain.raster.FillReference.SOURCE_LAYER
+        allLayers -> com.vibetoon.domain.raster.FillReference.SOURCE_ALL
+        else -> com.vibetoon.domain.raster.FillReference.SOURCE_THIS
+    }
+}
 
 /** Параметры смазки: диаметр в пикселях слоя и сила (0..1). */
 data class SmudgeParams(val size: Float = 48f, val strength: Float = 0.6f)

@@ -3442,6 +3442,32 @@ The "Contour and line" group ("Drawing Progress", "Contour Gradient", "Stroke Ta
 Drag the yellow marker on the canvas; "Pivot to center" in the "Properties" tab puts the point in the center of the frame. The pivot is saved in the project and used in export. Effects, changing the path shape or size, and clip speed do not move the pivot point: it stays bound to the object.|キャンバス上の黄色いマーカーをドラッグします。「プロパティ」タブの「ピボットを中央へ」で枠の中央に置きます。ピボットはプロジェクトに保存され、書き出しにも反映されます。エフェクト、パスの図形やサイズの変更、クリップ速度ではピボットは動きません：オブジェクトに結び付いたままです。
 Clip speed|クリップ速度
 The "Clip" tab in "Properties": the "Speed" slider from 0.10x to 3.0x, the − / + buttons and quick values. For an animated layer the timing of all keys is recalculated, effect keys included: "Move Along Path" stays at its place on the path. The 1x value returns the keys exactly to their original frames, and so does "Undo".|「プロパティ」の「クリップ」タブ：「速度」スライダー（0.10x〜3.0x）、− / + ボタン、クイック値。アニメーションするレイヤーでは、エフェクトのキーも含めすべてのキーのタイミングが再計算されます：「パスに沿って移動」はパス上の位置を保ちます。1x でキーは元のフレームに正確に戻り、「元に戻す」でも同様です。
+Custom colors|カスタムカラー
+Inside|内側
+Outside|外側
+Both|両側
+As a wave|ウェーブ
+One by one|順番に
+Side|位置
+Custom colors: {} of {} - tap a circle to change the color|カスタムカラー：{} / {} - 円をタップして色を変更
++ Color|+ 色
+Remove color|色を削除
+Color flows along the drawing's edge: inside, outside or on both sides; “Custom colors” - up to 5 colors as a wave or one by one|絵の縁に沿って色が流れます：内側、外側、または両側。「カスタムカラー」- 最大5色をウェーブまたは順番に
+Contour layer|輪郭レイヤー
+Contour: {}|輪郭：{}
+No other layers: add a line layer|他のレイヤーがありません：線画レイヤーを追加してください
+No contour layer|輪郭レイヤーなし
+Contour layer: “{}” - the fill goes onto the active layer, the contour stays unchanged|輪郭レイヤー：「{}」- 塗りはアクティブレイヤーに入り、輪郭は変わりません
+The contour layer is gone: choose it again|輪郭レイヤーがなくなりました：もう一度選んでください
+The contour layer is still loading: tap again|輪郭レイヤーを読み込み中です：もう一度タップしてください
+The contour layer has no drawing on this frame|このフレームでは輪郭レイヤーに絵がありません
+The contour layer is not on the canvas: fill is unavailable|輪郭レイヤーがキャンバス上にありません：塗りつぶしできません
+Tap outside the contour layer: tap inside its drawing|輪郭レイヤーの外をタップしました：絵の内側をタップしてください
+The fill reached the frame edges: the outline on the contour layer is not closed - increase “Gap”; “Undo” restores it|塗りがフレームの端まで届きました：輪郭レイヤーの輪郭が閉じていません - 「隙間」を大きくしてください。「元に戻す」で元に戻ります
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger.|「塗りつぶし」はワンタップで閉じた領域をブラシの色で塗ります。「すべてのレイヤー」は同じ位置の表示中のレイヤーからも輪郭を取り、「輪郭レイヤー」は選んだ線画レイヤーだけから取ります：色はアクティブレイヤーに入り、線は変わりません。隙間はすき間を閉じます。「投げなわ塗り」は指でなぞった形を塗ります。
+Contour Gradient: side and custom colors|輪郭グラデーション：位置とカスタムカラー
+“Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.|「位置」は色が流れる場所を選びます：「内側」「外側」（絵の周りの帯）または「両側」。「パレット」-「カスタムカラー」：最大5色、円で色を変更、「+ 色」で追加。「ウェーブ」- すべての色が輪郭に沿って流れ、「順番に」- 輪郭全体が順に色を変えます。「速度、回転/秒」で再生と書き出しで動きます。
+Color flow|色の流れ
 """
 
 JA_BY_RU = r"""

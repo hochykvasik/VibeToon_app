@@ -254,6 +254,8 @@ uniform vec4 uView;        // масштаб холста, ox, oy (верх-ле
 uniform int uMode;
 uniform vec4 uP0;
 uniform vec4 uP1;
+uniform vec4 uP2;          // 0.7.3: расширение записи x0..x3 (Contour Gradient: сторона, течение, число цветов, цвет 1)
+uniform vec4 uP3;          // 0.7.3: x4..x7 (свои цвета 2..5)
 in vec2 vUv;
 out vec4 outColor;
 
@@ -316,6 +318,27 @@ vec3 fxPalette(float t, int m) {
     if (m == 2) return mix(vec3(0.1, 0.28, 0.78), vec3(0.86, 0.97, 1.0), w);  // лёд
     if (m == 3) return mix(vec3(1.0, 0.12, 0.8), vec3(0.1, 1.0, 0.9), w);     // неон
     return mix(vec3(0.55, 0.35, 0.05), vec3(1.0, 0.92, 0.55), w);             // золото
+}
+
+// 0.7.3: свой цвет «Контурного градиента»: 0xRRGGBB целым числом во float (24 бита - точно в highp).
+vec3 fxRgb(float v) {
+    int iv = int(clamp(floor(v + 0.5), 0.0, 16777215.0));
+    return vec3(float((iv >> 16) & 255), float((iv >> 8) & 255), float(iv & 255)) / 255.0;
+}
+// 0.7.3: свои цвета по кругу (n = 2..5, uP2.w, uP3.xyzw): доли поровну, между соседними - плавный переход (smoothstep).
+vec3 fxCustomColor(int i) {
+    if (i <= 0) return fxRgb(uP2.w);
+    if (i == 1) return fxRgb(uP3.x);
+    if (i == 2) return fxRgb(uP3.y);
+    if (i == 3) return fxRgb(uP3.z);
+    return fxRgb(uP3.w);
+}
+vec3 fxCustom(float t, int n) {
+    float f = (t - floor(t)) * float(n);
+    int i = int(clamp(floor(f), 0.0, float(n - 1)));
+    float a = f - float(i);
+    int j = i + 1 >= n ? 0 : i + 1;
+    return mix(fxCustomColor(i), fxCustomColor(j), a * a * (3.0 - 2.0 * a));
 }
 
 // Гауссово размытие по спирали (золотой угол): веса exp(-r^2 / 2s^2), s = радиус / 2.
@@ -537,13 +560,31 @@ void main() {
             o = vec4(col * c.a * v, c.a * v);
         }
     } else if (uMode == 27) {                       // 0.6.4 Contour Gradient: ширина, сдвиг, скорость, повторов, палитра, сила, центр x, y
-        if (c.a > 0.0001) {
-            float edge = 1.0;
-            if (uP0.x < 199.0) edge = clamp((1.0 - blurAt(uv, max(uP0.x * k, 0.5)).a) * 2.0, 0.0, 1.0);
+        // 0.7.3: uP2.x - сторона (0 внутри, 1 снаружи, 2 оба), uP2.y - течение (0 волной, 1 по очереди),
+        // uP2.z - число своих цветов (палитра 5 «Свои цвета»), uP2.w и uP3 - цвета. Снаружи - полоса шириной «Ширина»
+        // вокруг рисунка ПОД ним (охват эффекта = ширина, LayerBounds: case 27).
+        int side = int(clamp(floor(uP2.x + 0.5), 0.0, 2.0));
+        bool needIn = side != 1 && c.a > 0.0001;
+        bool needOut = side != 0 && c.a < 0.9999;
+        if (needIn || needOut) {
+            float blurA = (needOut || uP0.x < 199.0) ? blurAt(uv, max(min(uP0.x, 200.0) * k, 0.5)).a : 1.0;
             vec2 cp = uP1.zw * uCanvas;
-            float t = atan(q.y - cp.y, q.x - cp.x) / 6.2831853 * clamp(floor(uP0.w + 0.5), 1.0, 8.0) + uP0.y + uP0.z * uView.w;
-            vec3 pal = fxPalette(t - floor(t), int(uP1.x + 0.5));
-            o = vec4(mix(unpre(c), pal, edge * clamp(uP1.y, 0.0, 1.0)) * c.a, c.a);
+            float spin = uP0.y + uP0.z * uView.w;
+            float t = uP2.y > 0.5 ? spin : atan(q.y - cp.y, q.x - cp.x) / 6.2831853 * clamp(floor(uP0.w + 0.5), 1.0, 8.0) + spin;
+            int pm = int(uP1.x + 0.5);
+            int cn = int(clamp(floor(uP2.z + 0.5), 0.0, 5.0));
+            vec3 pal = (pm == 5 && cn >= 2) ? fxCustom(t, cn) : fxPalette(t - floor(t), pm == 5 ? 0 : pm);
+            float str = clamp(uP1.y, 0.0, 1.0);
+            vec4 inner = c;
+            if (needIn) {
+                float edge = uP0.x < 199.0 ? clamp((1.0 - blurA) * 2.0, 0.0, 1.0) : 1.0;
+                inner = vec4(mix(unpre(c), pal, edge * str) * c.a, c.a);
+            }
+            if (needOut) {
+                float wo = clamp(blurA * 2.0, 0.0, 1.0) * str;
+                inner = inner + vec4(pal * wo, wo) * (1.0 - inner.a);   // полоса снаружи - под рисунком
+            }
+            o = inner;
         }
     } else if (uMode == 28) {                       // 0.6.4 Stroke Taper: толщина, заострение, длина заострения, каллиграфия, угол пера
         float th = uP0.x * k;
@@ -689,6 +730,8 @@ int Renderer::initGL() {
         uFxMode_ = glGetUniformLocation(progFx_, "uMode");
         uFxP0_ = glGetUniformLocation(progFx_, "uP0");
         uFxP1_ = glGetUniformLocation(progFx_, "uP1");
+        uFxP2_ = glGetUniformLocation(progFx_, "uP2");   // 0.7.3: расширение записи (x0..x3)
+        uFxP3_ = glGetUniformLocation(progFx_, "uP3");   // 0.7.3: x4..x7
     }
     if (!progSolid_ || !progTex_ || !progBlend_) return -1;
     uSolidMvp_ = glGetUniformLocation(progSolid_, "uMvp");
@@ -1120,13 +1163,13 @@ void Renderer::setEffects(const int* ids, const int* counts, int n, const float*
     effects_.clear();
     size_t o = 0;
     for (int i = 0; i < n; ++i) {
-        std::vector<std::array<float, 10>> list;
+        std::vector<std::array<float, pack::kFxStride>> list;
         for (int k = 0; k < counts[i]; ++k) {   // отрицательный счётчик - ноль эффектов (данные не потребляются)
-            std::array<float, 10> e;
-            for (int j = 0; j < 10; ++j) e[static_cast<size_t>(j)] = data[o + static_cast<size_t>(j)];
-            o += 10;
+            std::array<float, pack::kFxStride> e;
+            for (int j = 0; j < pack::kFxStride; ++j) e[static_cast<size_t>(j)] = data[o + static_cast<size_t>(j)];
+            o += pack::kFxStride;   // 0.7.3: 18 чисел на запись (было 10)
             // спринт 65: эффект с NaN пропускается сам, порядок остальных в стеке сохраняется
-            if (pack::allFinite(e.data(), 10)) list.push_back(e);
+            if (pack::allFinite(e.data(), pack::kFxStride)) list.push_back(e);
         }
         if (!list.empty()) effects_[ids[i]] = std::move(list);
     }
@@ -2268,6 +2311,8 @@ void Renderer::runEffect(GLuint srcTex, const float* e) {
     glUniform1i(uFxMode_, static_cast<int>(e[0]));
     glUniform4f(uFxP0_, e[1], e[2], e[3], e[4]);
     glUniform4f(uFxP1_, e[5], e[6], e[7], e[8]);
+    glUniform4f(uFxP2_, e[10], e[11], e[12], e[13]);   // 0.7.3: сторона, течение, число своих цветов, цвет 1
+    glUniform4f(uFxP3_, e[14], e[15], e[16], e[17]);   // 0.7.3: свои цвета 2..5 (0xRRGGBB целым числом)
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -2382,7 +2427,7 @@ bool Renderer::fxCacheEnabled() const {
 
 // Спринт 55: ключ содержимого слоя для кэша эффектов - трансформация, записи эффектов, текстура (и форма символа),
 // обрезка. Смена кадра или чужого слоя ключ не меняет: неподвижный слой с Blur/Glow/Shadow не пересчитывается в Play.
-uint64_t Renderer::fxContentKey(const Item& it, const std::vector<std::array<float, 10>>& fx) const {
+uint64_t Renderer::fxContentKey(const Item& it, const std::vector<std::array<float, pack::kFxStride>>& fx) const {
     uint64_t tex = texHash(groupcache::kFnvBasis, it.layerId);
     if (!aliases_.empty()) {
         const auto a = aliases_.find(it.layerId);

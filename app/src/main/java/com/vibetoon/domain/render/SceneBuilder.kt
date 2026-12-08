@@ -261,6 +261,18 @@ object SceneBuilder {
     }
 
     /** Склейка массивов без боксинга (раньше flatMap { asList() } создавал объект на каждое число каждого кадра). */
+    /**
+     * 0.7.3: записи эффектов - ровно по [com.vibetoon.domain.anim.EffectMath.RECORD] чисел: короткие (Turbulent группы,
+     * тонировка кальки - по 10) дополняются нулями, длинные обрезаются - шаг пакета в native один ([ScenePack.FX_STRIDE]).
+     */
+    internal fun concatFx(parts: Collection<FloatArray>): FloatArray {
+        val r = com.vibetoon.domain.anim.EffectMath.RECORD
+        val out = FloatArray(parts.size * r)
+        var o = 0
+        for (p in parts) { p.copyInto(out, o, 0, minOf(p.size, r)); o += r }
+        return out
+    }
+
     internal fun concat(parts: Collection<FloatArray>): FloatArray {
         var n = 0
         for (p in parts) n += p.size
@@ -823,7 +835,7 @@ object SceneBuilder {
             mIds, mCounts, mVerts.toArray(), mTris.toArray(),
             nativePersp.keys.toIntArray(), concat(nativePersp.values),
             turbsOut.keys.toIntArray(), concat(turbsOut.values),
-            fxOut.keys.toIntArray(), fxOut.values.map { it.size }.toIntArray(), concat(fxOut.values.flatten()),
+            fxOut.keys.toIntArray(), fxOut.values.map { it.size }.toIntArray(), concatFx(fxOut.values.flatten()),
             groupLocalBounds, groupWorlds
         ).also { sd ->
             // спринт 46: таблица обрезки едет в той же сцене, по которой построена геометрия (никакого рассинхрона)

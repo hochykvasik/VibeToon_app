@@ -3445,6 +3445,32 @@ The "Contour and line" group ("Drawing Progress", "Contour Gradient", "Stroke Ta
 Drag the yellow marker on the canvas; "Pivot to center" in the "Properties" tab puts the point in the center of the frame. The pivot is saved in the project and used in export. Effects, changing the path shape or size, and clip speed do not move the pivot point: it stays bound to the object.|拖动画布上的黄色标记；“属性”选项卡中的“轴心居中”把轴心放到边框中心。轴心保存在项目中，并在导出时生效。效果、更改路径形状或大小以及片段速度都不会移动轴心：它始终绑定在对象上。
 Clip speed|片段速度
 The "Clip" tab in "Properties": the "Speed" slider from 0.10x to 3.0x, the − / + buttons and quick values. For an animated layer the timing of all keys is recalculated, effect keys included: "Move Along Path" stays at its place on the path. The 1x value returns the keys exactly to their original frames, and so does "Undo".|“属性”中的“片段”选项卡：“速度”滑块范围 0.10x–3.0x，− / + 按钮和快速值。对动画图层，所有关键帧的时间都会重新计算，效果关键帧也一样：“沿路径运动”保持在路径上的原位置。1x 会把关键帧精确恢复到原来的帧，“撤销”也一样。
+Custom colors|自定义颜色
+Inside|内侧
+Outside|外侧
+Both|两侧
+As a wave|波浪
+One by one|依次
+Side|位置
+Custom colors: {} of {} - tap a circle to change the color|自定义颜色：{} / {} - 点按圆圈更改颜色
++ Color|+ 颜色
+Remove color|移除颜色
+Color flows along the drawing's edge: inside, outside or on both sides; “Custom colors” - up to 5 colors as a wave or one by one|颜色沿图形边缘流动：内侧、外侧或两侧；“自定义颜色” - 最多 5 种颜色，以波浪或依次流动
+Contour layer|轮廓图层
+Contour: {}|轮廓：{}
+No other layers: add a line layer|没有其他图层：请添加线稿图层
+No contour layer|不使用轮廓图层
+Contour layer: “{}” - the fill goes onto the active layer, the contour stays unchanged|轮廓图层：“{}” - 填充落在当前图层，轮廓保持不变
+The contour layer is gone: choose it again|轮廓图层已不存在：请重新选择
+The contour layer is still loading: tap again|轮廓图层仍在加载：请再点按一次
+The contour layer has no drawing on this frame|轮廓图层在此帧上没有绘图
+The contour layer is not on the canvas: fill is unavailable|轮廓图层不在画布上：无法填充
+Tap outside the contour layer: tap inside its drawing|点按位置在轮廓图层之外：请点按其绘图内部
+The fill reached the frame edges: the outline on the contour layer is not closed - increase “Gap”; “Undo” restores it|填充到达了画面边缘：轮廓图层上的轮廓未闭合 - 请增大“间隙”；“撤销”可恢复原状
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger.|“填充”一次点按即可用画笔颜色填充封闭区域。“所有图层”还会从同一位置的可见图层获取轮廓，“轮廓图层”只从选定的线稿图层获取：颜色落在当前图层，线条保持不变。间隙用于闭合缝隙。“套索填充”填充你用手指描出的形状。
+Contour Gradient: side and custom colors|轮廓渐变：位置与自定义颜色
+“Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.|“位置”选择颜色流动的地方：“内侧”、“外侧”（图形周围的一圈）或“两侧”。“调色板” - “自定义颜色”：最多 5 种颜色，点圆圈更改颜色，“+ 颜色”添加。“波浪” - 所有颜色沿轮廓流动，“依次” - 整个轮廓轮流变色。“速度，转/秒”在播放和导出中让它们移动。
+Color flow|颜色流动
 """
 
 ZH_BY_RU = r"""

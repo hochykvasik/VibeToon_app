@@ -30,7 +30,11 @@ class FxDef(
  * [cells] - 0.5.9 (дополнение): рисунки покадрового слоя (файлы), на которых эффект действует ([com.vibetoon.domain.project.EffectScope]);
  * null - на всём слое, как раньше.
  */
-data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null)
+/**
+ * [x] - 0.7.3: расширение эффекта вне ключей ([EffectMath.EXTRA] чисел; у «Контурного градиента» - сторона, течение и
+ * свои цвета, см. [ContourStyle]). Пусто - как до 0.7.3. copy(p = ...) его сохраняет.
+ */
+data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null, val x: List<Float> = emptyList())
 
 object EffectMath {
     const val CHROMA = 0; const val BLUR = 1; const val COLOR = 2; const val PIXELATE = 3; const val GLOW = 4
@@ -51,7 +55,8 @@ object EffectMath {
     /** Способы «Прогресса рисования». */
     const val REVEAL_DIRECTION = 0; const val REVEAL_CLOCK = 1; const val REVEAL_CENTER = 2; const val REVEAL_DISSOLVE = 3; const val REVEAL_LINES = 4
     val REVEAL_MODES = listOf("По направлению", "По кругу", "Из центра", "Растворение", "Сначала линии")
-    val PALETTES = listOf("Радуга", "Огонь", "Лёд", "Неон", "Золото")
+    /** 0.7.3: «Свои цвета» - до 5 цветов пользователя ([ContourStyle]). */
+    val PALETTES = listOf("Радуга", "Огонь", "Лёд", "Неон", "Золото", "Свои цвета")
     /** Режимы «Повтора». */
     const val REPEAT_CIRCLE = 0; const val REPEAT_LINE = 1; const val REPEAT_WAVE = 2; const val REPEAT_GRID = 3
     val REPEAT_MODES = listOf("По кругу", "По прямой", "По волне", "Сеткой")
@@ -73,7 +78,13 @@ object EffectMath {
     /** Переключатель-параметр: 0 - выкл, 1 - вкл (в ключах - порог 0.5). */
     val ON_OFF = listOf("Выкл", "Вкл")
     const val MAX_PER_LAYER = 8
-    const val RECORD = 10
+    /**
+     * Запись шейдера: [тип, p0..p7, время, x0..x7]. 0.7.3: было 10 (без расширения [Effect.x]); короткие записи сцены
+     * (Turbulent группы, тонировка кальки) дополняются нулями при упаковке (SceneBuilder.concatFx).
+     */
+    const val RECORD = 18
+    /** 0.7.3: чисел расширения эффекта в записи ([Effect.x], uP2 и uP3 шейдера). */
+    const val EXTRA = 8
 
     val DEFS: List<FxDef> = listOf(
         FxDef(CHROMA, "Хромакей", "Chroma Key", EffectCategory.COLOR, listOf(
@@ -141,9 +152,9 @@ object EffectMath {
             hint = "Рисунок проявляется от 0 до 100 %: поставьте ключи «Прогресса» - появление надписи, магии, контура"),
         FxDef(CONTOUR_GRADIENT, "Контурный градиент", "Contour Gradient", EffectCategory.CONTOUR, listOf(
             FxParam("Ширина, px", 1f, 200f, 24f), FxParam("Сдвиг", 0f, 1f, 0f), FxParam("Скорость, об/с", -2f, 2f, 0f),
-            FxParam("Повторов", 1f, 8f, 1f, whole = true), FxParam("Палитра", 0f, 4f, 0f, PALETTES), FxParam("Сила", 0f, 1f, 1f),
+            FxParam("Повторов", 1f, 8f, 1f, whole = true), FxParam("Палитра", 0f, 5f, 0f, PALETTES), FxParam("Сила", 0f, 1f, 1f),
             FxParam("Центр X", 0f, 1f, 0.5f), FxParam("Центр Y", 0f, 1f, 0.5f)),
-            hint = "Перелив цвета вдоль края рисунка; «Сдвиг» с ключами или «Скорость» - цвет бежит по контуру"),
+            hint = "Перелив цвета вдоль края рисунка: внутри, снаружи или с обеих сторон; «Свои цвета» - до 5 цветов волной или по очереди"),
         FxDef(STROKE_TAPER, "Сужение обводки", "Stroke Taper", EffectCategory.CONTOUR, listOf(
             FxParam("Толщина, px", -8f, 8f, 0f), FxParam("Заострение концов", 0f, 1f, 0.7f), FxParam("Длина заострения, px", 4f, 80f, 20f),
             FxParam("Каллиграфия, px", 0f, 24f, 0f), FxParam("Угол пера, °", -90f, 90f, 45f)),
@@ -281,12 +292,13 @@ object EffectMath {
         return if (p.whole || p.options.isNotEmpty()) kotlin.math.round(c) else c   // Спринт 35: целые и варианты - без дробей
     }
 
-    /** Записи для шейдера: по 10 float [тип, p0..p7, время]; Spin обрабатывается отдельно и сюда не попадает. */
+    /** Записи для шейдера: по [RECORD] float [тип, p0..p7, время, x0..x7]; Spin обрабатывается отдельно и сюда не попадает. */
     fun records(list: List<Effect>, timeSec: Float): List<FloatArray> =
         list.filter { !isTransform(it.type) && def(it.type) != null }.map { e ->
             FloatArray(RECORD).also { r ->
                 r[0] = e.type.toFloat()
                 for (i in 0 until 8) r[1 + i] = e.p.getOrElse(i) { 0f }
+                for (i in 0 until EXTRA) r[10 + i] = e.x.getOrElse(i) { 0f }   // 0.7.3: расширение (сторона, свои цвета)
                 r[9] = when {
                     e.type == LINE_BOIL -> boilTime(timeSec, e.p.getOrElse(2) { 8f }, e.p.getOrElse(4) { 0f })
                     // 0.6.4: время нужно только бегущему блику / переливу - иначе запись статична и кэш эффекта живёт весь Play

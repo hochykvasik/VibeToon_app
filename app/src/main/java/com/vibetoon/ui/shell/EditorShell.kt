@@ -1240,8 +1240,21 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
                 com.vibetoon.ui.inspector.ScrubBox("Расшир.", fp.expand.toFloat(), 0f, 6f, { v -> vm.setFillParams { it.copy(expand = v.toInt()) } }, perPx = 0.05f)
                 com.vibetoon.ui.inspector.ScrubBox("Зазор", fp.gap.toFloat(), 0f, 8f, { v -> vm.setFillParams { it.copy(gap = v.toInt()) } }, perPx = 0.05f)
                 // 0.6.2: образец заливки - контур с видимых слоёв того же места (линии на отдельном слое) или только этот слой
-                androidx.compose.material3.FilterChip(modifier = Modifier.coachTarget("Все слои"), selected = fp.allLayers, onClick = { vm.setFillParams { it.copy(allLayers = true) } }, label = { Text("Все слои", fontSize = 12.sp, maxLines = 1, softWrap = false) })
-                androidx.compose.material3.FilterChip(selected = !fp.allLayers, onClick = { vm.setFillParams { it.copy(allLayers = false) } }, label = { Text("Этот слой", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                androidx.compose.material3.FilterChip(modifier = Modifier.coachTarget("Все слои"), selected = fp.allLayers && fp.refLayer < 0, onClick = { vm.setFillParams { it.copy(allLayers = true, refLayer = -1) } }, label = { Text("Все слои", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                androidx.compose.material3.FilterChip(selected = !fp.allLayers && fp.refLayer < 0, onClick = { vm.setFillParams { it.copy(allLayers = false, refLayer = -1) } }, label = { Text("Этот слой", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                // 0.7.3: «Слой контура» (как слой-образец в ibisPaint) - контур с выбранного слоя, цвет на активный слой
+                var refMenu by remember { mutableStateOf(false) }
+                Box {
+                    val refName = remember(fp.refLayer, refMenu) { vm.fillRefName() }
+                    androidx.compose.material3.FilterChip(modifier = Modifier.coachTarget("Слой контура"), selected = fp.refLayer >= 0, onClick = { refMenu = true },
+                        label = { Text(if (refName != null) "Контур: $refName" else "Слой контура", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                    DropdownMenu(expanded = refMenu, onDismissRequest = { refMenu = false }) {
+                        val cands = remember(refMenu) { vm.fillRefCandidates() }
+                        if (cands.isEmpty()) DropdownMenuItem(text = { Text("Других слоёв нет: добавьте слой линий", fontSize = 12.sp) }, onClick = { refMenu = false })
+                        for ((rid, name) in cands) DropdownMenuItem(text = { Text(name, fontSize = 13.sp, maxLines = 1) }, onClick = { refMenu = false; vm.setFillRefLayer(rid) })
+                        if (fp.refLayer >= 0) DropdownMenuItem(text = { Text("Без слоя контура", fontSize = 13.sp) }, onClick = { refMenu = false; vm.setFillRefLayer(null) })
+                    }
+                }
                 if (hasFragment) OutlinedButton(onClick = vm::pasteFragment, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Вставить фрагмент", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             }
             RasterTool.PIPETTE -> Text("Пипетка: ведите по холсту, отпустите - цвет взят", fontSize = 12.sp, maxLines = 1, softWrap = false)

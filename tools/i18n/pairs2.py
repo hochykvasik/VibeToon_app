@@ -3158,4 +3158,30 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 Жёлтый маркер на холсте перетаскивается; «Пивот в центр» во вкладке «Свойства» ставит точку в центр рамки. Пивот сохраняется в проекте и учитывается в экспорте. Эффекты, смена фигуры и размера пути и скорость клипа опорную точку не двигают: она остаётся привязанной к объекту.|Drag the yellow marker on the canvas; "Pivot to center" in the "Properties" tab puts the point in the center of the frame. The pivot is saved in the project and used in export. Effects, changing the path shape or size, and clip speed do not move the pivot point: it stays bound to the object.
 Скорость клипа|Clip speed
 Вкладка «Клип» на панели «Свойства»: ползунок «Скорость» от 0.10x до 3.0x, кнопки − / + и быстрые значения. У анимированного слоя пересчитывается время всех ключей, и ключей эффектов тоже: «Движение по пути» остаётся на своём месте пути. Значение 1x возвращает ключи точно на исходные кадры, «Отменить» - тоже.|The "Clip" tab in "Properties": the "Speed" slider from 0.10x to 3.0x, the − / + buttons and quick values. For an animated layer the timing of all keys is recalculated, effect keys included: "Move Along Path" stays at its place on the path. The 1x value returns the keys exactly to their original frames, and so does "Undo".
+Свои цвета|Custom colors
+Внутри|Inside
+Снаружи|Outside
+Оба|Both
+Волной|As a wave
+По очереди|One by one
+Сторона|Side
+Течение|Color flow
+Свои цвета: {} из {} - коснитесь кружка, чтобы сменить цвет|Custom colors: {} of {} - tap a circle to change the color
++ Цвет|+ Color
+Убрать цвет|Remove color
+Перелив цвета вдоль края рисунка: внутри, снаружи или с обеих сторон; «Свои цвета» - до 5 цветов волной или по очереди|Color flows along the drawing's edge: inside, outside or on both sides; “Custom colors” - up to 5 colors as a wave or one by one
+Слой контура|Contour layer
+Контур: {}|Contour: {}
+Других слоёв нет: добавьте слой линий|No other layers: add a line layer
+Без слоя контура|No contour layer
+Слой контура: «{}» - заливка ложится на активный слой, контур не меняется|Contour layer: “{}” - the fill goes onto the active layer, the contour stays unchanged
+Слоя контура больше нет: выберите его снова|The contour layer is gone: choose it again
+Слой контура ещё загружается: коснитесь ещё раз|The contour layer is still loading: tap again
+На этом кадре у слоя контура нет рисунка|The contour layer has no drawing on this frame
+Слой контура не на холсте: заливка недоступна|The contour layer is not on the canvas: fill is unavailable
+Касание вне слоя контура: коснитесь внутри его рисунка|Tap outside the contour layer: tap inside its drawing
+Заливка дошла до краёв кадра: контур на слое контура не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было|The fill reached the frame edges: the outline on the contour layer is not closed - increase “Gap”; “Undo” restores it
+«Заливка» закрашивает замкнутую область цветом кисти одним касанием. «Все слои» берёт контур и с видимых слоёв того же места, «Слой контура» - только с выбранного слоя линий: цвет ложится на активный слой, линии не меняются. Зазор закрывает щели. «Лассо-заливка» заливает фигуру, которую вы обводите пальцем.|“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger.
+Контурный градиент: сторона и свои цвета|Contour Gradient: side and custom colors
+«Сторона» выбирает, где идёт перелив: «Внутри», «Снаружи» (полоса вокруг рисунка) или «Оба». «Палитра» - «Свои цвета»: до 5 цветов, кружок меняет цвет, «+ Цвет» добавляет. «Волной» - все цвета бегут вдоль контура, «По очереди» - весь контур сменяет цвета. «Скорость, об/с» двигает их в Play и экспорте.|“Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.
 """
