@@ -125,7 +125,7 @@ class Release038GraphTutorialTest {
         val main = kt("ui/MainScreen.kt")
         assertTrue(main.contains("if (need && !vm.curveEditor.value) { vm.openCurveEditor(true); curveByCoach = vm.curveEditor.value }"))
         assertTrue("урок закрывает окно, которое открыл сам", main.contains("if (com.vibetoon.ui.shell.Coach.session != null && vm.curveEditor.value) vm.openCurveEditor(false)"))
-        assertTrue(main.indexOf("curveByCoach") < main.indexOf("if (curveOpen) com.vibetoon.ui.timeline.CurveEditorDialog("))
+        assertTrue(main.indexOf("curveByCoach") < main.indexOf("if (curveOpen) androidx.compose.runtime.key(curveChannel) { com.vibetoon.ui.timeline.CurveEditorDialog("))   // 0.7.5: окно по свойству
     }
 
     @Test fun hiddenTargetsSayHowToReachThem() {

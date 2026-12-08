@@ -4166,6 +4166,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openCurveEditor(on: Boolean) {
+        // 0.7.5: закрытие окна возвращает выбор «Все свойства» (вставка кривой на таймлайне - снова всему ключу)
+        if (!on) _curveChannel.value = com.vibetoon.domain.anim.Channels.ALL
         selectedCurveTargets = null
         selectedTimeTargets = null
         _curveTitle.value = "Кривая плавности"; _curveNote.value = null
@@ -4178,8 +4180,83 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _curveEditor.value = on
     }
 
+    // ---- 0.7.5: раздельные ключи и кривые свойств трансформации (PropertyKeys)
+    private val _splitKeys = MutableStateFlow(getApplication<Application>()
+        .getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean(com.vibetoon.domain.anim.PropertyKeys.PREF, false))
+    /** Правка жестом / числом ставит ключ только изменённым свойствам (X, Y, поворот, масштаб, прозрачность). */
+    val splitKeys: StateFlow<Boolean> = _splitKeys.asStateFlow()
+
+    fun setSplitKeys(on: Boolean) {
+        _splitKeys.value = on
+        getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).edit().putBoolean(com.vibetoon.domain.anim.PropertyKeys.PREF, on).apply()
+        _state.value = UiState.Message(if (on) "Раздельные ключи: правка ставит ключ только изменённому свойству" else "Общие ключи: ключ задаёт все свойства слоя")
+    }
+
+    private val _curveChannel = MutableStateFlow(com.vibetoon.domain.anim.Channels.ALL)
+    /** Какое свойство правит окно графика: все свойства (общая кривая ключа) или одно ([com.vibetoon.domain.anim.Channels.GROUPS]). */
+    val curveChannel: StateFlow<Int> = _curveChannel.asStateFlow()
+
+    fun setCurveChannel(group: Int) { _curveChannel.value = group }
+
+    /** Ключи окна графика (слой/кость, кадр). */
+    private fun editorKeys(): List<Pair<Int, Int>> = selectedCurveTargets ?: curveTargets().map { it to _frame.value }
+
+    /** В окне графика есть ключ трансформации - доступен выбор свойства. */
+    fun curveHasTransform(): Boolean = editorKeys().any { com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(it.first) }
+
+    /** Группы свойств со своей кривой у первого ключа трансформации окна графика. */
+    fun curveOwnGroups(): Set<Int> = editorKeys().firstOrNull { com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(it.first) }
+        ?.let { (id, f) -> com.vibetoon.domain.anim.PropertyKeys.ownCurveGroups(_animation.value.tracks[id]?.keyAt(f)).toSet() }.orEmpty()
+
+    /** Свойства ключа трансформации «Кривой ключа» (маска) или null - ключ не выбран / не трансформация. */
+    fun singleKeyChannels(): Int? {
+        val (id, f) = singleKey() ?: return null
+        if (!com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(id)) return null
+        return _animation.value.tracks[id]?.keyAt(f)?.mask
+    }
+
+    /** Свои кривые свойств у «Кривой ключа». */
+    fun singleKeyOwnGroups(): List<Int> {
+        val (id, f) = singleKey() ?: return emptyList()
+        return com.vibetoon.domain.anim.PropertyKeys.ownCurveGroups(_animation.value.tracks[id]?.keyAt(f))
+    }
+
+    /** Добавить свойства [group] в выбранный ключ (с текущими значениями) или убрать их из него. Одна запись Undo. */
+    fun toggleKeyChannel(group: Int) {
+        if (_playing.value) return
+        val (id, f) = singleKey() ?: run { _state.value = UiState.Message("Выберите один ключ: тапните ◆ на таймлайне"); return }
+        if (!com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(id)) return
+        if (isLockedId(id)) { lockedNotice(); return }
+        val mask = _animation.value.tracks[id]?.keyAt(f)?.mask ?: return
+        val next = if (mask and group == group) com.vibetoon.domain.anim.PropertyKeys.removeChannels(_animation.value, id, f, group)
+            else com.vibetoon.domain.anim.PropertyKeys.addChannels(_animation.value, id, f, group)
+        if (next == null) { _state.value = UiState.Message("У ключа должно остаться хотя бы одно свойство: чтобы убрать ключ целиком, удалите его"); return }
+        if (next == _animation.value) return
+        checkpoint("keych", force = true)
+        _animation.value = next
+        override.remove(id)
+        pushScene(); refreshInspector(); markDirty()
+    }
+
+    /** Сбросить свои кривые свойств выбранного ключа: все свойства снова идут по общей кривой. */
+    fun clearKeyChannelCurves() {
+        if (_playing.value) return
+        val (id, f) = singleKey() ?: return
+        if (isLockedId(id)) { lockedNotice(); return }
+        val next = com.vibetoon.domain.anim.PropertyKeys.clearChannelCurves(_animation.value, id, f)
+        if (next == _animation.value) return
+        checkpoint("keychcurve", force = true)
+        _animation.value = next
+        pushScene(); refreshInspector(); markDirty()
+    }
+
     /** Текущая кривая первого ключа или кривая его пресета плавности. */
     fun currentCurve(): com.vibetoon.domain.anim.Curve {
+        // 0.7.5: окно графика правит одно свойство - его своя кривая (или общая, пока своей нет)
+        val group = _curveChannel.value
+        if (group != com.vibetoon.domain.anim.Channels.ALL) editorKeys().firstOrNull { com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(it.first) }?.let { (id, f) ->
+            _animation.value.tracks[id]?.keyAt(f)?.let { return com.vibetoon.domain.anim.PropertyKeys.curveOf(it, group) }
+        }
         // спринт 46: редактор открыт только для ключей времени - кривая первого из них
         if (selectedCurveTargets?.isEmpty() == true) selectedTimeTargets?.entries?.firstOrNull()?.let { (inst, frames) ->
             media.firstOrNull { it.id == inst }?.timeKeys?.filter { it.frame in frames }?.minByOrNull { it.frame }?.let { return TimeEase.curveOf(it) }
@@ -4197,6 +4274,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (commit) checkpoint("curve", force = true) else if (chosen == null) checkpoint("curve")
         var a = _animation.value
         val data = curve.toList()
+        val group = _curveChannel.value
+        val ek = editorKeys()
+        if (group != com.vibetoon.domain.anim.Channels.ALL && ek.any { com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(it.first) }) {
+            // 0.7.5: своя кривая одного свойства - только ключам трансформации; остальные свойства и дорожки не меняются
+            for ((id, f) in ek) if (com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(id)) a = com.vibetoon.domain.anim.PropertyKeys.withChannelCurve(a, id, f, group, data)
+            _animation.value = a
+            pushScene(); markDirty()
+            return
+        }
         if (chosen != null) a = com.vibetoon.domain.anim.SelectedKeyCurves.apply(a, chosen, data)
         else for (id in curveTargets()) a = a.withCurve(id, _frame.value, data)
         _animation.value = a
@@ -4237,8 +4323,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** «Копировать кривую» на таймлайне: кривая первого выделенного ключа (или ключа времени) в буфер. */
     fun copySelectedCurve() {
         val (layer, time) = pasteCurveTargets()
-        val curve = layer.firstOrNull()?.let { (id, f) ->
-            _animation.value.tracks[id]?.keyAt(f)?.let { k -> k.curve?.let { com.vibetoon.domain.anim.Curve.parse(it) } ?: com.vibetoon.domain.anim.Curve.of(k.easing) }
+        val group = _curveChannel.value
+        val curve = (layer.firstOrNull { group != com.vibetoon.domain.anim.Channels.ALL && com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(it.first) } ?: layer.firstOrNull())?.let { (id, f) ->
+            _animation.value.tracks[id]?.keyAt(f)?.let { k -> if (com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(id)) com.vibetoon.domain.anim.PropertyKeys.curveOf(k, group) else k.curve?.let { com.vibetoon.domain.anim.Curve.parse(it) } ?: com.vibetoon.domain.anim.Curve.of(k.easing) }
         } ?: time.entries.firstOrNull()?.let { (inst, frames) ->
             media.firstOrNull { it.id == inst }?.timeKeys?.filter { it.frame in frames }?.minByOrNull { it.frame }?.let { TimeEase.curveOf(it) }
         }
@@ -4255,7 +4342,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (layer.isEmpty() && time.isEmpty()) { _state.value = UiState.Message("В выделении нет ключей: выделите ключи рамкой (кнопка выделения на таймлайне)"); return }
         if (layer.any { isLockedId(it.first) } || time.keys.any { isLockedId(it) }) { lockedNotice(); return }
         checkpoint("curve-paste", force = true)
-        if (layer.isNotEmpty()) _animation.value = com.vibetoon.domain.anim.SelectedKeyCurves.apply(_animation.value, layer, data)
+        val group = _curveChannel.value
+        if (group != com.vibetoon.domain.anim.Channels.ALL && layer.any { com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(it.first) }) {
+            // 0.7.5: выбрано одно свойство - кривая вставляется ему (своя кривая свойства у ключей трансформации)
+            var a = _animation.value
+            for ((id, f) in layer) if (com.vibetoon.domain.anim.PropertyKeys.isTransformTrack(id)) a = com.vibetoon.domain.anim.PropertyKeys.withChannelCurve(a, id, f, group, data)
+            _animation.value = a
+        } else if (layer.isNotEmpty()) _animation.value = com.vibetoon.domain.anim.SelectedKeyCurves.apply(_animation.value, layer, data)
         if (time.isNotEmpty()) applyTimeKeys(time, null) { keys, frames -> TimelineItemOps.withCurve(keys, frames, data) }
         pushScene(); refreshInspector(); markDirty()
         _state.value = UiState.Message("Кривая вставлена (ключей: ${com.vibetoon.domain.anim.CurveClipboard.pastedCount(layer.size, time.values.sumOf { it.size })})")
@@ -4667,7 +4760,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (auto && !canKey) _state.value = UiState.Message("Автоключ трансформации недоступен при ретайминге клипа")
         // Спринт 43: у анимированного свойства правка на другом кадре сразу становится ключом (раньше - временная правка,
         // которая пропадала при перемотке без Add Key); первая правка с автоключом ставит и базовый ключ на кадре 0
-        val keyed = com.vibetoon.domain.anim.LayerKeyFlow.transformEdit(anim, id, _frame.value, effective(id), t, fxLayers[id].orEmpty(), auto, canKey)
+        val keyed = com.vibetoon.domain.anim.LayerKeyFlow.transformEdit(anim, id, _frame.value, effective(id), t, fxLayers[id].orEmpty(), auto, canKey, _splitKeys.value)
         when {
             keyed != null -> { _animation.value = keyed; override.remove(id) }
             anim.hasTrack(id) -> override[id] = t

@@ -675,7 +675,12 @@ object ProjectJson {
         "sx" to k.scaleX, "sy" to k.scaleY,
         "rot" to k.rotation, "op" to k.opacity,
         "ease" to k.easing.name
-    ).also { m -> k.curve?.let { c -> m["curve"] = c } }
+    ).also { m ->
+        k.curve?.let { c -> m["curve"] = c }
+        // 0.7.5: раздельные ключи свойств - только у ключей не всех свойств и со своими кривыми свойств
+        if (k.mask != com.vibetoon.domain.anim.Channels.ALL) m["m"] = k.mask
+        k.channelCurves?.let { cc -> m["cc"] = cc.entries.sortedBy { it.key }.associate { it.key.toString() to it.value } }
+    }
 
     private val easingByName: Map<String, EasingType> = EasingType.entries.associateBy { it.name }
 
@@ -719,6 +724,21 @@ object ProjectJson {
         opacity = o.dbl("op", 1.0).toFloat(),
         // неизвестный тип плавности (из будущей версии) читаем как линейный
         easing = easingByName[o.str("ease", "")] ?: EasingType.LINEAR,
-        curve = (o["curve"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { com.vibetoon.domain.anim.Curve.parse(it) != null }
+        curve = (o["curve"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { com.vibetoon.domain.anim.Curve.parse(it) != null },
+        mask = o.int("m", com.vibetoon.domain.anim.Channels.ALL).let { if (it and com.vibetoon.domain.anim.Channels.ALL == 0) com.vibetoon.domain.anim.Channels.ALL else it and com.vibetoon.domain.anim.Channels.ALL },
+        channelCurves = channelCurvesOf(o["cc"])
     )
+
+    /** 0.7.5: свои кривые свойств ключа `{"0": [...], "4": [...]}`; повреждённые записи пропускаются. */
+    private fun channelCurvesOf(v: Any?): Map<Int, List<Float>>? {
+        val m = v as? Map<*, *> ?: return null
+        val out = LinkedHashMap<Int, List<Float>>()
+        for ((k, c) in m) {
+            val ch = (k as? String)?.toIntOrNull() ?: continue
+            if (ch !in 0 until com.vibetoon.domain.anim.Channels.COUNT) continue
+            val list = (c as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() } ?: continue
+            if (com.vibetoon.domain.anim.CurveCache.parse(list) != null) out[ch] = list
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
 }
