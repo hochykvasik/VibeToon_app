@@ -117,7 +117,7 @@ jobs:
           if ! ./gradlew testDebugUnitTest --no-daemon 2>&1 | tee gradle-unit.log; then
             # 0.3.9: до 100 строк ошибок в 10 аннотациях (GitHub показывает не больше 10 аннотаций на шаг)
             grep -E '^e: |FAILED|error:|Exception|tests completed|Execution failed' gradle-unit.log \
-              | sed 's|file:///home/runner/work/VibeToon_app/VibeToon_app/app/src/||' | head -100 \
+              | sed 's|file:///home/runner/work/VibeToon_app/VibeToon_app/app/src/||' | cut -c1-300 | sed 's/%/%25/g' | head -100 \
               | awk '{ b = b (n ? "%0A" : "") $0; n++; if (n == 10) { print "::error::" b; b = ""; n = 0 } } END { if (n) print "::error::" b }' || true
             exit 1
           fi
