@@ -212,7 +212,7 @@ class Release073Test {
         val style = body(vm, "private fun editEffectStyle(")
         assertTrue("общая цепочка группы", style.contains("editGroupFx(\"group-\$tag\", force)"))
         assertTrue("свой эффект слоя / группы - одна запись Undo", style.contains("editFx(layerKey, force, target = layer)"))
-        assertTrue(style.contains("if (_playing.value) return") && style.contains("lockedNotice()"))
+        assertTrue(style.contains("if (fxPlayBlocked()) return") && style.contains("lockedNotice()"))   // 0.7.4: единое сообщение в Play
         val param = body(vm, "fun setEffectParam(index: Int, param: Int, v: Float)")
         assertTrue("палитра «Свои цвета» сразу с цветами", param.contains("ContourStyle.ensureColors(it)"))
         assertTrue(vm.contains("if (pickTarget <= -1000) { val v = -(pickTarget + 1000); setContourColor(v / 8, v % 8, color)"))

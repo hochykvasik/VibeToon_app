@@ -71,7 +71,7 @@ object MovePath {
             val cur = EffectTracks.at(id, list, anim, frame.toFloat())
             // 0.6.8: «По касательной» решает переключатель эффекта (свойство прикрепления слоя его больше не включает)
             var extra = 0f; var orient = false; var any = false
-            for ((i, e) in list.withIndex()) if (e.type == EffectMath.MOVE_PATH && custom(cur[i].p)) {
+            for ((i, e) in list.withIndex()) if (e.type == EffectMath.MOVE_PATH && e.enabled && custom(cur[i].p)) {
                 any = true
                 extra += EffectTracks.movePercent(id, e, cur[i], anim, frame, fps)
                 if (cur[i].p.getOrElse(5) { 1f } >= 0.5f) orient = true
@@ -97,7 +97,7 @@ object MovePath {
             val list = fx[id] ?: continue
             if (list.none { it.type == EffectMath.MOVE_PATH }) continue
             val cur = EffectTracks.at(id, list, anim, frame.toFloat())
-            if (list.indices.any { i -> list[i].type == EffectMath.MOVE_PATH && custom(cur[i].p) }) (out ?: HashSet<Int>().also { out = it }) += id
+            if (list.indices.any { i -> list[i].type == EffectMath.MOVE_PATH && list[i].enabled && custom(cur[i].p) }) (out ?: HashSet<Int>().also { out = it }) += id
         }
         return out ?: emptySet()
     }
@@ -114,7 +114,7 @@ object MovePath {
         if (list.none { it.type == EffectMath.MOVE_PATH }) return false
         val cur = EffectTracks.at(id, list, anim, frame.toFloat())
         var extra = 0f; var orient = false; var any = false
-        for ((i, e) in list.withIndex()) if (e.type == EffectMath.MOVE_PATH && custom(cur[i].p)) {
+        for ((i, e) in list.withIndex()) if (e.type == EffectMath.MOVE_PATH && e.enabled && custom(cur[i].p)) {
             any = true
             extra += EffectTracks.movePercent(id, e, cur[i], anim, frame, fps)
             if (cur[i].p.getOrElse(5) { 1f } >= 0.5f) orient = true
@@ -248,6 +248,8 @@ object MovePath {
      * 0.7.0: прикреплённые к слою «Путь» слои, у которых на этом кадре есть «Движение по пути» (любая фигура): их место
      * задаёт эффект, а не точка прикрепления. Раньше после смены «Свой путь» -> «Прямоугольник» прикрепление ставило
      * слой в точку старого пути (и пунктир показывал старый путь) - объект ехал по прежней форме.
+     * 0.7.4: и с выключенным «глазиком» эффектом - слой стоит на своём месте (а не прыгает в точку пути); поэтому
+     * сюда передаётся карта со всеми эффектами, включая выключенные.
      */
     fun ownIds(attach: Map<Int, PathFollow.Attach>, fx: Map<Int, List<Effect>>): Set<Int> {
         if (attach.isEmpty() || fx.isEmpty()) return emptySet()
@@ -403,8 +405,8 @@ object FrameEcho {
         // порядок владельцев - по id: пулы раздаются одинаково от кадра к кадру
         for (owner in fx.keys.sorted()) {
             val list = fx.getValue(owner)
-            if (list.none { it.type == EffectMath.FRAME_ECHO }) continue
-            val e = EffectTracks.at(owner, list, anim, frame.toFloat()).firstOrNull { it.type == EffectMath.FRAME_ECHO } ?: continue
+            if (list.none { it.type == EffectMath.FRAME_ECHO && it.enabled }) continue   // 0.7.4: выключенные «глазиком» - без копий
+            val e = EffectTracks.at(owner, list, anim, frame.toFloat()).firstOrNull { it.type == EffectMath.FRAME_ECHO && it.enabled } ?: continue
             val plan = plan(e.p, frame, first)
             if (plan.isEmpty()) continue
             val node = roots?.let { OnionTween.find(it, owner) }
@@ -560,8 +562,8 @@ object TimeQuant {
         if (fx.isEmpty()) return emptyMap()
         var out: HashMap<Int, Int>? = null
         for ((id, list) in fx) {
-            if (list.none { it.type == EffectMath.TIME_QUANT }) continue
-            val e = EffectTracks.at(id, list, anim, frame.toFloat()).firstOrNull { it.type == EffectMath.TIME_QUANT } ?: continue
+            if (list.none { it.type == EffectMath.TIME_QUANT && it.enabled }) continue   // 0.7.4: выключенное «глазиком» - без ступенек
+            val e = EffectTracks.at(id, list, anim, frame.toFloat()).firstOrNull { it.type == EffectMath.TIME_QUANT && it.enabled } ?: continue
             val q = frame(frame, projectFps, e.p.getOrElse(0) { 8f }, e.p.getOrElse(1) { 0f })
             if (q == frame) continue
             val m = out ?: HashMap<Int, Int>().also { out = it }

@@ -489,7 +489,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     toolSettings = {
                                         when {
                                             paintOn != null -> PaintToolRow(vm) { showColor = true }
-                                            rasterOn != null -> RasterToolRow(vm, rasterOn)
+                                            rasterOn != null -> RasterToolRow(vm, rasterOn, color) { showColor = true }
                                             else -> Text("У этого инструмента нет настроек: жесты - прямо на холсте", fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                                         }
                                     },
@@ -655,7 +655,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     val shown = remember { mutableStateOf(rasterOn) }
                                     if (rasterOn != null) shown.value = rasterOn
                                     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp).canvasTopBand("toolrow7")) {
-                                        RasterToolRow(vm, shown.value)
+                                        RasterToolRow(vm, shown.value, color) { showColor = true }   // 0.7.4: кружок цвета у «Заливки» и «Лассо-заливки»
                                     }
                                 }
                                 symEdit?.let { sid ->
@@ -1208,9 +1208,21 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
     }
 }
 
+/**
+ * 0.7.4: кружок текущего цвета в строке «Заливки» и «Лассо-заливки» - как у кисти (28 dp в зоне касания 36 dp): касание
+ * открывает окно цвета, выбранный цвет сразу становится цветом кисти, заливки и лассо-заливки (один общий цвет).
+ */
+@Composable
+private fun FillColorDot(color: Long, onClick: () -> Unit) {
+    Box(Modifier.size(36.dp).coachTarget("Цвет заливки").clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(28.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(color.toInt()))
+            .border(BorderStroke(2.dp, MaterialTheme.colorScheme.outline), CircleShape))
+    }
+}
+
 /** Панель растровых инструментов: параметры заливки, режимы выделения, смазка, перо. */
 @Composable
-private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
+private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0xFFE53935L, onColor: (() -> Unit)? = null) {
     val fp by vm.fillParams.collectAsStateWithLifecycle()
     val sp by vm.smudgeParams.collectAsStateWithLifecycle()
     val mode by vm.selMode.collectAsStateWithLifecycle()
@@ -1235,6 +1247,7 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
     ) {
         when (tool) {
             RasterTool.FILL -> {
+                if (onColor != null) FillColorDot(color, onColor)   // 0.7.4: цвет заливки - без правой панели
                 Text("Заливка", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 com.vibetoon.ui.inspector.ScrubBox("Порог", fp.threshold.toFloat(), 0f, 128f, { v -> vm.setFillParams { it.copy(threshold = v.toInt()) } }, perPx = 0.4f)
                 com.vibetoon.ui.inspector.ScrubBox("Расшир.", fp.expand.toFloat(), 0f, 6f, { v -> vm.setFillParams { it.copy(expand = v.toInt()) } }, perPx = 0.05f)
@@ -1261,6 +1274,7 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?) {
             RasterTool.LASSO_FILL -> {
                 // 0.3.0: лассо-заливка рисует, а не выделяет; цвет и непрозрачность - текущей кисти
                 val lf by vm.lassoFillErase.collectAsStateWithLifecycle()
+                if (onColor != null) FillColorDot(color, onColor)   // 0.7.4: цвет лассо-заливки - без правой панели
                 Text("Лассо-заливка", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 androidx.compose.material3.FilterChip(selected = !lf, onClick = { vm.setLassoFillErase(false) }, label = { Text("Цвет кисти", fontSize = 12.sp, maxLines = 1, softWrap = false) })
                 androidx.compose.material3.FilterChip(selected = lf, onClick = { vm.setLassoFillErase(true) }, label = { Text("Стирать", fontSize = 12.sp, maxLines = 1, softWrap = false) })

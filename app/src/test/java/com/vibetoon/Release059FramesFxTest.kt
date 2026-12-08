@@ -229,7 +229,7 @@ class Release059FramesFxTest {
 
     @Test fun canvasAndExportFilterEffectsByDrawing() {
         val vm = kt("ui/MainViewModel.kt")
-        assertTrue(vm.contains("EffectScope.active(fxLayers, frame, ::cellsOf)"))
+        assertTrue(vm.contains("EffectScope.active(fxOn(), frame, ::cellsOf)"))   // 0.7.4: без выключенных «глазиком»
         assertTrue("экспорт", vm.contains("EffectScope.active(fxl, pf) { lid -> cellsExp[lid] }"))
         assertTrue("копия слоя", vm.contains("EffectScope.cloned(effects0, item.cells, copy.cells, _frame.value)"))
         // 0.5.9: сетка на рисунке не сломана

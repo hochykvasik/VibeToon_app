@@ -34,7 +34,12 @@ class FxDef(
  * [x] - 0.7.3: расширение эффекта вне ключей ([EffectMath.EXTRA] чисел; у «Контурного градиента» - сторона, течение и
  * свои цвета, см. [ContourStyle]). Пусто - как до 0.7.3. copy(p = ...) его сохраняет.
  */
-data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null, val x: List<Float> = emptyList())
+/**
+ * 0.7.4: [enabled] - «глазик» эффекта: false - эффект не применяется (холст, Play, протяжка, экспорт), но параметры,
+ * ключи, кривые и место в цепочке сохраняются до повторного включения.
+ */
+data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null, val x: List<Float> = emptyList(),
+                  val enabled: Boolean = true)
 
 object EffectMath {
     const val CHROMA = 0; const val BLUR = 1; const val COLOR = 2; const val PIXELATE = 3; const val GLOW = 4
@@ -294,7 +299,8 @@ object EffectMath {
 
     /** Записи для шейдера: по [RECORD] float [тип, p0..p7, время, x0..x7]; Spin обрабатывается отдельно и сюда не попадает. */
     fun records(list: List<Effect>, timeSec: Float): List<FloatArray> =
-        list.filter { !isTransform(it.type) && def(it.type) != null }.map { e ->
+        list.filter { it.enabled && !isTransform(it.type) && def(it.type) != null }   // 0.7.4: выключенный «глазиком» - без прохода шейдера
+            .map { e ->
             FloatArray(RECORD).also { r ->
                 r[0] = e.type.toFloat()
                 for (i in 0 until 8) r[1 + i] = e.p.getOrElse(i) { 0f }

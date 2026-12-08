@@ -257,7 +257,7 @@ class Release064Test {
         for (t in listOf("DRAW_PROGRESS", "CONTOUR_GRADIENT", "STROKE_TAPER", "EDGE_GLOW", "REPEAT", "MOVE_PATH", "FRAME_ECHO", "TIME_QUANT"))
             assertTrue(t, "EffectMath.$t ->" in lib)
         val ui = src("ui/inspector/InspectorPanel.kt")
-        assertTrue("EffectThumb(def.type, Modifier.size(44.dp))" in ui)
+        assertTrue("EffectThumb(def.type, Modifier.size(44.dp)" in ui)   // 0.7.4: + .alpha у выключенного «глазиком»
         val sec = ui.substring(ui.indexOf("private fun TextFxSection("), ui.indexOf("private fun TextFxGroup("))
         val groups = listOf("Появление", "Числа и время", "Движение", "Форма и путь", "Начертание")
         assertEquals(groups.sortedBy { sec.indexOf("TextFxGroup(\"$it\")") }, groups)

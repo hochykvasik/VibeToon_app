@@ -3507,4 +3507,16 @@
     <string name="ui_fill_paints_a_closed_area_with_the_b_3">“填充”一次点按即可用画笔颜色填充封闭区域。“所有图层”还会从同一位置的可见图层获取轮廓，“轮廓图层”只从选定的线稿图层获取：颜色落在当前图层，线条保持不变。间隙用于闭合缝隙。“套索填充”填充你用手指描出的形状。</string>
     <string name="ui_contour_gradient_side_and_custom_col">轮廓渐变：位置与自定义颜色</string>
     <string name="ui_side_chooses_where_the_color_flows_i">“位置”选择颜色流动的地方：“内侧”、“外侧”（图形周围的一圈）或“两侧”。“调色板” - “自定义颜色”：最多 5 种颜色，点圆圈更改颜色，“+ 颜色”添加。“波浪” - 所有颜色沿轮廓流动，“依次” - 整个轮廓轮流变色。“速度，转/秒”在播放和导出中让它们移动。</string>
+    <string name="ui_fill_color">填充颜色</string>
+    <string name="ui_effect_visibility">效果可见性</string>
+    <string name="ui_the_effect_is_off_its_settings_and_k">效果已关闭：参数和关键帧都会保留 - 点眼睛图标即可重新开启</string>
+    <string name="ui_pause_to_change_the_effect_effects_c">请先暂停再修改效果：播放时无法更改效果</string>
+    <string name="ui_playing_pause_to_change_effects">正在播放：暂停后才能修改效果</string>
+    <string name="ui_effect_is_on">效果“{}”已开启</string>
+    <string name="ui_effect_is_off_its_settings_and_keys_">效果“{}”已关闭：参数和关键帧都会保留</string>
+    <string name="ui_effect_eye">效果的眼睛图标</string>
+    <string name="ui_effect_visibility_is_the_eye_in_the_">“效果可见性”是卡片标题中的眼睛图标：关闭的效果不会作用于画布、播放和导出中的图层、组或元件，但参数和关键帧都会保留；再点一次即可重新开启，撤销可恢复原状。播放时无法修改效果：请先暂停。</string>
+    <string name="ui_fill_paints_a_closed_area_with_the_b_4">“填充”一次点击即可用画笔颜色填充封闭区域。“所有图层”也会从同一位置的可见图层获取轮廓，“轮廓图层”只从所选线稿图层获取：颜色落在当前图层上，线条保持不变。间隙用于封闭缝隙。“套索填充”填充你用手指圈出的形状。“填充颜色”（行首的圆圈）可直接更改颜色。</string>
+    <string name="ui_effect_card_header">效果卡片标题</string>
+    <string name="ui_effect_card_header_effects_tab">效果卡片标题，“效果”选项卡</string>
 </resources>

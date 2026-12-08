@@ -116,6 +116,8 @@ object EffectTracks {
      * «Движения по пути» (по касательной). Без таких эффектов - тот же объект (без копий на каждом кадре Play).
      */
     fun applyTransform(layer: Int, effects: List<Effect>, anim: Animation, frame: Int, fps: Int, t0: LayerTransform): LayerTransform {
+        // 0.7.4: эффекты-трансформации, выключенные «глазиком», объект не двигают (ключи и параметры остаются)
+        if (effects.any { !it.enabled }) return applyTransform(layer, effects.filter { it.enabled }, anim, frame, fps, t0)
         var rot = 0f
         if (effects.any { it.type == EffectMath.SPIN || it.type == EffectMath.SWING }) rot = extraRotation(layer, effects, anim, frame, fps)
         var dx = 0f; var dy = 0f
@@ -133,9 +135,9 @@ object EffectTracks {
 
     /** Линейная часть всех «Осей растяжения» слоя на кадре (в осях слоя, вокруг его опорной точки) или null. */
     fun stretch(layer: Int, effects: List<Effect>, anim: Animation, frame: Int): com.vibetoon.domain.model.Affine2D? {
-        if (effects.none { it.type == EffectMath.STRETCH_AXIS }) return null
+        if (effects.none { it.type == EffectMath.STRETCH_AXIS && it.enabled }) return null   // 0.7.4: выключенная «глазиком» ось не тянет
         var m: com.vibetoon.domain.model.Affine2D? = null
-        for (e in at(layer, effects, anim, frame.toFloat())) if (e.type == EffectMath.STRETCH_AXIS) {
+        for (e in at(layer, effects, anim, frame.toFloat())) if (e.type == EffectMath.STRETCH_AXIS && e.enabled) {
             val s = EffectMath.stretchMatrix(e.p.getOrElse(0) { 1f }, e.p.getOrElse(1) { 0f })
             m = m?.times(s) ?: s
         }
@@ -158,8 +160,8 @@ object EffectTracks {
         if (fx.isEmpty()) return emptySet()
         val out = HashSet<Int>()
         for ((id, l) in fx) {
-            if (l.none { it.type == EffectMath.STRETCH_AXIS }) continue
-            if (at(id, l, anim, frame.toFloat()).any { it.type == EffectMath.STRETCH_AXIS && EffectMath.stretchMasked(it.p) }) out += id
+            if (l.none { it.type == EffectMath.STRETCH_AXIS && it.enabled }) continue
+            if (at(id, l, anim, frame.toFloat()).any { it.type == EffectMath.STRETCH_AXIS && it.enabled && EffectMath.stretchMasked(it.p) }) out += id
         }
         return out
     }

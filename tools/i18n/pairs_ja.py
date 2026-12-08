@@ -3468,6 +3468,18 @@ The fill reached the frame edges: the outline on the contour layer is not closed
 Contour Gradient: side and custom colors|輪郭グラデーション：位置とカスタムカラー
 “Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.|「位置」は色が流れる場所を選びます：「内側」「外側」（絵の周りの帯）または「両側」。「パレット」-「カスタムカラー」：最大5色、円で色を変更、「+ 色」で追加。「ウェーブ」- すべての色が輪郭に沿って流れ、「順番に」- 輪郭全体が順に色を変えます。「速度、回転/秒」で再生と書き出しで動きます。
 Color flow|色の流れ
+Fill color|塗りつぶしの色
+Effect visibility|エフェクトの表示
+The effect is off: its settings and keys are kept - the eye icon turns it back on|エフェクトはオフです：パラメーターとキーは保持されます - 目のアイコンでもう一度オンにできます
+Pause to change the effect: effects can't be changed during playback|エフェクトを変更するには一時停止してください：再生中はエフェクトを変更できません
+Playing: pause to change effects|再生中：エフェクトを変更するには一時停止してください
+Effect “{}” is on|エフェクト「{}」をオンにしました
+Effect “{}” is off: its settings and keys are kept|エフェクト「{}」をオフにしました：パラメーターとキーは保持されます
+Effect eye|エフェクトの目のアイコン
+“Effect visibility” is the eye in the card header: a disabled effect is not applied to the layer, group or symbol on the canvas, in Play or in export, while its settings and keys stay; tap again to turn it back on, and Undo restores the previous state. Effects can't be changed during Play: pause first.|「エフェクトの表示」はカード見出しの目のアイコンです：オフにしたエフェクトはキャンバス、再生、書き出しでレイヤー・グループ・シンボルに適用されませんが、パラメーターとキーは残ります。もう一度タップするとオンに戻り、取り消しで元に戻せます。再生中はエフェクトを変更できません：一時停止してください。
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger. “Fill color” - the circle at the start of the row - changes the color right away.|「塗りつぶし」はタップ1回で閉じた領域をブラシの色で塗ります。「すべてのレイヤー」は同じ位置の表示中のレイヤーからも輪郭を取り、「輪郭レイヤー」は選んだ線画レイヤーだけから取ります：色はアクティブレイヤーに塗られ、線は変わりません。すき間は隙間を閉じます。「投げなわ塗り」は指でなぞった形を塗ります。「塗りつぶしの色」（行の先頭の丸）ですぐに色を変えられます。
+effect card header|エフェクトカードの見出し
+effect card header, “Effects” tab|エフェクトカードの見出し、「エフェクト」タブ
 """
 
 JA_BY_RU = r"""

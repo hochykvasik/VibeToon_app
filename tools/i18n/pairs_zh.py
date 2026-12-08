@@ -3471,6 +3471,18 @@ The fill reached the frame edges: the outline on the contour layer is not closed
 Contour Gradient: side and custom colors|轮廓渐变：位置与自定义颜色
 “Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.|“位置”选择颜色流动的地方：“内侧”、“外侧”（图形周围的一圈）或“两侧”。“调色板” - “自定义颜色”：最多 5 种颜色，点圆圈更改颜色，“+ 颜色”添加。“波浪” - 所有颜色沿轮廓流动，“依次” - 整个轮廓轮流变色。“速度，转/秒”在播放和导出中让它们移动。
 Color flow|颜色流动
+Fill color|填充颜色
+Effect visibility|效果可见性
+The effect is off: its settings and keys are kept - the eye icon turns it back on|效果已关闭：参数和关键帧都会保留 - 点眼睛图标即可重新开启
+Pause to change the effect: effects can't be changed during playback|请先暂停再修改效果：播放时无法更改效果
+Playing: pause to change effects|正在播放：暂停后才能修改效果
+Effect “{}” is on|效果“{}”已开启
+Effect “{}” is off: its settings and keys are kept|效果“{}”已关闭：参数和关键帧都会保留
+Effect eye|效果的眼睛图标
+“Effect visibility” is the eye in the card header: a disabled effect is not applied to the layer, group or symbol on the canvas, in Play or in export, while its settings and keys stay; tap again to turn it back on, and Undo restores the previous state. Effects can't be changed during Play: pause first.|“效果可见性”是卡片标题中的眼睛图标：关闭的效果不会作用于画布、播放和导出中的图层、组或元件，但参数和关键帧都会保留；再点一次即可重新开启，撤销可恢复原状。播放时无法修改效果：请先暂停。
+“Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger. “Fill color” - the circle at the start of the row - changes the color right away.|“填充”一次点击即可用画笔颜色填充封闭区域。“所有图层”也会从同一位置的可见图层获取轮廓，“轮廓图层”只从所选线稿图层获取：颜色落在当前图层上，线条保持不变。间隙用于封闭缝隙。“套索填充”填充你用手指圈出的形状。“填充颜色”（行首的圆圈）可直接更改颜色。
+effect card header|效果卡片标题
+effect card header, “Effects” tab|效果卡片标题，“效果”选项卡
 """
 
 ZH_BY_RU = r"""

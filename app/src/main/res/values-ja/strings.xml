@@ -3507,4 +3507,16 @@
     <string name="ui_fill_paints_a_closed_area_with_the_b_3">「塗りつぶし」はワンタップで閉じた領域をブラシの色で塗ります。「すべてのレイヤー」は同じ位置の表示中のレイヤーからも輪郭を取り、「輪郭レイヤー」は選んだ線画レイヤーだけから取ります：色はアクティブレイヤーに入り、線は変わりません。隙間はすき間を閉じます。「投げなわ塗り」は指でなぞった形を塗ります。</string>
     <string name="ui_contour_gradient_side_and_custom_col">輪郭グラデーション：位置とカスタムカラー</string>
     <string name="ui_side_chooses_where_the_color_flows_i">「位置」は色が流れる場所を選びます：「内側」「外側」（絵の周りの帯）または「両側」。「パレット」-「カスタムカラー」：最大5色、円で色を変更、「+ 色」で追加。「ウェーブ」- すべての色が輪郭に沿って流れ、「順番に」- 輪郭全体が順に色を変えます。「速度、回転/秒」で再生と書き出しで動きます。</string>
+    <string name="ui_fill_color">塗りつぶしの色</string>
+    <string name="ui_effect_visibility">エフェクトの表示</string>
+    <string name="ui_the_effect_is_off_its_settings_and_k">エフェクトはオフです：パラメーターとキーは保持されます - 目のアイコンでもう一度オンにできます</string>
+    <string name="ui_pause_to_change_the_effect_effects_c">エフェクトを変更するには一時停止してください：再生中はエフェクトを変更できません</string>
+    <string name="ui_playing_pause_to_change_effects">再生中：エフェクトを変更するには一時停止してください</string>
+    <string name="ui_effect_is_on">エフェクト「{}」をオンにしました</string>
+    <string name="ui_effect_is_off_its_settings_and_keys_">エフェクト「{}」をオフにしました：パラメーターとキーは保持されます</string>
+    <string name="ui_effect_eye">エフェクトの目のアイコン</string>
+    <string name="ui_effect_visibility_is_the_eye_in_the_">「エフェクトの表示」はカード見出しの目のアイコンです：オフにしたエフェクトはキャンバス、再生、書き出しでレイヤー・グループ・シンボルに適用されませんが、パラメーターとキーは残ります。もう一度タップするとオンに戻り、取り消しで元に戻せます。再生中はエフェクトを変更できません：一時停止してください。</string>
+    <string name="ui_fill_paints_a_closed_area_with_the_b_4">「塗りつぶし」はタップ1回で閉じた領域をブラシの色で塗ります。「すべてのレイヤー」は同じ位置の表示中のレイヤーからも輪郭を取り、「輪郭レイヤー」は選んだ線画レイヤーだけから取ります：色はアクティブレイヤーに塗られ、線は変わりません。すき間は隙間を閉じます。「投げなわ塗り」は指でなぞった形を塗ります。「塗りつぶしの色」（行の先頭の丸）ですぐに色を変えられます。</string>
+    <string name="ui_effect_card_header">エフェクトカードの見出し</string>
+    <string name="ui_effect_card_header_effects_tab">エフェクトカードの見出し、「エフェクト」タブ</string>
 </resources>
