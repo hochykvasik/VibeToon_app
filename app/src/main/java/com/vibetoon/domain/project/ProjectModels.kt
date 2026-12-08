@@ -191,11 +191,18 @@ data class Clip(
      * или null - клип молчит (до начала, после конца без цикла, стоп-кадр). Цикл повторяет клип с его начала
      * (как ключи анимации в [animFrame]); реверс - с конца отрезка источника.
      */
-    fun sourceAt(time: Double): Double? {
-        if (freeze || length <= 0) return null
+    fun sourceAt(time: Double): Double? = sourceAtOrNaN(time).takeUnless { it.isNaN() }
+
+    /**
+     * 0.7.7: то же, что [sourceAt], но без упаковки: [Double.NaN] - клип молчит. Для циклов по сэмплам (воспроизведение,
+     * скраббинг, сведение экспорта): `Double?` создавал объект на КАЖДЫЙ сэмпл - минута звука при экспорте давала
+     * миллионы мелких объектов и паузы сборщика мусора на слабых телефонах.
+     */
+    fun sourceAtOrNaN(time: Double): Double {
+        if (freeze || length <= 0) return Double.NaN
         var rel = time - start
-        if (rel < 0) return null
-        if (loop) rel %= length.toDouble() else if (rel >= length) return null
+        if (rel < 0) return Double.NaN
+        if (loop) rel %= length.toDouble() else if (rel >= length) return Double.NaN
         return if (!reverse) offset + rel * speed else offset + length * speed - rel * speed
     }
 

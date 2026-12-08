@@ -384,7 +384,10 @@ vec3 okMixHue(vec3 c0, vec3 c1, float w) {
     float hb = cb < 0.02 ? ha : atan(B.z, B.y);
     float dh = hb - ha;
     dh -= 6.2831853 * floor((dh + 3.14159265) / 6.2831853);
-    float h = ha + dh * w;
+    // 0.7.7: оттенок держится у своих концов и быстро проходит середину (чужой оттенок - зелёный между жёлтым и синим,
+    // голубой между фиолетовым и зелёным - мелькает коротко и не «съедает» выбранные цвета); яркость и насыщенность - ровно
+    float wh = w * w * (3.0 - 2.0 * w);
+    float h = ha + dh * wh;
     float C = mix(ca, cb, w);
     return okRgb(vec3(mix(A.x, B.x, w), C * cos(h), C * sin(h)));
 }
@@ -394,13 +397,18 @@ vec3 okMix(vec3 c0, vec3 c1, float w) {
     if (w >= 1.0) return c1;
     return okRgb(mix(okLab(c0), okLab(c1), w));
 }
+// 0.7.7: доля каждого цвета: первые FX_HOLD - чистый цвет, остаток - переход к следующему (smoothstep). Раньше переход
+// занимал всю долю, и чистым цвет был только в одной точке: фиолетовый рядом с зелёным, жёлтый рядом с синим почти не
+// читались, доминировал переход. Те же числа - ContourStyle.HOLD / mixCustom.
+const float FX_HOLD = 0.6;
 vec3 fxCustom(float t, int n) {
     float f = (t - floor(t)) * float(n);
     int i = int(clamp(floor(f), 0.0, float(n - 1)));
     float a = f - float(i);
     int j = i + 1 >= n ? 0 : i + 1;
-    float w = a * a * (3.0 - 2.0 * a);
-    if (w <= 0.0) return fxCustomColor(i);
+    if (a <= FX_HOLD) return fxCustomColor(i);
+    float u = clamp((a - FX_HOLD) / (1.0 - FX_HOLD), 0.0, 1.0);
+    float w = u * u * (3.0 - 2.0 * u);
     if (w >= 1.0) return fxCustomColor(j);
     return okMixHue(fxCustomColor(i), fxCustomColor(j), w);
 }
