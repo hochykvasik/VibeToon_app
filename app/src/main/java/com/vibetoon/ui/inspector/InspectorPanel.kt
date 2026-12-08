@@ -252,12 +252,67 @@ private fun EffectsTab(vm: MainViewModel) {
                     }
                     // 0.6.5: свой путь прямо в эффекте - нарисовать или выбрать слой «Путь»; пунктир фигуры - на холсте
                     if (e.type == com.vibetoon.domain.anim.EffectMath.MOVE_PATH) MovePathTools(vm, e, selectedId)
+                    // 0.7.3: сторона контура, течение и свои цвета «Контурного градиента»
+                    if (e.type == com.vibetoon.domain.anim.EffectMath.CONTOUR_GRADIENT) ContourStyleTools(vm, idx, e)
                     }
                 }
             }
         }
     }
     if (fxLibrary) EffectLibraryDialog(onPick = { vm.addEffect(it) }, onDismiss = { vm.openFxLibrary(false) })
+}
+
+/**
+ * 0.7.3: «Контурный градиент» - «Сторона» (Внутри / Снаружи / Оба), «Течение» (Волной / По очереди) и, у палитры
+ * «Свои цвета», до 5 цветов: касание кружка - круг цветов с пипеткой, «+ Цвет» / «Убрать цвет». Без ключей: одна запись
+ * Undo, действует на холсте, в Play, при протяжке и в экспорте.
+ */
+@Composable
+private fun ContourStyleTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain.anim.Effect) {
+    val cs = com.vibetoon.domain.anim.ContourStyle
+    val side = cs.side(e)
+    val flow = cs.flow(e)
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Сторона", fontSize = 12.sp)
+        cs.SIDES.forEachIndexed { i, label ->
+            androidx.compose.material3.FilterChip(selected = side == i, onClick = { vm.setContourSide(idx, i) }, label = { Text(label, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Течение", fontSize = 12.sp)
+        cs.FLOWS.forEachIndexed { i, label ->
+            androidx.compose.material3.FilterChip(selected = flow == i, onClick = { vm.setContourFlow(idx, i) }, label = { Text(label, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        }
+    }
+    if (!cs.custom(e)) return
+    val colors = cs.shownColors(e)
+    var slot by remember(idx) { mutableStateOf(-1) }
+    var removeAt by remember(idx) { mutableStateOf(colors.lastIndex) }
+    if (slot in colors.indices) ColorPickerDialog(
+        initial = 0xFF000000L or (colors[slot].toLong() and 0xFFFFFFL),
+        onColor = { c -> vm.setContourColor(idx, slot, c) },
+        onEyedropper = { val s0 = slot; slot = -1; vm.pickContourColor(idx, s0) },
+        onDismiss = { slot = -1 }
+    )
+    Text("Свои цвета: ${colors.size} из ${cs.MAX_COLORS} - коснитесь кружка, чтобы сменить цвет", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        colors.forEachIndexed { i, rgb ->
+            val picked = i == removeAt.coerceIn(0, colors.lastIndex)
+            Box(
+                Modifier.size(30.dp).background(Color(0xFF000000.toInt() or rgb), androidx.compose.foundation.shape.CircleShape)
+                    .border(if (picked) 3.dp else 1.dp, if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
+                    .clickable { removeAt = i; slot = i }
+            )
+        }
+        val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+        OutlinedButton(onClick = { vm.addContourColor(idx) }, enabled = colors.size < cs.MAX_COLORS, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+            Text("+ Цвет", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        OutlinedButton(onClick = { vm.removeContourColor(idx, removeAt.coerceIn(0, colors.lastIndex)); removeAt = (colors.size - 2).coerceAtLeast(0) },
+            enabled = colors.size > cs.MIN_COLORS, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+            Text("Убрать цвет", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+    }
 }
 
 /** 0.6.5: «Движение по пути» - свой путь: «Нарисовать путь» (жест по холсту), выбор слоя «Путь», связь и «Отцепить». */

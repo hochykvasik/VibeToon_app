@@ -14,6 +14,7 @@
 
 #include "render/BrushExtPolicy.h"
 #include "render/LayerBounds.h"
+#include "render/PackPolicy.h"
 #include "render/MaskPolicy.h"
 #include "render/PaintClipPolicy.h"
 #include "render/GroupCachePolicy.h"
@@ -303,7 +304,7 @@ private:
     bool fxCacheEnabled() const;
     bool drawFxFromCache(const Item& it, const float va[6], float reach, float opacity, int blend, uint64_t key);
     void storeFxCache(const Item& it, GLuint srcFbo, const int box[4], const float va[6], uint64_t key);
-    uint64_t fxContentKey(const Item& it, const std::vector<std::array<float, 10>>& fx) const;
+    uint64_t fxContentKey(const Item& it, const std::vector<std::array<float, pack::kFxStride>>& fx) const;
     void dropFxEntry(int layerId);
     void dropFxCache();
     void gcFxCache();                            // после кадра: удалить записи слоёв, не нарисованных в этом кадре
@@ -426,8 +427,8 @@ private:
     void sandFree(SandTargets& t);
     void sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor);
     GLuint progFx_ = 0;
-    GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1;
-    std::unordered_map<int, std::vector<std::array<float, 10>>> effects_;
+    GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1, uFxP2_ = -1, uFxP3_ = -1;
+    std::unordered_map<int, std::vector<std::array<float, pack::kFxStride>>> effects_;
     std::unordered_map<int, std::array<float, 4>> turbs_;
     const float* curTurb_ = nullptr;    // параметры турбулентности рисуемого слоя
     const float* curCrop_ = nullptr;    // спринт 45: рамка отбрасывания фрагментов (форма символа обрезанного экземпляра)

@@ -99,7 +99,7 @@ object ProjectJson {
             id.toString() to l.map { p -> linkedMapOf<String, Any?>("u" to p.u.toDouble(), "v" to p.v.toDouble(), "s" to p.stiff, "r" to p.radius.toDouble()).also { m -> if (p.chain != 0) m["c"] = p.chain } }
         }
         if (d.fx.isNotEmpty()) root["fx"] = d.fx.entries.associate { (id, l) ->
-            id.toString() to l.map { e -> linkedMapOf<String, Any?>("t" to e.type, "p" to e.p.map { it.toDouble() }).also { if (e.slot >= 0) it["slot"] = e.slot; e.cells?.let { c -> it["cells"] = c.toList() } } }   // 0.5.9 (дополнение): рисунки эффекта
+            id.toString() to l.map { e -> linkedMapOf<String, Any?>("t" to e.type, "p" to e.p.map { it.toDouble() }).also { if (e.slot >= 0) it["slot"] = e.slot; e.cells?.let { c -> it["cells"] = c.toList() }; if (e.x.isNotEmpty()) it["x"] = e.x.map { v -> v.toDouble() } } }   // 0.5.9 (дополнение): рисунки эффекта; 0.7.3: "x" - сторона и свои цвета
         }
         if (d.turbs.isNotEmpty()) root["turbs"] = d.turbs.entries.associate { (id, t) ->
             id.toString() to linkedMapOf<String, Any?>("i" to t.intensity.toDouble(), "s" to t.size.toDouble(), "c" to t.complexity, "b" to t.boil)
@@ -391,7 +391,8 @@ object ProjectJson {
                     if (com.vibetoon.domain.anim.EffectMath.def(t) == null) return@mapNotNull null
                     val p = (o["p"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toFloat() }
                     com.vibetoon.domain.anim.Effect(t, List(8) { k -> com.vibetoon.domain.anim.EffectMath.clamp(t, k, p.getOrElse(k) { 0f }) }, (o["slot"] as? Number)?.toInt() ?: -1,
-                        (o["cells"] as? List<*>)?.mapNotNullTo(LinkedHashSet()) { (it as? String)?.takeIf { f -> f.isNotEmpty() } })
+                        (o["cells"] as? List<*>)?.mapNotNullTo(LinkedHashSet()) { (it as? String)?.takeIf { f -> f.isNotEmpty() } },
+                        com.vibetoon.domain.anim.ContourStyle.sanitize(t, (o["x"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toFloat() }))
                 }.take(com.vibetoon.domain.anim.EffectMath.MAX_PER_LAYER)
                 if (list.isNotEmpty()) fx[i] = com.vibetoon.domain.anim.EffectTracks.assignSlots(list)
             }

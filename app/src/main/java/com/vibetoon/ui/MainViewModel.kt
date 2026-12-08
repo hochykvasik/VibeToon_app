@@ -1522,8 +1522,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val extendPlan = com.vibetoon.domain.project.MediaAutoExtend.planFrames(st.durationFrames, total, autoExtendMediaOn())
                 val extend = extendPlan != null
                 if (extendPlan != null) {
-                    meta = meta?.copy(durationFrames = extendPlan.frames)
-                    _animation.value = _animation.value.copy(settings = ProjectSettings(st.fps, extendPlan.frames))
+                    resizeProjectFollowing(extendPlan.frames)   // 0.7.3: плашки у конца тянутся за проектом
                 }
                 inserted = true
                 rebuildLayers(); pushScene(); selectLayer(iid); updateSymbols(_frame.value); markDirty()
@@ -1599,8 +1598,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val extend = frames > st.durationFrames
                     if (extend) {
                         val d = frames.coerceAtMost(TimeFormat.MAX_DURATION_FRAMES)
-                        meta = meta?.copy(durationFrames = d)
-                        _animation.value = _animation.value.copy(settings = ProjectSettings(st.fps, d))
+                        resizeProjectFollowing(d)   // 0.7.3: плашки у конца тянутся за проектом
                     }
                     media += layer
                     inserted = true
@@ -1696,8 +1694,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val extend = cells.size > 1 && total > st.durationFrames
                     if (extend) {
                         val d = total.coerceAtMost(TimeFormat.MAX_DURATION_FRAMES)
-                        meta = meta?.copy(durationFrames = d)
-                        _animation.value = _animation.value.copy(settings = ProjectSettings(st.fps, d))
+                        resizeProjectFollowing(d)   // 0.7.3: плашки у конца тянутся за проектом
                     }
                     media += layer
                     inserted = true
@@ -1856,8 +1853,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (item.kind != MediaKind.AUDIO && item.kind != MediaKind.VIDEO) return 0
         val st = _animation.value.settings
         val plan = com.vibetoon.domain.project.MediaAutoExtend.plan(st.durationFrames, item.durationMs, st.fps, autoExtendMediaOn()) ?: return 0
-        meta = meta?.copy(durationFrames = plan.frames)
-        _animation.value = _animation.value.copy(settings = ProjectSettings(st.fps, plan.frames))
+        resizeProjectFollowing(plan.frames)   // 0.7.3: плашки у конца тянутся за проектом
         return if (plan.clipped) 2 else 1
     }
 
@@ -2184,8 +2180,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val st = _animation.value.settings
                 if (extendTo > st.durationFrames) {
                     val d = extendTo.coerceAtMost(TimeFormat.MAX_DURATION_FRAMES)
-                    meta = meta?.copy(durationFrames = d)
-                    _animation.value = _animation.value.copy(settings = ProjectSettings(st.fps, d))
+                    resizeProjectFollowing(d)   // 0.7.3: плашки у конца тянутся за проектом
                 }
                 inserted = true
                 rebuildLayers(); pushScene(); selectLayer(select); markDirty()
@@ -3212,6 +3207,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applyPickedColor(color: Long) {
+        // 0.7.3: свой цвет «Контурного градиента» (эффект * 8 + цвет)
+        if (pickTarget <= -1000) { val v = -(pickTarget + 1000); setContourColor(v / 8, v % 8, color); _state.value = UiState.Message("Цвет взят"); return }
         if (pickTarget <= -100) { setEffectColor(-(pickTarget + 100), color); return }
         val t = _textState.value ?: return
         if (pickTarget < 0) {
@@ -9659,6 +9656,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_frame.value >= d) setFrame(d - 1)
     }
 
+    /**
+     * 0.7.3: новая длина проекта [d] не правкой плашки - диалог «Длительность», импорт (секвенция, GIF, PSD-кадры, видео,
+     * звук), новая сцена (вызывать после checkpoint). Плашки, доходившие до конца, тянутся за ним (звук - только при
+     * укорочении), плашки за новым концом обрезаются ([com.vibetoon.domain.anim.TimelineAutoLength.resize]); полоски
+     * рисунков пересчитываются. Раньше менялась только длина: слои с плашкой до конца короткого проекта оставались короткими.
+     */
+    private fun resizeProjectFollowing(d: Int) {
+        val old = duration()
+        if (d == old || d < 1) return
+        setDurationInPlace(d)
+        val next = LinkedHashMap<Int, Clip>()
+        for ((cid, c) in _clips.value) {
+            val sound = media.firstOrNull { it.id == cid }?.let { !it.isVisual } == true
+            val f = com.vibetoon.domain.anim.TimelineAutoLength.resize(c, old, d, grow = !sound)
+            if (f != defaultClip(cid)) next[cid] = f
+        }
+        if (next != _clips.value) _clips.value = next
+        _scenes.value = if (autoLengthOn()) com.vibetoon.domain.anim.TimelineAutoLength.followScenes(_scenes.value, old, d)
+            else com.vibetoon.domain.anim.SceneMath.normalize(_scenes.value, d)
+        _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, d) }
+        override.clear()
+        if (_frame.value >= d) _frame.value = d - 1
+    }
+
     /** 0.4.1: «Авто-длина таймлайна» для переключателя в Настройках и диалоге «Длительность». */
     fun autoTimelineLength(): Boolean = autoLengthOn()
 
@@ -13804,10 +13825,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
+    /**
+     * 0.7.3: слои, которые можно выбрать «Слоем контура» для заливки активного слоя [target]: растровые и векторные
+     * слои-рисунки (не фон, не сам слой), имя для списка. Скрытый слой тоже годится - контур читается из его текстуры.
+     */
+    fun fillRefCandidates(): List<Pair<Int, String>> {
+        val target = _selected.value
+        return layers.filter { l ->
+            l.kind == LayerKind.LAYER && l.id != target && l.id < BONE_ID_BASE &&
+                (media.firstOrNull { it.id == l.id }?.let { m -> m.kind == MediaKind.IMAGE && !m.background } ?: (l.id < MEDIA_ID_BASE))
+        }.asReversed().map { it.id to it.name }   // сверху вниз, как в списке слоёв
+    }
+
+    /** 0.7.3: «Слой контура» для заливки (null - снова образец «Все слои» / «Этот слой»). */
+    fun setFillRefLayer(id: Int?) {
+        _fillParams.value = _fillParams.value.copy(refLayer = id ?: -1)
+        if (id != null) _state.value = UiState.Message("Слой контура: «${layers.firstOrNull { it.id == id }?.name ?: ""}» - заливка ложится на активный слой, контур не меняется")
+    }
+
+    /** 0.7.3: имя выбранного «Слоя контура» (null - не выбран или слоя больше нет). */
+    fun fillRefName(): String? = _fillParams.value.refLayer.takeIf { it >= 0 }?.let { r -> layers.firstOrNull { it.id == r }?.name }
+
+    /**
+     * 0.7.3: проверка «Слоя контура» [ref] для заливки слоя [target] перед чтением пикселей: null - можно, иначе текст
+     * сообщения. Слоя нет (удалён) - выбор снимается; пустой промежуток покадрового слоя контура - на этом кадре контура нет.
+     */
+    private fun fillRefProblem(target: Int, ref: Int): String? {
+        if (layers.none { it.id == ref }) { _fillParams.value = _fillParams.value.copy(refLayer = -1); return "Слоя контура больше нет: выберите его снова" }
+        if (ref in cellBusy) return "Слой контура ещё загружается: коснитесь ещё раз"
+        if (inFrameGap(ref)) return "На этом кадре у слоя контура нет рисунка"
+        if (paintSizes[ref] == null) { requestPaintSize(ref); return "Слой контура ещё загружается: коснитесь ещё раз" }
+        if (texQuad(ref) == null || texQuad(target) == null) return "Слой контура не на холсте: заливка недоступна"
+        return null
+    }
+
     private fun fillAt(id: Int, sx: Float, sy: Float) {
         val pt = layerPoint(id, sx, sy) ?: return
         if (rasterBusy) return
         val fp = _fillParams.value
+        // 0.7.3: «Слой контура» - контур только с выбранного слоя, сам он не меняется (ref == активный - обычная заливка слоя)
+        val ref = fp.refLayer.takeIf { it >= 0 && it != id }
+        if (ref != null) fillRefProblem(id, ref)?.let { _state.value = UiState.Message(it); return }
+        val refQuads = ref?.let { r -> texQuad(id)?.copyOf() to texQuad(r)?.copyOf() }
         val px = pt.first.toInt(); val py = pt.second.toInt()
         val size = paintSizes[id]
         if (size != null && (px !in 0 until size[0] || py !in 0 until size[1])) {
@@ -13818,13 +13877,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val readCell = cellShown[id]
         val clipSel = selClipFor(id)
         val frame = _frame.value
-        val refs = fillReferenceIds(id)
+        val refs = if (ref != null) emptyList<Int>() else fillReferenceIds(id)
         viewModelScope.launch {
             try {
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
                 val lines = ByteArray(lp.w * lp.h)
-                withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.addBarrier(lines, lp.bytes, 8, lp.w, lp.h, px, py, fp.threshold) }
+                if (ref == null) withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.addBarrier(lines, lp.bytes, 8, lp.w, lp.h, px, py, fp.threshold) }
+                else {
+                    // 0.7.3: контур - только слой контура, в пикселях активного слоя (другая рамка - пересчёт через холст)
+                    val rp = readLayer(ref) ?: run { _state.value = UiState.Message("Слой контура ещё загружается: коснитесь ещё раз"); return@launch }
+                    val tq = refQuads?.first; val rq = refQuads?.second
+                    val ok = withContext(Dispatchers.Default) {
+                        if (com.vibetoon.domain.raster.FillReference.sameSpace(lp.w, lp.h, tq, rp.w, rp.h, rq)) {
+                            com.vibetoon.domain.raster.RasterMath.addBarrier(lines, rp.bytes, 8, lp.w, lp.h, px, py, fp.threshold); true
+                        } else {
+                            val m = if (tq != null && rq != null) com.vibetoon.domain.raster.FillReference.mapping(lp.w, lp.h, tq, rp.w, rp.h, rq) else null
+                            if (m == null || !com.vibetoon.domain.raster.FillReference.inside(px, py, rp.w, rp.h, m)) false else {
+                                val moved = com.vibetoon.domain.raster.FillReference.resample(rp.bytes, 8, rp.w, rp.h, lp.w, lp.h, m)
+                                com.vibetoon.domain.raster.RasterMath.addBarrier(lines, moved, 0, lp.w, lp.h, px, py, fp.threshold); true
+                            }
+                        }
+                    }
+                    if (!ok) { _state.value = UiState.Message("Касание вне слоя контура: коснитесь внутри его рисунка"); return@launch }
+                }
                 var used = 1
                 for (rid in refs) {
                     if (rid == id) continue
@@ -13847,7 +13923,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val fill = res.first
                 if (fill == null) _state.value = UiState.Message(if (res.second) "Заливка вне выделения: коснитесь внутри выделенной области" else "Здесь нечего заливать: область уже этого цвета или точка попала на линию")
                 else if (commitRaster(id, fill.rect, fill.before, fill.after, readCell) && res.third)
-                    _state.value = UiState.Message(if (used > 1 || refs.size > 1) "Заливка дошла до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
+                    _state.value = UiState.Message(if (ref != null) "Заливка дошла до краёв кадра: контур на слое контура не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
+                        else if (used > 1 || refs.size > 1) "Заливка дошла до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
                         else "Заливка дошла до краёв кадра: контур не замкнут или он на другом слое - включите «Все слои» или увеличьте «Зазор»")
             } finally { rasterBusy = false }
         }
@@ -16736,7 +16813,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushScene(); markDirty()
     }
 
-    fun setEffectParam(index: Int, param: Int, v: Float) = editEffectValues(index, mapOf(param to v), "fx-p$index-$param")
+    fun setEffectParam(index: Int, param: Int, v: Float) {
+        editEffectValues(index, mapOf(param to v), "fx-p$index-$param")
+        // 0.7.3: палитра «Свои цвета» - сразу с цветами по умолчанию (иначе нечего показывать); тот же шаг Undo
+        if (param == 4 && kotlin.math.round(v).toInt() == com.vibetoon.domain.anim.ContourStyle.PALETTE_CUSTOM)
+            editEffectStyle(index, "fx-p$index-$param", force = false, layerKey = "fx-p$index-$param:${_frame.value}") { com.vibetoon.domain.anim.ContourStyle.ensureColors(it) }
+    }
+
+    /**
+     * 0.7.3: правка расширения эффекта [Effect.x] (сторона, течение, свои цвета «Контурного градиента») - одна запись Undo,
+     * без ключей (действует на всех кадрах: холст, Play, протяжка, экспорт). Свой эффект слоя/группы или общая цепочка
+     * вложенных слоёв группы - как у [removeEffect].
+     */
+    private fun editEffectStyle(index: Int, tag: String, force: Boolean = true, layerKey: String = tag, change: (Effect) -> Effect) {
+        if (_playing.value) return
+        val route = groupRoute(index)
+        if (route != null && !route.first) {
+            editGroupFx("group-$tag", force) { list -> list.getOrNull(route.second)?.let { e -> list.toMutableList().also { it[route.second] = change(e) } } ?: list }
+            return
+        }
+        val layer = (if (route != null) selectedEffectGroup() else warpTarget()) ?: return
+        if (isLockedId(layer)) { lockedNotice(); return }
+        val idx = route?.second ?: index
+        editFx(layerKey, force, target = layer) { l -> l.getOrNull(idx)?.let { e -> l.toMutableList().also { it[idx] = change(e) } } ?: l }
+    }
+
+    /** 0.7.3: «Контурный градиент» - сторона: 0 внутри, 1 снаружи, 2 оба. */
+    fun setContourSide(index: Int, side: Int) = editEffectStyle(index, "fx-side$index") { com.vibetoon.domain.anim.ContourStyle.withSide(it, side) }
+
+    /** 0.7.3: «Контурный градиент» - течение цветов: 0 волной вдоль контура, 1 по очереди всем контуром. */
+    fun setContourFlow(index: Int, flow: Int) = editEffectStyle(index, "fx-flow$index") { com.vibetoon.domain.anim.ContourStyle.withFlow(it, flow) }
+
+    /** 0.7.3: свой цвет [slot] палитры «Свои цвета». */
+    fun setContourColor(index: Int, slot: Int, argb: Long) =
+        editEffectStyle(index, "fx-ccol$index-$slot") { com.vibetoon.domain.anim.ContourStyle.setColor(it, slot, (argb and 0xFFFFFFL).toInt()) }
+
+    /** 0.7.3: пипетка для своего цвета [slot]: следующий тап по холсту берёт цвет. */
+    fun pickContourColor(index: Int, slot: Int) {
+        pickTarget = -1000 - (index * 8 + slot.coerceIn(0, 7))
+        _eyedropper.value = true
+        _state.value = UiState.Message("Пипетка: коснитесь холста, чтобы взять цвет для эффекта")
+    }
+
+    /** 0.7.3: ещё один свой цвет (до 5). */
+    fun addContourColor(index: Int) = editEffectStyle(index, "fx-cadd$index") { com.vibetoon.domain.anim.ContourStyle.addColor(it) }
+
+    /** 0.7.3: убрать свой цвет (остаётся не меньше 2). */
+    fun removeContourColor(index: Int, slot: Int) = editEffectStyle(index, "fx-cdel$index") { com.vibetoon.domain.anim.ContourStyle.removeColor(it, slot) }
 
     /** Цвет эффекта: три параметра записываются одной операцией Undo. */
     fun setEffectColor(index: Int, argb: Long) {
@@ -19264,8 +19387,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkpoint("timeline", force = true)
         val d = durationFrames.coerceIn(1, TimeFormat.MAX_DURATION_FRAMES)
         val f = fps.coerceIn(1, TimeFormat.MAX_FPS)
-        meta = m.copy(fps = f, durationFrames = d)
-        _animation.value = _animation.value.copy(settings = ProjectSettings(f, d))
+        meta = m.copy(fps = f)
+        _animation.value = _animation.value.copy(settings = ProjectSettings(f, _animation.value.settings.durationFrames))
+        // 0.7.3: плашки слоёв, доходившие до конца, тянутся за новой длиной (не остаются прежней длины, например 2 с),
+        // плашки за новым концом обрезаются; одна запись Undo (checkpoint выше)
+        resizeProjectFollowing(d)
         _scenes.value = com.vibetoon.domain.anim.SceneMath.normalize(_scenes.value, d)   // сцены за новым концом обрезаются
         override.clear()
         _frame.value = _frame.value.coerceAtMost(d - 1)
@@ -19400,8 +19526,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (r.duration > TimeFormat.MAX_DURATION_FRAMES) { _state.value = UiState.Message("Проект достиг максимальной длительности"); return }
         checkpoint("scene", force = true)
         if (r.duration != st.durationFrames) {
-            meta = meta?.copy(durationFrames = r.duration)
-            _animation.value = _animation.value.copy(settings = ProjectSettings(st.fps, r.duration))
+            resizeProjectFollowing(r.duration)   // 0.7.3: плашки у конца тянутся за проектом
             rebuildLayers()
         }
         _scenes.value = r.scenes
