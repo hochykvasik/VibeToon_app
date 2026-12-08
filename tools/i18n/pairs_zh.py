@@ -3505,6 +3505,16 @@ Separate keys|分离关键帧
 Reset property curves|重置属性曲线
 An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|编辑只为改动的属性设置关键帧；“f(x)” 表示该属性有自己的曲线（在“图表…”窗口中选择它）
 Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|点按属性可将其加入或移出关键帧；“分离关键帧”使编辑只为改动的属性设置关键帧
+Linked handles and node shape|联动手柄与节点形状
+“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|“贝塞尔”标签页，X 和 Y 输入框下方。开启“联动手柄”后，平滑节点的第二个手柄会跟随第一个转动，与 Alight Motion 相同：S 形曲线没有折角。“平滑”让节点的两个手柄处于一条直线上，“角点”去掉手柄 - 节点处出现急转折，“水平”把手柄放平 - 数值在这一刻短暂停住（波峰）。
+“Smooth” is available for inner nodes; the end nodes only move their handles.|“平滑”仅用于中间节点；两端节点只能拖动手柄。
+Cycle settings|循环设置
+Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|循环模式下方是细调。“相位偏移”让循环从波形的另一处开始 - 不同图层上相同的运动不再同步。“平衡” 50 % 是对称波形；更小 - 快速上升、缓慢下降，更大 - 相反。“倒放”让循环倒着播放，“镜像形状”翻转波形。“重置循环设置”恢复原样。
+If the motion starts or ends off the key value, the window warns about the jump.|如果运动不在关键帧的数值上开始或结束，窗口会提示跳变。
+A curve for each property|每个属性的曲线
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线 - X 平滑、Y 带回弹，就像 Alight Motion 中的独立曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。
+graph window, above the overshoot line|曲线图窗口，过冲行上方
+In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|在“关键帧属性”（“属性”标签页）中，“分离关键帧”只为改动的属性设置关键帧；“重置属性曲线”恢复共用曲线。
 """
 
 ZH_BY_RU = r"""

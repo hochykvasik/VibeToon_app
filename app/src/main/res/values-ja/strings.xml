@@ -3547,4 +3547,14 @@
     <string name="ui_reset_property_curves">プロパティのカーブをリセット</string>
     <string name="ui_an_edit_keys_only_the_changed_proper">編集すると変更したプロパティだけにキーが付きます。「f(x)」はそのプロパティ専用のカーブがあることを示します（「グラフ…」ウィンドウで選択）</string>
     <string name="ui_tap_a_property_to_add_it_to_the_key_">プロパティをタップするとキーに追加・削除できます。「個別キー」では編集したプロパティだけにキーが付きます</string>
+    <string name="ui_linked_handles_and_node_shape">連動ハンドルと節点の形</string>
+    <string name="ui_bezier_tab_under_the_x_and_y_fields_">「ベジェ」タブの X・Y 欄の下。「連動ハンドル」がオンのとき、なめらかな節点のもう一方のハンドルが Alight Motion と同じく一緒に回ります：折れのない S 字カーブになります。「なめらか」は節点のハンドルを一直線に、「コーナー」はハンドルを消して節点で鋭く折れ、「フラット」はハンドルを水平にして値が一瞬止まります（波の頂点）。</string>
+    <string name="ui_smooth_is_available_for_inner_nodes_">「なめらか」は内側の節点にあります。両端の節点はハンドルだけ動かせます。</string>
+    <string name="ui_cycle_settings">サイクルの設定</string>
+    <string name="ui_under_the_loop_mode_are_fine_setting">ループモードの下に細かな設定があります。「位相のずれ」は波の別の位置からサイクルを始めます - 別レイヤーの同じ動きがそろわなくなります。「バランス」50 % は対称な波、小さいと速く上がってゆっくり下がり、大きいとその逆です。「反転」はサイクルを逆再生し、「形を反転」は波を裏返します。「サイクル設定をリセット」で元に戻ります。</string>
+    <string name="ui_if_the_motion_starts_or_ends_off_the">動きがキーの値から始まらない・終わらない場合、ウィンドウがジャンプを警告します。</string>
+    <string name="ui_a_curve_for_each_property">プロパティごとのカーブ</string>
+    <string name="ui_for_a_transform_key_chips_at_the_top">変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります - X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。</string>
+    <string name="ui_graph_window_above_the_overshoot_lin">グラフウィンドウ、オーバーシュート行の上</string>
+    <string name="ui_in_key_properties_properties_tab_sep">「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。</string>
 </resources>
