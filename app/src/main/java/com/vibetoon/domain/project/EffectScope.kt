@@ -23,6 +23,23 @@ object EffectScope {
         return effects.filter { e -> e.cells == null || (file != null && file in e.cells) }
     }
 
+    /**
+     * 0.7.4: «глазик» - эффекты слоя без выключенных ([Effect.enabled] = false). Все включены - тот же список (без копии:
+     * кэш записей статичных эффектов 0.7.2 узнаёт цепочку по ссылке).
+     */
+    fun enabled(effects: List<Effect>): List<Effect> = if (effects.all { it.enabled }) effects else effects.filter { it.enabled }
+
+    /**
+     * 0.7.4: карта эффектов для отрисовки (холст, Play, протяжка, экспорт, формы символов): выключенные «глазиком» убраны,
+     * слой, у которого не осталось включённых, - без эффектов. Нет выключенных - та же карта.
+     */
+    fun enabledOnly(fx: Map<Int, List<Effect>>): Map<Int, List<Effect>> {
+        if (fx.values.all { l -> l.all { it.enabled } }) return fx
+        val out = LinkedHashMap<Int, List<Effect>>(fx.size)
+        for ((id, l) in fx) { val v = enabled(l); if (v.isNotEmpty()) out[id] = v }
+        return out
+    }
+
     /** Есть ли у слоёв эффекты с набором рисунков (иначе [active] возвращает ту же карту). */
     fun any(fx: Map<Int, List<Effect>>): Boolean = fx.values.any { l -> l.any { it.cells != null } }
 

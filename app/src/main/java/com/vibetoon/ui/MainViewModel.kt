@@ -2484,7 +2484,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.6.8: слои со своим путём - ключи сдвигов этого же кадра (без второго обхода эффектов)
         if (options.attachments.isEmpty() || places.isEmpty()) return places
         // 0.7.0: и слои со встроенной фигурой эффекта (после «Свой путь» -> «Прямоугольник» прикрепление к старому пути остаётся)
-        val own = com.vibetoon.domain.anim.MovePath.ownIds(options.attachments, fxAt(_frame.value))
+        // 0.7.4: и с выключенным «глазиком» «Движением по пути» - слой стоит на своём месте, а не прыгает в точку пути
+        val own = com.vibetoon.domain.anim.MovePath.ownIds(options.attachments, com.vibetoon.domain.project.EffectScope.active(fxLayers, _frame.value, ::cellsOf))
         if (shifts.isEmpty() && own.isEmpty()) return places
         var out: HashMap<Int, FloatArray>? = null
         for (id in shifts.keys) if (id in places) (out ?: HashMap(places).also { out = it }).remove(id)
@@ -2548,7 +2549,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun drawMovePath(on: Boolean = true) {
         val id = _selected.value
         if (!on || id == null) { _fxPathDraw.value = false; fxPathTarget = null; pathStroke = null; refreshPathOverlay(); return }
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         if (movePathIndex(id) < 0) { _state.value = UiState.Message("Сначала добавьте эффект «Движение по пути»"); return }
         if (isLockedId(id)) { lockedNotice(); return }
         if (_boneMode.value) setBoneMode(false)
@@ -2569,7 +2570,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Выбор готового слоя «Путь» для «Движения по пути»: прикрепление и «Фигура» = свой путь. */
     fun chooseMovePath(pathId: Int) {
         val id = _selected.value ?: return
-        if (_playing.value || movePathIndex(id) < 0) return
+        if (fxPlayBlocked() || movePathIndex(id) < 0) return
         checkpoint("fx-path", force = true)
         setMovePathCustom(id)
         if (layerProps[id]?.path != pathId) attachToPath(id, pathId, keepOffset = true) else { pushScene(); markDirty() }
@@ -2783,7 +2784,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Отцепляет слой от пути: привязка к пути и анимация положения снимаются (Undo вернёт). */
     fun detachFromPath(id: Int) {
         val path = layerProps[id]?.path ?: return
-        if (path < 0 || _playing.value) return
+        if (path < 0 || fxPlayBlocked()) return   // 0.7.4: в Play - то же сообщение, что у правок эффектов
         checkpoint("path-detach", force = true)
         setProps(layerProps + (id to layerPropsOf(id).copy(path = -1, pathOrient = false)))
         if (_links.value[id] == path) _links.value = _links.value - id
@@ -16467,9 +16468,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _groupFxBlocked = MutableStateFlow(false)
     val groupFxBlocked: StateFlow<Boolean> = _groupFxBlocked.asStateFlow()
 
+    /** 0.7.4: когда показали сообщение «поставьте на паузу» в прошлый раз (-1 - ещё не показывали). */
+    private var fxPlayNoticeAt = -1L
+
+    /**
+     * 0.7.4: единая проверка для всех правок эффектов (параметры, ползунки, переключатели, цвета, «глазик», порядок,
+     * добавление/удаление, ключи эффектов группы, путь «Движения по пути», Turbulent): во время Play правка не идёт, а
+     * внизу - одно системное сообщение [com.vibetoon.domain.ui.EffectPlayGuard.MESSAGE] (не чаще раза в 1,5 с - ползунок
+     * не заваливает экран сообщениями). true - правку нужно пропустить.
+     */
+    private fun fxPlayBlocked(): Boolean {
+        if (!_playing.value) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (com.vibetoon.domain.ui.EffectPlayGuard.shouldNotify(now, fxPlayNoticeAt)) {
+            fxPlayNoticeAt = now
+            _state.value = UiState.Message(com.vibetoon.domain.ui.EffectPlayGuard.MESSAGE)
+        }
+        return true
+    }
+
     private fun editGroupFx(key: String, force: Boolean = false, change: (List<Effect>) -> List<Effect>): Boolean {
         val group = selectedEffectGroup() ?: return false
-        if (_playing.value) { _state.value = UiState.Message("Остановите воспроизведение перед редактированием эффектов группы"); return true }
+        if (fxPlayBlocked()) return true
         if (autoKeyEnabled()) { _state.value = UiState.Message("Групповые эффекты с автоключом пока не поддерживаются"); return true }
         val plan = groupEffectPlan(group)
         if (plan.rejection != null) { _state.value = UiState.Message("Групповые эффекты недоступны: проверьте одинаковость цепочек, ключи, обтравку и блокировки"); return true }
@@ -16484,7 +16504,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Ключи пока находятся на дочерних дорожках, не на собственной строке группы. */
     fun keyGroupEffects() {
         val group = selectedEffectGroup() ?: return
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         val plan = groupEffectPlan(group, allowAnimated = true)
         val next = if (plan.rejection == null) com.vibetoon.domain.anim.GroupEffectKeys.key(plan.ids, plan.effects, _animation.value, _frame.value) else null
         if (next == null) { _state.value = UiState.Message("Нельзя поставить групповые ключи: проверьте эффекты и совпадение дорожек"); return }
@@ -16496,7 +16516,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun moveGroupEffectKeys(delta: Int) {
         val group = selectedEffectGroup() ?: return
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         val plan = groupEffectPlan(group, allowAnimated = true)
         val next = if (plan.rejection == null) com.vibetoon.domain.anim.GroupEffectKeys.move(plan.ids, plan.effects, _animation.value, _frame.value, delta) else null
         if (next == null) { _state.value = UiState.Message("Ключи группы нельзя сдвинуть: нет ключа, предел или совпадение кадров"); return }
@@ -16508,7 +16528,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteGroupEffectKeys() {
         val group = selectedEffectGroup() ?: return
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         val plan = groupEffectPlan(group, allowAnimated = true)
         val result = if (plan.rejection == null) com.vibetoon.domain.anim.GroupEffectKeys.delete(plan.ids, plan.effects, _animation.value, _frame.value) else null
         if (result == null) { _state.value = UiState.Message("Нет совпадающих ключей эффектов группы на этом кадре"); return }
@@ -16605,10 +16625,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val fxRecordCache = com.vibetoon.domain.anim.EffectRecordCache()
 
     /** 0.5.9 (дополнение): эффекты слоёв на кадре [frame]: эффект на выбранных рисунках покадрового слоя - только на их кадрах. */
-    private fun fxAt(frame: Int): Map<Int, List<Effect>> = com.vibetoon.domain.project.EffectScope.active(fxLayers, frame, ::cellsOf)
+    private fun fxAt(frame: Int): Map<Int, List<Effect>> = com.vibetoon.domain.project.EffectScope.active(fxOn(), frame, ::cellsOf)
+
+    /**
+     * 0.7.4: эффекты для отрисовки - без выключенных «глазиком» (холст, Play, протяжка, отголоски, путь, квантование).
+     * Пересчитывается только при смене цепочек (fxLayers неизменяемая: любая правка - новая карта); пока ничего не
+     * выключено - та же карта и те же списки, кэш статичных записей 0.7.2 продолжает узнавать цепочки по ссылке.
+     */
+    @Volatile private var fxOnMemo: Pair<Map<Int, List<Effect>>, Map<Int, List<Effect>>>? = null
+    private fun fxOn(): Map<Int, List<Effect>> {
+        val src = fxLayers
+        fxOnMemo?.let { if (it.first === src) return it.second }
+        return com.vibetoon.domain.project.EffectScope.enabledOnly(src).also { fxOnMemo = src to it }
+    }
 
     /** 0.5.9 (дополнение): эффекты слоя [id] на кадре [frame] (без наборов рисунков - тот же список, без поиска рисунков). */
-    private fun fxOf(id: Int, frame: Int): List<Effect>? = fxLayers[id]?.let { l ->
+    private fun fxOf(id: Int, frame: Int): List<Effect>? = fxOn()[id]?.let { l ->
         if (l.none { it.cells != null }) l else com.vibetoon.domain.project.EffectScope.at(l, cellsOf(id), frame)
     }
 
@@ -16633,7 +16665,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * запись Undo). Невыделенные рисунки рисуются без него; все рисунки выделены - эффект на всём слое.
      */
     fun applyEffectToPickedFrames(index: Int) {
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         if (selectedEffectGroup() != null) { _state.value = UiState.Message("Эффект на кадрах - у покадрового слоя, не у группы"); return }
         val t = warpTarget() ?: return
         if (isLockedId(t)) { lockedNotice(); return }
@@ -16650,7 +16682,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 0.5.9 (дополнение): эффект [index] снова на всех кадрах слоя (одна запись Undo). */
     fun applyEffectToAllFrames(index: Int) {
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         if (selectedEffectGroup() != null) return
         val t = warpTarget() ?: return
         if (isLockedId(t)) { lockedNotice(); return }
@@ -16674,11 +16706,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Добавляет эффект выбранного типа в конец цепочки выделенного слоя. */
     fun addEffect(type: Int) {
+        if (fxPlayBlocked()) return
         val e = EffectMath.create(type) ?: return
         val group = selectedEffectGroup()
         if (group != null && com.vibetoon.domain.anim.GroupEffects.addsToGroupItself(type)) {
             // Спринт 50: любой эффект - на саму группу (трансформации - её матрица, шейдерные - буфер группы целиком)
-            if (_playing.value) { _state.value = UiState.Message("Остановите воспроизведение перед редактированием эффектов группы"); return }
             if (isLockedId(group)) { lockedNotice(); return }
             if (fxLayers[group].orEmpty().size >= EffectMath.MAX_PER_LAYER) { _state.value = UiState.Message("На слое не больше ${EffectMath.MAX_PER_LAYER} эффектов"); return }
             editFx("group-own-fx-add", force = true, target = group) { com.vibetoon.domain.anim.EffectTracks.assignSlots(it + e) }
@@ -16707,6 +16739,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeEffect(index: Int) {
+        if (fxPlayBlocked()) return
         val route = groupRoute(index)
         if (route != null && !route.first) { editGroupFx("group-fx-del", force = true) { list -> list.filterIndexed { i, _ -> i != route.second } }; return }
         val layer = (if (route != null) selectedEffectGroup() else warpTarget()) ?: return
@@ -16725,6 +16758,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun moveEffect(index: Int, dir: Int) {
+        if (fxPlayBlocked()) return
         val reorder: (List<Effect>) -> List<Effect> = { l ->
             val j = index + dir
             if (index !in l.indices || j !in l.indices) l else l.toMutableList().also { val x = it[index]; it[index] = it[j]; it[j] = x }
@@ -16745,8 +16779,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editFx("fx-move", force = true, change = reorder)
     }
 
+    /**
+     * 0.7.4: «глазик» эффекта [index] (строка инспектора): выключенный эффект не применяется к слою, группе или символу
+     * (холст, Play, протяжка, экспорт), параметры, ключи, кривые и место в цепочке остаются. Одна запись Undo/Redo.
+     * Свой эффект слоя/группы или общая цепочка вложенных слоёв группы - как у [removeEffect].
+     */
+    fun toggleEffectEnabled(index: Int) {
+        if (fxPlayBlocked()) return
+        val route = groupRoute(index)
+        val title: (Effect) -> String = { e -> EffectMath.def(e.type)?.title ?: "" }
+        var shown: Effect? = null
+        if (route != null && !route.first) {
+            editGroupFx("group-fx-eye", force = true) { list ->
+                list.getOrNull(route.second)?.let { e -> e.copy(enabled = !e.enabled).also { shown = it }.let { n -> list.toMutableList().also { it[route.second] = n } } } ?: list
+            }
+        } else {
+            val layer = (if (route != null) selectedEffectGroup() else warpTarget()) ?: return
+            if (isLockedId(layer)) { lockedNotice(); return }
+            val idx = route?.second ?: index
+            editFx("fx-eye", force = true, target = layer) { l ->
+                l.getOrNull(idx)?.let { e -> e.copy(enabled = !e.enabled).also { shown = it }.let { n -> l.toMutableList().also { it[idx] = n } } } ?: l
+            }
+        }
+        refreshFxState()
+        shown?.let { e ->
+            _state.value = UiState.Message(if (e.enabled) "Эффект «${title(e)}» включён" else "Эффект «${title(e)}» выключен: параметры и ключи сохранены")
+            if (e.type == EffectMath.MOVE_PATH && _selected.value?.let { movePathIndex(it) >= 0 } == true) refreshPathOverlay()
+        }
+    }
+
     private fun editEffectValues(index: Int, changes: Map<Int, Float>, tag: String, force: Boolean = false) {
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         val route = groupRoute(index)
         if (route == null || !route.first) {
             val gi = route?.second ?: index   // общая цепочка вложенных слоёв группы
@@ -16826,7 +16889,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * вложенных слоёв группы - как у [removeEffect].
      */
     private fun editEffectStyle(index: Int, tag: String, force: Boolean = true, layerKey: String = tag, change: (Effect) -> Effect) {
-        if (_playing.value) return
+        if (fxPlayBlocked()) return
         val route = groupRoute(index)
         if (route != null && !route.first) {
             editGroupFx("group-$tag", force) { list -> list.getOrNull(route.second)?.let { e -> list.toMutableList().also { it[route.second] = change(e) } } ?: list }
@@ -16850,6 +16913,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 0.7.3: пипетка для своего цвета [slot]: следующий тап по холсту берёт цвет. */
     fun pickContourColor(index: Int, slot: Int) {
+        if (fxPlayBlocked()) return
         pickTarget = -1000 - (index * 8 + slot.coerceIn(0, 7))
         _eyedropper.value = true
         _state.value = UiState.Message("Пипетка: коснитесь холста, чтобы взять цвет для эффекта")
@@ -16863,6 +16927,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Цвет эффекта: три параметра записываются одной операцией Undo. */
     fun setEffectColor(index: Int, argb: Long) {
+        if (fxPlayBlocked()) return
         val e = _layerFx.value.getOrNull(index) ?: return
         val at = EffectMath.def(e.type)?.colorAt?.takeIf { it >= 0 } ?: return
         editEffectValues(index, mapOf(at to ((argb shr 16) and 0xFF) / 255f,
@@ -16888,6 +16953,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Пипетка для цвета эффекта: следующий тап по холсту берёт цвет. */
     fun pickEffectColor(index: Int) {
+        if (fxPlayBlocked()) return
         pickTarget = -100 - index
         _eyedropper.value = true
         _state.value = UiState.Message("Пипетка: коснитесь холста, чтобы взять цвет для эффекта")
@@ -16918,8 +16984,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Включает/выключает Turbulent Displace на выделенном слое или группе. */
     fun toggleTurb() {
+        if (fxPlayBlocked()) return
         val t = turbTarget() ?: run { _state.value = UiState.Message("Выберите один слой"); return }
-        if (_playing.value) return
         if (isLockedId(t)) { lockedNotice(); return }
         checkpoint("turb", force = true)
         turbLayers = if (t in turbLayers) turbLayers - t else turbLayers + (t to Turb())
@@ -16934,6 +17000,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Меняет один параметр: 0 - Intensity (%), 1 - Size, 2 - Complexity, 3 - Line Boil (кадров). */
     fun setTurbParam(which: Int, v: Float) {
+        if (fxPlayBlocked()) return
         val t = turbTarget() ?: return
         val cur = turbLayers[t] ?: return
         checkpoint("turb-$which")
@@ -20362,7 +20429,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val heldCells = media.filter { it.kind == MediaKind.IMAGE && it.cells.any { c -> c.hold > 0 } }.associate { it.id to it.cells }
         val durExp = st.durationFrames
         val ids = baseCopy.keys + anim.tracks.keys.filter { it >= 0 } + clipsCopy.keys + fxIdsExp + adjCopy.keys + hiddenExp + outsideIds + neutral + ownedExp + heldCells.keys
-        val r = roots; val cw = canvasW; val ch = canvasH; val f = fit; val tids = textIds; val lnk = (if (neutral.isEmpty()) _links.value else _links.value - neutral).let { l -> if (symMembers0 != null) com.vibetoon.domain.project.SymbolBoneLink.snapshotLinks(l, symMembers0) else l }; val bnd = boneHeads(); val wl = warpLayers; val indep = independentBones(); val ml = meshLayers; val mcExp = meshCells; val cellsExp = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }; val pl = perspLayers; val btl = boneTails(); val sk = effectiveSkins(); val tl = turbLayers; val fxl = if (snapCtx == null || symbol == null) fxLayers else com.vibetoon.domain.project.SymbolPlacement.snapshotFx(fxLayers, symbolMembers(symbol), snapCtx.second, neutral); val camId = if (symbol != null) -1 else cameraIdNow(); val pinl = pinLayers; val lsz = layers.associate { it.id to (it.width.toFloat() to it.height.toFloat()) }
+        val r = roots; val cw = canvasW; val ch = canvasH; val f = fit; val tids = textIds; val lnk = (if (neutral.isEmpty()) _links.value else _links.value - neutral).let { l -> if (symMembers0 != null) com.vibetoon.domain.project.SymbolBoneLink.snapshotLinks(l, symMembers0) else l }; val bnd = boneHeads(); val wl = warpLayers; val indep = independentBones(); val ml = meshLayers; val mcExp = meshCells; val cellsExp = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }; val pl = perspLayers; val btl = boneTails(); val sk = effectiveSkins(); val tl = turbLayers; val fxlAll = if (snapCtx == null || symbol == null) fxLayers else com.vibetoon.domain.project.SymbolPlacement.snapshotFx(fxLayers, symbolMembers(symbol), snapCtx.second, neutral); val fxl = com.vibetoon.domain.project.EffectScope.enabledOnly(fxlAll); val camId = if (symbol != null) -1 else cameraIdNow(); val pinl = pinLayers; val lsz = layers.associate { it.id to (it.width.toFloat() to it.height.toFloat()) }
         val kidsExp = layers.filter { it.parentId >= 0 }.groupBy({ it.parentId }, { it.id })   // 0.6.4: «Вложенные слои» квантования
         // Фиксируем те же опции, что и в редакторе: null-объекты не рисуются,
         // а глубина родительских групп применяется и при экспорте кадров.
@@ -20513,7 +20580,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // 0.6.5: «Движение по пути» со своим путём - как на холсте
                     // 0.6.7: такие слои едут сдвигом от своего места (pathShifts ниже), точка пути им не нужна
                     // 0.7.0: и встроенные фигуры (смена «Свой путь» -> «Прямоугольник» сразу и в экспорте)
-                    com.vibetoon.domain.anim.MovePath.ownIds(sceneOptions.attachments, fxf).let { ids -> if (ids.isEmpty()) pl else pl - ids }
+                    com.vibetoon.domain.anim.MovePath.ownIds(sceneOptions.attachments, com.vibetoon.domain.project.EffectScope.active(fxlAll, pf) { lid -> cellsExp[lid] }).let { ids -> if (ids.isEmpty()) pl else pl - ids }
                 },
                 pathShifts = com.vibetoon.domain.anim.MovePath.customShifts(sceneOptions.attachments, sceneOptions.paths, fxf, anim, pf, st.fps) { lid ->
                     com.vibetoon.domain.anim.PathLayerMath.progressId(lid).let { pidP -> anim.evaluate(pidP, pf, baseCopy[pidP]).dx }

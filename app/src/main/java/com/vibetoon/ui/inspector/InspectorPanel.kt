@@ -40,6 +40,8 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -61,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -122,7 +125,17 @@ private fun EffectsTab(vm: MainViewModel) {
     val cellPick by vm.cellPick.collectAsStateWithLifecycle()
     val selectedId by vm.selected.collectAsStateWithLifecycle()
     val framePick = cellPick?.takeIf { it.first == selectedId }?.second?.size ?: 0
+    val playing by vm.playing.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // 0.7.4: во время Play эффекты не меняются - плашка с кнопкой «Пауза» (правка в Play - то же сообщение внизу)
+        if (playing) androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+            Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(com.vibetoon.domain.ui.EffectPlayGuard.BANNER, fontSize = 12.sp, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { vm.pause() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text("Пауза", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
+            }
+        }
         boneStrength?.let { s ->
             TurbSlider("Strength кости (вес при скининге)", s, 0f..1f, "%.2f".format(s)) { vm.setBoneStrength(it) }
         }
@@ -168,23 +181,38 @@ private fun EffectsTab(vm: MainViewModel) {
                 var open by remember(idx, e.type) { mutableStateOf(true) }
                 Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 0.7.4: выключенный «глазиком» эффект - бледная шапка; параметры и ключи остаются
+                        val dimmed = if (e.enabled) 1f else 0.45f
                         Row(Modifier.weight(1f).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            EffectThumb(def.type, Modifier.size(44.dp))
+                            EffectThumb(def.type, Modifier.size(44.dp).alpha(dimmed))
                             Column(Modifier.weight(1f)) {
-                                Text("${idx + 1}. ${com.vibetoon.ui.i18n.L(def.title)}", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2)
-                                Text((if (open) "▾ " else "▸ ") + com.vibetoon.ui.i18n.L(def.category.title), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 1)
+                                Text("${idx + 1}. ${com.vibetoon.ui.i18n.L(def.title)}", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = dimmed))
+                                Text((if (open) "▾ " else "▸ ") + com.vibetoon.ui.i18n.L(def.category.title), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f * dimmed), maxLines = 1)
                             }
                         }
-                        androidx.compose.material3.IconButton(onClick = { vm.moveEffect(idx, -1) }, enabled = idx > 0, modifier = Modifier.size(32.dp)) {
-                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, com.vibetoon.ui.i18n.L("Выше"))
+                        // 0.7.4: «глазик» - вкл/выкл эффекта (как видимость слоя), одна запись Undo
+                        androidx.compose.material3.IconButton(onClick = { vm.toggleEffectEnabled(idx) }, modifier = Modifier.size(32.dp).coachTarget("Видимость эффекта")) {
+                            androidx.compose.material3.Icon(
+                                if (e.enabled) androidx.compose.material.icons.Icons.Default.Visibility else androidx.compose.material.icons.Icons.Default.VisibilityOff,
+                                com.vibetoon.ui.i18n.L("Видимость эффекта"),
+                                tint = if (e.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            )
                         }
-                        androidx.compose.material3.IconButton(onClick = { vm.moveEffect(idx, 1) }, enabled = idx < layerFx.lastIndex, modifier = Modifier.size(32.dp)) {
-                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, com.vibetoon.ui.i18n.L("Ниже"))
+                        // 0.7.4: «Выше» / «Ниже» - столбиком (место под «глазик», название на узкой панели телефона не сжимается)
+                        Column {
+                            androidx.compose.material3.IconButton(onClick = { vm.moveEffect(idx, -1) }, enabled = idx > 0, modifier = Modifier.size(width = 32.dp, height = 24.dp)) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, com.vibetoon.ui.i18n.L("Выше"))
+                            }
+                            androidx.compose.material3.IconButton(onClick = { vm.moveEffect(idx, 1) }, enabled = idx < layerFx.lastIndex, modifier = Modifier.size(width = 32.dp, height = 24.dp)) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, com.vibetoon.ui.i18n.L("Ниже"))
+                            }
                         }
                         androidx.compose.material3.IconButton(onClick = { vm.removeEffect(idx) }, modifier = Modifier.size(32.dp)) {
                             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить эффект"))
                         }
                     }
+                    if (!e.enabled) Text("Эффект выключен: параметры и ключи сохранены - значок глаза включит его снова", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     if (open) {
                     if (def.hint.isNotEmpty()) Text(com.vibetoon.ui.i18n.L(def.hint), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     // 0.5.9 (дополнение): на каких кадрах эффект; применить к выделенным кадрам / ко всем - одной правкой (Undo)

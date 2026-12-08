@@ -216,8 +216,8 @@ class Release070Test {
         assertTrue(MovePath.ownIds(att, mapOf(layer to listOf(fx(EffectMath.SPIN)))).isEmpty())   // обычное прикрепление - как было
         assertTrue(MovePath.ownIds(emptyMap(), mapOf(layer to rect)).isEmpty())
         val vm = src("ui/MainViewModel.kt")
-        assertTrue(body(vm, "private fun fxPathPlaces(").contains("MovePath.ownIds(options.attachments, fxAt(_frame.value))"))
-        assertTrue(vm.contains("MovePath.ownIds(sceneOptions.attachments, fxf).let { ids -> if (ids.isEmpty()) pl else pl - ids }"))   // экспорт
+        assertTrue(body(vm, "private fun fxPathPlaces(").contains("MovePath.ownIds(options.attachments, com.vibetoon.domain.project.EffectScope.active(fxLayers, _frame.value, ::cellsOf))"))   // 0.7.4: и выключенные «глазиком»
+        assertTrue(vm.contains("MovePath.ownIds(sceneOptions.attachments, com.vibetoon.domain.project.EffectScope.active(fxlAll, pf) { lid -> cellsExp[lid] }).let { ids -> if (ids.isEmpty()) pl else pl - ids }"))   // экспорт
         // пунктир встроенной фигуры важнее пунктира прежнего слоя «Путь»
         val ov = body(vm, "private fun refreshPathOverlay()")
         assertTrue(ov.contains("if (sel != null && fxGuide && fxLayers[sel] != null && pm?.id != sel) {"))
