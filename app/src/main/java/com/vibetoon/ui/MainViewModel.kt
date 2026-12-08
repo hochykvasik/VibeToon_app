@@ -5550,8 +5550,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (d != d0) applyContentDuration(d)   // плашки у конца тянутся за ним - ниже двигаемые ставятся из снимка [before]
         }
         for ((g, gc) in before) storeClip(g, gc.copy(start = gc.start + delta, end = gc.end + delta))
+        followClipKeys(before.keys, delta)   // 0.7.7: ключи слоя едут вместе с плашкой (та же запись Undo «clipmove»)
         pushScene()
         markDirty()
+    }
+
+    /**
+     * 0.7.7 (дополнение): плашки слоёв [ids] перенесены на [delta] кадров - все их ключи едут вместе с ними: дорожки слоя
+     * (трансформация, эффекты, деформеры, путь, текст), ключи громкости аудио/видео, ключи времени символа. Покадровый
+     * слой - нет: его рисунки при переносе плашки стоят на месте, а ключи привязаны к рисункам.
+     */
+    private fun followClipKeys(ids: Collection<Int>, delta: Int) {
+        if (delta == 0) return
+        val layers = ids.filter { id -> media.firstOrNull { it.id == id }?.cells.isNullOrEmpty() }
+        if (layers.isEmpty()) return
+        val anim = _animation.value
+        val tracks = com.vibetoon.domain.anim.KeyFollow.shiftLayers(anim.tracks, layers, delta)
+        if (tracks !== anim.tracks) _animation.value = anim.copy(tracks = tracks)
+        var sound = false
+        for (id in layers) {
+            val i = media.indexOfFirst { it.id == id }
+            if (i < 0) continue
+            val m = media[i]
+            if (m.volKeys.isEmpty() && m.timeKeys.isEmpty()) continue
+            media[i] = m.copy(volKeys = com.vibetoon.domain.anim.KeyFollow.shiftVolume(m.volKeys, delta),
+                timeKeys = com.vibetoon.domain.anim.KeyFollow.shiftTime(m.timeKeys, delta))
+            if (m.volKeys.isNotEmpty()) sound = true
+            if (m.timeKeys.isNotEmpty()) runCatching { updateSymbols(_frame.value) }
+        }
+        if (sound) pushAudioMix()
     }
 
     // ---- маркеры и быстрая навигация ----
@@ -7423,7 +7450,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (mv.isNotEmpty()) {
             for ((id, cells) in cellMoves) {
                 val k = media.indexOfFirst { it.id == id }
-                if (k >= 0) { media[k] = media[k].copy(cells = cells); cellShown.remove(id) }
+                if (k >= 0) {
+                    val oldCells = media[k].cells
+                    media[k] = media[k].copy(cells = cells); cellShown.remove(id)
+                    followCellKeys(id, oldCells, duration(), cells)   // 0.7.7: ключи участника едут вместе с рисунками формы
+                }
             }
             _clips.value = SymbolForms.moveClips(_clips.value, mem, old, next, mv, maxOf(media[i].symDur, duration()))
             for (k in media.indices) {
@@ -8235,7 +8266,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         followMeshOwner(id, media[i].cells, cells, media[i].file, renamed)   // 0.5.9: сетка остаётся у своего рисунка
         followPick(id, media[i].cells, cells, renamed)   // 0.5.9 (дополнение): рамка выделения - на тех же рисунках
+        val oldCells = media[i].cells
         media[i] = media[i].copy(cells = cells)
+        followCellKeys(id, oldCells, duration(), cells)   // 0.7.7: ключи едут вместе со своими рисунками
         followFxCells(id, renamed.mapValues { listOf(it.value) }, keepOld = false)   // 0.5.9 (дополнение): и эффекты рисунка
         rebuildLayers()
         markDirty()
@@ -8273,12 +8306,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             applyContentDuration(target)
             note = "$message · проект укорочен до $target кадров"
         }
+        val oldCells = media[i].cells
         media[i] = media[i].copy(cells = edit.cells)
+        followCellKeys(id, oldCells, oldDuration, edit.cells)   // 0.7.7: ключи едут вместе со своими рисунками
         rebuildLayers()
         pushScene()
         markDirty()
         if (edit.target != _frame.value) setFrame(edit.target) else { updateCells(edit.target); refreshOnion() }
         _state.value = UiState.Message(note)
+    }
+
+    /**
+     * 0.7.7 (дополнение): рисунки слоя [id] переехали ([old] при длине проекта [oldDuration] -> [new] при текущей) -
+     * ключи всех дорожек слоя (трансформация, эффекты, сетка, пины, Warp, перспектива, путь, текст) едут вместе со
+     * своими рисунками ([com.vibetoon.domain.anim.KeyFollow]). Вызывается после checkpoint правки рисунков: Undo/Redo
+     * возвращают рисунки и ключи одним шагом.
+     */
+    private fun followCellKeys(id: Int, old: List<FrameCell>, oldDuration: Int, new: List<FrameCell>) {
+        if (old == new) return
+        val anim = _animation.value
+        val tracks = com.vibetoon.domain.anim.KeyFollow.followCells(anim.tracks, id, old, oldDuration, new, duration())
+        if (tracks !== anim.tracks) _animation.value = anim.copy(tracks = tracks)
     }
 
     /**
@@ -18963,7 +19011,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (changes.isEmpty()) { _state.value = UiState.Message("Плашка уже на месте"); return }
         checkpoint("cliptool", force = true)
+        val before = changes.associate { (id, _) -> id to clipOf(id) }
         changes.forEach { (id, c) -> storeClip(id, c) }
+        // 0.7.7: перенос плашки к плейхеду / флажку (длина та же) - ключи слоя едут вместе с ней; обрезка ключи не двигает
+        for ((id, c) in changes) before[id]?.let { b -> if (b.length == c.length && b.start != c.start) followClipKeys(listOf(id), c.start - b.start) }
         pushScene(); markDirty()
         val c = changes.last().second
         _state.value = UiState.Message("Плашка: кадры ${c.start + 1}–${c.end} (${c.length})")
@@ -18976,7 +19027,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = com.vibetoon.domain.anim.ClipTiming.exact(clipOf(id), start, end, duration())
         if (c == clipOf(id)) return
         checkpoint("clipexact$id", force = true)
+        val b = clipOf(id)
         storeClip(id, c)
+        if (b.length == c.length && b.start != c.start) followClipKeys(listOf(id), c.start - b.start)   // 0.7.7: перенос - с ключами
         pushScene(); markDirty()
         _state.value = UiState.Message("Плашка: кадры ${c.start + 1}–${c.end} (${c.length})")
     }
