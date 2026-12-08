@@ -1,5 +1,7 @@
 package com.vibetoon.domain.anim
 
+import kotlin.math.pow
+
 /**
  * 0.7.3: настройки «Контурного градиента», которых нет среди 8 параметров эффекта (ключи параметров - только p0..p7):
  * сторона контура (внутри / снаружи / с обеих сторон), течение цветов (волной вдоль контура / по очереди всем контуром)
@@ -111,12 +113,90 @@ object ContourStyle {
         val i = kotlin.math.floor(f).toInt().coerceIn(0, n - 1)
         val a = f - i
         val w = a * a * (3f - 2f * a)   // smoothstep: цвет держится в середине своей доли
-        val c0 = colors[i]; val c1 = colors[(i + 1) % n]
-        return floatArrayOf(
-            ch(c0, 16) + (ch(c1, 16) - ch(c0, 16)) * w,
-            ch(c0, 8) + (ch(c1, 8) - ch(c0, 8)) * w,
-            ch(c0, 0) + (ch(c1, 0) - ch(c0, 0)) * w
-        )
+        val c0 = rgbOf(colors[i]); val c1 = rgbOf(colors[(i + 1) % n])
+        if (w <= 0f) return c0
+        if (w >= 1f) return c1
+        return Ok.mixHue(c0, c1, w)
+    }
+
+    /** 0.7.6: смешение цвета рисунка [c0] с цветом палитры [c1] у края (OKLab: без тёмного кольца на стыке), как okMix шейдера. */
+    fun mixEdge(c0: FloatArray, c1: FloatArray, w: Float): FloatArray = when {
+        w <= 0f -> c0.copyOf()
+        w >= 1f -> c1.copyOf()
+        else -> Ok.rgb(Ok.lerp(Ok.lab(c0), Ok.lab(c1), w))
+    }
+
+    fun rgbOf(rgb: Int): FloatArray = floatArrayOf(ch(rgb, 16), ch(rgb, 8), ch(rgb, 0))
+
+    /**
+     * 0.7.6: OKLab / OKLCh (Björn Ottosson) - те же числа, что okLab / okRgb / okMixHue в шейдере эффектов. Переход
+     * между своими цветами идёт по оттенку (кратчайшая дуга), яркость и насыщенность - линейно: красный -> зелёный через
+     * оранжевый и жёлтый, а не через грязно-оливковый; фиолетовый -> зелёный через синий и бирюзовый, без серого.
+     */
+    object Ok {
+        private fun lin(c: Float) = c.coerceAtLeast(0f).toDouble().pow(2.2).toFloat()
+        private fun srgb(c: Float) = c.coerceIn(0f, 1f).toDouble().pow(1.0 / 2.2).toFloat()
+        private fun cbrt(v: Float) = Math.cbrt(v.toDouble()).toFloat()
+
+        fun lab(rgb: FloatArray): FloatArray {
+            val r = lin(rgb[0]); val g = lin(rgb[1]); val b = lin(rgb[2])
+            val l = cbrt(0.4122214708f * r + 0.5363325363f * g + 0.0514459929f * b)
+            val m = cbrt(0.2119034982f * r + 0.6806995451f * g + 0.1073969566f * b)
+            val s = cbrt(0.0883024619f * r + 0.2817188376f * g + 0.6299787005f * b)
+            return floatArrayOf(
+                0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s,
+                1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s,
+                0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s)
+        }
+
+        private fun linRgb(L: Float, a: Float, b: Float): FloatArray {
+            val l0 = L + 0.3963377774f * a + 0.2158037573f * b
+            val m0 = L - 0.1055613458f * a - 0.0638541728f * b
+            val s0 = L - 0.0894841775f * a - 1.2914855480f * b
+            val l = l0 * l0 * l0; val m = m0 * m0 * m0; val s = s0 * s0 * s0
+            return floatArrayOf(
+                4.0767416621f * l - 3.3077115913f * m + 0.2309699292f * s,
+                -1.2684380046f * l + 2.6097574011f * m - 0.3413193965f * s,
+                -0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s)
+        }
+
+        /**
+         * OKLab -> sRGB; цвет вне охвата экрана смещается к серому той же яркости (L³) ровно до края охвата: насыщенность
+         * уменьшается, яркость и оттенок остаются (обрезка каналов темнила). Без итераций и непрерывно - как okRgb шейдера.
+         */
+        fun rgb(lab: FloatArray): FloatArray {
+            val L = lab[0].coerceIn(0f, 1f)
+            val c = linRgb(L, lab[1], lab[2])
+            val g = L * L * L
+            var s = 1f
+            for (k in 0..2) {
+                if (c[k] > 1f) s = minOf(s, (1f - g) / maxOf(c[k] - g, 1e-6f))
+                else if (c[k] < 0f) s = minOf(s, g / maxOf(g - c[k], 1e-6f))
+            }
+            return FloatArray(3) { srgb(g + (c[it] - g) * s) }
+        }
+
+        fun lerp(a: FloatArray, b: FloatArray, w: Float) = FloatArray(3) { a[it] + (b[it] - a[it]) * w }
+
+        fun mixHue(c0: FloatArray, c1: FloatArray, w: Float): FloatArray {
+            val a = lab(c0); val b = lab(c1)
+            val ca = kotlin.math.hypot(a[1], a[2]); val cb = kotlin.math.hypot(b[1], b[2])
+            if (ca < 0.02f && cb < 0.02f) return rgb(lerp(a, b, w))
+            val ha = if (ca < 0.02f) kotlin.math.atan2(b[2], b[1]) else kotlin.math.atan2(a[2], a[1])
+            val hb = if (cb < 0.02f) ha else kotlin.math.atan2(b[2], b[1])
+            var dh = hb - ha
+            val tau = (2 * Math.PI).toFloat()
+            dh -= tau * kotlin.math.floor((dh + Math.PI.toFloat()) / tau)
+            val h = ha + dh * w
+            val c = ca + (cb - ca) * w
+            return rgb(floatArrayOf(a[0] + (b[0] - a[0]) * w, c * kotlin.math.cos(h), c * kotlin.math.sin(h)))
+        }
+
+        /** Относительная яркость (для тестов «не тускнеет»). */
+        fun luma(rgb: FloatArray): Float = 0.2126f * lin(rgb[0]) + 0.7152f * lin(rgb[1]) + 0.0722f * lin(rgb[2])
+
+        /** Насыщенность HSV: (max - min) / max. */
+        fun saturation(rgb: FloatArray): Float { val mx = maxOf(rgb[0], rgb[1], rgb[2]); val mn = minOf(rgb[0], rgb[1], rgb[2]); return if (mx <= 0f) 0f else (mx - mn) / mx }
     }
 
     /**

@@ -3502,6 +3502,16 @@ Separate keys|個別キー
 Reset property curves|プロパティのカーブをリセット
 An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|編集すると変更したプロパティだけにキーが付きます。「f(x)」はそのプロパティ専用のカーブがあることを示します（「グラフ…」ウィンドウで選択）
 Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|プロパティをタップするとキーに追加・削除できます。「個別キー」では編集したプロパティだけにキーが付きます
+Linked handles and node shape|連動ハンドルと節点の形
+“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|「ベジェ」タブの X・Y 欄の下。「連動ハンドル」がオンのとき、なめらかな節点のもう一方のハンドルが Alight Motion と同じく一緒に回ります：折れのない S 字カーブになります。「なめらか」は節点のハンドルを一直線に、「コーナー」はハンドルを消して節点で鋭く折れ、「フラット」はハンドルを水平にして値が一瞬止まります（波の頂点）。
+“Smooth” is available for inner nodes; the end nodes only move their handles.|「なめらか」は内側の節点にあります。両端の節点はハンドルだけ動かせます。
+Cycle settings|サイクルの設定
+Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|ループモードの下に細かな設定があります。「位相のずれ」は波の別の位置からサイクルを始めます - 別レイヤーの同じ動きがそろわなくなります。「バランス」50 % は対称な波、小さいと速く上がってゆっくり下がり、大きいとその逆です。「反転」はサイクルを逆再生し、「形を反転」は波を裏返します。「サイクル設定をリセット」で元に戻ります。
+If the motion starts or ends off the key value, the window warns about the jump.|動きがキーの値から始まらない・終わらない場合、ウィンドウがジャンプを警告します。
+A curve for each property|プロパティごとのカーブ
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります - X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
+graph window, above the overshoot line|グラフウィンドウ、オーバーシュート行の上
+In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。
 """
 
 JA_BY_RU = r"""

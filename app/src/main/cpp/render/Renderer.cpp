@@ -333,12 +333,76 @@ vec3 fxCustomColor(int i) {
     if (i == 3) return fxRgb(uP3.z);
     return fxRgb(uP3.w);
 }
+// 0.7.6: переходы цветов в OKLab / OKLCh (как воспринимает глаз). Прежний mix в sRGB давал на стыке красного и
+// зелёного грязно-оливковый, фиолетового и зелёного - серо-бирюзовый, тёмные цвета уводил в чёрный. Теперь яркость и
+// насыщенность идут ровно, оттенок - по кратчайшей дуге круга (красный -> оранжевый -> жёлтый -> зелёный).
+// Те же формулы - ContourStyle.mixCustom / mixEdge (Kotlin, тесты).
+vec3 okLin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
+vec3 okSrgb(vec3 c) { return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
+vec3 okCbrt(vec3 v) { return sign(v) * pow(abs(v), vec3(1.0 / 3.0)); }
+vec3 okLab(vec3 rgb) {
+    vec3 c = okLin(rgb);
+    vec3 lms = okCbrt(vec3(
+        dot(c, vec3(0.4122214708, 0.5363325363, 0.0514459929)),
+        dot(c, vec3(0.2119034982, 0.6806995451, 0.1073969566)),
+        dot(c, vec3(0.0883024619, 0.2817188376, 0.6299787005))));
+    return vec3(
+        dot(lms, vec3(0.2104542553, 0.7936177850, -0.0040720468)),
+        dot(lms, vec3(1.9779984951, -2.4285922050, 0.4505937099)),
+        dot(lms, vec3(0.0259040371, 0.7827717662, -0.8086757660)));
+}
+vec3 okLinRgb(vec3 lab) {
+    vec3 l = vec3(
+        dot(lab, vec3(1.0, 0.3963377774, 0.2158037573)),
+        dot(lab, vec3(1.0, -0.1055613458, -0.0638541728)),
+        dot(lab, vec3(1.0, -0.0894841775, -1.2914855480)));
+    l = l * l * l;
+    return vec3(
+        dot(l, vec3(4.0767416621, -3.3077115913, 0.2309699292)),
+        dot(l, vec3(-1.2684380046, 2.6097574011, -0.3413193965)),
+        dot(l, vec3(-0.0041960863, -0.7034186147, 1.7076147010)));
+}
+// цвет вне охвата экрана: смещается к серому той же яркости (L³) ровно до края охвата - насыщенность уменьшается,
+// яркость и оттенок остаются (обрезка каналов темнила и уводила оттенок); без итераций, непрерывно
+vec3 okRgb(vec3 lab) {
+    lab.x = clamp(lab.x, 0.0, 1.0);
+    vec3 c = okLinRgb(lab);
+    float g = lab.x * lab.x * lab.x;
+    float s = 1.0;
+    for (int k = 0; k < 3; k++) {
+        if (c[k] > 1.0) s = min(s, (1.0 - g) / max(c[k] - g, 1e-6));
+        else if (c[k] < 0.0) s = min(s, g / max(g - c[k], 1e-6));
+    }
+    return okSrgb(vec3(g) + (c - vec3(g)) * s);
+}
+// смешение по оттенку (палитра «Свои цвета»): яркость и насыщенность линейно, оттенок по кратчайшей дуге
+vec3 okMixHue(vec3 c0, vec3 c1, float w) {
+    vec3 A = okLab(c0), B = okLab(c1);
+    float ca = length(A.yz), cb = length(B.yz);
+    if (ca < 0.02 && cb < 0.02) return okRgb(mix(A, B, w));
+    float ha = ca < 0.02 ? atan(B.z, B.y) : atan(A.z, A.y);
+    float hb = cb < 0.02 ? ha : atan(B.z, B.y);
+    float dh = hb - ha;
+    dh -= 6.2831853 * floor((dh + 3.14159265) / 6.2831853);
+    float h = ha + dh * w;
+    float C = mix(ca, cb, w);
+    return okRgb(vec3(mix(A.x, B.x, w), C * cos(h), C * sin(h)));
+}
+// смешение цвета рисунка с цветом палитры у края (без провала в тёмный на стыке)
+vec3 okMix(vec3 c0, vec3 c1, float w) {
+    if (w <= 0.0) return c0;
+    if (w >= 1.0) return c1;
+    return okRgb(mix(okLab(c0), okLab(c1), w));
+}
 vec3 fxCustom(float t, int n) {
     float f = (t - floor(t)) * float(n);
     int i = int(clamp(floor(f), 0.0, float(n - 1)));
     float a = f - float(i);
     int j = i + 1 >= n ? 0 : i + 1;
-    return mix(fxCustomColor(i), fxCustomColor(j), a * a * (3.0 - 2.0 * a));
+    float w = a * a * (3.0 - 2.0 * a);
+    if (w <= 0.0) return fxCustomColor(i);
+    if (w >= 1.0) return fxCustomColor(j);
+    return okMixHue(fxCustomColor(i), fxCustomColor(j), w);
 }
 
 // Гауссово размытие по спирали (золотой угол): веса exp(-r^2 / 2s^2), s = радиус / 2.
@@ -578,7 +642,7 @@ void main() {
             vec4 inner = c;
             if (needIn) {
                 float edge = uP0.x < 199.0 ? clamp((1.0 - blurA) * 2.0, 0.0, 1.0) : 1.0;
-                inner = vec4(mix(unpre(c), pal, edge * str) * c.a, c.a);
+                inner = vec4(okMix(unpre(c), pal, edge * str) * c.a, c.a);   // 0.7.6: OKLab - без тёмного кольца
             }
             if (needOut) {
                 float wo = clamp(blurA * 2.0, 0.0, 1.0) * str;

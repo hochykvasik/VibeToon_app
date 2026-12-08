@@ -3547,4 +3547,14 @@
     <string name="ui_reset_property_curves">Reset property curves</string>
     <string name="ui_an_edit_keys_only_the_changed_proper">An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)</string>
     <string name="ui_tap_a_property_to_add_it_to_the_key_">Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property</string>
+    <string name="ui_linked_handles_and_node_shape">Linked handles and node shape</string>
+    <string name="ui_bezier_tab_under_the_x_and_y_fields_">“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node\'s handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).</string>
+    <string name="ui_smooth_is_available_for_inner_nodes_">“Smooth” is available for inner nodes; the end nodes only move their handles.</string>
+    <string name="ui_cycle_settings">Cycle settings</string>
+    <string name="ui_under_the_loop_mode_are_fine_setting">Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.</string>
+    <string name="ui_if_the_motion_starts_or_ends_off_the">If the motion starts or ends off the key value, the window warns about the jump.</string>
+    <string name="ui_a_curve_for_each_property">A curve for each property</string>
+    <string name="ui_for_a_transform_key_chips_at_the_top">For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key\'s shared curve.</string>
+    <string name="ui_graph_window_above_the_overshoot_lin">graph window, above the overshoot line</string>
+    <string name="ui_in_key_properties_properties_tab_sep">In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.</string>
 </resources>

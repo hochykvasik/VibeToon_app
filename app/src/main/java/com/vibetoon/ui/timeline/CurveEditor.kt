@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.input.KeyboardType
@@ -156,6 +157,21 @@ fun CurveEditorDialog(
     // 0.7.5: связанные усики - у гладкого узла второй усик поворачивается вслед (как в Alight Motion); у угла - раздельно
     var linkHandles by remember { mutableStateOf(true) }
     var slideAt by remember { mutableLongStateOf(0L) }
+    // 0.7.6: смена свойства - то же окно (без key(curveChannel) и пересоздания диалога): кривая, узел и окно значений -
+    // нового свойства, вкладка и прокрутка остаются (CurveEditorLayout.tabAfterChannel) - экран не прыгает
+    var shownChannel by remember { mutableIntStateOf(channel) }
+    androidx.compose.runtime.LaunchedEffect(channel) {
+        if (shownChannel != channel) {
+            shownChannel = channel
+            val b = initial.base()
+            curve = b; loop = initial.loop; sel = 0; readout = null; dragging = false
+            view = CurveView.snapped(b)
+            tab = CurveTab.values()[CurveEditorLayout.tabAfterChannel(tab.ordinal, initial.proc != null)]
+        }
+    }
+    // 0.7.6: высота содержимого вкладок не уменьшается при переключении (CurveEditorLayout.stableMinHeight)
+    var tabsMinPx by remember { mutableIntStateOf(0) }
+    var tabsWidthPx by remember { mutableIntStateOf(-1) }
     val pasted = remember(clipboard) { com.vibetoon.domain.anim.CurveClipboard.valid(clipboard) }
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
@@ -423,7 +439,7 @@ fun CurveEditorDialog(
             // спринт 44: «Кривая ключа» - какой ключ правится (остальные не меняются)
             if (note != null) Text(note, fontSize = 12.sp, color = dim)
             // 0.7.5: свойство, чью кривую правит окно: все (общая кривая ключа) или одно - X, Y, поворот, масштаб, прозрачность
-            if (onChannel != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (onChannel != null) Row(Modifier.fillMaxWidth().coachTarget("curve:channels").horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(selected = channel == com.vibetoon.domain.anim.Channels.ALL, onClick = { onChannel(com.vibetoon.domain.anim.Channels.ALL) },
                     label = { Text("Все свойства", maxLines = 1, softWrap = false) })
                 for ((g, title) in com.vibetoon.domain.anim.Channels.GROUPS) FilterChip(selected = channel == g, onClick = { onChannel(g) },
@@ -465,6 +481,15 @@ fun CurveEditorDialog(
                     Text(if (t == CurveTab.LOOP && loop != null) "Цикл ×${loop!!.cycles}" else t.title, maxLines = 1, softWrap = false)
                 })
             }
+            // 0.7.6: Box отдаёт содержимому свободную высоту (своя высота меряется без нижней границы), граница - на Box;
+            // другая ширина колонки (поворот, размер окна) - высота меряется заново
+            Box(Modifier.fillMaxWidth().heightIn(min = with(androidx.compose.ui.platform.LocalDensity.current) { tabsMinPx.toDp() })) {
+            Column(
+                Modifier.fillMaxWidth().onSizeChanged { sz ->
+                    tabsMinPx = if (sz.width != tabsWidthPx) { tabsWidthPx = sz.width; sz.height } else CurveEditorLayout.stableMinHeight(tabsMinPx, sz.height)
+                },
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             when (tab) {
                 CurveTab.BEZIER -> {
                     if (curve.proc != null) {
@@ -485,7 +510,7 @@ fun CurveEditorDialog(
                             NumField("Y", n.y, inner) { v -> slide("y$s", curve.withNode(s, n.copy(y = v.coerceIn(CurveView.EDIT_MIN, CurveView.EDIT_MAX)))) }
                         }
                         // 0.7.5: форма узла и связь усиков
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FlowRow(Modifier.coachTarget("curve:node:link"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             FilterChip(selected = linkHandles, onClick = { linkHandles = !linkHandles }, label = { Text("Связанные усики", maxLines = 1, softWrap = false) })
                             if (s > 0 && s < curve.nodes.size - 1) OutlinedButton(onClick = { push(CurveHit.smooth(curve, s), true) }) { Text("Сгладить", maxLines = 1, softWrap = false) }
                             OutlinedButton(onClick = { push(CurveHit.corner(curve, s), true) }) { Text("Острый угол", maxLines = 1, softWrap = false) }
@@ -596,6 +621,8 @@ fun CurveEditorDialog(
                         Text("Голубая линия на графике - весь отрезок с циклами, пунктир - стыки циклов.", fontSize = 11.sp, color = dim)
                     }
                 }
+            }
+            }
             }
         }
 

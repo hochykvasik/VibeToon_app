@@ -330,7 +330,7 @@ class Release075Test {
             assertTrue("VM: $s", vm.contains(s))
         val ui = src("ui/timeline/KeyCurveUi.kt")
         assertTrue(ui.contains("Раздельные ключи") && ui.contains("Свойства ключа") && ui.contains("Сбросить кривые свойств"))
-        assertTrue(src("ui/MainScreen.kt").contains("key(curveChannel)"))
+        assertTrue(src("ui/MainScreen.kt").contains("if (curveOpen) com.vibetoon.ui.timeline.CurveEditorDialog("))   // 0.7.6: без key(curveChannel)
         assertTrue(src("ui/timeline/TimelinePanel.kt").contains("k.mask != com.vibetoon.domain.anim.Channels.ALL"))
     }
 

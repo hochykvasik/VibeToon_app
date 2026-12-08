@@ -233,6 +233,15 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.7.6: переходы цветов «Контурного градиента» в OKLab, окно графика без пересоздания, уроки 0.7.5
+
+- **Шейдер (`kFragFx`, режим 27):** `okLab` / `okLinRgb` / `okRgb` (охват: сдвиг к серому той же яркости `L³` до края куба, без итераций), `okMixHue` (L и C линейно, оттенок по кратчайшей дуге; оба цвета почти серые — прямо в OKLab), `okMix` (прямо в OKLab). `fxCustom` — `okMixHue` при 0 < w < 1 (w = smoothstep доли), «Внутри» — `okMix(unpre(c), pal, edge * str)`. Гамма 2.2 (как раньше в эффектах). Готовые палитры (`fxPalette`), «Снаружи» под рисунком, упаковка `uP2`/`uP3` и запись эффекта (18 чисел) не менялись.
+- **Kotlin-зеркало:** `ContourStyle.mixCustom` → `Ok.mixHue`; `ContourStyle.mixEdge`, `rgbOf`; `ContourStyle.Ok` — `lab`, `rgb`, `lerp`, `mixHue`, `luma`, `saturation` (коэффициенты те же, что в шейдере).
+- **Окно графика:** `MainScreen` — `CurveEditorDialog(...)` без `key(curveChannel)`; `CurveEditorDialog` — `shownChannel` + `LaunchedEffect(channel)` (кривая, цикл, узел, окно значений нового свойства; `CurveEditorLayout.tabAfterChannel(tab, proc)`), содержимое вкладок — `Box(heightIn(min = tabsMinPx))` с `Column` внутри (меряется без нижней границы) + `onSizeChanged` → `CurveEditorLayout.stableMinHeight`; другая ширина колонки (`tabsWidthPx`: поворот, размер окна) — высота меряется заново.
+- **Уроки:** шаги «Связанные усики и форма узла» (`curve:node:link`), «Настройка цикла» (`curve:loop:phase`, `curve:loop:skew`), «Кривая каждого свойства» (`curve:channels`); `CurveCoach.tabFor`: `curve:node:*` → «Безье», `curve:channels` — без смены вкладки.
+- **Версия:** `versionCode` 76, `versionName` "0.7.6".
+- **Переводы:** +10 строк, всего 3556. **Тесты:** `Release076Test` (16); обновлены `Release073Test`, `Release075Test`, `Release038GraphTutorialTest`, `Release056Test`.
+
 #### 0.7.5: графики как в Alight Motion, раздельные ключи и кривые свойств, кэш кривых
 
 - **Безье и усики:** `CurveHit.isLinked(n)` (In и Out противоположны, `LINK_TOLERANCE` = 0.02, нулевая длина — угол), `CurveHit.drag(c, t, x, y, linked)` — у гладкого узла второй усик поворачивается вслед с прежней длиной, по времени не дальше соседа; `smooth` / `corner` / `flat`. `CurveEditorDialog`: `linkHandles` (по умолчанию вкл.), кнопки «Сгладить», «Острый угол», «Ровно».
