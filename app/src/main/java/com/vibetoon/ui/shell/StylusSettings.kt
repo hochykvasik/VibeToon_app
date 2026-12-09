@@ -282,6 +282,12 @@ fun StylusSettingsSection(st: AppSettings) {
             Text("Показывать нажим при рисовании", fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(checked = st.pressureHud, onCheckedChange = { st.pressureHud = it; st.saveStylus() })
         }
+        // 0.8.1: круг курсора кисти меняет размер по нажиму пера (в пределах); выключено - фиксированный круг
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Круг курсора по нажиму", fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Switch(checked = st.pressureCursor, onCheckedChange = { st.pressureCursor = it; st.saveStylus() })
+        }
+        Text("Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера", fontSize = 11.sp, color = muted)
         Text("Защита от ладони: вкладка «Жесты» → «Определение касаний»", fontSize = 11.sp, color = muted)
         OutlinedButton(onClick = { st.resetStylus(); curve = PressureCurve.LINEAR }, modifier = Modifier.fillMaxWidth()) { Text("Сбросить настройки пера", fontSize = 13.sp) }
     }

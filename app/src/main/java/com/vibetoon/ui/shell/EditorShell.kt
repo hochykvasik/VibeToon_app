@@ -213,6 +213,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 ToolId.PIPETTE.name -> RasterTool.PIPETTE
                 ToolId.SELECTION.name -> RasterTool.SELECT
                 ToolId.SMUDGE.name -> RasterTool.SMUDGE
+                ToolId.DEFORM.name -> RasterTool.DEFORM
                 ToolId.PATH.name -> RasterTool.PATH
                 ToolId.LASSO_FILL.name -> RasterTool.LASSO_FILL
                 else -> null
@@ -411,7 +412,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     when (t) {
                         ToolId.TEXT -> add.text()
                         ToolId.TRANSFORM, ToolId.WARP, ToolId.PERSPECTIVE, ToolId.LIQUIFY, ToolId.BRUSH, ToolId.ERASER,
-                        ToolId.FILL, ToolId.LASSO_FILL, ToolId.PIPETTE, ToolId.SELECTION, ToolId.SMUDGE, ToolId.PATH -> tool = t.name
+                        ToolId.FILL, ToolId.LASSO_FILL, ToolId.PIPETTE, ToolId.SELECTION, ToolId.SMUDGE, ToolId.DEFORM, ToolId.PATH -> tool = t.name
                         else -> {
                             tool = t.name
                             if (again && t in BRUSH_LIKE) stub("Настройки инструмента «${t.title}»") else stub("Инструмент «${t.title}»")
@@ -1225,6 +1226,7 @@ private fun FillColorDot(color: Long, onClick: () -> Unit) {
 private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0xFFE53935L, onColor: (() -> Unit)? = null) {
     val fp by vm.fillParams.collectAsStateWithLifecycle()
     val sp by vm.smudgeParams.collectAsStateWithLifecycle()
+    val dfp by vm.deformParams.collectAsStateWithLifecycle()   // 0.8.1
     val mode by vm.selMode.collectAsStateWithLifecycle()
     val has by vm.hasSel.collectAsStateWithLifecycle()
     val pendingLasso by vm.pendingLasso.collectAsStateWithLifecycle()
@@ -1376,6 +1378,17 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0x
                 )) OutlinedButton(onClick = { vm.booleanVector(op) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).then(if (op == com.vibetoon.domain.vector.VectorBool.UNION) Modifier.coachTarget("vec:bool") else Modifier)) { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen == 0) OutlinedButton(onClick = vm::releaseVectorShape, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Разобрать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                 if (pen >= 1) OutlinedButton(onClick = vm::penCancel, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Отмена", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            }
+            RasterTool.DEFORM -> {
+                // 0.8.1: кисти деформации - режим, размер, сила, нажим пера
+                Text("Деформация", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                for (m in com.vibetoon.domain.raster.DeformBrush.Mode.entries)
+                    androidx.compose.material3.FilterChip(modifier = Modifier.coachTarget("deform:${m.name}"), selected = dfp.mode == m, onClick = { vm.setDeformParams { it.copy(mode = m) } },
+                        label = { Text(m.ru, fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                com.vibetoon.ui.inspector.ScrubBox("Размер", dfp.size, 4f, com.vibetoon.domain.raster.DeformBrush.MAX_RADIUS * 2f, { v -> vm.setDeformParams { it.copy(size = v) } }, log = true)
+                com.vibetoon.ui.inspector.ScrubBox("Сила", dfp.strength * 100f, 5f, 100f, { v -> vm.setDeformParams { it.copy(strength = v / 100f) } }, perPx = 0.35f)
+                androidx.compose.material3.FilterChip(selected = dfp.pressure, onClick = { vm.setDeformParams { it.copy(pressure = !it.pressure) } },
+                    label = { Text("Нажим пера", fontSize = 12.sp, maxLines = 1, softWrap = false) })
             }
             null -> {}
         }
@@ -1878,8 +1891,9 @@ enum class ToolId(val title: String, val icon: ImageVector) {
     TRANSFORM("Трансформ", Icons.Default.OpenWith),
     SELECTION("Выделение", Icons.Default.HighlightAlt),
     BRUSH("Кисть", Icons.Default.Brush),
-    ERASER("Ластик", Icons.Default.Backspace),
+    ERASER("Ластик", com.vibetoon.ui.VtIcons.Eraser),   // 0.8.1: свой значок ластика (наклонный, стёртый конец - контур)
     SMUDGE("Смазка", Icons.Default.Gesture),
+    DEFORM("Деформация", com.vibetoon.ui.VtIcons.Deform),   // 0.8.1: кисти деформации (Сжатие, Расширение, Толкание, Вихрь)
     FILL("Заливка", Icons.Default.FormatColorFill),
     LASSO_FILL("Лассо-заливка", Icons.Default.FormatPaint),
     PIPETTE("Пипетка", Icons.Default.Colorize),
@@ -1894,7 +1908,7 @@ enum class ToolId(val title: String, val icon: ImageVector) {
 private val BRUSH_LIKE = setOf(ToolId.BRUSH, ToolId.ERASER, ToolId.SMUDGE)
 
 /** Пакет 12: инструменты с панелью настроек над холстом - повторный тап прячет/показывает её. */
-private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.FILL, ToolId.LASSO_FILL, ToolId.PIPETTE, ToolId.PATH, ToolId.WARP, ToolId.PERSPECTIVE, ToolId.LIQUIFY)
+private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.DEFORM, ToolId.FILL, ToolId.LASSO_FILL, ToolId.PIPETTE, ToolId.PATH, ToolId.WARP, ToolId.PERSPECTIVE, ToolId.LIQUIFY)
 
 /** Один значок на левой панели; обычные инструменты и контекстные (кости, сетка) рисуются одинаково. */
 @Composable
@@ -1938,7 +1952,7 @@ private fun railItems(
         out += RailItem(Icons.Default.Brush, "Кисть сетки", meshTool == MeshTool.PAINT) { vm.setMeshTool(MeshTool.PAINT) }
         // 0.6.1: ручная сетка по точкам и линиям (как в Live2D) + «Автозаполнение»
         out += RailItem(Icons.Default.Polyline, "Точки и линии", meshTool == MeshTool.BUILD) { vm.setMeshTool(MeshTool.BUILD) }
-        out += RailItem(Icons.Default.Backspace, "Ластик сетки", meshTool == MeshTool.ERASE, dividerAfter = true) { vm.setMeshTool(MeshTool.ERASE) }
+        out += RailItem(com.vibetoon.ui.VtIcons.Eraser, "Ластик сетки", meshTool == MeshTool.ERASE, dividerAfter = true) { vm.setMeshTool(MeshTool.ERASE) }
     }
     for (t in ToolId.values()) out += RailItem(t.icon, t.title, t.name == selected && !boneMode && !mesh) { onPick(t) }
     return out

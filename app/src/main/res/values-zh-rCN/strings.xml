@@ -3557,4 +3557,16 @@
     <string name="ui_for_a_transform_key_chips_at_the_top">变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线 - X 平滑、Y 带回弹，就像 Alight Motion 中的独立曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。</string>
     <string name="ui_graph_window_above_the_overshoot_lin">曲线图窗口，过冲行上方</string>
     <string name="ui_in_key_properties_properties_tab_sep">在“关键帧属性”（“属性”标签页）中，“分离关键帧”只为改动的属性设置关键帧；“重置属性曲线”恢复共用曲线。</string>
+    <string name="ui_deform">变形</string>
+    <string name="ui_pinch_2">收缩</string>
+    <string name="ui_expand_2">扩展</string>
+    <string name="ui_push">推移</string>
+    <string name="ui_twirl">旋转扭曲</string>
+    <string name="ui_pen_pressure">笔压</string>
+    <string name="ui_deform_stroke_over_the_drawing_pinch">变形：在画面上涂抹——收缩、扩展、推移或旋转扭曲；抬笔即为一步撤销</string>
+    <string name="ui_selection_frame">选区变换框</string>
+    <string name="ui_frame_around_the_selection_inside_mo">选区变换框：框内拖动为移动，角和边调整大小，框外附近为旋转；点“应用”或“取消”。在远处触摸开始新的选区</string>
+    <string name="ui_the_selection_is_empty_outline_a_sli">选区为空：请圈选稍大一些的区域，或放大画布</string>
+    <string name="ui_cursor_circle_follows_pressure">光标圆圈随笔压变化</string>
+    <string name="ui_lighter_pressure_smaller_circle_hard">笔压越轻圆圈越小，越重越大（从笔刷大小的 30 % 到 100 %）。关闭后圆圈大小保持不变</string>
 </resources>

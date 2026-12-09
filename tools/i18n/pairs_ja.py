@@ -3512,6 +3512,16 @@ A curve for each property|プロパティごとのカーブ
 For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります - X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
 graph window, above the overshoot line|グラフウィンドウ、オーバーシュート行の上
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。
+Deform|変形
+Push|押し出し
+Twirl|渦巻き
+Pen pressure|筆圧
+Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step|変形：絵の上をなぞる - 収縮・拡張・押し出し・渦巻き。離すと取り消し 1 回分
+Selection frame|選択範囲の枠
+Frame around the selection: inside moves, corners and sides resize, just outside rotates; “Apply” or “Cancel”. Touching far away starts a new selection|選択範囲の枠：内側で移動、角と辺でサイズ変更、すぐ外側で回転。「適用」または「キャンセル」。離れた場所に触れると新しい選択
+The selection is empty: outline a slightly larger area or zoom in on the canvas|選択範囲が空です：少し大きめに囲むか、キャンバスを拡大してください
+Cursor circle follows pressure|カーソルの円を筆圧に合わせる
+Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|筆圧が弱いほど円は小さく、強いほど大きくなります（ブラシサイズの 30 %～100 %）。オフにすると円の大きさは一定です
 """
 
 JA_BY_RU = r"""

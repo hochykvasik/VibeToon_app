@@ -508,6 +508,46 @@ private fun PointerEvent.penPressedNow(): Boolean = changes.any { it.isPen() && 
 private fun penTakeover(vm: MainViewModel, ev: PointerEvent, gestureByTouch: Boolean): PointerInputChange? =
     ev.changes.firstOrNull { it.isPen() && com.vibetoon.domain.input.StylusTakeover.shouldTakeOver(gestureByTouch, it.pressed, it.previousPressed, vm.paintToolActive()) }
 
+/** 0.8.1: новое касание пера внутри жеста ладони при растровом инструменте ([com.vibetoon.domain.input.StylusTakeover.shouldTakeOverRaster]). */
+private fun rasterPenTakeover(vm: MainViewModel, ev: PointerEvent): PointerInputChange? =
+    ev.changes.firstOrNull { it.isPen() && com.vibetoon.domain.input.StylusTakeover.shouldTakeOverRaster(true, it.pressed, it.previousPressed, vm.rasterToolActive()) }
+
+/**
+ * 0.8.1: остаток жеста после перехвата пером при растровом инструменте: перо ведёт инструмент (контур лассо, рамка,
+ * кисть деформации с нажимом), касания ладони поглощаются. Возвращается, когда отпущены все указатели.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.penRasterAfterTakeover(vm: MainViewModel, first: PointerInputChange) {
+    vm.paintStylus(true)
+    var lastP = com.vibetoon.domain.input.StylusSample.pressure(first.pressure, true)
+    var anyPressed = true
+    vm.rasterPressure(lastP, true)
+    if (vm.rasterDown(first.position.x, first.position.y)) {
+        var cancelled = false
+        while (true) {
+            val ev = try { awaitPointerEvent() } catch (e: kotlinx.coroutines.CancellationException) { vm.rasterCancel(); vm.paintStylus(false); throw e }
+            val c = ev.changes.firstOrNull { it.id == first.id }
+            ev.changes.forEach { it.consume() }   // ладонь не участвует
+            anyPressed = ev.changes.any { it.pressed }
+            if (c == null) { vm.rasterCancel(); cancelled = true; break }
+            if (!c.pressed) break
+            val p = com.vibetoon.domain.input.StylusSample.pressure(c.pressure, true, lastP)
+            vm.rasterPressure(p, true)
+            for (h in c.historical) vm.rasterMove(h.position.x, h.position.y)
+            vm.rasterMove(c.position.x, c.position.y)
+            lastP = p
+        }
+        if (!cancelled) vm.rasterUp()
+    }
+    vm.paintStylus(false)
+    // ладонь ещё может лежать - ждём отпускания всех указателей (если уже отпущены - выходим сразу, не ждём чужой жест)
+    while (anyPressed) {
+        val ev = awaitPointerEvent()
+        ev.changes.forEach { it.consume() }
+        anyPressed = ev.changes.any { it.pressed }
+    }
+}
+
 /**
  * Спринт 58: остаток жеста после перехвата пером. Перо рисует штрих (те же правила, что у обычного штриха пером:
  * обратный конец и кнопка, нажим с историей, наклон, отмена системой, фантом на отпускании), касания пальцем
@@ -716,6 +756,9 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             // спринт 58: перо коснулось при лежащей ладони - рисует (а не ждёт, пока ладонь поднимут)
                             val pen = penTakeover(vm, ev, gestureByTouch = true)
                             if (pen != null) { penStrokesAfterTakeover(vm, pen, stylusTracker, density); break }
+                            // 0.8.1: ладонь лежит, перо коснулось при растровом инструменте (лассо, выделение, деформация) - жест пера
+                            val rasterPen = rasterPenTakeover(vm, ev)
+                            if (rasterPen != null) { ev.changes.forEach { it.consume() }; penRasterAfterTakeover(vm, rasterPen); break }
                             // 0.8.0: перо поднято, пальцев два и больше - это щипок/сдвиг холста, а не ладонь
                             if (com.vibetoon.domain.input.StrokeGestureHandoff.guardEscape(ev.penPressedNow(), touchFilter.penPressed || vm.stylusIsDown(), ev.touchPressedCount())) { handoff = true; break }
                             ev.changes.filter { it.type == PointerType.Touch }.forEach { it.consume() }
@@ -764,13 +807,17 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         // спринт 44: ладонь рядом с пером не запускает растровый инструмент (как у кисти)
                         if (!handoff) {
                             down.consume()
+                            var penDone = false
                             do {
                                 val e = awaitPointerEvent()
+                                // 0.8.1: перо коснулось, пока лежит ладонь - лассо/деформация пером
+                                val rasterPen = rasterPenTakeover(vm, e)
+                                if (rasterPen != null) { e.changes.forEach { it.consume() }; penRasterAfterTakeover(vm, rasterPen); penDone = true; break }
                                 // 0.8.0: два пальца при поднятом пере - жест холста сразу, без ожидания конца защиты
                                 if (com.vibetoon.domain.input.StrokeGestureHandoff.guardEscape(e.penPressedNow(), touchFilter.penPressed || vm.stylusIsDown(), e.touchPressedCount())) { handoff = true; break }
                                 e.changes.forEach { it.consume() }
                             } while (e.changes.any { it.pressed })
-                            if (!handoff) {
+                            if (!handoff || penDone) {
                                 vm.finishCanvasGesture()
                                 return@awaitEachGesture
                             }
@@ -778,6 +825,10 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         multi = true
                     }
                     if (!handoff && vm.rasterToolActive()) {
+                        // 0.8.1: нажим и тип указателя - для кистей деформации (остальные растровые инструменты их не читают)
+                        val rStylus = down.isPen()
+                        var rLastP = com.vibetoon.domain.input.StylusSample.pressure(down.pressure, rStylus)
+                        vm.rasterPressure(rLastP, rStylus)
                         if (vm.rasterDown(down.position.x, down.position.y)) {
                             down.consume()
                             var cancelled = false
@@ -789,6 +840,15 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                     vm.rasterCancel(); cancelled = true; break
                                 }
                                 val secondFinger = ev.changes.firstOrNull { it.id != down.id && it.pressed && !(gs?.touchDetection == true && (down.type == PointerType.Stylus || down.type == PointerType.Eraser) && it.type == PointerType.Touch) }
+                                // 0.8.1: жест начат ладонью, коснулось перо - оно забирает растровый инструмент (лассо, деформация)
+                                val rasterPen = if (!rStylus) rasterPenTakeover(vm, ev) else null
+                                if (rasterPen != null) {
+                                    vm.rasterCancel()
+                                    ev.changes.forEach { it.consume() }
+                                    penRasterAfterTakeover(vm, rasterPen)
+                                    vm.finishCanvasGesture()
+                                    return@awaitEachGesture
+                                }
                                 if (secondFinger != null) {
                                     if (c.pressed && vm.beginSelectionGesture(c.position.x, c.position.y, secondFinger.position.x, secondFinger.position.y)) {
                                         val otherId = secondFinger.id
@@ -812,8 +872,11 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                     vm.rasterCancel(); cancelled = true; break
                                 }
                                 if (!c.pressed) break
+                                val rp = com.vibetoon.domain.input.StylusSample.pressure(c.pressure, rStylus, rLastP)
+                                vm.rasterPressure(rp, rStylus)
                                 for (h in c.historical) vm.rasterMove(h.position.x, h.position.y)
                                 vm.rasterMove(c.position.x, c.position.y)
+                                rLastP = rp
                                 ev.changes.forEach { it.consume() }
                             }
                             if (!cancelled) { vm.rasterUp(); return@awaitEachGesture }

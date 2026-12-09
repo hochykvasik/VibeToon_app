@@ -3234,4 +3234,16 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 У ключа трансформации вверху окна - чипы «Все свойства», «Положение X», «Положение Y», «Поворот», «Масштаб», «Прозрачность». Выберите свойство: кривая меняется только у него - X плавно, Y с отскоком, как отдельные графики в Alight Motion. Отметка f(x) - у свойства своя кривая. «Все свойства» правят общую кривую ключа.|For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.
 окно графика, над строкой перелёта|graph window, above the overshoot line
 В «Свойства ключа» (вкладка «Свойства») «Раздельные ключи» ставят ключ только изменённому свойству; «Сбросить кривые свойств» вернёт общую кривую.|In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.
+Деформация|Deform
+Сжатие|Pinch
+Расширение|Expand
+Толкание|Push
+Вихрь|Twirl
+Нажим пера|Pen pressure
+Деформация: проведите по рисунку - Сжатие, Расширение, Толкание или Вихрь; отпускание - один шаг Undo|Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step
+Рамка выделения|Selection frame
+Рамка по выделенному: внутри - перенос, углы и стороны - размер, рядом снаружи - поворот; «Применить» или «Отмена». Касание вдали - новое выделение|Frame around the selection: inside moves, corners and sides resize, just outside rotates; “Apply” or “Cancel”. Touching far away starts a new selection
+Выделение пустое: обведите область чуть крупнее или приблизьте холст|The selection is empty: outline a slightly larger area or zoom in on the canvas
+Круг курсора по нажиму|Cursor circle follows pressure
+Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера|Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size
 """
