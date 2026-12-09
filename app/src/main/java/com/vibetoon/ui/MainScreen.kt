@@ -635,6 +635,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
     val longPressMillis = config.longPressTimeoutMillis
     Box(modifier) {
         if (com.vibetoon.ui.theme.LocalAppSettings.current?.showGrid == true) CanvasGridLayer(vm)
+        FrameBoundsLayer(vm)   // 0.8.4: постоянные границы кадра (как рамка камеры в ToonSquid)
         MotionPathLayer(vm)
         BoneOverlayLayer(vm)
         PathOverlayLayer(vm)   // спринт 38: путь слоя-пути
@@ -1427,7 +1428,7 @@ private fun DrawingGuideLayer(vm: MainViewModel) {
  * 0.6.2: границы кадра анимации во время подгонки (картинка, фон, фрагмент): пока рамка трансформации [frame] выходит
  * за кадр, кадр обведён пунктиром, а всё за ним затемнено - видно, что попадёт в анимацию (CanvasBounds).
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCanvasBounds(view: MainViewModel.GridView, frame: FloatArray, force: Boolean = false) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCanvasBounds(view: MainViewModel.GridView, frame: FloatArray, force: Boolean = false, dim: Float = com.vibetoon.domain.render.CanvasBounds.DIM_ALPHA) {
     val q = com.vibetoon.domain.render.CanvasBounds.screenQuad(view.camera, view.width, view.height, view.canvasWidth, view.canvasHeight) ?: return
     if (!force && !com.vibetoon.domain.render.CanvasBounds.exceeds(frame, q)) return
     val border = Path().apply { moveTo(q[0], q[1]); lineTo(q[2], q[3]); lineTo(q[4], q[5]); lineTo(q[6], q[7]); close() }
@@ -1436,9 +1437,29 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCanvasBounds(vi
         addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
         addPath(border)
     }
-    drawPath(outside, Color.Black.copy(alpha = com.vibetoon.domain.render.CanvasBounds.DIM_ALPHA))
+    drawPath(outside, Color.Black.copy(alpha = dim))
     drawPath(border, Color.Black.copy(alpha = 0.6f), style = Stroke(3.dp.toPx()))
     drawPath(border, Color.White, style = Stroke(1.5f.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx()))))
+}
+
+/**
+ * 0.8.4: постоянные границы кадра: кадр (то, что попадёт в экспорт) обведён, всё за ним затемнено - при любом зуме,
+ * сдвиге, повороте и отражении вида (те же формулы Camera.toScreen, что у рендера). Пока видна рамка подгонки слоя или
+ * выделения, рамку рисует она (CanvasBounds.persistentShown) - затемнение не двоится.
+ */
+@Composable
+private fun FrameBoundsLayer(vm: MainViewModel) {
+    val on by vm.frameBounds.collectAsStateWithLifecycle()
+    if (!on) return
+    val view by vm.gridView.collectAsStateWithLifecycle()
+    val box by vm.selTransform.collectAsStateWithLifecycle()
+    val vecBox by vm.vecTransform.collectAsStateWithLifecycle()
+    val cam by vm.hasCamera.collectAsStateWithLifecycle()
+    if (!com.vibetoon.domain.render.CanvasBounds.persistentShown(on, box != null || vecBox != null)) return
+    if (view.width <= 1f || view.canvasWidth <= 1) return
+    Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        drawCanvasBounds(view, FloatArray(0), force = true, dim = com.vibetoon.domain.render.CanvasBounds.persistentDim(cam))
+    }
 }
 
 /** Sprint 33: рамка свободной трансформации выделения - углы, середины сторон и опорная точка. */
@@ -1448,12 +1469,16 @@ private fun SelectionTransformLayer(vm: MainViewModel) {
     val vecBox by vm.vecTransform.collectAsStateWithLifecycle()   // спринт 36: та же рамка для векторных фигур
     val view by vm.gridView.collectAsStateWithLifecycle()   // 0.6.2: границы кадра следуют виду
     val rotLabel by vm.selRotateLabel.collectAsStateWithLifecycle()   // 0.8.2: угол при повороте за ручку
+    // 0.8.4: при постоянных границах кадра рамка выделения рисует их всегда (FrameBoundsLayer на это время скрыт)
+    val boundsOn by vm.frameBounds.collectAsStateWithLifecycle()
+    val boundsCam by vm.hasCamera.collectAsStateWithLifecycle()
     val p = box ?: vecBox ?: return
     if (p.size < 10) return
     // 0.8.2: ручка поворота на ножке над рамкой - та же раскладка, по которой VM ловит касание
     val knob = vm.rotateKnob(p)
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
-        drawCanvasBounds(view, p)   // 0.6.2: фрагмент выходит за кадр - видно, где кадр
+        if (boundsOn) drawCanvasBounds(view, p, force = true, dim = com.vibetoon.domain.render.CanvasBounds.persistentDim(boundsCam))
+        else drawCanvasBounds(view, p)   // 0.6.2: фрагмент выходит за кадр - видно, где кадр
         val dark = Color.Black.copy(alpha = .7f)
         val accent = Color(0xFFFFB300)
         fun corner(i: Int) = Offset(p[i * 2], p[i * 2 + 1])
@@ -1579,6 +1604,7 @@ private fun LayerHandlesLayer(vm: MainViewModel) {
     val id by vm.selected.collectAsStateWithLifecycle()
     val inspector by vm.inspector.collectAsStateWithLifecycle()
     val view by vm.gridView.collectAsStateWithLifecycle()
+    val frameBoundsOn by vm.frameBounds.collectAsStateWithLifecycle()   // 0.8.4: постоянная рамка уже затемняет за кадром
     val frame by vm.frame.collectAsStateWithLifecycle()
     val paintTool by vm.paintTool.collectAsStateWithLifecycle()
     val rasterTool by vm.rasterTool.collectAsStateWithLifecycle()
@@ -1593,7 +1619,7 @@ private fun LayerHandlesLayer(vm: MainViewModel) {
     if (view.width <= 0f || frame < 0) return
     val f = vm.layerHandleFrame() ?: return
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
-        drawCanvasBounds(view, f)   // 0.6.2: картинка или фон больше кадра - граница кадра видна при подгонке
+        if (!frameBoundsOn) drawCanvasBounds(view, f)   // 0.6.2: картинка или фон больше кадра - граница кадра видна при подгонке
         val corners = f.copyOf(8)
         val hs = com.vibetoon.domain.ui.LayerHandles.handles(corners, HANDLE_ROTATE_DP.dp.toPx(), HANDLE_MIN_EDGE_DP.dp.toPx())
         val shadow = Color.Black.copy(alpha = 0.5f)

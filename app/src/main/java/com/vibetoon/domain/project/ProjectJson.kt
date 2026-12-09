@@ -54,6 +54,8 @@ object ProjectJson {
         root["media"] = d.media.map(::mediaToMap)
         if (d.deleted.isNotEmpty()) root["deleted"] = d.deleted.sorted()
         if (d.markers.isNotEmpty()) root["markers"] = d.markers.sorted()
+        // 0.8.4: подписи флажков - отдельным ключом: старые версии читают «markers» как раньше
+        if (d.markerNames.isNotEmpty()) root["markerNames"] = d.markerNames.entries.sortedBy { it.key }.associate { (f, n) -> f.toString() to n }
         if (d.clips.isNotEmpty()) root["clips"] = d.clips.entries.associate { (id, c) -> id.toString() to clipToMap(c) }
         if (d.links.isNotEmpty()) root["links"] = d.links.entries.associate { (c, par) -> c.toString() to par }
         if (d.bones.isNotEmpty()) root["bones"] = d.bones.map {
@@ -280,6 +282,12 @@ object ProjectJson {
                 )
             }
             val markers = (root["markers"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.filter { it >= 0 }.distinct().sorted()
+            val markerNames = HashMap<Int, String>()
+            (root["markerNames"] as? Map<*, *>)?.forEach { (k, v) ->
+                val f = (k as? String)?.toIntOrNull() ?: return@forEach
+                val n = com.vibetoon.domain.anim.TimelineFlags.cleanName(v as? String) ?: return@forEach
+                if (f in markers) markerNames[f] = n
+            }
             val links = HashMap<Int, Int>()
             root.obj("links")?.forEach { (key, v) ->
                 val c = key.toIntOrNull(); val par = (v as? Number)?.toInt()
@@ -452,7 +460,7 @@ object ProjectJson {
                 if (list.isNotEmpty()) stackOrder[parent] = list
             }
             Result.success(ProjectData(meta, psd, base, tracks, media, deleted, clips, markers, links, bones, regroup, warps, meshes,
-                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts))
+                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts, markerNames))
         }
     } catch (e: JsonException) {
         Result.failure(IllegalStateException("Повреждённый файл проекта: ${e.message}"))

@@ -34,6 +34,20 @@ object CanvasBounds {
     fun shown(layerFrame: Boolean, selectionFrame: Boolean, placing: Boolean, playing: Boolean): Boolean =
         !playing && (layerFrame || selectionFrame || placing)
 
+    /**
+     * 0.8.4: постоянные границы кадра (как рамка камеры в ToonSquid): настройка «Границы кадра» (vt_app, [PREF],
+     * по умолчанию вкл.) - кадр обведён и всё за ним затемнено всегда, а не только при подгонке. Кадр - то, что попадёт в
+     * экспорт: слой «Камера» двигает сцену внутри этого кадра (SceneBuilder.cameraView), поэтому рамка совпадает с
+     * рендером и экспортом при любом зуме, сдвиге, повороте и отражении вида и любой ориентации экрана.
+     */
+    const val PREF = "canvas_frame_bounds"
+
+    /** Рисовать постоянную рамку: настройка вкл. и вид известен; при подгонке её рисует рамка трансформации (без двойного затемнения). */
+    fun persistentShown(setting: Boolean, fittingNow: Boolean): Boolean = setting && !fittingNow
+
+    /** Затемнение за кадром у постоянной рамки: чуть сильнее при камере в проекте (видно, что вне кадра камеры). */
+    fun persistentDim(hasCamera: Boolean): Float = if (hasCamera) 0.5f else DIM_ALPHA
+
     /** Рамка [frame] (8 чисел: 4 угла) хотя бы одним углом вне кадра [quad] - содержимое выходит за кадр. */
     fun exceeds(frame: FloatArray, quad: FloatArray): Boolean {
         if (frame.size < 8 || quad.size < 8) return false

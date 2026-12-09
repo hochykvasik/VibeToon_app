@@ -335,7 +335,7 @@ class Release056Test {
 
     @Test fun releaseNotesDescribeTheWholeRelease() {
         val notes = doc("docs/RELEASE_NOTES_RU.md")
-        assertTrue(notes.contains("## Что нового в 0.4.8–0.8.3"))   // 0.8.1: выделение и рамка, кисти деформации, круг по нажиму, значок ластика
+        assertTrue(notes.contains("## Что нового в 0.4.8–0.8.4"))   // 0.8.1: выделение и рамка, кисти деформации, круг по нажиму, значок ластика
         for (v in listOf("(0.5.4)", "(0.5.5)", "(0.5.6)")) assertTrue(v, notes.contains(v))
         assertTrue(notes.contains("Подтягивать следующие рисунки при укорочении"))
         assertTrue(notes.contains("Новый проект"))

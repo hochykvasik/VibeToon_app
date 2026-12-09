@@ -233,6 +233,27 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.4: флажки с подписями, ножницы и края по выделению, имена на таймлайне, границы кадра
+
+- **Новый ключ `vt_app`:** `CanvasBounds.PREF` = `canvas_frame_bounds` (Boolean, по умолчанию вкл.) — «Границы кадра». Переключатель — пункт меню «Действия» (`CoachMenuItem(..., trailing = Icons.Default.Check)`), `MainViewModel.toggleFrameBounds()`.
+- **`domain/anim/TimelineFlags`:** `MAX_NAME` = 40, `cleanName`, `normalize`, `add`, `remove`, `move(frames, names, from, to, duration)` (слияние при совпадении, подпись едет с флажком), `rename`, `hit(frames, x, frameW, slop)`, `dragTarget`, `title` («Флажок N»), `clampTo`.
+- **`domain/project/TimelineSplit`:** `clipsInside(clips, frame)` — только плашки, где `start < frame < end`; `cells(cells, picked, frame, duration, newFile)` → `Cells(cells, copies, target)` или `null`; `cellsToCut`.
+- **`domain/anim/ClipGroupEdge`:** `START` = 1, `END` = 2, `edgeOf(old, start, end)`, `clampDelta(clips, edge, want, duration)` (по самой тесной плашке, `Clip.MIN_LENGTH`), `apply`.
+- **`domain/perf/LiveCellThumbs`:** LRU живых миниатюр рисунков (`DEFAULT_CAP` = 256): `put`, `get`, `diskChanged(file, shownNow)`, `remove`, `clear`, `pick`, `shouldRetry`.
+- **`.tsproj`:** `ProjectData.markerNames` → поле `"markerNames"` (кадр → подпись), не пишется, если пусто; подписи флажков, которых нет в `"markers"`, при чтении отбрасываются.
+- **`MainViewModel`:**
+  - Флажки: `_markerNames`, снимок истории хранит `markers` и `markerNames`; `setFlags` → `checkpoint("flags", force = true)`; `addFlagAt`, `moveFlag`, `renameFlag`, `deleteFlag`, `goToFlag`, `flagTitle`.
+  - `splitSelected` — ветка `splitCells` (выделенные рисунки, копия файла после `flushPaintWithRetry`, `commitCellEdit`, `followFxCells`) и пакетная ветка `clipsInside` с одним `checkpoint("split")`.
+  - `dragClipEdge(id, start, end)` — один слой → `setClip`; несколько выделенных → `checkpoint("clipgroup")`, авто-длина через `contentEndExcept(ids)`, `ClipGroupEdge`.
+  - Миниатюры: `requestThumb` — `shownRel`/`cellPath`, `liveCellThumbs.put`; `thumbRetry` (`THUMB_RETRY_MAX` = 12, `THUMB_RETRY_MS` = 400); `frameThumb` предпочитает живую; `liveThumbDiskChanged` после записи PNG (`writePaintedLayer`, `liqSave`).
+  - `_frameBounds`, `_hasCamera` (обновляется в `rebuildLayers`).
+- **`TimelinePanel`:** `TlIcon` — `TooltipBox`/`PlainTooltip` по долгому нажатию (если нет своего `onLong`); `TlDivider`; жест линейки `awaitEachGesture` + `awaitLongPressOrCancellation` + `drag` для переноса флажка; подписи — `drawText` с многоточием; `FlagDialog`, `FlagListDialog`, `TimelineRenameDialog` (двойной тап по строке).
+- **`MainScreen`:** `FrameBoundsLayer` (`CanvasBounds.persistentShown`, `persistentDim`: 0,5 с камерой, иначе `DIM_ALPHA`); `SelectionTransformLayer` при включённых границах рисует их всегда.
+- **Уроки:** «Камера: Pan и Zoom» (8 шагов), «Флажки, ножницы и плашки»; у поля «Глубина (параллакс)» — `coachTarget`.
+- **Версия:** `versionCode` 84, `versionName` "0.8.4".
+- **Переводы:** +42 строки (RU/EN/zh-CN/ja), всего 3613.
+- **Тесты:** `Release084TimelineFlagsTest` (17). `Release056Test` — заголовок 0.4.8–0.8.4.
+
 #### 0.8.3: слои и рисунки сразу видны на таймлайне, защита плашек от случайного касания
 
 - **Новый ключ `vt_app`:** `ClipEdgeGate.PREF` = `timeline_clip_guard` (Boolean, по умолчанию `ClipEdgeGate.DEFAULT` = выкл.) — «Защита плашек от случайного касания». Переключатель в `TimelineSettingsDialog` (`guard0`/`onGuard`; `clipGuardPref()`/`clipGuardWriter()`, применяется сразу, как подтяжка). Состояние панели — `clipGuard` → `clipGuardNow` в `clipGestures(guard = …)`. Попадает в Backup (кодируется весь `vt_app`). Формат `.tsproj`, кисти и экспорт не менялись.

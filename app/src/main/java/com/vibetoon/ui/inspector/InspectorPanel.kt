@@ -585,7 +585,7 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
         // глубина для параллакса слоя-камеры: 0 - на плоскости камеры, больше - дальше
         if (s.count == 1) {
             val depth = vm.layerPropsOf(s.id).depth
-            NumberField("Глубина (параллакс)", depth, "", on, { vm.setDepth(s.id, it) }, Modifier.fillMaxWidth(), perPx = 0.02f, min = -0.5f, max = 5f)
+            NumberField("Глубина (параллакс)", depth, "", on, { vm.setDepth(s.id, it) }, Modifier.fillMaxWidth().coachTarget("Глубина (параллакс)"), perPx = 0.02f, min = -0.5f, max = 5f)
         }
         // Опорная точка (пивот): перетаскивается на холсте, здесь - координаты и быстрые действия
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

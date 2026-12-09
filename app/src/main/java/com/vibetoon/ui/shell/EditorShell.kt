@@ -835,7 +835,7 @@ private fun EdgeHandle(open: Boolean, leftHanded: Boolean, phone: Boolean, onCli
 /** Рамка находится в том же Popup и layout, что и пункт меню: скролл/поворот не меняет её систему координат. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun CoachMenuItem(label: String, highlight: Boolean, onClick: () -> Unit) {
+private fun CoachMenuItem(label: String, highlight: Boolean, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     androidx.compose.runtime.DisposableEffect(highlight) {
         onDispose { if (highlight) Coach.popupTargetVisible = false }
@@ -852,6 +852,7 @@ private fun CoachMenuItem(label: String, highlight: Boolean, onClick: () -> Unit
             androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "popup-coach-alpha")
     DropdownMenuItem(
         text = { Text(label) }, onClick = onClick,
+        trailingIcon = trailing?.let { ic -> { Icon(ic, null) } },   // 0.8.4: галочка переключателя («Границы кадра»)
         modifier = Modifier.bringIntoViewRequester(requester).onGloballyPositioned { coordinates ->
             if (highlight) {
                 val r = coordinates.boundsInWindow()
@@ -928,6 +929,9 @@ private fun TopBar(
                     CoachMenuItem("Окно референса…", highlight = coachTarget == "Окно референса…") { actions = false; add.reference() }
                     HorizontalDivider()
                     CoachMenuItem("Сбросить вид холста", highlight = coachTarget == "Сбросить вид холста") { actions = false; vm.resetCamera() }   // 0.4.3: цель урока о холсте
+                    // 0.8.4: постоянные границы кадра (обводка и затемнение за кадром), как рамка камеры в ToonSquid
+                    val frameBoundsOn by vm.frameBounds.collectAsStateWithLifecycle()
+                    CoachMenuItem("Границы кадра", highlight = coachTarget == "Границы кадра", trailing = if (frameBoundsOn) Icons.Default.Check else null) { vm.toggleFrameBounds() }
                     DropdownMenuItem(text = { Text("Повернуть холст на 90°") }, onClick = { actions = false; vm.rotateCamera90() })
                     DropdownMenuItem(text = { Text("Сбросить поворот холста (0°)") }, onClick = { actions = false; vm.resetCameraRotation() })
                     DropdownMenuItem(text = { Text("Отразить холст по горизонтали") }, onClick = { actions = false; vm.flipCameraX() })

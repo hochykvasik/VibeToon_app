@@ -3249,4 +3249,46 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 {} · плашка слоя: кадры {}–{}|{} · layer clip: frames {}–{}
 Защита плашек от случайного касания|Protect clips from accidental touches
 Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях|Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length
+Откройте «Действия» (или ⊕ над списком слоёв) и выберите «Камера (Pan & Zoom)». В проекте одна камера: это отдельный слой, он не рисуется - в кадр попадает то, что видит камера.|Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.
+Кадр и его границы|The frame and its bounds
+Кадр - это то, что попадёт в экспорт. Он обведён рамкой, всё за ним затемнено; с камерой затемнение сильнее. Рамку включает и выключает «Границы кадра» в «Действиях». Зум, сдвиг и поворот холста пальцами меняют только ваш взгляд в редакторе, не экспорт; «Сбросить вид холста» вернёт исходный вид.|The frame is what goes into the export. It has an outline and everything outside it is dimmed; with a camera the dimming is stronger. “Frame bounds” in “Actions” turns the outline on and off. Zooming, panning and rotating the canvas with your fingers only changes your view in the editor, not the export; “Reset canvas view” restores the original view.
+Границы кадра|Frame bounds
+Положение камеры|Camera position
+Выберите слой камеры в списке и во вкладке «Свойства» измените X и Y. Камера едет вправо - сцена в кадре едет влево; вверх - сцена уходит вниз. Так и должно быть: сцена стоит, двигается взгляд.|Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.
+Приближение и поворот|Zoom and rotation
+Scale X - приближение камеры: 100% - весь кадр, 200% - вдвое ближе, 50% - вдвое дальше. Rotation наклоняет камеру: сцена в кадре поворачивается в обратную сторону вокруг центра кадра.|Scale X is the camera zoom: 100% is the whole frame, 200% is twice as close, 50% is twice as far. Rotation tilts the camera: the scene in the frame turns the opposite way around the frame center.
+Ключи движения|Motion keys
+Поставьте плейхед на начало и нажмите «◆ Add Key». Перейдите на другой кадр, измените X, Y, Scale X или Rotation - появится второй ключ, и камера плавно проедет между ними. Ромбы ключей камеры можно двигать на её строке таймлайна.|Put the playhead at the start and tap “◆ Add Key”. Go to another frame and change X, Y, Scale X or Rotation - a second key appears and the camera glides between them. Camera key diamonds can be moved on its timeline row.
+Плавность движения|Smooth motion
+Выберите ромб ключа и нажмите «Кривые (Easing)»: «Плавное начало», «Плавный конец» или своя кривая. Камера разгоняется и тормозит мягко, без рывков.|Select a key diamond and tap “Curves (Easing)”: “Ease in”, “Ease out” or a custom curve. The camera speeds up and slows down softly, without jerks.
+Параллакс|Parallax
+У других слоёв во вкладке «Свойства» есть «Глубина (параллакс)»: 0 - слой движется вместе с камерой полностью, чем больше - тем дальше слой и тем меньше он сдвигается и приближается. Так фон отстаёт от персонажа.|Other layers have “Depth (parallax)” on the “Properties” tab: at 0 the layer follows the camera fully; the higher the value, the farther the layer and the less it shifts and zooms. This way the background lags behind the character.
+Под музыку и проверка|To the music and checking
+Поставьте флажки «Маркер кадра» на долях музыки и ставьте ключи камеры на флажках. Нажмите «Играть»: кадр в рамке - ровно то, что будет в экспорте.|Place “Frame marker” flags on the music beats and put camera keys on the flags. Tap “Play”: the outlined frame is exactly what the export will contain.
+Камера не меняет размер кадра: размер экспорта задаётся размером проекта.|The camera does not change the frame size: the export size is set by the project size.
+Флажки, ножницы и плашки|Flags, scissors and clips
+Разметка под музыку и правка нескольких слоёв сразу|Marking up to music and editing several layers at once
+Поставьте флажки|Place flags
+Нажмите «Маркер кадра» - на плейхеде появится оранжевый флажок; ещё раз - флажок убран. «Предыдущий маркер» и «Следующий маркер» переводят плейхед к соседнему флажку.|Tap “Frame marker” - an orange flag appears at the playhead; tap again to remove it. “Previous marker” and “Next marker” move the playhead to the neighboring flag.
+Подпишите и перенесите флажок|Label and move a flag
+Тап по флажку на линейке переводит к нему плейхед, второй тап открывает меню: подпись (например, припев или поза 2), «Перейти», «На плейхед», «Удалить флажок». Удерживайте флажок и ведите по линейке, чтобы перенести его. Все правки флажков отменяются кнопкой Undo и сохраняются в проекте.|Tapping a flag on the ruler moves the playhead to it; a second tap opens a menu: a label (for example, chorus or pose 2), “Go to”, “To playhead”, “Delete flag”. Hold a flag and slide along the ruler to move it. All flag edits can be undone with Undo and are saved in the project.
+Долгое нажатие на кнопку флажка открывает список всех флажков проекта.|A long press on the flag button opens the list of all flags in the project.
+Ножницы по выделению|Scissors on the selection
+Выделите несколько слоёв (долгое нажатие на строку таймлайна) и нажмите «Разрезать клип»: разрежутся все плашки, внутри которых стоит плейхед, одним шагом Undo. Слои, где плейхед вне плашки, не меняются. Если выделены рисунки покадрового слоя, режутся их экспозиции.|Select several layers (long press a timeline row) and tap “Split clip”: every clip the playhead is inside is split, as one Undo step. Layers where the playhead is outside the clip stay unchanged. If drawings of a frame-by-frame layer are selected, their exposures are split.
+Края всех выделенных плашек|Edges of all selected clips
+При нескольких выделенных слоях потяните край любой из их плашек: тот же край сдвинется у всех выделенных сразу. Ни одна плашка не станет короче кадра и не выйдет за проект - упёрлась одна, стоят все.|With several layers selected, drag the edge of any of their clips: the same edge moves on all selected clips at once. No clip gets shorter than one frame or goes past the project - when one hits a limit, all stop.
+Свёртка групп и имена|Collapsing groups and names
+Тап по строке группы сворачивает её и в списке слоёв, и на таймлайне - на анимацию и видимость это не влияет. Двойной тап по имени слоя или группы на таймлайне открывает «Имя слоя».|Tapping a group row collapses it both in the layer list and on the timeline - animation and visibility are not affected. A double tap on a layer or group name on the timeline opens “Layer name”.
+Флажки удобно ставить на доли музыки: края плашек и ключи прилипают к ним при включённом «Магнит».|Flags are handy on music beats: clip edges and keys snap to them while “Magnet” is on.
+Флажок {}|Flag {}
+Флажок убран|Flag removed
+Плейхед вне плашек выбранных слоёв: поставьте его внутри плашки|The playhead is outside the clips of the selected layers: place it inside a clip
+Плейхед вне выделенных рисунков: поставьте его внутри экспозиции рисунка|The playhead is outside the selected drawings: place it inside a drawing's exposure
+Разрезано рисунков: {} (кадр {})|Drawings split: {} (frame {})
+Флажок|Flag
+Подпись флажка|Flag label
+На плейхед|To playhead
+Удалить флажок|Delete flag
+Флажки|Flags
+Флажков нет: поставьте флажок кнопкой с флажком на плейхеде|No flags yet: place one at the playhead with the flag button
 """

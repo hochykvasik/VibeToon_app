@@ -297,7 +297,9 @@ data class ProjectData(
      * 0.6.1: начатые черновики ручной сетки (точки и линии, ещё не заполненные «Автозаполнением»): id слоя -> черновик.
      * Хранятся в «meshDrafts»; старые версии приложения это поле пропускают, их сетки читаются как раньше.
      */
-    val meshDrafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap()
+    val meshDrafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap(),
+    /** 0.8.4: подписи флажков таймлайна (кадр -> подпись, см. TimelineFlags); в файле - «markerNames». */
+    val markerNames: Map<Int, String> = emptyMap()
 ) {
     fun animation() = Animation(ProjectSettings(meta.fps, meta.durationFrames), tracks)
 }
