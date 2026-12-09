@@ -233,6 +233,36 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.3: слои и рисунки сразу видны на таймлайне, защита плашек от случайного касания
+
+- **Новый ключ `vt_app`:** `ClipEdgeGate.PREF` = `timeline_clip_guard` (Boolean, по умолчанию `ClipEdgeGate.DEFAULT` = выкл.) — «Защита плашек от случайного касания». Переключатель в `TimelineSettingsDialog` (`guard0`/`onGuard`; `clipGuardPref()`/`clipGuardWriter()`, применяется сразу, как подтяжка). Состояние панели — `clipGuard` → `clipGuardNow` в `clipGestures(guard = …)`. Попадает в Backup (кодируется весь `vt_app`). Формат `.tsproj`, кисти и экспорт не менялись.
+- **`domain/anim/TimelineReveal`:**
+  - `coverClip(clip, from, to, duration, onlyIfStartOutside)` — плашка, расширенная до отрезка `[from, to)`, или `null`. `null` возвращается, если отрезок уже внутри, плашка со скоростью ≠ 1, реверсом, стоп-кадром или циклом, или если при `onlyIfStartOutside` начало внутри. Результат — `Clip.clamped` с сохранением полей.
+  - `cellRange(cells, frame, duration, fallbackLen)` — `[start, end)` рисунка на кадре. Конец — `hold`, иначе до следующего рисунка, но не дальше `fallbackLen`.
+  - `newIds(before, after)` — пусто при первом построении.
+  - `expandFor(ids, layers, collapsed)` — без групп-предков. Если раскрывать нечего, возвращает тот же объект; циклы обрабатываются безопасно.
+  - `keyModeIds` и `keyModeRows(rows, keyed, cellIds, selection)` — к слоям с ключами добавляются слои с рисунками и выбранные слои (только `LayerKind.LAYER`), группы-предки добавляет `KeyMode.rows`.
+  - `cellStrip(spanStart, spanEnd, clipStart, clipEnd)` — рисунок внутри плашки обрезается её краем (как раньше); рисунок целиком за плашкой показывается своей длиной с флагом «за плашкой».
+  - `rowScrollTarget(top, bottom, scroll, viewport, max, newSelection)` — при новом выборе прокрутка к верху строки (как раньше), иначе только если строка не видна.
+- **`MainViewModel`:**
+  - `commitCellEdit(..., reveal, revealIfOutside)` — после `followCellKeys` вызывается `coverClip`, затем `storeClip` до `rebuildLayers`, всё в той же записи Undo. Сообщение дополняется «{} · плашка слоя: кадры {}–{}».
+  - Вызовы: `addEmptyFrameAt` и `duplicateFrame` — `cellRange(edit.cells, edit.target, edit.duration, hold)`. `moveFrameCell` — `cellRange(…, _frameHold.value)`, `revealIfOutside = true`. `pasteFrames` — `intArrayOf(at, at + clip.span)`. `deleteFrame`, `cut`, ручки длины и группы — без `reveal`.
+  - `rebuildLayers` — `knownLayerIds`, `newIds`, затем `expandFor` перед `rebuildRows()`. Сброс в `resetEditor()` и перед первым построением PSD (`defaultCollapsed` сохраняется).
+  - `editMarkers` — `if (cellMoves.isNotEmpty()) rebuildLayers()`: пересчёт `cellMap`, `cellSpans` и `cellFileIndex`.
+- **`TimelinePanel`:**
+  - `shownRows` — `TimelineReveal.keyModeRows(rows, keyedIds, cellMap.keys, selection)`.
+  - Полоска рисунка — `cellStrip` (рисунок за плашкой затеняется `hiddenCellShade`).
+  - Прокрутка к выбранной строке — `LaunchedEffect(selected, selIndex)` и `withFrameNanos`, затем `rowScrollTarget`.
+  - `clipGestures` — `awaitClipGate` (`ClipEdgeGate.decide`). Касание края по-прежнему забирается, а движения до решения — нет. При защите действует `withTimeoutOrNull(HOLD_MS)` (таймаут — «тянуть», `onArm` даёт вибрацию). Первый шаг считается от точки решения.
+  - `cellDragGestures` — `ClipEdgeGate.verticalFirst` отменяет жест до решения.
+- **`domain/input/ClipEdgeGate`:**
+  - `decide(dx, dy, elapsedMs, slop, guard, pressed)` → `WAIT`/`DRAG`/`SCROLL`/`RELEASED`. Сдвиг по `hypot` больше `slop` и `|dy| ≥ |dx|` — прокрутка. Без защиты — `DRAG` при горизонтальном сдвиге. С защитой: сдвиг раньше `HOLD_MS` = 280 мс — прокрутка, удержание — `DRAG`.
+  - `verticalFirst(dx, dy, slop)`.
+- **`InspectorPanel.NumberField`:** до начала протяжки `ClipEdgeGate.verticalFirst` прекращает жест, и значение не меняется.
+- **Версия:** `versionCode` 83, `versionName` "0.8.3".
+- **Переводы:** +3 строки (RU/EN/zh-CN/ja), всего 3571.
+- **Тесты:** `Release083TimelineRevealTest` (24). `Release056Test` — заголовок 0.4.8–0.8.3; `Release082DeformRotateTest` — версия «0.8.2 или новее».
+
 #### 0.8.2: ручка поворота рамки выделения, плавные кисти деформации
 
 - **Новых настроек и ключей `vt_app` нет.** Формат `.tsproj`, Backup, кисти и экспорт не менялись.

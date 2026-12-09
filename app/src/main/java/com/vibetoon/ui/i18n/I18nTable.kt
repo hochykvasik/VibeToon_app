@@ -3185,6 +3185,8 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Выделение пустое: обведите область чуть крупнее или приблизьте холст" to R.string.ui_the_selection_is_empty_outline_a_sli,
     "Круг курсора по нажиму" to R.string.ui_cursor_circle_follows_pressure,
     "Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера" to R.string.ui_lighter_pressure_smaller_circle_hard,
+    "Защита плашек от случайного касания" to R.string.ui_protect_clips_from_accidental_touche,
+    "Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях" to R.string.ui_clip_edges_and_clip_moving_respond_o,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -3414,6 +3416,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^(.+?):\\ теперь\\ корневая\\ кость\$" to R.string.ui_now_a_root_bone,
     "^PSD\\ «(.+?)»\\ вставлен:\\ слоёв\\ (.+?)\$" to R.string.ui_psd_inserted_layers,
     "^Ключи\\ костей\\ на\\ кадре:\\ (.+?)\$" to R.string.ui_bone_keys_on_frame,
+    "^(.+?)\\ ·\\ плашка\\ слоя:\\ кадры\\ (.+?)–(.+?)\$" to R.string.ui_layer_clip_frames,
     "^Текст\\ не\\ отрисовался:\\ (.+?)\$" to R.string.ui_the_text_was_not_drawn,
     "^Пустой\\ кадр\\ добавлен:\\ (.+?)\$" to R.string.ui_empty_frame_added,
     "^Группа\\ создана:\\ слоёв\\ (.+?)\$" to R.string.ui_group_created_layers,

@@ -3522,6 +3522,9 @@ Frame around the selection: inside moves, corners and sides resize, the circle a
 The selection is empty: outline a slightly larger area or zoom in on the canvas|選択範囲が空です：少し大きめに囲むか、キャンバスを拡大してください
 Cursor circle follows pressure|カーソルの円を筆圧に合わせる
 Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|筆圧が弱いほど円は小さく、強いほど大きくなります（ブラシサイズの 30 %～100 %）。オフにすると円の大きさは一定です
+{} · layer clip: frames {}–{}|{} · レイヤーのクリップ：{}–{} フレーム
+Protect clips from accidental touches|クリップを誤タッチから保護
+Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ - 横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません
 """
 
 JA_BY_RU = r"""

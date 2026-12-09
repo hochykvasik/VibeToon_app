@@ -3569,4 +3569,7 @@
     <string name="ui_the_selection_is_empty_outline_a_sli">The selection is empty: outline a slightly larger area or zoom in on the canvas</string>
     <string name="ui_cursor_circle_follows_pressure">Cursor circle follows pressure</string>
     <string name="ui_lighter_pressure_smaller_circle_hard">Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size</string>
+    <string name="ui_layer_clip_frames">{} · layer clip: frames {}–{}</string>
+    <string name="ui_protect_clips_from_accidental_touche">Protect clips from accidental touches</string>
+    <string name="ui_clip_edges_and_clip_moving_respond_o">Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length</string>
 </resources>

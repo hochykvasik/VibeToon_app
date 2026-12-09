@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.input.pointer.PointerEventPass
+import com.vibetoon.domain.input.ClipEdgeGate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -169,6 +170,11 @@ fun TimelinePanel(
     // 0.3.6: выделенные рисунки (буфер) и время, когда долгое нажатие взял рисунок (долгое нажатие строки тогда молчит)
     val cellPickAll by vm.cellPick.collectAsStateWithLifecycle()
     val cellLongAt = remember { longArrayOf(0L) }
+    // 0.8.3: «Защита плашек от случайного касания» (Настройки таймлайна; ClipEdgeGate.PREF, по умолчанию выкл.)
+    val clipGuard0 = clipGuardPref()
+    val writeClipGuard = clipGuardWriter()
+    var clipGuard by remember { mutableStateOf(clipGuard0) }
+    val clipGuardNow = rememberUpdatedState(clipGuard)
     val symMarkers by vm.symMarkers.collectAsStateWithLifecycle()
     val waves by vm.waveforms.collectAsStateWithLifecycle()
     // пакет 11: плёнка кадров и волна звука на полосах видео-клипов
@@ -232,7 +238,10 @@ fun TimelinePanel(
     val keyedIds = remember(rows, animation, timeKeyMap, keyMode) {
         if (!keyMode) emptySet() else com.vibetoon.domain.anim.KeyMode.keyed(rows.map { it.layer.id }, animation.tracks, timeKeyMap)
     }
-    val shownRows = remember(rows, keyedIds, keyMode) { if (keyMode) com.vibetoon.domain.anim.KeyMode.rows(rows, keyedIds) else rows }
+    // 0.8.3: в режиме ключей видны и покадровые слои (их рисунки), и выбранный слой - новый слой не пропадает (TimelineReveal)
+    val shownRows = remember(rows, keyedIds, keyMode, cellMap, selection) {
+        if (keyMode) com.vibetoon.domain.anim.TimelineReveal.keyModeRows(rows, keyedIds, cellMap.keys, selection) else rows
+    }
     val duration = animation.settings.durationFrames
     // 0.4.1: показанная длина: пока тянут ручку рамки рисунка - будущая (жесты и масштаб - по настоящей длине)
     val shownDuration = liveDuration ?: duration
@@ -592,9 +601,20 @@ fun TimelinePanel(
         }
         val rowOffsetsNow = rememberUpdatedState(rowOffsetsPx)
         fun layerRowH(i: Int) = (layerRowHeightsDp.getOrNull(i) ?: com.vibetoon.domain.ui.TimelineRows.ROW_DP).dp
-        LaunchedEffect(selected) {
-            val i = shownRows.indexOfFirst { it.layer.id == selected }
-            if (i >= 0) vScroll.animateScrollTo(com.vibetoon.domain.ui.TimelineRows.top(i, rowOffsetsNow.value).toInt().coerceAtMost(vScroll.maxValue))
+        // 0.8.3: новая строка (слой создан, строки пересобраны) - сначала кадр раскладки, чтобы maxValue прокрутки уже
+        // учитывал её; строка выбранного слоя, сменившая место, доезжает в видимую часть, только если она не видна
+        val selIndex = shownRows.indexOfFirst { it.layer.id == selected }
+        val lastSel = remember { intArrayOf(Int.MIN_VALUE) }
+        LaunchedEffect(selected, selIndex) {
+            val i = selIndex
+            val newSelection = lastSel[0] != (selected ?: -1)
+            lastSel[0] = selected ?: -1
+            if (i < 0) return@LaunchedEffect
+            androidx.compose.runtime.withFrameNanos { }
+            val top = com.vibetoon.domain.ui.TimelineRows.top(i, rowOffsetsNow.value).toInt()
+            val bottom = com.vibetoon.domain.ui.TimelineRows.top(i + 1, rowOffsetsNow.value).toInt()
+            com.vibetoon.domain.anim.TimelineReveal.rowScrollTarget(top, bottom, vScroll.value, vViewportPx, vScroll.maxValue, newSelection)
+                ?.let { vScroll.animateScrollTo(it) }
         }
         val contentW = frameW * shownDuration
         val measurer = rememberTextMeasurer()
@@ -604,6 +624,7 @@ fun TimelinePanel(
         val playheadColor = Color(0xFFE53935)
         val markerColor = Color(0xFFFB8C00)
         val cellColor = Color(0xFF26C6DA)
+        val hiddenCellShade = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)   // 0.8.3: рисунок за плашкой
         var viewportPx by remember { mutableIntStateOf(0) }
         val frameState = frameS
         val frameWPxNow = rememberUpdatedState(frameWPx)
@@ -1127,7 +1148,7 @@ fun TimelinePanel(
                                           liveDuration = r?.takeIf { it.size >= 6 }?.let { vm.previewCellResizeDuration(it[0], it[1], it[4], it[5]) }
                                       },
                                           onLong = { cellLongAt[0] = android.os.SystemClock.uptimeMillis(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) { cellDrag = it })
-                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, cellOwns = if (cellDragOn) spansNow else null, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
+                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, cellOwns = if (cellDragOn) spansNow else null, guard = clipGuardNow, onArm = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
                                 .background(
                                     when {
                                         isSel -> accent.copy(alpha = 0.12f)
@@ -1197,7 +1218,9 @@ fun TimelinePanel(
                                 val selCell = if (isSel) tp.spanAt(cs, frame) else null
                                 cs.forEach { sp ->
                                     val s = sp[0]
-                                    val end = minOf(sp[1], bx1.div(frameWPx).toInt().coerceAtLeast(s + 1)).toFloat()
+                                    // 0.8.3: рисунок целиком за плашкой - своей длиной и бледно (раньше - чёрточка в 1 кадр, не видно)
+                                    val strip = com.vibetoon.domain.anim.TimelineReveal.cellStrip(s, sp[1], clip.start, clip.end)
+                                    val end = strip.second.toFloat()
                                     val x0 = s * frameWPx
                                     val xe = (end * frameWPx).coerceAtLeast(x0 + frameWPx)
                                     drawRect(cellColor.copy(alpha = 0.25f), Offset(x0, cy), androidx.compose.ui.geometry.Size(xe - x0, ch))
@@ -1213,6 +1236,7 @@ fun TimelinePanel(
                                         drawRect(cellColor, Offset(tx, tileTop), androidx.compose.ui.geometry.Size(tw, tileH), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                                     } else drawRect(cellColor, Offset(x0, cy), androidx.compose.ui.geometry.Size(frameWPx.coerceAtLeast(6f), ch))
                                     drawLine(cellColor, Offset(xe, cy), Offset(xe, cy + ch), strokeWidth = 1.5f)
+                                    if (strip.third) drawRect(hiddenCellShade, Offset(x0, tileTop), androidx.compose.ui.geometry.Size(xe - x0, tileH))
                                     // 0.3.6: выделенный для буфера рисунок - голубая заливка и рамка
                                     if (cellPickAll?.first == l.id && s in cellPickAll!!.second) {
                                         drawRect(PICKED_CELL_COLOR.copy(alpha = 0.22f), Offset(x0, tileTop), androidx.compose.ui.geometry.Size(xe - x0, tileH))
@@ -1464,7 +1488,8 @@ fun TimelinePanel(
         }
         }
     }
-    if (showSettings) TimelineSettingsDialog(duration, fps, vm::setTimeline, vm.autoTimelineLength(), vm::setAutoTimelineLength) { showSettings = false }
+    if (showSettings) TimelineSettingsDialog(duration, fps, vm::setTimeline, vm.autoTimelineLength(), vm::setAutoTimelineLength,
+        guard0 = clipGuard, onGuard = { clipGuard = it; writeClipGuard(it) }) { showSettings = false }
     if (showScenes) ScenesDialog(vm, scenes, activeSc ?: sceneNow, activeSc != null, fps, scenePlayOnly) { showScenes = false }
     if (showHierarchy) TransformHierarchyDialog(vm, selected) { showHierarchy = false }
     selected?.let { sid -> if (showKeyList) KeyListDialog(vm, sid) { showKeyList = false } }
@@ -1538,10 +1563,12 @@ private fun FrameField(frame: Int, fps: Int, max: Int, onFrame: (Int) -> Unit) {
 @Composable
 private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) -> Unit, autoLength0: Boolean = true,
                                    onAutoLength: (Boolean) -> Unit = {}, pull0: Boolean = framePullPref(),
-                                   onPull: (Boolean) -> Unit = framePullWriter(), onDismiss: () -> Unit) {
+                                   onPull: (Boolean) -> Unit = framePullWriter(), guard0: Boolean = false,
+                                   onGuard: (Boolean) -> Unit = {}, onDismiss: () -> Unit) {
     var frames by remember { mutableStateOf(duration.toString()) }
     var autoLength by remember { mutableStateOf(autoLength0) }
     var pull by remember { mutableStateOf(pull0) }
+    var guard by remember { mutableStateOf(guard0) }
     var rate by remember { mutableStateOf(fps.toString()) }
     var time by remember { mutableStateOf(TimeFormat.durationText(duration, fps)) }
     val f = com.vibetoon.domain.anim.FrameRates.parse(rate)
@@ -1629,6 +1656,15 @@ private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) 
             }
             androidx.compose.material3.Switch(checked = pull, onCheckedChange = { pull = it; onPull(it) })
         }
+        // 0.8.3: защита плашек от случайного касания (как подтяжка - применяется сразу)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Защита плашек от случайного касания", fontSize = 14.sp)
+                Text("Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            }
+            androidx.compose.material3.Switch(checked = guard, onCheckedChange = { guard = it; onGuard(it) })
+        }
         if (f != null && com.vibetoon.domain.anim.FrameRates.exceedsDisplay(f, refresh))
             Text("Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все"
                 .replace("{}", com.vibetoon.domain.anim.FrameRates.shownPerSecond(f, refresh).toString()),
@@ -1659,6 +1695,29 @@ private fun framePullWriter(): (Boolean) -> Unit {
                 ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).edit()
                     .putBoolean(com.vibetoon.domain.project.FrameRipple.PREF_PULL, on).apply()
             }
+            Unit
+        }
+    }
+}
+
+/** 0.8.3: «Защита плашек от случайного касания» - значение из настроек (vt_app, по умолчанию выкл.). */
+@Composable
+private fun clipGuardPref(): Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember(ctx) {
+        runCatching {
+            ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean(ClipEdgeGate.PREF, ClipEdgeGate.DEFAULT)
+        }.getOrDefault(ClipEdgeGate.DEFAULT)
+    }
+}
+
+/** 0.8.3: запись настройки защиты плашек. */
+@Composable
+private fun clipGuardWriter(): (Boolean) -> Unit {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember(ctx) {
+        { on: Boolean ->
+            runCatching { ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).edit().putBoolean(ClipEdgeGate.PREF, on).apply() }
             Unit
         }
     }
@@ -1771,6 +1830,8 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                     val c = ev.changes.firstOrNull { it.id == down.id }
                     if (c == null || ev.changes.any { it.id != down.id && it.pressed }) { cancelled = true; return@withTimeoutOrNull true }
                     if (!c.pressed) { released = true; return@withTimeoutOrNull true }
+                    // 0.8.3: жест ушёл по вертикали (прокрутка строк) - ни длина, ни перенос рисунка (ClipEdgeGate.verticalFirst)
+                    if (ClipEdgeGate.verticalFirst(c.position.x - down.position.x, c.position.y - down.position.y, slop)) { cancelled = true; return@withTimeoutOrNull true }
                     if (hit.mode != 3) c.consume()
                     if (abs(c.position.x - down.position.x) > slop) {
                         if (hit.mode == 3 && !hit.instant) { cancelled = true; return@withTimeoutOrNull true }   // быстрый свайп по телу - плашке (перенос всей плашки) и прокрутке, как раньше
@@ -1834,13 +1895,34 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
     }
 
 /**
+ * 0.8.3: решение по касанию плашки ([com.vibetoon.domain.input.ClipEdgeGate.decide]) и X пальца в момент решения.
+ * Сдвиг, после которого решено «тянуть», забирается (прокрутка его не получает); до решения движения не трогаются.
+ */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitClipGate(
+    down: androidx.compose.ui.input.pointer.PointerInputChange, slop: Float, guard: Boolean
+): Pair<ClipEdgeGate.Decision, Float> {
+    while (true) {
+        val ev = awaitPointerEvent(PointerEventPass.Initial)
+        val c = ev.changes.firstOrNull { it.id == down.id } ?: return ClipEdgeGate.Decision.RELEASED to down.position.x
+        // рисунок или второй палец (щипок) забрали касание - плашку не трогаем
+        if (c.isConsumed || ev.changes.any { it.id != down.id && it.pressed }) return ClipEdgeGate.Decision.SCROLL to c.position.x
+        val d = ClipEdgeGate.decide(c.position.x - down.position.x, c.position.y - down.position.y, c.uptimeMillis - down.uptimeMillis, slop, guard, c.pressed)
+        if (d != ClipEdgeGate.Decision.WAIT) {
+            if (d == ClipEdgeGate.Decision.DRAG) c.consume()
+            return d to c.position.x
+        }
+    }
+}
+
+/**
  * Края и перенос плашки слоя. 0.4.3: палец у края окна таймлайна - таймлайн сам прокручивается ([edgeScroll] в [scope]),
  * плашка едет вместе с ним; с «Авто-длиной» плашка уходит за конец проекта и проект растёт вживую (одна запись Undo).
  * Позиция пальца считается от абсолютной координаты в содержимом, а не суммой приращений: прокрутка не даёт рывков.
  */
 private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, selected: State<Boolean>, vm: MainViewModel,
                                   cellOwns: State<List<IntArray>>? = null,
-                                  scope: CoroutineScope? = null, hScroll: ScrollState? = null, viewportPx: () -> Int = { 0 }): Modifier =
+                                  scope: CoroutineScope? = null, hScroll: ScrollState? = null, viewportPx: () -> Int = { 0 },
+                                  guard: State<Boolean>? = null, onArm: () -> Unit = {}): Modifier =
     pointerInput(id, frameWPx) {
         val grab = HANDLE_GRAB_W.toPx()
         val edge = 48.dp.toPx()
@@ -1866,9 +1948,19 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
             }
             if (mode == 0) return@awaitEachGesture
             if (mode != 3) down.consume()
+            // 0.8.3: край и перенос - только осознанно ([com.vibetoon.domain.input.ClipEdgeGate]): сдвиг дальше порога касания
+            // и в основном по горизонтали (вертикаль - прокрутка строк), а с защитой - после удержания пальца на месте.
+            // Пока решения нет, движения не забираются - прокрутка таймлайна получает их как обычно.
+            val guardOn = guard?.value == true
+            val slop = viewConfiguration.touchSlop
+            // защита: удержали на месте HOLD_MS (таймер или событие без сдвига) - правка; сдвинули раньше - прокрутка
+            val (decision, startX) = if (ClipEdgeGate.waitsForHold(guardOn))
+                withTimeoutOrNull(ClipEdgeGate.HOLD_MS) { awaitClipGate(down, slop, true) } ?: (ClipEdgeGate.Decision.DRAG to down.position.x)
+            else awaitClipGate(down, slop, false)
+            if (decision != ClipEdgeGate.Decision.DRAG) return@awaitEachGesture
+            if (guardOn) onArm()   // отклик: плашка «взята», дальше палец меняет её
             val anchor = if (mode == 2) ex else sx
-            var fingerX = down.position.x
-            var dragging = mode != 3
+            var fingerX = startX
             var lastF = Int.MIN_VALUE
             val th = (10.dp.toPx() / frameWPx).roundToInt().coerceAtLeast(1)
             fun apply() {
@@ -1885,14 +1977,17 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
             }
             var job: Job? = null
             try {
+                // первый шаг - сразу из точки решения (край идёт за пальцем от касания, порог кадры не «съедает»)
+                if (fingerX != down.position.x) {
+                    if (scope != null && hScroll != null)
+                        job = scope.edgeScroll(hScroll, viewportPx, edge, maxStep, { fingerX }) { used -> fingerX += used; apply() }
+                    apply()
+                }
                 while (true) {
                     val ev = awaitPointerEvent(PointerEventPass.Initial)
                     val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                     if (!c.pressed || c.isConsumed) break
                     fingerX = c.position.x
-                    if (!dragging) {
-                        if (abs(fingerX - down.position.x) > viewConfiguration.touchSlop) dragging = true else continue
-                    }
                     c.consume()
                     if (job == null && scope != null && hScroll != null)
                         job = scope.edgeScroll(hScroll, viewportPx, edge, maxStep, { fingerX }) { used -> fingerX += used; apply() }
