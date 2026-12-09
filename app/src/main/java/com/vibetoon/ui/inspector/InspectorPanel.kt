@@ -1087,6 +1087,10 @@ private fun NumberField(
                             val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                             if (!c.pressed) break
                             total += c.positionChange().x
+                            // 0.8.3: вертикальная прокрутка панели (палец ушёл в основном вверх/вниз) значение не трогает -
+                            // раньше считался только сдвиг по X, и диагональ при прокрутке сбивала, например, начало/конец клипа
+                            if (!scrubbing && com.vibetoon.domain.input.ClipEdgeGate.verticalFirst(c.position.x - down.position.x,
+                                    c.position.y - down.position.y, viewConfiguration.touchSlop)) break
                             if (!scrubbing && abs(total) > viewConfiguration.touchSlop) {
                                 scrubbing = true
                                 focusManager.clearFocus()

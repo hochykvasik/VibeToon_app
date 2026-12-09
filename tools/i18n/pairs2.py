@@ -3246,4 +3246,7 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 Выделение пустое: обведите область чуть крупнее или приблизьте холст|The selection is empty: outline a slightly larger area or zoom in on the canvas
 Круг курсора по нажиму|Cursor circle follows pressure
 Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера|Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size
+{} · плашка слоя: кадры {}–{}|{} · layer clip: frames {}–{}
+Защита плашек от случайного касания|Protect clips from accidental touches
+Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях|Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length
 """

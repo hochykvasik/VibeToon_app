@@ -3569,4 +3569,7 @@
     <string name="ui_the_selection_is_empty_outline_a_sli">Выделение пустое: обведите область чуть крупнее или приблизьте холст</string>
     <string name="ui_cursor_circle_follows_pressure">Круг курсора по нажиму</string>
     <string name="ui_lighter_pressure_smaller_circle_hard">Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера</string>
+    <string name="ui_layer_clip_frames">{} · плашка слоя: кадры {}–{}</string>
+    <string name="ui_protect_clips_from_accidental_touche">Защита плашек от случайного касания</string>
+    <string name="ui_clip_edges_and_clip_moving_respond_o">Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях</string>
 </resources>

@@ -3569,4 +3569,7 @@
     <string name="ui_the_selection_is_empty_outline_a_sli">選択範囲が空です：少し大きめに囲むか、キャンバスを拡大してください</string>
     <string name="ui_cursor_circle_follows_pressure">カーソルの円を筆圧に合わせる</string>
     <string name="ui_lighter_pressure_smaller_circle_hard">筆圧が弱いほど円は小さく、強いほど大きくなります（ブラシサイズの 30 %～100 %）。オフにすると円の大きさは一定です</string>
+    <string name="ui_layer_clip_frames">{} · レイヤーのクリップ：{}–{} フレーム</string>
+    <string name="ui_protect_clips_from_accidental_touche">クリップを誤タッチから保護</string>
+    <string name="ui_clip_edges_and_clip_moving_respond_o">レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ - 横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません</string>
 </resources>

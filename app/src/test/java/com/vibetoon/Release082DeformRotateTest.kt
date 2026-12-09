@@ -398,7 +398,7 @@ class Release082DeformRotateTest {
         assertTrue(res("values-zh-rCN").contains("拖动框上方的圆圈旋转"))
         assertTrue(res("values-ja").contains("枠の上の丸で回転"))
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 82") && gradle.contains("versionName = \"0.8.2\""))
+        assertTrue(Regex("versionCode = (8[2-9]|9\\d|\\d{3,})").containsMatchIn(gradle))   // 0.8.3: 0.8.2 или новее
         val log = file("../docs/CHANGELOG_RU.md").readText()
         assertTrue(log.contains("## 0.8.2") && log.contains("0.6.1–0.8.2"))
         assertTrue(file("../docs/RELEASE_NOTES_RU.md").readText().contains("Ручка поворота"))

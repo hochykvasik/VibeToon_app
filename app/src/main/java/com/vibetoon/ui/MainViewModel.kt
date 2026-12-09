@@ -493,6 +493,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val rows: StateFlow<List<TreeRow>> = _rows.asStateFlow()
     /** Свёрнутые группы дерева слоёв (по id папки). */
     private var collapsed: Set<Int> = emptySet()
+    /** 0.8.3: id слоёв прошлого построения дерева - новый слой раскрывает свои свёрнутые папки ([TimelineReveal.expandFor]). */
+    private var knownLayerIds: Set<Int> = emptySet()
     /** Цепочка в стиле Photoshop: true - масштаб пропорциональный, false - ScaleX и ScaleY отдельно. */
     private val _uniformScale = MutableStateFlow(true)
     val uniformScale: StateFlow<Boolean> = _uniformScale.asStateFlow()
@@ -804,6 +806,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _frame.value = 0
         _rows.value = emptyList()
         collapsed = emptySet()
+        knownLayerIds = emptySet()   // 0.8.3: первое построение строк нового проекта не раскрывает его папки
         pivots = emptyMap()
         psdRef = null
         deletedPsd = emptySet()
@@ -1244,6 +1247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             _psdName.value = summary.name
             collapsed = LayerTree.defaultCollapsed(summary.layers)
+            knownLayerIds = emptySet()   // 0.8.3: слои PSD - не «новые»: папки, сохранённые свёрнутыми, остаются свёрнутыми
             rebuildLayers()
             selectLayer(null)
             val scene = SceneBuilder.buildTree(roots, canvasW, canvasH, transformsNow(), fit, textIds, leafPivots = pivotOverrides)
@@ -1319,6 +1323,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         textIds = media.filter { it.isText }.map { it.id }.toSet()
         roots = SceneTree.build(layers, pivotOverrides)
         pivots = computePivots(roots)
+        // 0.8.3: созданный слой (рисунок, покадровый, «+ Кадр» слоем-рисунком, дубль, вставка, Undo удаления) сразу виден
+        // на таймлайне - свёрнутые папки, в которые он попал, раскрываются
+        val ids = layers.mapTo(HashSet(layers.size * 2)) { it.id }
+        val fresh = com.vibetoon.domain.anim.TimelineReveal.newIds(knownLayerIds, ids)
+        knownLayerIds = ids
+        if (fresh.isNotEmpty()) collapsed = com.vibetoon.domain.anim.TimelineReveal.expandFor(fresh, layers, collapsed)
         rebuildRows()
         val fps = _animation.value.settings.fps
         _audio.value = media.filter { !it.isVisual }.map {
@@ -7636,6 +7646,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (it.kind == MediaKind.SYMBOL && it.symRef == gid && it.timeKeys.isNotEmpty()) media[k] = it.copy(timeKeys = SymbolForms.remapKeys(it.timeKeys, mv))
             }
             invalidateForms()
+            // 0.8.3: рисунки участников переехали - полоски рисунков таймлайна (cellMap/cellSpans) пересчитываются сразу
+            if (cellMoves.isNotEmpty()) rebuildLayers()
             pushScene(); updateCells(_frame.value)
         }
         if (nextSel != null) _markerSel.value = nextSel
@@ -8456,7 +8468,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * до нового конца.
      */
     private fun commitCellEdit(id: Int, edit: com.vibetoon.domain.project.FrameRipple.Edit, message: String, undoKey: String? = null,
-                               allowShrink: Boolean = false) {
+                               allowShrink: Boolean = false, reveal: IntArray? = null, revealIfOutside: Boolean = false) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
         // 0.5.6: подтяжка («−») и другие правки рисунков меняют рисунок под плейхедом через updateCells, без setFrame -
@@ -8483,6 +8495,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val oldCells = media[i].cells
         media[i] = media[i].copy(cells = edit.cells)
         followCellKeys(id, oldCells, oldDuration, edit.cells)   // 0.7.7: ключи едут вместе со своими рисунками
+        // 0.8.3: рисунок встал за край плашки слоя (плашка на отрезке, например между флажками) - плашка растёт ровно до
+        // него в той же записи Undo; иначе новый рисунок скрыт и на холсте, и на таймлайне ([TimelineReveal.coverClip])
+        if (reveal != null) _clips.value[id]?.let { c ->
+            com.vibetoon.domain.anim.TimelineReveal.coverClip(c, reveal[0], reveal[1], duration(), revealIfOutside)?.let { grown ->
+                storeClip(id, grown)
+                note = "$note · плашка слоя: кадры ${grown.start + 1}–${grown.end}"
+            }
+        }
         rebuildLayers()
         pushScene()
         markDirty()
@@ -8618,7 +8638,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }   // спринт 67: не оставлять лишний файл
                 _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
             }
-            commitCellEdit(m.id, edit, note ?: "Новый кадр: ${edit.target + 1}, длина $hold")
+            commitCellEdit(m.id, edit, note ?: "Новый кадр: ${edit.target + 1}, длина $hold",
+                reveal = com.vibetoon.domain.anim.TimelineReveal.cellRange(edit.cells, edit.target, edit.duration, hold))
           } finally { pendingEntryEnd() }
         }
     }
@@ -8646,7 +8667,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }   // спринт 67: не оставлять лишний файл
                 _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
             }
-            commitCellEdit(m.id, edit, "Кадр продублирован: ${edit.target + 1}")
+            commitCellEdit(m.id, edit, "Кадр продублирован: ${edit.target + 1}",
+                reveal = com.vibetoon.domain.anim.TimelineReveal.cellRange(edit.cells, edit.target, edit.duration, hold))
             followFxCells(m.id, mapOf(cur.file to listOf("assets/$name")), keepOld = true)   // 0.5.9 (дополнение): копия - с эффектами рисунка
           } finally { pendingEntryEnd() }
         }
@@ -8756,7 +8778,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ?: run { _state.value = UiState.Message("Рисунок нельзя перенести сюда"); return }
         if (_selected.value != m.id) selectLayer(m.id)
         val swapped = m.cells.any { it.start == to }
-        commitCellEdit(m.id, edit, if (swapped) "Рисунки поменялись местами: ${from + 1} ⇄ ${to + 1}" else "Рисунок перенесён: ${from + 1} → ${to + 1}")
+        commitCellEdit(m.id, edit, if (swapped) "Рисунки поменялись местами: ${from + 1} ⇄ ${to + 1}" else "Рисунок перенесён: ${from + 1} → ${to + 1}",
+            reveal = com.vibetoon.domain.anim.TimelineReveal.cellRange(edit.cells, edit.target, edit.duration, _frameHold.value), revealIfOutside = true)
     }
 
     // ---- 0.3.6: выделение рисунков и буфер (Копировать / Вырезать / Вставить) ----
@@ -8948,7 +8971,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = UiState.Message(if (!ok) "Не удалось скопировать рисунок" else "Слой изменился: рисунки не вставлены"); return@launch
             }
             _cellPick.value = null
-            commitCellEdit(m.id, edit, "Вставлено рисунков: ${names.size} с кадра ${at + 1}")
+            commitCellEdit(m.id, edit, "Вставлено рисунков: ${names.size} с кадра ${at + 1}", reveal = intArrayOf(at, at + clip.span))
             // 0.5.9 (дополнение): вставка в тот же слой - копии рисунков с эффектом получают его
             followFxCells(m.id, clip.entries.indices.groupBy({ clip.entries[it].file }, { "assets/${names[it]}" }), keepOld = true)
           } finally { pendingEntryEnd() }

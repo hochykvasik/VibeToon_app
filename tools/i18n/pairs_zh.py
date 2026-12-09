@@ -3525,6 +3525,9 @@ Frame around the selection: inside moves, corners and sides resize, the circle a
 The selection is empty: outline a slightly larger area or zoom in on the canvas|选区为空：请圈选稍大一些的区域，或放大画布
 Cursor circle follows pressure|光标圆圈随笔压变化
 Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|笔压越轻圆圈越小，越重越大（从笔刷大小的 30 % 到 100 %）。关闭后圆圈大小保持不变
+{} · layer clip: frames {}–{}|{} · 图层片段：第 {}–{} 帧
+Protect clips from accidental touches|防止误触改动片段
+Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|图层片段的边缘和移动仅在手指原地短按住后生效（有振动反馈）；快速滑动只滚动时间轴，不改变长度。关闭时水平拖动边缘立即生效。两种情况下垂直滚动都不会改变长度
 """
 
 ZH_BY_RU = r"""
