@@ -2,8 +2,8 @@ package com.vibetoon.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 
-/** Растровые инструменты левой панели: заливка, пипетка, выделение, смазка, перо (контур). */
-enum class RasterTool { FILL, PIPETTE, SELECT, SMUDGE, PATH, LASSO_FILL }
+/** Растровые инструменты левой панели: заливка, пипетка, выделение, смазка, перо (контур). 0.8.1: DEFORM - кисти деформации. */
+enum class RasterTool { FILL, PIPETTE, SELECT, SMUDGE, PATH, LASSO_FILL, DEFORM }
 
 /** Способ выделения: прямоугольник, овал, лассо, волшебная палочка. */
 enum class SelMode { RECT, OVAL, LASSO, WAND }
@@ -24,6 +24,13 @@ data class FillParams(val threshold: Int = 32, val expand: Int = 1, val gap: Int
 
 /** Параметры смазки: диаметр в пикселях слоя и сила (0..1). */
 data class SmudgeParams(val size: Float = 48f, val strength: Float = 0.6f)
+
+/**
+ * 0.8.1: кисти деформации (Сжатие, Расширение, Толкание, Вихрь - [com.vibetoon.domain.raster.DeformBrush]): диаметр в
+ * пикселях слоя, сила (0..1); [pressure] - нажим пера меняет силу.
+ */
+data class DeformParams(val mode: com.vibetoon.domain.raster.DeformBrush.Mode = com.vibetoon.domain.raster.DeformBrush.Mode.PINCH,
+                        val size: Float = 120f, val strength: Float = 0.5f, val pressure: Boolean = true)
 
 /** Выделение на экране: маска, нарисованная в слое, и три угла слоя на экране (левый верхний, правый верхний, левый нижний). */
 /** [outline] (0.3.9) - векторный контур выделения на экране: ломаные x0, y0, x1, y1, … */

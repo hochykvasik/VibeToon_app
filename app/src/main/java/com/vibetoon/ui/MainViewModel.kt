@@ -5264,6 +5264,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun requestHistoryStep(step: com.vibetoon.domain.paint.HistoryStepQueue.Step) {
         if (_playing.value) return
+        // 0.8.1: открыта рамка выделения - Undo/Redo сначала шагают по её правкам (перенос, поворот, масштаб)
+        if (selBox != null && selBoxHistoryStep(step == com.vibetoon.domain.paint.HistoryStepQueue.Step.UNDO)) return
         cancelPendingLasso()
         if (!historySteps.offer(step)) { _state.value = UiState.Message("Слишком много нажатий Undo/Redo подряд: дождитесь выполнения"); return }
         if (historyPump?.isActive == true) return
@@ -12314,6 +12316,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             prefs?.getInt(com.vibetoon.domain.input.TiltMath.PREF_STRENGTH, com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH) ?: com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH)
         if (!strokeStylus) { tiltNorm = Float.NaN; tiltOrientation = Float.NaN }
         strokeCurve = com.vibetoon.domain.input.PressureCurve.decode(prefs?.getString("pressure_curve", null))
+        // 0.8.1: круг курсора по нажиму - настройка читается раз в начале штриха
+        cursorByPressure = prefs?.getBoolean(com.vibetoon.domain.input.PressureCursor.PREF, com.vibetoon.domain.input.PressureCursor.DEFAULT) ?: com.vibetoon.domain.input.PressureCursor.DEFAULT
         val level = prefs?.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL) ?: com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
         val density = getApplication<Application>().resources.displayMetrics.density
         val p = curvedPressure(pressure)
@@ -12430,8 +12434,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var cursorPosted = false
     private val cursorFrame = Choreographer.FrameCallback {
         cursorPosted = false
-        if (stroker != null || vecLayer >= 0) _paintCursor.value = floatArrayOf(cursorPendX, cursorPendY, cursorPendR)
+        if (stroker != null || vecLayer >= 0 || deformCursorOn) _paintCursor.value = floatArrayOf(cursorPendX, cursorPendY, cursorPendR)
     }
+
+    /** 0.8.1: круг курсора по нажиму пера (настройка «Круг курсора по нажиму», читается в начале штриха). */
+    private var cursorByPressure = com.vibetoon.domain.input.PressureCursor.DEFAULT
+
+    /** 0.8.1: нажим текущей точки штриха (после кривой) - для размера круга курсора. */
+    private var cursorPressure = 1f
 
     private fun updatePaintCursor(sx: Float, sy: Float, q: FloatArray, params: BrushParams, defer: Boolean = false) {
         val w = strokeSize[0].coerceAtLeast(1)
@@ -12441,7 +12451,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             cursorScale = kotlin.math.hypot(b.first - a.first, b.second - a.second) / w
             cursorQ = q; cursorKey = camera; cursorW = w; cursorView = view
         }
-        val r = (params.size / 2f * cursorScale).coerceAtLeast(2f)
+        val r = com.vibetoon.domain.input.PressureCursor.radius(params.size / 2f * cursorScale, cursorPressure, cursorByPressure, strokeStylus)
         if (!defer) { _paintCursor.value = floatArrayOf(sx, sy, r); return }
         cursorPendX = sx; cursorPendY = sy; cursorPendR = r
         if (!cursorPosted) {
@@ -12831,6 +12841,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             applyTilt(st)
             sendDabs(st.begin(p.first * size[0], p.second * size[1], pressure, SystemClock.uptimeMillis()))
         }
+        cursorPressure = pressure   // 0.8.1: круг курсора по нажиму
         updatePaintCursor(sx, sy, q, params)
         swallowTap = true
         return true
@@ -12862,6 +12873,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Следующая точка штриха после стабилизации. */
     private fun paintMoveCore(sx: Float, sy: Float, pressure: Float) {
+        cursorPressure = pressure   // 0.8.1: круг курсора по нажиму (читает updatePaintCursor)
         guideDrag?.let { handle ->
             val c = toCanvas(sx, sy)
             _guides.value = com.vibetoon.domain.paint.DrawingGuides.moveHandle(_guides.value, handle, com.vibetoon.domain.paint.DrawingGuides.Point(c.first, c.second))
@@ -13781,17 +13793,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _selTransformProportional = MutableStateFlow(false)
     val selTransformProportional: StateFlow<Boolean> = _selTransformProportional.asStateFlow()
 
-    fun beginSelectionTransform() {
+    /**
+     * 0.8.1: рамка открыта сама после выделения жестом ([com.vibetoon.domain.raster.SelectionAutoFrame]): касание вдали от
+     * нетронутой рамки начинает новое выделение, тронутая рамка применяется при уходе с инструмента.
+     */
+    private var selBoxAuto = false
+    /** 0.8.1: Undo/Redo правок рамки до «Применить» (верхние кнопки Undo/Redo сначала шагают по ним). */
+    private val selBoxHistory = com.vibetoon.domain.raster.SelectionAutoFrame.History<com.vibetoon.domain.raster.TransformBox.Box>()
+
+    fun beginSelectionTransform() = beginSelectionTransform(auto = false)
+
+    private fun beginSelectionTransform(auto: Boolean) {
         val s = sel ?: return
         if (_pendingLasso.value || _selectionExtractBusy.value || _playing.value) return
         val b = com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: return
         selBox = com.vibetoon.domain.raster.TransformBox.initial(b); selBoxStart = null; selBoxHandle = null
+        selBoxAuto = auto; selBoxHistory.clear()
         beginLive(s)   // 0.3.9: фрагмент сразу показывается в рамке и меняется вместе с ней
-        _state.value = UiState.Message("Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, снаружи - поворот; «Применить» переносит пиксели")
+        _state.value = UiState.Message(if (auto) "Рамка по выделенному: внутри - перенос, углы и стороны - размер, рядом снаружи - поворот; «Применить» или «Отмена». Касание вдали - новое выделение"
+            else "Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, снаружи - поворот; «Применить» переносит пиксели")
         refreshSelOverlay()
     }
+
+    /**
+     * 0.8.1: выделение жестом готово - рамка трансформации сразу по его границам (не по всему холсту). Пустой результат
+     * в режиме «Новое выделение» - понятное сообщение вместо молча снятого выделения.
+     */
+    private fun autoFrameAfterGesture(id: Int) {
+        val replace = _selCombine.value == com.vibetoon.domain.raster.SelectionOps.Combine.REPLACE
+        val s = sel
+        if (s == null || s.id != id) {
+            if (replace) _state.value = UiState.Message("Выделение пустое: обведите область чуть крупнее или приблизьте холст")
+            return
+        }
+        if (_rasterTool.value != RasterTool.SELECT || _playing.value || _pendingLasso.value || _selectionExtractBusy.value || selBox != null || movePending != null) return
+        val transformable = com.vibetoon.domain.raster.SelectionRoute.transformable(selectionRoute(id))
+        if (!com.vibetoon.domain.raster.SelectionAutoFrame.shouldOpen(byGesture = true, replace = replace, transformable = transformable, empty = false)) return
+        beginSelectionTransform(auto = true)
+    }
+
+    /** 0.8.1: правка рамки закончена - рамка до неё уходит в Undo рамки. */
+    private fun selBoxEdited(before: com.vibetoon.domain.raster.TransformBox.Box?) {
+        val now = selBox ?: return
+        if (before != null && before != now) selBoxHistory.push(before)
+    }
+
+    /** 0.8.1: Undo/Redo при открытой рамке - сначала правки рамки; true - шаг сделан рамкой. Нечего отменять - рамка закрывается. */
+    private fun selBoxHistoryStep(undo: Boolean): Boolean {
+        val cur = selBox ?: return false
+        if (rasterMode == 7) return true   // посреди протяжки рамки шаг истории не делается
+        val prev = if (undo) selBoxHistory.undo(cur) else selBoxHistory.redo(cur)
+        if (prev != null) { selBox = prev; refreshSelOverlay(); return true }
+        // правок рамки нет: Undo закрывает рамку (фрагмент возвращается на место) - и только; следующее Undo идёт в общую
+        // историю. Redo без правок рамки ничего не делает: общая история не меняет пиксели под открытой рамкой.
+        if (undo) { cancelSelectionTransform(); refreshSelOverlay() }
+        return true
+    }
+
     fun cancelSelectionTransform() {
         selBox = null; selBoxStart = null; selBoxFrom = null; selBoxHandle = null
+        selBoxAuto = false; selBoxHistory.clear()
         _selTransform.value = null
         if (rasterMode == 7) rasterMode = 0
         if (movePending == null) dropLive()   // применённая рамка держит фрагмент до записи пикселей
@@ -13801,14 +13862,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Опорная точка по сетке 3x3 рамки (0..2 по каждой оси). */
     fun setSelTransformAnchor(ax: Int, ay: Int) {
         val b = selBox ?: return
-        selBox = com.vibetoon.domain.raster.TransformBox.withAnchor(b, ax, ay); refreshSelOverlay()
+        selBox = com.vibetoon.domain.raster.TransformBox.withAnchor(b, ax, ay); selBoxEdited(b); refreshSelOverlay()
     }
     /** Числовой ввод поверх текущей рамки относительно опоры. */
     fun applySelTransformNumeric(n: com.vibetoon.domain.raster.TransformBox.Numeric) {
         val b = selBox ?: return
         val r = com.vibetoon.domain.raster.TransformBox.numeric(b, n)
         if (r == null || !com.vibetoon.domain.raster.TransformBox.valid(r)) { _state.value = UiState.Message("Недопустимые значения трансформации"); return }
-        selBox = r; refreshSelOverlay()
+        selBox = r; selBoxEdited(b); refreshSelOverlay()
     }
     /** Переносит пиксели в рамку одной операцией Undo; при ошибке рамка остаётся для правки. */
     fun applySelectionTransform() {
@@ -13852,7 +13913,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Новая маска с учётом режима сочетания (только для того же слоя и размера). */
     /** 0.3.9: выделение с мягким краем (лассо, овал): двоичная маска - покрытие не меньше половины. */
     private suspend fun applyCombinedSoft(id: Int, w: Int, h: Int, soft: ByteArray) =
-        applyCombined(id, w, h, withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionEdge.binary(soft) }, soft)
+        applyCombined(id, w, h, withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionAutoFrame.binaryOrAny(soft, com.vibetoon.domain.raster.SelectionEdge.binary(soft)) }, soft)
 
     private suspend fun applyCombined(id: Int, w: Int, h: Int, mask: ByteArray, soft: ByteArray? = null) {
         val op = _selCombine.value
@@ -13863,7 +13924,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val mergedSoft = if (op == com.vibetoon.domain.raster.SelectionOps.Combine.REPLACE) soft ?: com.vibetoon.domain.raster.SelectionEdge.fromBinary(mask) else withContext(Dispatchers.Default) {
                 com.vibetoon.domain.raster.SelectionEdge.combine(oldSel?.let { it.soft ?: com.vibetoon.domain.raster.SelectionEdge.fromBinary(it.mask) }, soft ?: com.vibetoon.domain.raster.SelectionEdge.fromBinary(mask), op)
             }
-            val bin = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionEdge.binary(mergedSoft) }
+            // 0.8.1: мелкий/тонкий контур - любое ненулевое покрытие, если по порогу половины маска пуста (при «Вычесть» и
+            // «Пересечь» пустой результат законен)
+            val keepAny = op == com.vibetoon.domain.raster.SelectionOps.Combine.REPLACE || op == com.vibetoon.domain.raster.SelectionOps.Combine.ADD
+            val bin = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionEdge.binary(mergedSoft).let { if (keepAny) com.vibetoon.domain.raster.SelectionAutoFrame.binaryOrAny(mergedSoft, it) else it } }
             if (com.vibetoon.domain.raster.RasterMath.count(bin) == 0) clearSelection() else setSelection(Sel(id, w, h, bin, mergedSoft))
             return
         }
@@ -13876,6 +13940,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.4.4: уход с инструмента выделения не снимает выделение - отменяются только черновики (контур, рамка). */
     private fun leaveSelectTool() {
         cancelPendingLasso()
+        // 0.8.1: тронутая авто-рамка применяется (видимый результат не пропадает молча); иначе - отмена, как раньше
+        val box = selBox
+        if (box != null && com.vibetoon.domain.raster.SelectionAutoFrame.applyOnLeave(selBoxAuto, com.vibetoon.domain.raster.TransformBox.isIdentity(box),
+                com.vibetoon.domain.raster.TransformBox.valid(box)) && !_selectionExtractBusy.value && rasterMode != 7) applySelectionTransform()
         cancelSelectionTransform()
         selPts.clear(); selLayerPts.clear(); _toolDrag.value = null
     }
@@ -13897,6 +13965,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 RasterTool.PIPETTE -> "Пипетка: ведите по холсту, отпустите - цвет взят"
                 RasterTool.SELECT -> "Выделение: обведите область или коснитесь палочкой; внутри выделения тяните, чтобы перенести"
                 RasterTool.SMUDGE -> "Смазка: проведите по рисунку слоя-картинки"
+                RasterTool.DEFORM -> "Деформация: проведите по рисунку - Сжатие, Расширение, Толкание или Вихрь; отпускание - один шаг Undo"
                 RasterTool.LASSO_FILL -> "Лассо-заливка: обведите область - при отпускании контур замкнётся и зальётся цветом кисти"
                 RasterTool.PATH -> "Перо: тапами ставьте точки на векторном слое, протяжка от новой точки вытягивает ручки кривой, «Готово» завершает контур, тап по первой точке замыкает"
             })
@@ -13983,7 +14052,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var rasterBusy = false
-    private var rasterMode = 0   // 1 - выделение рисуется, 2 - перенос выделения, 3 - смазка
+    private var rasterMode = 0   // 1 - выделение рисуется, 2 - перенос выделения, 3 - смазка, 11 - кисть деформации (0.8.1)
+
+    /** 0.8.1: нажим и тип указателя текущего растрового жеста (кисти деформации); ставится перед rasterDown/rasterMove. */
+    private var rasterP = 1f
+    private var rasterStylus = false
+    fun rasterPressure(pressure: Float, stylus: Boolean) { rasterP = pressure; rasterStylus = stylus }
 
     fun rasterDown(sx: Float, sy: Float): Boolean {
         swallowTap = false
@@ -14011,7 +14085,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val gapOp = when (t) {
             RasterTool.FILL -> com.vibetoon.domain.raster.GapPolicy.Op.FILL
             RasterTool.LASSO_FILL -> com.vibetoon.domain.raster.GapPolicy.Op.LASSO_FILL
-            RasterTool.SMUDGE -> com.vibetoon.domain.raster.GapPolicy.Op.SMUDGE
+            RasterTool.SMUDGE, RasterTool.DEFORM -> com.vibetoon.domain.raster.GapPolicy.Op.SMUDGE   // 0.8.1: пустой кадр - деформировать нечего
             else -> null
         }
         if (gapOp != null) when (com.vibetoon.domain.raster.GapPolicy.action(gapOp, inFrameGap(id))) {
@@ -14026,6 +14100,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return when (t) {
             RasterTool.FILL -> { fillAt(id, sx, sy); true }
             RasterTool.SMUDGE -> pxSmudgeDown(id, sx, sy)
+            RasterTool.DEFORM -> deformDown(id, sx, sy, rasterP, rasterStylus)
             RasterTool.SELECT -> selDown(id, sx, sy)
             RasterTool.LASSO_FILL -> lassoFillDown(id, sx, sy)
             else -> false
@@ -14033,6 +14108,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rasterMove(sx: Float, sy: Float) {
+        if (rasterMode == 11) { deformMove(sx, sy, rasterP); return }   // 0.8.1: кисть деформации
         if (rasterMode == 5 && kotlin.math.hypot(sx - closeTapX, sy - closeTapY) > 12f * getApplication<Application>().resources.displayMetrics.density) closeTapMoved = true
         if (rasterMode == 10) { canvasPickMove(sx, sy); return }   // 0.5.2: пипетка
         when (rasterMode) { 1 -> selDrawMove(sx, sy); 2 -> selMoveMove(sx, sy); 3 -> pxSmudgeMove(sx, sy); 4 -> vecNodeMove(sx, sy); 6 -> penDragMove(sx, sy); 7 -> selBoxMove(sx, sy); 8 -> vecBoxMove(sx, sy); 9 -> lassoFillMove(sx, sy) }
@@ -14040,13 +14116,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rasterUp() {
         if (rasterMode == 10) canvasPickEnd(commit = true)
-        when (rasterMode) { 1 -> selDrawUp(); 2 -> selMoveUp(); 3 -> pxSmudgeUp(); 4 -> vecNodeUp(); 5 -> if (!closeTapMoved) finishPendingLasso(); 7 -> { selBoxStart = null; selBoxHandle = null }; 8 -> { vecBoxStart = null; vecBoxHandle = null }; 9 -> lassoFillUp() }
+        if (rasterMode == 11) deformUp()
+        when (rasterMode) { 1 -> selDrawUp(); 2 -> selMoveUp(); 3 -> pxSmudgeUp(); 4 -> vecNodeUp(); 5 -> if (!closeTapMoved) finishPendingLasso(); 7 -> { selBoxEdited(selBoxStart); selBoxStart = null; selBoxHandle = null }; 8 -> { vecBoxStart = null; vecBoxHandle = null }; 9 -> lassoFillUp() }
         rasterMode = 0
     }
 
     /** Жест прерван вторым пальцем (камера). */
     fun rasterCancel() {
         if (rasterMode == 10) canvasPickEnd(commit = false)
+        if (rasterMode == 11) deformUp(cancel = true)   // 0.8.1: мазок деформации отменяется целиком
         when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; endLive() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; refreshVecBoxOverlay(); previewVecBox(force = true) }; 9 -> lassoFillReset() }
         rasterMode = 0
         cancelPendingLasso()
@@ -14390,16 +14468,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun selDown(id: Int, sx: Float, sy: Float): Boolean {
         val lp0 = layerPoint(id, sx, sy) ?: return false
         val box = selBox
-        if (box != null) {
+        // 0.8.1: рамка выделения другого слоя (активный слой сменили) больше не глотает касания - она закрывается
+        if (box != null && sel?.id != id && !_selectionExtractBusy.value) { cancelSelectionTransform(); refreshSelOverlay() }
+        else if (box != null) {
             // Sprint 33: рамка трансформации забирает касание (угол, сторона, опора, перенос или поворот)
             val s0 = sel
-            if (s0 == null || s0.id != id || _selectionExtractBusy.value) return true
+            if (s0 == null || _selectionExtractBusy.value) return true
             val lp1 = layerPoint(id, sx + 24f * getApplication<Application>().resources.displayMetrics.density, sy)
             val radius = if (lp1 == null) 12.0 else kotlin.math.hypot(lp1.first - lp0.first, lp1.second - lp0.second).toDouble().coerceAtLeast(2.0)
             val from = com.vibetoon.domain.raster.TransformBox.P(lp0.first.toDouble(), lp0.second.toDouble())
-            selBoxHandle = com.vibetoon.domain.raster.TransformBox.hit(box, from, radius); selBoxStart = box; selBoxFrom = from
-            rasterMode = 7
-            return true
+            val handle = com.vibetoon.domain.raster.TransformBox.hit(box, from, radius)
+            // 0.8.1: касание вдали от нетронутой авто-рамки - новое выделение (или снять выделение тапом), а не поворот
+            if (com.vibetoon.domain.raster.SelectionAutoFrame.releasesOnTouch(selBoxAuto, com.vibetoon.domain.raster.TransformBox.isIdentity(box) && !selBoxHistory.canUndo,
+                    handle == com.vibetoon.domain.raster.TransformBox.Handle.ROTATE, com.vibetoon.domain.raster.SelectionAutoFrame.outsideDistance(box, from), radius)) {
+                cancelSelectionTransform(); refreshSelOverlay()
+            } else {
+                selBoxHandle = handle; selBoxStart = box; selBoxFrom = from
+                rasterMode = 7
+                return true
+            }
         }
         if (_pendingLasso.value) {
             if (!pendingLassoValid(id)) cancelPendingLasso()
@@ -14436,6 +14523,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.vibetoon.domain.raster.RasterMath.wandMask(lp.bytes, 8, lp.w, lp.h, lp0.first.toInt(), lp0.second.toInt(), thr)
                 }
                 applyCombined(id, lp.w, lp.h, mask)
+                autoFrameAfterGesture(id)   // 0.8.1
             }
             return true
         }
@@ -14445,7 +14533,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** 0.8.1: последняя точка пальца в контуре лассо (точка отпускания добавляется, если её не записал шаг 4 px). */
+    private var selLastX = Float.NaN
+    private var selLastY = Float.NaN
+
     private fun selDrawMove(sx: Float, sy: Float) {
+        selLastX = sx; selLastY = sy
         val lp = layerPoint(selDragId, sx, sy) ?: return
         when (_selMode.value) {
             SelMode.RECT, SelMode.OVAL -> {
@@ -14466,9 +14559,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun selDrawUp() {
         val id = selDragId
+        val mode = _selMode.value
+        // 0.8.1: хвост контура короче шага записи не теряется (у маленькой петли - заметная часть контура)
+        if (mode == SelMode.LASSO && selPts.size >= 2 && selPts.size < 20_000 &&
+            com.vibetoon.domain.raster.SelectionAutoFrame.keepLast(selPts[selPts.size - 2], selPts[selPts.size - 1], selLastX, selLastY)) {
+            layerPoint(id, selLastX, selLastY)?.let { lp -> selPts += selLastX; selPts += selLastY; selLayerPts += lp.first; selLayerPts += lp.second }
+        }
+        selLastX = Float.NaN; selLastY = Float.NaN
         val pts = selLayerPts.toFloatArray()
         val screen = selPts.toFloatArray()
-        val mode = _selMode.value
         // касание без протяжки вне выделения снимает его
         if (mode == SelMode.LASSO) {
             when (com.vibetoon.domain.raster.LassoClosure.classify(screen, manualLassoClose(), lassoRadius())) {
@@ -14504,7 +14603,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else -> com.vibetoon.domain.raster.SelectionEdge.coverage(size[0], size[1], pts)
                 }
             }
-            if (soft != null) { applyCombinedSoft(id, size[0], size[1], soft); return@launch }
+            if (soft != null) { applyCombinedSoft(id, size[0], size[1], soft); autoFrameAfterGesture(id); return@launch }
             val mask = withContext(Dispatchers.Default) {
                 when (mode) {
                     SelMode.RECT -> com.vibetoon.domain.raster.RasterMath.rectMask(size[0], size[1], pts[0], pts[1], pts[pts.size - 2], pts[pts.size - 1])
@@ -14513,6 +14612,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             applyCombined(id, size[0], size[1], mask)
+            autoFrameAfterGesture(id)   // 0.8.1: рамка сразу по выделенному
         }
     }
 
@@ -15589,6 +15689,151 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun pxSmudgeUp() { smudgeCh?.close(); smudgeCh = null }
+
+    // ---- 0.8.1: кисти деформации (Сжатие, Расширение, Толкание, Вихрь) - прямо по пикселям, без сетки ----
+
+    private val _deformParams = MutableStateFlow(DeformParams())
+    val deformParams: StateFlow<DeformParams> = _deformParams.asStateFlow()
+    fun setDeformParams(f: (DeformParams) -> DeformParams) {
+        val n = f(_deformParams.value)
+        _deformParams.value = n.copy(size = n.size.coerceIn(4f, com.vibetoon.domain.raster.DeformBrush.MAX_RADIUS * 2f), strength = n.strength.coerceIn(0.05f, 1f))
+    }
+
+    /** Точки мазка деформации: x, y (пиксели слоя), нажим. Отмена жеста (второй палец - камера) возвращает пиксели. */
+    private var deformCh: kotlinx.coroutines.channels.Channel<FloatArray>? = null
+    @Volatile private var deformCancelled = false
+    private var deformLayer = -1
+    /** Кружок кисти деформации на экране (радиус - пиксели слоя в экранных), показ раз в кадр через [cursorFrame]. */
+    private var deformCursorOn = false
+    private var deformScreenK = 1f
+    private var deformCurve: com.vibetoon.domain.input.PressureCurve = com.vibetoon.domain.input.PressureCurve.LINEAR
+    private var deformStylus = false
+
+    private fun deformDown(id: Int, sx: Float, sy: Float, pressure: Float, stylus: Boolean): Boolean {
+        // как у смазки: слой читается один раз в начале - во время подмены рисунка кадра он смешал бы два рисунка
+        if (id in cellBusy) { _state.value = UiState.Message("Рисунок кадра ещё загружается, повторите"); return false }
+        val first = layerPoint(id, sx, sy) ?: return false
+        val dp = _deformParams.value
+        deformStylus = stylus && dp.pressure
+        deformCurve = com.vibetoon.domain.input.PressureCurve.decode(runCatching { stylusPrefs().getString("pressure_curve", null) }.getOrNull())
+        val ch = kotlinx.coroutines.channels.Channel<FloatArray>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        deformCh = ch
+        deformCancelled = false
+        deformLayer = id
+        rasterMode = 11
+        ch.trySend(floatArrayOf(first.first, first.second, deformPressure(pressure)))
+        // кружок кисти: радиус в пикселях слоя -> экран (одно вычисление на мазок; поворот/зум не меняются посреди жеста)
+        val size = paintSizes[id]
+        val q = texQuad(id)
+        deformScreenK = if (size != null && q != null) {
+            val a = toScreen(q[0], q[1]); val b = toScreen(q[2], q[3])
+            (kotlin.math.hypot(b.first - a.first, b.second - a.second) / size[0].coerceAtLeast(1)).takeIf { it.isFinite() && it > 0f } ?: 1f
+        } else 1f
+        deformCursorOn = true
+        _paintCursor.value = floatArrayOf(sx, sy, (dp.size / 2f * deformScreenK).coerceAtLeast(2f))
+        val view = RenderHost.view
+        val cell = cellShown[id]
+        val clipSel = selClipFor(id)   // как у смазки: пиксели меняются только внутри выделения
+        pendingEntryBegin()   // Undo ждёт, пока мазок запишется в историю
+        viewModelScope.launch {
+          try {
+            val lp = readLayer(id)
+            if (lp == null) { ch.cancel(); return@launch }
+            val orig = lp.bytes.copyOf()
+            val session = com.vibetoon.domain.raster.DeformBrush.Session(orig, 8, lp.w, lp.h)
+            val r = (dp.size / 2f).coerceIn(com.vibetoon.domain.raster.DeformBrush.MIN_RADIUS, com.vibetoon.domain.raster.DeformBrush.MAX_RADIUS)
+            val spacing = com.vibetoon.domain.raster.DeformBrush.spacing(r)
+            var dirty: com.vibetoon.domain.raster.IRect? = null     // весь мазок (Undo)
+            var pending: com.vibetoon.domain.raster.IRect? = null   // ещё не показано (только этот участок уходит в GL)
+            var lastX = Float.NaN; var lastY = 0f
+            var carry = 0f
+            var lastPush = 0L
+            fun rectBytes(src: ByteArray, rc: com.vibetoon.domain.raster.IRect): ByteArray {
+                val out = ByteArray(rc.w * rc.h * 4)
+                for (yy in 0 until rc.h) System.arraycopy(src, 8 + ((rc.y + yy) * lp.w + rc.x) * 4, out, yy * rc.w * 4, rc.w * 4)
+                return out
+            }
+            val cov = clipSel?.takeIf { it.w == lp.w && it.h == lp.h }?.let { withContext(Dispatchers.Default) { it.clip()?.coverage } }
+            fun shownBytes(rc: com.vibetoon.domain.raster.IRect): ByteArray {
+                val raw = rectBytes(lp.bytes, rc)
+                return if (cov == null) raw else com.vibetoon.domain.raster.SelectionClip.blend(rectBytes(orig, rc), raw, rc, cov, lp.w)
+            }
+            fun dab(x: Float, y: Float, k: Float, dx: Float, dy: Float) {
+                val rc = session.dab(dp.mode, x, y, r, k, dx, dy) ?: return
+                dirty = com.vibetoon.domain.raster.RasterMath.union(dirty, rc)
+                pending = com.vibetoon.domain.raster.RasterMath.union(pending, rc)
+            }
+            withContext(Dispatchers.Default) {
+                for (pt in ch) {
+                    val k = com.vibetoon.domain.raster.DeformBrush.strength(dp.strength, pt[2])
+                    if (lastX.isNaN()) {
+                        lastX = pt[0]; lastY = pt[1]
+                        // «Толканию» нужен ход пальца; остальные режимы действуют сразу в точке касания
+                        if (dp.mode != com.vibetoon.domain.raster.DeformBrush.Mode.PUSH) dab(lastX, lastY, k, 0f, 0f)
+                        continue
+                    }
+                    val dx = pt[0] - lastX; val dy = pt[1] - lastY
+                    val dist = kotlin.math.hypot(dx, dy)
+                    if (dist < 0.25f) continue
+                    if (dp.mode == com.vibetoon.domain.raster.DeformBrush.Mode.PUSH) {
+                        // толкание: шаги не длиннее четверти радиуса, каждый везёт содержимое на свой отрезок
+                        val steps = kotlin.math.ceil(dist / (r * 0.25f)).toInt().coerceIn(1, 256)
+                        val sdx = dx / steps; val sdy = dy / steps
+                        for (i in 1..steps) dab(lastX + sdx * i, lastY + sdy * i, k, sdx, sdy)
+                    } else {
+                        // сжатие/расширение/вихрь: равные шаги вдоль мазка (сила не зависит от частоты событий пера)
+                        var t = spacing - carry
+                        while (t <= dist) { dab(lastX + dx * t / dist, lastY + dy * t / dist, k, 0f, 0f); t += spacing }
+                        carry = (carry + dist) % spacing
+                    }
+                    lastX = pt[0]; lastY = pt[1]
+                    val now = SystemClock.uptimeMillis()
+                    val p = pending
+                    if (p != null && now - lastPush > 33 && !deformCancelled) {
+                        lastPush = now
+                        session.render(lp.bytes, 8, p)
+                        view?.paintRestore(id, p.x, p.y, p.w, p.h, shownBytes(p)) { }
+                        pending = null
+                    }
+                }
+            }
+            val d = dirty ?: return@launch
+            if (deformCancelled) {
+                // жест отменён (второй палец - камера): показанный участок возвращается, в историю ничего не пишется
+                view?.paintRestore(id, d.x, d.y, d.w, d.h, rectBytes(orig, d)) { }
+                return@launch
+            }
+            val after = withContext(Dispatchers.Default) { pending?.let { session.render(lp.bytes, 8, it) }; shownBytes(d) }
+            val before = withContext(Dispatchers.Default) { rectBytes(orig, d) }
+            commitRaster(id, d, before, after, cell)
+          } finally { pendingEntryEnd() }
+        }
+        return true
+    }
+
+    /** Нажим мазка деформации: кривая чувствительности пера; палец, мышь и выключенный «Нажим» - 1. */
+    private fun deformPressure(raw: Float): Float =
+        if (!deformStylus) 1f else deformCurve.map(raw).coerceIn(com.vibetoon.domain.input.StylusSample.MIN_PRESSURE, 1f)
+
+    private fun deformMove(sx: Float, sy: Float, pressure: Float) {
+        val id = deformLayer.takeIf { it >= 0 } ?: return
+        val p = layerPoint(id, sx, sy) ?: return
+        deformCh?.trySend(floatArrayOf(p.first, p.second, deformPressure(pressure)))
+        // кружок - раз в кадр (без массива и перекомпоновки на каждое событие пера)
+        cursorPendX = sx; cursorPendY = sy; cursorPendR = (_deformParams.value.size / 2f * deformScreenK).coerceAtLeast(2f)
+        if (!cursorPosted) {
+            cursorPosted = true
+            runCatching { Choreographer.getInstance().postFrameCallback(cursorFrame) }.onFailure { cursorPosted = false }
+        }
+    }
+
+    private fun deformUp(cancel: Boolean = false) {
+        if (cancel) deformCancelled = true
+        deformCh?.close(); deformCh = null
+        deformLayer = -1
+        deformCursorOn = false
+        _paintCursor.value = null
+    }
 
     // ---- перо: контур по точкам на векторном слое ----
 

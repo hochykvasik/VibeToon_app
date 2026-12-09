@@ -233,6 +233,25 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.1: режим рисования — выделение и рамка по выделенному, кисти деформации, круг по нажиму, значок ластика
+
+- **Новые ключи `vt_app`:** `pressure_cursor` (Boolean, по умолчанию `true`) — «Стилус» → «Круг курсора по нажиму». Сохраняется в `saveStylus`, сбрасывается в `resetStylus`, перечитывается после восстановления резервной копии; попадает в ручную резервную копию (весь `vt_app`).
+- **`domain/raster/DeformBrush`:**
+  - `Mode` PINCH/EXPAND/PUSH/TWIRL (id 0–3, `ru` — подпись); `falloff` — smoothstep; `strength(base, p)` — ползунок × нажим (палец — 1, перо — не меньше 0,05); `spacing(r)` = r/5; радиус 2–400 px слоя.
+  - `Session(src, off, w, h)` — снимок слоя (RGBA premultiplied, отступ 8) не меняется; `dab` копит поле смещений `D` (выборка `D(p + s) + s`, сначала во временный буфер — порядок не важен); поле — плитки `ShortArray(64·64·2)` с шагом 1/32 px, создаются только под кистью; `render` — одна билинейная выборка исходника (premultiplied: цвет ≤ альфа), за краем — прозрачно.
+- **`MainViewModel` (деформация):** `RasterTool.DEFORM`, `rasterMode = 11`; `deformDown` читает слой один раз (`readLayer`), `cellBusy` — отказ с сообщением; точки — в канал, расчёт на `Dispatchers.Default`; «Толкание» — шаги ≤ r/4, остальные — равный шаг вдоль мазка; показ `paintRestore` только изменённого прямоугольника раз в 33 мс; выделение — `SelectionClip.blend`; отпускание — один `commitRaster` (Undo), `pendingEntryBegin/End` вокруг; `rasterCancel` — восстановление показанного без записи в историю. Нажим — `rasterPressure(p, stylus)` из MainScreen перед `rasterDown/Move` (сигнатуры `rasterDown(sx, sy)` не менялись), кривая — `pressure_curve`.
+- **`domain/raster/SelectionAutoFrame`:** `shouldOpen(byGesture, replace, transformable, empty)`; `releasesOnTouch` — нетронутая авто-рамка, касание дальше `BAND` = 3 × радиус ручки; `applyOnLeave(auto, identity, valid)`; `binaryOrAny(soft, half)`; `keepLast` — точка отпускания лассо при сдвиге ≥ 1 px; `History<T>` — Undo/Redo правок рамки, глубина `HISTORY` = 40.
+- **`MainViewModel` (выделение):** `autoFrameAfterGesture(id)` после `applyCombined`/`applyCombinedSoft` (лассо, прямоугольник, овал, палочка); пустое выделение в режиме «Новое» — сообщение. `requestHistoryStep` сначала спрашивает `selBoxHistoryStep(undo)` (пока открыта рамка; без правок Undo только закрывает рамку, Redo ничего не делает); `selBoxEdited(before)` — после перетаскивания (`rasterUp`, режим 7), опоры и чисел. `selDown`: рамка другого слоя закрывается; дальнее касание отпускает нетронутую авто-рамку. `leaveSelectTool` применяет тронутую авто-рамку.
+- **`SelectionEdge.grid`:** при `step > 1` и выделенных пикселях < `smallLimit(step)` = (12·step)² блоки с выделенными пикселями поднимаются до `SMALL_LEVEL` = 0,6 (порог контура 0,5). Крупные выделения не меняются.
+- **`TransformBox.hit`:** при `smallSide(b) < 3·radius` опора не ловится, а внутри рамки ручка берётся только в пределах `min(radius, smallSide/4)`; иначе — `MOVE`.
+- **`StylusTakeover.shouldTakeOverRaster`** — перехват пером растрового жеста пальцем (как у кисти в 0.8.0): `MainScreen.rasterPenTakeover` / `penRasterAfterTakeover`.
+- **`domain/input/PressureCursor`:** `scale(p, enabled, stylus)` = 0,3 + 0,7·p (выключено, палец, NaN — 1); `radius` не меньше 2 px. `updatePaintCursor` берёт `cursorPressure` (событие пера) и `cursorByPressure` (читается в начале штриха).
+- **Значки:** `ui/VtIcons.Eraser` (наклон −40°, корпус залит, стёртый конец — контур), `VtIcons.Deform`; сетка 24×24, линия 1,6.
+- **UI:** `ToolId.DEFORM` в `TOOLS_WITH_ROW`, строка инструмента — режимы, «Размер», «Сила», «Нажим пера»; пункт в меню инструментов чистого режима; плашка «Рамка выделения» («Отмена» / «Применить», `clean:selframe`).
+- **Версия:** `versionCode` 81, `versionName` "0.8.1".
+- **Переводы:** +11 строк (RU/EN/zh-CN/ja).
+- **Тесты:** `Release081DrawingModeTest` (26). Проверки версии в `Release080StrokeGestureTest`, `Release080FinalAuditTest` — «0.8.x и новее»; `Release056Test` — заголовок 0.4.8–0.8.1. Поиск подписей `ToolId` в `Release030`/`032`/`034`/`043` и `Sprint53WiringTest` принимает и значки `VtIcons` (ластик, деформация).
+
 #### 0.8.0: переход штрих → жест пальцами, финальная проверка рисования (без новых функций)
 
 - **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, кисти, штампы, рендер и экспорт не менялись. Изменено только поведение жеста пальцами в защитном окне после пера.

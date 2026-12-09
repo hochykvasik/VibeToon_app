@@ -153,6 +153,6 @@ class Release080FinalAuditTest {
         assertTrue(file("../docs/SPRINT_SETTINGS_RU.md").readText().contains("StylusSample.NO_HISTORY"))
         val guide = file("../docs/testing/TESTING_GUIDE_RU.md").readText()
         assertTrue(guide.contains("## 134.") && guide.contains("Release080FinalAuditTest"))
-        assertTrue(file("build.gradle.kts").readText().contains("versionName = \"0.8.0\""))
+        assertTrue(Regex("versionName = \"0\\.(8\\.\\d+|9\\.\\d+)\"").containsMatchIn(file("build.gradle.kts").readText()))   // 0.8.1
     }
 }

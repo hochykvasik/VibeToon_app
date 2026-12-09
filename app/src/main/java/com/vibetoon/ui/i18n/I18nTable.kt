@@ -3173,6 +3173,18 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "У ключа трансформации вверху окна - чипы «Все свойства», «Положение X», «Положение Y», «Поворот», «Масштаб», «Прозрачность». Выберите свойство: кривая меняется только у него - X плавно, Y с отскоком, как отдельные графики в Alight Motion. Отметка f(x) - у свойства своя кривая. «Все свойства» правят общую кривую ключа." to R.string.ui_for_a_transform_key_chips_at_the_top,
     "окно графика, над строкой перелёта" to R.string.ui_graph_window_above_the_overshoot_lin,
     "В «Свойства ключа» (вкладка «Свойства») «Раздельные ключи» ставят ключ только изменённому свойству; «Сбросить кривые свойств» вернёт общую кривую." to R.string.ui_in_key_properties_properties_tab_sep,
+    "Деформация" to R.string.ui_deform,
+    "Сжатие" to R.string.ui_pinch_2,
+    "Расширение" to R.string.ui_expand_2,
+    "Толкание" to R.string.ui_push,
+    "Вихрь" to R.string.ui_twirl,
+    "Нажим пера" to R.string.ui_pen_pressure,
+    "Деформация: проведите по рисунку - Сжатие, Расширение, Толкание или Вихрь; отпускание - один шаг Undo" to R.string.ui_deform_stroke_over_the_drawing_pinch,
+    "Рамка выделения" to R.string.ui_selection_frame,
+    "Рамка по выделенному: внутри - перенос, углы и стороны - размер, рядом снаружи - поворот; «Применить» или «Отмена». Касание вдали - новое выделение" to R.string.ui_frame_around_the_selection_inside_mo,
+    "Выделение пустое: обведите область чуть крупнее или приблизьте холст" to R.string.ui_the_selection_is_empty_outline_a_sli,
+    "Круг курсора по нажиму" to R.string.ui_cursor_circle_follows_pressure,
+    "Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера" to R.string.ui_lighter_pressure_smaller_circle_hard,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

@@ -357,11 +357,11 @@ class Release080StrokeGestureTest {
 
     @Test fun docsAndVersion() {
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 80"))
-        assertTrue(gradle.contains("versionName = \"0.8.0\""))
+        assertTrue(Regex("versionCode = (8\\d|9\\d|\\d{3})").containsMatchIn(gradle))   // 0.8.1: проверка не мешает следующим версиям
+        assertTrue(Regex("versionName = \"0\\.(8\\.\\d+|9\\.\\d+)\"").containsMatchIn(gradle))
         val log = file("../docs/CHANGELOG_RU.md").readText()
         assertTrue(log.contains("## 0.8.0") && log.contains("0.6.1–0.8.0"))
-        assertTrue(file("../docs/RELEASE_NOTES_RU.md").readText().contains("## Что нового в 0.4.8–0.8.0"))
+        assertTrue(Regex("## Что нового в 0\\.4\\.8–0\\.(8\\.\\d+|9\\.\\d+)").containsMatchIn(file("../docs/RELEASE_NOTES_RU.md").readText()))
         val guide = file("../docs/testing/TESTING_GUIDE_RU.md").readText()
         assertTrue(guide.contains("## 133.") && guide.contains("Release080StrokeGestureTest"))
         assertTrue(file("../docs/SPRINT_SETTINGS_RU.md").readText().contains("#### 0.8.0"))

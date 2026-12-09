@@ -3515,6 +3515,16 @@ A curve for each property|每个属性的曲线
 For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线 - X 平滑、Y 带回弹，就像 Alight Motion 中的独立曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。
 graph window, above the overshoot line|曲线图窗口，过冲行上方
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|在“关键帧属性”（“属性”标签页）中，“分离关键帧”只为改动的属性设置关键帧；“重置属性曲线”恢复共用曲线。
+Deform|变形
+Push|推移
+Twirl|旋转扭曲
+Pen pressure|笔压
+Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step|变形：在画面上涂抹——收缩、扩展、推移或旋转扭曲；抬笔即为一步撤销
+Selection frame|选区变换框
+Frame around the selection: inside moves, corners and sides resize, just outside rotates; “Apply” or “Cancel”. Touching far away starts a new selection|选区变换框：框内拖动为移动，角和边调整大小，框外附近为旋转；点“应用”或“取消”。在远处触摸开始新的选区
+The selection is empty: outline a slightly larger area or zoom in on the canvas|选区为空：请圈选稍大一些的区域，或放大画布
+Cursor circle follows pressure|光标圆圈随笔压变化
+Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|笔压越轻圆圈越小，越重越大（从笔刷大小的 30 % 到 100 %）。关闭后圆圈大小保持不变
 """
 
 ZH_BY_RU = r"""
