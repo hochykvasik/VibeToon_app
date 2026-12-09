@@ -257,11 +257,13 @@ class Release079OptimizationTest {
 
     @Test fun docsAndVersion() {
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 79"))
-        assertTrue(gradle.contains("versionName = \"0.7.9\""))
+        // 0.8.0: версия - 0.7.9 или новее, заголовок сводки - по текущему выпуску
+        assertTrue(Regex("versionCode = (79|[89]\\d|\\d{3,})").containsMatchIn(gradle))
+        assertTrue(Regex("versionName = \"0\\.(7\\.9|[89]\\.\\d+)\"").containsMatchIn(gradle))
         val log = file("../docs/CHANGELOG_RU.md").readText()
         assertTrue(log.contains("## 0.7.9") && log.contains("0.6.1–0.7.9"))
-        assertTrue(file("../docs/RELEASE_NOTES_RU.md").readText().contains("## Что нового в 0.4.8–0.7.9"))
+        assertTrue(file("../docs/RELEASE_NOTES_RU.md").readText().contains("## Что нового в 0.4.8–0.7.9") ||
+            Regex("## Что нового в 0\\.4\\.8–0\\.[89]\\.\\d+").containsMatchIn(file("../docs/RELEASE_NOTES_RU.md").readText()))
         val guide = file("../docs/testing/TESTING_GUIDE_RU.md").readText()
         assertTrue(guide.contains("## 132.") && guide.contains("Release079OptimizationTest"))
         assertNotNull(Regex("#### 0\\.7\\.9").find(file("../docs/SPRINT_SETTINGS_RU.md").readText()))
