@@ -256,9 +256,19 @@
   - `StrokeStabilizer.addTo(x, y, p, out)` очищает и заполняет список вызывающего; `add` создаёт список и вызывает `addTo`. `MainViewModel.paintMove` использует `stabilizedPoints` — один `ArrayList` на VM, чистится после раздачи точек.
   - `DabStroker.NO_DABS` — общий пустой `FloatArray(0)` для дребезга, событий без штампа (в том числе `take()` при k = 0 в удержании конца) и пустого `densifyTail`. Непустые ответы — по-прежнему новые массивы.
   - `MainViewModel.onTransform` проверяет поворот через `rotateCanvasEnabled()`: тот же ключ `rotate_canvas_2f`, по умолчанию `true`, при ошибке `true`, из кэшированного `appPrefs()`. Раньше вызывал `appSettings()` (8 чтений и объект `PixelModes`) на каждое событие щипка.
+- **Финальная контрольная проверка (та же версия):**
+  - `StylusSample.historical` при `count <= 0` возвращает `StylusSample.NO_HISTORY` (общий `FloatArray(0)`); вызывающие — две петли штриха в `MainScreen` — только читают `hp[i]` для `i < count`.
+  - Проверено без изменений:
+    - `CurveCache` — `synchronized` LRU на 512 записей;
+    - `RefMemo2` — сравнение входов по ссылке, входы неизменяемые;
+    - `ExportPixels.UNPREMUL` — `lazy`, синхронизирован;
+    - `ExportVideoFrames.close` освобождает все retriever;
+    - извлекатели и кодеки в `AudioEngine`, `Mp4Audio`, `VideoStream`, `MediaImporter` — в `finally`;
+    - все потребители `DabStroker` только читают массивы (кисть, песочница, превью кисти, `BrushStudio`).
+  - Сводка — `docs/OPTIMIZATION_SUMMARY_RU.md`.
 - **Версия:** `versionCode` 80, `versionName` "0.8.0".
 - **Переводы:** новых строк нет.
-- **Тесты:** `Release080StrokeGestureTest` (19), эталон `Legacy079Dab`.
+- **Тесты:** `Release080StrokeGestureTest` (19), эталон `Legacy079Dab`, `Release080FinalAuditTest`.
   - Обновлены проверки версии в `Release071`/`073`–`077`, `Release077GpuMemoryTest`, `Release077KeyFollowTest`, `Release078OptimizationTest` и `Release079OptimizationTest`: теперь «эта версия или новее, 0.7.x–0.9.x».
   - Обновлён `Release056Test`: заголовок 0.4.8–0.8.0.
 
