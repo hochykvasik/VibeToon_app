@@ -1689,7 +1689,7 @@
     <string name="ui_hevc_the_file_is_about_half_the_size">HEVC: the file is about half the size at the same quality, but old phones and Windows without the extension may not open it</string>
     <string name="ui_custom_frame_rate_1_120_fps">Custom frame rate (1-120 fps)</string>
     <string name="ui_the_screen_shows_up_to_frames_per_se">The screen shows up to {} frames per second: some frames are skipped during playback, export keeps all of them</string>
-    <string name="ui_transform_corners_and_sides_change_s">Transform: corners and sides change size, skew or distortion; drag inside the box to move, outside to rotate; Apply moves the pixels</string>
+    <string name="ui_transform_corners_and_sides_change_s">Transform: corners and sides change size, skew or distortion; drag inside the box to move, the circle above the box (or outside) to rotate; Apply moves the pixels</string>
     <string name="ui_invalid_transform_values">Invalid transform values</string>
     <string name="ui_the_box_is_degenerate_twisted_or_too">The box is degenerate, twisted or too small/large: fix it or cancel</string>
     <string name="ui_free">Free</string>
@@ -3565,7 +3565,7 @@
     <string name="ui_pen_pressure">Pen pressure</string>
     <string name="ui_deform_stroke_over_the_drawing_pinch">Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step</string>
     <string name="ui_selection_frame">Selection frame</string>
-    <string name="ui_frame_around_the_selection_inside_mo">Frame around the selection: inside moves, corners and sides resize, just outside rotates; “Apply” or “Cancel”. Touching far away starts a new selection</string>
+    <string name="ui_frame_around_the_selection_inside_mo">Frame around the selection: inside moves, corners and sides resize, the circle above the frame rotates; “Apply” or “Cancel”. Touching far away starts a new selection</string>
     <string name="ui_the_selection_is_empty_outline_a_sli">The selection is empty: outline a slightly larger area or zoom in on the canvas</string>
     <string name="ui_cursor_circle_follows_pressure">Cursor circle follows pressure</string>
     <string name="ui_lighter_pressure_smaller_circle_hard">Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size</string>

@@ -920,6 +920,7 @@ int Renderer::initGL() {
     verifyFbo_ = 0; uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
     mipFbo_[0] = mipFbo_[1] = 0; paintRefusal_ = 0;   // 0.6.0
     strokeLod0_ = false; strokeLodTex_ = 0;   // 0.6.1: текстуры прошлого контекста недействительны
+    liveLayer_ = -1; liveTex_ = 0;   // 0.8.2: живой показ деформации - тоже
     // 0.5.6 (дополнение): на Mali каждый рисунок кадра - новая текстура (UploadVerifyPolicy::initial)
     uploadVerify_ = uploadverify::initial(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
     if (uploadVerify_.byGpu) LOGI("Mali GPU: frame drawings always go to a new texture (no rewrite of existing textures)");

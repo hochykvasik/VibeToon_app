@@ -1675,7 +1675,7 @@ The device has no HEVC encoder: only H.264 is available|设备没有 HEVC 编码
 HEVC: the file is about half the size at the same quality, but old phones and Windows without the extension may not open it|HEVC：同等画质下文件约小一半，但旧手机和未装扩展的 Windows 可能无法打开
 Custom frame rate (1-120 fps)|自定义帧率（1-120 fps）
 The screen shows up to {} frames per second: some frames are skipped during playback, export keeps all of them|屏幕每秒最多显示 {} 帧：播放时会跳过部分帧，导出保留全部帧
-Transform: corners and sides change size, skew or distortion; drag inside the box to move, outside to rotate; Apply moves the pixels|变换：角和边改变大小、倾斜或扭曲；在框内拖动移动，在框外拖动旋转；“应用”会移动像素
+Transform: corners and sides change size, skew or distortion; drag inside the box to move, the circle above the box (or outside) to rotate; Apply moves the pixels|变换：角和边改变大小、倾斜或扭曲；在框内拖动移动，拖动框上方的圆圈（或框外）旋转；“应用”会移动像素
 Invalid transform values|变换数值无效
 The box is degenerate, twisted or too small/large: fix it or cancel|变换框退化、扭曲或过小/过大：请修正或取消
 Free|自由
@@ -3521,7 +3521,7 @@ Twirl|旋转扭曲
 Pen pressure|笔压
 Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step|变形：在画面上涂抹——收缩、扩展、推移或旋转扭曲；抬笔即为一步撤销
 Selection frame|选区变换框
-Frame around the selection: inside moves, corners and sides resize, just outside rotates; “Apply” or “Cancel”. Touching far away starts a new selection|选区变换框：框内拖动为移动，角和边调整大小，框外附近为旋转；点“应用”或“取消”。在远处触摸开始新的选区
+Frame around the selection: inside moves, corners and sides resize, the circle above the frame rotates; “Apply” or “Cancel”. Touching far away starts a new selection|选区变换框：框内拖动为移动，角和边调整大小，拖动框上方的圆圈旋转；点“应用”或“取消”。在远处触摸开始新的选区
 The selection is empty: outline a slightly larger area or zoom in on the canvas|选区为空：请圈选稍大一些的区域，或放大画布
 Cursor circle follows pressure|光标圆圈随笔压变化
 Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|笔压越轻圆圈越小，越重越大（从笔刷大小的 30 % 到 100 %）。关闭后圆圈大小保持不变

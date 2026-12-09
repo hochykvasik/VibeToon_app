@@ -349,7 +349,7 @@ class Release081DrawingModeTest {
         assertTrue(vm.contains("RasterTool.DEFORM -> deformDown(id, sx, sy, rasterP, rasterStylus)"))
         assertTrue(vm.contains("if (rasterMode == 11) deformUp(cancel = true)"))
         val down = body(vm, "private fun deformDown(")
-        assertTrue(down.contains("DeformBrush.Session(orig, 8, lp.w, lp.h)"))    // рабочая копия, исходник не меняется
+        assertTrue(down.contains("DeformBrush.Session(orig, 8, lp.w, lp.h"))     // снимок слоя, исходник не меняется (0.8.2: + шаг сетки поля)
         assertEquals(1, Regex("commitRaster\\(").findAll(down).count())          // один шаг Undo на мазок
         assertTrue(down.contains("pendingEntryBegin()") && down.contains("pendingEntryEnd()"))
         assertTrue(down.contains("selClipFor(id)"))

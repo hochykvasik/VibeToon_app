@@ -1689,7 +1689,7 @@
     <string name="ui_hevc_the_file_is_about_half_the_size">HEVC：同等画质下文件约小一半，但旧手机和未装扩展的 Windows 可能无法打开</string>
     <string name="ui_custom_frame_rate_1_120_fps">自定义帧率（1-120 fps）</string>
     <string name="ui_the_screen_shows_up_to_frames_per_se">屏幕每秒最多显示 {} 帧：播放时会跳过部分帧，导出保留全部帧</string>
-    <string name="ui_transform_corners_and_sides_change_s">变换：角和边改变大小、倾斜或扭曲；在框内拖动移动，在框外拖动旋转；“应用”会移动像素</string>
+    <string name="ui_transform_corners_and_sides_change_s">变换：角和边改变大小、倾斜或扭曲；在框内拖动移动，拖动框上方的圆圈（或框外）旋转；“应用”会移动像素</string>
     <string name="ui_invalid_transform_values">变换数值无效</string>
     <string name="ui_the_box_is_degenerate_twisted_or_too">变换框退化、扭曲或过小/过大：请修正或取消</string>
     <string name="ui_free">自由</string>
@@ -3565,7 +3565,7 @@
     <string name="ui_pen_pressure">笔压</string>
     <string name="ui_deform_stroke_over_the_drawing_pinch">变形：在画面上涂抹——收缩、扩展、推移或旋转扭曲；抬笔即为一步撤销</string>
     <string name="ui_selection_frame">选区变换框</string>
-    <string name="ui_frame_around_the_selection_inside_mo">选区变换框：框内拖动为移动，角和边调整大小，框外附近为旋转；点“应用”或“取消”。在远处触摸开始新的选区</string>
+    <string name="ui_frame_around_the_selection_inside_mo">选区变换框：框内拖动为移动，角和边调整大小，拖动框上方的圆圈旋转；点“应用”或“取消”。在远处触摸开始新的选区</string>
     <string name="ui_the_selection_is_empty_outline_a_sli">选区为空：请圈选稍大一些的区域，或放大画布</string>
     <string name="ui_cursor_circle_follows_pressure">光标圆圈随笔压变化</string>
     <string name="ui_lighter_pressure_smaller_circle_hard">笔压越轻圆圈越小，越重越大（从笔刷大小的 30 % 到 100 %）。关闭后圆圈大小保持不变</string>

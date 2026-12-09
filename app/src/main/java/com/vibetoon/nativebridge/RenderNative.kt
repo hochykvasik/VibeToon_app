@@ -137,6 +137,12 @@ object RenderNative {
     external fun paintPoll(renderer: Long): ByteArray?
     /** Undo/Redo: прямая перезапись прямоугольника слоя. */
     external fun paintRestore(renderer: Long, layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Boolean
+    /** 0.8.2: живой показ кисти деформации - слой уровнем 0 до конца мазка (LivePatchPolicy). */
+    external fun livePatchBegin(renderer: Long, layerId: Int): Boolean
+    /** 0.8.2: участок мазка в уровень 0 без пересборки mip-уровней; [data] - участок плотно (может быть длиннее). */
+    external fun livePatch(renderer: Long, layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Boolean
+    /** 0.8.2: конец живого показа; [rebuild] - собрать mip-уровни сразу (иначе их соберёт следующая запись участка). */
+    external fun livePatchEnd(renderer: Long, layerId: Int, rebuild: Boolean)
     /** Только GL-поток: 0 — успех, отрицательное значение — безопасный отказ без замены. */
     external fun replaceTextureChecked(renderer: Long, layerId: Int, expectedW: Int, expectedH: Int, width: Int, height: Int, rgba: ByteArray): Int
     /** Экспорт: холст на весь кадр w x h; вызывать с текущей EGL-поверхностью кодека. */

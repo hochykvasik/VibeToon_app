@@ -1366,7 +1366,7 @@ GIF показывает не больше {} fps: кадры проекта п�
 HEVC: файл примерно вдвое меньше при том же качестве, но старые телефоны и Windows без расширения его могут не открыть|HEVC: the file is about half the size at the same quality, but old phones and Windows without the extension may not open it
 Своя частота (1-120 fps)|Custom frame rate (1-120 fps)
 Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все|The screen shows up to {} frames per second: some frames are skipped during playback, export keeps all of them
-Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, снаружи - поворот; «Применить» переносит пиксели|Transform: corners and sides change size, skew or distortion; drag inside the box to move, outside to rotate; Apply moves the pixels
+Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, кружок над рамкой (или снаружи) - поворот; «Применить» переносит пиксели|Transform: corners and sides change size, skew or distortion; drag inside the box to move, the circle above the box (or outside) to rotate; Apply moves the pixels
 Недопустимые значения трансформации|Invalid transform values
 Рамка вырождена, перекручена или слишком мала/велика: исправьте её или отмените|The box is degenerate, twisted or too small/large: fix it or cancel
 Свободно|Free
@@ -3242,7 +3242,7 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 Нажим пера|Pen pressure
 Деформация: проведите по рисунку - Сжатие, Расширение, Толкание или Вихрь; отпускание - один шаг Undo|Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step
 Рамка выделения|Selection frame
-Рамка по выделенному: внутри - перенос, углы и стороны - размер, рядом снаружи - поворот; «Применить» или «Отмена». Касание вдали - новое выделение|Frame around the selection: inside moves, corners and sides resize, just outside rotates; “Apply” or “Cancel”. Touching far away starts a new selection
+Рамка по выделенному: внутри - перенос, углы и стороны - размер, кружок над рамкой - поворот; «Применить» или «Отмена». Касание вдали - новое выделение|Frame around the selection: inside moves, corners and sides resize, the circle above the frame rotates; “Apply” or “Cancel”. Touching far away starts a new selection
 Выделение пустое: обведите область чуть крупнее или приблизьте холст|The selection is empty: outline a slightly larger area or zoom in on the canvas
 Круг курсора по нажиму|Cursor circle follows pressure
 Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера|Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size

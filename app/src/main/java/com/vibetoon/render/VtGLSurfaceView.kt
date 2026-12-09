@@ -247,6 +247,10 @@ class VtRenderer(
     fun paintPoll(): ByteArray? = if (handle == 0L) null else RenderNative.paintPoll(handle)
     fun paintRestore(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Boolean =
         handle != 0L && RenderNative.paintRestore(handle, layerId, x, y, w, h, data)
+    fun livePatchBegin(layerId: Int): Boolean = handle != 0L && RenderNative.livePatchBegin(handle, layerId)
+    fun livePatch(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Boolean =
+        handle != 0L && RenderNative.livePatch(handle, layerId, x, y, w, h, data)
+    fun livePatchEnd(layerId: Int, rebuild: Boolean) { if (handle != 0L) RenderNative.livePatchEnd(handle, layerId, rebuild) }
 
     fun replaceTextureChecked(layerId: Int, expectedW: Int, expectedH: Int, width: Int, height: Int, data: ByteArray): Int =
         if (handle == 0L) -2 else RenderNative.replaceTextureChecked(handle, layerId, expectedW, expectedH, width, height, data)
@@ -854,6 +858,24 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     /** Undo/Redo: перезапись прямоугольника слоя; [callback] из GL-потока. */
     fun paintRestore(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray, callback: (Boolean) -> Unit = {}) {
         queueEvent { callback(vtRenderer.paintRestore(layerId, x, y, w, h, data)); requestRender() }
+    }
+
+    /** 0.8.2: начало живого показа кисти деформации (LivePatchPolicy); [callback] из GL-потока. */
+    fun livePatchBegin(layerId: Int, callback: (Boolean) -> Unit) {
+        queueEvent { callback(try { vtRenderer.livePatchBegin(layerId) } catch (_: Throwable) { false }) }
+    }
+
+    /**
+     * 0.8.2: участок мазка деформации в уровень 0 слоя (без mip-уровней); [data] нельзя менять до [callback] (из GL-потока,
+     * перед ближайшим кадром) - так показ идёт не чаще кадра: следующий участок готовится, пока этот рисуется.
+     */
+    fun livePatch(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray, callback: (Boolean) -> Unit) {
+        queueEvent { val ok = try { vtRenderer.livePatch(layerId, x, y, w, h, data) } catch (_: Throwable) { false }; callback(ok); requestRender() }
+    }
+
+    /** 0.8.2: конец живого показа; [rebuild] = false - mip-уровни соберёт следующий paintRestore (запись мазка). */
+    fun livePatchEnd(layerId: Int, rebuild: Boolean) {
+        queueEvent { try { vtRenderer.livePatchEnd(layerId, rebuild) } catch (_: Throwable) { }; requestRender() }
     }
 
     /** Запрос нельзя объявлять отменённым после начала выполнения на GL. */

@@ -1689,7 +1689,7 @@
     <string name="ui_hevc_the_file_is_about_half_the_size">HEVC：同じ画質でファイルサイズは約半分ですが、古いスマートフォンや拡張機能のない Windows では開けない場合があります</string>
     <string name="ui_custom_frame_rate_1_120_fps">カスタムフレームレート（1〜120 fps）</string>
     <string name="ui_the_screen_shows_up_to_frames_per_se">画面は毎秒最大 {} フレームを表示します：再生中は一部のフレームが飛ばされますが、書き出しではすべて保持されます</string>
-    <string name="ui_transform_corners_and_sides_change_s">変形：角と辺でサイズ、傾斜、ゆがみを変更します。枠の内側をドラッグで移動、外側で回転。「適用」でピクセルを移動します</string>
+    <string name="ui_transform_corners_and_sides_change_s">変形：角と辺でサイズ、傾斜、ゆがみを変更します。枠の内側をドラッグで移動、枠の上の丸（または外側）で回転。「適用」でピクセルを移動します</string>
     <string name="ui_invalid_transform_values">変形の値が無効です</string>
     <string name="ui_the_box_is_degenerate_twisted_or_too">枠がつぶれている、ねじれている、または小さすぎる/大きすぎます：修正するかキャンセルしてください</string>
     <string name="ui_free">自由</string>
@@ -3565,7 +3565,7 @@
     <string name="ui_pen_pressure">筆圧</string>
     <string name="ui_deform_stroke_over_the_drawing_pinch">変形：絵の上をなぞる - 収縮・拡張・押し出し・渦巻き。離すと取り消し 1 回分</string>
     <string name="ui_selection_frame">選択範囲の枠</string>
-    <string name="ui_frame_around_the_selection_inside_mo">選択範囲の枠：内側で移動、角と辺でサイズ変更、すぐ外側で回転。「適用」または「キャンセル」。離れた場所に触れると新しい選択</string>
+    <string name="ui_frame_around_the_selection_inside_mo">選択範囲の枠：内側で移動、角と辺でサイズ変更、枠の上の丸で回転。「適用」または「キャンセル」。離れた場所に触れると新しい選択</string>
     <string name="ui_the_selection_is_empty_outline_a_sli">選択範囲が空です：少し大きめに囲むか、キャンバスを拡大してください</string>
     <string name="ui_cursor_circle_follows_pressure">カーソルの円を筆圧に合わせる</string>
     <string name="ui_lighter_pressure_smaller_circle_hard">筆圧が弱いほど円は小さく、強いほど大きくなります（ブラシサイズの 30 %～100 %）。オフにすると円の大きさは一定です</string>
