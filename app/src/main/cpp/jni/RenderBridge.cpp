@@ -321,6 +321,16 @@ Java_com_vibetoon_nativebridge_RenderNative_setEvictable(JNIEnv* env, jobject, j
     R(h)->setEvictable(reinterpret_cast<const int*>(a.data()), static_cast<int>(n));
 }
 
+// 0.7.7: освободить текстуры скрытых слоёв и далёких от кадра плашек (закреплённые пропускаются); число освобождённых.
+JNIEXPORT jint JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_releaseTextures(JNIEnv* env, jobject, jlong h, jintArray ids) {
+    if (!ids) return 0;
+    const jsize n = env->GetArrayLength(ids);
+    std::vector<jint> a(n);
+    if (n > 0) env->GetIntArrayRegion(ids, 0, n, a.data());
+    return R(h)->releaseTextures(reinterpret_cast<const int*>(a.data()), static_cast<int>(n));
+}
+
 // События памяти текстур [вид, id, ...] с прошлого вызова или null (их нет - без выделения памяти).
 JNIEXPORT jintArray JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_takeTextureEvents(JNIEnv* env, jobject, jlong h) {

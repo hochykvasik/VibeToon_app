@@ -63,6 +63,8 @@ object RenderNative {
     external fun textureMemory(renderer: Long): LongArray?
     /** Текстуры, которые рендерер может вытеснить при нехватке памяти (их восстановит ViewModel). Только GL-поток. */
     external fun setEvictable(renderer: Long, ids: IntArray?)
+    /** 0.7.7: освободить текстуры скрытых слоёв и далёких от кадра плашек (закреплённые пропускаются). Только GL-поток. */
+    external fun releaseTextures(renderer: Long, ids: IntArray): Int
     /** События памяти текстур с прошлого вызова: пары [вид, id] (см. TextureEvents) или null. Только GL-поток. */
     external fun takeTextureEvents(renderer: Long): IntArray?
     /** Флаги [captureFrame]: теневые текстуры символа / не снимать, пока у видимых слоёв нет текстур (пустой результат). */

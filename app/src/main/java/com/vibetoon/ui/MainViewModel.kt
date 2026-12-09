@@ -782,6 +782,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lassoLayers.value = emptySet(); lassoPts = ArrayList(); pointDownAt = 0L
         brushLive = null; brushDirty.clear(); cutRemoved.clear(); meshLast = null; _brushCircle.value = null; meshActive = -1
         residency.clear(); everEdited.clear(); lastEvictable = null   // пакет 29: учёт памяти текстур - заново
+        texRetryJob?.cancel(); texRetryJob = null; texReleaseJob?.cancel(); texReleaseJob = null   // 0.7.7
         resetPlayCells(drop = false)   // 0.5.0: текстуры рисунков Play прошлого проекта удаляет clearTextures
         saveJob?.cancel()
         camera = Camera()
@@ -4728,6 +4729,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         updateSelectionFrame(overlays = false)   // спринт 54: Warp/Mesh/Perspective уже обновил refreshBoneOverlay
         reloadNonResident()   // пакет 29: вытесненные текстуры, снова попавшие в сцену
         if (!_playing.value) pushEvictable()
+        if (!_playing.value) scheduleTextureRelease()   // 0.7.7: скрытые слои и далёкие плашки отдают память GPU
     }
 
     private fun refreshPanelsAfterPlay() {
@@ -6247,10 +6249,137 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (_export.value !is ExportUi.Running && !appBackground) _state.value = UiState.Message(
                 if (w.tooLarge) "Картинка слоя больше предела GPU: слой показан без обновления. Уменьшите её размер"
                 else "Не хватает памяти GPU: часть слоёв временно показана без обновления. Скройте лишние слои - показ восстановится сам"
-            )
+            ).also { if (!w.tooLarge) gpuWarning = it }
         }
         if (out.evicted.isNotEmpty()) Log.i("VT/Tex", "evicted ${out.evicted.size} textures (${com.vibetoon.domain.render.TextureBudget.mb(com.vibetoon.render.TextureMemoryHost.usedBytes)}/${com.vibetoon.domain.render.TextureBudget.mb(com.vibetoon.render.TextureMemoryHost.budgetBytes)} MB)")
+        // 0.7.7: память освободилась (вытеснение, скрытый слой, далёкая плашка) - загрузки, ждавшие места, повторяются сразу
+        val freedRoom = (out.evicted.isNotEmpty() || forms.any { it.kind == com.vibetoon.domain.render.TextureEvents.EVICTED }) && residency.freed()
+        // 0.7.7: загрузка не поместилась - бюджет растёт, если у устройства есть свободная память, и освобождаются
+        // текстуры скрытых слоёв и далёких от кадра плашек (не дожидаясь перезапуска)
+        if (all.any { it.kind == com.vibetoon.domain.render.TextureEvents.REJECTED_BUDGET }) onTextureBudgetRejected()
+        if (freedRoom) dismissGpuWarning()
         reloadNonResident()
+        scheduleTextureRetry()
+    }
+
+    /** 0.7.7: показанное предупреждение «Не хватает памяти GPU» (null - не показывалось). */
+    private var gpuWarning: UiState.Message? = null
+
+    /** 0.7.7: место освободилось и загрузки повторяются - предупреждение «Не хватает памяти GPU» убирается с холста. */
+    private fun dismissGpuWarning() {
+        val w = gpuWarning ?: return
+        gpuWarning = null
+        if (_state.value === w) _state.value = UiState.Idle
+    }
+
+    private var lastBudgetGrowAt = Long.MIN_VALUE
+    private var texRetryJob: kotlinx.coroutines.Job? = null
+    private var texReleaseJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * 0.7.7 (Honor Pad 10): отказ по бюджету. 1) Если у устройства сейчас есть свободная память, бюджет поднимается
+     * (TextureBudget.grow, не чаще раза в 2 с) и ждавшие места загрузки повторяются сразу. 2) Без задержки освобождаются
+     * текстуры скрытых слоёв и далёких от кадра плашек (TextureRelease) - их события «вытеснена» тоже запускают повтор.
+     */
+    private fun onTextureBudgetRejected() {
+        val now = SystemClock.uptimeMillis()
+        if (lastBudgetGrowAt == Long.MIN_VALUE || now - lastBudgetGrowAt >= 2_000L) {
+            lastBudgetGrowAt = now
+            val grown = RenderHost.view?.growTextureBudget()
+            if (grown != null) {
+                Log.i("VT/Tex", "texture budget raised to ${com.vibetoon.domain.render.TextureBudget.mb(grown)} MB (device has free memory)")
+                if (residency.freed()) dismissGpuWarning()
+            }
+        }
+        scheduleTextureRelease(urgent = true)
+    }
+
+    /**
+     * 0.7.7: повтор отклонённых по бюджету загрузок по таймеру, даже если кадр стоит и новая сцена не собирается
+     * (раньше повтор шёл только из pushScene: скрыли слои сразу после предупреждения - и показ не возвращался).
+     */
+    private fun scheduleTextureRetry() {
+        if (texRetryJob?.isActive == true || projectId == null) return
+        val sc = scene ?: return
+        val wanted = if (formQueue.isNotEmpty() || formProvisional.isNotEmpty()) symbolMemberTextureIds(sc.textureIds) else sc.textureIds
+        val at = residency.nextRetryAt(wanted) ?: return
+        texRetryJob = viewModelScope.launch {
+            kotlinx.coroutines.delay((at - SystemClock.uptimeMillis()).coerceIn(50L, 10_000L))
+            texRetryJob = null
+            reloadNonResident()
+            scheduleTextureRetry()
+        }
+    }
+
+    /** 0.7.7: освобождение текстур скрытых слоёв и далёких плашек - после сборки сцены, с задержкой (щелчки глазом подряд). */
+    private fun scheduleTextureRelease(urgent: Boolean = false) {
+        if (projectId == null || _playing.value || exportPinTextures) return
+        texReleaseJob?.cancel()
+        texReleaseJob = viewModelScope.launch {
+            if (!urgent) kotlinx.coroutines.delay(com.vibetoon.domain.render.TextureRelease.DELAY_MS)
+            releaseHiddenTextures()
+        }
+    }
+
+    /** 0.7.7: родитель каждого слоя по текущему дереву (кэш до следующей пересборки списка слоёв). */
+    private var texParentsOf: List<LayerInfo>? = null
+    private var texParentsMap: Map<Int, Int> = emptyMap()
+    private fun texParents(): Map<Int, Int> {
+        if (texParentsOf !== layers) { texParentsMap = layers.associate { it.id to it.parentId }; texParentsOf = layers }
+        return texParentsMap
+    }
+
+    /** 0.7.7: слой (или любая его группа) выключен глазом. */
+    private fun hiddenByEye(id: Int, parents: Map<Int, Int> = texParents()): Boolean =
+        com.vibetoon.domain.render.TextureRelease.hidden(id, { parents[it]?.takeIf { p -> p >= 0 } }, { layerProps[it]?.visible != false })
+
+    /** 0.7.7: расстояние (кадры) от текущего кадра до плашки слоя с учётом плашек его групп. */
+    private fun plateDistance(id: Int, f: Int, parents: Map<Int, Int>, clips: Map<Int, com.vibetoon.domain.project.Clip>): Int =
+        com.vibetoon.domain.render.TextureRelease.chainDistance(id, f, { parents[it]?.takeIf { p -> p >= 0 } }, { clips[it] })
+
+    /**
+     * 0.7.7: просит рендерер освободить текстуры скрытых слоёв и символов, а при занятой памяти - и слоёв, чьи плашки
+     * далеко от кадра (TextureRelease). Только восстановимые (список вытесняемых), не из текущей сцены; участники и формы
+     * видимых символов закреплены. Освобождённые вернутся сами, когда слой снова окажется в сцене.
+     */
+    private fun releaseHiddenTextures() {
+        val view = RenderHost.view ?: return
+        if (projectId == null || _playing.value || exportPinTextures || appBackground || _export.value is ExportUi.Running) return
+        val sc = scene ?: return
+        val evictable = lastEvictable ?: return
+        if (evictable.isEmpty()) return
+        val sceneSet = sc.textureIds.toHashSet()
+        val parents = texParents()
+        val f = _frame.value
+        val clips = _clips.value
+        val far = com.vibetoon.domain.render.TextureRelease.farFrames(_animation.value.settings.fps)
+        val used = com.vibetoon.render.TextureMemoryHost.usedBytes
+        val budget = com.vibetoon.render.TextureMemoryHost.budgetBytes
+        val pressure = com.vibetoon.domain.render.TextureRelease.pressure(used, budget, residency.waitingForRoom)
+        val hidden = { id: Int -> hiddenByEye(id, parents) }
+        val dist = { id: Int -> plateDistance(id, f, parents, clips) }
+        val instances = formInstances().map { (inst, def) -> inst.id to def.id }
+        val freeDefs = com.vibetoon.domain.render.TextureRelease.releasableDefs(instances, sceneSet, hidden, dist, far, pressure)
+        // участники символов: освобождаются вместе со своим символом; участники остальных символов (и тех, чьи формы
+        // сейчас снимаются) закреплены - иначе форма снялась бы пустой
+        val keep = HashSet<Int>()
+        val freeMembers = HashSet<Int>()
+        val queuedDefs = HashSet<Int>().apply { formQueue.toList().forEach { add(it.def) }; formProvisional.keys.forEach { add(it.def) } }
+        for ((_, def) in instances.distinctBy { it.second }) {
+            val mem = symbolMembers(def)
+            if (def in freeDefs && def !in queuedDefs) freeMembers += mem else keep += mem
+        }
+        for (d in queuedDefs) keep += symbolMembers(d)
+        val nonRes = residency.nonResident
+        val mediaIds = media.mapTo(HashSet()) { it.id }
+        val cands = evictable.filter { it < FORM_TEX_BASE && it in mediaIds && it !in nonRes && !playCells.owns(it) }
+        val planned = com.vibetoon.domain.render.TextureRelease.plan(cands.filter { it !in freeMembers }, sceneSet, keep, hidden, dist, far, used, budget, residency.waitingForRoom)
+        val members = cands.filter { it in freeMembers && it !in sceneSet }
+        val forms = com.vibetoon.domain.render.TextureRelease.formsOf(formCache.texDefs(), freeDefs - queuedDefs, formCache.texIdsOf(pinnedForms()))
+        val ids = (planned.asList() + members + forms.asList()).distinct().toIntArray()
+        if (ids.isEmpty()) return
+        Log.i("VT/Tex", "release ${ids.size} textures (hidden/far: layers ${planned.size}, symbol members ${members.size}, forms ${forms.size})")
+        view.releaseTextures(ids)
     }
 
     /** Вытесненные (и отклонённые, когда пришло время повтора) текстуры слоёв текущей сцены загружаются заново. */
@@ -6399,19 +6528,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else { prim[k] = src; floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f).copyInto(rects, k * 8) }
             k++
         }
+        val parents = texParents()
         for ((i, p) in list.withIndex()) {
             val (inst, def) = p
             val key = formKey(inst, def, f)
             ids[i] = inst.id
+            // 0.7.7: скрытый глазом экземпляр не заказывает формы (иначе освобождённая форма скрытого символа снималась
+            // заново и снова занимала память GPU); запасная картинка - из уже готовых
+            val hid = hiddenByEye(inst.id, parents)
             val full = formCache.fresh(key)
             val draft = if (full == null && draftOn) formCache.fresh(key.asDraft()) else null
             val fresh = full ?: draft
             val shownKey = if (full == null && draft != null) key.asDraft() else key
-            if (fresh == null) requestForm(if (draftOn) key.asDraft() else key, urgent = true)
+            if (fresh == null && !hid) requestForm(if (draftOn) key.asDraft() else key, urgent = true)
             // спринт 47: пока смесь двух форм не готова - ближайшая из двух форм (не устаревшая и не чужая)
             val near = if (key.blended) SymbolFormCache.Key(def.id, if (key.mix * 2 >= com.vibetoon.domain.project.SymbolForms.MIX_STEPS) key.to else key.local, key.crop) else null
             val nearForm = near?.let { k -> formCache.fresh(k) ?: (if (draftOn) formCache.fresh(k.asDraft()) else null) }
-            if (fresh == null && near != null && nearForm == null) requestForm(if (draftOn) near.asDraft() else near, urgent = true)
+            if (fresh == null && near != null && nearForm == null && !hid) requestForm(if (draftOn) near.asDraft() else near, urgent = true)
             // запасная картинка: прошлая форма этого экземпляра, иначе любая готовая форма символа (не пустота)
             val back = near?.let { k -> nearForm?.let { k to it } } ?: formShown[inst.id]?.let { k -> formCache.any(k)?.let { k to it } } ?: formCache.any(key)?.let { key to it }
                 ?: formCache.anyOf(def.id, key.crop, markerFrames(def))
@@ -6425,9 +6558,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // пересобирается после каждой готовой формы - раньше каждый раз заново ставились в очередь 19 форм на экземпляр)
             if (_playing.value && f != lookaheadFrame) {
                 // спринт 47: каждый из ближайших 12 кадров (смеси перехода идут подряд), дальше - реже
-                for (d in 1..12) requestAhead(formKey(inst, def, f + d), draftOn)
+                // 0.7.7: скрытый глазом экземпляр - без упреждения
+                if (!hid) for (d in 1..12) requestAhead(formKey(inst, def, f + d), draftOn)
                 val step = maxOf(1, _animation.value.settings.fps / 8)
-                for (d in 2..8) requestAhead(formKey(inst, def, f + 12 + d * step), draftOn)
+                if (!hid) for (d in 2..8) requestAhead(formKey(inst, def, f + 12 + d * step), draftOn)
             }
         }
         if (_playing.value) lookaheadFrame = f
@@ -6616,10 +6750,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Формы на экране сейчас (не вытесняются по бюджету). */
     private fun pinnedForms(): Set<SymbolFormCache.Key> {
-        val out = HashSet<SymbolFormCache.Key>(formShown.values)
+        // 0.7.7: закреплены только формы экземпляров, показанных в текущей сцене. Раньше - всех экземпляров, даже
+        // скрытых глазом и с плашкой далеко от кадра: их формы не вытеснялись никогда, и скрытие символа не освобождало
+        // память GPU. Без сцены (до первой сборки) - как раньше, все экземпляры.
+        val shown = scene?.textureIds?.toHashSet()
+        val out = HashSet<SymbolFormCache.Key>()
+        for ((inst, key) in formShown) if (shown == null || inst in shown) out += key
         out += exportPinnedForms   // пакет 29: формы, которые использует идущий экспорт
         val f = _frame.value
-        for ((inst, def) in formInstances()) out += formKey(inst, def, f)
+        for ((inst, def) in formInstances()) if (shown == null || inst.id in shown) out += formKey(inst, def, f)
         return out
     }
 
@@ -6654,7 +6793,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!draft) { this.requestForm(key, urgent); return }
             if (formCache.fresh(key) == null) this.requestForm(key.asDraft(), urgent)
         }
+        val parents = texParents()
         for ((inst, def) in formInstances()) {
+            if (hiddenByEye(inst.id, parents)) continue   // 0.7.7: скрытый глазом символ не снимается заранее (память GPU)
             val crop = formCrop(inst.id)
             requestForm(formKey(inst, def, f), urgent = true)
             for (k in inst.timeKeys) requestForm(formKey(inst, def, k.frame), urgent = false)

@@ -1722,11 +1722,9 @@ void Renderer::evictTexture(int id) {
     LOGI("texture %d evicted (LRU), %zu/%zu MB in use", id, textureBytes_ / texbudget::kMiB, budget_ / texbudget::kMiB);
 }
 
-bool Renderer::ensureRoom(size_t need, int keepId) {
-    if (texbudget::fits(textureBytes_, need, budget_)) return true;
-    if (need > budget_) return false;
-    // закреплены: слои текущей сцены и формы их экземпляров, слой под кистью и его чтения, изменённые на месте,
-    // не разрешённые Kotlin к вытеснению
+// Кандидаты на вытеснение: закреплены слои текущей сцены и формы их экземпляров, слой под кистью и его чтения,
+// изменённые на месте, не разрешённые Kotlin к вытеснению.
+std::vector<texbudget::Candidate> Renderer::evictionCandidates(int keepId) const {
     std::unordered_set<int> live;
     for (const Item& it : scene_) {
         if (it.op != 0) continue;
@@ -1748,6 +1746,26 @@ bool Renderer::ensureRoom(size_t need, int keepId) {
         c.pinned = id == keepId || live.count(id) || !evictable_.count(id) || modifiedTex_.count(id);
         cands.push_back(c);
     }
+    return cands;
+}
+
+// 0.7.7: Kotlin просит освободить текстуры скрытых слоёв и далёких от кадра плашек. Каждая проверяется так же, как при
+// LRU (закреплённые не трогаются); освобождённые уходят в события «вытеснена» - Kotlin вернёт их, когда слой снова
+// появится в сцене, и сразу повторит загрузки, ждавшие места.
+int Renderer::releaseTextures(const int* ids, int n) {
+    if (n <= 0 || textures_.empty() || exportMode_) return 0;
+    std::vector<int> requested(ids, ids + n);
+    const std::vector<int> victims = texbudget::releasePlan(evictionCandidates(-1), requested);
+    for (int id : victims) evictTexture(id);
+    if (!victims.empty())
+        LOGI("released %zu textures (hidden/far), %zu/%zu MB in use", victims.size(), textureBytes_ / texbudget::kMiB, budget_ / texbudget::kMiB);
+    return static_cast<int>(victims.size());
+}
+
+bool Renderer::ensureRoom(size_t need, int keepId) {
+    if (texbudget::fits(textureBytes_, need, budget_)) return true;
+    if (need > budget_) return false;
+    std::vector<texbudget::Candidate> cands = evictionCandidates(keepId);
     std::vector<int> victims;
     if (!texbudget::plan(std::move(cands), textureBytes_, need, budget_, victims)) return false;
     for (int id : victims) evictTexture(id);

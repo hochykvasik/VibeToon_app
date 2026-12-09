@@ -193,6 +193,8 @@ public:
     size_t textureBytesUsed() const { return textureBytes_; }
     // Какие текстуры можно вытеснять при нехватке памяти (их Kotlin умеет восстановить). Список целиком заменяет прежний.
     void setEvictable(const int* ids, int n);
+    // 0.7.7: освободить текстуры (скрытые слои, плашки далеко от кадра); закреплённые пропускаются. Возвращает число.
+    int releaseTextures(const int* ids, int n);
     // События памяти текстур с прошлого вызова: пары [вид, id]; вид 1 - текстура вытеснена (не в сцене, давно не
     // показывалась), 2 - загрузка отклонена: не хватило бюджета, 3 - больше GL_MAX_TEXTURE_SIZE. Очередь очищается.
     static constexpr int kTexEvicted = 1;
@@ -497,6 +499,7 @@ private:
     void pushTexEvent(int kind, int id);
     // Освободить место под [need] байт вытеснением (не трогая [keepId]); false - места не будет.
     bool ensureRoom(size_t need, int keepId);
+    std::vector<texbudget::Candidate> evictionCandidates(int keepId) const;
     bool keepCaptureAsTexture(GLuint srcFbo, int id, int w, int h);
     void evictTexture(int id);
     void markModified(int id) { modifiedTex_.insert(id); }
