@@ -83,7 +83,7 @@ class MediaImporter(private val context: Context) {
         val tmp = File(file.path + ".tmp")
         return try {
             tmp.outputStream().buffered().use { os -> out.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 95, os) }
-            if (!file.delete() || !tmp.renameTo(file)) { tmp.copyTo(file, overwrite = true); tmp.delete() }
+            com.vibetoon.domain.export.ExportFiles.replace(tmp, file)   // 0.7.9: исходник не удаляется до замены
             Log.i(TAG, "resolution limit ${file.name}: ${bounds.outWidth}x${bounds.outHeight} -> ${w}x$h")
             true
         } catch (e: Exception) {

@@ -95,6 +95,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -890,8 +891,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.vibetoon.domain.project.PaintSaveBarrier.save(
                 paint = { flushPaintSaves().also { ok -> paintFailed = !ok } },
                 metadata = {
-                    val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors.toMap(), warpGridSizes.toMap(), denseWarps.toMap(), pivotOverrides.toMap(), (if (layers.isEmpty()) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, layers.mapTo(HashSet()) { it.id })),
-                        stackOrder = if (layers.isEmpty()) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, layers.mapTo(HashSet()) { it.id }),
+                    // 0.7.9: множество id слоёв - одно на сохранение (раньше собиралось дважды: для сцен и для порядка стопки)
+                    val liveIds = if (layers.isEmpty()) null else layers.mapTo(HashSet()) { it.id }
+                    val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors, warpGridSizes, denseWarps, pivotOverrides, (if (liveIds == null) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, liveIds)),
+                        stackOrder = if (liveIds == null) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, liveIds),
                         meshCells = meshCells.filterKeys { it in meshLayers },
                         meshDrafts = meshDrafts.filterValues { it.changed })
                     withContext(Dispatchers.IO) { projects.save(data) }
@@ -1570,6 +1573,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     copied += projects.fileOf(pid, item.file)
                     val files = arrayListOf(item.file)
                     for (k in 1 until picked.size) {
+                        // 0.7.9: отмена (закрытие проекта) прерывает копирование до конца пакета, а не после него
+                        ensureActive()
                         val name = "m${id}_c$k.png"   // кадры покадрового слоя: служебные файлы, в библиотеке не видны
                         val dest = projects.mediaFile(pid, name)
                         importer.copy(uris[picked[k]], dest)
@@ -1578,7 +1583,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     item to com.vibetoon.domain.project.SequenceImport.cells(files)
                 }
-                if (projectId != pid || closing) { copied.forEach { it.delete() }; return@launchImport }
+                if (projectId != pid || closing) { withContext(Dispatchers.IO) { copied.forEach { it.delete() } }; return@launchImport }
                 checkpoint("add", force = true)
                 val title = com.vibetoon.domain.project.SequenceImport.title(names[picked[0]])
                 val layer = first.copy(name = title, cells = cells)
@@ -1612,7 +1617,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         else -> "Секвенция импортирована: $frames кадров"
                     })
                 }
-            } catch (t: kotlinx.coroutines.CancellationException) { throw t }
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                // 0.7.9: отменённый импорт секвенции не оставляет в проекте скопированные кадры без слоя (как пакет картинок и GIF)
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { if (!inserted) copied.forEach { it.delete() } }
+                throw t
+            }
             catch (t: Throwable) {
                 if (!inserted) withContext(Dispatchers.IO) { copied.forEach { it.delete() } }
                 Log.e("VT/Media", "sequence import failed", t)
@@ -5169,7 +5178,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- Undo / Redo
 
-    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors.toMap(), warpSizes = warpGridSizes.toMap(), denseWarps = denseWarps.toMap(), pivots = pivotOverrides.toMap(), scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, meshCells = meshCells, drafts = meshDrafts)
+    // 0.7.9: base и media изменяемые - копируются; остальные поля - неизменяемые карты/списки, хранятся по ссылке
+    // (раньше четыре карты деформаций копировались toMap() на каждой записи истории, при Undo/Redo и автосохранении)
+    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors, warpSizes = warpGridSizes, denseWarps = denseWarps, pivots = pivotOverrides, scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, meshCells = meshCells, drafts = meshDrafts)
 
     private fun updateHistoryFlags() {
         _canUndo.value = undoStack.isNotEmpty()
@@ -5400,6 +5411,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun restore(snap: Snapshot) {
         val oldMedia = media.toList()
+        // 0.7.9: прежний слой по id - один индекс (тот же ответ, что прежний firstOrNull по списку) вместо поиска на каждый слой
+        val oldFirst = com.vibetoon.domain.perf.FirstIndex.of(oldMedia) { it.id }
         val oldTextKeys = textKeySignature()   // 0.6.3: Undo/Redo ключей текста перерисовывает текст
         lastCheckKey = null
         _cropDraft.value = null   // спринт 45: черновик рамки «Обрезки» не переживает Undo/Redo
@@ -5415,7 +5428,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             RenderHost.view?.setBackground(bg.toInt())
         }
         media.clear(); media.addAll(snap.media.map { item ->
-            val current = oldMedia.firstOrNull { it.id == item.id }
+            val current = oldFirst[item.id]
             val versioned = item.id in versionedRasterIds || (current != null && com.vibetoon.domain.raster.RasterVersionPolicy.isVersionPath(current.file))
             com.vibetoon.domain.raster.RasterVersionPolicy.keepCurrentFile(item, current, versioned)
         })
@@ -5425,10 +5438,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _bones.value = snap.bones
         regroup = snap.regroup
         stackOrder = snap.stackOrder
-        groupDeformationAnchors = snap.groupAnchors.toMap()
-        warpGridSizes = snap.warpSizes.toMap()
-        denseWarps = snap.denseWarps.toMap()
-        pivotOverrides = snap.pivots.toMap()
+        // 0.7.9: карты неизменяемые (правка - всегда новая карта), снимок отдаёт их без копии - как fx/meshes/pins
+        groupDeformationAnchors = snap.groupAnchors
+        warpGridSizes = snap.warpSizes
+        denseWarps = snap.denseWarps
+        pivotOverrides = snap.pivots
         warpLayers = snap.warps
         meshLayers = snap.meshes
         meshCells = snap.meshCells
@@ -5442,7 +5456,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.5.9 (дополнение): выделение рисунков - только рисунки, которые есть после Undo/Redo (рамка не висит над пустым местом)
         // и на тех же рисунках, если Undo/Redo сдвинули их (сопоставление по файлу, как при правках)
         _cellPick.value = _cellPick.value?.let { p ->
-            val was = oldMedia.firstOrNull { it.id == p.first }?.cells
+            val was = oldFirst[p.first]?.cells
             val now = cellsOf(p.first)
             if (was != null && now != null) p.first to com.vibetoon.domain.project.FramePick.followed(p.second, was, now) else p
         }.let { com.vibetoon.domain.project.FramePick.pruned(it, ::cellsOf) }
@@ -5466,7 +5480,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // текст, у которого изменилось содержимое, перерисовывается заново
         val newTextKeys = textKeySignature()
         val changedText = media.filter { m ->
-            m.isText && oldMedia.firstOrNull { it.id == m.id }.let { o ->
+            m.isText && oldFirst[m.id].let { o ->
                 o != null && (o.text != m.text || o.textColor != m.textColor || o.font != m.font || o.textSize != m.textSize ||
                     o.gradient != m.gradient || o.gradientAngle != m.gradientAngle || o.fx != m.fx ||
                     o.stroke != m.stroke || o.strokeWidth != m.strokeWidth || o.strokeColor != m.strokeColor ||
@@ -5475,7 +5489,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (changedText.isNotEmpty()) rerenderTexts(changedText)
-        for (m in media) if (m.vector && oldMedia.firstOrNull { it.id == m.id }?.vectors != m.vectors) renderVector(m, save = true)
+        for (m in media) if (m.vector && oldFirst[m.id]?.vectors != m.vectors) renderVector(m, save = true)
         // спринт 63: до подмены рисунков кадров - слои, которые Undo/Redo убрал, откладываются, вернувшиеся снова пишутся
         reconcilePaintQueue("history")
         updateCells(_frame.value)

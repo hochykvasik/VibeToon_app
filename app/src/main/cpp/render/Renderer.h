@@ -21,6 +21,7 @@
 #include "render/PlaybackScalePolicy.h"
 #include "render/TextureBudgetPolicy.h"
 #include "render/TexTombstones.h"
+#include "render/MeshUploadPolicy.h"
 
 namespace vt {
 
@@ -448,6 +449,8 @@ private:
     };
     std::unordered_map<int, MeshGeom> meshes_;
     const MeshGeom* curMesh_ = nullptr;  // сетка слоя, который рисуется сейчас
+    uint64_t meshGen_ = 0;               // 0.7.9: поколение setMeshes (см. MeshUploadPolicy.h)
+    meshupload::Slot meshUploaded_;      // 0.7.9: какая сетка сейчас лежит в meshVbo_/meshIbo_
     GLuint meshVao_ = 0, meshVbo_ = 0, meshIbo_ = 0;
     GLint uSolidMvp_ = -1, uSolidColor_ = -1;
     GLint uTexMvp_ = -1, uTexOpacity_ = -1, uTexSampler_ = -1, uTexLod_ = -1, uBlLod_ = -1;

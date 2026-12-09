@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.7.9: точечный аудит (без новых функций и без изменения результата)
+
+- **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, рендер и экспорт не менялись.
+- **`domain/perf/FirstIndex`:** `FirstIndex.of(list) { id }` — индекс «первый элемент с этим ключом», тот же ответ, что `list.firstOrNull { it.id == k }` (при повторах — первый, не последний, как у `associateBy`). Строится из неизменяемой копии и живёт одну операцию; ничего не кэширует.
+- **`MainViewModel.restore`:** `oldFirst = FirstIndex.of(oldMedia)` строится из `media.toList()` до `media.clear()`; используется для файла рисунка (`RasterVersionPolicy.keepCurrentFile`), выделенных рисунков (`FramePick.followed`), перерисовки текста и векторов.
+- **Инвариант неизменяемости:** `groupDeformationAnchors`, `warpGridSizes`, `denseWarps`, `pivotOverrides` — `private var …: Map<…>`, любая правка — новая карта (`+`, `-`, `emptyMap()`, `toMap()` при загрузке). Поэтому `snapshot()`, `restore()` и `saveNow()` берут их по ссылке. Изменяемые `base` (HashMap) и `media` (MutableList) копируются, как раньше. Нельзя делать эти карты изменяемыми, не вернув копии.
+- **`saveNow`:** `liveIds` — одно множество id слоёв для `SceneCanvas.prune` и `StackOrder.prune` (обе функции множество не меняют).
+- **`importImageSequence`:** `ensureActive()` перед копией каждого кадра; `CancellationException` → `NonCancellable + IO` удаляет `copied`, если слой не вставлен.
+- **`ExportFiles.replace(tmp, target)`:** сначала `tmp.renameTo(target)` (атомарная замена), иначе прежний путь: удалить цель → rename → копия. Используют `Mp4Audio.addTrack` и `MediaImporter.downscaleFile`.
+- **`AudioEngine.decode`:** `ch > 2` проверяется до `ShortArray(count)`.
+- **Нативный рендер (`render/MeshUploadPolicy.h`):** `meshupload::Slot meshUploaded_` — какая сетка лежит в `meshVbo_`/`meshIbo_` (адрес в `meshes_` + `meshGen_`). `drawQuadOrGrid` привязывает буферы как раньше, `glBufferData` — только при `needsUpload`. Сброс: `setMeshes` (`++meshGen_` после `meshes_.clear()`), создание буферов в `initGL`, `release()`. `curMesh_` берётся только из `meshes_`.
+- **Версия:** `versionCode` 79, `versionName` "0.7.9".
+- **Переводы:** новых строк нет. **Тесты:** `Release079OptimizationTest` (15), нативный `MeshUploadPolicyTest` (в CI, в том числе 32-битная сборка). Обновлены `Release056Test` (заголовок 0.4.8–0.7.9) и `Release078OptimizationTest` (версия 0.7.8 или новее).
+
 #### 0.7.8: оптимизация и надёжность (без новых функций и без изменения результата)
 
 - **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, значения ключей и кривых, рендер и экспорт не менялись. Каждое ускорение сравнивается автотестом с прежним кодом.
