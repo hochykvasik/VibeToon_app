@@ -498,6 +498,12 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
 /** Касание пера (TOOL_TYPE_STYLUS / TOOL_TYPE_ERASER). */
 private fun PointerInputChange.isPen(): Boolean = type == PointerType.Stylus || type == PointerType.Eraser
 
+/** 0.8.0: прижатых касаний пальцами в событии - для перехода от штриха к жесту холста ([com.vibetoon.domain.input.StrokeGestureHandoff]). */
+private fun PointerEvent.touchPressedCount(): Int { var n = 0; for (c in changes) if (c.type == PointerType.Touch && c.pressed) n++; return n }
+
+/** 0.8.0: перо касается экрана в этом событии. */
+private fun PointerEvent.penPressedNow(): Boolean = changes.any { it.isPen() && it.pressed }
+
 /** Спринт 58: новое касание пера в событии, которое должно забрать жест, начатый ладонью ([StylusTakeover]). */
 private fun penTakeover(vm: MainViewModel, ev: PointerEvent, gestureByTouch: Boolean): PointerInputChange? =
     ev.changes.firstOrNull { it.isPen() && com.vibetoon.domain.input.StylusTakeover.shouldTakeOver(gestureByTouch, it.pressed, it.previousPressed, vm.paintToolActive()) }
@@ -700,6 +706,8 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     vm.beginCanvasGesture()
+                    // 0.8.0: защита от ладони снята для этого жеста - два пальца после штриха двигают холст (StrokeGestureHandoff)
+                    var handoff = false
                     if (touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, down.uptimeMillis)) {
                         tapUp = -1L
                         down.consume()
@@ -708,10 +716,14 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             // спринт 58: перо коснулось при лежащей ладони - рисует (а не ждёт, пока ладонь поднимут)
                             val pen = penTakeover(vm, ev, gestureByTouch = true)
                             if (pen != null) { penStrokesAfterTakeover(vm, pen, stylusTracker, density); break }
+                            // 0.8.0: перо поднято, пальцев два и больше - это щипок/сдвиг холста, а не ладонь
+                            if (com.vibetoon.domain.input.StrokeGestureHandoff.guardEscape(ev.penPressedNow(), touchFilter.penPressed || vm.stylusIsDown(), ev.touchPressedCount())) { handoff = true; break }
                             ev.changes.filter { it.type == PointerType.Touch }.forEach { it.consume() }
                         } while (ev.changes.any { it.pressed })
-                        vm.finishCanvasGesture()
-                        return@awaitEachGesture
+                        if (!handoff) {
+                            vm.finishCanvasGesture()
+                            return@awaitEachGesture
+                        }
                     }
                     val maySelect = gs?.doubleTapMultiSelect == true && down.type == PointerType.Touch && vm.canMarquee(gs.selectLayersOnCanvas)
                     val second = maySelect && com.vibetoon.domain.input.MarqueePolicy.secondTap(tapUp, down.uptimeMillis,
@@ -742,7 +754,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         if (!interruptedMulti) return@awaitEachGesture
                         // Второй палец переходит в обычный обработчик камеры и мультитапов.
                     }
-                    var multi = interruptedMulti
+                    var multi = interruptedMulti || handoff
                     var multiTransformStarted = false
                     val multiStart = HashMap<androidx.compose.ui.input.pointer.PointerId, Offset>()
                     // Рисование (Кисть / Ластик): штрих идёт сразу, без порога сдвига. Перо: давление и исторические точки;
@@ -750,12 +762,22 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                     // и превращается в жест камеры (щипок/сдвиг).
                     if (vm.rasterToolActive() && down.type == PointerType.Touch && vm.paintPalmBlocked()) {
                         // спринт 44: ладонь рядом с пером не запускает растровый инструмент (как у кисти)
-                        down.consume()
-                        do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed })
-                        vm.finishCanvasGesture()
-                        return@awaitEachGesture
+                        if (!handoff) {
+                            down.consume()
+                            do {
+                                val e = awaitPointerEvent()
+                                // 0.8.0: два пальца при поднятом пере - жест холста сразу, без ожидания конца защиты
+                                if (com.vibetoon.domain.input.StrokeGestureHandoff.guardEscape(e.penPressedNow(), touchFilter.penPressed || vm.stylusIsDown(), e.touchPressedCount())) { handoff = true; break }
+                                e.changes.forEach { it.consume() }
+                            } while (e.changes.any { it.pressed })
+                            if (!handoff) {
+                                vm.finishCanvasGesture()
+                                return@awaitEachGesture
+                            }
+                        }
+                        multi = true
                     }
-                    if (vm.rasterToolActive()) {
+                    if (!handoff && vm.rasterToolActive()) {
                         if (vm.rasterDown(down.position.x, down.position.y)) {
                             down.consume()
                             var cancelled = false
@@ -798,20 +820,27 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             multi = true
                         }
                     }
-                    if (vm.paintToolActive() && com.vibetoon.domain.input.EditorInputPolicy.canStartStroke(down.type == PointerType.Touch, gs?.fingerDrawing != false)) {
-                        val stylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
-                        if (!stylus && vm.paintPalmBlocked()) {
-                            down.consume()
-                            do {
-                                val e = awaitPointerEvent()
-                                // спринт 58: ладонь легла сразу после штриха, перо снова коснулось - новый штрих
-                                val pen = penTakeover(vm, e, gestureByTouch = true)
-                                if (pen != null) { penStrokesAfterTakeover(vm, pen, stylusTracker, density); break }
-                                e.changes.forEach { it.consume() }
-                            } while (e.changes.any { it.pressed })
+                    // спринт 44: ладонь рядом с пером не рисует. 0.8.0: проверка - отдельным шагом до штриха: два пальца при
+                    // поднятом пере снимают защиту, и жест сразу становится щипком/сдвигом холста (раньше - гасился до подъёма пальцев)
+                    if (!handoff && vm.paintToolActive() && com.vibetoon.domain.input.EditorInputPolicy.canStartStroke(down.type == PointerType.Touch, gs?.fingerDrawing != false) &&
+                        !down.isPen() && vm.paintPalmBlocked()) {
+                        down.consume()
+                        do {
+                            val e = awaitPointerEvent()
+                            // спринт 58: ладонь легла сразу после штриха, перо снова коснулось - новый штрих
+                            val pen = penTakeover(vm, e, gestureByTouch = true)
+                            if (pen != null) { penStrokesAfterTakeover(vm, pen, stylusTracker, density); break }
+                            if (com.vibetoon.domain.input.StrokeGestureHandoff.guardEscape(e.penPressedNow(), touchFilter.penPressed || vm.stylusIsDown(), e.touchPressedCount())) { handoff = true; break }
+                            e.changes.forEach { it.consume() }
+                        } while (e.changes.any { it.pressed })
+                        if (!handoff) {
                             vm.finishCanvasGesture()
                             return@awaitEachGesture
                         }
+                        multi = true
+                    }
+                    if (!handoff && vm.paintToolActive() && com.vibetoon.domain.input.EditorInputPolicy.canStartStroke(down.type == PointerType.Touch, gs?.fingerDrawing != false)) {
+                        val stylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
                         if (stylus) vm.paintStylus(true)
                         // Stylus sprint: обратный конец пера - ластик; нажим 1.0 для пальца и пера без датчика;
                         // исторические точки получают свой нажим (MotionEvent или интерполяция), фантом на отпускании отбрасывается.
@@ -885,7 +914,8 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                         lastUptime = event.changes.maxOfOrNull { it.uptimeMillis } ?: lastUptime
                         val now = event.changes.maxOfOrNull { it.uptimeMillis } ?: android.os.SystemClock.uptimeMillis()
                         // спринт 58: ладонь начала жест (камера, слой, кость), перо коснулось при активной кисти - жест забирает перо
-                        val takeover = if (down.type == PointerType.Touch) penTakeover(vm, event, gestureByTouch = true) else null
+                        // 0.8.0: и в жесте холста после штриха - новое касание пера снова рисует
+                        val takeover = if (down.type == PointerType.Touch || handoff) penTakeover(vm, event, gestureByTouch = true) else null
                         if (takeover != null) {
                             if (pivotCapture) { vm.pivotUp(); pivotCapture = false }
                             if (handleCapture) { vm.handleUp(); handleCapture = false }
@@ -896,9 +926,12 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                             tapUp = -1L
                             return@awaitEachGesture
                         }
-                        val pressed = event.changes.filter { it.pressed && !touchFilter.blockTouch(gs?.touchDetection == true, it.type == PointerType.Touch, now) }
+                        // 0.8.0: защита снята для жеста (StrokeGestureHandoff) - пальцы участвуют, пока перо не коснулось снова
+                        val penNow = handoff && event.penPressedNow()
+                        val pressed = event.changes.filter { it.pressed && com.vibetoon.domain.input.StrokeGestureHandoff.touchCounts(handoff, penNow,
+                            touchFilter.blockTouch(gs?.touchDetection == true, it.type == PointerType.Touch, now)) }
                         // Если перо появилось после пальца, не передаём его координаты захваченному пальцем инструменту.
-                        if (touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, now)) {
+                        if (!(handoff && !penNow) && touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, now)) {
                             if (capture) { vm.boneCancel(); capture = false }
                             multi = true
                             event.changes.filter { it.type == PointerType.Touch }.forEach { it.consume() }

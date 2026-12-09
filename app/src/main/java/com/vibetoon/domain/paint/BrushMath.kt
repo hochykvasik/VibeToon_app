@@ -99,6 +99,12 @@ class DabStroker(private val params: BrushParams) {
         /** Индексы полей штампа. */
         const val X = 0; const val Y = 1; const val R = 2; const val FLOW = 3; const val ROT = 4; const val BLUR = 5
         const val HUE = 6; const val SAT = 7; const val VAL = 8
+        /**
+         * 0.8.0: «нет новых штампов» - один общий пустой массив. Раньше каждое событие касания без штампа (сдвиг меньше
+         * шага кисти, дребезг, удержание конца при сужении) создавало новый FloatArray(0): 120-240 раз в секунду у пера.
+         * Пустой массив неизменяем, вызывающие получают то же содержимое (размер 0).
+         */
+        @JvmField val NO_DABS = FloatArray(0)
     }
 
     /** [s] - множитель радиуса, [f] - множитель flow, [a] - поворот штампа (NaN - по настройке кисти): спринт 40, наклон пера. */
@@ -238,6 +244,7 @@ class DabStroker(private val params: BrushParams) {
      */
     private fun take(final: Boolean = false): FloatArray {
         if (!endTaper) {
+            if (n == 0) return NO_DABS
             val r = out.copyOf(n * STRIDE)
             n = 0
             return r
@@ -256,7 +263,8 @@ class DabStroker(private val params: BrushParams) {
         }
         var k = 0
         while (k < n && dist[k] <= traveled - ext.endLengthPx) k++
-        if (k > 0) { System.arraycopy(out, (k - 1) * STRIDE, lastOut, 0, STRIDE); hasLast = true }
+        if (k == 0) return NO_DABS
+        System.arraycopy(out, (k - 1) * STRIDE, lastOut, 0, STRIDE); hasLast = true
         val r = out.copyOf(k * STRIDE)
         System.arraycopy(out, k * STRIDE, out, 0, (n - k) * STRIDE)
         System.arraycopy(dist, k, dist, 0, n - k)
@@ -270,7 +278,7 @@ class DabStroker(private val params: BrushParams) {
      * промежуточные с шагом по меньшему радиусу; все поля штампа интерполируются, поворот берётся от ближнего.
      */
     private fun densifyTail(src: FloatArray, count: Int): FloatArray {
-        if (count == 0) return FloatArray(0)
+        if (count == 0) return NO_DABS
         var res = FloatArray(count * STRIDE * 2)
         var m = 0
         fun put(v: FloatArray, o: Int) {
@@ -347,7 +355,7 @@ class DabStroker(private val params: BrushParams) {
     fun add(x: Float, y: Float, pressure: Float, timeMs: Long = -1L): FloatArray {
         if (!started) return begin(x, y, pressure, timeMs)
         val last = ctrl.last()
-        if (hypot(x - last.x, y - last.y) < 0.25f) return FloatArray(0)   // дребезг сенсора
+        if (hypot(x - last.x, y - last.y) < 0.25f) return NO_DABS   // дребезг сенсора
         updateSpeed(x, y, timeMs)
         ctrl.add(pt(x, y, pressure))
         val k = ctrl.size

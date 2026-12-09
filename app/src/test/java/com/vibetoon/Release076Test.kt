@@ -274,7 +274,7 @@ class Release076Test {
     @Test fun versionAndDocsAre076() {
         val gradle = File("build.gradle.kts").readText()
         val code = Regex("versionCode = (\\d+)").find(gradle)!!.groupValues[1].toInt()
-        assertTrue(code >= 76 && Regex("versionName = \"0\\.7\\.\\d+\"").containsMatchIn(gradle))
+        assertTrue(code >= 76 && Regex("versionName = \"0\\.(7|8|9)\\.\\d+\"").containsMatchIn(gradle))
         assertTrue(File("../docs/RELEASE_NOTES_RU.md").readText().contains("0.7.6"))
         val log = File("../docs/CHANGELOG_RU.md").readText()
         assertTrue(log.contains("## 0.7.6") && log.contains("0.6.1–0.7.6"))

@@ -3611,7 +3611,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cancelPendingLasso()
         // Мёртвая зона: поворот включается, когда за жест набралось больше 8°, иначе pinch-zoom дрожит углом.
         var rot = 0f
-        if (rotDeg.isFinite() && rotDeg != 0f && appSettings()?.rotateCanvas != false) {
+        // 0.8.0: одна настройка «Поворот холста» из запомненных SharedPreferences (раньше - снимок восьми настроек
+        // PixelModes на каждое событие щипка, 60-120 раз в секунду); значение то же, отказ чтения - поворот включён
+        if (rotDeg.isFinite() && rotDeg != 0f && rotateCanvasEnabled()) {
             if (gestureRotating) rot = rotDeg
             else {
                 gestureRotAcc += rotDeg
@@ -3635,6 +3637,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshBoneOverlay()
         refreshRasterOverlays()
     }
+
+    /** 0.8.0: «Поворот холста двумя пальцами» (rotate_canvas_2f, как PixelModes.rotateCanvas): читается каждый раз, объект настроек - из кэша. */
+    private fun rotateCanvasEnabled(): Boolean = runCatching { appPrefs().getBoolean("rotate_canvas_2f", true) }.getOrDefault(true)
 
     private var gestureRotAcc = 0f
     private var gestureRotating = false
@@ -12193,6 +12198,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun paintStylus(down: Boolean) { stylusDown = down; stylusLast = SystemClock.uptimeMillis() }
     fun paintPalmBlocked(): Boolean = com.vibetoon.domain.input.EditorInputPolicy.palmBlocked(stylusDown, stylusLast, SystemClock.uptimeMillis())
+    /** 0.8.0: перо прижато (наблюдатель контакта на холсте) - для перехода от штриха к жесту пальцами (StrokeGestureHandoff). */
+    fun stylusIsDown(): Boolean = stylusDown
 
     // Stylus sprint: кривая нажима, стабилизация 1–10 и ластик на обратном конце пера
     private var stabilizer: com.vibetoon.domain.input.StrokeStabilizer? = null
@@ -12323,8 +12330,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = curvedPressure(pressure)
         val st = stabilizer
         if (st == null) { paintMoveCore(sx, sy, p); return }
-        for (s in st.add(sx, sy, p)) paintMoveCore(s.x, s.y, s.pressure)
+        // 0.8.0: один список точек стабилизатора на весь сеанс рисования (раньше - новый ArrayList на каждое событие пера)
+        val pts = stabilizedPoints
+        st.addTo(sx, sy, p, pts)
+        for (i in 0 until pts.size) { val s = pts[i]; paintMoveCore(s.x, s.y, s.pressure) }
+        pts.clear()
     }
+    private val stabilizedPoints = ArrayList<com.vibetoon.domain.input.StrokeStabilizer.Sample>(8)
 
     /** Конец штриха: стабилизатор догоняет хвост до точки отпускания, затем штрих запекается. */
     fun paintUp() {

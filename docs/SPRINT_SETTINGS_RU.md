@@ -233,6 +233,35 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.0: переход штрих → жест пальцами, финальная проверка рисования (без новых функций)
+
+- **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, кисти, штампы, рендер и экспорт не менялись. Изменено только поведение жеста пальцами в защитном окне после пера.
+- **`domain/input/StrokeGestureHandoff`:**
+  - `guardEscape(penPressedNow, penDownTracked, touchPressed)` — `true`, если перо не касается (ни в событии, ни по наблюдателю контакта) и прижато `MIN_FINGERS` (2) и больше пальцев.
+  - `touchCounts(handoff, penPressedNow, blocked)` — фильтр пальцев в жесте холста: при снятой защите и поднятом пере палец участвует, иначе действует прежнее правило `StylusTouchFilter.blockTouch`.
+- **`MainScreen` (основной `pointerInput` холста):** `var handoff` на жест. Его ставят три защитные петли, каждая проверяет `guardEscape` после перехвата пером и до поглощения касаний:
+  1. «Определение касаний» (`touchFilter.blockTouch` на `down`);
+  2. растровый инструмент (`rasterToolActive && Touch && paintPalmBlocked`);
+  3. кисть и ластик — проверка вынесена из ветки штриха в отдельный шаг перед ней, с теми же условиями: `canStartStroke`, `!down.isPen()`, `paintPalmBlocked`.
+- **Что делает `handoff`:**
+  - `multi = interruptedMulti || handoff`; ветки растра и штриха пропускаются (`!handoff`), захват pivot, ручек и костей не берётся (`multi`).
+  - Дальше работает прежний цикл трансформации: `transformGestureStarted` (touchSlop) → `onTransform`, при отпускании `snapCameraRotation`, без `onTap`.
+  - В цикле `penTakeover` действует и при `handoff`: перо снова рисует через `penStrokesAfterTakeover`. Ранний выход по `blockTouch(down)` пропускается, пока `handoff && !penNow`.
+- **Состояние пера:**
+  - `StylusTouchFilter.penPressed` — флаг прижатия пера из наблюдателя контакта (`observePen`).
+  - `MainViewModel.stylusIsDown()` — флаг `stylusDown` (`paintStylus`).
+  - Оба сбрасываются при подъёме пера, как раньше. `GUARD_MS` = 1200 не менялся.
+- **Не продолжается как жест холста:** пальцы, лежавшие на экране во время штриха пером. Жест кончается со штрихом, как раньше, иначе лежащая ладонь двигала бы холст.
+- **Рисование (горячий путь):**
+  - `StrokeStabilizer.addTo(x, y, p, out)` очищает и заполняет список вызывающего; `add` создаёт список и вызывает `addTo`. `MainViewModel.paintMove` использует `stabilizedPoints` — один `ArrayList` на VM, чистится после раздачи точек.
+  - `DabStroker.NO_DABS` — общий пустой `FloatArray(0)` для дребезга, событий без штампа (в том числе `take()` при k = 0 в удержании конца) и пустого `densifyTail`. Непустые ответы — по-прежнему новые массивы.
+  - `MainViewModel.onTransform` проверяет поворот через `rotateCanvasEnabled()`: тот же ключ `rotate_canvas_2f`, по умолчанию `true`, при ошибке `true`, из кэшированного `appPrefs()`. Раньше вызывал `appSettings()` (8 чтений и объект `PixelModes`) на каждое событие щипка.
+- **Версия:** `versionCode` 80, `versionName` "0.8.0".
+- **Переводы:** новых строк нет.
+- **Тесты:** `Release080StrokeGestureTest` (19), эталон `Legacy079Dab`.
+  - Обновлены проверки версии в `Release071`/`073`–`077`, `Release077GpuMemoryTest`, `Release077KeyFollowTest`, `Release078OptimizationTest` и `Release079OptimizationTest`: теперь «эта версия или новее, 0.7.x–0.9.x».
+  - Обновлён `Release056Test`: заголовок 0.4.8–0.8.0.
+
 #### 0.7.9: точечный аудит (без новых функций и без изменения результата)
 
 - **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, рендер и экспорт не менялись.

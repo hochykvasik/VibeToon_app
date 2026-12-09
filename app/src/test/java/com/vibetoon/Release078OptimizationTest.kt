@@ -302,10 +302,10 @@ class Release078OptimizationTest {
         val gradle = file("build.gradle.kts").readText()
         // 0.7.9: версия - 0.7.8 или новее, заголовки сводок - по текущему выпуску
         assertTrue(Regex("versionCode = (7[89]|[89]\\d|\\d{3,})").containsMatchIn(gradle))
-        assertTrue(Regex("versionName = \"0\\.7\\.([89]|\\d\\d)\"").containsMatchIn(gradle))
+        assertTrue(Regex("versionName = \"0\\.(7\\.([89]|\\d\\d)|[89]\\.\\d+)\"").containsMatchIn(gradle))
         val log = file("../docs/CHANGELOG_RU.md").readText()
         assertTrue(log.contains("## 0.7.8") && Regex("0\\.6\\.1–0\\.7\\.([89]|\\d\\d)").containsMatchIn(log))
-        assertTrue(Regex("## Что нового в 0\\.4\\.8–0\\.7\\.([89]|\\d\\d)").containsMatchIn(file("../docs/RELEASE_NOTES_RU.md").readText()))
+        assertTrue(Regex("## Что нового в 0\\.4\\.8–0\\.(7\\.([89]|\\d\\d)|[89]\\.\\d+)").containsMatchIn(file("../docs/RELEASE_NOTES_RU.md").readText()))
         val guide = file("../docs/testing/TESTING_GUIDE_RU.md").readText()
         assertTrue(guide.contains("## 131.") && guide.contains("Release078OptimizationTest"))
         assertTrue(file("../docs/SPRINT_SETTINGS_RU.md").readText().contains("0.7.8"))
