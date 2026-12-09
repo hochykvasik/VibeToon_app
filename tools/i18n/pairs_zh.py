@@ -3528,6 +3528,48 @@ Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush 
 {} · layer clip: frames {}–{}|{} · 图层片段：第 {}–{} 帧
 Protect clips from accidental touches|防止误触改动片段
 Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|图层片段的边缘和移动仅在手指原地短按住后生效（有振动反馈）；快速滑动只滚动时间轴，不改变长度。关闭时水平拖动边缘立即生效。两种情况下垂直滚动都不会改变长度
+Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.|打开“操作”（或图层列表上方的 ⊕），选择“摄像机（平移和缩放）”。一个项目只有一台摄像机：它是单独的图层，本身不绘制任何内容——画面中显示的是摄像机看到的内容。
+The frame and its bounds|画面及其边界
+The frame is what goes into the export. It has an outline and everything outside it is dimmed; with a camera the dimming is stronger. “Frame bounds” in “Actions” turns the outline on and off. Zooming, panning and rotating the canvas with your fingers only changes your view in the editor, not the export; “Reset canvas view” restores the original view.|画面就是导出的内容。它带有边框，框外的一切都会变暗；有摄像机时变暗更明显。“操作”中的“画面边界”可开关边框。用手指缩放、平移和旋转画布只改变编辑器中的视图，不影响导出；“重置画布视图”可恢复原始视图。
+Frame bounds|画面边界
+Camera position|摄像机位置
+Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.|在列表中选择摄像机图层，在“属性”选项卡中修改 X 和 Y。摄像机向右移动时，画面中的场景向左移动；向上移动时，场景向下移动。这是正常的：场景不动，移动的是视角。
+Zoom and rotation|缩放和旋转
+Scale X is the camera zoom: 100% is the whole frame, 200% is twice as close, 50% is twice as far. Rotation tilts the camera: the scene in the frame turns the opposite way around the frame center.|Scale X 是摄像机的缩放：100% 为完整画面，200% 为拉近一倍，50% 为拉远一倍。Rotation 使摄像机倾斜：画面中的场景绕画面中心向相反方向旋转。
+Motion keys|运动关键帧
+Put the playhead at the start and tap “◆ Add Key”. Go to another frame and change X, Y, Scale X or Rotation - a second key appears and the camera glides between them. Camera key diamonds can be moved on its timeline row.|将播放头放在开头并点按“◆ Add Key”。转到另一帧，修改 X、Y、Scale X 或 Rotation——会出现第二个关键帧，摄像机会在两者之间平滑移动。摄像机关键帧的菱形可以在其时间轴行上拖动。
+Smooth motion|平滑运动
+Select a key diamond and tap “Curves (Easing)”: “Ease in”, “Ease out” or a custom curve. The camera speeds up and slows down softly, without jerks.|选择关键帧菱形并点按“曲线（缓动）”：“缓入”、“缓出”或自定义曲线。摄像机会柔和地加速和减速，没有顿挫。
+Parallax|视差
+Other layers have “Depth (parallax)” on the “Properties” tab: at 0 the layer follows the camera fully; the higher the value, the farther the layer and the less it shifts and zooms. This way the background lags behind the character.|其他图层在“属性”选项卡中有“深度（视差）”：0 表示图层完全随摄像机移动；数值越大，图层越远，移动和缩放就越少。这样背景就会落后于角色。
+To the music and checking|配合音乐与检查
+Place “Frame marker” flags on the music beats and put camera keys on the flags. Tap “Play”: the outlined frame is exactly what the export will contain.|在音乐节拍上放置“帧标记”旗标，并在旗标处设置摄像机关键帧。点按“播放”：边框内的画面正是导出的内容。
+The camera does not change the frame size: the export size is set by the project size.|摄像机不会改变画面尺寸：导出尺寸由项目尺寸决定。
+Flags, scissors and clips|旗标、剪刀和片段
+Marking up to music and editing several layers at once|按音乐标记并同时编辑多个图层
+Place flags|放置旗标
+Tap “Frame marker” - an orange flag appears at the playhead; tap again to remove it. “Previous marker” and “Next marker” move the playhead to the neighboring flag.|点按“帧标记”——播放头处会出现橙色旗标；再点一次即可移除。“上一个标记”和“下一个标记”会将播放头移到相邻的旗标。
+Label and move a flag|为旗标命名并移动
+Tapping a flag on the ruler moves the playhead to it; a second tap opens a menu: a label (for example, chorus or pose 2), “Go to”, “To playhead”, “Delete flag”. Hold a flag and slide along the ruler to move it. All flag edits can be undone with Undo and are saved in the project.|点按标尺上的旗标会将播放头移到该处，再点一次打开菜单：标签（例如副歌或姿势 2）、“转到”、“移到播放头”、“删除旗标”。按住旗标并沿标尺拖动即可移动。所有旗标编辑都可以用 Undo 撤销，并保存在项目中。
+A long press on the flag button opens the list of all flags in the project.|长按旗标按钮可打开项目中所有旗标的列表。
+Scissors on the selection|按选择剪切
+Select several layers (long press a timeline row) and tap “Split clip”: every clip the playhead is inside is split, as one Undo step. Layers where the playhead is outside the clip stay unchanged. If drawings of a frame-by-frame layer are selected, their exposures are split.|选择多个图层（长按时间轴行），然后点按“拆分片段”：播放头所在的所有片段都会被拆分，只占一个 Undo 步骤。播放头不在片段内的图层保持不变。如果选中了逐帧图层的画作，则拆分它们的曝光。
+Edges of all selected clips|所有选中片段的边缘
+With several layers selected, drag the edge of any of their clips: the same edge moves on all selected clips at once. No clip gets shorter than one frame or goes past the project - when one hits a limit, all stop.|选中多个图层时，拖动其中任一片段的边缘：所有选中片段的同一边缘会同时移动。任何片段都不会短于一帧，也不会超出项目范围——只要有一个到达极限，全部停止。
+Collapsing groups and names|折叠组与名称
+Tapping a group row collapses it both in the layer list and on the timeline - animation and visibility are not affected. A double tap on a layer or group name on the timeline opens “Layer name”.|点按组所在的行会在图层列表和时间轴中同时折叠该组——不影响动画和可见性。在时间轴上双击图层或组的名称会打开“图层名称”。
+Flags are handy on music beats: clip edges and keys snap to them while “Magnet” is on.|旗标适合放在音乐节拍上：开启“磁吸”时，片段边缘和关键帧会吸附到旗标。
+Flag {}|旗标 {}
+Flag removed|已移除旗标
+The playhead is outside the clips of the selected layers: place it inside a clip|播放头不在所选图层的片段内：请将其放在片段内
+The playhead is outside the selected drawings: place it inside a drawing's exposure|播放头不在所选画作内：请将其放在画作的曝光范围内
+Drawings split: {} (frame {})|已拆分画作：{}（第 {} 帧）
+Flag|旗标
+Flag label|旗标标签
+To playhead|移到播放头
+Delete flag|删除旗标
+Flags|旗标
+No flags yet: place one at the playhead with the flag button|暂无旗标：用旗标按钮在播放头处放置一个
 """
 
 ZH_BY_RU = r"""

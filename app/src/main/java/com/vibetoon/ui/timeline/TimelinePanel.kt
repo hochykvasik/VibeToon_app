@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -96,6 +97,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import com.vibetoon.ui.dragEdgeAutoScroll
@@ -262,6 +265,16 @@ fun TimelinePanel(
         vm.toggleSelect(id)
     }
     val markers by vm.markers.collectAsStateWithLifecycle()
+    // 0.8.4: подписи флажков, их меню и перенос долгим нажатием на линейке (TimelineFlags)
+    val markerNames by vm.markerNames.collectAsStateWithLifecycle()
+    var showFlags by remember { mutableStateOf(false) }
+    var flagMenu by remember { mutableStateOf<Int?>(null) }
+    var flagDrag by remember { mutableStateOf<IntArray?>(null) }
+    // 0.8.4: переименование слоя/группы двойным тапом по строке имени (имя - в модели слоя, Undo/Redo, .tsproj)
+    var renameRow by remember { mutableStateOf<Int?>(null) }
+    renameRow?.let { rid -> TimelineRenameDialog(vm, rid) { renameRow = null } }
+    flagMenu?.let { f -> FlagDialog(vm, f, markerNames[f].orEmpty()) { flagMenu = null } }
+    if (showFlags) FlagListDialog(vm, markers, markerNames, { showFlags = false }) { f -> showFlags = false; flagMenu = f }
     // Масштаб таймлайна: dp на кадр; меняется щипком двумя пальцами
     var frameDpRaw by remember { mutableFloatStateOf(DEFAULT_FRAME_DP) }
     val hScroll = rememberScrollState()
@@ -559,6 +572,7 @@ fun TimelinePanel(
                     }
                 }
             }
+            TlDivider()   // 0.8.4: группа «плашка слоя»
             // спринт 51: плашка выделенных слоёв - к плейхеду и флажкам, вписать между флажками, точное время
             Box {
                 var clipMenu by remember { mutableStateOf(false) }
@@ -576,10 +590,13 @@ fun TimelinePanel(
             TlIcon(Icons.Default.ContentCopy, "Дублировать слой", enabled = selected != null && !playing) { vm.duplicateSelected() }
             // Лесенка: клипы выделенных слоёв встают со сдвигом на 1 кадр
             TlIcon(Icons.Default.Stairs, "Лесенка", enabled = selection.size >= 2 && !playing, onLong = { showStagger = true }) { vm.staggerSelected() }
+            TlDivider()   // 0.8.4: группа «флажки»
             // Маркеры кадров: перейти к предыдущему, поставить/убрать, перейти к следующему
+            // 0.8.4: долгое нажатие на флажок - список флажков (подпись, переход, удаление)
             TlIcon(Icons.Default.SkipPrevious, "Предыдущий маркер", enabled = markers.isNotEmpty()) { vm.jumpMarker(false) }
-            TlIcon(Icons.Default.Flag, "Маркер кадра", active = markerHere) { vm.toggleMarker() }
+            TlIcon(Icons.Default.Flag, "Маркер кадра", active = markerHere, onLong = { showFlags = true }) { vm.toggleMarker() }
             TlIcon(Icons.Default.SkipNext, "Следующий маркер", enabled = markers.isNotEmpty()) { vm.jumpMarker(true) }
+            TlDivider()   // 0.8.4: группа «проект»
             TlIcon(Icons.Default.RestartAlt, "Сбросить трансформацию", enabled = selected != null && !playing) { vm.resetLayerTransform() }
             // Сцены (пакет 9): создание, переход, переименование, удаление; Play и экспорт по сцене
             TlIcon(Icons.Default.Movie, "Сцены", active = scenes.isNotEmpty()) { showScenes = true }
@@ -674,7 +691,33 @@ fun TimelinePanel(
                             detectTapGestures { pt ->
                                 // тап рядом с маркером прыгает точно на него
                                 val snap = markers.minByOrNull { abs(it * frameWPx - pt.x) }?.takeIf { abs(it * frameWPx - pt.x) < 14.dp.toPx() }
-                                vm.scrubTo(snap ?: vm.snapFrame((pt.x / frameWPx).roundToInt(), (10.dp.toPx() / frameWPx).roundToInt().coerceAtLeast(1)))
+                                // 0.8.4: повторный тап по флажку под плейхедом - его меню (подпись, перенос, удаление)
+                                if (snap != null && snap == frameS.value) flagMenu = snap
+                                else vm.scrubTo(snap ?: vm.snapFrame((pt.x / frameWPx).roundToInt(), (10.dp.toPx() / frameWPx).roundToInt().coerceAtLeast(1)))
+                            }
+                        }
+                        // 0.8.4: долгое нажатие на флажок и перетаскивание - флажок переносится (одна запись Undo); без сдвига -
+                        // открывается его меню. Касание мимо флажка этот жест не берёт: тап и перемотка пальцем - как раньше.
+                        .pointerInput(frameWPx, duration, markers) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val hit = com.vibetoon.domain.anim.TimelineFlags.hit(markers, down.position.x, frameWPx, 14.dp.toPx()) ?: return@awaitEachGesture
+                                val lp = androidx.compose.foundation.gestures.awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                                flagDrag = intArrayOf(hit, hit)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                var dx = 0f
+                                val done = drag(lp.id) { ch ->
+                                    dx += ch.positionChange().x
+                                    ch.consume()
+                                    val t = com.vibetoon.domain.anim.TimelineFlags.dragTarget(hit, dx, frameWPx, duration)
+                                    if (flagDrag?.get(1) != t) flagDrag = intArrayOf(hit, t)
+                                }
+                                val d = flagDrag
+                                flagDrag = null
+                                if (done && d != null) {
+                                    currentEvent.changes.forEach { if (it.changedToUp()) it.consume() }   // отпускание - не тап по линейке
+                                    if (d[1] != d[0]) vm.moveFlag(d[0], d[1]) else flagMenu = d[0]
+                                }
                             }
                         }
                         .pointerInput(frameWPx, duration) {
@@ -725,7 +768,22 @@ fun TimelinePanel(
                         if (sc.end < duration) drawRect(shade, Offset(sc.end * frameWPx, 0f), androidx.compose.ui.geometry.Size((duration - sc.end) * frameWPx, size.height))
                     }
                     drawPlayhead(frame * frameWPx, playheadColor)
-                    for (m in markers) drawMarkerTag(m * frameWPx, markerColor, 5.dp.toPx(), 10.dp.toPx())
+                    // 0.8.4: перетаскиваемый флажок рисуется на будущем месте; подпись - справа от флажка, не длиннее места до
+                    // следующего флажка (с многоточием)
+                    val dragF = flagDrag
+                    val shownFlags = if (dragF == null) markers else (markers - dragF[0] + dragF[1]).distinct().sorted()
+                    for ((mi, m) in shownFlags.withIndex()) {
+                        val dragged = dragF != null && m == dragF[1]
+                        drawMarkerTag(m * frameWPx, if (dragged) accent else markerColor, 5.dp.toPx(), 10.dp.toPx())
+                        val nm = markerNames[if (dragged) dragF!![0] else m] ?: continue
+                        val x = m * frameWPx
+                        val nextX = shownFlags.getOrNull(mi + 1)?.let { it * frameWPx } ?: size.width
+                        val room = nextX - x - 8.dp.toPx()
+                        if (room > 12.dp.toPx()) drawText(measurer, nm, topLeft = Offset(x + 6.dp.toPx(), size.height * 0.42f),
+                            style = TextStyle(fontSize = 9.sp, color = markerColor), maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            size = androidx.compose.ui.geometry.Size(room, size.height * 0.58f))
+                    }
                 }
             }
         }
@@ -845,7 +903,9 @@ fun TimelinePanel(
                             .then(if (l.id in selection) Modifier.border(1.5.dp, accent) else Modifier)
                             .combinedClickable(
                                 onClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) tapRow(l.id, r.isGroup) },
-                                onLongClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) longRow(l.id) })
+                                onLongClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) longRow(l.id) },
+                                // 0.8.4: двойной тап по имени слоя или группы - переименование прямо на таймлайне
+                                onDoubleClick = { if (!playing) renameRow = l.id })
                             .padding(start = (4 + INDENT_DP * r.depth).dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1970,8 +2030,9 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
                 // спринт 51: магнит - края плашки прилипают к флажкам, плейхеду и краям соседних плашек
                 val len = clip.value.length
                 when (mode) {
-                    1 -> vm.setClip(id, vm.snapClipDrag(id, 1, f, clip.value.end, th), clip.value.end)
-                    2 -> vm.setClip(id, clip.value.start, vm.snapClipDrag(id, 2, clip.value.start, f, th))
+                    // 0.8.4: при нескольких выделенных слоях край тянет края всех выделенных плашек (dragClipEdge)
+                    1 -> vm.dragClipEdge(id, vm.snapClipDrag(id, 1, f, clip.value.end, th), clip.value.end)
+                    2 -> vm.dragClipEdge(id, clip.value.start, vm.snapClipDrag(id, 2, clip.value.start, f, th))
                     else -> vm.moveClipTo(id, vm.snapClipDrag(id, 3, f, f + len, th))
                 }
             }
@@ -2057,21 +2118,39 @@ private val CLIP_OPS = listOf(
 
 /** Компактная иконка-кнопка панелей таймлайна; [active] подсвечивает включённый режим. */
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 private fun TlIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, enabled: Boolean = true, active: Boolean = false,
     onLong: (() -> Unit)? = null, onClick: () -> Unit
 ) {
-    Box(
-        Modifier.size(36.dp).coachTarget(desc).clip(androidx.compose.foundation.shape.CircleShape)
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLong),
-        contentAlignment = Alignment.Center
+    // 0.8.4: короткая подсказка с названием кнопки (на языке приложения) по долгому нажатию - у кнопок без своего
+    // долгого нажатия (у «Лесенки», флажка и др. долгое нажатие по-прежнему открывает их настройку)
+    val tip = rememberTooltipState()
+    val tipScope = rememberCoroutineScope()
+    val label = com.vibetoon.ui.i18n.L(desc)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { androidx.compose.material3.Text(label) } },
+        state = tip,
+        enableUserInput = false
     ) {
-        Icon(
-            icon, com.vibetoon.ui.i18n.L(desc), modifier = Modifier.size(20.dp),
-            tint = (if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current).copy(alpha = if (enabled) 1f else 0.38f)
-        )
+        Box(
+            Modifier.size(36.dp).coachTarget(desc).clip(androidx.compose.foundation.shape.CircleShape)
+                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLong ?: { tipScope.launch { tip.show() } }),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon, com.vibetoon.ui.i18n.L(desc), modifier = Modifier.size(20.dp),
+                tint = (if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current).copy(alpha = if (enabled) 1f else 0.38f)
+            )
+        }
     }
+}
+
+/** 0.8.4: тонкий разделитель групп кнопок панели таймлайна (клип, флажки, ключи, проект) - как в Alight Motion. */
+@Composable
+private fun TlDivider() {
+    Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)))
 }
 
 /**
@@ -2100,4 +2179,87 @@ private fun MuteButton(muted: Boolean, onToggle: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * 0.8.4: меню флажка линейки - подпись (например «припев», «поза 2»), переход, перенос на плейхед и удаление.
+ * Каждая правка - одна запись Undo/Redo, подписи сохраняются в .tsproj.
+ */
+@Composable
+private fun FlagDialog(vm: MainViewModel, frame: Int, name: String, onClose: () -> Unit) {
+    var text by remember(frame) { mutableStateOf(name) }
+    val fps = vm.animation.collectAsStateWithLifecycle().value.settings.fps
+    val now by vm.frame.collectAsStateWithLifecycle()
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Флажок") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                androidx.compose.material3.Text("${com.vibetoon.ui.i18n.L("Кадр")} ${frame + 1} · ${TimeFormat.format(frame, fps)}", fontSize = 12.sp)
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(com.vibetoon.domain.anim.TimelineFlags.MAX_NAME) },
+                    label = { Text("Подпись флажка") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { vm.goToFlag(frame); onClose() }) { Text("Перейти") }
+                    OutlinedButton(onClick = { vm.moveFlag(frame, now); onClose() }, enabled = now != frame) { Text("На плейхед") }
+                }
+                TextButton(onClick = { vm.deleteFlag(frame); onClose() }) { Text("Удалить флажок", color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { vm.renameFlag(frame, text); onClose() }) { Text("Сохранить") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Отмена") } }
+    )
+}
+
+/** 0.8.4: список флажков проекта (долгое нажатие на кнопку флажка): тап - меню флажка. */
+@Composable
+private fun FlagListDialog(vm: MainViewModel, flags: List<Int>, names: Map<Int, String>, onClose: () -> Unit, onPick: (Int) -> Unit) {
+    val fps = vm.animation.collectAsStateWithLifecycle().value.settings.fps
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Флажки") },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (flags.isEmpty()) Text("Флажков нет: поставьте флажок кнопкой с флажком на плейхеде")
+                for (f in flags) TextButton(onClick = { onPick(f) }, modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.Text("${TimeFormat.format(f, fps)}  ${names[f] ?: com.vibetoon.domain.anim.TimelineFlags.title(flags, emptyMap(), f).let { t -> com.vibetoon.ui.i18n.L("Флажок") + t.removePrefix("Флажок") }}",
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } }
+    )
+}
+
+/**
+ * 0.8.4: переименование слоя или группы с таймлайна (двойной тап по имени). Та же проверка имени, что в панели слоёв
+ * ([com.vibetoon.domain.ui.CleanLayersSpec]); имя хранится в свойствах слоя по его id - Undo/Redo и .tsproj.
+ */
+@Composable
+private fun TimelineRenameDialog(vm: MainViewModel, id: Int, onClose: () -> Unit) {
+    val current = vm.layerNameOrNull(id)
+    var nm by remember(id) {
+        val (text, sel) = com.vibetoon.domain.ui.CleanLayersSpec.renameStart(current)
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(sel.first, sel.last + 1)))
+    }
+    val focus = remember(id) { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(id) { androidx.compose.runtime.withFrameNanos { }; runCatching { focus.requestFocus() } }
+    val ok = com.vibetoon.domain.ui.CleanLayersSpec.renamed(nm.text, current) != null
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Имя слоя") },
+        text = {
+            OutlinedTextField(
+                value = nm,
+                onValueChange = { nm = if (it.text.length <= com.vibetoon.domain.ui.CleanLayersSpec.MAX_NAME) it else it.copy(text = it.text.take(com.vibetoon.domain.ui.CleanLayersSpec.MAX_NAME)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (ok) vm.renameLayer(id, nm.text); onClose() })
+            )
+        },
+        confirmButton = { TextButton(onClick = { vm.renameLayer(id, nm.text); onClose() }, enabled = ok) { Text("Готово") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Отмена") } }
+    )
 }

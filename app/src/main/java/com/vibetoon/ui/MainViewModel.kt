@@ -1,5 +1,6 @@
 package com.vibetoon.ui
 
+import com.vibetoon.domain.anim.TimelineFlags
 import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Application
 import android.net.Uri
@@ -180,6 +181,9 @@ const val GHOST_BASE = 900_000
 /** 0.6.5: пометка ключа картинки текста, нарисованной в Play с уменьшенным пределом стороны. */
 private const val PLAY_TEXT_MARK = "|play"
 /** Спринт 51: наибольшая «Длина нового кадра» (кадры). */
+/** 0.8.4: повторы заказа миниатюры слоя, пока GL не отдал её (новый слой), и пауза между ними. */
+private const val THUMB_RETRY_MAX = 12
+private const val THUMB_RETRY_MS = 400L
 const val MAX_FRAME_HOLD = 48   // спринт 52: 1–48 (ползунок «Новый кадр»)
 /** Тип эффекта Тонировка для кальки: kFragFx, режим 20. */
 private const val TINT_FX = 20f
@@ -344,6 +348,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _keyMode = MutableStateFlow(false)
     val keyMode: StateFlow<Boolean> = _keyMode.asStateFlow()
     val markers: StateFlow<List<Int>> = _markers.asStateFlow()
+    /** 0.8.4: подписи флажков линейки (кадр -> подпись); флажок без подписи - «Флажок N» (TimelineFlags). */
+    private val _markerNames = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val markerNames: StateFlow<Map<Int, String>> = _markerNames.asStateFlow()
+    /** 0.8.4: в проекте есть камера - рамка кадра затемняет поле сильнее (объявлено до rebuildLayers в init). */
+    private val _hasCamera = MutableStateFlow(false)
+    val hasCamera: StateFlow<Boolean> = _hasCamera.asStateFlow()
 
     /** Привязки "слой -> родитель": ребёнок двигается вместе с родителем. */
     private val _links = MutableStateFlow<Map<Int, Int>>(emptyMap())
@@ -389,10 +399,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** 0.5.9: рисунки-хозяева сеток покадровых слоёв (Undo/Redo возвращает сетку вместе с её рисунком). */
         val meshCells: Map<Int, String> = emptyMap(),
         /** 0.6.1: черновики ручной сетки (точки и линии) - Undo/Redo возвращает каждую поставленную точку и линию. */
-        val drafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap()
+        val drafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap(),
+        /** 0.8.4: флажки линейки и их подписи; null - запись старого вида, флажки не трогаются. */
+        val markers: List<Int>? = null,
+        val markerNames: Map<Int, String>? = null
     ) {
-        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts)
-        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts)
+        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts, markers, markerNames)
+        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts, markers, markerNames)
     }
     // Пока нет UI для создания рамки и она не активирует деформер.
     private var groupDeformationAnchors: Map<Int, com.vibetoon.domain.project.GroupDeformationAnchor> = emptyMap()
@@ -604,6 +617,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             deletedPsd = data.deleted
             _clips.value = data.clips
             _markers.value = data.markers
+            _markerNames.value = data.markerNames
             _scenes.value = data.scenes
             _activeScene.value = null
             _links.value = data.links
@@ -812,6 +826,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         deletedPsd = emptySet()
         _clips.value = emptyMap()
         _markers.value = emptyList()
+        _markerNames.value = emptyMap()
         _scenes.value = emptyList()
         _activeScene.value = null
         _links.value = emptyMap()
@@ -838,6 +853,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         videoFrames.release()
         videoThumbs.clear()
         frameThumbs.clear()
+        liveCellThumbs.clear()   // 0.8.4: живые миниатюры рисунков прошлого проекта
         cellCache.clear()
         // спринт 52: состояние спринта 51 тоже не переходит в следующий проект (призраки кальки прошлого проекта
         // попадали в таблицу псевдонимов нового до первого обновления кальки)
@@ -899,7 +915,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors, warpGridSizes, denseWarps, pivotOverrides, (if (liveIds == null) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, liveIds)),
                         stackOrder = if (liveIds == null) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, liveIds),
                         meshCells = meshCells.filterKeys { it in meshLayers },
-                        meshDrafts = meshDrafts.filterValues { it.changed })
+                        meshDrafts = meshDrafts.filterValues { it.changed },
+                        markerNames = _markerNames.value)
                     withContext(Dispatchers.IO) { projects.save(data) }
                     // 0.3.9: правки метаданных во время записи (фон, цикл, магнит) не откатываются к снимку начала записи
                     meta = com.vibetoon.domain.project.ProjectBackground.afterSave(meta, data.meta)
@@ -1322,6 +1339,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }, stackOrder)   // пакет 25: явный порядок детей групп - PSD и медиа вперемешку
         textIds = media.filter { it.isText }.map { it.id }.toSet()
         roots = SceneTree.build(layers, pivotOverrides)
+        _hasCamera.value = cameraIdNow() >= 0   // 0.8.4
         pivots = computePivots(roots)
         // 0.8.3: созданный слой (рисунок, покадровый, «+ Кадр» слоем-рисунком, дубль, вставка, Undo удаления) сразу виден
         // на таймлайне - свёрнутые папки, в которые он попал, раскрываются
@@ -2311,6 +2329,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * StaticLayout) и загружается обычной текстурой, поэтому работают трансформации и ключи.
      */
     private fun cameraIdNow(): Int = media.firstOrNull { it.kind == MediaKind.CAMERA }?.id ?: -1
+
+    /** 0.8.4: постоянные границы кадра на холсте (CanvasBounds.PREF, по умолчанию вкл.) - переключатель в «Действиях». */
+    private val _frameBounds = MutableStateFlow(runCatching { appPrefs().getBoolean(com.vibetoon.domain.render.CanvasBounds.PREF, true) }.getOrDefault(true))
+    val frameBounds: StateFlow<Boolean> = _frameBounds.asStateFlow()
+    fun toggleFrameBounds() {
+        val on = !_frameBounds.value
+        _frameBounds.value = on
+        runCatching { appPrefs().edit().putBoolean(com.vibetoon.domain.render.CanvasBounds.PREF, on).apply() }
+    }
 
     /** Добавляет слой «Камера» (один на проект): его позиция, масштаб и поворот (с ключами) двигают и приближают весь холст. */
     fun addCameraLayer() {
@@ -5195,7 +5222,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // 0.7.9: base и media изменяемые - копируются; остальные поля - неизменяемые карты/списки, хранятся по ссылке
     // (раньше четыре карты деформаций копировались toMap() на каждой записи истории, при Undo/Redo и автосохранении)
-    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors, warpSizes = warpGridSizes, denseWarps = denseWarps, pivots = pivotOverrides, scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, meshCells = meshCells, drafts = meshDrafts)
+    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors, warpSizes = warpGridSizes, denseWarps = denseWarps, pivots = pivotOverrides, scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, markers = _markers.value, markerNames = _markerNames.value, meshCells = meshCells, drafts = meshDrafts)
 
     private fun updateHistoryFlags() {
         _canUndo.value = undoStack.isNotEmpty()
@@ -5439,6 +5466,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _scenes.value = snap.scenes
         meta = meta?.copy(fps = snap.animation.settings.fps, durationFrames = snap.animation.settings.durationFrames)
         // 0.3.9: Undo/Redo смены фона проекта - холст и экспорт сразу с прежним фоном
+        // 0.8.4: Undo/Redo возвращает флажки линейки и их подписи
+        snap.markers?.let { _markers.value = it }
+        snap.markerNames?.let { _markerNames.value = it }
         com.vibetoon.domain.project.ProjectBackground.restored(meta?.background, snap.background)?.let { bg ->
             meta = meta?.copy(background = bg)
             _projectBg.value = bg
@@ -5639,9 +5669,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleMarker() {
         val f = _frame.value
         val cur = _markers.value
-        _markers.value = if (f in cur) cur - f else (cur + f).sorted()
-        markDirty()
+        // 0.8.4: флажок ставится/убирается одной записью Undo; убранный - вместе с подписью
+        if (f in cur) TimelineFlags.remove(cur, _markerNames.value, f).let { (l, n) -> setFlags(l, n, "Флажок убран") }
+        else setFlags(TimelineFlags.add(cur, f), _markerNames.value, null)
     }
+
+    /**
+     * 0.8.4: правка флажков линейки - одна запись Undo/Redo, проект помечается изменённым; без изменений - ничего.
+     * Флажки - разметка времени (музыка, позы): сцена и кэши рендера не пересобираются.
+     */
+    private fun setFlags(list: List<Int>, names: Map<Int, String>, note: String?) {
+        val (l, n) = TimelineFlags.normalize(list, names)
+        if (l == _markers.value && n == _markerNames.value) return
+        checkpoint("flags", force = true)
+        _markers.value = l
+        _markerNames.value = n
+        markDirty()
+        updateHistoryFlags()
+        if (note != null) _state.value = UiState.Message(note)
+    }
+
+    /** 0.8.4: поставить флажок на кадре [frame] (тап по пустой линейке в режиме флажков, меню). */
+    fun addFlagAt(frame: Int) {
+        if (frame < 0 || frame >= duration()) return
+        setFlags(TimelineFlags.add(_markers.value, frame), _markerNames.value, null)
+    }
+
+    /** 0.8.4: перенести флажок [from] на кадр [to] (долгое нажатие на флажок и перетаскивание по линейке). */
+    fun moveFlag(from: Int, to: Int) {
+        val r = TimelineFlags.move(_markers.value, _markerNames.value, from, to, duration()) ?: return
+        setFlags(r.first, r.second, null)
+    }
+
+    /** 0.8.4: подпись флажка [frame]; пустая - подпись убирается. */
+    fun renameFlag(frame: Int, name: String) {
+        val n = TimelineFlags.rename(_markers.value, _markerNames.value, frame, name) ?: return
+        setFlags(_markers.value, n, null)
+    }
+
+    /** 0.8.4: убрать флажок [frame] (меню флажка). */
+    fun deleteFlag(frame: Int) {
+        if (frame !in _markers.value) return
+        TimelineFlags.remove(_markers.value, _markerNames.value, frame).let { (l, n) -> setFlags(l, n, "Флажок убран") }
+    }
+
+    /** 0.8.4: перейти к флажку [frame] (меню флажка, список флажков). */
+    fun goToFlag(frame: Int) { if (frame in _markers.value) scrubTo(frame) }
+
+    /** 0.8.4: подпись флажка для меню и линейки. */
+    fun flagTitle(frame: Int): String = TimelineFlags.title(_markers.value, _markerNames.value, frame)
 
     fun jumpMarker(forward: Boolean) {
         val f = _frame.value
@@ -5656,22 +5732,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun splitSelected() {
         val pid = projectId ?: return
         if (_playing.value) return
+        // 0.8.4: выделены рисунки покадрового слоя - режутся их экспозиции на плейхеде (TimelineSplit.cells)
+        _cellPick.value?.let { (lid, picked) ->
+            val m = media.firstOrNull { it.id == lid && it.cells.isNotEmpty() }
+            if (m != null && picked.isNotEmpty()) {
+                if (isLockedId(lid)) { lockedNotice(); return }
+                splitCells(pid, m, picked); return
+            }
+        }
         val ids = _selection.value.ifEmpty { _selected.value?.let { setOf(it) }.orEmpty() }
         if (ids.isEmpty()) return
         if (ids.any { isLockedId(it) }) { lockedNotice(); return }
         val frame = _frame.value
-        // Нельзя разрезать часть выделения молча: сначала валидируем всю операцию.
-        val items = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }
-        if (items.size != ids.size || items.any { it.kind !in setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.TEXT, MediaKind.AUDIO) }) {
+        // 0.8.4: ножницы по выделению - режутся все плашки, внутри которых плейхед, одной записью Undo; остальные
+        // выделенные слои (плейхед вне плашки, слой PSD) не меняются и перечислены в подсказке. Раньше - всё или ничего.
+        val kinds = setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.TEXT, MediaKind.AUDIO)
+        val items = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }.filter { it.kind in kinds }
+        if (items.isEmpty()) {
             _state.value = UiState.Message("Разрезать пока можно картинки, видео, текст и аудио (слои PSD - позже)"); return
         }
-        val halves = com.vibetoon.domain.project.ClipSplit.split(items.map { clipOf(it.id) }, frame)
-        if (halves == null) {
-            _state.value = UiState.Message("Поставьте плейхед внутри клипа каждого выбранного слоя"); return
+        val inside = com.vibetoon.domain.project.TimelineSplit.clipsInside(items.map { clipOf(it.id) }, frame)
+        if (inside.isEmpty()) {
+            _state.value = UiState.Message("Плейхед вне плашек выбранных слоёв: поставьте его внутри плашки"); return
         }
         checkpoint("split", force = true)
         val copies = ArrayList<MediaItem>()
-        for ((item, parts) in items.zip(halves)) {
+        for ((index, parts) in inside) {
+            val item = items[index]
             val id = item.id
             val newId = nextMediaId()
             val copy = item.copy(id = newId)
@@ -5691,7 +5778,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         applySelection(copies.mapTo(LinkedHashSet()) { it.id }, copies.last().id)
         markDirty()
-        _state.value = UiState.Message("Разрезано клипов: ${copies.size}")
+        val skipped = ids.size - copies.size
+        _state.value = UiState.Message(if (skipped > 0) "Разрезано клипов: ${copies.size} · без изменений: $skipped (плейхед вне плашки или слой не режется)" else "Разрезано клипов: ${copies.size}")
+    }
+
+    /**
+     * 0.8.4: ножницы по выделенным рисункам покадрового слоя: экспозиция каждого выделенного рисунка, внутри которой
+     * плейхед, делится - с плейхеда начинается копия рисунка (свой файл, её можно перерисовать отдельно). Одна запись Undo;
+     * несохранённый штрих сначала пишется в файл (копия - с ним).
+     */
+    private fun splitCells(pid: String, m: MediaItem, picked: Set<Int>) {
+        val frame = _frame.value
+        if (com.vibetoon.domain.project.TimelineSplit.cellsToCut(m.cells, picked, frame, duration()) == 0) {
+            _state.value = UiState.Message("Плейхед вне выделенных рисунков: поставьте его внутри экспозиции рисунка"); return
+        }
+        pendingEntryBegin()
+        viewModelScope.launch {
+            val names = ArrayList<String>()
+            try {
+                if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
+                val cur = media.firstOrNull { it.id == m.id } ?: return@launch
+                val r = com.vibetoon.domain.project.TimelineSplit.cells(cur.cells, picked, frame, duration()) { _ -> newCellName(cur).also { names += it }.let { "assets/$it" } }
+                    ?: return@launch
+                val ok = withContext(Dispatchers.IO) {
+                    r.copies.all { (from, to) -> runCatching { projects.fileOf(pid, from).copyTo(projects.fileOf(pid, to), overwrite = true) }.isSuccess }
+                }
+                if (!ok || projectId != pid || media.firstOrNull { it.id == m.id }?.cells != cur.cells) {
+                    withContext(Dispatchers.IO) { for ((_, to) in r.copies) projects.fileOf(pid, to).delete() }
+                    _state.value = UiState.Message(if (!ok) "Не удалось скопировать рисунок" else "Слой изменился: кадр не добавлен"); return@launch
+                }
+                commitCellEdit(m.id, com.vibetoon.domain.project.FrameRipple.Edit(r.cells, r.target, duration()), "Разрезано рисунков: ${r.copies.size} (кадр ${frame + 1})")
+                followFxCells(m.id, r.copies.groupBy({ it.first }, { it.second }), keepOld = true)   // копия - с эффектами рисунка
+            } finally {
+                cellNamesInFlight.removeAll(names.toSet())
+                pendingEntryEnd()
+            }
+        }
     }
 
     /**
@@ -9905,6 +10027,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         markDirty()
     }
 
+    /**
+     * 0.8.4: край плашки тянут на таймлайне. Выделено несколько слоёв и тянут плашку одного из них - тот же край (начало
+     * или конец) всех выделенных плашек сдвигается синхронно на ту же разницу ([com.vibetoon.domain.anim.ClipGroupEdge]):
+     * ни одна не становится короче кадра и не уходит за начало/конец проекта (упёрлась одна - стоят все). Вся протяжка -
+     * одна запись Undo. Один слой (или правка из вкладки «Клип») - прежний [setClip].
+     */
+    fun dragClipEdge(id: Int, start: Int, end: Int) {
+        val sel = _selection.value
+        val old = clipOf(id)
+        val edge = com.vibetoon.domain.anim.ClipGroupEdge.edgeOf(old, start, end)
+        val others = if (sel.size < 2 || id !in sel || edge == 0) emptyList() else sel.filter { it != id && it < BONE_ID_BASE && !isLockedId(it) }
+        if (others.isEmpty()) { setClip(id, start, end); return }
+        checkpoint("clipgroup")
+        val ids = others.toHashSet().apply { add(id) }
+        val want = if (edge == com.vibetoon.domain.anim.ClipGroupEdge.START) start - old.start else end - old.end
+        // авто-длина, как у одной плашки: конец, тянущийся за проект, удлиняет его (по самой длинной из выделенных)
+        if (autoLengthOn() && edge == com.vibetoon.domain.anim.ClipGroupEdge.END) {
+            val d0 = duration()
+            val lastEnd = ids.maxOf { clipOf(it).end }
+            val wantEnd = (lastEnd + want).coerceIn(Clip.MIN_LENGTH, TimeFormat.MAX_DURATION_FRAMES)
+            val d = com.vibetoon.domain.anim.TimelineAutoLength.resolve(d0, lastEnd, wantEnd, contentEndExcept(ids), TimeFormat.MAX_DURATION_FRAMES)
+            if (d != d0) applyContentDuration(d)
+        }
+        val all = ids.associateWith { clipOf(it) }
+        val delta = com.vibetoon.domain.anim.ClipGroupEdge.clampDelta(all.values, edge, want, duration())
+        if (delta == 0) return
+        for ((k, c) in com.vibetoon.domain.anim.ClipGroupEdge.apply(all, edge, delta)) storeClip(k, c)
+        pushScene()
+        markDirty()
+    }
+
     private fun editClip(change: (Clip) -> Clip) {
         val id = _selected.value ?: return
         checkpoint("clipprop$id", force = true)
@@ -10990,7 +11143,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (ok) withContext(Dispatchers.Main) {
                 cellCache.invalidate(file)
                 dropPlayCellTexturesLater(playCells.invalidatePath(file.absolutePath))
-                frameThumbs.invalidate(file); postFrameThumbRedraw()
+                frameThumbs.invalidate(file); liveThumbDiskChanged(file); postFrameThumbRedraw()
             }
         }
     }
@@ -13173,6 +13326,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (error != null) return fail(permanent, if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(error)) "no-space" else "write-failed")
         cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
         dropPlayCellTexturesLater(playCells.invalidatePath(destination.absolutePath))   // 0.5.0: и текстур Play этого рисунка
+        liveThumbDiskChanged(destination)   // 0.8.4: живая миниатюра непоказанного рисунка уступает дисковой
         frameThumbs.invalidate(destination); postFrameThumbRedraw()   // 0.3.1: миниатюра кадра на таймлайне обновится
         if (newPath != null) {
             val index = media.indexOfFirst { it.id == id }
@@ -16887,16 +17041,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Просит у GL-потока миниатюру слоя; если текстура ещё не загружена, вернётся позже (повторный вызов). */
     @Volatile private var thumbGen = 0
 
+    /**
+     * 0.8.4: файл рисунка переписан на диске: живая миниатюра рисунка, который сейчас не показан ни в одном слое, больше
+     * не нужна (плитка возьмёт свежую дисковую); у показанного она остаётся - её обновит следующий снимок текстуры.
+     */
+    private fun liveThumbDiskChanged(file: java.io.File) {
+        val path = file.absolutePath
+        val pid = projectId
+        val shownNow = pid != null && cellShown.values.any { rel -> projects.fileOf(pid, rel).absolutePath == path }
+        liveCellThumbs.diskChanged(path, shownNow)
+    }
+
     fun requestThumb(id: Int) {
         if (thumbs.containsKey(id) || id >= BONE_ID_BASE) return
         if (!thumbPending.add(id)) return
         val view = RenderHost.view ?: run { thumbPending.remove(id); return }
         val size = 48
         val gen = thumbGen
+        // 0.8.4: у покадрового слоя в текстуре - показанный рисунок; его плитка на таймлайне берёт эту миниатюру
+        // раньше дисковой (PNG пишется только при сохранении - иначе новый/нарисованный кадр не виден до перезапуска)
+        val shownRel = if (_playing.value) null else cellShown[id]?.takeIf { media.any { m -> m.id == id && m.cells.isNotEmpty() } }
+        val cellPath = shownRel?.let { rel -> projectId?.let { pid -> projects.fileOf(pid, rel).absolutePath } }
         view.layerThumb(id, size) { bytes ->
             thumbPending.remove(id)
             if (gen != thumbGen) return@layerThumb
-            if (bytes == null || bytes.size < size * size * 4) return@layerThumb
+            if (bytes == null || bytes.size < size * size * 4) { thumbRetry(id); return@layerThumb }
             val px = IntArray(size * size)
             for (i in px.indices) {
                 val o = i * 4
@@ -16905,8 +17074,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             val bmp = android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888)
             bmp.isPremultiplied = true
-            viewModelScope.launch { thumbs[id] = bmp.asImageBitmap() }
+            viewModelScope.launch {
+                val img = bmp.asImageBitmap()
+                thumbs[id] = img
+                if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img); postFrameThumbRedraw() }
+            }
         }
+    }
+
+    /** 0.8.4: живые миниатюры показанных рисунков покадровых слоёв (см. LiveCellThumbs). */
+    private val liveCellThumbs = com.vibetoon.domain.perf.LiveCellThumbs<androidx.compose.ui.graphics.ImageBitmap>()
+    /** 0.8.4: слои, миниатюра которых заказана повторно после пустого ответа GL (текстура ещё не загружена). */
+    private val thumbRetries = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    /**
+     * 0.8.4: GL ещё не отдал миниатюру (новый слой, текстура грузится) - повтор из VM, не дожидаясь строки панели: раньше
+     * строка просила миниатюру до 40 раз, потом сдавалась, и штрих на новом слое больше её не обновлял до перезапуска.
+     */
+    private fun thumbRetry(id: Int) {
+        val n = thumbRetries.merge(id, 1) { a, b -> a + b } ?: 1
+        if (n > THUMB_RETRY_MAX) { thumbRetries.remove(id); return }
+        viewModelScope.launch { delay(THUMB_RETRY_MS); if (!_playing.value && (media.any { it.id == id } || layers.any { it.id == id })) requestThumb(id) }
     }
 
     /** Содержимое слоя изменилось (текст, Liquify): миниатюра пересоздаётся. */
@@ -16919,6 +17107,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // рисунке, а один раз, когда палец остановился (рамка выделенного слоя считается как обычно - по запросу)
         if (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) { dropBox(id); staleAfterPlay += id; scheduleScrubSettle(); return }
         thumbs.remove(id); dropBox(id); contentBoxScheduled(id)
+        // 0.8.4: миниатюра заказывается сразу (строка панели могла уже прекратить попытки) - новый слой и нарисованный
+        // кадр видны на таймлайне без перезапуска; плитка показанного рисунка обновится вместе с ней
+        thumbRetries.remove(id)
+        viewModelScope.launch { requestThumb(id) }
     }
 
     /** 0.5.9: время последнего шага протяжки плейхеда ([scrubTo]); 0 - протяжки не было. */
@@ -20564,7 +20756,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun frameThumb(layerId: Int, start: Int, decode: Boolean): androidx.compose.ui.graphics.ImageBitmap? {
         val pid = projectId ?: return null
         val rel = cellFileIndex[layerId]?.get(start) ?: return null
-        return frameThumbs.get(projects.fileOf(pid, rel), decode && com.vibetoon.domain.perf.FrameThumbPolicy.mayDecode(_playing.value))
+        val file = projects.fileOf(pid, rel)
+        // 0.8.4: свежая миниатюра с текстуры (ещё не записанный рисунок) важнее дисковой
+        val live = liveCellThumbs.get(file.absolutePath)
+        return liveCellThumbs.pick(live, if (live != null) null else frameThumbs.get(file, decode && com.vibetoon.domain.perf.FrameThumbPolicy.mayDecode(_playing.value)))
     }
 
     /** Ширина / высота рисунков покадрового слоя (для ширины плиток-миниатюр). */

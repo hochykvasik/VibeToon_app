@@ -3525,6 +3525,48 @@ Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush 
 {} · layer clip: frames {}–{}|{} · レイヤーのクリップ：{}–{} フレーム
 Protect clips from accidental touches|クリップを誤タッチから保護
 Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ - 横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません
+Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.|「アクション」（またはレイヤー一覧の上の ⊕）を開き、「カメラ（パンとズーム）」を選びます。カメラはプロジェクトに1台だけです。何も描画しない独立したレイヤーで、フレームにはカメラが映すものが入ります。
+The frame and its bounds|フレームとその境界
+The frame is what goes into the export. It has an outline and everything outside it is dimmed; with a camera the dimming is stronger. “Frame bounds” in “Actions” turns the outline on and off. Zooming, panning and rotating the canvas with your fingers only changes your view in the editor, not the export; “Reset canvas view” restores the original view.|フレームは書き出される範囲です。枠で囲まれ、外側はすべて暗くなります。カメラがあると暗さが強くなります。枠は「アクション」の「フレーム境界」でオン・オフします。指でのキャンバスのズーム・移動・回転はエディターでの見え方だけを変え、書き出しには影響しません。「キャンバス表示をリセット」で元の表示に戻ります。
+Frame bounds|フレーム境界
+Camera position|カメラの位置
+Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.|一覧でカメラレイヤーを選び、「プロパティ」タブで X と Y を変更します。カメラが右へ動くとフレーム内のシーンは左へ、上へ動くとシーンは下へ動きます。これで正しい動作です。シーンは止まっていて、視点が動いています。
+Zoom and rotation|ズームと回転
+Scale X is the camera zoom: 100% is the whole frame, 200% is twice as close, 50% is twice as far. Rotation tilts the camera: the scene in the frame turns the opposite way around the frame center.|Scale X はカメラのズームです。100% でフレーム全体、200% で2倍近く、50% で2倍遠くなります。Rotation はカメラを傾けます。フレーム内のシーンはフレーム中心を軸に逆方向へ回転します。
+Motion keys|動きのキー
+Put the playhead at the start and tap “◆ Add Key”. Go to another frame and change X, Y, Scale X or Rotation - a second key appears and the camera glides between them. Camera key diamonds can be moved on its timeline row.|再生ヘッドを先頭に置いて「◆ Add Key」をタップします。別のフレームへ移動して X、Y、Scale X、Rotation のいずれかを変えると2つ目のキーができ、カメラがその間をなめらかに動きます。カメラのキーのひし形はタイムラインの行で動かせます。
+Smooth motion|動きのなめらかさ
+Select a key diamond and tap “Curves (Easing)”: “Ease in”, “Ease out” or a custom curve. The camera speeds up and slows down softly, without jerks.|キーのひし形を選び「カーブ（イージング）」をタップします。「イーズイン」「イーズアウト」または独自のカーブを選べます。カメラはガクつかず、やわらかく加速・減速します。
+Parallax|パララックス
+Other layers have “Depth (parallax)” on the “Properties” tab: at 0 the layer follows the camera fully; the higher the value, the farther the layer and the less it shifts and zooms. This way the background lags behind the character.|他のレイヤーには「プロパティ」タブに「奥行き（パララックス）」があります。0 ではレイヤーがカメラに完全に追従し、値が大きいほどレイヤーは遠くなり、動きもズームも小さくなります。こうして背景がキャラクターより遅れて動きます。
+To the music and checking|音楽に合わせて確認
+Place “Frame marker” flags on the music beats and put camera keys on the flags. Tap “Play”: the outlined frame is exactly what the export will contain.|音楽の拍に「フレームマーカー」のフラグを置き、フラグの位置にカメラのキーを置きます。「再生」をタップすると、枠内のフレームがそのまま書き出される内容です。
+The camera does not change the frame size: the export size is set by the project size.|カメラはフレームのサイズを変えません。書き出しサイズはプロジェクトのサイズで決まります。
+Flags, scissors and clips|フラグ、はさみ、クリップ
+Marking up to music and editing several layers at once|音楽に合わせた目印と複数レイヤーの一括編集
+Place flags|フラグを置く
+Tap “Frame marker” - an orange flag appears at the playhead; tap again to remove it. “Previous marker” and “Next marker” move the playhead to the neighboring flag.|「フレームマーカー」をタップすると再生ヘッドの位置にオレンジのフラグが立ち、もう一度タップすると消えます。「前のマーカー」「次のマーカー」で再生ヘッドが隣のフラグへ移動します。
+Label and move a flag|フラグに名前を付けて移動
+Tapping a flag on the ruler moves the playhead to it; a second tap opens a menu: a label (for example, chorus or pose 2), “Go to”, “To playhead”, “Delete flag”. Hold a flag and slide along the ruler to move it. All flag edits can be undone with Undo and are saved in the project.|ルーラー上のフラグをタップすると再生ヘッドがそこへ移動し、もう一度タップするとメニューが開きます。名前（例：サビ、ポーズ2）、「移動」「再生ヘッドへ」「フラグを削除」。フラグを長押ししてルーラー上を動かすと移動できます。フラグの編集はすべて Undo で取り消せ、プロジェクトに保存されます。
+A long press on the flag button opens the list of all flags in the project.|フラグボタンを長押しすると、プロジェクトのすべてのフラグの一覧が開きます。
+Scissors on the selection|選択範囲をはさみで分割
+Select several layers (long press a timeline row) and tap “Split clip”: every clip the playhead is inside is split, as one Undo step. Layers where the playhead is outside the clip stay unchanged. If drawings of a frame-by-frame layer are selected, their exposures are split.|複数のレイヤーを選択し（タイムラインの行を長押し）、「クリップを分割」をタップします。再生ヘッドが内側にあるクリップがすべて、1回の Undo ステップで分割されます。再生ヘッドがクリップの外にあるレイヤーは変わりません。コマ撮りレイヤーの絵を選択している場合は、その露出が分割されます。
+Edges of all selected clips|選択したすべてのクリップの端
+With several layers selected, drag the edge of any of their clips: the same edge moves on all selected clips at once. No clip gets shorter than one frame or goes past the project - when one hits a limit, all stop.|複数のレイヤーを選択した状態で、どれかのクリップの端をドラッグすると、選択したすべてのクリップの同じ端が一緒に動きます。どのクリップも1フレームより短くならず、プロジェクトの外にも出ません。1つが限界に達すると、すべて止まります。
+Collapsing groups and names|グループの折りたたみと名前
+Tapping a group row collapses it both in the layer list and on the timeline - animation and visibility are not affected. A double tap on a layer or group name on the timeline opens “Layer name”.|グループの行をタップすると、レイヤー一覧とタイムラインの両方で折りたたまれます。アニメーションや表示には影響しません。タイムラインでレイヤーやグループの名前をダブルタップすると「レイヤー名」が開きます。
+Flags are handy on music beats: clip edges and keys snap to them while “Magnet” is on.|フラグは音楽の拍に置くと便利です。「マグネット」がオンのとき、クリップの端やキーがフラグに吸着します。
+Flag {}|フラグ {}
+Flag removed|フラグを削除しました
+The playhead is outside the clips of the selected layers: place it inside a clip|再生ヘッドが選択レイヤーのクリップの外にあります。クリップの内側に置いてください
+The playhead is outside the selected drawings: place it inside a drawing's exposure|再生ヘッドが選択した絵の外にあります。絵の露出の内側に置いてください
+Drawings split: {} (frame {})|分割した絵：{}（フレーム {}）
+Flag|フラグ
+Flag label|フラグの名前
+To playhead|再生ヘッドへ
+Delete flag|フラグを削除
+Flags|フラグ一覧
+No flags yet: place one at the playhead with the flag button|フラグはまだありません。フラグボタンで再生ヘッドの位置に置いてください
 """
 
 JA_BY_RU = r"""
