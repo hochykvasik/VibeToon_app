@@ -7,6 +7,7 @@
 #include "render/PaintBackupPolicy.h"
 #include "render/PaintRefusal.h"
 #include "render/StrokeMipPolicy.h"
+#include "render/LivePatchPolicy.h"
 #include "render/GlUtil.h"
 #include "render/GlState.h"
 #include "render/GradientMath.h"
@@ -1040,6 +1041,68 @@ bool Renderer::paintRestore(int layerId, int x, int y, int w, int h, const uint8
         for (int col = 0; col < w; ++col)
             tex.alpha[static_cast<size_t>(y + row) * tex.w + (x + col)] = rgba[(static_cast<size_t>(row) * w + col) * 4 + 3];
     return checkGl("paintRestore");
+}
+
+// 0.8.2 (LivePatchPolicy): начало живого показа кисти деформации - слой показывается уровнем 0 до конца мазка.
+bool Renderer::livePatchBegin(int layerId) {
+    if (liveLayer_ >= 0) livePatchEnd(liveLayer_, true);   // прошлый показ не закрыт (сбой) - закрывается
+    const auto t = textures_.find(layerId);
+    const GLuint tex = t == textures_.end() ? 0 : t->second.id;
+    if (!livepatch::canBegin(tex, paintActive_, paintLayer_, layerId)) return false;
+    GLint bound = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, livepatch::kLiveMaxLevel);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+    liveLayer_ = layerId;
+    liveTex_ = tex;
+    return checkGl("livePatchBegin");
+}
+
+// 0.8.2: показ участка мазка - только запись в уровень 0 (без пересборки mip-уровней на каждый показ, как у
+// paintRestore в 0.8.1). Живой показ не открыт или текстура подменена - прежний путь paintRestore.
+bool Renderer::livePatch(int layerId, int x, int y, int w, int h, const uint8_t* rgba) {
+    const auto t = textures_.find(layerId);
+    if (t == textures_.end() || !rgba) return false;
+    Tex& tex = t->second;
+    if (!livepatch::accept(liveLayer_, liveTex_, layerId, tex.id)) return paintRestore(layerId, x, y, w, h, rgba);
+    if (!pack::rectInside(x, y, w, h, tex.w, tex.h) || tex.alpha.size() != static_cast<size_t>(tex.w) * tex.h) return false;
+    bumpEpoch();   // как у paintRestore: кэш эффектов и групп с этим слоем устарел
+    touchTex(layerId);
+    markModified(layerId);
+    GlSave save;
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, tex.id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    if (livepatch::mipsAfterLivePatch()) refreshMips(tex.id, tex.w, tex.h);
+    for (int row = 0; row < h; ++row) {
+        const uint8_t* src = rgba + static_cast<size_t>(row) * w * 4 + 3;
+        uint8_t* dst = tex.alpha.data() + static_cast<size_t>(y + row) * tex.w + x;
+        for (int col = 0; col < w; ++col) dst[col] = src[static_cast<size_t>(col) * 4];
+    }
+    return checkGl("livePatch");
+}
+
+// 0.8.2: конец живого показа - диапазон уровней возвращается; уровни собираются сразу ([rebuild]) или следующей
+// записью прямоугольника (запись мазка в историю, возврат при отмене - paintRestore).
+void Renderer::livePatchEnd(int layerId, bool rebuild) {
+    if (liveLayer_ < 0 || layerId != liveLayer_) return;
+    const GLuint tex = liveTex_;
+    liveLayer_ = -1;
+    liveTex_ = 0;
+    const auto t = textures_.find(layerId);
+    const GLuint current = t == textures_.end() ? 0 : t->second.id;
+    const bool restored = livepatch::canRestore(tex, current);
+    if (!restored) return;
+    GLint bound = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, livepatch::kRestMaxLevel);
+    glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(bound));
+    if (livepatch::mipsAtEnd(restored, rebuild)) refreshMips(tex, t->second.w, t->second.h);
+    checkGl("livePatchEnd");
 }
 
 // Превью кисти: тот же движок штампов в отдельной цели w x h. Ластик показывается чёрным мазком.

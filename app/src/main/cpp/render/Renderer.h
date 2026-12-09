@@ -156,6 +156,10 @@ public:
     int paintPoll(std::vector<uint8_t>& out);
     // Прямая перезапись прямоугольника слоя (Undo/Redo): без смешивания, glTexSubImage2D.
     bool paintRestore(int layerId, int x, int y, int w, int h, const uint8_t* rgba);
+    // 0.8.2 (LivePatchPolicy): живой показ кисти деформации - уровень 0 без mip-уровней на каждый показ, уровни в конце.
+    bool livePatchBegin(int layerId);
+    bool livePatch(int layerId, int x, int y, int w, int h, const uint8_t* rgba);
+    void livePatchEnd(int layerId, bool rebuild);
     // GL-поток; 0 успех, отрицательные коды: неверные данные, слой/размер изменился,
     // очередь загрузок не пуста, лимит памяти/размера, ошибка CPU или GL.
     int replaceTextureChecked(int layerId, int expectedW, int expectedH, int w, int h, const uint8_t* rgba);
@@ -285,6 +289,8 @@ private:
     void strokeLodEnd();
     bool strokeLod0_ = false;
     GLuint strokeLodTex_ = 0;
+    int liveLayer_ = -1;      // 0.8.2: слой живого показа деформации (-1 - нет)
+    GLuint liveTex_ = 0;
     int paintRefusal_ = 0;
     GLuint verifyFbo_ = 0;
     bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
@@ -1446,13 +1447,20 @@ private fun SelectionTransformLayer(vm: MainViewModel) {
     val box by vm.selTransform.collectAsStateWithLifecycle()
     val vecBox by vm.vecTransform.collectAsStateWithLifecycle()   // спринт 36: та же рамка для векторных фигур
     val view by vm.gridView.collectAsStateWithLifecycle()   // 0.6.2: границы кадра следуют виду
+    val rotLabel by vm.selRotateLabel.collectAsStateWithLifecycle()   // 0.8.2: угол при повороте за ручку
     val p = box ?: vecBox ?: return
     if (p.size < 10) return
+    // 0.8.2: ручка поворота на ножке над рамкой - та же раскладка, по которой VM ловит касание
+    val knob = vm.rotateKnob(p)
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         drawCanvasBounds(view, p)   // 0.6.2: фрагмент выходит за кадр - видно, где кадр
         val dark = Color.Black.copy(alpha = .7f)
         val accent = Color(0xFFFFB300)
         fun corner(i: Int) = Offset(p[i * 2], p[i * 2 + 1])
+        if (knob != null) {
+            val base = Offset(knob[0], knob[1]); val k = Offset(knob[2], knob[3])
+            drawLine(dark, base, k, 4.dp.toPx()); drawLine(accent, base, k, 2.dp.toPx())
+        }
         for (i in 0..3) {
             val a = corner(i); val b = corner((i + 1) % 4)
             drawLine(dark, a, b, 4.dp.toPx()); drawLine(accent, a, b, 2.dp.toPx())
@@ -1470,6 +1478,42 @@ private fun SelectionTransformLayer(vm: MainViewModel) {
         drawCircle(accent, 9.dp.toPx(), pivot, style = Stroke(2.dp.toPx()))
         drawLine(accent, Offset(pivot.x - 12.dp.toPx(), pivot.y), Offset(pivot.x + 12.dp.toPx(), pivot.y), 1.5f.dp.toPx())
         drawLine(accent, Offset(pivot.x, pivot.y - 12.dp.toPx()), Offset(pivot.x, pivot.y + 12.dp.toPx()), 1.5f.dp.toPx())
+        if (knob != null) {
+            // кнопка поворота: белый круг с круговой стрелкой (видна на любом фоне), крупнее ручек углов
+            val k = Offset(knob[2], knob[3])
+            val r = com.vibetoon.domain.raster.SelectionRotateKnob.DRAW_DP.dp.toPx()
+            val active = rotLabel != null
+            drawCircle(dark, r + 2.dp.toPx(), k)
+            drawCircle(if (active) accent else Color.White, r, k)
+            val ar = r * 0.55f
+            val arrow = if (active) Color.White else Color(0xFF8A5A00)
+            drawArc(arrow, startAngle = -60f, sweepAngle = 280f, useCenter = false, topLeft = Offset(k.x - ar, k.y - ar),
+                size = androidx.compose.ui.geometry.Size(ar * 2, ar * 2), style = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            // наконечник стрелки в конце дуги (угол -60° + 280° = 220°)
+            val end = Math.toRadians(220.0)
+            val ex = k.x + ar * kotlin.math.cos(end).toFloat(); val ey = k.y + ar * kotlin.math.sin(end).toFloat()
+            val tip = androidx.compose.ui.graphics.Path().apply {
+                val tx = -kotlin.math.sin(end).toFloat(); val ty = kotlin.math.cos(end).toFloat()   // касательная по ходу дуги
+                val nx = kotlin.math.cos(end).toFloat(); val ny = kotlin.math.sin(end).toFloat()
+                val a = 3.5f.dp.toPx()
+                moveTo(ex + tx * a, ey + ty * a)
+                lineTo(ex - tx * a * 0.4f + nx * a, ey - ty * a * 0.4f + ny * a)
+                lineTo(ex - tx * a * 0.4f - nx * a, ey - ty * a * 0.4f - ny * a)
+                close()
+            }
+            drawPath(tip, arrow)
+        }
+    }
+    val text = rotLabel ?: return
+    val k = knob ?: return
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // подпись угла рядом с кнопкой (выше неё; у верхнего края - ниже)
+    val above = k[3] > with(density) { 56.dp.toPx() }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.offset { androidx.compose.ui.unit.IntOffset((k[2] - 28.dp.toPx()).toInt(), (k[3] + (if (above) -48 else 22).dp.toPx()).toInt()) }
+            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+            Text(text, color = Color.White, fontSize = 13.sp)
+        }
     }
 }
 

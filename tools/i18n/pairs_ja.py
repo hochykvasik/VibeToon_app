@@ -1671,7 +1671,7 @@ The device has no HEVC encoder: only H.264 is available|デバイスに HEVC エ
 HEVC: the file is about half the size at the same quality, but old phones and Windows without the extension may not open it|HEVC：同じ画質でファイルサイズは約半分ですが、古いスマートフォンや拡張機能のない Windows では開けない場合があります
 Custom frame rate (1-120 fps)|カスタムフレームレート（1〜120 fps）
 The screen shows up to {} frames per second: some frames are skipped during playback, export keeps all of them|画面は毎秒最大 {} フレームを表示します：再生中は一部のフレームが飛ばされますが、書き出しではすべて保持されます
-Transform: corners and sides change size, skew or distortion; drag inside the box to move, outside to rotate; Apply moves the pixels|変形：角と辺でサイズ、傾斜、ゆがみを変更します。枠の内側をドラッグで移動、外側で回転。「適用」でピクセルを移動します
+Transform: corners and sides change size, skew or distortion; drag inside the box to move, the circle above the box (or outside) to rotate; Apply moves the pixels|変形：角と辺でサイズ、傾斜、ゆがみを変更します。枠の内側をドラッグで移動、枠の上の丸（または外側）で回転。「適用」でピクセルを移動します
 Invalid transform values|変形の値が無効です
 The box is degenerate, twisted or too small/large: fix it or cancel|枠がつぶれている、ねじれている、または小さすぎる/大きすぎます：修正するかキャンセルしてください
 Free|自由
@@ -3518,7 +3518,7 @@ Twirl|渦巻き
 Pen pressure|筆圧
 Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step|変形：絵の上をなぞる - 収縮・拡張・押し出し・渦巻き。離すと取り消し 1 回分
 Selection frame|選択範囲の枠
-Frame around the selection: inside moves, corners and sides resize, just outside rotates; “Apply” or “Cancel”. Touching far away starts a new selection|選択範囲の枠：内側で移動、角と辺でサイズ変更、すぐ外側で回転。「適用」または「キャンセル」。離れた場所に触れると新しい選択
+Frame around the selection: inside moves, corners and sides resize, the circle above the frame rotates; “Apply” or “Cancel”. Touching far away starts a new selection|選択範囲の枠：内側で移動、角と辺でサイズ変更、枠の上の丸で回転。「適用」または「キャンセル」。離れた場所に触れると新しい選択
 The selection is empty: outline a slightly larger area or zoom in on the canvas|選択範囲が空です：少し大きめに囲むか、キャンバスを拡大してください
 Cursor circle follows pressure|カーソルの円を筆圧に合わせる
 Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|筆圧が弱いほど円は小さく、強いほど大きくなります（ブラシサイズの 30 %～100 %）。オフにすると円の大きさは一定です

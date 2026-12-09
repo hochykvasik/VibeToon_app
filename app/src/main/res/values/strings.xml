@@ -1689,7 +1689,7 @@
     <string name="ui_hevc_the_file_is_about_half_the_size">HEVC: файл примерно вдвое меньше при том же качестве, но старые телефоны и Windows без расширения его могут не открыть</string>
     <string name="ui_custom_frame_rate_1_120_fps">Своя частота (1-120 fps)</string>
     <string name="ui_the_screen_shows_up_to_frames_per_se">Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все</string>
-    <string name="ui_transform_corners_and_sides_change_s">Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, снаружи - поворот; «Применить» переносит пиксели</string>
+    <string name="ui_transform_corners_and_sides_change_s">Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, кружок над рамкой (или снаружи) - поворот; «Применить» переносит пиксели</string>
     <string name="ui_invalid_transform_values">Недопустимые значения трансформации</string>
     <string name="ui_the_box_is_degenerate_twisted_or_too">Рамка вырождена, перекручена или слишком мала/велика: исправьте её или отмените</string>
     <string name="ui_free">Свободно</string>
@@ -3565,7 +3565,7 @@
     <string name="ui_pen_pressure">Нажим пера</string>
     <string name="ui_deform_stroke_over_the_drawing_pinch">Деформация: проведите по рисунку - Сжатие, Расширение, Толкание или Вихрь; отпускание - один шаг Undo</string>
     <string name="ui_selection_frame">Рамка выделения</string>
-    <string name="ui_frame_around_the_selection_inside_mo">Рамка по выделенному: внутри - перенос, углы и стороны - размер, рядом снаружи - поворот; «Применить» или «Отмена». Касание вдали - новое выделение</string>
+    <string name="ui_frame_around_the_selection_inside_mo">Рамка по выделенному: внутри - перенос, углы и стороны - размер, кружок над рамкой - поворот; «Применить» или «Отмена». Касание вдали - новое выделение</string>
     <string name="ui_the_selection_is_empty_outline_a_sli">Выделение пустое: обведите область чуть крупнее или приблизьте холст</string>
     <string name="ui_cursor_circle_follows_pressure">Круг курсора по нажиму</string>
     <string name="ui_lighter_pressure_smaller_circle_hard">Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера</string>
