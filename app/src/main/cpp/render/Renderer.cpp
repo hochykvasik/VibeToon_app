@@ -1650,7 +1650,8 @@ const Renderer::Tex* Renderer::resolveTex(int layerId, float rect[4]) const {
 }
 
 void Renderer::setTextureAliases(const int* ids, const int* prim, const int* fallback, const float* rects, int n) {
-    std::unordered_map<int, TexAlias> next;
+    std::unordered_map<int, TexAlias>& next = aliasScratch_;   // 0.7.8: без новой таблицы на каждый кадр
+    next.clear();
     for (int i = 0; i < n; ++i) {
         TexAlias a;
         a.primary = prim[i];
@@ -1665,7 +1666,8 @@ void Renderer::setTextureAliases(const int* ids, const int* prim, const int* fal
     }
     // 0.5.0: сбрасываются записи кэша эффектов только у слоёв, чья подмена изменилась (раньше - у всех слоёв с подменой:
     // смена рисунка одного слоя в Play пересчитывала эффекты всех экземпляров символов и слоёв с рисунками Play)
-    std::vector<int> changed;
+    std::vector<int>& changed = aliasChanged_;
+    changed.clear();
     for (const auto& kv : next) {
         const auto o = aliases_.find(kv.first);
         if (o == aliases_.end() || o->second.primary != kv.second.primary || o->second.fallback != kv.second.fallback) changed.push_back(kv.first);

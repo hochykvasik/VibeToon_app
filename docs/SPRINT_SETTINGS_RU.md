@@ -233,6 +233,35 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.7.8: оптимизация и надёжность (без новых функций и без изменения результата)
+
+- **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, значения ключей и кривых, рендер и экспорт не менялись. Каждое ускорение сравнивается автотестом с прежним кодом.
+- **GIF (`domain/export/GifEncoder.kt`):**
+  - `GifEncoder.lzw` — словарь с открытой адресацией: `LZW_SLOTS` = 8192, массивы `dictKeys`/`dictCodes`, хэш Фибоначчи на 13 бит, линейное пробирование. Сброс словаря при 4096 кодах — `Arrays.fill(dictKeys, -1)`. Коды и порядок выдачи прежние.
+  - `GifQuantizer.quantize(argb, transparency, scratch)` — устойчивая сортировка подсчётом по каналу (0..31) вместо `sortedBy`, палитра в `IntArray`.
+  - `GifQuantizer.Scratch` — `hist`, `lut`, `keys`/`counts`/`tmpKeys`/`tmpCounts` (растут по числу цветов), `indices` (по размеру кадра), `bucket`.
+  - **Инвариант кэша:** Scratch хранит только память, не данные. Каждый кадр сбрасывает `hist` (0) и `lut` (−1). `GifFrameData.indices` из Scratch действителен до следующего кадра того же кодировщика. Scratch живёт столько же, сколько `GifEncoder`, и уходит вместе с ним. `quantize(argb, t)` без буферов выделяет свои массивы, как раньше.
+  - Эталон в тестах — `Legacy077Gif`, копия кодировщика 0.7.7.
+- **Снимок кадра (`domain/export/ExportPixels.kt`):**
+  - `argbFromGl(b, w, h, out)` — переворот строк и прямой цвет; `argbFromRgba(b, offset, count)` — без переворота, для `writeLayerPng` и `liqPsdCache`.
+  - Таблица `UNPREMUL` (`a·256 + c` → `min(255, c·255/a)`, a = 1..254) — 64 КБ, ленивая, не зависит от проекта, не освобождается.
+  - `MainViewModel.captureArgb(b, w, h, reuse)` — обёртка. `exportGif`, `exportPngZip` и экспорт MOV держат `argbBuf` на весь экспорт: кодировщик и `Bitmap.createBitmap` копируют пиксели сразу. Буфер уходит вместе с корутиной экспорта, в том числе при ошибке или отмене. PSD-слои и итог PSD — без общего буфера, как раньше.
+- **MP4, запасной путь (`render/VideoExporter.kt`, `YuvSink`):**
+  - `VideoPixels.fromGlRgba(rgba, w, h, into)` — плоскости прошлого кадра того же размера заполняются заново; другой размер — новые плоскости.
+  - `VideoPixels.writePlane(buffer, start, src, w, h, rowStride, pixelStride)` — при `pixelStride` 1 строка пишется блоком через `duplicate()`, позиция буфера кодека не меняется; иначе — прежний путь по байту.
+  - `yuvBuf` обнуляется в `release(...)`: конец, ошибка или отмена.
+- **Импорт одиночного файла (`ProjectRepository`, не ZIP):** `SafeFiles.readCapped(s, 64 * 1024 * 1024)` вместо `s.readBytes()` с последующей проверкой. Больше 64 МБ — прежний `ImportException(Reason.TOO_LARGE)`, но чтение останавливается сразу за пределом.
+- **Кадр Play и протяжки (`MainViewModel`):**
+  - `hiddenIds()` = `hiddenIdsMemo.get(layerProps, symbolHidden(ctx))`. `RefMemo2` (`domain/perf`) кэширует одно значение по ссылкам на два неизменяемых входа. Ключ и результат лежат в одном объекте в `@Volatile` поле (поток экспорта и UI не перепутают состояния).
+  - **Инвариант:** пересчёт при новой карте `_layerProps` (глаз, замок, имя, загрузка, Undo) или новом множестве `symbolHidden`. Содержимое не сравнивается: равная, но новая карта тоже пересчитывается. `resetEditor()` вызывает `hiddenIdsMemo.clear()`.
+  - `transformsNow`: `for (g in ghosts) add(g.id)` без промежуточного списка.
+  - `appPrefs()` запоминает объект `SharedPreferences` (`appPrefsCache`): Android и так отдаёт один объект на имя. Значения не кэшируются. `autoKeyEnabled()` читает через `appPrefs()`.
+- **Нативный рендер (`Renderer::setTextureAliases`):** `aliasScratch_` и `aliasChanged_` — рабочие контейнеры. После `swap` в `aliasScratch_` лежит прошлая таблица, следующий вызов начинает с `clear()`. Данные кадра в них не переживают вызов. Сброс кэша эффектов (`dropFxEntry`) и новая эпоха — только у изменившихся подмен, как раньше.
+- **Импорт видео (`MediaImporter.decodeVideoFrame`):** кадр RGB_565 после копии в ARGB_8888 сразу освобождается (`recycle`). Если копия не удалась — понятное `IOException` вместо NPE.
+- **Что не выгружается никогда (без изменений с 0.7.7):** несохранённые правки кисти и инструментов (`everEdited` / `modifiedTex_`), текущий кадр, активный слой, видимые слои и формы показанных экземпляров. Правила `TextureRelease` / `TextureBudget` (§130) не менялись.
+- **Версия:** `versionCode` 78, `versionName` "0.7.8".
+- **Переводы:** новых строк нет. **Тесты:** `Release078OptimizationTest` (16) и `Legacy077Gif` (эталон). Обновлены `Release056Test` (заголовок 0.4.8–0.7.8), `Release077KeyFollowTest` и `Release077GpuMemoryTest` (версия 0.7.7 или новее).
+
 #### 0.7.7: доли своих цветов «Контурного градиента», аудит звука, импорта и экспорта
 
 - **Шейдер (`kFragFx`):** `const float FX_HOLD = 0.6;` — `fxCustom`: доля цвета `a <= FX_HOLD` — чистый `fxCustomColor(i)`, дальше `u = (a − FX_HOLD) / (1 − FX_HOLD)`, `w = smoothstep(u)` → `okMixHue`. `okMixHue`: L и C линейно по `w`, оттенок по `wh = smoothstep(w)` (кратчайшая дуга, задержка у концов). Режим 27 (стороны, течение, `okMix` у «Внутри», «Снаружи» под рисунком), упаковка `uP2`/`uP3` и запись эффекта не менялись.

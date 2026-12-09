@@ -775,6 +775,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         deformCache.clear()   // спринт 43: готовые сетки прошлого проекта не держат память
         // спринт 47: кэши прошлого проекта (участники символов, видимость, сетки, пиксели PSD для «Пластики») не держат память
         memberCache.clear(); memberCacheLayers = null; hiddenCacheKey = null; hiddenCache = emptySet()
+        hiddenIdsMemo.clear()   // 0.7.8: прежний проект не держится кэшем скрытых слоёв
         meshTrackCache.clear(); meshEdgeCache.clear(); liqPsdCache = null
         // спринт 49: кэши по id слоя - у слоёв нового проекта те же маленькие id: границы содержимого (рамка выделения,
         // лассо костей), «уже показанные» кадры ячеек, призраки и текст с эффектами прошлого проекта не должны к ним прилипать
@@ -4473,7 +4474,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (id in base.keys) if (node(id)) add(id)
             for (id in override.keys) if (node(id)) add(id)
             for (id in _animation.value.tracks.keys) if (node(id)) add(id)
-            addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); addAll(ghosts.map { it.id })
+            addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); for (g in ghosts) add(g.id)   // 0.7.8: без промежуточного списка
             addAll(tweenGhostNodes.keys)   // 0.3.5: узлы призраков твиннинга
             addAll(echoById.keys)   // 0.6.4: копии «Отголосков кадров»
         }
@@ -4510,7 +4511,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Экземпляр, через который открыт символ: по нему выравнивается главная сцена вокруг символа. */
     private var symbolEditInstance: Int? = null
 
-    private fun appPrefs() = getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+    // 0.7.8: настройки приложения читаются при скраббинге и в контексте символа на каждом кадре. Android и так отдаёт один
+    // и тот же объект SharedPreferences на имя в процессе - здесь он просто не ищется заново (поиск идёт под общим замком).
+    // Значения не кэшируются: каждый get читает актуальную настройку.
+    @Volatile private var appPrefsCache: android.content.SharedPreferences? = null
+    private fun appPrefs(): android.content.SharedPreferences = appPrefsCache
+        ?: getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).also { appPrefsCache = it }
 
     private fun symbolContextAlpha(): Float = com.vibetoon.domain.render.SymbolContext.opacity(
         appPrefs().getInt("symbol_context_opacity", com.vibetoon.domain.render.SymbolContext.DEFAULT_OPACITY_PERCENT))
@@ -4745,8 +4751,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      *  - трек есть, ключа нет -> временная правка кадра (сохранится кнопкой Add Key);
      *  - трека нет -> ручная трансформация base.
      */
-    private fun autoKeyEnabled(): Boolean = getApplication<Application>()
-        .getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean("auto_keyframes", false)
+    private fun autoKeyEnabled(): Boolean = appPrefs().getBoolean("auto_keyframes", false)   // 0.7.8: тот же объект настроек
 
     private fun canAutoKeyTransform(id: Int): Boolean {
         val frame = _frame.value
@@ -5795,7 +5800,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- глаз, замок, имя, копирование, очистка (контекстное меню слоя) ----
 
-    private fun hiddenIds(): Set<Int> = layerProps.filterValues { !it.visible }.keys + symbolHidden(_editingSymbol.value)
+    // 0.7.8: hiddenIds вызывается на каждом кадре Play и скраббинга (transformsNow) - раньше каждый раз новый фильтр
+    // всех свойств слоёв и новое объединение множеств. Результат - чистая функция двух неизменяемых значений: карты
+    // свойств слоёв (новая карта при любой правке глаза/замка/имени, загрузке, Undo) и множества symbolHidden (у него свой
+    // кэш - тот же объект при попадании). RefMemo2 сравнивает их по ссылке и сбрасывается сам при смене любого из них.
+    private val hiddenIdsMemo = com.vibetoon.domain.perf.RefMemo2<Map<Int, LayerProps>, Set<Int>, Set<Int>> { props, sym ->
+        props.filterValues { !it.visible }.keys + sym
+    }
+    private fun hiddenIds(): Set<Int> = hiddenIdsMemo.get(layerProps, symbolHidden(_editingSymbol.value))
     fun isLockedId(id: Int): Boolean = layerProps[id]?.locked == true
     private var lockNoticeAt = 0L
     /** Показать временную подсказку на плашке (гаснет сама). */
@@ -9011,18 +9023,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return bmp
     }
 
-    /** Premultiplied RGBA (строка 0 - низ) -> прямой ARGB (строка 0 - верх) для GIF. */
-    private fun captureArgb(b: ByteArray, w: Int, h: Int): IntArray {
-        val out = IntArray(w * h)
-        for (y in 0 until h) for (x in 0 until w) {
-            val o = ((h - 1 - y) * w + x) * 4
-            val a = b[o + 3].toInt() and 0xFF
-            var r = b[o].toInt() and 0xFF; var g = b[o + 1].toInt() and 0xFF; var bl = b[o + 2].toInt() and 0xFF
-            if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); bl = minOf(255, bl * 255 / a) }
-            out[y * w + x] = (a shl 24) or (r shl 16) or (g shl 8) or bl
-        }
-        return out
-    }
+    /** Premultiplied RGBA (строка 0 - низ) -> прямой ARGB (строка 0 - верх) для GIF. 0.7.8: таблица вместо деления, [reuse] - буфер кадра. */
+    private fun captureArgb(b: ByteArray, w: Int, h: Int, reuse: IntArray? = null): IntArray =
+        com.vibetoon.domain.export.ExportPixels.argbFromGl(b, w, h, reuse)
 
     /**
      * Спринт 54: «Слить в один слой». План - [com.vibetoon.domain.model.MergePlan]: верхние слои накладываются в пиксели
@@ -9479,11 +9482,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = exportRange())
                 com.vibetoon.domain.export.ExportFiles.write(file) { out ->
                     val enc = com.vibetoon.domain.export.GifEncoder(out, w, h, fps, transparent)
+                    var argbBuf: IntArray? = null   // 0.7.8: один буфер ARGB на весь экспорт (кодировщик читает его сразу)
                     for (i in 0 until frames) {
                         if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                         val scene = withContext(Dispatchers.Default) { sceneAt(i) }
                         val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
-                        withContext(Dispatchers.Default) { enc.addFrame(captureArgb(bytes, w, h)) }
+                        withContext(Dispatchers.Default) { enc.addFrame(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }) }
                         _export.value = ExportUi.Running(i + 1, frames)
                     }
                     enc.finish()
@@ -9519,12 +9523,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.vibetoon.domain.export.ExportFiles.write(file) { out ->
                     java.util.zip.ZipOutputStream(out).use { zip ->
                         val base = safeName(_projectName.value)
+                        var argbBuf: IntArray? = null   // 0.7.8: Bitmap.createBitmap копирует пиксели - буфер общий для всех кадров
                         for (i in 0 until frames) {
                             if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                             val scene = withContext(Dispatchers.Default) { sceneAt(i) }
                             val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
                             withContext(Dispatchers.Default) {
-                                val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h), w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                                val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }, w, h, android.graphics.Bitmap.Config.ARGB_8888)
                                 try {
                                     zip.putNextEntry(java.util.zip.ZipEntry("%s_%05d.png".format(base, i + 1)))
                                     check(bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, zip))
@@ -9579,12 +9584,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val total = if (rate > 0) com.vibetoon.domain.export.AudioMix.sampleCount(frames, outFps, rate) else 0
                 val mov = withContext(Dispatchers.IO) { com.vibetoon.domain.export.MovWriter(file, w, h, outFps, rate) }
                 writer = mov
+                var argbBuf: IntArray? = null   // 0.7.8: один буфер ARGB на весь экспорт MOV
                 for (i in 0 until frames) {
                     if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                     val scene = withContext(Dispatchers.Default) { sceneAt(i) }
                     val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
                     withContext(Dispatchers.Default) {
-                        val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h), w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                        val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }, w, h, android.graphics.Bitmap.Config.ARGB_8888)
                         val png = try {
                             java.io.ByteArrayOutputStream(w * h).also { check(bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }.toByteArray()
                         } finally { bmp.recycle() }
@@ -10810,14 +10816,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
                 val w = i32(0); val h = i32(4)
                 if (w > 0 && h > 0 && bytes.size >= 8 + w * h * 4) {
-                    val px = IntArray(w * h)
-                    for (k in 0 until w * h) {
-                        val o = 8 + k * 4
-                        val a = bytes[o + 3].toInt() and 0xFF
-                        var r = bytes[o].toInt() and 0xFF; var g = bytes[o + 1].toInt() and 0xFF; var b = bytes[o + 2].toInt() and 0xFF
-                        if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); b = minOf(255, b * 255 / a) }
-                        px[k] = (a shl 24) or (r shl 16) or (g shl 8) or b
-                    }
+                    val px = com.vibetoon.domain.export.ExportPixels.argbFromRgba(bytes, 8, w * h)   // 0.7.8: таблица вместо деления
                     liqPsdCache = LiqPsdPixels(want, w, h, px)
                 }
             }
@@ -13130,14 +13129,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         require(bytes.size >= 8)
         val w = i32(0); val h = i32(4)
         require(w > 0 && h > 0 && w.toLong() * h * 4 + 8 <= bytes.size)
-        val px = IntArray(w * h)
-        for (k in 0 until w * h) {
-            val o = 8 + k * 4
-            val a = bytes[o + 3].toInt() and 0xFF
-            var r = bytes[o].toInt() and 0xFF; var g = bytes[o + 1].toInt() and 0xFF; var b = bytes[o + 2].toInt() and 0xFF
-            if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); b = minOf(255, b * 255 / a) }
-            px[k] = (a shl 24) or (r shl 16) or (g shl 8) or b
-        }
+        // 0.7.8: та же формула прямого цвета, но по таблице (сохранение после каждого мазка не делит каждый пиксель)
+        val px = com.vibetoon.domain.export.ExportPixels.argbFromRgba(bytes, 8, w * h)
         val bmp = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val temp = java.io.File(file.parentFile, file.name + "." + java.util.UUID.randomUUID() + ".tmp")
         try {

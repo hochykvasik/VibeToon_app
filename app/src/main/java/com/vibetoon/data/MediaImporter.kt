@@ -103,7 +103,8 @@ class MediaImporter(private val context: Context) {
             val duration = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
             val frame = r.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                 ?: throw IOException("Не удалось получить кадр видео")
-            val soft = if (frame.config == Bitmap.Config.ARGB_8888) frame else frame.copy(Bitmap.Config.ARGB_8888, false)
+            val soft = if (frame.config == Bitmap.Config.ARGB_8888) frame
+                else (frame.copy(Bitmap.Config.ARGB_8888, false) ?: throw IOException("Не удалось получить кадр видео")).also { frame.recycle() }   // 0.7.8: исходный кадр RGB_565 освобождается сразу
             val bmp = shrink(soft)
             Log.i(TAG, "video ${file.name}: frame ${bmp.width}x${bmp.height}, ${duration} ms")
             return DecodedMedia(bmp, bmp.width, bmp.height, duration)
