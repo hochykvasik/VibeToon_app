@@ -259,6 +259,7 @@ class Release077GpuMemoryTest {
         assertTrue(file("../docs/CHANGELOG_RU.md").readText().contains("Память GPU освобождается при скрытии слоёв"))
         assertTrue(file("../docs/testing/TESTING_GUIDE_RU.md").readText().contains("## 130."))
         assertTrue(file("../docs/SPRINT_SETTINGS_RU.md").readText().contains("`TextureRelease`"))
-        assertTrue(file("build.gradle.kts").readText().contains("versionName = \"0.7.7\""))
+        // 0.7.8: версия - 0.7.7 или новее
+        assertTrue(Regex("versionName = \"0\\.7\\.([7-9]|\\d\\d)\"").containsMatchIn(file("build.gradle.kts").readText()))
     }
 }

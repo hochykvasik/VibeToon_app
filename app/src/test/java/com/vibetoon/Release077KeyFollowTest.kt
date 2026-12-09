@@ -211,6 +211,7 @@ class Release077KeyFollowTest {
         val log = File("../docs/CHANGELOG_RU.md").readText()
         assertTrue(log.contains("Ключи едут вместе с рисунком"))
         assertTrue(File("../docs/testing/TESTING_GUIDE_RU.md").readText().contains("## 129."))
-        assertTrue(File("build.gradle.kts").readText().contains("versionName = \"0.7.7\""))
+        // 0.7.8: версия - 0.7.7 или новее
+        assertTrue(Regex("versionName = \"0\\.7\\.([7-9]|\\d\\d)\"").containsMatchIn(File("build.gradle.kts").readText()))
     }
 }

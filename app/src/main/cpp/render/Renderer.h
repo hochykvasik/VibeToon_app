@@ -291,6 +291,11 @@ private:
     const Tex* findTex(int layerId) const;       // теневая текстура (в снимке символа) или текстура слоя
     struct TexAlias { int primary = -1, fallback = -1; float pr[4] = {0.f, 0.f, 1.f, 1.f}; float fr[4] = {0.f, 0.f, 1.f, 1.f}; };
     std::unordered_map<int, TexAlias> aliases_;
+    // 0.7.8: рабочие контейнеры setTextureAliases (вызывается на каждом кадре Play с формами символов): после swap в
+    // aliasScratch_ лежит прошлая таблица, её узлы и корзины переиспользуются следующим вызовом. Данных не хранят -
+    // каждый вызов начинается с clear(); освобождаются вместе с Renderer.
+    std::unordered_map<int, TexAlias> aliasScratch_;
+    std::vector<int> aliasChanged_;
     std::unordered_map<int, std::array<float, 4>> crops_;   // спринт 45: обрезка слоёв
     TexTombstones droppedTex_;   // спринт 55: ограниченный список (раньше рос всю сессию)
     // --- кэш результата эффектов (см. FxCachePolicy.h) ---
