@@ -425,11 +425,13 @@ class AudioEngine {
                     runCatching { codec.release() }
                 }
             }
+            // нужен стерео или моно: больше двух каналов не поддерживаем
+            // 0.7.9: проверка ДО сборки общего массива - отказ больше не выделяет второй буфер на весь звук
+            // (у длинного многоканального файла это могло кончиться OutOfMemoryError вместо понятной ошибки)
+            if (ch > 2) error("каналов больше двух")
             val all = ShortArray(count.toInt())
             var pos = 0
             for (c in chunks) { System.arraycopy(c, 0, all, pos, c.size); pos += c.size }
-            // нужен стерео или моно: больше двух каналов не поддерживаем
-            if (ch > 2) error("каналов больше двух")
             return Pcm(all, sr, ch)
         } finally {
             ex.release()

@@ -848,6 +848,7 @@ int Renderer::initGL() {
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
     glGenBuffers(1, &meshIbo_);
+    meshupload::invalidate(meshUploaded_);   // 0.7.9: новый буфер пуст
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, meshIbo_);
     glBindVertexArray(0);
 
@@ -1250,6 +1251,8 @@ void Renderer::setEffects(const int* ids, const int* counts, int n, const float*
 void Renderer::setMeshes(const int* ids, const int* counts, int n, const float* verts, const int* tris) {
     bumpEpoch();
     meshes_.clear();
+    ++meshGen_;                          // 0.7.9: адреса прежних сеток больше не ключ заливки
+    meshupload::invalidate(meshUploaded_);
     size_t vo = 0, to = 0;
     for (int i = 0; i < n; ++i) {
         const int vc = counts[i * 2], tc = counts[i * 2 + 1];
@@ -2299,10 +2302,12 @@ void Renderer::copyBackdrop() {
 void Renderer::drawQuadOrGrid(const float* warp) {
     if (curMesh_) {
         glBindVertexArray(meshVao_);
+        // 0.7.9: та же сетка того же поколения уже в буфере - привязки как раньше, без повторной заливки
+        const bool upload = meshupload::needsUpload(meshUploaded_, curMesh_, meshGen_);
         glBindBuffer(GL_ARRAY_BUFFER, meshVbo_);
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->verts.size() * sizeof(GLfloat)), curMesh_->verts.data(), GL_STREAM_DRAW);
+        if (upload) glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->verts.size() * sizeof(GLfloat)), curMesh_->verts.data(), GL_STREAM_DRAW);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, meshIbo_);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->idx.size() * sizeof(GLushort)), curMesh_->idx.data(), GL_STREAM_DRAW);
+        if (upload) glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->idx.size() * sizeof(GLushort)), curMesh_->idx.data(), GL_STREAM_DRAW);
         glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(curMesh_->idx.size()), GL_UNSIGNED_SHORT, nullptr);
         glBindVertexArray(vao_);
     } else if (warp || curPersp_) {
@@ -3122,6 +3127,7 @@ int Renderer::readPixel(int x, int y) const {
 }
 
 void Renderer::release() {
+    meshupload::invalidate(meshUploaded_);   // 0.7.9
     dropPaintWork();
     dropGroupCache();
     for (auto& kv : textures_) glDeleteTextures(1, &kv.second.id);
