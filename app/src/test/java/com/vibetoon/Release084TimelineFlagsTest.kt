@@ -199,7 +199,7 @@ class Release084TimelineFlagsTest {
         assertTrue(vm.contains("_markerNames.value = data.markerNames"))
         assertTrue(vm.contains("markerNames = _markerNames.value)"))
         // линейка: перенос долгим нажатием, меню флажка, подписи
-        assertTrue(tl.contains("androidx.compose.foundation.gestures.awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture"))
+        assertTrue(tl.contains("awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture"))
         assertTrue(tl.contains("if (d[1] != d[0]) vm.moveFlag(d[0], d[1]) else flagMenu = d[0]"))
         assertTrue(tl.contains("if (snap != null && snap == frameS.value) flagMenu = snap"))
         assertTrue(tl.contains("TlIcon(Icons.Default.Flag, \"Маркер кадра\", active = markerHere, onLong = { showFlags = true }) { vm.toggleMarker() }"))
@@ -281,7 +281,7 @@ class Release084TimelineFlagsTest {
     @Test fun timelineButtonsHaveTooltipsAndGroups() {
         val icon = between(tl, "private fun TlIcon(", "private fun TlDivider()")
         assertTrue(icon.contains("tooltip = { PlainTooltip { androidx.compose.material3.Text(label) } }"))
-        assertTrue(icon.contains("onLongClick = onLong ?: { tipScope.launch { tip.show() } }"))
+        assertTrue(icon.contains("onLongClick = onLong ?: { tipScope.launch { tip.show() }; Unit }"))
         assertTrue("цель подсветки уроков сохранена", icon.contains(".coachTarget(desc)"))
         assertTrue(Regex("TlDivider\\(\\)").findAll(tl).count() >= 4)
         // все прежние кнопки на месте

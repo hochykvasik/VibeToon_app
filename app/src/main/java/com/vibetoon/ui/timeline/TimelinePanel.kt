@@ -31,6 +31,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -702,7 +703,7 @@ fun TimelinePanel(
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val hit = com.vibetoon.domain.anim.TimelineFlags.hit(markers, down.position.x, frameWPx, 14.dp.toPx()) ?: return@awaitEachGesture
-                                val lp = androidx.compose.foundation.gestures.awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                                val lp = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
                                 flagDrag = intArrayOf(hit, hit)
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 var dx = 0f
@@ -2136,7 +2137,7 @@ private fun TlIcon(
     ) {
         Box(
             Modifier.size(36.dp).coachTarget(desc).clip(androidx.compose.foundation.shape.CircleShape)
-                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLong ?: { tipScope.launch { tip.show() } }),
+                .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLong ?: { tipScope.launch { tip.show() }; Unit }),
             contentAlignment = Alignment.Center
         ) {
             Icon(
