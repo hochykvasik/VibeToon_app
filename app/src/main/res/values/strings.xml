@@ -3698,4 +3698,23 @@
     <string name="ui_mesh_layer_2">Слой с сеткой</string>
     <string name="ui_the_project_has_no_mesh_layers_selec">В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).</string>
     <string name="ui_changing_the_layer_resets_the_shapes">Смена слоя сбрасывает формы: они записаны под вершины прежней сетки (Undo вернёт).</string>
+    <string name="ui_mesh_layers">Слои с сеткой…</string>
+    <string name="ui_mesh_layers_2">Слои с сеткой</string>
+    <string name="ui_check_the_layers_this_controller_cha">Отметьте слои, которые меняет этот контроллер: один ключ узла записывает формы всех отмеченных слоёв.</string>
+    <string name="ui_layer_deleted">Слой удалён</string>
+    <string name="ui_inactive">не действует</string>
+    <string name="ui_unchecking_removes_this_layer_s_shap">Снятие отметки удаляет формы этого слоя (Undo вернёт). Новый слой получает формы при следующем ADD KEY.</string>
+    <string name="ui_bind_selected">Привязать выделенные</string>
+    <string name="ui_the_controller_already_has_the_maxim">Слоёв на контроллере уже максимум</string>
+    <string name="ui_layer_unbound_its_shapes_were_remove">Слой отвязан: его формы удалены (Undo вернёт)</string>
+    <string name="ui_no_new_mesh_layers_among_the_selecte">Среди выделенных нет новых слоёв с сеткой</string>
+    <string name="ui_mesh_layers_bound">Привязано слоёв с сеткой: {}</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha">Сетка изменилась у слоёв: {} - их старые формы сброшены, ключ записан</string>
+    <string name="ui_node_key_updated_layers">Ключ узла обновлён: слоёв {}</string>
+    <string name="ui_shape_key_added_layers">Ключ формы добавлен: слоёв {}</string>
+    <string name="ui_bind_mesh_layers_mesh_layers">Привяжите слои с сеткой: ≡ → «Слои с сеткой»</string>
+    <string name="ui_the_controller_s_layers_were_deleted">Слои контроллера удалены: контроллер не действует. ≡ → «Слои с сеткой»</string>
+    <string name="ui_the_bound_layers_have_no_mesh_create">У привязанных слоёв нет сетки: создайте её в режиме Mesh («Авто-сетка»)</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha_2">Сетка изменилась у слоёв: {} - их старые формы не действуют. ADD KEY запишет новые</string>
+    <string name="ui_mesh_layers_of_put_the_point_on_a_no">Слоёв с сеткой: {} из {}. Точку - на узел, правьте сетки инструментами Mesh, затем ADD KEY</string>
 </resources>

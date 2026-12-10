@@ -3698,4 +3698,23 @@
     <string name="ui_mesh_layer_2">Mesh layer</string>
     <string name="ui_the_project_has_no_mesh_layers_selec">The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).</string>
     <string name="ui_changing_the_layer_resets_the_shapes">Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).</string>
+    <string name="ui_mesh_layers">Mesh layers…</string>
+    <string name="ui_mesh_layers_2">Mesh layers</string>
+    <string name="ui_check_the_layers_this_controller_cha">Check the layers this controller changes: one node key records the shapes of all checked layers.</string>
+    <string name="ui_layer_deleted">Layer deleted</string>
+    <string name="ui_inactive">inactive</string>
+    <string name="ui_unchecking_removes_this_layer_s_shap">Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.</string>
+    <string name="ui_bind_selected">Bind selected</string>
+    <string name="ui_the_controller_already_has_the_maxim">The controller already has the maximum number of layers</string>
+    <string name="ui_layer_unbound_its_shapes_were_remove">Layer unbound: its shapes were removed (Undo restores them)</string>
+    <string name="ui_no_new_mesh_layers_among_the_selecte">No new mesh layers among the selected ones</string>
+    <string name="ui_mesh_layers_bound">Mesh layers bound: {}</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha">Mesh changed on layers: {} - their old shapes were reset, key recorded</string>
+    <string name="ui_node_key_updated_layers">Node key updated: {} layers</string>
+    <string name="ui_shape_key_added_layers">Shape key added: {} layers</string>
+    <string name="ui_bind_mesh_layers_mesh_layers">Bind mesh layers: ≡ → “Mesh layers”</string>
+    <string name="ui_the_controller_s_layers_were_deleted">The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”</string>
+    <string name="ui_the_bound_layers_have_no_mesh_create">The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha_2">Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones</string>
+    <string name="ui_mesh_layers_of_put_the_point_on_a_no">Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY</string>
 </resources>

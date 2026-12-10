@@ -3653,6 +3653,25 @@ Node|节点
 Mesh layer|网格图层
 The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).|项目中没有带网格的图层：选择一个图层，打开 Mesh 模式并点按“自动网格”（或“网格画笔”“点与线”）。
 Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).|更换图层会重置形状：它们是为之前网格的顶点记录的（撤销可恢复）。
+Mesh layers…|网格图层…
+Mesh layers|网格图层
+Check the layers this controller changes: one node key records the shapes of all checked layers.|勾选此控制器要改变的图层：一个节点关键帧会记录所有勾选图层的形状。
+Layer deleted|图层已删除
+inactive|不起作用
+Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.|取消勾选会删除该图层的形状（可撤销恢复）。新图层会在下次 ADD KEY 时获得形状。
+Bind selected|绑定所选图层
+The controller already has the maximum number of layers|该控制器的图层数量已达上限
+Layer unbound: its shapes were removed (Undo restores them)|已解除图层绑定：其形状已删除（可撤销恢复）
+No new mesh layers among the selected ones|所选图层中没有新的网格图层
+Mesh layers bound: {}|已绑定网格图层：{}
+Mesh changed on layers: {} - their old shapes were reset, key recorded|网格已改变的图层：{} - 其旧形状已重置，关键帧已记录
+Node key updated: {} layers|节点关键帧已更新：{} 个图层
+Shape key added: {} layers|已添加形状关键帧：{} 个图层
+Bind mesh layers: ≡ → “Mesh layers”|请绑定网格图层：≡ → “网格图层”
+The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”|控制器的图层已删除：控制器不起作用。≡ → “网格图层”
+The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)|绑定的图层没有网格：请在 Mesh 模式中创建（“自动网格”）
+Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones|网格已改变的图层：{} - 其旧形状不起作用。ADD KEY 会记录新形状
+Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY|网格图层：{}/{}。将点放到节点上，用 Mesh 工具编辑网格，然后点 ADD KEY
 """
 
 ZH_BY_RU = r"""

@@ -3375,4 +3375,23 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Слой с сеткой|Mesh layer
 В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).|The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).
 Смена слоя сбрасывает формы: они записаны под вершины прежней сетки (Undo вернёт).|Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).
+Слои с сеткой…|Mesh layers…
+Слои с сеткой|Mesh layers
+Отметьте слои, которые меняет этот контроллер: один ключ узла записывает формы всех отмеченных слоёв.|Check the layers this controller changes: one node key records the shapes of all checked layers.
+Слой удалён|Layer deleted
+не действует|inactive
+Снятие отметки удаляет формы этого слоя (Undo вернёт). Новый слой получает формы при следующем ADD KEY.|Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.
+Привязать выделенные|Bind selected
+Слоёв на контроллере уже максимум|The controller already has the maximum number of layers
+Слой отвязан: его формы удалены (Undo вернёт)|Layer unbound: its shapes were removed (Undo restores them)
+Среди выделенных нет новых слоёв с сеткой|No new mesh layers among the selected ones
+Привязано слоёв с сеткой: {}|Mesh layers bound: {}
+Сетка изменилась у слоёв: {} - их старые формы сброшены, ключ записан|Mesh changed on layers: {} - their old shapes were reset, key recorded
+Ключ узла обновлён: слоёв {}|Node key updated: {} layers
+Ключ формы добавлен: слоёв {}|Shape key added: {} layers
+Привяжите слои с сеткой: ≡ → «Слои с сеткой»|Bind mesh layers: ≡ → “Mesh layers”
+Слои контроллера удалены: контроллер не действует. ≡ → «Слои с сеткой»|The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”
+У привязанных слоёв нет сетки: создайте её в режиме Mesh («Авто-сетка»)|The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)
+Сетка изменилась у слоёв: {} - их старые формы не действуют. ADD KEY запишет новые|Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones
+Слоёв с сеткой: {} из {}. Точку - на узел, правьте сетки инструментами Mesh, затем ADD KEY|Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY
 """

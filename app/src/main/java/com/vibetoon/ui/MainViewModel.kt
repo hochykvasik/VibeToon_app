@@ -368,7 +368,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Сумма ΔV контроллеров по слоям: буферы на слой переиспользуются, без изменений - без пересчёта. */
     private val padRig = com.vibetoon.domain.anim.ParamPadRig()
     /** Начало правки формы (узел выбран): ADD KEY переносит правку сетки с этого момента в форму узла. */
-    private var padEditRef: com.vibetoon.domain.anim.PadEditRef? = null
+    private var padEditRef: com.vibetoon.domain.anim.PadEditSet? = null
     private var padEditNode = -1
     private var padEditPad = -1
     private class PadMeshMemo(val vIn: FloatArray, val stamp: Long, val out: FloatArray)
@@ -19207,14 +19207,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun padRecapture(force: Boolean = false) {
         val p = padById(_padActive.value)
-        val m = p?.let { meshLayers[it.layer] }
-        if (p == null || m == null) { padEditRef = null; padEditNode = -1; padEditPad = -1; return }
+        val ms = p?.let { padMeshes(it) }
+        if (p == null || ms.isNullOrEmpty()) { padEditRef = null; padEditNode = -1; padEditPad = -1; return }
         val ff = _frame.value.toFloat()
         val node = com.vibetoon.domain.anim.ParamPadMath.nodeAt(p, p.x.valueAt(ff), p.y.valueAt(ff))
         val ref = padEditRef
-        if (!force && ref != null && ref.layer == p.layer && ref.mesh === m && node == padEditNode && p.id == padEditPad) return
-        padEditRef = com.vibetoon.domain.anim.PadEditRef.capture(p.layer, m, base, _animation.value)
+        if (!force && ref != null && node == padEditNode && p.id == padEditPad && ref.refs.size == ms.size &&
+            ms.indices.all { ref.refs[it].layer == ms[it].first && ref.refs[it].mesh === ms[it].second }) return
+        padEditRef = com.vibetoon.domain.anim.PadEditSet.capture(ms, base, _animation.value)
         padEditNode = node; padEditPad = p.id
+    }
+
+    /**
+     * Привязанные слои контроллера, которые сейчас можно править: слой есть, у него есть сетка и она - на этом рисунке.
+     * Порядок - как у контроллера. Удалённые слои и слои без сетки пропускаются (их формы хранятся, но не действуют).
+     */
+    private fun padMeshes(p: com.vibetoon.domain.anim.ParamPad): List<Pair<Int, Mesh>> {
+        if (p.targets.isEmpty()) return emptyList()
+        val ids = layers.mapTo(HashSet()) { it.id }
+        return p.layers.mapNotNull { l -> if (l !in ids) null else meshLayers[l]?.takeIf { meshApplies(l) }?.let { l to it } }
     }
 
     private fun replacePad(n: com.vibetoon.domain.anim.ParamPad) {
@@ -19232,9 +19243,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val list = _pads.value
         if (list.size >= com.vibetoon.domain.anim.ParamPad.MAX_PADS) { padMsg("Контроллеров уже максимум"); return }
         val id = (list.maxOfOrNull { it.id } ?: -1) + 1
-        val layer = warpTarget()?.takeIf { it in meshLayers } ?: -1
+        // привязка - выделенные слои с сеткой (рот: губы, зубы, кожа...); точка - внизу посередине (нейтраль, закрыто)
+        val bound = padSelectedMeshLayers()
         checkpoint("pad-new", force = true)
-        _pads.value = list + com.vibetoon.domain.anim.ParamPad.create(id, "2D ${list.size + 1}", layer)
+        _pads.value = list + com.vibetoon.domain.anim.ParamPad.create(id, "2D ${list.size + 1}", bound)
         _padActive.value = id
         padRecapture(force = true)
         pushScene(); markDirty()
@@ -19282,17 +19294,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Слои проекта с сеткой Mesh: (id, имя) - для «Слой с сеткой». */
     fun padMeshLayers(): List<Pair<Int, String>> = layers.filter { it.id in meshLayers }.map { it.id to it.name }
 
-    /** Привязка к слою с сеткой. Формы записаны под вершины прежней сетки: при смене слоя они сбрасываются (Undo вернёт). */
-    fun padSetLayer(id: Int, layer: Int) {
+    /** Выделенные слои с сеткой по порядку слоёв (для привязки к контроллеру). */
+    private fun padSelectedMeshLayers(): List<Int> {
+        val sel = _selection.value
+        val out = layers.filter { it.id in sel && it.id in meshLayers }.map { it.id }
+        return out.ifEmpty { listOfNotNull(warpTarget()?.takeIf { it in meshLayers }) }
+    }
+
+    /**
+     * Привязать/отвязать слой [layer] (несколько слоёв на одном контроллере). Отвязанный слой уносит свои формы (Undo
+     * вернёт), формы других слоёв не трогаются. Слой без сетки не привязывается - подсказка, как её создать.
+     */
+    fun padToggleLayer(id: Int, layer: Int) {
         val p = padById(id) ?: return
-        if (p.layer == layer) return
-        if (layer >= 0 && layer !in meshLayers) { padMsg("У слоя нет сетки: создайте её в режиме Mesh («Авто-сетка»)"); return }
+        val on = p.target(layer) == null
+        if (on && layer !in meshLayers) { padMsg("У слоя нет сетки: создайте её в режиме Mesh («Авто-сетка»)"); return }
+        if (on && p.targets.size >= com.vibetoon.domain.anim.ParamPad.MAX_LAYERS) { padMsg("Слоёв на контроллере уже максимум"); return }
+        val hadShapes = !on && (p.target(layer)?.keyedCount ?: 0) > 0
         checkpoint("pad-layer", force = true)
-        val cleared = p.keyedCount > 0
-        replacePad(p.copy(layer = layer, vertexCount = 0, shapes = List(p.nodeCount) { null }))
+        replacePad(if (on) p.withLayer(layer) else p.withoutLayer(layer))
         padRecapture(force = true)
         pushScene(); markDirty()
-        if (cleared) padMsg("Слой сменён: формы прежней сетки сброшены (Undo вернёт)")
+        if (hadShapes) padMsg("Слой отвязан: его формы удалены (Undo вернёт)")
+    }
+
+    /** «Привязать выделенные»: добавить выделенные слои с сеткой (уже привязанные и их формы не трогаются). */
+    fun padBindSelection(id: Int) {
+        val p = padById(id) ?: return
+        val add = padSelectedMeshLayers().filter { p.target(it) == null }
+        if (add.isEmpty()) { padMsg("Среди выделенных нет новых слоёв с сеткой"); return }
+        var n = p
+        for (l in add) n = n.withLayer(l)
+        if (n == p) { padMsg("Слоёв на контроллере уже максимум"); return }
+        checkpoint("pad-layer", force = true)
+        replacePad(n)
+        padRecapture(force = true)
+        pushScene(); markDirty()
+        padMsg("Привязано слоёв с сеткой: ${n.targets.size - p.targets.size}")
     }
 
     /** Связать/развязать оси (цепочка): меняется только вид панели, ключи и формы не трогаются; одна запись Undo. */
@@ -19359,30 +19397,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun padAddKey() {
         val p = padActiveNow() ?: return
         if (_playing.value) return
-        val t = p.layer
-        val m = meshLayers[t] ?: run { padMsg(padStatus(p)); return }
-        if (!meshApplies(t)) { padMsg("Сетка слоя - на другом рисунке: перейдите к нему"); return }
+        val ms = padMeshes(p)
+        if (ms.isEmpty()) { padMsg(padStatus(p)); return }
         val f = _frame.value; val ff = f.toFloat()
         val u = p.x.valueAt(ff); val v = p.y.valueAt(ff)
         val node = com.vibetoon.domain.anim.ParamPadMath.nodeAt(p, u, v)
         if (node < 0) { padMsg("Поставьте точку на узел контроллера"); return }
         closeMeshGesture()
-        val ref = padEditRef?.takeIf { it.layer == t && it.mesh === m }
-        val edit = ref?.edit(f, _fx.value, base, _animation.value) ?: FloatArray(m.count * 2)
-        val fits = p.fits(m.count)
-        val cur = if (fits) com.vibetoon.domain.anim.ParamPadRig.deltaOf(p, u, v, m.count) else FloatArray(m.count * 2)
-        val shape = FloatArray(m.count * 2) { k -> (cur[k] + edit[k]).let { x -> if (x.isFinite()) x.coerceIn(-1.5f, 1.5f) else 0f } }
-        val had = fits && p.isKeyed(node)
-        val reset = !fits && p.keyedCount > 0
+        val set = padEditRef
+        val had = p.isKeyed(node)
+        var reset = 0
+        var n = p
+        // ключ узла = формы всех привязанных слоёв: видимое сейчас на узле + правка сетки слоя с начала правки
+        for ((t, m) in ms) {
+            val tg = p.target(t) ?: continue
+            val ref = set?.ref(t)?.takeIf { it.mesh === m }
+            val edit = ref?.edit(f, _fx.value, base, _animation.value) ?: FloatArray(m.count * 2)
+            val fits = tg.fits(m.count)
+            if (!fits && tg.keyedCount > 0) reset++
+            val cur = if (fits) com.vibetoon.domain.anim.ParamPadRig.deltaOf(p, t, u, v, m.count) else FloatArray(m.count * 2)
+            val shape = FloatArray(m.count * 2) { k -> (cur[k] + edit[k]).let { x -> if (x.isFinite()) x.coerceIn(-1.5f, 1.5f) else 0f } }
+            n = n.withShape(t, node, shape, m.count)
+        }
         checkpoint("pad-key", force = true)
-        if (ref != null) _animation.value = ref.restore(base, _animation.value)
-        replacePad(p.withShape(node, shape, m.count))
+        // правки переносятся в ключ - вершины всех слоёв возвращаются к началу (V = V0 + ΔV, без удвоения)
+        if (set != null) for ((t, m) in ms) set.ref(t)?.takeIf { it.mesh === m }?.let { _animation.value = it.restore(base, _animation.value) }
+        replacePad(n)
         padRecapture(force = true)
         pushScene(); markDirty()
         padMsg(when {
-            reset -> "Сетка изменилась: старые формы сброшены, ключ формы добавлен"
-            had -> "Форма узла обновлена"
-            else -> "Ключ формы добавлен"
+            reset > 0 -> "Сетка изменилась у слоёв: $reset - их старые формы сброшены, ключ записан"
+            had -> "Ключ узла обновлён: слоёв ${ms.size}"
+            else -> "Ключ формы добавлен: слоёв ${ms.size}"
         })
     }
 
@@ -19392,7 +19438,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val node = padNodeNow(p)
         if (node < 0 || !p.isKeyed(node)) { padMsg("На этом узле нет ключа формы"); return }
         checkpoint("pad-unkey", force = true)
-        replacePad(p.withShape(node, null, p.vertexCount))
+        replacePad(p.withoutNode(node))
         padRecapture(force = true)
         pushScene(); markDirty()
         padMsg("Ключ формы удалён")
@@ -19401,15 +19447,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Подсказка панели: что мешает контроллеру работать или что делать дальше. */
     fun padStatus(p: com.vibetoon.domain.anim.ParamPad?): String {
         if (p == null) return if (_pads.value.isEmpty()) "Нет контроллеров: ≡ → «Новый контроллер»" else "Выберите контроллер"
-        if (p.layer < 0) return "Выберите слой с сеткой: ≡ → «Слой с сеткой»"
-        if (layers.none { it.id == p.layer }) return "Слой контроллера удалён: контроллер не действует. ≡ → «Слой с сеткой»"
-        val m = meshLayers[p.layer] ?: return "У слоя нет сетки: создайте её в режиме Mesh («Авто-сетка»)"
-        if (p.keyedCount > 0 && !p.fits(m.count)) return "Сетка слоя изменилась: формы не подходят и не действуют. ADD KEY запишет новые"
-        return "Точку - на узел, правьте сетку инструментами Mesh, затем ADD KEY"
+        if (p.targets.isEmpty()) return "Привяжите слои с сеткой: ≡ → «Слои с сеткой»"
+        val ids = layers.mapTo(HashSet()) { it.id }
+        var gone = 0; var noMesh = 0; var elsewhere = 0; var ok = 0; var stale = 0
+        for (t in p.targets) {
+            val m = meshLayers[t.layer]
+            when {
+                t.layer !in ids -> gone++
+                m == null -> noMesh++
+                !meshApplies(t.layer) -> elsewhere++
+                else -> { ok++; if (t.keyedCount > 0 && !t.fits(m?.count ?: 0)) stale++ }
+            }
+        }
+        if (ok == 0) return when {
+            gone == p.targets.size -> "Слои контроллера удалены: контроллер не действует. ≡ → «Слои с сеткой»"
+            elsewhere > 0 -> "Сетка слоя - на другом рисунке: перейдите к нему"
+            else -> "У привязанных слоёв нет сетки: создайте её в режиме Mesh («Авто-сетка»)"
+        }
+        if (stale > 0) return "Сетка изменилась у слоёв: $stale - их старые формы не действуют. ADD KEY запишет новые"
+        return "Слоёв с сеткой: $ok из ${p.targets.size}. Точку - на узел, правьте сетки инструментами Mesh, затем ADD KEY"
     }
 
-    /** Контроллер может записывать формы (слой есть и у него есть сетка). */
-    fun padReady(p: com.vibetoon.domain.anim.ParamPad?): Boolean = p != null && p.layer in meshLayers && layers.any { it.id == p.layer }
+    /** Контроллер может записывать формы (хотя бы один привязанный слой есть и у него есть сетка на этом рисунке). */
+    fun padReady(p: com.vibetoon.domain.anim.ParamPad?): Boolean = p != null && padMeshes(p).isNotEmpty()
+
+    /** Привязанные слои контроллера для «Слои с сеткой»: (id, имя или «удалён», есть ли сетка). */
+    fun padBoundLayers(p: com.vibetoon.domain.anim.ParamPad): List<Triple<Int, String?, Boolean>> =
+        p.layers.map { l -> Triple(l, layers.firstOrNull { it.id == l }?.name, l in meshLayers) }
 
     // ---------------------------------------------------------------- кости
 

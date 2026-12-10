@@ -3698,4 +3698,23 @@
     <string name="ui_mesh_layer_2">メッシュのレイヤー</string>
     <string name="ui_the_project_has_no_mesh_layers_selec">プロジェクトにメッシュのレイヤーがありません：レイヤーを選び、Mesh モードをオンにして「自動メッシュ」（または「メッシュブラシ」「点と線」）をタップしてください。</string>
     <string name="ui_changing_the_layer_resets_the_shapes">レイヤーを変更するとシェイプはリセットされます：以前のメッシュの頂点用に記録されたためです（元に戻すで復元）。</string>
+    <string name="ui_mesh_layers">メッシュレイヤー…</string>
+    <string name="ui_mesh_layers_2">メッシュレイヤー</string>
+    <string name="ui_check_the_layers_this_controller_cha">このコントローラーが変形するレイヤーにチェックを入れてください。1つのノードキーにチェックしたすべてのレイヤーの形状が記録されます。</string>
+    <string name="ui_layer_deleted">レイヤーは削除されました</string>
+    <string name="ui_inactive">無効</string>
+    <string name="ui_unchecking_removes_this_layer_s_shap">チェックを外すとこのレイヤーの形状が削除されます（元に戻すで復元できます）。新しいレイヤーは次の ADD KEY で形状を得ます。</string>
+    <string name="ui_bind_selected">選択中のレイヤーをバインド</string>
+    <string name="ui_the_controller_already_has_the_maxim">このコントローラーのレイヤー数は上限に達しています</string>
+    <string name="ui_layer_unbound_its_shapes_were_remove">レイヤーのバインドを解除しました。形状は削除されました（元に戻すで復元できます）</string>
+    <string name="ui_no_new_mesh_layers_among_the_selecte">選択中のレイヤーに新しいメッシュレイヤーはありません</string>
+    <string name="ui_mesh_layers_bound">バインドしたメッシュレイヤー: {}</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha">メッシュが変わったレイヤー: {} - 古い形状はリセットされ、キーを記録しました</string>
+    <string name="ui_node_key_updated_layers">ノードキーを更新しました: {} レイヤー</string>
+    <string name="ui_shape_key_added_layers">形状キーを追加しました: {} レイヤー</string>
+    <string name="ui_bind_mesh_layers_mesh_layers">メッシュレイヤーをバインドしてください: ≡ →「メッシュレイヤー」</string>
+    <string name="ui_the_controller_s_layers_were_deleted">コントローラーのレイヤーは削除されました。コントローラーは無効です。≡ →「メッシュレイヤー」</string>
+    <string name="ui_the_bound_layers_have_no_mesh_create">バインドしたレイヤーにメッシュがありません。Mesh モードで作成してください（「自動メッシュ」）</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha_2">メッシュが変わったレイヤー: {} - 古い形状は無効です。ADD KEY で新しい形状を記録します</string>
+    <string name="ui_mesh_layers_of_put_the_point_on_a_no">メッシュレイヤー: {} / {}。点をノードに置き、Mesh ツールでメッシュを編集してから ADD KEY</string>
 </resources>

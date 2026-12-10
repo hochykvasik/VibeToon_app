@@ -3650,6 +3650,25 @@ Node|ノード
 Mesh layer|メッシュのレイヤー
 The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).|プロジェクトにメッシュのレイヤーがありません：レイヤーを選び、Mesh モードをオンにして「自動メッシュ」（または「メッシュブラシ」「点と線」）をタップしてください。
 Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).|レイヤーを変更するとシェイプはリセットされます：以前のメッシュの頂点用に記録されたためです（元に戻すで復元）。
+Mesh layers…|メッシュレイヤー…
+Mesh layers|メッシュレイヤー
+Check the layers this controller changes: one node key records the shapes of all checked layers.|このコントローラーが変形するレイヤーにチェックを入れてください。1つのノードキーにチェックしたすべてのレイヤーの形状が記録されます。
+Layer deleted|レイヤーは削除されました
+inactive|無効
+Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.|チェックを外すとこのレイヤーの形状が削除されます（元に戻すで復元できます）。新しいレイヤーは次の ADD KEY で形状を得ます。
+Bind selected|選択中のレイヤーをバインド
+The controller already has the maximum number of layers|このコントローラーのレイヤー数は上限に達しています
+Layer unbound: its shapes were removed (Undo restores them)|レイヤーのバインドを解除しました。形状は削除されました（元に戻すで復元できます）
+No new mesh layers among the selected ones|選択中のレイヤーに新しいメッシュレイヤーはありません
+Mesh layers bound: {}|バインドしたメッシュレイヤー: {}
+Mesh changed on layers: {} - their old shapes were reset, key recorded|メッシュが変わったレイヤー: {} - 古い形状はリセットされ、キーを記録しました
+Node key updated: {} layers|ノードキーを更新しました: {} レイヤー
+Shape key added: {} layers|形状キーを追加しました: {} レイヤー
+Bind mesh layers: ≡ → “Mesh layers”|メッシュレイヤーをバインドしてください: ≡ →「メッシュレイヤー」
+The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”|コントローラーのレイヤーは削除されました。コントローラーは無効です。≡ →「メッシュレイヤー」
+The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)|バインドしたレイヤーにメッシュがありません。Mesh モードで作成してください（「自動メッシュ」）
+Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones|メッシュが変わったレイヤー: {} - 古い形状は無効です。ADD KEY で新しい形状を記録します
+Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY|メッシュレイヤー: {} / {}。点をノードに置き、Mesh ツールでメッシュを編集してから ADD KEY
 """
 
 JA_BY_RU = r"""
