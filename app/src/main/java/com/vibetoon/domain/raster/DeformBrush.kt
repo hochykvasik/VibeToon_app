@@ -57,6 +57,22 @@ object DeformBrush {
     /** 0.8.2: самый крупный шаг сетки поля, пиксели слоя. */
     const val MAX_CELL = 4
 
+    /**
+     * 0.8.6: веса Catmull-Rom для 33 долей пикселя t = k/32 (по 4 веса, сумма каждой четвёрки ровно 256). Общая таблица
+     * на процесс - выборка не выделяет память.
+     */
+    @JvmField val CR: IntArray = IntArray(33 * 4).also { tb ->
+        for (k in 0..32) {
+            val t = k / 32.0; val t2 = t * t; val t3 = t2 * t
+            val f = doubleArrayOf((-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2)
+            val q = IntArray(4) { Math.round(f[it] * 256).toInt() }
+            q[1] += 256 - q.sum()   // сумма ровно 256: сплошная заливка остаётся точной
+            for (i in 0..3) tb[k * 4 + i] = q[i]
+        }
+    }
+    /** Порядок каналов выборки: альфа первой (цвет premultiplied зажимается ею). */
+    private val CHANNELS = intArrayOf(3, 0, 1, 2)
+
     /** Шаг кисти вдоль мазка в пикселях слоя: пятая часть радиуса - ровно, без «бусин». */
     fun spacing(r: Float): Float = max(1f, r * 0.2f)
 
@@ -241,6 +257,8 @@ object DeformBrush {
      */
     class Session(private val src: ByteArray, private val off: Int, val w: Int, val h: Int, val cell: Int = 1) {
         init { require(w > 0 && h > 0 && src.size >= off + w * h * 4 && cell in 1..64) { "bad layer snapshot" } }
+        /** 0.8.6: бикубическая (Catmull-Rom с зажимом) выборка показа; false - прежняя билинейная. */
+        var bicubic: Boolean = true
         /** Узлов поля по осям: узел (i, j) - пиксель (i·cell, j·cell); последний узел за краем - для интерполяции. */
         private val fw = (w - 1) / cell + 2
         private val fh = (h - 1) / cell + 2
@@ -488,10 +506,65 @@ object DeformBrush {
         }
 
         /**
-         * 0.8.2: билинейная выборка исходника в точке (X/32, Y/32) - целыми весами 0..32 по каждой оси (сумма 1024):
-         * та же точность, что у поля. Сплошная заливка остаётся точной; premultiplied: цвет не ярче альфы.
+         * 0.8.6: выборка исходника в точке (X/32, Y/32) - бикубическая Catmull-Rom (4×4 соседа) вместо билинейной: линии
+         * после «Сжатия», «Вихря» и «Толкания» остаются чёткими, как в ibisPaint (билинейная выборка размывала их на
+         * полпикселя на каждом мазке). Против «звона» (светлые/тёмные ореолы у краёв, которые даёт отрицательный лепесток
+         * кубики) результат каждого канала зажимается в пределы четырёх ближайших пикселей - как у билинейной, так что
+         * сплошная заливка точна, а новых значений за пределами соседей не бывает. Альфа считается первой, цвет
+         * premultiplied зажимается ещё и альфой - тёмных ореолов на краю прозрачности нет. Веса - целые таблицы на 32
+         * доли пикселя (точность поля), без выделения памяти на пиксель. [bicubic] = false - прежняя билинейная выборка
+         * (для сравнения в тестах).
          */
         private fun sampleQ(X: Int, Y: Int, dst: ByteArray, o: Int) {
+            if (!bicubic) { sampleBilinear(X, Y, dst, o); return }
+            val x0 = X shr 5; val y0 = Y shr 5
+            val fx = X and 31; val fy = Y and 31
+            if (fx == 0 && fy == 0 && x0 >= 0 && y0 >= 0 && x0 < w && y0 < h) {
+                val s = off + (y0 * w + x0) * 4
+                dst[o] = src[s]; dst[o + 1] = src[s + 1]; dst[o + 2] = src[s + 2]; dst[o + 3] = src[s + 3]
+                return
+            }
+            val wx = fx * 4; val wy = fy * 4
+            val inside = x0 >= 1 && y0 >= 1 && x0 < w - 2 && y0 < h - 2
+            // канал 3 (альфа) первым: цвет premultiplied не ярче альфы
+            var alpha = 0
+            for (c in CHANNELS) {
+                var acc = 0
+                var lo = 255; var hi = 0
+                for (j in 0..3) {
+                    val yy = y0 - 1 + j
+                    val wyj = CR[wy + j]
+                    if (wyj == 0) {
+                        if (j == 1 || j == 2) {
+                            // соседи для зажима нужны и при нулевом весе строки
+                            for (i in 1..2) { val v = if (inside) src[off + (yy * w + x0 - 1 + i) * 4 + c].toInt() and 0xFF else px(x0 - 1 + i, yy, c); if (v < lo) lo = v; if (v > hi) hi = v }
+                        }
+                        continue
+                    }
+                    var row = 0
+                    if (inside) {
+                        val base = off + (yy * w + x0 - 1) * 4 + c
+                        val v0 = src[base].toInt() and 0xFF; val v1 = src[base + 4].toInt() and 0xFF
+                        val v2 = src[base + 8].toInt() and 0xFF; val v3 = src[base + 12].toInt() and 0xFF
+                        row = v0 * CR[wx] + v1 * CR[wx + 1] + v2 * CR[wx + 2] + v3 * CR[wx + 3]
+                        if (j == 1 || j == 2) { lo = min(lo, min(v1, v2)); hi = max(hi, max(v1, v2)) }
+                    } else {
+                        for (i in 0..3) {
+                            val v = px(x0 - 1 + i, yy, c)
+                            row += v * CR[wx + i]
+                            if ((j == 1 || j == 2) && (i == 1 || i == 2)) { if (v < lo) lo = v; if (v > hi) hi = v }
+                        }
+                    }
+                    acc += row * wyj
+                }
+                var v = (acc + (1 shl 15)) shr 16
+                if (v < lo) v = lo else if (v > hi) v = hi
+                if (c == 3) { alpha = v; dst[o + 3] = v.toByte() } else dst[o + c] = min(v, alpha).toByte()
+            }
+        }
+
+        /** Прежняя (0.8.2) билинейная выборка - для сравнения и запасного пути. */
+        private fun sampleBilinear(X: Int, Y: Int, dst: ByteArray, o: Int) {
             val x0 = X shr 5; val y0 = Y shr 5
             val ax = X and 31; val ay = Y and 31
             val w00 = (32 - ax) * (32 - ay); val w10 = ax * (32 - ay); val w01 = (32 - ax) * ay; val w11 = ax * ay

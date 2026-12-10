@@ -3574,7 +3574,6 @@
     <string name="ui_clip_edges_and_clip_moving_respond_o">Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях</string>
     <string name="ui_open_actions_or_above_the_layer_list">Откройте «Действия» (или ⊕ над списком слоёв) и выберите «Камера (Pan &amp; Zoom)». В проекте одна камера: это отдельный слой, он не рисуется - в кадр попадает то, что видит камера.</string>
     <string name="ui_the_frame_and_its_bounds">Кадр и его границы</string>
-    <string name="ui_the_frame_is_what_goes_into_the_expo">Кадр - это то, что попадёт в экспорт. Он обведён рамкой, всё за ним затемнено; с камерой затемнение сильнее. Рамку включает и выключает «Границы кадра» в «Действиях». Зум, сдвиг и поворот холста пальцами меняют только ваш взгляд в редакторе, не экспорт; «Сбросить вид холста» вернёт исходный вид.</string>
     <string name="ui_frame_bounds">Границы кадра</string>
     <string name="ui_camera_position">Положение камеры</string>
     <string name="ui_select_the_camera_layer_in_the_list_">Выберите слой камеры в списке и во вкладке «Свойства» измените X и Y. Камера едет вправо - сцена в кадре едет влево; вверх - сцена уходит вниз. Так и должно быть: сцена стоит, двигается взгляд.</string>
@@ -3620,4 +3619,25 @@
     <string name="ui_code_not_read">Код {} · не прочитан</string>
     <string name="ui_the_frame_contains_several_qr_codes_">В рамке несколько QR-кодов: оставьте в ней один код кисти</string>
     <string name="ui_none_of_the_codes_found_looks_like_a">Ни один из найденных кодов не похож на код кисти VibeToon</string>
+    <string name="ui_smart_length_visible_window">Умная длина (по видимому окну)</string>
+    <string name="ui_whole_timeline_2">На весь таймлайн</string>
+    <string name="ui_only_drawings_of_a_frame_by_frame_la">Зациклить можно рисунки покадрового слоя</string>
+    <string name="ui_no_room_for_repeats_the_maximum_proj">Нет места для повторов: достигнута наибольшая длительность проекта</string>
+    <string name="ui_cycle_repeats_drawings_are_linked_to">Цикл: повторов {}, рисунки связаны с исходными</string>
+    <string name="ui_new_layers_smart_length_both_clip_ed">Новые слои: умная длина - оба края плашки видны на таймлайне</string>
+    <string name="ui_new_layers_whole_timeline">Новые слои: на весь таймлайн</string>
+    <string name="ui_dim_outside_camera">Затемнение за камерой</string>
+    <string name="ui_make_cycle">Зациклить</string>
+    <string name="ui_new_layer_smart_length_window">Новый слой: умная длина (по окну)</string>
+    <string name="ui_new_layer_whole_timeline">Новый слой: на весь таймлайн</string>
+    <string name="ui_repeat_once">Повторить 1 раз</string>
+    <string name="ui_repeat_2_times">Повторить 2 раза</string>
+    <string name="ui_repeat_3_times">Повторить 3 раза</string>
+    <string name="ui_the_frame_and_dimming_appear_when_th">Рамка и затемнение видны, когда в сцене есть слой «Камера»</string>
+    <string name="ui_the_frame_is_what_goes_into_the_expo">Кадр - то, что попадёт в экспорт. С камерой он обведён чёткой рамкой, а всё за ним ровно затемнено серым - рисунок виден, но приглушён. Без камеры холст чистый. «Границы кадра» и «Затемнение за камерой» в «Действиях» включают рамку и затемнение; глаз слоя камеры скрывает оба. Зум и поворот холста меняют только вид в редакторе; «Сбросить вид холста» вернёт исходный.</string>
+    <string name="ui_camera_zoom_stays_sharp_the_frame_is">Приближение камеры остаётся резким: кадр рисуется в полном размере проекта, без промежуточной уменьшенной картинки.</string>
+    <string name="ui_cycle_drawings">Зациклить рисунки</string>
+    <string name="ui_select_the_drawings_of_a_cycle_a_wal">Выделите рисунки цикла (шаг ходьбы, мерцание) или поставьте плейхед на один рисунок и нажмите «Зациклить» → «Повторить 2 раза». Повторы встанут сразу за исходными, следующие рисунки сдвинутся. Повторы связаны с исходными: дорисуйте любой из них - изменятся все, и места на диске повторы не занимают.</string>
+    <string name="ui_drawings_row_after_paste_drawings">строка рисунков, после «Вставить рисунки»</string>
+    <string name="ui_to_turn_a_repeat_into_a_separate_dra">Чтобы повтор стал отдельным рисунком, сделайте на нём «Дубль кадра» и удалите повтор.</string>
 </resources>

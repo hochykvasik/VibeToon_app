@@ -48,6 +48,43 @@ object CanvasBounds {
     /** Затемнение за кадром у постоянной рамки: чуть сильнее при камере в проекте (видно, что вне кадра камеры). */
     fun persistentDim(hasCamera: Boolean): Float = if (hasCamera) 0.5f else DIM_ALPHA
 
+    /**
+     * 0.8.6: оверлей камеры как в ToonSquid. Границы документа и рамка камеры разделены:
+     *  - без слоя «Камера» холст чистый - ни постоянной рамки, ни пунктира, ни затемнения, которые ездили бы за зумом и
+     *    сдвигом вида (граница кадра появляется только при подгонке картинки/фрагмента, если они вышли за кадр, -
+     *    [shown] + [exceeds], как в 0.6.2);
+     *  - со слоем «Камера» - чёткая сплошная рамка кадра камеры (то, что попадёт в экспорт) и равномерное
+     *    полупрозрачное серое затемнение всего, что за ней (содержимое видно сквозь него). Учитываются зум, сдвиг,
+     *    поворот и отражение вида ([screenQuad] - те же формулы Camera.toScreen, что у рендера).
+     * Показ: настройка «Границы кадра» ([PREF], видимость рамки) и в сцене есть камера; затемнение - отдельной
+     * настройкой «Затемнение за камерой» ([PREF_DIM]). Пока видна рамка подгонки, оверлей рисует она (без двойного
+     * затемнения).
+     */
+    const val PREF_DIM = "camera_outside_dim"
+    /** Равномерное серое затемнение за кадром камеры (альфа) - как в ToonSquid: содержимое видно, но приглушено. */
+    const val OUTSIDE_ALPHA = 0.55f
+    /** Серый затемнения (RGB одинаковые): не чёрный - за кадром видно рисунок, а не «дыру». */
+    const val OUTSIDE_GRAY = 0x40
+    /** Толщина рамки камеры, dp: тонкая сплошная линия (без пунктира) с тёмной подложкой для контраста. */
+    const val FRAME_DP = 1.25f
+
+    /** Рисовать оверлей камеры: настройка видимости вкл., в текущей сцене есть слой «Камера», и сейчас не идёт подгонка. */
+    fun cameraOverlayShown(setting: Boolean, hasCamera: Boolean, fittingNow: Boolean = false): Boolean =
+        setting && hasCamera && !fittingNow
+
+    /** В текущей сцене есть камера для оверлея: слой «Камера» есть, не выключен глазом и виден в сцене кадра. */
+    fun cameraPresent(cameraId: Int, hiddenByEye: Boolean, inScene: Boolean): Boolean = cameraId >= 0 && !hiddenByEye && inScene
+
+    /** Альфа серого за кадром камеры: 0 - затемнение выключено (рамка остаётся). */
+    fun outsideAlpha(dimSetting: Boolean): Float = if (dimSetting) OUTSIDE_ALPHA else 0f
+
+    /**
+     * Граница кадра во время подгонки (рамка слоя/выделения [frame]): с оверлеем камеры - всегда (её рисует рамка
+     * подгонки вместо [cameraOverlayShown]); без камеры - только если рамка выходит за кадр ([exceeds]).
+     */
+    fun fittingBoundsShown(cameraOverlay: Boolean, frame: FloatArray, quad: FloatArray): Boolean =
+        cameraOverlay || exceeds(frame, quad)
+
     /** Рамка [frame] (8 чисел: 4 угла) хотя бы одним углом вне кадра [quad] - содержимое выходит за кадр. */
     fun exceeds(frame: FloatArray, quad: FloatArray): Boolean {
         if (frame.size < 8 || quad.size < 8) return false

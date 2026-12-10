@@ -3530,7 +3530,6 @@ Protect clips from accidental touches|防止误触改动片段
 Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|图层片段的边缘和移动仅在手指原地短按住后生效（有振动反馈）；快速滑动只滚动时间轴，不改变长度。关闭时水平拖动边缘立即生效。两种情况下垂直滚动都不会改变长度
 Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.|打开“操作”（或图层列表上方的 ⊕），选择“摄像机（平移和缩放）”。一个项目只有一台摄像机：它是单独的图层，本身不绘制任何内容——画面中显示的是摄像机看到的内容。
 The frame and its bounds|画面及其边界
-The frame is what goes into the export. It has an outline and everything outside it is dimmed; with a camera the dimming is stronger. “Frame bounds” in “Actions” turns the outline on and off. Zooming, panning and rotating the canvas with your fingers only changes your view in the editor, not the export; “Reset canvas view” restores the original view.|画面就是导出的内容。它带有边框，框外的一切都会变暗；有摄像机时变暗更明显。“操作”中的“画面边界”可开关边框。用手指缩放、平移和旋转画布只改变编辑器中的视图，不影响导出；“重置画布视图”可恢复原始视图。
 Frame bounds|画面边界
 Camera position|摄像机位置
 Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.|在列表中选择摄像机图层，在“属性”选项卡中修改 X 和 Y。摄像机向右移动时，画面中的场景向左移动；向上移动时，场景向下移动。这是正常的：场景不动，移动的是视角。
@@ -3576,6 +3575,26 @@ Code {} · other QR|二维码 {} · 其他二维码
 Code {} · not read|二维码 {} · 未读取
 The frame contains several QR codes: leave only one brush code in it|框内有多个二维码：请只保留一个画笔二维码
 None of the codes found looks like a VibeToon brush code|找到的二维码都不像 VibeToon 画笔二维码
+Smart length (visible window)|智能长度（按可见窗口）
+Only drawings of a frame-by-frame layer can be cycled|只能循环逐帧图层的绘画
+No room for repeats: the maximum project length has been reached|没有空间放置重复：已达到项目最大时长
+Cycle: {} repeats, drawings are linked to the originals|循环：重复 {} 次，绘画与原稿关联
+New layers: smart length - both clip edges are visible on the timeline|新图层：智能长度 - 片段两端都在时间轴上可见
+New layers: whole timeline|新图层：整条时间轴
+Dim outside camera|相机外变暗
+Make cycle|循环
+New layer: smart length (window)|新图层：智能长度（按窗口）
+New layer: whole timeline|新图层：整条时间轴
+Repeat once|重复 1 次
+Repeat 2 times|重复 2 次
+Repeat 3 times|重复 3 次
+The frame and dimming appear when the scene has a “Camera” layer|场景中有“相机”图层时才显示边框和变暗
+The frame is what goes into the export. With a camera it has a crisp outline and everything outside is evenly dimmed with gray - the artwork stays visible but muted. Without a camera the canvas is clean. “Frame bounds” and “Dim outside camera” in “Actions” turn the outline and the dimming on and off; the camera layer's eye hides both. Zooming and rotating the canvas only change your view in the editor; “Reset canvas view” restores the original.|画框就是导出的内容。有相机时，画框有清晰的边框，画框外的一切被均匀的灰色压暗——画面仍可见，但变得柔和。没有相机时画布是干净的。“操作”中的“画面边界”和“相机外变暗”分别开关边框和变暗；关闭相机图层的眼睛可同时隐藏两者。缩放和旋转画布只改变编辑器中的视角；“重置画布视图”可恢复原始视图。
+Camera zoom stays sharp: the frame is rendered at the full project size, without an intermediate downscaled image.|相机放大保持清晰：画框按项目的完整尺寸渲染，没有中间的缩小图像。
+Cycle drawings|循环绘画
+Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.|选中一个循环的绘画（走路的一步、闪烁），或把播放头放在一张绘画上，点按“循环”→“重复 2 次”。重复紧接在原稿之后，后面的绘画顺延。重复与原稿关联：在任何一张上绘画，所有重复都会改变，而且重复不占用磁盘空间。
+drawings row, after “Paste drawings”|绘画行，在“粘贴绘画”之后
+To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.|要让某个重复成为独立的绘画，在它上面使用“复制帧”，然后删除该重复。
 """
 
 ZH_BY_RU = r"""

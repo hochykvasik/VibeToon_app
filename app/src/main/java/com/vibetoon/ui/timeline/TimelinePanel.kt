@@ -61,6 +61,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.vibetoon.ui.motion.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -331,6 +332,7 @@ fun TimelinePanel(
         var onionDialog by remember { mutableStateOf(false) }
         val loop by vm.loop.collectAsStateWithLifecycle()
         val magnet by vm.magnet.collectAsStateWithLifecycle()
+        val layerLength by vm.layerLength.collectAsStateWithLifecycle()   // 0.8.6
         var selectMode by remember { mutableStateOf(false) }
         val phone = com.vibetoon.ui.shell.LocalPhone.current
         var toolsOpen by remember { mutableStateOf(false) }
@@ -492,6 +494,16 @@ fun TimelinePanel(
             TlIcon(Icons.Default.ContentCopy, "Копировать рисунки", enabled = !playing) { vm.copyFrames() }
             TlIcon(Icons.Default.ContentCut, "Вырезать рисунки", enabled = !playing) { vm.cutFrames() }
             TlIcon(Icons.Default.ContentPaste, "Вставить рисунки", enabled = !playing && hasClip) { vm.pasteFrames() }
+            // 0.8.6: «Зациклить» - повторы выделенных рисунков (или рисунка на плейхеде) связаны с исходными (FrameCycle)
+            Box {
+                var cycleMenu by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { cycleMenu = true }, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Зациклить")) {
+                    Text("Зациклить", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
+                DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
+                    for ((n, title) in CYCLE_REPEATS) DropdownMenuItem(text = { Text(title) }, onClick = { cycleMenu = false; vm.makeFrameCycle(n) })
+                }
+            }
             if (picked > 0) TextButton(onClick = vm::clearCellPick, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
                 Text("Выделено: $picked ✕", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
@@ -584,6 +596,14 @@ fun TimelinePanel(
                         onClick = { vm.clipTool(op); clipMenu = false })
                     DropdownMenuItem(text = { Text("Точное время…") }, onClick = { clipMenu = false; showExactTime = true })
                     DropdownMenuItem(text = { Text("Магнит (прилипание краёв)") }, leadingIcon = { if (magnet) Icon(Icons.Default.Check, null) }, onClick = { vm.toggleMagnet() })
+                    // 0.8.6: начальная длина нового слоя-рисунка (настройка проекта, .tsproj; по умолчанию - умная)
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Новый слой: умная длина (по окну)") },
+                        leadingIcon = { if (layerLength == com.vibetoon.domain.anim.NewLayerLength.Mode.SMART) Icon(Icons.Default.Check, null) },
+                        onClick = { vm.setLayerLength(com.vibetoon.domain.anim.NewLayerLength.Mode.SMART); clipMenu = false })
+                    DropdownMenuItem(text = { Text("Новый слой: на весь таймлайн") },
+                        leadingIcon = { if (layerLength == com.vibetoon.domain.anim.NewLayerLength.Mode.FULL) Icon(Icons.Default.Check, null) },
+                        onClick = { vm.setLayerLength(com.vibetoon.domain.anim.NewLayerLength.Mode.FULL); clipMenu = false })
                 }
             }
             TlIcon(Icons.Default.OpenInFull, "Расширить клип", enabled = selected != null && !playing) { vm.extendSelectedClips() }
@@ -664,6 +684,12 @@ fun TimelinePanel(
             if (anchorX != 0f || hScroll.value != 0) hScroll.scrollTo((frame * frameWPx - anchorX).toInt().coerceAtLeast(0))
         }
 
+        // 0.8.6: видимое окно таймлайна -> VM (умная длина нового слоя: оба края плашки на экране)
+        LaunchedEffect(viewportPx) {
+            snapshotFlow { Triple(hScroll.value, frameWPxNow.value, viewportPx) }.collect { (scroll, fw, vp) ->
+                if (fw > 0f && vp > 0) vm.reportTimelineWindow(scroll / fw, vp / fw, fw, density.density)
+            }
+        }
         // Автопрокрутка: playhead всегда в видимой части (при Play, перемотке и вводе кадра)
         LaunchedEffect(viewportPx) {
             snapshotFlow { frameS.value }.collect { f ->
@@ -2110,6 +2136,9 @@ private fun RepeatIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, de
             tint = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f))
     }
 }
+
+/** 0.8.6: пункты «Зациклить» (число повторов - подпись меню). */
+private val CYCLE_REPEATS = listOf(1 to "Повторить 1 раз", 2 to "Повторить 2 раза", 3 to "Повторить 3 раза")
 
 /** Спринт 51: команды меню «Плашка» (перенос и обрезка к плейхеду и ближайшему флажку). */
 private val CLIP_OPS = listOf(

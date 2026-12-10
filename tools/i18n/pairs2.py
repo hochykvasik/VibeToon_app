@@ -3251,7 +3251,6 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях|Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length
 Откройте «Действия» (или ⊕ над списком слоёв) и выберите «Камера (Pan & Zoom)». В проекте одна камера: это отдельный слой, он не рисуется - в кадр попадает то, что видит камера.|Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.
 Кадр и его границы|The frame and its bounds
-Кадр - это то, что попадёт в экспорт. Он обведён рамкой, всё за ним затемнено; с камерой затемнение сильнее. Рамку включает и выключает «Границы кадра» в «Действиях». Зум, сдвиг и поворот холста пальцами меняют только ваш взгляд в редакторе, не экспорт; «Сбросить вид холста» вернёт исходный вид.|The frame is what goes into the export. It has an outline and everything outside it is dimmed; with a camera the dimming is stronger. “Frame bounds” in “Actions” turns the outline on and off. Zooming, panning and rotating the canvas with your fingers only changes your view in the editor, not the export; “Reset canvas view” restores the original view.
 Границы кадра|Frame bounds
 Положение камеры|Camera position
 Выберите слой камеры в списке и во вкладке «Свойства» измените X и Y. Камера едет вправо - сцена в кадре едет влево; вверх - сцена уходит вниз. Так и должно быть: сцена стоит, двигается взгляд.|Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.
@@ -3297,4 +3296,25 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Код {} · не прочитан|Code {} · not read
 В рамке несколько QR-кодов: оставьте в ней один код кисти|The frame contains several QR codes: leave only one brush code in it
 Ни один из найденных кодов не похож на код кисти VibeToon|None of the codes found looks like a VibeToon brush code
+Умная длина (по видимому окну)|Smart length (visible window)
+На весь таймлайн|Whole timeline
+Зациклить можно рисунки покадрового слоя|Only drawings of a frame-by-frame layer can be cycled
+Нет места для повторов: достигнута наибольшая длительность проекта|No room for repeats: the maximum project length has been reached
+Цикл: повторов {}, рисунки связаны с исходными|Cycle: {} repeats, drawings are linked to the originals
+Новые слои: умная длина - оба края плашки видны на таймлайне|New layers: smart length - both clip edges are visible on the timeline
+Новые слои: на весь таймлайн|New layers: whole timeline
+Затемнение за камерой|Dim outside camera
+Зациклить|Make cycle
+Новый слой: умная длина (по окну)|New layer: smart length (window)
+Новый слой: на весь таймлайн|New layer: whole timeline
+Повторить 1 раз|Repeat once
+Повторить 2 раза|Repeat 2 times
+Повторить 3 раза|Repeat 3 times
+Рамка и затемнение видны, когда в сцене есть слой «Камера»|The frame and dimming appear when the scene has a “Camera” layer
+Кадр - то, что попадёт в экспорт. С камерой он обведён чёткой рамкой, а всё за ним ровно затемнено серым - рисунок виден, но приглушён. Без камеры холст чистый. «Границы кадра» и «Затемнение за камерой» в «Действиях» включают рамку и затемнение; глаз слоя камеры скрывает оба. Зум и поворот холста меняют только вид в редакторе; «Сбросить вид холста» вернёт исходный.|The frame is what goes into the export. With a camera it has a crisp outline and everything outside is evenly dimmed with gray - the artwork stays visible but muted. Without a camera the canvas is clean. “Frame bounds” and “Dim outside camera” in “Actions” turn the outline and the dimming on and off; the camera layer's eye hides both. Zooming and rotating the canvas only change your view in the editor; “Reset canvas view” restores the original.
+Приближение камеры остаётся резким: кадр рисуется в полном размере проекта, без промежуточной уменьшенной картинки.|Camera zoom stays sharp: the frame is rendered at the full project size, without an intermediate downscaled image.
+Зациклить рисунки|Cycle drawings
+Выделите рисунки цикла (шаг ходьбы, мерцание) или поставьте плейхед на один рисунок и нажмите «Зациклить» → «Повторить 2 раза». Повторы встанут сразу за исходными, следующие рисунки сдвинутся. Повторы связаны с исходными: дорисуйте любой из них - изменятся все, и места на диске повторы не занимают.|Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.
+строка рисунков, после «Вставить рисунки»|drawings row, after “Paste drawings”
+Чтобы повтор стал отдельным рисунком, сделайте на нём «Дубль кадра» и удалите повтор.|To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.
 """

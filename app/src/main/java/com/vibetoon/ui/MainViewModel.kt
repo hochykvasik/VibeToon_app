@@ -608,6 +608,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             meta = data.meta
             _projectBg.value = data.meta.background
             _loop.value = data.meta.loop; _magnet.value = data.meta.magnet
+            _layerLength.value = layerLengthOf(data.meta)   // 0.8.6: умная длина нового слоя - из проекта или по умолчанию
             psdRef = data.psd
             psdPending = data.psd != null   // спринт 48: до разбора PSD формы символов не снимаются
             canvasW = data.meta.width
@@ -779,7 +780,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_export.value !is ExportUi.Running) _export.value = ExportUi.Idle
         arapMemo.clear()
         clearSelection(); penCancel(); _rasterTool.value = null
-        _loop.value = true; _magnet.value = false; vecLayer = -1; vecPts.clear(); vecPressures.clear(); vecGen.clear()
+        _loop.value = true; _magnet.value = false; _layerLength.value = layerLengthDefault(); vecLayer = -1; vecPts.clear(); vecPressures.clear(); vecGen.clear()
         cellNamesInFlight.clear()
         markerThumbJobs.values.toList().forEach { it.cancel() }; markerThumbJobs.clear()
         _markerThumbs.value = emptyMap()
@@ -1339,7 +1340,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }, stackOrder)   // пакет 25: явный порядок детей групп - PSD и медиа вперемешку
         textIds = media.filter { it.isText }.map { it.id }.toSet()
         roots = SceneTree.build(layers, pivotOverrides)
-        _hasCamera.value = cameraIdNow() >= 0   // 0.8.4
+        refreshCameraOverlay()   // 0.8.4; 0.8.6: с глазом камеры и сценой кадра
         pivots = computePivots(roots)
         // 0.8.3: созданный слой (рисунок, покадровый, «+ Кадр» слоем-рисунком, дубль, вставка, Undo удаления) сразу виден
         // на таймлайне - свёрнутые папки, в которые он попал, раскрываются
@@ -2330,6 +2331,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun cameraIdNow(): Int = media.firstOrNull { it.kind == MediaKind.CAMERA }?.id ?: -1
 
+    /**
+     * 0.8.6: оверлей камеры (рамка и затемнение) - только если в текущей сцене есть видимый слой «Камера»
+     * (CanvasBounds.cameraPresent): камера выключена глазом или принадлежит другой сцене - холст чистый.
+     */
+    private fun refreshCameraOverlay() {
+        val cam = cameraIdNow()
+        _hasCamera.value = com.vibetoon.domain.render.CanvasBounds.cameraPresent(cam,
+            hiddenByEye = cam >= 0 && hiddenByEye(cam),
+            inScene = cam >= 0 && com.vibetoon.domain.anim.SceneCanvas.visibleIn(_scenes.value, cam,
+                com.vibetoon.domain.anim.SceneMath.at(_scenes.value, _frame.value)?.id ?: -1))
+    }
+
     /** 0.8.4: постоянные границы кадра на холсте (CanvasBounds.PREF, по умолчанию вкл.) - переключатель в «Действиях». */
     private val _frameBounds = MutableStateFlow(runCatching { appPrefs().getBoolean(com.vibetoon.domain.render.CanvasBounds.PREF, true) }.getOrDefault(true))
     val frameBounds: StateFlow<Boolean> = _frameBounds.asStateFlow()
@@ -2337,6 +2350,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val on = !_frameBounds.value
         _frameBounds.value = on
         runCatching { appPrefs().edit().putBoolean(com.vibetoon.domain.render.CanvasBounds.PREF, on).apply() }
+        cameraOverlayNotice(on)
+    }
+
+    /** 0.8.6: серое затемнение за кадром камеры (CanvasBounds.PREF_DIM, по умолчанию вкл.) - рядом с «Границами кадра». */
+    private val _cameraDim = MutableStateFlow(runCatching { appPrefs().getBoolean(com.vibetoon.domain.render.CanvasBounds.PREF_DIM, true) }.getOrDefault(true))
+    val cameraDim: StateFlow<Boolean> = _cameraDim.asStateFlow()
+    fun toggleCameraDim() {
+        val on = !_cameraDim.value
+        _cameraDim.value = on
+        runCatching { appPrefs().edit().putBoolean(com.vibetoon.domain.render.CanvasBounds.PREF_DIM, on).apply() }
+        cameraOverlayNotice(on)
+    }
+
+    /** 0.8.6: без камеры в сцене рамки и затемнения нет - подсказка, почему переключатель ничего не показал. */
+    private fun cameraOverlayNotice(on: Boolean) {
+        if (on && !_hasCamera.value) _state.value = UiState.Message("Рамка и затемнение видны, когда в сцене есть слой «Камера»")
     }
 
     /** Добавляет слой «Камера» (один на проект): его позиция, масштаб и поворот (с ключами) двигают и приближают весь холст. */
@@ -4776,6 +4805,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Во время Play панели (инспектор, эффекты, турбулентность) не пересчитываются каждый кадр: их перерисовка в Compose
         // съедала UI-поток. Значения обновляются при паузе (pause() -> refreshPanelsAfterPlay).
         if (!_playing.value) {
+            refreshCameraOverlay()   // 0.8.6: глаз камеры и сцена кадра - рамка камеры и затемнение
             turbTarget()?.let { id -> if (id in turbLayers) _turb.value = turbEffective(id) }
             refreshFxState()
             // 0.6.3: значения ключей текста на этом кадре - в панель; правка ключей на том же кадре перерисовывает текст
@@ -8719,7 +8749,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Режим «отдельные слои-рисунки» (Рисунок 1, Рисунок 2... лесенкой): выбранная картинка без своих кадров, но со
      * своей плашкой. Иначе - рисунки на одной дорожке (кадры слоя).
      */
-    private fun drawingLayerMode(m: MediaItem): Boolean = FrameMath.layerMode(m.cells.size, m.id in _clips.value)
+    // 0.8.6: плашка «Умной длины» нового слоя (Clip.auto) не делает слой слоем-рисунком
+    private fun drawingLayerMode(m: MediaItem): Boolean = FrameMath.layerMode(m.cells.size, _clips.value[m.id]?.let { !it.auto } == true)
 
     /** Плашки слоёв-рисунков рядом с [anchor] (та же группа): картинки со своей плашкой, видимые (глаз), не фон. */
     private fun drawingSpans(anchor: Int?): List<com.vibetoon.domain.project.OnionSkin.Span> {
@@ -8728,7 +8759,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val parent = anchor?.let { parentOf[it] } ?: -1
         val hidden = hiddenIds()
         val clips = _clips.value
-        return media.filter { it.kind == MediaKind.IMAGE && !it.background && it.id in clips && it.id !in hidden && (parentOf[it.id] ?: -1) == parent }
+        return media.filter { it.kind == MediaKind.IMAGE && !it.background && clips[it.id]?.auto == false && it.id !in hidden && (parentOf[it.id] ?: -1) == parent }
             .map { val c = clipOf(it.id); com.vibetoon.domain.project.OnionSkin.Span(it.id, c.start, if (c.loop) duration() else c.end) }
     }
 
@@ -9038,6 +9069,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!picked.isNullOrEmpty()) return picked
         if (FrameMath.visible(m.cells, _frame.value, duration()) == null) return emptySet()
         return FrameMath.active(m.cells, _frame.value)?.let { setOf(it.start) } ?: emptySet()
+    }
+
+    /**
+     * 0.8.6: «Зациклить» - [repeats] повторов выделенных рисунков (или рисунка на плейхеде) сразу за ними. Повторы
+     * ссылаются на те же файлы (FrameCycle): правка исходника видна во всех повторах. Одна запись Undo.
+     */
+    fun makeFrameCycle(repeats: Int) {
+        val m = frameLayerOrNotice() ?: return
+        if (_playing.value) return
+        if (m.cells.isEmpty() || drawingLayerMode(m)) { _state.value = UiState.Message("Зациклить можно рисунки покадрового слоя"); return }
+        val starts = pickedStarts(m)
+        if (starts.isEmpty()) { _state.value = UiState.Message("Пустой кадр: здесь нет рисунка"); return }
+        val r = com.vibetoon.domain.project.FrameCycle.make(m.cells, starts, repeats, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
+            ?: run { _state.value = UiState.Message("Нет места для повторов: достигнута наибольшая длительность проекта"); return }
+        if (_selected.value != m.id) selectLayer(m.id)
+        commitGroup(m, r, "Цикл: повторов ${repeats}, рисунки связаны с исходными", undoKey = null, allowShrink = false)
     }
 
     /** «Копировать»: выделенные рисунки (или рисунок на плейхеде) - в буфер. */
@@ -13490,6 +13537,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val id = nextMediaId()
         val count = media.count { it.name.startsWith("Рисунок") } + 1
         val ticket = RenderNative.textureUploadTicket(id)
+        val clipNow = smartLayerClip()   // 0.8.6: умная длина нового слоя
         viewModelScope.launch {
             try {
                 val item = withContext(decodeDispatcher) {
@@ -13505,6 +13553,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 checkpoint("add", force = true)
                 media += item
                 rebuildLayers()
+                if (clipNow != null) storeClip(item.id, clipNow)
                 placeNewAbove(item.id, above)
                 pushScene()
                 selectLayer(item.id)
@@ -13532,6 +13581,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val shown = dn(prefix)   // спринт 30: «Слой 2» / «Layer 2» на языке приложения; счёт учитывает оба варианта
         val count = media.count { it.name.startsWith(prefix) || it.name.startsWith(shown) } + 1
         val ticket = RenderNative.textureUploadTicket(id)
+        // 0.8.6: без своей плашки (не «+ Кадр») слой-рисунок получает умную длину от плейхеда (фон - на весь проект)
+        val clipNow = clip ?: if (!atBottom && !lock) smartLayerClip() else null
         pendingEntryBegin()   // спринт 64: Undo, нажатый пока слой создаётся, ждёт его записи (а не снимает прошлый шаг)
         viewModelScope.launch {
             var entryOpen = true
@@ -13553,7 +13604,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 paintSizes[item.id] = intArrayOf(bw, bh)   // спринт 64: рисовать можно сразу, без «Слой готовится»
                 rebuildLayers()
                 // спринт 51: слой-рисунок «+ Кадр» - своя короткая плашка, та же группа, прямо над текущим рисунком
-                if (clip != null) storeClip(item.id, clip)
+                if (clipNow != null) storeClip(item.id, clipNow)
                 placeNewAbove(item.id, above)
                 // пакет 25: фон - под всеми слоями, и под слоями PSD тоже (явный порядок корня)
                 if (atBottom && (layers.any { it.parentId == -1 && it.id < MEDIA_ID_BASE } || stackOrder.containsKey(-1))) {
@@ -13883,6 +13934,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         meta = meta?.copy(loop = _loop.value)
         markDirty()
         _state.value = UiState.Message(if (_loop.value) "Цикл включён: после конца проигрывание идёт с начала" else "Цикл выключен: проигрывание остановится на последнем кадре")
+    }
+
+    // ---------------------------------------------------------------- 0.8.6: начальная длина нового слоя (Alight Motion)
+    private fun layerLengthDefault(): com.vibetoon.domain.anim.NewLayerLength.Mode = runCatching {
+        com.vibetoon.domain.anim.NewLayerLength.Mode.of(appPrefs().getString(com.vibetoon.domain.anim.NewLayerLength.PREF, null))
+    }.getOrDefault(com.vibetoon.domain.anim.NewLayerLength.DEFAULT)
+    private fun layerLengthOf(m: ProjectMeta): com.vibetoon.domain.anim.NewLayerLength.Mode =
+        if (m.layerLength.isEmpty()) layerLengthDefault() else com.vibetoon.domain.anim.NewLayerLength.Mode.of(m.layerLength)
+    private val _layerLength = MutableStateFlow(com.vibetoon.domain.anim.NewLayerLength.DEFAULT)
+    /** Режим длины нового слоя-рисунка: «Умная длина» (по видимому окну таймлайна) или «На весь таймлайн». */
+    val layerLength: StateFlow<com.vibetoon.domain.anim.NewLayerLength.Mode> = _layerLength.asStateFlow()
+    /** Видимая часть таймлайна (публикует TimelinePanel); null - таймлайн ещё не разложен. */
+    @Volatile private var timelineWindow: com.vibetoon.domain.anim.NewLayerLength.Window? = null
+
+    fun reportTimelineWindow(firstFrame: Float, visibleFrames: Float, framePx: Float, density: Float) {
+        val w = com.vibetoon.domain.anim.NewLayerLength.Window(firstFrame, visibleFrames, framePx, density)
+        timelineWindow = if (w.valid) w else null
+    }
+
+    /** Настройка проекта (сохраняется в .tsproj) и значение по умолчанию для новых проектов. */
+    fun setLayerLength(mode: com.vibetoon.domain.anim.NewLayerLength.Mode) {
+        if (_layerLength.value == mode && meta?.layerLength == mode.key) return
+        _layerLength.value = mode
+        meta = meta?.copy(layerLength = mode.key)
+        runCatching { appPrefs().edit().putString(com.vibetoon.domain.anim.NewLayerLength.PREF, mode.key).apply() }
+        markDirty()
+        _state.value = UiState.Message(if (mode == com.vibetoon.domain.anim.NewLayerLength.Mode.SMART)
+            "Новые слои: умная длина - оба края плашки видны на таймлайне" else "Новые слои: на весь таймлайн")
+    }
+
+    /** Плашка нового слоя-рисунка по настройке: от плейхеда, чуть короче видимого окна; null - на весь таймлайн. */
+    private fun smartLayerClip(): Clip? {
+        val f = _frame.value
+        val limit = com.vibetoon.domain.anim.SceneMath.at(_scenes.value, f)?.end
+        val r = com.vibetoon.domain.anim.NewLayerLength.range(_layerLength.value, f, duration(), timelineWindow, limit) ?: return null
+        return Clip(r.first, r.last + 1, auto = true)
     }
 
     fun toggleMagnet() {
@@ -15178,10 +15265,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.3.9: новый результат уже в слое - поднятый фрагмент больше не нужен; заливка и контур прежнего выделения
         // не показываются в новом месте (у расширенного слоя другая система пикселей) - до готовности нового рисунка
         if (movePending != null) { movePending = null; dropLive() }
+        val prevSel = sel
         sel = s
         selBmp = null; selBmpSel = null
         _hasSel.value = s != null
-        if (s == null) { _selOverlay.value = SelOverlay(); return }
+        if (s == null) { _selOverlay.value = SelOverlay(); prevSel?.let { syncPaintGeometry(it.id, exit = true) }; return }
+        // 0.8.6: новое выделение после записи переноса (другая текстура/рамка слоя) - геометрия пера сверяется сразу
+        if (prevSel != null && (prevSel.w != s.w || prevSel.h != s.h || prevSel.id != s.id)) syncPaintGeometry(s.id, exit = false)
         refreshSelOverlay()
         viewModelScope.launch {
             val art = withContext(Dispatchers.Default) { s.clip(); selBitmap(s) }   // 0.4.4: маска кисти готова до первого штриха
@@ -15339,7 +15429,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         publishLive(s)
     }
 
-    fun clearSelection() { cancelPendingLasso(); movePending = null; cancelSelectionTransform(); dropLive(); sel = null; selBmp = null; selBmpSel = null; _hasSel.value = false; _selOverlay.value = SelOverlay(); _toolDrag.value = null }
+    fun clearSelection() {
+        val had = sel?.id
+        cancelPendingLasso(); movePending = null; cancelSelectionTransform(); dropLive(); sel = null; selBmp = null; selBmpSel = null; _hasSel.value = false; _selOverlay.value = SelOverlay(); _toolDrag.value = null
+        // 0.8.6: снятие выделения - перо снова рисует ровно под собой (состояние переноса сброшено, размер текстуры сверен с GL)
+        if (had != null) syncPaintGeometry(had, exit = true)
+    }
+
+    /**
+     * 0.8.6: сверка геометрии рисования (SelectionExitSync) после переноса выделения и при его снятии: сбрасывается
+     * состояние жеста переноса (режим, точка начала, сдвиг показа), кэш обратной деформации (пересчитается по текущей
+     * сцене), и размер текстуры слоя в VM сверяется с GL - расхождение исправляется до следующего штриха (раньше он
+     * читался из GL один раз, и после замены текстуры переносом перо могло рисовать мимо). [exit] - выделение снято.
+     */
+    private fun syncPaintGeometry(id: Int, exit: Boolean) {
+        if (exit) {
+            rasterMode = com.vibetoon.domain.raster.SelectionExitSync.modeAfterExit(rasterMode)
+            selMoveStartL = null; selShiftX = 0f; selShiftY = 0f; liveRect = null; liveCorners = null
+        }
+        deformInvScene = null; deformInv = null; deformInvId = Int.MIN_VALUE
+        clearShapeAssist()
+        val view = RenderHost.view ?: return
+        val pid = projectId
+        // размер - когда загрузки слоя в очереди закончились (рисунок кадра мог ещё подменяться); решение - на главном потоке
+        view.textureAfterUploads(id) { gl ->
+            if (gl == null || gl.size < 2) return@textureAfterUploads
+            viewModelScope.launch(Dispatchers.Main) {
+                if (projectId != pid || id in cellBusy || id in playCellHold || sel?.let { it.id == id && (it.w != gl[0] || it.h != gl[1]) } == true) return@launch
+                if (com.vibetoon.domain.raster.SelectionExitSync.sizeMismatch(paintSizes[id], gl)) {
+                    Log.w("VT/PenSync", "layer $id size VM=${paintSizes[id]?.joinToString("x")} GL=${gl.joinToString("x")} - synced")
+                    paintSizes[id] = gl.copyOf(2)
+                }
+            }
+        }
+    }
 
     fun invertSelection() {
         val s = sel ?: return
@@ -15495,7 +15618,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             defaultProperties = layer != null && if (separating) layerPropsOf(id).copy(name = null) == LayerProps()
                 else com.vibetoon.domain.raster.SelectionSourcePolicy.moveSafeProperties(layerPropsOf(id)),
             linked = id in _links.value || id in _links.value.values,
-            clip = id in _clips.value,
+            // 0.8.6: перенос (не отделение) допускает обычную плашку - у новых слоёв теперь умная длина
+            clip = if (separating) id in _clips.value else !com.vibetoon.domain.raster.SelectionSourcePolicy.moveSafeClip(_clips.value[id]),
             animated = id in _animation.value.tracks,
             transformed = !com.vibetoon.domain.raster.SelectionSourcePolicy.copySafeStaticTransform(base[id] ?: LayerTransform()) ||
                 (override[id] ?: LayerTransform()) != LayerTransform(),

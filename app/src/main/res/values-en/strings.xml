@@ -3574,7 +3574,6 @@
     <string name="ui_clip_edges_and_clip_moving_respond_o">Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length</string>
     <string name="ui_open_actions_or_above_the_layer_list">Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan &amp; Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.</string>
     <string name="ui_the_frame_and_its_bounds">The frame and its bounds</string>
-    <string name="ui_the_frame_is_what_goes_into_the_expo">The frame is what goes into the export. It has an outline and everything outside it is dimmed; with a camera the dimming is stronger. “Frame bounds” in “Actions” turns the outline on and off. Zooming, panning and rotating the canvas with your fingers only changes your view in the editor, not the export; “Reset canvas view” restores the original view.</string>
     <string name="ui_frame_bounds">Frame bounds</string>
     <string name="ui_camera_position">Camera position</string>
     <string name="ui_select_the_camera_layer_in_the_list_">Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.</string>
@@ -3620,4 +3619,25 @@
     <string name="ui_code_not_read">Code {} · not read</string>
     <string name="ui_the_frame_contains_several_qr_codes_">The frame contains several QR codes: leave only one brush code in it</string>
     <string name="ui_none_of_the_codes_found_looks_like_a">None of the codes found looks like a VibeToon brush code</string>
+    <string name="ui_smart_length_visible_window">Smart length (visible window)</string>
+    <string name="ui_whole_timeline_2">Whole timeline</string>
+    <string name="ui_only_drawings_of_a_frame_by_frame_la">Only drawings of a frame-by-frame layer can be cycled</string>
+    <string name="ui_no_room_for_repeats_the_maximum_proj">No room for repeats: the maximum project length has been reached</string>
+    <string name="ui_cycle_repeats_drawings_are_linked_to">Cycle: {} repeats, drawings are linked to the originals</string>
+    <string name="ui_new_layers_smart_length_both_clip_ed">New layers: smart length - both clip edges are visible on the timeline</string>
+    <string name="ui_new_layers_whole_timeline">New layers: whole timeline</string>
+    <string name="ui_dim_outside_camera">Dim outside camera</string>
+    <string name="ui_make_cycle">Make cycle</string>
+    <string name="ui_new_layer_smart_length_window">New layer: smart length (window)</string>
+    <string name="ui_new_layer_whole_timeline">New layer: whole timeline</string>
+    <string name="ui_repeat_once">Repeat once</string>
+    <string name="ui_repeat_2_times">Repeat 2 times</string>
+    <string name="ui_repeat_3_times">Repeat 3 times</string>
+    <string name="ui_the_frame_and_dimming_appear_when_th">The frame and dimming appear when the scene has a “Camera” layer</string>
+    <string name="ui_the_frame_is_what_goes_into_the_expo">The frame is what goes into the export. With a camera it has a crisp outline and everything outside is evenly dimmed with gray - the artwork stays visible but muted. Without a camera the canvas is clean. “Frame bounds” and “Dim outside camera” in “Actions” turn the outline and the dimming on and off; the camera layer\'s eye hides both. Zooming and rotating the canvas only change your view in the editor; “Reset canvas view” restores the original.</string>
+    <string name="ui_camera_zoom_stays_sharp_the_frame_is">Camera zoom stays sharp: the frame is rendered at the full project size, without an intermediate downscaled image.</string>
+    <string name="ui_cycle_drawings">Cycle drawings</string>
+    <string name="ui_select_the_drawings_of_a_cycle_a_wal">Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.</string>
+    <string name="ui_drawings_row_after_paste_drawings">drawings row, after “Paste drawings”</string>
+    <string name="ui_to_turn_a_repeat_into_a_separate_dra">To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.</string>
 </resources>
