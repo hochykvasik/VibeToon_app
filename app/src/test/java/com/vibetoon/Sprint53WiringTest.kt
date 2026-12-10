@@ -60,7 +60,7 @@ class Sprint53WiringTest {
         // подпись меняется с состоянием: «Свернуть таймлайн» / «Развернуть таймлайн»
         Regex("""TlIcon\(Icons\.Default\.\w+, if \([^)]*\) "([^"]+)" else "([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1]; ids += it.groupValues[2] }
         val toolEnum = kt("ui/shell/EditorShell.kt").let { s -> s.substring(s.indexOf("enum class ToolId")).let { it.substring(0, it.indexOf("\n}")) } }
-        Regex("""[A-Z_]+\("([^"]+)", Icons""").findAll(toolEnum).forEach { ids += it.groupValues[1] }
+        Regex("""[A-Z_]+\("([^"]+)", (?:Icons|com\.vibetoon\.ui\.VtIcons)""").findAll(toolEnum).forEach { ids += it.groupValues[1] }
         ids += "Тестовый PSD"   // цель внутри Popup меню «Действия» (особый случай CoachOverlay)
         Regex("""CoachMenuItem\("([^"]+)"""").findAll(all).forEach { ids += it.groupValues[1] }   // спринт 57: пункты меню «Действия»
         ids

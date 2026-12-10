@@ -1671,7 +1671,7 @@ The device has no HEVC encoder: only H.264 is available|デバイスに HEVC エ
 HEVC: the file is about half the size at the same quality, but old phones and Windows without the extension may not open it|HEVC：同じ画質でファイルサイズは約半分ですが、古いスマートフォンや拡張機能のない Windows では開けない場合があります
 Custom frame rate (1-120 fps)|カスタムフレームレート（1〜120 fps）
 The screen shows up to {} frames per second: some frames are skipped during playback, export keeps all of them|画面は毎秒最大 {} フレームを表示します：再生中は一部のフレームが飛ばされますが、書き出しではすべて保持されます
-Transform: corners and sides change size, skew or distortion; drag inside the box to move, outside to rotate; Apply moves the pixels|変形：角と辺でサイズ、傾斜、ゆがみを変更します。枠の内側をドラッグで移動、外側で回転。「適用」でピクセルを移動します
+Transform: corners and sides change size, skew or distortion; drag inside the box to move, the circle above the box (or outside) to rotate; Apply moves the pixels|変形：角と辺でサイズ、傾斜、ゆがみを変更します。枠の内側をドラッグで移動、枠の上の丸（または外側）で回転。「適用」でピクセルを移動します
 Invalid transform values|変形の値が無効です
 The box is degenerate, twisted or too small/large: fix it or cancel|枠がつぶれている、ねじれている、または小さすぎる/大きすぎます：修正するかキャンセルしてください
 Free|自由
@@ -3512,6 +3512,95 @@ A curve for each property|プロパティごとのカーブ
 For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります - X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
 graph window, above the overshoot line|グラフウィンドウ、オーバーシュート行の上
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。
+Deform|変形
+Push|押し出し
+Twirl|渦巻き
+Pen pressure|筆圧
+Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step|変形：絵の上をなぞる - 収縮・拡張・押し出し・渦巻き。離すと取り消し 1 回分
+Selection frame|選択範囲の枠
+Frame around the selection: inside moves, corners and sides resize, the circle above the frame rotates; “Apply” or “Cancel”. Touching far away starts a new selection|選択範囲の枠：内側で移動、角と辺でサイズ変更、枠の上の丸で回転。「適用」または「キャンセル」。離れた場所に触れると新しい選択
+The selection is empty: outline a slightly larger area or zoom in on the canvas|選択範囲が空です：少し大きめに囲むか、キャンバスを拡大してください
+Cursor circle follows pressure|カーソルの円を筆圧に合わせる
+Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|筆圧が弱いほど円は小さく、強いほど大きくなります（ブラシサイズの 30 %～100 %）。オフにすると円の大きさは一定です
+{} · layer clip: frames {}–{}|{} · レイヤーのクリップ：{}–{} フレーム
+Protect clips from accidental touches|クリップを誤タッチから保護
+Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ - 横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません
+Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.|「アクション」（またはレイヤー一覧の上の ⊕）を開き、「カメラ（パンとズーム）」を選びます。カメラはプロジェクトに1台だけです。何も描画しない独立したレイヤーで、フレームにはカメラが映すものが入ります。
+The frame and its bounds|フレームとその境界
+Frame bounds|フレーム境界
+Camera position|カメラの位置
+Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.|一覧でカメラレイヤーを選び、「プロパティ」タブで X と Y を変更します。カメラが右へ動くとフレーム内のシーンは左へ、上へ動くとシーンは下へ動きます。これで正しい動作です。シーンは止まっていて、視点が動いています。
+Zoom and rotation|ズームと回転
+Scale X is the camera zoom: 100% is the whole frame, 200% is twice as close, 50% is twice as far. Rotation tilts the camera: the scene in the frame turns the opposite way around the frame center.|Scale X はカメラのズームです。100% でフレーム全体、200% で2倍近く、50% で2倍遠くなります。Rotation はカメラを傾けます。フレーム内のシーンはフレーム中心を軸に逆方向へ回転します。
+Motion keys|動きのキー
+Put the playhead at the start and tap “◆ Add Key”. Go to another frame and change X, Y, Scale X or Rotation - a second key appears and the camera glides between them. Camera key diamonds can be moved on its timeline row.|再生ヘッドを先頭に置いて「◆ Add Key」をタップします。別のフレームへ移動して X、Y、Scale X、Rotation のいずれかを変えると2つ目のキーができ、カメラがその間をなめらかに動きます。カメラのキーのひし形はタイムラインの行で動かせます。
+Smooth motion|動きのなめらかさ
+Select a key diamond and tap “Curves (Easing)”: “Ease in”, “Ease out” or a custom curve. The camera speeds up and slows down softly, without jerks.|キーのひし形を選び「カーブ（イージング）」をタップします。「イーズイン」「イーズアウト」または独自のカーブを選べます。カメラはガクつかず、やわらかく加速・減速します。
+Parallax|パララックス
+Other layers have “Depth (parallax)” on the “Properties” tab: at 0 the layer follows the camera fully; the higher the value, the farther the layer and the less it shifts and zooms. This way the background lags behind the character.|他のレイヤーには「プロパティ」タブに「奥行き（パララックス）」があります。0 ではレイヤーがカメラに完全に追従し、値が大きいほどレイヤーは遠くなり、動きもズームも小さくなります。こうして背景がキャラクターより遅れて動きます。
+To the music and checking|音楽に合わせて確認
+Place “Frame marker” flags on the music beats and put camera keys on the flags. Tap “Play”: the outlined frame is exactly what the export will contain.|音楽の拍に「フレームマーカー」のフラグを置き、フラグの位置にカメラのキーを置きます。「再生」をタップすると、枠内のフレームがそのまま書き出される内容です。
+The camera does not change the frame size: the export size is set by the project size.|カメラはフレームのサイズを変えません。書き出しサイズはプロジェクトのサイズで決まります。
+Flags, scissors and clips|フラグ、はさみ、クリップ
+Marking up to music and editing several layers at once|音楽に合わせた目印と複数レイヤーの一括編集
+Place flags|フラグを置く
+Tap “Frame marker” - an orange flag appears at the playhead; tap again to remove it. “Previous marker” and “Next marker” move the playhead to the neighboring flag.|「フレームマーカー」をタップすると再生ヘッドの位置にオレンジのフラグが立ち、もう一度タップすると消えます。「前のマーカー」「次のマーカー」で再生ヘッドが隣のフラグへ移動します。
+Label and move a flag|フラグに名前を付けて移動
+Tapping a flag on the ruler moves the playhead to it; a second tap opens a menu: a label (for example, chorus or pose 2), “Go to”, “To playhead”, “Delete flag”. Hold a flag and slide along the ruler to move it. All flag edits can be undone with Undo and are saved in the project.|ルーラー上のフラグをタップすると再生ヘッドがそこへ移動し、もう一度タップするとメニューが開きます。名前（例：サビ、ポーズ2）、「移動」「再生ヘッドへ」「フラグを削除」。フラグを長押ししてルーラー上を動かすと移動できます。フラグの編集はすべて Undo で取り消せ、プロジェクトに保存されます。
+A long press on the flag button opens the list of all flags in the project.|フラグボタンを長押しすると、プロジェクトのすべてのフラグの一覧が開きます。
+Scissors on the selection|選択範囲をはさみで分割
+Select several layers (long press a timeline row) and tap “Split clip”: every clip the playhead is inside is split, as one Undo step. Layers where the playhead is outside the clip stay unchanged. If drawings of a frame-by-frame layer are selected, their exposures are split.|複数のレイヤーを選択し（タイムラインの行を長押し）、「クリップを分割」をタップします。再生ヘッドが内側にあるクリップがすべて、1回の Undo ステップで分割されます。再生ヘッドがクリップの外にあるレイヤーは変わりません。コマ撮りレイヤーの絵を選択している場合は、その露出が分割されます。
+Edges of all selected clips|選択したすべてのクリップの端
+With several layers selected, drag the edge of any of their clips: the same edge moves on all selected clips at once. No clip gets shorter than one frame or goes past the project - when one hits a limit, all stop.|複数のレイヤーを選択した状態で、どれかのクリップの端をドラッグすると、選択したすべてのクリップの同じ端が一緒に動きます。どのクリップも1フレームより短くならず、プロジェクトの外にも出ません。1つが限界に達すると、すべて止まります。
+Collapsing groups and names|グループの折りたたみと名前
+Tapping a group row collapses it both in the layer list and on the timeline - animation and visibility are not affected. A double tap on a layer or group name on the timeline opens “Layer name”.|グループの行をタップすると、レイヤー一覧とタイムラインの両方で折りたたまれます。アニメーションや表示には影響しません。タイムラインでレイヤーやグループの名前をダブルタップすると「レイヤー名」が開きます。
+Flags are handy on music beats: clip edges and keys snap to them while “Magnet” is on.|フラグは音楽の拍に置くと便利です。「マグネット」がオンのとき、クリップの端やキーがフラグに吸着します。
+Flag {}|フラグ {}
+Flag removed|フラグを削除しました
+The playhead is outside the clips of the selected layers: place it inside a clip|再生ヘッドが選択レイヤーのクリップの外にあります。クリップの内側に置いてください
+The playhead is outside the selected drawings: place it inside a drawing's exposure|再生ヘッドが選択した絵の外にあります。絵の露出の内側に置いてください
+Drawings split: {} (frame {})|分割した絵：{}（フレーム {}）
+Flag|フラグ
+Flag label|フラグの名前
+To playhead|再生ヘッドへ
+Delete flag|フラグを削除
+Flags|フラグ一覧
+No flags yet: place one at the playhead with the flag button|フラグはまだありません。フラグボタンで再生ヘッドの位置に置いてください
+The photo has several QR codes: {}. Tap the code you need or draw a frame around it and press “Recognize”|写真に複数の QR コードがあります：{}。必要なコードをタップするか、枠で囲んで「認識」を押してください
+Code {} · brush|コード {} · ブラシ
+Code {} · other QR|コード {} · 別の QR
+Code {} · not read|コード {} · 未読
+The frame contains several QR codes: leave only one brush code in it|枠内に複数の QR コードがあります。ブラシのコードを 1 つだけ残してください
+None of the codes found looks like a VibeToon brush code|見つかったコードはどれも VibeToon のブラシコードではありません
+Smart length (visible window)|スマート長さ（表示範囲）
+Only drawings of a frame-by-frame layer can be cycled|サイクルにできるのはコマ撮りレイヤーの絵だけです
+No room for repeats: the maximum project length has been reached|繰り返しを置く場所がありません：プロジェクトの最大長に達しました
+Cycle: {} repeats, drawings are linked to the originals|サイクル：繰り返し {} 回、絵は元の絵とリンクしています
+New layers: smart length - both clip edges are visible on the timeline|新しいレイヤー：スマート長さ - クリップの両端がタイムラインに見えます
+New layers: whole timeline|新しいレイヤー：タイムライン全体
+Dim outside camera|カメラ外を暗く
+Make cycle|サイクル
+New layer: smart length (window)|新規レイヤー：スマート長さ（表示範囲）
+New layer: whole timeline|新規レイヤー：タイムライン全体
+Repeat once|1 回繰り返す
+Repeat 2 times|2 回繰り返す
+Repeat 3 times|3 回繰り返す
+The frame and dimming appear when the scene has a “Camera” layer|シーンに「カメラ」レイヤーがあるときに枠と暗転が表示されます
+The frame is what goes into the export. With a camera it has a crisp outline and everything outside is evenly dimmed with gray - the artwork stays visible but muted. Without a camera the canvas is clean. “Frame bounds” and “Dim outside camera” in “Actions” turn the outline and the dimming on and off; the camera layer's eye hides both. Zooming and rotating the canvas only change your view in the editor; “Reset canvas view” restores the original.|フレームはエクスポートされる範囲です。カメラがあると、フレームはくっきりした枠で囲まれ、外側はすべて均一なグレーで暗くなります——絵は見えますが控えめになります。カメラがなければキャンバスはすっきりしたままです。「アクション」の「フレーム境界」と「カメラ外を暗く」で枠と暗転をオン・オフでき、カメラレイヤーの目をオフにすると両方が隠れます。ズームと回転はエディターでの見え方だけを変えます。「キャンバス表示をリセット」で元に戻ります。
+Camera zoom stays sharp: the frame is rendered at the full project size, without an intermediate downscaled image.|カメラのズームはシャープなままです：フレームはプロジェクトのフルサイズで描画され、途中で縮小した画像は使いません。
+Cycle drawings|絵をサイクルにする
+Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.|サイクルにする絵（歩きの一歩、点滅など）を選択するか、再生ヘッドを1枚の絵に置いて「サイクル」→「2 回繰り返す」をタップします。繰り返しは元の絵のすぐ後ろに入り、後続の絵はずれます。繰り返しは元の絵とリンクしています：どれかに描き足すとすべてが変わり、ディスク容量も使いません。
+drawings row, after “Paste drawings”|絵の行、「絵を貼り付け」の後
+To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.|繰り返しを独立した絵にするには、その上で「フレームを複製」を使い、繰り返しを削除します。
+Frame durations|フレームの長さ
+Following frames shift; drawings and other lengths are kept|後続のフレームはずれ、絵とほかの長さはそのままです
+All frames:|全フレーム：
+The layer has no drawings of its own|このレイヤーには自分の絵がありません
+Frame {} · from {}|フレーム {} · {} から
+All frames length: {}|全フレームの長さ：{}
+Length of each frame|各フレームの長さ
+Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.|絵の行の「フレームの長さ」をタップすると、レイヤーの絵の一覧が開き、それぞれに「−」と「+」があります。後続の絵はずれ、長さと内容は変わりません。「全フレーム」ボタンですべてを同じ長さにできます。再生ヘッド下の絵の端にある赤いハンドルは指でドラッグでき、レイヤークリップの端も一緒に動きます。
+Each change is undone with a single “Undo”; the lengths are saved in .tsproj.|変更は「元に戻す」1回で取り消せ、長さは .tsproj に保存されます。
 """
 
 JA_BY_RU = r"""

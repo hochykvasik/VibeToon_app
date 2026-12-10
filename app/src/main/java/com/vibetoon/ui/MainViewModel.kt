@@ -1,5 +1,6 @@
 package com.vibetoon.ui
 
+import com.vibetoon.domain.anim.TimelineFlags
 import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Application
 import android.net.Uri
@@ -95,6 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -179,6 +181,9 @@ const val GHOST_BASE = 900_000
 /** 0.6.5: пометка ключа картинки текста, нарисованной в Play с уменьшенным пределом стороны. */
 private const val PLAY_TEXT_MARK = "|play"
 /** Спринт 51: наибольшая «Длина нового кадра» (кадры). */
+/** 0.8.4: повторы заказа миниатюры слоя, пока GL не отдал её (новый слой), и пауза между ними. */
+private const val THUMB_RETRY_MAX = 12
+private const val THUMB_RETRY_MS = 400L
 const val MAX_FRAME_HOLD = 48   // спринт 52: 1–48 (ползунок «Новый кадр»)
 /** Тип эффекта Тонировка для кальки: kFragFx, режим 20. */
 private const val TINT_FX = 20f
@@ -343,6 +348,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _keyMode = MutableStateFlow(false)
     val keyMode: StateFlow<Boolean> = _keyMode.asStateFlow()
     val markers: StateFlow<List<Int>> = _markers.asStateFlow()
+    /** 0.8.4: подписи флажков линейки (кадр -> подпись); флажок без подписи - «Флажок N» (TimelineFlags). */
+    private val _markerNames = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val markerNames: StateFlow<Map<Int, String>> = _markerNames.asStateFlow()
+    /** 0.8.4: в проекте есть камера - рамка кадра затемняет поле сильнее (объявлено до rebuildLayers в init). */
+    private val _hasCamera = MutableStateFlow(false)
+    val hasCamera: StateFlow<Boolean> = _hasCamera.asStateFlow()
 
     /** Привязки "слой -> родитель": ребёнок двигается вместе с родителем. */
     private val _links = MutableStateFlow<Map<Int, Int>>(emptyMap())
@@ -388,10 +399,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** 0.5.9: рисунки-хозяева сеток покадровых слоёв (Undo/Redo возвращает сетку вместе с её рисунком). */
         val meshCells: Map<Int, String> = emptyMap(),
         /** 0.6.1: черновики ручной сетки (точки и линии) - Undo/Redo возвращает каждую поставленную точку и линию. */
-        val drafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap()
+        val drafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap(),
+        /** 0.8.4: флажки линейки и их подписи; null - запись старого вида, флажки не трогаются. */
+        val markers: List<Int>? = null,
+        val markerNames: Map<Int, String>? = null
     ) {
-        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts)
-        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts)
+        fun withPaint(op: PaintOp?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, op, textureOp, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts, markers, markerNames)
+        fun withTexture(op: com.vibetoon.domain.raster.ExpandedLayerHistory?) = Snapshot(base, animation, media, deleted, clips, links, bones, regroup, warps, meshes, persps, skins, turbs, fx, pins, lprops, paintOp, op, groupAnchors, warpSizes, denseWarps, pivots, scenes, stackOrder, background, meshCells, drafts, markers, markerNames)
     }
     // Пока нет UI для создания рамки и она не активирует деформер.
     private var groupDeformationAnchors: Map<Int, com.vibetoon.domain.project.GroupDeformationAnchor> = emptyMap()
@@ -492,6 +506,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val rows: StateFlow<List<TreeRow>> = _rows.asStateFlow()
     /** Свёрнутые группы дерева слоёв (по id папки). */
     private var collapsed: Set<Int> = emptySet()
+    /** 0.8.3: id слоёв прошлого построения дерева - новый слой раскрывает свои свёрнутые папки ([TimelineReveal.expandFor]). */
+    private var knownLayerIds: Set<Int> = emptySet()
     /** Цепочка в стиле Photoshop: true - масштаб пропорциональный, false - ScaleX и ScaleY отдельно. */
     private val _uniformScale = MutableStateFlow(true)
     val uniformScale: StateFlow<Boolean> = _uniformScale.asStateFlow()
@@ -592,6 +608,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             meta = data.meta
             _projectBg.value = data.meta.background
             _loop.value = data.meta.loop; _magnet.value = data.meta.magnet
+            _layerLength.value = layerLengthOf(data.meta)   // 0.8.6: умная длина нового слоя - из проекта или по умолчанию
             psdRef = data.psd
             psdPending = data.psd != null   // спринт 48: до разбора PSD формы символов не снимаются
             canvasW = data.meta.width
@@ -601,6 +618,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             deletedPsd = data.deleted
             _clips.value = data.clips
             _markers.value = data.markers
+            _markerNames.value = data.markerNames
             _scenes.value = data.scenes
             _activeScene.value = null
             _links.value = data.links
@@ -762,7 +780,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_export.value !is ExportUi.Running) _export.value = ExportUi.Idle
         arapMemo.clear()
         clearSelection(); penCancel(); _rasterTool.value = null
-        _loop.value = true; _magnet.value = false; vecLayer = -1; vecPts.clear(); vecPressures.clear(); vecGen.clear()
+        _loop.value = true; _magnet.value = false; _layerLength.value = layerLengthDefault(); vecLayer = -1; vecPts.clear(); vecPressures.clear(); vecGen.clear()
         cellNamesInFlight.clear()
         markerThumbJobs.values.toList().forEach { it.cancel() }; markerThumbJobs.clear()
         _markerThumbs.value = emptyMap()
@@ -775,6 +793,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         deformCache.clear()   // спринт 43: готовые сетки прошлого проекта не держат память
         // спринт 47: кэши прошлого проекта (участники символов, видимость, сетки, пиксели PSD для «Пластики») не держат память
         memberCache.clear(); memberCacheLayers = null; hiddenCacheKey = null; hiddenCache = emptySet()
+        hiddenIdsMemo.clear()   // 0.7.8: прежний проект не держится кэшем скрытых слоёв
         meshTrackCache.clear(); meshEdgeCache.clear(); liqPsdCache = null
         // спринт 49: кэши по id слоя - у слоёв нового проекта те же маленькие id: границы содержимого (рамка выделения,
         // лассо костей), «уже показанные» кадры ячеек, призраки и текст с эффектами прошлого проекта не должны к ним прилипать
@@ -782,6 +801,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lassoLayers.value = emptySet(); lassoPts = ArrayList(); pointDownAt = 0L
         brushLive = null; brushDirty.clear(); cutRemoved.clear(); meshLast = null; _brushCircle.value = null; meshActive = -1
         residency.clear(); everEdited.clear(); lastEvictable = null   // пакет 29: учёт памяти текстур - заново
+        texRetryJob?.cancel(); texRetryJob = null; texReleaseJob?.cancel(); texReleaseJob = null   // 0.7.7
         resetPlayCells(drop = false)   // 0.5.0: текстуры рисунков Play прошлого проекта удаляет clearTextures
         saveJob?.cancel()
         camera = Camera()
@@ -801,11 +821,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _frame.value = 0
         _rows.value = emptyList()
         collapsed = emptySet()
+        knownLayerIds = emptySet()   // 0.8.3: первое построение строк нового проекта не раскрывает его папки
         pivots = emptyMap()
         psdRef = null
         deletedPsd = emptySet()
         _clips.value = emptyMap()
         _markers.value = emptyList()
+        _markerNames.value = emptyMap()
         _scenes.value = emptyList()
         _activeScene.value = null
         _links.value = emptyMap()
@@ -832,6 +854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         videoFrames.release()
         videoThumbs.clear()
         frameThumbs.clear()
+        liveCellThumbs.clear()   // 0.8.4: живые миниатюры рисунков прошлого проекта
         cellCache.clear()
         // спринт 52: состояние спринта 51 тоже не переходит в следующий проект (призраки кальки прошлого проекта
         // попадали в таблицу псевдонимов нового до первого обновления кальки)
@@ -888,10 +911,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.vibetoon.domain.project.PaintSaveBarrier.save(
                 paint = { flushPaintSaves().also { ok -> paintFailed = !ok } },
                 metadata = {
-                    val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors.toMap(), warpGridSizes.toMap(), denseWarps.toMap(), pivotOverrides.toMap(), (if (layers.isEmpty()) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, layers.mapTo(HashSet()) { it.id })),
-                        stackOrder = if (layers.isEmpty()) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, layers.mapTo(HashSet()) { it.id }),
+                    // 0.7.9: множество id слоёв - одно на сохранение (раньше собиралось дважды: для сцен и для порядка стопки)
+                    val liveIds = if (layers.isEmpty()) null else layers.mapTo(HashSet()) { it.id }
+                    val data = ProjectData(m.copy(updatedAt = System.currentTimeMillis()), psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors, warpGridSizes, denseWarps, pivotOverrides, (if (liveIds == null) _scenes.value else com.vibetoon.domain.anim.SceneCanvas.prune(_scenes.value, liveIds)),
+                        stackOrder = if (liveIds == null) stackOrder else com.vibetoon.domain.model.StackOrder.prune(stackOrder, liveIds),
                         meshCells = meshCells.filterKeys { it in meshLayers },
-                        meshDrafts = meshDrafts.filterValues { it.changed })
+                        meshDrafts = meshDrafts.filterValues { it.changed },
+                        markerNames = _markerNames.value)
                     withContext(Dispatchers.IO) { projects.save(data) }
                     // 0.3.9: правки метаданных во время записи (фон, цикл, магнит) не откатываются к снимку начала записи
                     meta = com.vibetoon.domain.project.ProjectBackground.afterSave(meta, data.meta)
@@ -1239,6 +1265,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             _psdName.value = summary.name
             collapsed = LayerTree.defaultCollapsed(summary.layers)
+            knownLayerIds = emptySet()   // 0.8.3: слои PSD - не «новые»: папки, сохранённые свёрнутыми, остаются свёрнутыми
             rebuildLayers()
             selectLayer(null)
             val scene = SceneBuilder.buildTree(roots, canvasW, canvasH, transformsNow(), fit, textIds, leafPivots = pivotOverrides)
@@ -1313,7 +1340,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }, stackOrder)   // пакет 25: явный порядок детей групп - PSD и медиа вперемешку
         textIds = media.filter { it.isText }.map { it.id }.toSet()
         roots = SceneTree.build(layers, pivotOverrides)
+        refreshCameraOverlay()   // 0.8.4; 0.8.6: с глазом камеры и сценой кадра
         pivots = computePivots(roots)
+        // 0.8.3: созданный слой (рисунок, покадровый, «+ Кадр» слоем-рисунком, дубль, вставка, Undo удаления) сразу виден
+        // на таймлайне - свёрнутые папки, в которые он попал, раскрываются
+        val ids = layers.mapTo(HashSet(layers.size * 2)) { it.id }
+        val fresh = com.vibetoon.domain.anim.TimelineReveal.newIds(knownLayerIds, ids)
+        knownLayerIds = ids
+        if (fresh.isNotEmpty()) collapsed = com.vibetoon.domain.anim.TimelineReveal.expandFor(fresh, layers, collapsed)
         rebuildRows()
         val fps = _animation.value.settings.fps
         _audio.value = media.filter { !it.isVisual }.map {
@@ -1568,6 +1602,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     copied += projects.fileOf(pid, item.file)
                     val files = arrayListOf(item.file)
                     for (k in 1 until picked.size) {
+                        // 0.7.9: отмена (закрытие проекта) прерывает копирование до конца пакета, а не после него
+                        ensureActive()
                         val name = "m${id}_c$k.png"   // кадры покадрового слоя: служебные файлы, в библиотеке не видны
                         val dest = projects.mediaFile(pid, name)
                         importer.copy(uris[picked[k]], dest)
@@ -1576,7 +1612,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     item to com.vibetoon.domain.project.SequenceImport.cells(files)
                 }
-                if (projectId != pid || closing) { copied.forEach { it.delete() }; return@launchImport }
+                if (projectId != pid || closing) { withContext(Dispatchers.IO) { copied.forEach { it.delete() } }; return@launchImport }
                 checkpoint("add", force = true)
                 val title = com.vibetoon.domain.project.SequenceImport.title(names[picked[0]])
                 val layer = first.copy(name = title, cells = cells)
@@ -1610,7 +1646,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         else -> "Секвенция импортирована: $frames кадров"
                     })
                 }
-            } catch (t: kotlinx.coroutines.CancellationException) { throw t }
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                // 0.7.9: отменённый импорт секвенции не оставляет в проекте скопированные кадры без слоя (как пакет картинок и GIF)
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { if (!inserted) copied.forEach { it.delete() } }
+                throw t
+            }
             catch (t: Throwable) {
                 if (!inserted) withContext(Dispatchers.IO) { copied.forEach { it.delete() } }
                 Log.e("VT/Media", "sequence import failed", t)
@@ -2290,6 +2330,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * StaticLayout) и загружается обычной текстурой, поэтому работают трансформации и ключи.
      */
     private fun cameraIdNow(): Int = media.firstOrNull { it.kind == MediaKind.CAMERA }?.id ?: -1
+
+    /**
+     * 0.8.6: оверлей камеры (рамка и затемнение) - только если в текущей сцене есть видимый слой «Камера»
+     * (CanvasBounds.cameraPresent): камера выключена глазом или принадлежит другой сцене - холст чистый.
+     */
+    private fun refreshCameraOverlay() {
+        val cam = cameraIdNow()
+        _hasCamera.value = com.vibetoon.domain.render.CanvasBounds.cameraPresent(cam,
+            hiddenByEye = cam >= 0 && hiddenByEye(cam),
+            inScene = cam >= 0 && com.vibetoon.domain.anim.SceneCanvas.visibleIn(_scenes.value, cam,
+                com.vibetoon.domain.anim.SceneMath.at(_scenes.value, _frame.value)?.id ?: -1))
+    }
+
+    /** 0.8.4: постоянные границы кадра на холсте (CanvasBounds.PREF, по умолчанию вкл.) - переключатель в «Действиях». */
+    private val _frameBounds = MutableStateFlow(runCatching { appPrefs().getBoolean(com.vibetoon.domain.render.CanvasBounds.PREF, true) }.getOrDefault(true))
+    val frameBounds: StateFlow<Boolean> = _frameBounds.asStateFlow()
+    fun toggleFrameBounds() {
+        val on = !_frameBounds.value
+        _frameBounds.value = on
+        runCatching { appPrefs().edit().putBoolean(com.vibetoon.domain.render.CanvasBounds.PREF, on).apply() }
+        cameraOverlayNotice(on)
+    }
+
+    /** 0.8.6: серое затемнение за кадром камеры (CanvasBounds.PREF_DIM, по умолчанию вкл.) - рядом с «Границами кадра». */
+    private val _cameraDim = MutableStateFlow(runCatching { appPrefs().getBoolean(com.vibetoon.domain.render.CanvasBounds.PREF_DIM, true) }.getOrDefault(true))
+    val cameraDim: StateFlow<Boolean> = _cameraDim.asStateFlow()
+    fun toggleCameraDim() {
+        val on = !_cameraDim.value
+        _cameraDim.value = on
+        runCatching { appPrefs().edit().putBoolean(com.vibetoon.domain.render.CanvasBounds.PREF_DIM, on).apply() }
+        cameraOverlayNotice(on)
+    }
+
+    /** 0.8.6: без камеры в сцене рамки и затемнения нет - подсказка, почему переключатель ничего не показал. */
+    private fun cameraOverlayNotice(on: Boolean) {
+        if (on && !_hasCamera.value) _state.value = UiState.Message("Рамка и затемнение видны, когда в сцене есть слой «Камера»")
+    }
 
     /** Добавляет слой «Камера» (один на проект): его позиция, масштаб и поворот (с ключами) двигают и приближают весь холст. */
     fun addCameraLayer() {
@@ -3600,7 +3677,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cancelPendingLasso()
         // Мёртвая зона: поворот включается, когда за жест набралось больше 8°, иначе pinch-zoom дрожит углом.
         var rot = 0f
-        if (rotDeg.isFinite() && rotDeg != 0f && appSettings()?.rotateCanvas != false) {
+        // 0.8.0: одна настройка «Поворот холста» из запомненных SharedPreferences (раньше - снимок восьми настроек
+        // PixelModes на каждое событие щипка, 60-120 раз в секунду); значение то же, отказ чтения - поворот включён
+        if (rotDeg.isFinite() && rotDeg != 0f && rotateCanvasEnabled()) {
             if (gestureRotating) rot = rotDeg
             else {
                 gestureRotAcc += rotDeg
@@ -3624,6 +3703,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshBoneOverlay()
         refreshRasterOverlays()
     }
+
+    /** 0.8.0: «Поворот холста двумя пальцами» (rotate_canvas_2f, как PixelModes.rotateCanvas): читается каждый раз, объект настроек - из кэша. */
+    private fun rotateCanvasEnabled(): Boolean = runCatching { appPrefs().getBoolean("rotate_canvas_2f", true) }.getOrDefault(true)
 
     private var gestureRotAcc = 0f
     private var gestureRotating = false
@@ -4472,7 +4554,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (id in base.keys) if (node(id)) add(id)
             for (id in override.keys) if (node(id)) add(id)
             for (id in _animation.value.tracks.keys) if (node(id)) add(id)
-            addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); addAll(ghosts.map { it.id })
+            addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); for (g in ghosts) add(g.id)   // 0.7.8: без промежуточного списка
             addAll(tweenGhostNodes.keys)   // 0.3.5: узлы призраков твиннинга
             addAll(echoById.keys)   // 0.6.4: копии «Отголосков кадров»
         }
@@ -4509,7 +4591,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Экземпляр, через который открыт символ: по нему выравнивается главная сцена вокруг символа. */
     private var symbolEditInstance: Int? = null
 
-    private fun appPrefs() = getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+    // 0.7.8: настройки приложения читаются при скраббинге и в контексте символа на каждом кадре. Android и так отдаёт один
+    // и тот же объект SharedPreferences на имя в процессе - здесь он просто не ищется заново (поиск идёт под общим замком).
+    // Значения не кэшируются: каждый get читает актуальную настройку.
+    @Volatile private var appPrefsCache: android.content.SharedPreferences? = null
+    private fun appPrefs(): android.content.SharedPreferences = appPrefsCache
+        ?: getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).also { appPrefsCache = it }
 
     private fun symbolContextAlpha(): Float = com.vibetoon.domain.render.SymbolContext.opacity(
         appPrefs().getInt("symbol_context_opacity", com.vibetoon.domain.render.SymbolContext.DEFAULT_OPACITY_PERCENT))
@@ -4718,6 +4805,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Во время Play панели (инспектор, эффекты, турбулентность) не пересчитываются каждый кадр: их перерисовка в Compose
         // съедала UI-поток. Значения обновляются при паузе (pause() -> refreshPanelsAfterPlay).
         if (!_playing.value) {
+            refreshCameraOverlay()   // 0.8.6: глаз камеры и сцена кадра - рамка камеры и затемнение
             turbTarget()?.let { id -> if (id in turbLayers) _turb.value = turbEffective(id) }
             refreshFxState()
             // 0.6.3: значения ключей текста на этом кадре - в панель; правка ключей на том же кадре перерисовывает текст
@@ -4728,6 +4816,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         updateSelectionFrame(overlays = false)   // спринт 54: Warp/Mesh/Perspective уже обновил refreshBoneOverlay
         reloadNonResident()   // пакет 29: вытесненные текстуры, снова попавшие в сцену
         if (!_playing.value) pushEvictable()
+        if (!_playing.value) scheduleTextureRelease()   // 0.7.7: скрытые слои и далёкие плашки отдают память GPU
     }
 
     private fun refreshPanelsAfterPlay() {
@@ -4743,8 +4832,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      *  - трек есть, ключа нет -> временная правка кадра (сохранится кнопкой Add Key);
      *  - трека нет -> ручная трансформация base.
      */
-    private fun autoKeyEnabled(): Boolean = getApplication<Application>()
-        .getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean("auto_keyframes", false)
+    private fun autoKeyEnabled(): Boolean = appPrefs().getBoolean("auto_keyframes", false)   // 0.7.8: тот же объект настроек
 
     private fun canAutoKeyTransform(id: Int): Boolean {
         val frame = _frame.value
@@ -5162,7 +5250,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- Undo / Redo
 
-    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors.toMap(), warpSizes = warpGridSizes.toMap(), denseWarps = denseWarps.toMap(), pivots = pivotOverrides.toMap(), scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, meshCells = meshCells, drafts = meshDrafts)
+    // 0.7.9: base и media изменяемые - копируются; остальные поля - неизменяемые карты/списки, хранятся по ссылке
+    // (раньше четыре карты деформаций копировались toMap() на каждой записи истории, при Undo/Redo и автосохранении)
+    private fun snapshot() = Snapshot(HashMap(base), _animation.value, media.toList(), deletedPsd, _clips.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupAnchors = groupDeformationAnchors, warpSizes = warpGridSizes, denseWarps = denseWarps, pivots = pivotOverrides, scenes = _scenes.value, stackOrder = stackOrder, background = meta?.background, markers = _markers.value, markerNames = _markerNames.value, meshCells = meshCells, drafts = meshDrafts)
 
     private fun updateHistoryFlags() {
         _canUndo.value = undoStack.isNotEmpty()
@@ -5241,6 +5331,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun requestHistoryStep(step: com.vibetoon.domain.paint.HistoryStepQueue.Step) {
         if (_playing.value) return
+        // 0.8.1: открыта рамка выделения - Undo/Redo сначала шагают по её правкам (перенос, поворот, масштаб)
+        if (selBox != null && selBoxHistoryStep(step == com.vibetoon.domain.paint.HistoryStepQueue.Step.UNDO)) return
         cancelPendingLasso()
         if (!historySteps.offer(step)) { _state.value = UiState.Message("Слишком много нажатий Undo/Redo подряд: дождитесь выполнения"); return }
         if (historyPump?.isActive == true) return
@@ -5393,6 +5485,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun restore(snap: Snapshot) {
         val oldMedia = media.toList()
+        // 0.7.9: прежний слой по id - один индекс (тот же ответ, что прежний firstOrNull по списку) вместо поиска на каждый слой
+        val oldFirst = com.vibetoon.domain.perf.FirstIndex.of(oldMedia) { it.id }
         val oldTextKeys = textKeySignature()   // 0.6.3: Undo/Redo ключей текста перерисовывает текст
         lastCheckKey = null
         _cropDraft.value = null   // спринт 45: черновик рамки «Обрезки» не переживает Undo/Redo
@@ -5402,13 +5496,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _scenes.value = snap.scenes
         meta = meta?.copy(fps = snap.animation.settings.fps, durationFrames = snap.animation.settings.durationFrames)
         // 0.3.9: Undo/Redo смены фона проекта - холст и экспорт сразу с прежним фоном
+        // 0.8.4: Undo/Redo возвращает флажки линейки и их подписи
+        snap.markers?.let { _markers.value = it }
+        snap.markerNames?.let { _markerNames.value = it }
         com.vibetoon.domain.project.ProjectBackground.restored(meta?.background, snap.background)?.let { bg ->
             meta = meta?.copy(background = bg)
             _projectBg.value = bg
             RenderHost.view?.setBackground(bg.toInt())
         }
         media.clear(); media.addAll(snap.media.map { item ->
-            val current = oldMedia.firstOrNull { it.id == item.id }
+            val current = oldFirst[item.id]
             val versioned = item.id in versionedRasterIds || (current != null && com.vibetoon.domain.raster.RasterVersionPolicy.isVersionPath(current.file))
             com.vibetoon.domain.raster.RasterVersionPolicy.keepCurrentFile(item, current, versioned)
         })
@@ -5418,10 +5515,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _bones.value = snap.bones
         regroup = snap.regroup
         stackOrder = snap.stackOrder
-        groupDeformationAnchors = snap.groupAnchors.toMap()
-        warpGridSizes = snap.warpSizes.toMap()
-        denseWarps = snap.denseWarps.toMap()
-        pivotOverrides = snap.pivots.toMap()
+        // 0.7.9: карты неизменяемые (правка - всегда новая карта), снимок отдаёт их без копии - как fx/meshes/pins
+        groupDeformationAnchors = snap.groupAnchors
+        warpGridSizes = snap.warpSizes
+        denseWarps = snap.denseWarps
+        pivotOverrides = snap.pivots
         warpLayers = snap.warps
         meshLayers = snap.meshes
         meshCells = snap.meshCells
@@ -5435,7 +5533,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.5.9 (дополнение): выделение рисунков - только рисунки, которые есть после Undo/Redo (рамка не висит над пустым местом)
         // и на тех же рисунках, если Undo/Redo сдвинули их (сопоставление по файлу, как при правках)
         _cellPick.value = _cellPick.value?.let { p ->
-            val was = oldMedia.firstOrNull { it.id == p.first }?.cells
+            val was = oldFirst[p.first]?.cells
             val now = cellsOf(p.first)
             if (was != null && now != null) p.first to com.vibetoon.domain.project.FramePick.followed(p.second, was, now) else p
         }.let { com.vibetoon.domain.project.FramePick.pruned(it, ::cellsOf) }
@@ -5459,7 +5557,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // текст, у которого изменилось содержимое, перерисовывается заново
         val newTextKeys = textKeySignature()
         val changedText = media.filter { m ->
-            m.isText && oldMedia.firstOrNull { it.id == m.id }.let { o ->
+            m.isText && oldFirst[m.id].let { o ->
                 o != null && (o.text != m.text || o.textColor != m.textColor || o.font != m.font || o.textSize != m.textSize ||
                     o.gradient != m.gradient || o.gradientAngle != m.gradientAngle || o.fx != m.fx ||
                     o.stroke != m.stroke || o.strokeWidth != m.strokeWidth || o.strokeColor != m.strokeColor ||
@@ -5468,7 +5566,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (changedText.isNotEmpty()) rerenderTexts(changedText)
-        for (m in media) if (m.vector && oldMedia.firstOrNull { it.id == m.id }?.vectors != m.vectors) renderVector(m, save = true)
+        for (m in media) if (m.vector && oldFirst[m.id]?.vectors != m.vectors) renderVector(m, save = true)
         // спринт 63: до подмены рисунков кадров - слои, которые Undo/Redo убрал, откладываются, вернувшиеся снова пишутся
         reconcilePaintQueue("history")
         updateCells(_frame.value)
@@ -5512,6 +5610,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Клип узла (если записи нет - весь проект). */
     fun clipOf(id: Int): Clip = _clips.value[id] ?: defaultClip(id)
 
+    // ---- 0.8.7: плашка группы = отрезок вложенных слоёв ([com.vibetoon.domain.anim.GroupSpan]) ----
+
+    private fun isGroupLayer(id: Int): Boolean = id in groupLayerIds()
+
+    // финальный аудит 0.8.7: id групп - один раз на список слоёв (раньше перебор всех слоёв на каждый вызов: на
+    // протяжке края у выделения из многих слоёв - O(выделение × слои) на событие пальца)
+    private var groupIdsMemo: Pair<List<LayerInfo>, Set<Int>>? = null
+    private fun groupLayerIds(): Set<Int> {
+        val ls = layers
+        groupIdsMemo?.let { (k, v) -> if (k === ls) return v }
+        val ids = ls.filter { it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED }.mapTo(HashSet()) { it.id }
+        groupIdsMemo = ls to ids
+        return ids
+    }
+
+    @Volatile private var groupBarMemo: Triple<List<Any?>, Map<Int, Clip>, Map<Int, IntArray?>>? = null
+
+    /** Содержимое (без ворот) и плашки всех групп - по полному дереву (свёрнутые папки тоже), с кэшем по модели. */
+    private fun groupBarState(): Pair<Map<Int, Clip>, Map<Int, IntArray?>> {
+        val key = listOf<Any?>(layers, _clips.value, duration(), _cellSpans.value, media.size, _animation.value.settings.fps)
+        groupBarMemo?.let { (k, bars, content) -> if (k.size == key.size && k.indices.all { k[it] === key[it] || k[it] == key[it] }) return bars to content }
+        val d = duration()
+        val groupIds = groupLayerIds()
+        if (groupIds.isEmpty()) { groupBarMemo = Triple(key, emptyMap(), emptyMap()); return emptyMap<Int, Clip>() to emptyMap() }
+        val children = layers.filter { it.kind != LayerKind.GROUP_END && (it.id in groupIds || !it.isEmpty) }.groupBy({ it.parentId }, { it.id })
+        val cellsOf = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }
+        val leaf: (Int) -> IntArray? = { id -> com.vibetoon.domain.anim.GroupSpan.leafRange(clipOf(id), cellsOf[id].orEmpty(), d) }
+        val gate: (Int) -> Clip? = { _clips.value[it] }
+        val fallback = _animation.value.settings.fps.coerceAtLeast(1)
+        // финальный аудит 0.8.7: содержимое всех групп - один обход дерева (каждый слой и вложенная группа - один раз)
+        val content = com.vibetoon.domain.anim.GroupSpan.contentAll(groupIds, { children[it].orEmpty() }, { it in groupIds }, leaf, gate, d)
+        val bars = HashMap<Int, Clip>(groupIds.size * 2)
+        for (g in groupIds) bars[g] = com.vibetoon.domain.anim.GroupSpan.barOf(content[g], gate(g), d, fallback)
+        groupBarMemo = Triple(key, bars, content)
+        return bars to content
+    }
+
+    /**
+     * 0.8.7: плашки групп для таймлайна: начало/конец/длина - по вложенным слоям (самый длинный задаёт конец), пустая
+     * группа - короткая плашка (1 секунда), не весь таймлайн. Только вид: рендер, ключи и выгрузка GPU не меняются.
+     */
+    fun groupBars(): Map<Int, Clip> = groupBarState().first
+
+    /** 0.8.7: плашка строки таймлайна: у группы - [groupBars], у слоя - его клип. */
+    fun rowClip(id: Int): Clip = if (isGroupLayer(id)) groupBars()[id] ?: clipOf(id) else clipOf(id)
+
+    /**
+     * 0.8.7: край плашки группы тянут пальцем - «ворота» группы ([com.vibetoon.domain.anim.GroupSpan.trimGate]): обрезка
+     * показа всей группы с этой стороны. Край, отпущенный за содержимое, ворот не ставит; ворота, открытые с обеих
+     * сторон, снимаются. Вся протяжка - одна запись Undo.
+     */
+    private fun dragGroupEdge(id: Int, start: Int, end: Int) {
+        val (bars, content) = groupBarState()
+        val shown = bars[id] ?: return
+        val edge = when { start != shown.start -> 1; end != shown.end -> 2; else -> return }
+        val next = com.vibetoon.domain.anim.GroupSpan.trimGate(_clips.value[id], content[id], edge, if (edge == 1) start else end, duration())
+        if (next == _clips.value[id]) return
+        checkpoint("clip$id")
+        _clips.value = if (next == null) _clips.value - id else _clips.value + (id to next)
+        pushScene()
+        markDirty()
+    }
+
     /** Клип по умолчанию: слой виден весь проект, аудио звучит свою длину. */
     private fun defaultClip(id: Int): Clip {
         val d = duration()
@@ -5532,10 +5693,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Перетаскивание клипа за середину полоски: начало меняется, длительность остаётся. */
     fun moveClipTo(id: Int, newStart: Int) {
-        checkpoint("clipmove$id")
-        val c = clipOf(id)
         // выделено несколько слоёв: все их клипы двигаются на одинаковое число кадров
-        val group = if (id in _selection.value && _selection.value.size > 1) _selection.value else setOf(id)
+        // 0.8.7: плашка группы считается по вложенным слоям - группа без своих ворот не переносится (её плашка едет за
+        // содержимым); ворота группы (обрезка) переносятся вместе с выделенными слоями. Сдвиг - от показанной плашки.
+        val group = (if (id in _selection.value && _selection.value.size > 1) _selection.value else setOf(id))
+            .filterTo(LinkedHashSet()) { !isGroupLayer(it) || _clips.value.containsKey(it) }
+        if (group.isEmpty()) return
+        checkpoint("clipmove$id")
+        val c = rowClip(id)
         // 0.4.3: с «Авто-длиной таймлайна» плашка (и плашка, растянутая до конца проекта) едет вправо за конец -
         // проект удлиняется вживую, пока палец тянет; плашка, стоявшая у конца, уехав влево, укорачивает проект до
         // остального содержимого (как правый край в [setClip]). Длина, плашки и сцены - в той же записи Undo «clipmove».
@@ -5550,8 +5715,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (d != d0) applyContentDuration(d)   // плашки у конца тянутся за ним - ниже двигаемые ставятся из снимка [before]
         }
         for ((g, gc) in before) storeClip(g, gc.copy(start = gc.start + delta, end = gc.end + delta))
+        followClipKeys(before.keys, delta)   // 0.7.7: ключи слоя едут вместе с плашкой (та же запись Undo «clipmove»)
         pushScene()
         markDirty()
+    }
+
+    /**
+     * 0.7.7 (дополнение): плашки слоёв [ids] перенесены на [delta] кадров - все их ключи едут вместе с ними: дорожки слоя
+     * (трансформация, эффекты, деформеры, путь, текст), ключи громкости аудио/видео, ключи времени символа. Покадровый
+     * слой - нет: его рисунки при переносе плашки стоят на месте, а ключи привязаны к рисункам.
+     */
+    private fun followClipKeys(ids: Collection<Int>, delta: Int) {
+        if (delta == 0) return
+        val layers = ids.filter { id -> media.firstOrNull { it.id == id }?.cells.isNullOrEmpty() }
+        if (layers.isEmpty()) return
+        val anim = _animation.value
+        val tracks = com.vibetoon.domain.anim.KeyFollow.shiftLayers(anim.tracks, layers, delta)
+        if (tracks !== anim.tracks) _animation.value = anim.copy(tracks = tracks)
+        var sound = false
+        for (id in layers) {
+            val i = media.indexOfFirst { it.id == id }
+            if (i < 0) continue
+            val m = media[i]
+            if (m.volKeys.isEmpty() && m.timeKeys.isEmpty()) continue
+            media[i] = m.copy(volKeys = com.vibetoon.domain.anim.KeyFollow.shiftVolume(m.volKeys, delta),
+                timeKeys = com.vibetoon.domain.anim.KeyFollow.shiftTime(m.timeKeys, delta))
+            if (m.volKeys.isNotEmpty()) sound = true
+            if (m.timeKeys.isNotEmpty()) runCatching { updateSymbols(_frame.value) }
+        }
+        if (sound) pushAudioMix()
     }
 
     // ---- маркеры и быстрая навигация ----
@@ -5574,9 +5766,55 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleMarker() {
         val f = _frame.value
         val cur = _markers.value
-        _markers.value = if (f in cur) cur - f else (cur + f).sorted()
-        markDirty()
+        // 0.8.4: флажок ставится/убирается одной записью Undo; убранный - вместе с подписью
+        if (f in cur) TimelineFlags.remove(cur, _markerNames.value, f).let { (l, n) -> setFlags(l, n, "Флажок убран") }
+        else setFlags(TimelineFlags.add(cur, f), _markerNames.value, null)
     }
+
+    /**
+     * 0.8.4: правка флажков линейки - одна запись Undo/Redo, проект помечается изменённым; без изменений - ничего.
+     * Флажки - разметка времени (музыка, позы): сцена и кэши рендера не пересобираются.
+     */
+    private fun setFlags(list: List<Int>, names: Map<Int, String>, note: String?) {
+        val (l, n) = TimelineFlags.normalize(list, names)
+        if (l == _markers.value && n == _markerNames.value) return
+        checkpoint("flags", force = true)
+        _markers.value = l
+        _markerNames.value = n
+        markDirty()
+        updateHistoryFlags()
+        if (note != null) _state.value = UiState.Message(note)
+    }
+
+    /** 0.8.4: поставить флажок на кадре [frame] (тап по пустой линейке в режиме флажков, меню). */
+    fun addFlagAt(frame: Int) {
+        if (frame < 0 || frame >= duration()) return
+        setFlags(TimelineFlags.add(_markers.value, frame), _markerNames.value, null)
+    }
+
+    /** 0.8.4: перенести флажок [from] на кадр [to] (долгое нажатие на флажок и перетаскивание по линейке). */
+    fun moveFlag(from: Int, to: Int) {
+        val r = TimelineFlags.move(_markers.value, _markerNames.value, from, to, duration()) ?: return
+        setFlags(r.first, r.second, null)
+    }
+
+    /** 0.8.4: подпись флажка [frame]; пустая - подпись убирается. */
+    fun renameFlag(frame: Int, name: String) {
+        val n = TimelineFlags.rename(_markers.value, _markerNames.value, frame, name) ?: return
+        setFlags(_markers.value, n, null)
+    }
+
+    /** 0.8.4: убрать флажок [frame] (меню флажка). */
+    fun deleteFlag(frame: Int) {
+        if (frame !in _markers.value) return
+        TimelineFlags.remove(_markers.value, _markerNames.value, frame).let { (l, n) -> setFlags(l, n, "Флажок убран") }
+    }
+
+    /** 0.8.4: перейти к флажку [frame] (меню флажка, список флажков). */
+    fun goToFlag(frame: Int) { if (frame in _markers.value) scrubTo(frame) }
+
+    /** 0.8.4: подпись флажка для меню и линейки. */
+    fun flagTitle(frame: Int): String = TimelineFlags.title(_markers.value, _markerNames.value, frame)
 
     fun jumpMarker(forward: Boolean) {
         val f = _frame.value
@@ -5591,24 +5829,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun splitSelected() {
         val pid = projectId ?: return
         if (_playing.value) return
+        // 0.8.4: выделены рисунки покадрового слоя - режутся их экспозиции на плейхеде (TimelineSplit.cells)
+        _cellPick.value?.let { (lid, picked) ->
+            val m = media.firstOrNull { it.id == lid && it.cells.isNotEmpty() }
+            if (m != null && picked.isNotEmpty()) {
+                if (isLockedId(lid)) { lockedNotice(); return }
+                splitCells(pid, m, picked); return
+            }
+        }
         val ids = _selection.value.ifEmpty { _selected.value?.let { setOf(it) }.orEmpty() }
         if (ids.isEmpty()) return
         if (ids.any { isLockedId(it) }) { lockedNotice(); return }
         val frame = _frame.value
-        // Нельзя разрезать часть выделения молча: сначала валидируем всю операцию.
-        val items = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }
-        if (items.size != ids.size || items.any { it.kind !in setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.TEXT, MediaKind.AUDIO) }) {
+        // 0.8.4: ножницы по выделению - режутся все плашки, внутри которых плейхед, одной записью Undo; остальные
+        // выделенные слои (плейхед вне плашки, слой PSD) не меняются и перечислены в подсказке. Раньше - всё или ничего.
+        val kinds = setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.TEXT, MediaKind.AUDIO)
+        val items = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }.filter { it.kind in kinds }
+        if (items.isEmpty()) {
             _state.value = UiState.Message("Разрезать пока можно картинки, видео, текст и аудио (слои PSD - позже)"); return
         }
-        val halves = com.vibetoon.domain.project.ClipSplit.split(items.map { clipOf(it.id) }, frame)
-        if (halves == null) {
-            _state.value = UiState.Message("Поставьте плейхед внутри клипа каждого выбранного слоя"); return
+        val inside = com.vibetoon.domain.project.TimelineSplit.clipsInside(items.map { clipOf(it.id) }, frame)
+        if (inside.isEmpty()) {
+            _state.value = UiState.Message("Плейхед вне плашек выбранных слоёв: поставьте его внутри плашки"); return
         }
         checkpoint("split", force = true)
         val copies = ArrayList<MediaItem>()
-        for ((item, parts) in items.zip(halves)) {
+        val splitPairs = ArrayList<Pair<Int, Int>>()   // 0.8.7: (исходная часть, новая часть)
+        for ((index, parts) in inside) {
+            val item = items[index]
             val id = item.id
             val newId = nextMediaId()
+            splitPairs += id to newId
             val copy = item.copy(id = newId)
             media += copy; copies += copy
             _clips.value = _clips.value + (id to parts.first) + (newId to parts.second)
@@ -5618,15 +5869,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             fxLayers[id]?.let { fxLayers = fxLayers + (newId to it); copyEffectTracks(id, newId) }
             layerProps[id]?.let { setProps(layerProps + (newId to it)) }
+            // 0.8.7: вторая часть разрезанного слоя остаётся в той же группе (раньше уходила в корень дерева - группа
+            // «теряла» часть слоя, а её плашка - конец)
+            val parent = layers.firstOrNull { it.id == id }?.parentId ?: -1
+            if (parent != -1) regroup = regroup.filter { it.first != newId } + (newId to parent)
         }
-        rebuildLayers(); pushScene()
+        rebuildLayers()
+        // 0.8.7: и встаёт в стопке сразу над исходной частью
+        // финальный аудит 0.8.7: порядок всех частей считается на локальном списке, пересборка слоёв - одна (раньше по
+        // одной на каждый разрезанный слой). StackOrder.apply переставляет только братьев, а у изменённой группы порядок
+        // перечисляет всех детей - список совпадает с тем, что дала бы пересборка после каждой части.
+        var stackLs = layers
+        var order = stackOrder
+        for ((src, copyId) in splitPairs) com.vibetoon.domain.model.StackOrder.place(stackLs, order, copyId, src, above = true)?.let {
+            order = it; stackLs = com.vibetoon.domain.model.StackOrder.apply(stackLs, it)
+        }
+        if (order !== stackOrder) { stackOrder = order; rebuildLayers() }
+        pushScene()
         for (copy in copies.filter { it.isVisual }) viewModelScope.launch {
             withContext(decodeDispatcher) { runCatching { uploadTextureFor(pid, copy) } }
             RenderHost.view?.requestRender()
         }
         applySelection(copies.mapTo(LinkedHashSet()) { it.id }, copies.last().id)
         markDirty()
-        _state.value = UiState.Message("Разрезано клипов: ${copies.size}")
+        val skipped = ids.size - copies.size
+        _state.value = UiState.Message(if (skipped > 0) "Разрезано клипов: ${copies.size} · без изменений: $skipped (плейхед вне плашки или слой не режется)" else "Разрезано клипов: ${copies.size}")
+    }
+
+    /**
+     * 0.8.4: ножницы по выделенным рисункам покадрового слоя: экспозиция каждого выделенного рисунка, внутри которой
+     * плейхед, делится - с плейхеда начинается копия рисунка (свой файл, её можно перерисовать отдельно). Одна запись Undo;
+     * несохранённый штрих сначала пишется в файл (копия - с ним).
+     */
+    private fun splitCells(pid: String, m: MediaItem, picked: Set<Int>) {
+        val frame = _frame.value
+        if (com.vibetoon.domain.project.TimelineSplit.cellsToCut(m.cells, picked, frame, duration()) == 0) {
+            _state.value = UiState.Message("Плейхед вне выделенных рисунков: поставьте его внутри экспозиции рисунка"); return
+        }
+        pendingEntryBegin()
+        viewModelScope.launch {
+            val names = ArrayList<String>()
+            try {
+                if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
+                val cur = media.firstOrNull { it.id == m.id } ?: return@launch
+                val r = com.vibetoon.domain.project.TimelineSplit.cells(cur.cells, picked, frame, duration()) { _ -> newCellName(cur).also { names += it }.let { "assets/$it" } }
+                    ?: return@launch
+                val ok = withContext(Dispatchers.IO) {
+                    r.copies.all { (from, to) -> runCatching { projects.fileOf(pid, from).copyTo(projects.fileOf(pid, to), overwrite = true) }.isSuccess }
+                }
+                if (!ok || projectId != pid || media.firstOrNull { it.id == m.id }?.cells != cur.cells) {
+                    withContext(Dispatchers.IO) { for ((_, to) in r.copies) projects.fileOf(pid, to).delete() }
+                    _state.value = UiState.Message(if (!ok) "Не удалось скопировать рисунок" else "Слой изменился: кадр не добавлен"); return@launch
+                }
+                commitCellEdit(m.id, com.vibetoon.domain.project.FrameRipple.Edit(r.cells, r.target, duration()), "Разрезано рисунков: ${r.copies.size} (кадр ${frame + 1})")
+                followFxCells(m.id, r.copies.groupBy({ it.first }, { it.second }), keepOld = true)   // копия - с эффектами рисунка
+            } finally {
+                cellNamesInFlight.removeAll(names.toSet())
+                pendingEntryEnd()
+            }
+        }
     }
 
     /**
@@ -5766,7 +6067,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- глаз, замок, имя, копирование, очистка (контекстное меню слоя) ----
 
-    private fun hiddenIds(): Set<Int> = layerProps.filterValues { !it.visible }.keys + symbolHidden(_editingSymbol.value)
+    // 0.7.8: hiddenIds вызывается на каждом кадре Play и скраббинга (transformsNow) - раньше каждый раз новый фильтр
+    // всех свойств слоёв и новое объединение множеств. Результат - чистая функция двух неизменяемых значений: карты
+    // свойств слоёв (новая карта при любой правке глаза/замка/имени, загрузке, Undo) и множества symbolHidden (у него свой
+    // кэш - тот же объект при попадании). RefMemo2 сравнивает их по ссылке и сбрасывается сам при смене любого из них.
+    private val hiddenIdsMemo = com.vibetoon.domain.perf.RefMemo2<Map<Int, LayerProps>, Set<Int>, Set<Int>> { props, sym ->
+        props.filterValues { !it.visible }.keys + sym
+    }
+    private fun hiddenIds(): Set<Int> = hiddenIdsMemo.get(layerProps, symbolHidden(_editingSymbol.value))
     fun isLockedId(id: Int): Boolean = layerProps[id]?.locked == true
     private var lockNoticeAt = 0L
     /** Показать временную подсказку на плашке (гаснет сама). */
@@ -6220,10 +6528,137 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (_export.value !is ExportUi.Running && !appBackground) _state.value = UiState.Message(
                 if (w.tooLarge) "Картинка слоя больше предела GPU: слой показан без обновления. Уменьшите её размер"
                 else "Не хватает памяти GPU: часть слоёв временно показана без обновления. Скройте лишние слои - показ восстановится сам"
-            )
+            ).also { if (!w.tooLarge) gpuWarning = it }
         }
         if (out.evicted.isNotEmpty()) Log.i("VT/Tex", "evicted ${out.evicted.size} textures (${com.vibetoon.domain.render.TextureBudget.mb(com.vibetoon.render.TextureMemoryHost.usedBytes)}/${com.vibetoon.domain.render.TextureBudget.mb(com.vibetoon.render.TextureMemoryHost.budgetBytes)} MB)")
+        // 0.7.7: память освободилась (вытеснение, скрытый слой, далёкая плашка) - загрузки, ждавшие места, повторяются сразу
+        val freedRoom = (out.evicted.isNotEmpty() || forms.any { it.kind == com.vibetoon.domain.render.TextureEvents.EVICTED }) && residency.freed()
+        // 0.7.7: загрузка не поместилась - бюджет растёт, если у устройства есть свободная память, и освобождаются
+        // текстуры скрытых слоёв и далёких от кадра плашек (не дожидаясь перезапуска)
+        if (all.any { it.kind == com.vibetoon.domain.render.TextureEvents.REJECTED_BUDGET }) onTextureBudgetRejected()
+        if (freedRoom) dismissGpuWarning()
         reloadNonResident()
+        scheduleTextureRetry()
+    }
+
+    /** 0.7.7: показанное предупреждение «Не хватает памяти GPU» (null - не показывалось). */
+    private var gpuWarning: UiState.Message? = null
+
+    /** 0.7.7: место освободилось и загрузки повторяются - предупреждение «Не хватает памяти GPU» убирается с холста. */
+    private fun dismissGpuWarning() {
+        val w = gpuWarning ?: return
+        gpuWarning = null
+        if (_state.value === w) _state.value = UiState.Idle
+    }
+
+    private var lastBudgetGrowAt = Long.MIN_VALUE
+    private var texRetryJob: kotlinx.coroutines.Job? = null
+    private var texReleaseJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * 0.7.7 (Honor Pad 10): отказ по бюджету. 1) Если у устройства сейчас есть свободная память, бюджет поднимается
+     * (TextureBudget.grow, не чаще раза в 2 с) и ждавшие места загрузки повторяются сразу. 2) Без задержки освобождаются
+     * текстуры скрытых слоёв и далёких от кадра плашек (TextureRelease) - их события «вытеснена» тоже запускают повтор.
+     */
+    private fun onTextureBudgetRejected() {
+        val now = SystemClock.uptimeMillis()
+        if (lastBudgetGrowAt == Long.MIN_VALUE || now - lastBudgetGrowAt >= 2_000L) {
+            lastBudgetGrowAt = now
+            val grown = RenderHost.view?.growTextureBudget()
+            if (grown != null) {
+                Log.i("VT/Tex", "texture budget raised to ${com.vibetoon.domain.render.TextureBudget.mb(grown)} MB (device has free memory)")
+                if (residency.freed()) dismissGpuWarning()
+            }
+        }
+        scheduleTextureRelease(urgent = true)
+    }
+
+    /**
+     * 0.7.7: повтор отклонённых по бюджету загрузок по таймеру, даже если кадр стоит и новая сцена не собирается
+     * (раньше повтор шёл только из pushScene: скрыли слои сразу после предупреждения - и показ не возвращался).
+     */
+    private fun scheduleTextureRetry() {
+        if (texRetryJob?.isActive == true || projectId == null) return
+        val sc = scene ?: return
+        val wanted = if (formQueue.isNotEmpty() || formProvisional.isNotEmpty()) symbolMemberTextureIds(sc.textureIds) else sc.textureIds
+        val at = residency.nextRetryAt(wanted) ?: return
+        texRetryJob = viewModelScope.launch {
+            kotlinx.coroutines.delay((at - SystemClock.uptimeMillis()).coerceIn(50L, 10_000L))
+            texRetryJob = null
+            reloadNonResident()
+            scheduleTextureRetry()
+        }
+    }
+
+    /** 0.7.7: освобождение текстур скрытых слоёв и далёких плашек - после сборки сцены, с задержкой (щелчки глазом подряд). */
+    private fun scheduleTextureRelease(urgent: Boolean = false) {
+        if (projectId == null || _playing.value || exportPinTextures) return
+        texReleaseJob?.cancel()
+        texReleaseJob = viewModelScope.launch {
+            if (!urgent) kotlinx.coroutines.delay(com.vibetoon.domain.render.TextureRelease.DELAY_MS)
+            releaseHiddenTextures()
+        }
+    }
+
+    /** 0.7.7: родитель каждого слоя по текущему дереву (кэш до следующей пересборки списка слоёв). */
+    private var texParentsOf: List<LayerInfo>? = null
+    private var texParentsMap: Map<Int, Int> = emptyMap()
+    private fun texParents(): Map<Int, Int> {
+        if (texParentsOf !== layers) { texParentsMap = layers.associate { it.id to it.parentId }; texParentsOf = layers }
+        return texParentsMap
+    }
+
+    /** 0.7.7: слой (или любая его группа) выключен глазом. */
+    private fun hiddenByEye(id: Int, parents: Map<Int, Int> = texParents()): Boolean =
+        com.vibetoon.domain.render.TextureRelease.hidden(id, { parents[it]?.takeIf { p -> p >= 0 } }, { layerProps[it]?.visible != false })
+
+    /** 0.7.7: расстояние (кадры) от текущего кадра до плашки слоя с учётом плашек его групп. */
+    private fun plateDistance(id: Int, f: Int, parents: Map<Int, Int>, clips: Map<Int, com.vibetoon.domain.project.Clip>): Int =
+        com.vibetoon.domain.render.TextureRelease.chainDistance(id, f, { parents[it]?.takeIf { p -> p >= 0 } }, { clips[it] })
+
+    /**
+     * 0.7.7: просит рендерер освободить текстуры скрытых слоёв и символов, а при занятой памяти - и слоёв, чьи плашки
+     * далеко от кадра (TextureRelease). Только восстановимые (список вытесняемых), не из текущей сцены; участники и формы
+     * видимых символов закреплены. Освобождённые вернутся сами, когда слой снова окажется в сцене.
+     */
+    private fun releaseHiddenTextures() {
+        val view = RenderHost.view ?: return
+        if (projectId == null || _playing.value || exportPinTextures || appBackground || _export.value is ExportUi.Running) return
+        val sc = scene ?: return
+        val evictable = lastEvictable ?: return
+        if (evictable.isEmpty()) return
+        val sceneSet = sc.textureIds.toHashSet()
+        val parents = texParents()
+        val f = _frame.value
+        val clips = _clips.value
+        val far = com.vibetoon.domain.render.TextureRelease.farFrames(_animation.value.settings.fps)
+        val used = com.vibetoon.render.TextureMemoryHost.usedBytes
+        val budget = com.vibetoon.render.TextureMemoryHost.budgetBytes
+        val pressure = com.vibetoon.domain.render.TextureRelease.pressure(used, budget, residency.waitingForRoom)
+        val hidden = { id: Int -> hiddenByEye(id, parents) }
+        val dist = { id: Int -> plateDistance(id, f, parents, clips) }
+        val instances = formInstances().map { (inst, def) -> inst.id to def.id }
+        val freeDefs = com.vibetoon.domain.render.TextureRelease.releasableDefs(instances, sceneSet, hidden, dist, far, pressure)
+        // участники символов: освобождаются вместе со своим символом; участники остальных символов (и тех, чьи формы
+        // сейчас снимаются) закреплены - иначе форма снялась бы пустой
+        val keep = HashSet<Int>()
+        val freeMembers = HashSet<Int>()
+        val queuedDefs = HashSet<Int>().apply { formQueue.toList().forEach { add(it.def) }; formProvisional.keys.forEach { add(it.def) } }
+        for ((_, def) in instances.distinctBy { it.second }) {
+            val mem = symbolMembers(def)
+            if (def in freeDefs && def !in queuedDefs) freeMembers += mem else keep += mem
+        }
+        for (d in queuedDefs) keep += symbolMembers(d)
+        val nonRes = residency.nonResident
+        val mediaIds = media.mapTo(HashSet()) { it.id }
+        val cands = evictable.filter { it < FORM_TEX_BASE && it in mediaIds && it !in nonRes && !playCells.owns(it) }
+        val planned = com.vibetoon.domain.render.TextureRelease.plan(cands.filter { it !in freeMembers }, sceneSet, keep, hidden, dist, far, used, budget, residency.waitingForRoom)
+        val members = cands.filter { it in freeMembers && it !in sceneSet }
+        val forms = com.vibetoon.domain.render.TextureRelease.formsOf(formCache.texDefs(), freeDefs - queuedDefs, formCache.texIdsOf(pinnedForms()))
+        val ids = (planned.asList() + members + forms.asList()).distinct().toIntArray()
+        if (ids.isEmpty()) return
+        Log.i("VT/Tex", "release ${ids.size} textures (hidden/far: layers ${planned.size}, symbol members ${members.size}, forms ${forms.size})")
+        view.releaseTextures(ids)
     }
 
     /** Вытесненные (и отклонённые, когда пришло время повтора) текстуры слоёв текущей сцены загружаются заново. */
@@ -6372,19 +6807,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else { prim[k] = src; floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f).copyInto(rects, k * 8) }
             k++
         }
+        val parents = texParents()
         for ((i, p) in list.withIndex()) {
             val (inst, def) = p
             val key = formKey(inst, def, f)
             ids[i] = inst.id
+            // 0.7.7: скрытый глазом экземпляр не заказывает формы (иначе освобождённая форма скрытого символа снималась
+            // заново и снова занимала память GPU); запасная картинка - из уже готовых
+            val hid = hiddenByEye(inst.id, parents)
             val full = formCache.fresh(key)
             val draft = if (full == null && draftOn) formCache.fresh(key.asDraft()) else null
             val fresh = full ?: draft
             val shownKey = if (full == null && draft != null) key.asDraft() else key
-            if (fresh == null) requestForm(if (draftOn) key.asDraft() else key, urgent = true)
+            if (fresh == null && !hid) requestForm(if (draftOn) key.asDraft() else key, urgent = true)
             // спринт 47: пока смесь двух форм не готова - ближайшая из двух форм (не устаревшая и не чужая)
             val near = if (key.blended) SymbolFormCache.Key(def.id, if (key.mix * 2 >= com.vibetoon.domain.project.SymbolForms.MIX_STEPS) key.to else key.local, key.crop) else null
             val nearForm = near?.let { k -> formCache.fresh(k) ?: (if (draftOn) formCache.fresh(k.asDraft()) else null) }
-            if (fresh == null && near != null && nearForm == null) requestForm(if (draftOn) near.asDraft() else near, urgent = true)
+            if (fresh == null && near != null && nearForm == null && !hid) requestForm(if (draftOn) near.asDraft() else near, urgent = true)
             // запасная картинка: прошлая форма этого экземпляра, иначе любая готовая форма символа (не пустота)
             val back = near?.let { k -> nearForm?.let { k to it } } ?: formShown[inst.id]?.let { k -> formCache.any(k)?.let { k to it } } ?: formCache.any(key)?.let { key to it }
                 ?: formCache.anyOf(def.id, key.crop, markerFrames(def))
@@ -6398,9 +6837,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // пересобирается после каждой готовой формы - раньше каждый раз заново ставились в очередь 19 форм на экземпляр)
             if (_playing.value && f != lookaheadFrame) {
                 // спринт 47: каждый из ближайших 12 кадров (смеси перехода идут подряд), дальше - реже
-                for (d in 1..12) requestAhead(formKey(inst, def, f + d), draftOn)
+                // 0.7.7: скрытый глазом экземпляр - без упреждения
+                if (!hid) for (d in 1..12) requestAhead(formKey(inst, def, f + d), draftOn)
                 val step = maxOf(1, _animation.value.settings.fps / 8)
-                for (d in 2..8) requestAhead(formKey(inst, def, f + 12 + d * step), draftOn)
+                if (!hid) for (d in 2..8) requestAhead(formKey(inst, def, f + 12 + d * step), draftOn)
             }
         }
         if (_playing.value) lookaheadFrame = f
@@ -6589,10 +7029,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Формы на экране сейчас (не вытесняются по бюджету). */
     private fun pinnedForms(): Set<SymbolFormCache.Key> {
-        val out = HashSet<SymbolFormCache.Key>(formShown.values)
+        // 0.7.7: закреплены только формы экземпляров, показанных в текущей сцене. Раньше - всех экземпляров, даже
+        // скрытых глазом и с плашкой далеко от кадра: их формы не вытеснялись никогда, и скрытие символа не освобождало
+        // память GPU. Без сцены (до первой сборки) - как раньше, все экземпляры.
+        val shown = scene?.textureIds?.toHashSet()
+        val out = HashSet<SymbolFormCache.Key>()
+        for ((inst, key) in formShown) if (shown == null || inst in shown) out += key
         out += exportPinnedForms   // пакет 29: формы, которые использует идущий экспорт
         val f = _frame.value
-        for ((inst, def) in formInstances()) out += formKey(inst, def, f)
+        for ((inst, def) in formInstances()) if (shown == null || inst.id in shown) out += formKey(inst, def, f)
         return out
     }
 
@@ -6627,7 +7072,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!draft) { this.requestForm(key, urgent); return }
             if (formCache.fresh(key) == null) this.requestForm(key.asDraft(), urgent)
         }
+        val parents = texParents()
         for ((inst, def) in formInstances()) {
+            if (hiddenByEye(inst.id, parents)) continue   // 0.7.7: скрытый глазом символ не снимается заранее (память GPU)
             val crop = formCrop(inst.id)
             requestForm(formKey(inst, def, f), urgent = true)
             for (k in inst.timeKeys) requestForm(formKey(inst, def, k.frame), urgent = false)
@@ -7423,7 +7870,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (mv.isNotEmpty()) {
             for ((id, cells) in cellMoves) {
                 val k = media.indexOfFirst { it.id == id }
-                if (k >= 0) { media[k] = media[k].copy(cells = cells); cellShown.remove(id) }
+                if (k >= 0) {
+                    val oldCells = media[k].cells
+                    media[k] = media[k].copy(cells = cells); cellShown.remove(id)
+                    followCellKeys(id, oldCells, duration(), cells)   // 0.7.7: ключи участника едут вместе с рисунками формы
+                }
             }
             _clips.value = SymbolForms.moveClips(_clips.value, mem, old, next, mv, maxOf(media[i].symDur, duration()))
             for (k in media.indices) {
@@ -7431,6 +7882,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (it.kind == MediaKind.SYMBOL && it.symRef == gid && it.timeKeys.isNotEmpty()) media[k] = it.copy(timeKeys = SymbolForms.remapKeys(it.timeKeys, mv))
             }
             invalidateForms()
+            // 0.8.3: рисунки участников переехали - полоски рисунков таймлайна (cellMap/cellSpans) пересчитываются сразу
+            if (cellMoves.isNotEmpty()) rebuildLayers()
             pushScene(); updateCells(_frame.value)
         }
         if (nextSel != null) _markerSel.value = nextSel
@@ -8235,7 +8688,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!cellShown.containsKey(id)) cellShown[id] = media[i].file
         followMeshOwner(id, media[i].cells, cells, media[i].file, renamed)   // 0.5.9: сетка остаётся у своего рисунка
         followPick(id, media[i].cells, cells, renamed)   // 0.5.9 (дополнение): рамка выделения - на тех же рисунках
+        val oldCells = media[i].cells
         media[i] = media[i].copy(cells = cells)
+        followCellKeys(id, oldCells, duration(), cells)   // 0.7.7: ключи едут вместе со своими рисунками
         followFxCells(id, renamed.mapValues { listOf(it.value) }, keepOld = false)   // 0.5.9 (дополнение): и эффекты рисунка
         rebuildLayers()
         markDirty()
@@ -8249,7 +8704,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * до нового конца.
      */
     private fun commitCellEdit(id: Int, edit: com.vibetoon.domain.project.FrameRipple.Edit, message: String, undoKey: String? = null,
-                               allowShrink: Boolean = false) {
+                               allowShrink: Boolean = false, reveal: IntArray? = null, revealIfOutside: Boolean = false,
+                               clipAfter: Clip? = null) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
         // 0.5.6: подтяжка («−») и другие правки рисунков меняют рисунок под плейхедом через updateCells, без setFrame -
@@ -8273,12 +8729,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             applyContentDuration(target)
             note = "$message · проект укорочен до $target кадров"
         }
+        val oldCells = media[i].cells
         media[i] = media[i].copy(cells = edit.cells)
+        followCellKeys(id, oldCells, oldDuration, edit.cells)   // 0.7.7: ключи едут вместе со своими рисунками
+        // 0.8.3: рисунок встал за край плашки слоя (плашка на отрезке, например между флажками) - плашка растёт ровно до
+        // него в той же записи Undo; иначе новый рисунок скрыт и на холсте, и на таймлайне ([TimelineReveal.coverClip])
+        if (reveal != null) _clips.value[id]?.let { c ->
+            com.vibetoon.domain.anim.TimelineReveal.coverClip(c, reveal[0], reveal[1], duration(), revealIfOutside)?.let { grown ->
+                storeClip(id, grown)
+                note = "$note · плашка слоя: кадры ${grown.start + 1}–${grown.end}"
+            }
+        }
+        // 0.8.7: плашка слоя после протяжки ручки рисунка (FrameStretch.followClip) - в той же записи Undo
+        if (clipAfter != null && _clips.value.containsKey(id)) {
+            val c = Clip.clamped(clipAfter.start, clipAfter.end, duration(), clipAfter)
+            if (c != _clips.value[id]) { storeClip(id, c); note = "$note · плашка слоя: кадры ${c.start + 1}–${c.end}" }
+        }
         rebuildLayers()
         pushScene()
         markDirty()
         if (edit.target != _frame.value) setFrame(edit.target) else { updateCells(edit.target); refreshOnion() }
         _state.value = UiState.Message(note)
+    }
+
+    /**
+     * 0.7.7 (дополнение): рисунки слоя [id] переехали ([old] при длине проекта [oldDuration] -> [new] при текущей) -
+     * ключи всех дорожек слоя (трансформация, эффекты, сетка, пины, Warp, перспектива, путь, текст) едут вместе со
+     * своими рисунками ([com.vibetoon.domain.anim.KeyFollow]). Вызывается после checkpoint правки рисунков: Undo/Redo
+     * возвращают рисунки и ключи одним шагом.
+     */
+    private fun followCellKeys(id: Int, old: List<FrameCell>, oldDuration: Int, new: List<FrameCell>) {
+        if (old == new) return
+        val anim = _animation.value
+        val tracks = com.vibetoon.domain.anim.KeyFollow.followCells(anim.tracks, id, old, oldDuration, new, duration())
+        if (tracks !== anim.tracks) _animation.value = anim.copy(tracks = tracks)
     }
 
     /**
@@ -8304,7 +8788,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.4.8: правая ручка рисунка из группы - будущая длина проекта для всей группы
         if (edge == 2) groupPick(m)?.takeIf { start in it }?.let { g ->
             val cur = m.cells.firstOrNull { it.start == start } ?: return null
-            val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, g, value.coerceIn(1, MAX_FRAME_HOLD) - FrameMath.lengthOf(m.cells, cur, duration()),
+            val gl = FrameMath.lengthOf(m.cells, cur, duration())
+            val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, g, value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(gl)) - gl,
                 duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD, pull = pullOnShrink(), keepTail = autoLengthOn()) ?: return null
             return durationAfterCells(m.id, m.cells, r.edit, allowShrink = true).takeIf { it != duration() }
         }
@@ -8316,12 +8801,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cur = m.cells.firstOrNull { it.start == start } ?: return null
         return when (edge) {
             2 -> {
-                val len = value.coerceIn(1, MAX_FRAME_HOLD)
-                if (len == FrameMath.lengthOf(m.cells, cur, duration())) null
+                val len0 = FrameMath.lengthOf(m.cells, cur, duration())
+                val len = value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(len0))   // 0.8.7: как resizeFrameCell
+                if (len == len0) null
                 else com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
                     pull = pullOnShrink(), keepTail = autoLengthOn())
             }
-            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
+            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                com.vibetoon.domain.project.FrameStretch.dragLimit(FrameMath.lengthOf(m.cells, cur, duration())))
             else -> null
         }
     }
@@ -8355,7 +8842,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Режим «отдельные слои-рисунки» (Рисунок 1, Рисунок 2... лесенкой): выбранная картинка без своих кадров, но со
      * своей плашкой. Иначе - рисунки на одной дорожке (кадры слоя).
      */
-    private fun drawingLayerMode(m: MediaItem): Boolean = FrameMath.layerMode(m.cells.size, m.id in _clips.value)
+    // 0.8.6: плашка «Умной длины» нового слоя (Clip.auto) не делает слой слоем-рисунком
+    private fun drawingLayerMode(m: MediaItem): Boolean = FrameMath.layerMode(m.cells.size, _clips.value[m.id]?.let { !it.auto } == true)
 
     /** Плашки слоёв-рисунков рядом с [anchor] (та же группа): картинки со своей плашкой, видимые (глаз), не фон. */
     private fun drawingSpans(anchor: Int?): List<com.vibetoon.domain.project.OnionSkin.Span> {
@@ -8364,7 +8852,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val parent = anchor?.let { parentOf[it] } ?: -1
         val hidden = hiddenIds()
         val clips = _clips.value
-        return media.filter { it.kind == MediaKind.IMAGE && !it.background && it.id in clips && it.id !in hidden && (parentOf[it.id] ?: -1) == parent }
+        return media.filter { it.kind == MediaKind.IMAGE && !it.background && clips[it.id]?.auto == false && it.id !in hidden && (parentOf[it.id] ?: -1) == parent }
             .map { val c = clipOf(it.id); com.vibetoon.domain.project.OnionSkin.Span(it.id, c.start, if (c.loop) duration() else c.end) }
     }
 
@@ -8396,7 +8884,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }   // спринт 67: не оставлять лишний файл
                 _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
             }
-            commitCellEdit(m.id, edit, note ?: "Новый кадр: ${edit.target + 1}, длина $hold")
+            commitCellEdit(m.id, edit, note ?: "Новый кадр: ${edit.target + 1}, длина $hold",
+                reveal = com.vibetoon.domain.anim.TimelineReveal.cellRange(edit.cells, edit.target, edit.duration, hold))
           } finally { pendingEntryEnd() }
         }
     }
@@ -8424,7 +8913,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }   // спринт 67: не оставлять лишний файл
                 _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
             }
-            commitCellEdit(m.id, edit, "Кадр продублирован: ${edit.target + 1}")
+            commitCellEdit(m.id, edit, "Кадр продублирован: ${edit.target + 1}",
+                reveal = com.vibetoon.domain.anim.TimelineReveal.cellRange(edit.cells, edit.target, edit.duration, hold))
             followFxCells(m.id, mapOf(cur.file to listOf("assets/$name")), keepOld = true)   // 0.5.9 (дополнение): копия - с эффектами рисунка
           } finally { pendingEntryEnd() }
         }
@@ -8497,17 +8987,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cur = m.cells.firstOrNull { it.start == start } ?: return
         // 0.4.8: правая ручка рисунка из выделенной группы - длина всех выделенных рисунков на ту же разницу
         if (edge == 2) groupPick(m)?.takeIf { start in it }?.let { g ->
-            resizeFrameGroup(m, g, value.coerceIn(1, MAX_FRAME_HOLD) - FrameMath.lengthOf(m.cells, cur, duration()), undoKey = null); return
+            val gl = FrameMath.lengthOf(m.cells, cur, duration())
+            resizeFrameGroup(m, g, value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(gl)) - gl, undoKey = null); return
         }
+        val len0 = FrameMath.lengthOf(m.cells, cur, duration())
+        // 0.8.7: протяжка - до FrameStretch.DRAG_MAX кадров и не короче текущей длины: длинный рисунок (последний, до конца
+        // проекта) больше не «прыгает» к 48 кадрам от первого движения ручки
         val edit = when (edge) {
             2 -> {
-                val len = value.coerceIn(1, MAX_FRAME_HOLD)
-                if (len == FrameMath.lengthOf(m.cells, cur, duration())) return
+                val len = value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(len0))
+                if (len == len0) return
                 com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
                     pull = pullOnShrink(), keepTail = autoLengthOn())
                     ?: run { _state.value = UiState.Message("Нет места: достигнута наибольшая длительность проекта"); return }
             }
-            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD) ?: return
+            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                com.vibetoon.domain.project.FrameStretch.dragLimit(len0)) ?: return
             else -> return
         }
         if (edit.cells == m.cells) return
@@ -8516,8 +9011,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
         val playhead = _frame.value.coerceIn(now.start, now.start + len - 1)
         val moved = edit.cells.count { it.start > now.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
-        val pulledLeft = edge == 2 && len < FrameMath.lengthOf(m.cells, cur, duration())
-        commitCellEdit(m.id, edit.copy(target = playhead), if (edge == 2) cellLengthNote(len, moved, pulledLeft) else "Длина рисунка: $len", undoKey = null, allowShrink = true)
+        val pulledLeft = edge == 2 && len < len0
+        // 0.8.7: край плашки слоя, на котором стояла ручка рисунка, едет за рисунком (слой растягивается/сжимается целиком)
+        val follow = if (edge == 2) com.vibetoon.domain.project.FrameStretch.followClip(_clips.value[m.id], cur.start + len0, now.start + len,
+            edit.cells, maxOf(edit.duration, duration())) else null
+        commitCellEdit(m.id, edit.copy(target = playhead), if (edge == 2) cellLengthNote(len, moved, pulledLeft) else "Длина рисунка: $len", clipAfter = follow,
+            undoKey = null, allowShrink = true)
+    }
+
+    /**
+     * 0.8.7: лист «Длительность кадров»: длины рисунков выбранного покадрового слоя (начало, длина) по порядку.
+     * Пусто - у слоя нет своих рисунков.
+     */
+    fun frameDurationRows(layerId: Int): List<IntArray> {
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE } ?: return emptyList()
+        return com.vibetoon.domain.project.FrameStretch.rows(m.cells, duration())
+    }
+
+    /**
+     * 0.8.7: длина отдельного кадра покадрового слоя из листа «Длительность кадров» ([start] -> [length]; null - всем
+     * кадрам слоя). Следующие рисунки сдвигаются на разницу (файлы, длины остальных и промежутки сохраняются), ключи
+     * едут со своими рисунками, проект при нужде удлиняется. Повторные шаги одного кадра подряд - одна запись Undo.
+     */
+    fun setFrameCellLength(layerId: Int, start: Int?, length: Int) {
+        if (_playing.value) return
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() } ?: return
+        if (isLockedId(m.id)) { lockedNotice(); return }
+        val st = com.vibetoon.domain.project.FrameStretch
+        val edit = (if (start == null) st.uniform(m.cells, length, duration(), TimeFormat.MAX_DURATION_FRAMES)
+                    else st.setLengths(m.cells, mapOf(start to length), duration(), TimeFormat.MAX_DURATION_FRAMES)) ?: return
+        val shown = edit.cells.firstOrNull { it.start == edit.target } ?: return
+        val playhead = if (start == null) _frame.value.coerceIn(0, edit.duration - 1) else shown.start
+        val note = if (start == null) "Длина всех кадров: $length" else "Длина рисунка: ${FrameMath.lengthOf(edit.cells, shown, edit.duration)}"
+        commitCellEdit(m.id, edit.copy(target = playhead), note, undoKey = "celllen${m.id}:${start ?: -1}", allowShrink = true)
     }
 
     /**
@@ -8534,7 +9060,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ?: run { _state.value = UiState.Message("Рисунок нельзя перенести сюда"); return }
         if (_selected.value != m.id) selectLayer(m.id)
         val swapped = m.cells.any { it.start == to }
-        commitCellEdit(m.id, edit, if (swapped) "Рисунки поменялись местами: ${from + 1} ⇄ ${to + 1}" else "Рисунок перенесён: ${from + 1} → ${to + 1}")
+        commitCellEdit(m.id, edit, if (swapped) "Рисунки поменялись местами: ${from + 1} ⇄ ${to + 1}" else "Рисунок перенесён: ${from + 1} → ${to + 1}",
+            reveal = com.vibetoon.domain.anim.TimelineReveal.cellRange(edit.cells, edit.target, edit.duration, _frameHold.value), revealIfOutside = true)
     }
 
     // ---- 0.3.6: выделение рисунков и буфер (Копировать / Вырезать / Вставить) ----
@@ -8673,6 +9200,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return FrameMath.active(m.cells, _frame.value)?.let { setOf(it.start) } ?: emptySet()
     }
 
+    /**
+     * 0.8.6: «Зациклить» - [repeats] повторов выделенных рисунков (или рисунка на плейхеде) сразу за ними. Повторы
+     * ссылаются на те же файлы (FrameCycle): правка исходника видна во всех повторах. Одна запись Undo.
+     */
+    fun makeFrameCycle(repeats: Int) {
+        val m = frameLayerOrNotice() ?: return
+        if (_playing.value) return
+        if (m.cells.isEmpty() || drawingLayerMode(m)) { _state.value = UiState.Message("Зациклить можно рисунки покадрового слоя"); return }
+        val starts = pickedStarts(m)
+        if (starts.isEmpty()) { _state.value = UiState.Message("Пустой кадр: здесь нет рисунка"); return }
+        val r = com.vibetoon.domain.project.FrameCycle.make(m.cells, starts, repeats, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
+            ?: run { _state.value = UiState.Message("Нет места для повторов: достигнута наибольшая длительность проекта"); return }
+        if (_selected.value != m.id) selectLayer(m.id)
+        commitGroup(m, r, "Цикл: повторов ${repeats}, рисунки связаны с исходными", undoKey = null, allowShrink = false)
+    }
+
     /** «Копировать»: выделенные рисунки (или рисунок на плейхеде) - в буфер. */
     fun copyFrames(): Boolean {
         val m = frameLayerOrNotice() ?: return false
@@ -8726,7 +9269,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = UiState.Message(if (!ok) "Не удалось скопировать рисунок" else "Слой изменился: рисунки не вставлены"); return@launch
             }
             _cellPick.value = null
-            commitCellEdit(m.id, edit, "Вставлено рисунков: ${names.size} с кадра ${at + 1}")
+            commitCellEdit(m.id, edit, "Вставлено рисунков: ${names.size} с кадра ${at + 1}", reveal = intArrayOf(at, at + clip.span))
             // 0.5.9 (дополнение): вставка в тот же слой - копии рисунков с эффектом получают его
             followFxCells(m.id, clip.entries.indices.groupBy({ clip.entries[it].file }, { "assets/${names[it]}" }), keepOld = true)
           } finally { pendingEntryEnd() }
@@ -8822,18 +9365,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return bmp
     }
 
-    /** Premultiplied RGBA (строка 0 - низ) -> прямой ARGB (строка 0 - верх) для GIF. */
-    private fun captureArgb(b: ByteArray, w: Int, h: Int): IntArray {
-        val out = IntArray(w * h)
-        for (y in 0 until h) for (x in 0 until w) {
-            val o = ((h - 1 - y) * w + x) * 4
-            val a = b[o + 3].toInt() and 0xFF
-            var r = b[o].toInt() and 0xFF; var g = b[o + 1].toInt() and 0xFF; var bl = b[o + 2].toInt() and 0xFF
-            if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); bl = minOf(255, bl * 255 / a) }
-            out[y * w + x] = (a shl 24) or (r shl 16) or (g shl 8) or bl
-        }
-        return out
-    }
+    /** Premultiplied RGBA (строка 0 - низ) -> прямой ARGB (строка 0 - верх) для GIF. 0.7.8: таблица вместо деления, [reuse] - буфер кадра. */
+    private fun captureArgb(b: ByteArray, w: Int, h: Int, reuse: IntArray? = null): IntArray =
+        com.vibetoon.domain.export.ExportPixels.argbFromGl(b, w, h, reuse)
 
     /**
      * Спринт 54: «Слить в один слой». План - [com.vibetoon.domain.model.MergePlan]: верхние слои накладываются в пиксели
@@ -9290,11 +9824,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = exportRange())
                 com.vibetoon.domain.export.ExportFiles.write(file) { out ->
                     val enc = com.vibetoon.domain.export.GifEncoder(out, w, h, fps, transparent)
+                    var argbBuf: IntArray? = null   // 0.7.8: один буфер ARGB на весь экспорт (кодировщик читает его сразу)
                     for (i in 0 until frames) {
                         if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                         val scene = withContext(Dispatchers.Default) { sceneAt(i) }
                         val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
-                        withContext(Dispatchers.Default) { enc.addFrame(captureArgb(bytes, w, h)) }
+                        withContext(Dispatchers.Default) { enc.addFrame(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }) }
                         _export.value = ExportUi.Running(i + 1, frames)
                     }
                     enc.finish()
@@ -9330,12 +9865,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 com.vibetoon.domain.export.ExportFiles.write(file) { out ->
                     java.util.zip.ZipOutputStream(out).use { zip ->
                         val base = safeName(_projectName.value)
+                        var argbBuf: IntArray? = null   // 0.7.8: Bitmap.createBitmap копирует пиксели - буфер общий для всех кадров
                         for (i in 0 until frames) {
                             if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                             val scene = withContext(Dispatchers.Default) { sceneAt(i) }
                             val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
                             withContext(Dispatchers.Default) {
-                                val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h), w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                                val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }, w, h, android.graphics.Bitmap.Config.ARGB_8888)
                                 try {
                                     zip.putNextEntry(java.util.zip.ZipEntry("%s_%05d.png".format(base, i + 1)))
                                     check(bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, zip))
@@ -9390,12 +9926,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val total = if (rate > 0) com.vibetoon.domain.export.AudioMix.sampleCount(frames, outFps, rate) else 0
                 val mov = withContext(Dispatchers.IO) { com.vibetoon.domain.export.MovWriter(file, w, h, outFps, rate) }
                 writer = mov
+                var argbBuf: IntArray? = null   // 0.7.8: один буфер ARGB на весь экспорт MOV
                 for (i in 0 until frames) {
                     if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                     val scene = withContext(Dispatchers.Default) { sceneAt(i) }
                     val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
                     withContext(Dispatchers.Default) {
-                        val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h), w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                        val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }, w, h, android.graphics.Bitmap.Config.ARGB_8888)
                         val png = try {
                             java.io.ByteArrayOutputStream(w * h).also { check(bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }.toByteArray()
                         } finally { bmp.recycle() }
@@ -9662,6 +10199,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (d != d0) applyContentDuration(d)
         }
         storeClip(id, Clip.clamped(start, end, duration(), old))
+        pushScene()
+        markDirty()
+    }
+
+    /**
+     * 0.8.4: край плашки тянут на таймлайне. Выделено несколько слоёв и тянут плашку одного из них - тот же край (начало
+     * или конец) всех выделенных плашек сдвигается синхронно на ту же разницу ([com.vibetoon.domain.anim.ClipGroupEdge]):
+     * ни одна не становится короче кадра и не уходит за начало/конец проекта (упёрлась одна - стоят все). Вся протяжка -
+     * одна запись Undo. Один слой (или правка из вкладки «Клип») - прежний [setClip].
+     */
+    fun dragClipEdge(id: Int, start: Int, end: Int) {
+        if (isGroupLayer(id)) { dragGroupEdge(id, start, end); return }   // 0.8.7: край плашки группы - её ворота
+        val sel = _selection.value
+        val old = clipOf(id)
+        val edge = com.vibetoon.domain.anim.ClipGroupEdge.edgeOf(old, start, end)
+        val others = if (sel.size < 2 || id !in sel || edge == 0) emptyList() else sel.filter { it != id && it < BONE_ID_BASE && !isLockedId(it) && !isGroupLayer(it) }
+        if (others.isEmpty()) { setClip(id, start, end); return }
+        checkpoint("clipgroup")
+        val ids = others.toHashSet().apply { add(id) }
+        val want = if (edge == com.vibetoon.domain.anim.ClipGroupEdge.START) start - old.start else end - old.end
+        // авто-длина, как у одной плашки: конец, тянущийся за проект, удлиняет его (по самой длинной из выделенных)
+        if (autoLengthOn() && edge == com.vibetoon.domain.anim.ClipGroupEdge.END) {
+            val d0 = duration()
+            val lastEnd = ids.maxOf { clipOf(it).end }
+            val wantEnd = (lastEnd + want).coerceIn(Clip.MIN_LENGTH, TimeFormat.MAX_DURATION_FRAMES)
+            val d = com.vibetoon.domain.anim.TimelineAutoLength.resolve(d0, lastEnd, wantEnd, contentEndExcept(ids), TimeFormat.MAX_DURATION_FRAMES)
+            if (d != d0) applyContentDuration(d)
+        }
+        val all = ids.associateWith { clipOf(it) }
+        val delta = com.vibetoon.domain.anim.ClipGroupEdge.clampDelta(all.values, edge, want, duration())
+        if (delta == 0) return
+        for ((k, c) in com.vibetoon.domain.anim.ClipGroupEdge.apply(all, edge, delta)) storeClip(k, c)
         pushScene()
         markDirty()
     }
@@ -10621,14 +11190,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
                 val w = i32(0); val h = i32(4)
                 if (w > 0 && h > 0 && bytes.size >= 8 + w * h * 4) {
-                    val px = IntArray(w * h)
-                    for (k in 0 until w * h) {
-                        val o = 8 + k * 4
-                        val a = bytes[o + 3].toInt() and 0xFF
-                        var r = bytes[o].toInt() and 0xFF; var g = bytes[o + 1].toInt() and 0xFF; var b = bytes[o + 2].toInt() and 0xFF
-                        if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); b = minOf(255, b * 255 / a) }
-                        px[k] = (a shl 24) or (r shl 16) or (g shl 8) or b
-                    }
+                    val px = com.vibetoon.domain.export.ExportPixels.argbFromRgba(bytes, 8, w * h)   // 0.7.8: таблица вместо деления
                     liqPsdCache = LiqPsdPixels(want, w, h, px)
                 }
             }
@@ -10758,7 +11320,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (ok) withContext(Dispatchers.Main) {
                 cellCache.invalidate(file)
                 dropPlayCellTexturesLater(playCells.invalidatePath(file.absolutePath))
-                frameThumbs.invalidate(file); postFrameThumbRedraw()
+                frameThumbs.invalidate(file); liveThumbDiskChanged(file); postFrameThumbRedraw()
             }
         }
     }
@@ -11447,9 +12009,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 0.5.8: автопоиск не нашёл QR на картинке - ручная рамка в окне импорта. [preview] - уменьшенная копия картинки для
      * экрана (рамка задаётся долями, поэтому совпадает с картинкой полного размера); [busy] - идёт чтение области.
      */
-    data class QrFrame(val preview: android.graphics.Bitmap, val busy: Boolean = false)
+    data class QrFrame(val preview: android.graphics.Bitmap, val busy: Boolean = false, val spots: List<com.vibetoon.domain.qr.QrScan.Spot> = emptyList()) {
+        /** 0.8.5: на фото два и больше QR-кода - окно обрезки: выбрать нужный код рамкой или касанием. */
+        val multi: Boolean get() = spots.size >= 2
+    }
     private val QR_FRAME_NOT_READ = "QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG"
     private val QR_FRAME_TOO_SMALL = "Рамка слишком мала: обведите QR-код целиком"
+    /** 0.8.5: в рамке обрезки остались два и больше кода - читать «первый попавшийся» нельзя. */
+    private val QR_FRAME_SEVERAL = "В рамке несколько QR-кодов: оставьте в ней один код кисти"
     private val _brushImportStatus = MutableStateFlow<BrushImportStatus?>(null)
     val brushImportStatus: StateFlow<BrushImportStatus?> = _brushImportStatus.asStateFlow()
     /** Картинка полного размера для чтения рамки (не на экране; освобождается сборщиком после закрытия окна). */
@@ -11546,14 +12113,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val text = read?.text
             // 0.5.7: ошибка - в окне импорта QR (и в конструкторе, и из меню ⋮), не на холсте
             if (text == null) {
-                // 2) 0.5.8: автопоиск не нашёл - то же окно переходит в ручной режим: рамка на картинке и чтение только её
+                // 2) 0.5.8: автопоиск не нашёл - то же окно переходит в ручной режим: рамка на картинке и чтение только её.
+                // 0.8.5: на фото два и больше QR-кода - то же окно как окно обрезки (а не первый попавшийся код): найденные
+                // коды обведены, рамка - вокруг первого кода кисти, касание кода ставит рамку на него, «Распознать» читает рамку
                 val img = read?.image
+                val several = read?.spots.orEmpty().take(com.vibetoon.domain.qr.QrScan.MAX_SPOTS)
                 val preview = if (img == null) null else withContext(Dispatchers.Default) { runCatching { com.vibetoon.data.QrImages.preview(img) }.getOrNull() }
                 if (img != null && preview != null) {
                     qrFrameSource = img
                     _brushImportStatus.value = BrushImportStatus(qr = true, reading = false, frame = QrFrame(preview))
+                        .let { if (several.size >= 2) it.copy(frame = it.frame?.copy(spots = several)) else it }
                     return@launch
                 }
+                img?.recycle()   // 0.8.5: копия для окна не получилась - исходник не держится до следующего импорта
+                // коды на фото есть, но копию для окна сделать не удалось (нехватка памяти) - не «кода нет»
+                if (several.size >= 2) { brushImportFailed(true, "Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом"); return@launch }
                 brushImportFailed(true, if (read?.opened == true) com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru
                     else "Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом")
                 return@launch
@@ -11577,10 +12151,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _brushImportStatus.value = st.copy(error = QR_FRAME_TOO_SMALL)
             return
         }
+        // 0.8.5: окно обрезки нескольких кодов - в рамке должен остаться один код (иначе прочитался бы любой из них)
+        if (frame.multi && com.vibetoon.domain.qr.QrScan.insideRegion(frame.spots, floatArrayOf(l, t, r, b)) >= 2) {
+            _brushImportStatus.value = st.copy(error = QR_FRAME_SEVERAL)
+            return
+        }
+        val known = if (frame.multi) com.vibetoon.domain.qr.QrScan.soleText(frame.spots, floatArrayOf(l, t, r, b)) else null
         _brushImportStatus.value = st.copy(error = null, frame = frame.copy(busy = true))
         viewModelScope.launch {
             val text = withContext(Dispatchers.Default) {
-                runCatching { com.vibetoon.data.QrImages.decodeRegion(src, l, t, r, b) }.getOrNull()
+                // 0.8.5: в рамке ровно один найденный код - его строка из общего сканирования служит запасом, если вырезка
+                // не прочиталась (блик или размытие на краю); чужой код в рамку не попадает (проверено выше)
+                runCatching { com.vibetoon.data.QrImages.decodeRegion(src, l, t, r, b) }.getOrNull() ?: known
             }
             // окно закрыто или выбрана другая картинка, пока шло чтение - результат не нужен
             if (_brushImportStatus.value?.frame?.preview !== frame.preview) return@launch
@@ -11991,6 +12573,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun paintStylus(down: Boolean) { stylusDown = down; stylusLast = SystemClock.uptimeMillis() }
     fun paintPalmBlocked(): Boolean = com.vibetoon.domain.input.EditorInputPolicy.palmBlocked(stylusDown, stylusLast, SystemClock.uptimeMillis())
+    /** 0.8.0: перо прижато (наблюдатель контакта на холсте) - для перехода от штриха к жесту пальцами (StrokeGestureHandoff). */
+    fun stylusIsDown(): Boolean = stylusDown
 
     // Stylus sprint: кривая нажима, стабилизация 1–10 и ластик на обратном конце пера
     private var stabilizer: com.vibetoon.domain.input.StrokeStabilizer? = null
@@ -12105,6 +12689,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             prefs?.getInt(com.vibetoon.domain.input.TiltMath.PREF_STRENGTH, com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH) ?: com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH)
         if (!strokeStylus) { tiltNorm = Float.NaN; tiltOrientation = Float.NaN }
         strokeCurve = com.vibetoon.domain.input.PressureCurve.decode(prefs?.getString("pressure_curve", null))
+        // 0.8.1: круг курсора по нажиму - настройка читается раз в начале штриха
+        cursorByPressure = prefs?.getBoolean(com.vibetoon.domain.input.PressureCursor.PREF, com.vibetoon.domain.input.PressureCursor.DEFAULT) ?: com.vibetoon.domain.input.PressureCursor.DEFAULT
         val level = prefs?.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL) ?: com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
         val density = getApplication<Application>().resources.displayMetrics.density
         val p = curvedPressure(pressure)
@@ -12121,8 +12707,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = curvedPressure(pressure)
         val st = stabilizer
         if (st == null) { paintMoveCore(sx, sy, p); return }
-        for (s in st.add(sx, sy, p)) paintMoveCore(s.x, s.y, s.pressure)
+        // 0.8.0: один список точек стабилизатора на весь сеанс рисования (раньше - новый ArrayList на каждое событие пера)
+        val pts = stabilizedPoints
+        st.addTo(sx, sy, p, pts)
+        for (i in 0 until pts.size) { val s = pts[i]; paintMoveCore(s.x, s.y, s.pressure) }
+        pts.clear()
     }
+    private val stabilizedPoints = ArrayList<com.vibetoon.domain.input.StrokeStabilizer.Sample>(8)
 
     /** Конец штриха: стабилизатор догоняет хвост до точки отпускания, затем штрих запекается. */
     fun paintUp() {
@@ -12216,8 +12807,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var cursorPosted = false
     private val cursorFrame = Choreographer.FrameCallback {
         cursorPosted = false
-        if (stroker != null || vecLayer >= 0) _paintCursor.value = floatArrayOf(cursorPendX, cursorPendY, cursorPendR)
+        if (stroker != null || vecLayer >= 0 || deformCursorOn) _paintCursor.value = floatArrayOf(cursorPendX, cursorPendY, cursorPendR)
     }
+
+    /** 0.8.1: круг курсора по нажиму пера (настройка «Круг курсора по нажиму», читается в начале штриха). */
+    private var cursorByPressure = com.vibetoon.domain.input.PressureCursor.DEFAULT
+
+    /** 0.8.1: нажим текущей точки штриха (после кривой) - для размера круга курсора. */
+    private var cursorPressure = 1f
 
     private fun updatePaintCursor(sx: Float, sy: Float, q: FloatArray, params: BrushParams, defer: Boolean = false) {
         val w = strokeSize[0].coerceAtLeast(1)
@@ -12227,7 +12824,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             cursorScale = kotlin.math.hypot(b.first - a.first, b.second - a.second) / w
             cursorQ = q; cursorKey = camera; cursorW = w; cursorView = view
         }
-        val r = (params.size / 2f * cursorScale).coerceAtLeast(2f)
+        val r = com.vibetoon.domain.input.PressureCursor.radius(params.size / 2f * cursorScale, cursorPressure, cursorByPressure, strokeStylus)
         if (!defer) { _paintCursor.value = floatArrayOf(sx, sy, r); return }
         cursorPendX = sx; cursorPendY = sy; cursorPendR = r
         if (!cursorPosted) {
@@ -12617,6 +13214,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             applyTilt(st)
             sendDabs(st.begin(p.first * size[0], p.second * size[1], pressure, SystemClock.uptimeMillis()))
         }
+        cursorPressure = pressure   // 0.8.1: круг курсора по нажиму
         updatePaintCursor(sx, sy, q, params)
         swallowTap = true
         return true
@@ -12648,6 +13246,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Следующая точка штриха после стабилизации. */
     private fun paintMoveCore(sx: Float, sy: Float, pressure: Float) {
+        cursorPressure = pressure   // 0.8.1: круг курсора по нажиму (читает updatePaintCursor)
         guideDrag?.let { handle ->
             val c = toCanvas(sx, sy)
             _guides.value = com.vibetoon.domain.paint.DrawingGuides.moveHandle(_guides.value, handle, com.vibetoon.domain.paint.DrawingGuides.Point(c.first, c.second))
@@ -12924,6 +13523,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (error != null) return fail(permanent, if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(error)) "no-space" else "write-failed")
         cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
         dropPlayCellTexturesLater(playCells.invalidatePath(destination.absolutePath))   // 0.5.0: и текстур Play этого рисунка
+        liveThumbDiskChanged(destination)   // 0.8.4: живая миниатюра непоказанного рисунка уступает дисковой
         frameThumbs.invalidate(destination); postFrameThumbRedraw()   // 0.3.1: миниатюра кадра на таймлайне обновится
         if (newPath != null) {
             val index = media.indexOfFirst { it.id == id }
@@ -12941,14 +13541,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         require(bytes.size >= 8)
         val w = i32(0); val h = i32(4)
         require(w > 0 && h > 0 && w.toLong() * h * 4 + 8 <= bytes.size)
-        val px = IntArray(w * h)
-        for (k in 0 until w * h) {
-            val o = 8 + k * 4
-            val a = bytes[o + 3].toInt() and 0xFF
-            var r = bytes[o].toInt() and 0xFF; var g = bytes[o + 1].toInt() and 0xFF; var b = bytes[o + 2].toInt() and 0xFF
-            if (a in 1..254) { r = minOf(255, r * 255 / a); g = minOf(255, g * 255 / a); b = minOf(255, b * 255 / a) }
-            px[k] = (a shl 24) or (r shl 16) or (g shl 8) or b
-        }
+        // 0.7.8: та же формула прямого цвета, но по таблице (сохранение после каждого мазка не делит каждый пиксель)
+        val px = com.vibetoon.domain.export.ExportPixels.argbFromRgba(bytes, 8, w * h)
         val bmp = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val temp = java.io.File(file.parentFile, file.name + "." + java.util.UUID.randomUUID() + ".tmp")
         try {
@@ -13073,6 +13667,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val id = nextMediaId()
         val count = media.count { it.name.startsWith("Рисунок") } + 1
         val ticket = RenderNative.textureUploadTicket(id)
+        val clipNow = smartLayerClip()   // 0.8.6: умная длина нового слоя
         viewModelScope.launch {
             try {
                 val item = withContext(decodeDispatcher) {
@@ -13088,6 +13683,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 checkpoint("add", force = true)
                 media += item
                 rebuildLayers()
+                if (clipNow != null) storeClip(item.id, clipNow)
                 placeNewAbove(item.id, above)
                 pushScene()
                 selectLayer(item.id)
@@ -13115,6 +13711,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val shown = dn(prefix)   // спринт 30: «Слой 2» / «Layer 2» на языке приложения; счёт учитывает оба варианта
         val count = media.count { it.name.startsWith(prefix) || it.name.startsWith(shown) } + 1
         val ticket = RenderNative.textureUploadTicket(id)
+        // 0.8.6: без своей плашки (не «+ Кадр») слой-рисунок получает умную длину от плейхеда (фон - на весь проект)
+        val clipNow = clip ?: if (!atBottom && !lock) smartLayerClip() else null
         pendingEntryBegin()   // спринт 64: Undo, нажатый пока слой создаётся, ждёт его записи (а не снимает прошлый шаг)
         viewModelScope.launch {
             var entryOpen = true
@@ -13136,7 +13734,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 paintSizes[item.id] = intArrayOf(bw, bh)   // спринт 64: рисовать можно сразу, без «Слой готовится»
                 rebuildLayers()
                 // спринт 51: слой-рисунок «+ Кадр» - своя короткая плашка, та же группа, прямо над текущим рисунком
-                if (clip != null) storeClip(item.id, clip)
+                if (clipNow != null) storeClip(item.id, clipNow)
                 placeNewAbove(item.id, above)
                 // пакет 25: фон - под всеми слоями, и под слоями PSD тоже (явный порядок корня)
                 if (atBottom && (layers.any { it.parentId == -1 && it.id < MEDIA_ID_BASE } || stackOrder.containsKey(-1))) {
@@ -13468,6 +14066,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = UiState.Message(if (_loop.value) "Цикл включён: после конца проигрывание идёт с начала" else "Цикл выключен: проигрывание остановится на последнем кадре")
     }
 
+    // ---------------------------------------------------------------- 0.8.6: начальная длина нового слоя (Alight Motion)
+    private fun layerLengthDefault(): com.vibetoon.domain.anim.NewLayerLength.Mode = runCatching {
+        com.vibetoon.domain.anim.NewLayerLength.Mode.of(appPrefs().getString(com.vibetoon.domain.anim.NewLayerLength.PREF, null))
+    }.getOrDefault(com.vibetoon.domain.anim.NewLayerLength.DEFAULT)
+    private fun layerLengthOf(m: ProjectMeta): com.vibetoon.domain.anim.NewLayerLength.Mode =
+        if (m.layerLength.isEmpty()) layerLengthDefault() else com.vibetoon.domain.anim.NewLayerLength.Mode.of(m.layerLength)
+    private val _layerLength = MutableStateFlow(com.vibetoon.domain.anim.NewLayerLength.DEFAULT)
+    /** Режим длины нового слоя-рисунка: «Умная длина» (по видимому окну таймлайна) или «На весь таймлайн». */
+    val layerLength: StateFlow<com.vibetoon.domain.anim.NewLayerLength.Mode> = _layerLength.asStateFlow()
+    /** Видимая часть таймлайна (публикует TimelinePanel); null - таймлайн ещё не разложен. */
+    @Volatile private var timelineWindow: com.vibetoon.domain.anim.NewLayerLength.Window? = null
+
+    fun reportTimelineWindow(firstFrame: Float, visibleFrames: Float, framePx: Float, density: Float) {
+        val w = com.vibetoon.domain.anim.NewLayerLength.Window(firstFrame, visibleFrames, framePx, density)
+        timelineWindow = if (w.valid) w else null
+    }
+
+    /** Настройка проекта (сохраняется в .tsproj) и значение по умолчанию для новых проектов. */
+    fun setLayerLength(mode: com.vibetoon.domain.anim.NewLayerLength.Mode) {
+        if (_layerLength.value == mode && meta?.layerLength == mode.key) return
+        _layerLength.value = mode
+        meta = meta?.copy(layerLength = mode.key)
+        runCatching { appPrefs().edit().putString(com.vibetoon.domain.anim.NewLayerLength.PREF, mode.key).apply() }
+        markDirty()
+        _state.value = UiState.Message(if (mode == com.vibetoon.domain.anim.NewLayerLength.Mode.SMART)
+            "Новые слои: умная длина - оба края плашки видны на таймлайне" else "Новые слои: на весь таймлайн")
+    }
+
+    /** Плашка нового слоя-рисунка по настройке: от плейхеда, чуть короче видимого окна; null - на весь таймлайн. */
+    private fun smartLayerClip(): Clip? {
+        val f = _frame.value
+        val limit = com.vibetoon.domain.anim.SceneMath.at(_scenes.value, f)?.end
+        val r = com.vibetoon.domain.anim.NewLayerLength.range(_layerLength.value, f, duration(), timelineWindow, limit) ?: return null
+        return Clip(r.first, r.last + 1, auto = true)
+    }
+
     fun toggleMagnet() {
         _magnet.value = !_magnet.value
         meta = meta?.copy(magnet = _magnet.value)
@@ -13565,6 +14199,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var selBoxStart: com.vibetoon.domain.raster.TransformBox.Box? = null
     private var selBoxFrom: com.vibetoon.domain.raster.TransformBox.P? = null
     private var selBoxHandle: com.vibetoon.domain.raster.TransformBox.Handle? = null
+    /** 0.8.2: протяжка начата с ручки поворота (поворот с прилипанием к 15° и подписью угла). */
+    private var selBoxKnob = false
+    private var vecBoxKnob = false
+    private val _selRotateLabel = MutableStateFlow<String?>(null)
+    /** 0.8.2: угол рамки во время поворота за ручку («45°»); null - не поворачивают. */
+    val selRotateLabel: StateFlow<String?> = _selRotateLabel.asStateFlow()
+
+    /** 0.8.2: ручка поворота рамки [q] (экран) - та же раскладка, что рисует оверлей (SelectionRotateKnob.place). */
+    fun rotateKnob(q: FloatArray?): FloatArray? {
+        val d = getApplication<Application>().resources.displayMetrics.density
+        return com.vibetoon.domain.raster.SelectionRotateKnob.place(q, com.vibetoon.domain.raster.SelectionRotateKnob.STALK_DP * d, viewW, viewH,
+            (com.vibetoon.domain.raster.SelectionRotateKnob.DRAW_DP + 6f) * d)
+    }
+
+    private fun rotateKnobHit(q: FloatArray?, sx: Float, sy: Float): Boolean {
+        val d = getApplication<Application>().resources.displayMetrics.density
+        return com.vibetoon.domain.raster.SelectionRotateKnob.hit(rotateKnob(q), q, sx, sy, com.vibetoon.domain.raster.SelectionRotateKnob.HIT_DP * d)
+    }
+
+    private fun endKnobDrag() { selBoxKnob = false; vecBoxKnob = false; _selRotateLabel.value = null }
     private val _selTransform = MutableStateFlow<FloatArray?>(null)
     /** Рамка трансформации на экране: 4 угла (по часовой от левого верхнего) и опорная точка - 10 чисел; null - рамки нет. */
     val selTransform: StateFlow<FloatArray?> = _selTransform.asStateFlow()
@@ -13573,17 +14227,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _selTransformProportional = MutableStateFlow(false)
     val selTransformProportional: StateFlow<Boolean> = _selTransformProportional.asStateFlow()
 
-    fun beginSelectionTransform() {
+    /**
+     * 0.8.1: рамка открыта сама после выделения жестом ([com.vibetoon.domain.raster.SelectionAutoFrame]): касание вдали от
+     * нетронутой рамки начинает новое выделение, тронутая рамка применяется при уходе с инструмента.
+     */
+    private var selBoxAuto = false
+    /** 0.8.1: Undo/Redo правок рамки до «Применить» (верхние кнопки Undo/Redo сначала шагают по ним). */
+    private val selBoxHistory = com.vibetoon.domain.raster.SelectionAutoFrame.History<com.vibetoon.domain.raster.TransformBox.Box>()
+
+    fun beginSelectionTransform() = beginSelectionTransform(auto = false)
+
+    private fun beginSelectionTransform(auto: Boolean) {
         val s = sel ?: return
         if (_pendingLasso.value || _selectionExtractBusy.value || _playing.value) return
         val b = com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: return
         selBox = com.vibetoon.domain.raster.TransformBox.initial(b); selBoxStart = null; selBoxHandle = null
+        selBoxAuto = auto; selBoxHistory.clear()
         beginLive(s)   // 0.3.9: фрагмент сразу показывается в рамке и меняется вместе с ней
-        _state.value = UiState.Message("Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, снаружи - поворот; «Применить» переносит пиксели")
+        _state.value = UiState.Message(if (auto) "Рамка по выделенному: внутри - перенос, углы и стороны - размер, кружок над рамкой - поворот; «Применить» или «Отмена». Касание вдали - новое выделение"
+            else "Трансформ: углы и стороны меняют размер, наклон или искажение; внутри рамки - перенос, кружок над рамкой (или снаружи) - поворот; «Применить» переносит пиксели")
         refreshSelOverlay()
     }
+
+    /**
+     * 0.8.1: выделение жестом готово - рамка трансформации сразу по его границам (не по всему холсту). Пустой результат
+     * в режиме «Новое выделение» - понятное сообщение вместо молча снятого выделения.
+     */
+    private fun autoFrameAfterGesture(id: Int) {
+        val replace = _selCombine.value == com.vibetoon.domain.raster.SelectionOps.Combine.REPLACE
+        val s = sel
+        if (s == null || s.id != id) {
+            if (replace) _state.value = UiState.Message("Выделение пустое: обведите область чуть крупнее или приблизьте холст")
+            return
+        }
+        if (_rasterTool.value != RasterTool.SELECT || _playing.value || _pendingLasso.value || _selectionExtractBusy.value || selBox != null || movePending != null) return
+        val transformable = com.vibetoon.domain.raster.SelectionRoute.transformable(selectionRoute(id))
+        if (!com.vibetoon.domain.raster.SelectionAutoFrame.shouldOpen(byGesture = true, replace = replace, transformable = transformable, empty = false)) return
+        beginSelectionTransform(auto = true)
+    }
+
+    /** 0.8.1: правка рамки закончена - рамка до неё уходит в Undo рамки. */
+    private fun selBoxEdited(before: com.vibetoon.domain.raster.TransformBox.Box?) {
+        val now = selBox ?: return
+        if (before != null && before != now) selBoxHistory.push(before)
+    }
+
+    /** 0.8.1: Undo/Redo при открытой рамке - сначала правки рамки; true - шаг сделан рамкой. Нечего отменять - рамка закрывается. */
+    private fun selBoxHistoryStep(undo: Boolean): Boolean {
+        val cur = selBox ?: return false
+        if (rasterMode == 7) return true   // посреди протяжки рамки шаг истории не делается
+        val prev = if (undo) selBoxHistory.undo(cur) else selBoxHistory.redo(cur)
+        if (prev != null) { selBox = prev; refreshSelOverlay(); return true }
+        // правок рамки нет: Undo закрывает рамку (фрагмент возвращается на место) - и только; следующее Undo идёт в общую
+        // историю. Redo без правок рамки ничего не делает: общая история не меняет пиксели под открытой рамкой.
+        if (undo) { cancelSelectionTransform(); refreshSelOverlay() }
+        return true
+    }
+
     fun cancelSelectionTransform() {
         selBox = null; selBoxStart = null; selBoxFrom = null; selBoxHandle = null
+        selBoxAuto = false; selBoxHistory.clear(); endKnobDrag()
         _selTransform.value = null
         if (rasterMode == 7) rasterMode = 0
         if (movePending == null) dropLive()   // применённая рамка держит фрагмент до записи пикселей
@@ -13593,14 +14296,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Опорная точка по сетке 3x3 рамки (0..2 по каждой оси). */
     fun setSelTransformAnchor(ax: Int, ay: Int) {
         val b = selBox ?: return
-        selBox = com.vibetoon.domain.raster.TransformBox.withAnchor(b, ax, ay); refreshSelOverlay()
+        selBox = com.vibetoon.domain.raster.TransformBox.withAnchor(b, ax, ay); selBoxEdited(b); refreshSelOverlay()
     }
     /** Числовой ввод поверх текущей рамки относительно опоры. */
     fun applySelTransformNumeric(n: com.vibetoon.domain.raster.TransformBox.Numeric) {
         val b = selBox ?: return
         val r = com.vibetoon.domain.raster.TransformBox.numeric(b, n)
         if (r == null || !com.vibetoon.domain.raster.TransformBox.valid(r)) { _state.value = UiState.Message("Недопустимые значения трансформации"); return }
-        selBox = r; refreshSelOverlay()
+        selBox = r; selBoxEdited(b); refreshSelOverlay()
     }
     /** Переносит пиксели в рамку одной операцией Undo; при ошибке рамка остаётся для правки. */
     fun applySelectionTransform() {
@@ -13618,7 +14321,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val s = sel ?: return
         val start = selBoxStart ?: return; val from = selBoxFrom ?: return; val handle = selBoxHandle ?: return
         val lp = layerPoint(s.id, sx, sy) ?: return
-        selBox = com.vibetoon.domain.raster.TransformBox.drag(start, handle, _selTransformMode.value, from, com.vibetoon.domain.raster.TransformBox.P(lp.first.toDouble(), lp.second.toDouble()), _selTransformProportional.value)
+        val to = com.vibetoon.domain.raster.TransformBox.P(lp.first.toDouble(), lp.second.toDouble())
+        selBox = if (selBoxKnob) com.vibetoon.domain.raster.SelectionRotateKnob.rotate(start, from, to).also { _selRotateLabel.value = com.vibetoon.domain.raster.SelectionRotateKnob.label(it) }
+            else com.vibetoon.domain.raster.TransformBox.drag(start, handle, _selTransformMode.value, from, to, _selTransformProportional.value)
         refreshSelBox()
     }
 
@@ -13644,7 +14349,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Новая маска с учётом режима сочетания (только для того же слоя и размера). */
     /** 0.3.9: выделение с мягким краем (лассо, овал): двоичная маска - покрытие не меньше половины. */
     private suspend fun applyCombinedSoft(id: Int, w: Int, h: Int, soft: ByteArray) =
-        applyCombined(id, w, h, withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionEdge.binary(soft) }, soft)
+        applyCombined(id, w, h, withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionAutoFrame.binaryOrAny(soft, com.vibetoon.domain.raster.SelectionEdge.binary(soft)) }, soft)
 
     private suspend fun applyCombined(id: Int, w: Int, h: Int, mask: ByteArray, soft: ByteArray? = null) {
         val op = _selCombine.value
@@ -13655,7 +14360,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val mergedSoft = if (op == com.vibetoon.domain.raster.SelectionOps.Combine.REPLACE) soft ?: com.vibetoon.domain.raster.SelectionEdge.fromBinary(mask) else withContext(Dispatchers.Default) {
                 com.vibetoon.domain.raster.SelectionEdge.combine(oldSel?.let { it.soft ?: com.vibetoon.domain.raster.SelectionEdge.fromBinary(it.mask) }, soft ?: com.vibetoon.domain.raster.SelectionEdge.fromBinary(mask), op)
             }
-            val bin = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionEdge.binary(mergedSoft) }
+            // 0.8.1: мелкий/тонкий контур - любое ненулевое покрытие, если по порогу половины маска пуста (при «Вычесть» и
+            // «Пересечь» пустой результат законен)
+            val keepAny = op == com.vibetoon.domain.raster.SelectionOps.Combine.REPLACE || op == com.vibetoon.domain.raster.SelectionOps.Combine.ADD
+            val bin = withContext(Dispatchers.Default) { com.vibetoon.domain.raster.SelectionEdge.binary(mergedSoft).let { if (keepAny) com.vibetoon.domain.raster.SelectionAutoFrame.binaryOrAny(mergedSoft, it) else it } }
             if (com.vibetoon.domain.raster.RasterMath.count(bin) == 0) clearSelection() else setSelection(Sel(id, w, h, bin, mergedSoft))
             return
         }
@@ -13668,6 +14376,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.4.4: уход с инструмента выделения не снимает выделение - отменяются только черновики (контур, рамка). */
     private fun leaveSelectTool() {
         cancelPendingLasso()
+        // 0.8.1: тронутая авто-рамка применяется (видимый результат не пропадает молча); иначе - отмена, как раньше
+        val box = selBox
+        if (box != null && com.vibetoon.domain.raster.SelectionAutoFrame.applyOnLeave(selBoxAuto, com.vibetoon.domain.raster.TransformBox.isIdentity(box),
+                com.vibetoon.domain.raster.TransformBox.valid(box)) && !_selectionExtractBusy.value && rasterMode != 7) applySelectionTransform()
         cancelSelectionTransform()
         selPts.clear(); selLayerPts.clear(); _toolDrag.value = null
     }
@@ -13689,6 +14401,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 RasterTool.PIPETTE -> "Пипетка: ведите по холсту, отпустите - цвет взят"
                 RasterTool.SELECT -> "Выделение: обведите область или коснитесь палочкой; внутри выделения тяните, чтобы перенести"
                 RasterTool.SMUDGE -> "Смазка: проведите по рисунку слоя-картинки"
+                RasterTool.DEFORM -> "Деформация: проведите по рисунку - Сжатие, Расширение, Толкание или Вихрь; отпускание - один шаг Undo"
                 RasterTool.LASSO_FILL -> "Лассо-заливка: обведите область - при отпускании контур замкнётся и зальётся цветом кисти"
                 RasterTool.PATH -> "Перо: тапами ставьте точки на векторном слое, протяжка от новой точки вытягивает ручки кривой, «Готово» завершает контур, тап по первой точке замыкает"
             })
@@ -13775,7 +14488,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var rasterBusy = false
-    private var rasterMode = 0   // 1 - выделение рисуется, 2 - перенос выделения, 3 - смазка
+    private var rasterMode = 0   // 1 - выделение рисуется, 2 - перенос выделения, 3 - смазка, 11 - кисть деформации (0.8.1)
+
+    /** 0.8.1: нажим и тип указателя текущего растрового жеста (кисти деформации); ставится перед rasterDown/rasterMove. */
+    private var rasterP = 1f
+    private var rasterStylus = false
+    fun rasterPressure(pressure: Float, stylus: Boolean) { rasterP = pressure; rasterStylus = stylus }
 
     fun rasterDown(sx: Float, sy: Float): Boolean {
         swallowTap = false
@@ -13803,7 +14521,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val gapOp = when (t) {
             RasterTool.FILL -> com.vibetoon.domain.raster.GapPolicy.Op.FILL
             RasterTool.LASSO_FILL -> com.vibetoon.domain.raster.GapPolicy.Op.LASSO_FILL
-            RasterTool.SMUDGE -> com.vibetoon.domain.raster.GapPolicy.Op.SMUDGE
+            RasterTool.SMUDGE, RasterTool.DEFORM -> com.vibetoon.domain.raster.GapPolicy.Op.SMUDGE   // 0.8.1: пустой кадр - деформировать нечего
             else -> null
         }
         if (gapOp != null) when (com.vibetoon.domain.raster.GapPolicy.action(gapOp, inFrameGap(id))) {
@@ -13818,6 +14536,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return when (t) {
             RasterTool.FILL -> { fillAt(id, sx, sy); true }
             RasterTool.SMUDGE -> pxSmudgeDown(id, sx, sy)
+            RasterTool.DEFORM -> deformDown(id, sx, sy, rasterP, rasterStylus)
             RasterTool.SELECT -> selDown(id, sx, sy)
             RasterTool.LASSO_FILL -> lassoFillDown(id, sx, sy)
             else -> false
@@ -13825,6 +14544,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rasterMove(sx: Float, sy: Float) {
+        if (rasterMode == 11) { deformMove(sx, sy, rasterP); return }   // 0.8.1: кисть деформации
         if (rasterMode == 5 && kotlin.math.hypot(sx - closeTapX, sy - closeTapY) > 12f * getApplication<Application>().resources.displayMetrics.density) closeTapMoved = true
         if (rasterMode == 10) { canvasPickMove(sx, sy); return }   // 0.5.2: пипетка
         when (rasterMode) { 1 -> selDrawMove(sx, sy); 2 -> selMoveMove(sx, sy); 3 -> pxSmudgeMove(sx, sy); 4 -> vecNodeMove(sx, sy); 6 -> penDragMove(sx, sy); 7 -> selBoxMove(sx, sy); 8 -> vecBoxMove(sx, sy); 9 -> lassoFillMove(sx, sy) }
@@ -13832,14 +14552,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rasterUp() {
         if (rasterMode == 10) canvasPickEnd(commit = true)
-        when (rasterMode) { 1 -> selDrawUp(); 2 -> selMoveUp(); 3 -> pxSmudgeUp(); 4 -> vecNodeUp(); 5 -> if (!closeTapMoved) finishPendingLasso(); 7 -> { selBoxStart = null; selBoxHandle = null }; 8 -> { vecBoxStart = null; vecBoxHandle = null }; 9 -> lassoFillUp() }
+        if (rasterMode == 11) deformUp()
+        when (rasterMode) { 1 -> selDrawUp(); 2 -> selMoveUp(); 3 -> pxSmudgeUp(); 4 -> vecNodeUp(); 5 -> if (!closeTapMoved) finishPendingLasso(); 7 -> { selBoxEdited(selBoxStart); selBoxStart = null; selBoxHandle = null; endKnobDrag() }; 8 -> { vecBoxStart = null; vecBoxHandle = null; endKnobDrag() }; 9 -> lassoFillUp() }
         rasterMode = 0
     }
 
     /** Жест прерван вторым пальцем (камера). */
     fun rasterCancel() {
         if (rasterMode == 10) canvasPickEnd(commit = false)
-        when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; endLive() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; refreshVecBoxOverlay(); previewVecBox(force = true) }; 9 -> lassoFillReset() }
+        if (rasterMode == 11) deformUp(cancel = true)   // 0.8.1: мазок деформации отменяется целиком
+        when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; endLive() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; endKnobDrag(); refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; endKnobDrag(); refreshVecBoxOverlay(); previewVecBox(force = true) }; 9 -> lassoFillReset() }
         rasterMode = 0
         cancelPendingLasso()
     }
@@ -14182,16 +14904,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun selDown(id: Int, sx: Float, sy: Float): Boolean {
         val lp0 = layerPoint(id, sx, sy) ?: return false
         val box = selBox
-        if (box != null) {
+        // 0.8.1: рамка выделения другого слоя (активный слой сменили) больше не глотает касания - она закрывается
+        if (box != null && sel?.id != id && !_selectionExtractBusy.value) { cancelSelectionTransform(); refreshSelOverlay() }
+        else if (box != null) {
             // Sprint 33: рамка трансформации забирает касание (угол, сторона, опора, перенос или поворот)
             val s0 = sel
-            if (s0 == null || s0.id != id || _selectionExtractBusy.value) return true
+            if (s0 == null || _selectionExtractBusy.value) return true
             val lp1 = layerPoint(id, sx + 24f * getApplication<Application>().resources.displayMetrics.density, sy)
             val radius = if (lp1 == null) 12.0 else kotlin.math.hypot(lp1.first - lp0.first, lp1.second - lp0.second).toDouble().coerceAtLeast(2.0)
             val from = com.vibetoon.domain.raster.TransformBox.P(lp0.first.toDouble(), lp0.second.toDouble())
-            selBoxHandle = com.vibetoon.domain.raster.TransformBox.hit(box, from, radius); selBoxStart = box; selBoxFrom = from
-            rasterMode = 7
-            return true
+            // 0.8.2: ручка поворота на ножке над рамкой - первой (зона больше пальца; ближняя ручка угла/стороны - своя)
+            val knob = rotateKnobHit(_selTransform.value, sx, sy)
+            val handle = if (knob) com.vibetoon.domain.raster.TransformBox.Handle.ROTATE else com.vibetoon.domain.raster.TransformBox.hit(box, from, radius)
+            // 0.8.1: касание вдали от нетронутой авто-рамки - новое выделение (или снять выделение тапом), а не поворот
+            if (!knob && com.vibetoon.domain.raster.SelectionAutoFrame.releasesOnTouch(selBoxAuto, com.vibetoon.domain.raster.TransformBox.isIdentity(box) && !selBoxHistory.canUndo,
+                    handle == com.vibetoon.domain.raster.TransformBox.Handle.ROTATE, com.vibetoon.domain.raster.SelectionAutoFrame.outsideDistance(box, from), radius)) {
+                cancelSelectionTransform(); refreshSelOverlay()
+            } else {
+                selBoxHandle = handle; selBoxStart = box; selBoxFrom = from
+                selBoxKnob = knob
+                if (knob) _selRotateLabel.value = com.vibetoon.domain.raster.SelectionRotateKnob.label(box)
+                rasterMode = 7
+                return true
+            }
         }
         if (_pendingLasso.value) {
             if (!pendingLassoValid(id)) cancelPendingLasso()
@@ -14228,6 +14963,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.vibetoon.domain.raster.RasterMath.wandMask(lp.bytes, 8, lp.w, lp.h, lp0.first.toInt(), lp0.second.toInt(), thr)
                 }
                 applyCombined(id, lp.w, lp.h, mask)
+                autoFrameAfterGesture(id)   // 0.8.1
             }
             return true
         }
@@ -14237,7 +14973,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** 0.8.1: последняя точка пальца в контуре лассо (точка отпускания добавляется, если её не записал шаг 4 px). */
+    private var selLastX = Float.NaN
+    private var selLastY = Float.NaN
+
     private fun selDrawMove(sx: Float, sy: Float) {
+        selLastX = sx; selLastY = sy
         val lp = layerPoint(selDragId, sx, sy) ?: return
         when (_selMode.value) {
             SelMode.RECT, SelMode.OVAL -> {
@@ -14258,9 +14999,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun selDrawUp() {
         val id = selDragId
+        val mode = _selMode.value
+        // 0.8.1: хвост контура короче шага записи не теряется (у маленькой петли - заметная часть контура)
+        if (mode == SelMode.LASSO && selPts.size >= 2 && selPts.size < 20_000 &&
+            com.vibetoon.domain.raster.SelectionAutoFrame.keepLast(selPts[selPts.size - 2], selPts[selPts.size - 1], selLastX, selLastY)) {
+            layerPoint(id, selLastX, selLastY)?.let { lp -> selPts += selLastX; selPts += selLastY; selLayerPts += lp.first; selLayerPts += lp.second }
+        }
+        selLastX = Float.NaN; selLastY = Float.NaN
         val pts = selLayerPts.toFloatArray()
         val screen = selPts.toFloatArray()
-        val mode = _selMode.value
         // касание без протяжки вне выделения снимает его
         if (mode == SelMode.LASSO) {
             when (com.vibetoon.domain.raster.LassoClosure.classify(screen, manualLassoClose(), lassoRadius())) {
@@ -14296,7 +15043,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else -> com.vibetoon.domain.raster.SelectionEdge.coverage(size[0], size[1], pts)
                 }
             }
-            if (soft != null) { applyCombinedSoft(id, size[0], size[1], soft); return@launch }
+            if (soft != null) { applyCombinedSoft(id, size[0], size[1], soft); autoFrameAfterGesture(id); return@launch }
             val mask = withContext(Dispatchers.Default) {
                 when (mode) {
                     SelMode.RECT -> com.vibetoon.domain.raster.RasterMath.rectMask(size[0], size[1], pts[0], pts[1], pts[pts.size - 2], pts[pts.size - 1])
@@ -14305,6 +15052,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             applyCombined(id, size[0], size[1], mask)
+            autoFrameAfterGesture(id)   // 0.8.1: рамка сразу по выделенному
         }
     }
 
@@ -14647,10 +15395,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.3.9: новый результат уже в слое - поднятый фрагмент больше не нужен; заливка и контур прежнего выделения
         // не показываются в новом месте (у расширенного слоя другая система пикселей) - до готовности нового рисунка
         if (movePending != null) { movePending = null; dropLive() }
+        val prevSel = sel
         sel = s
         selBmp = null; selBmpSel = null
         _hasSel.value = s != null
-        if (s == null) { _selOverlay.value = SelOverlay(); return }
+        if (s == null) { _selOverlay.value = SelOverlay(); prevSel?.let { syncPaintGeometry(it.id, exit = true) }; return }
+        // 0.8.6: новое выделение после записи переноса (другая текстура/рамка слоя) - геометрия пера сверяется сразу
+        if (prevSel != null && (prevSel.w != s.w || prevSel.h != s.h || prevSel.id != s.id)) syncPaintGeometry(s.id, exit = false)
         refreshSelOverlay()
         viewModelScope.launch {
             val art = withContext(Dispatchers.Default) { s.clip(); selBitmap(s) }   // 0.4.4: маска кисти готова до первого штриха
@@ -14808,7 +15559,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         publishLive(s)
     }
 
-    fun clearSelection() { cancelPendingLasso(); movePending = null; cancelSelectionTransform(); dropLive(); sel = null; selBmp = null; selBmpSel = null; _hasSel.value = false; _selOverlay.value = SelOverlay(); _toolDrag.value = null }
+    fun clearSelection() {
+        val had = sel?.id
+        cancelPendingLasso(); movePending = null; cancelSelectionTransform(); dropLive(); sel = null; selBmp = null; selBmpSel = null; _hasSel.value = false; _selOverlay.value = SelOverlay(); _toolDrag.value = null
+        // 0.8.6: снятие выделения - перо снова рисует ровно под собой (состояние переноса сброшено, размер текстуры сверен с GL)
+        if (had != null) syncPaintGeometry(had, exit = true)
+    }
+
+    /**
+     * 0.8.6: сверка геометрии рисования (SelectionExitSync) после переноса выделения и при его снятии: сбрасывается
+     * состояние жеста переноса (режим, точка начала, сдвиг показа), кэш обратной деформации (пересчитается по текущей
+     * сцене), и размер текстуры слоя в VM сверяется с GL - расхождение исправляется до следующего штриха (раньше он
+     * читался из GL один раз, и после замены текстуры переносом перо могло рисовать мимо). [exit] - выделение снято.
+     */
+    private fun syncPaintGeometry(id: Int, exit: Boolean) {
+        if (exit) {
+            rasterMode = com.vibetoon.domain.raster.SelectionExitSync.modeAfterExit(rasterMode)
+            selMoveStartL = null; selShiftX = 0f; selShiftY = 0f; liveRect = null; liveCorners = null
+        }
+        deformInvScene = null; deformInv = null; deformInvId = Int.MIN_VALUE
+        clearShapeAssist()
+        val view = RenderHost.view ?: return
+        val pid = projectId
+        // размер - когда загрузки слоя в очереди закончились (рисунок кадра мог ещё подменяться); решение - на главном потоке
+        view.textureAfterUploads(id) { gl ->
+            if (gl == null || gl.size < 2) return@textureAfterUploads
+            viewModelScope.launch(Dispatchers.Main) {
+                if (projectId != pid || id in cellBusy || id in playCellHold || sel?.let { it.id == id && (it.w != gl[0] || it.h != gl[1]) } == true) return@launch
+                if (com.vibetoon.domain.raster.SelectionExitSync.sizeMismatch(paintSizes[id], gl)) {
+                    Log.w("VT/PenSync", "layer $id size VM=${paintSizes[id]?.joinToString("x")} GL=${gl.joinToString("x")} - synced")
+                    paintSizes[id] = gl.copyOf(2)
+                }
+            }
+        }
+    }
 
     fun invertSelection() {
         val s = sel ?: return
@@ -14964,7 +15748,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             defaultProperties = layer != null && if (separating) layerPropsOf(id).copy(name = null) == LayerProps()
                 else com.vibetoon.domain.raster.SelectionSourcePolicy.moveSafeProperties(layerPropsOf(id)),
             linked = id in _links.value || id in _links.value.values,
-            clip = id in _clips.value,
+            // 0.8.6: перенос (не отделение) допускает обычную плашку - у новых слоёв теперь умная длина
+            clip = if (separating) id in _clips.value else !com.vibetoon.domain.raster.SelectionSourcePolicy.moveSafeClip(_clips.value[id]),
             animated = id in _animation.value.tracks,
             transformed = !com.vibetoon.domain.raster.SelectionSourcePolicy.copySafeStaticTransform(base[id] ?: LayerTransform()) ||
                 (override[id] ?: LayerTransform()) != LayerTransform(),
@@ -15382,6 +16167,159 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun pxSmudgeUp() { smudgeCh?.close(); smudgeCh = null }
 
+    // ---- 0.8.1: кисти деформации (Сжатие, Расширение, Толкание, Вихрь) - прямо по пикселям, без сетки ----
+
+    private val _deformParams = MutableStateFlow(DeformParams())
+    val deformParams: StateFlow<DeformParams> = _deformParams.asStateFlow()
+    fun setDeformParams(f: (DeformParams) -> DeformParams) {
+        val n = f(_deformParams.value)
+        _deformParams.value = n.copy(size = n.size.coerceIn(4f, com.vibetoon.domain.raster.DeformBrush.MAX_RADIUS * 2f), strength = n.strength.coerceIn(0.05f, 1f))
+    }
+
+    /** 0.8.2: пустая точка - «участок показан, можно следующий» (ответ GL-потока будит мазок). */
+    private val DEFORM_TICK = FloatArray(0)
+    /** Точки мазка деформации: x, y (пиксели слоя), нажим. Отмена жеста (второй палец - камера) возвращает пиксели. */
+    private var deformCh: kotlinx.coroutines.channels.Channel<FloatArray>? = null
+    @Volatile private var deformCancelled = false
+    private var deformLayer = -1
+    /** Кружок кисти деформации на экране (радиус - пиксели слоя в экранных), показ раз в кадр через [cursorFrame]. */
+    private var deformCursorOn = false
+    private var deformScreenK = 1f
+    private var deformCurve: com.vibetoon.domain.input.PressureCurve = com.vibetoon.domain.input.PressureCurve.LINEAR
+    private var deformStylus = false
+
+    private fun deformDown(id: Int, sx: Float, sy: Float, pressure: Float, stylus: Boolean): Boolean {
+        // как у смазки: слой читается один раз в начале - во время подмены рисунка кадра он смешал бы два рисунка
+        if (id in cellBusy) { _state.value = UiState.Message("Рисунок кадра ещё загружается, повторите"); return false }
+        val first = layerPoint(id, sx, sy) ?: return false
+        val dp = _deformParams.value
+        deformStylus = stylus && dp.pressure
+        deformCurve = com.vibetoon.domain.input.PressureCurve.decode(runCatching { stylusPrefs().getString("pressure_curve", null) }.getOrNull())
+        val ch = kotlinx.coroutines.channels.Channel<FloatArray>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        deformCh = ch
+        deformCancelled = false
+        deformLayer = id
+        rasterMode = 11
+        ch.trySend(floatArrayOf(first.first, first.second, deformPressure(pressure)))
+        // кружок кисти: радиус в пикселях слоя -> экран (одно вычисление на мазок; поворот/зум не меняются посреди жеста)
+        val size = paintSizes[id]
+        val q = texQuad(id)
+        deformScreenK = if (size != null && q != null) {
+            val a = toScreen(q[0], q[1]); val b = toScreen(q[2], q[3])
+            (kotlin.math.hypot(b.first - a.first, b.second - a.second) / size[0].coerceAtLeast(1)).takeIf { it.isFinite() && it > 0f } ?: 1f
+        } else 1f
+        deformCursorOn = true
+        _paintCursor.value = floatArrayOf(sx, sy, (dp.size / 2f * deformScreenK).coerceAtLeast(2f))
+        val view = RenderHost.view
+        val cell = cellShown[id]
+        val clipSel = selClipFor(id)   // как у смазки: пиксели меняются только внутри выделения
+        pendingEntryBegin()   // Undo ждёт, пока мазок запишется в историю
+        viewModelScope.launch {
+          var live = false     // 0.8.2: открыт живой показ слоя (уровень 0 без mip-уровней на каждый показ)
+          try {
+            val lp = readLayer(id)
+            if (lp == null) { ch.cancel(); return@launch }
+            // 0.8.2: снимок не меняется (показ пишет участки в свой буфер) - без копии всего слоя в начале мазка
+            val orig = lp.bytes
+            val r = (dp.size / 2f).coerceIn(com.vibetoon.domain.raster.DeformBrush.MIN_RADIUS, com.vibetoon.domain.raster.DeformBrush.MAX_RADIUS)
+            // 0.8.2: у большой кисти поле - через узел (DeformBrush.cellFor): шаг r = 200 в 10+ раз дешевле
+            val session = com.vibetoon.domain.raster.DeformBrush.Session(orig, 8, lp.w, lp.h, com.vibetoon.domain.raster.DeformBrush.cellFor(r))
+            val stroke = com.vibetoon.domain.raster.DeformBrush.Stroke(dp.mode, r, dp.strength)
+            var dirty: com.vibetoon.domain.raster.IRect? = null     // весь мазок (Undo)
+            var pending: com.vibetoon.domain.raster.IRect? = null   // ещё не показано (только этот участок уходит в GL)
+            // 0.8.2: показ раз в кадр - участок в пути до GL, пока не придёт ответ из GL-потока (перед ближайшим кадром);
+            // за это время шаги копятся в [pending] и уходят одним участком. Без таймера 30 Гц и без показа на каждое событие.
+            val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+            var shownBuf = ByteArray(0)   // переиспользуемый буфер участка (не меняется, пока участок в пути)
+            if (view != null) { view.livePatchBegin(id) { }; live = true }
+            fun rectBytes(src: ByteArray, rc: com.vibetoon.domain.raster.IRect): ByteArray {
+                val out = ByteArray(rc.w * rc.h * 4)
+                for (yy in 0 until rc.h) System.arraycopy(src, 8 + ((rc.y + yy) * lp.w + rc.x) * 4, out, yy * rc.w * 4, rc.w * 4)
+                return out
+            }
+            val cov = clipSel?.takeIf { it.w == lp.w && it.h == lp.h }?.let { withContext(Dispatchers.Default) { it.clip()?.coverage } }
+            /** Участок результата плотно + выделение (вне него - пиксели до мазка), в [dst] или новый массив. */
+            fun shownInto(rc: com.vibetoon.domain.raster.IRect, dst: ByteArray): ByteArray {
+                session.renderTo(dst, rc)
+                if (cov != null) com.vibetoon.domain.raster.DeformBrush.blendInPlace(dst, rc, orig, 8, lp.w, cov)
+                return dst
+            }
+            val onDab = com.vibetoon.domain.raster.DeformBrush.Dab { x, y, k, dx, dy ->
+                val rc = session.dab(dp.mode, x, y, r, k, dx, dy)
+                if (rc != null) {
+                    dirty = com.vibetoon.domain.raster.RasterMath.union(dirty, rc)
+                    pending = com.vibetoon.domain.raster.RasterMath.union(pending, rc)
+                }
+            }
+            fun show() {
+                val p = pending ?: return
+                if (view == null || deformCancelled || !inFlight.compareAndSet(false, true)) return
+                val n = p.w * p.h * 4
+                if (shownBuf.size < n) shownBuf = ByteArray(n)
+                shownInto(p, shownBuf)
+                pending = null
+                view.livePatch(id, p.x, p.y, p.w, p.h, shownBuf) {
+                    inFlight.set(false)
+                    ch.trySend(DEFORM_TICK)   // разбудить мазок: накопленное за кадр уйдёт, даже если перо стоит
+                }
+            }
+            withContext(Dispatchers.Default) {
+                for (pt in ch) {
+                    if (pt.size >= 3) stroke.add(pt[0], pt[1], pt[2], onDab)
+                    show()
+                }
+                stroke.finish(onDab)   // «Толкание»: остаток пути до точки, где отпущено перо
+            }
+            val d = dirty
+            if (d == null) {
+                // уровень 0 не менялся - mip-уровни верны, собирать нечего
+                if (live) { view?.livePatchEnd(id, false); live = false }
+                return@launch
+            }
+            if (deformCancelled) {
+                // жест отменён (второй палец - камера): показанный участок возвращается, в историю ничего не пишется
+                if (live) { view?.livePatchEnd(id, false); live = false }   // уровни соберёт возврат участка
+                view?.paintRestore(id, d.x, d.y, d.w, d.h, rectBytes(orig, d)) { }
+                return@launch
+            }
+            val after = withContext(Dispatchers.Default) { shownInto(d, ByteArray(d.w * d.h * 4)) }
+            val before = withContext(Dispatchers.Default) { rectBytes(orig, d) }
+            // запись мазка (paintRestore в commitRaster) соберёт mip-уровни один раз; если записи не будет - сразу
+            val writes = com.vibetoon.domain.project.CellSync.commitAllowed(cell, cellShown[id], id in cellBusy)
+            if (live) { view?.livePatchEnd(id, !writes); live = false }
+            commitRaster(id, d, before, after, cell)
+          } finally {
+            if (live) view?.livePatchEnd(id, true)   // сбой посреди мазка: диапазон уровней возвращается
+            pendingEntryEnd()
+          }
+        }
+        return true
+    }
+
+    /** Нажим мазка деформации: кривая чувствительности пера; палец, мышь и выключенный «Нажим» - 1. */
+    private fun deformPressure(raw: Float): Float =
+        if (!deformStylus) 1f else deformCurve.map(raw).coerceIn(com.vibetoon.domain.input.StylusSample.MIN_PRESSURE, 1f)
+
+    private fun deformMove(sx: Float, sy: Float, pressure: Float) {
+        val id = deformLayer.takeIf { it >= 0 } ?: return
+        val p = layerPoint(id, sx, sy) ?: return
+        deformCh?.trySend(floatArrayOf(p.first, p.second, deformPressure(pressure)))
+        // кружок - раз в кадр (без массива и перекомпоновки на каждое событие пера)
+        cursorPendX = sx; cursorPendY = sy; cursorPendR = (_deformParams.value.size / 2f * deformScreenK).coerceAtLeast(2f)
+        if (!cursorPosted) {
+            cursorPosted = true
+            runCatching { Choreographer.getInstance().postFrameCallback(cursorFrame) }.onFailure { cursorPosted = false }
+        }
+    }
+
+    private fun deformUp(cancel: Boolean = false) {
+        if (cancel) deformCancelled = true
+        deformCh?.close(); deformCh = null
+        deformLayer = -1
+        deformCursorOn = false
+        _paintCursor.value = null
+    }
+
     // ---- перо: контур по точкам на векторном слое ----
 
     private val penPts = ArrayList<Float>()   // пиксели холста
@@ -15658,6 +16596,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         vecBox = null; vecBoxStart = null; vecBoxFrom = null; vecBoxHandle = null; vecBoxLayer = -1; vecBoxIndices = emptySet(); vecBoxShapes = null
         _vecTransform.value = null
         if (rasterMode == 8) rasterMode = 0
+        if (vecBoxKnob) endKnobDrag()
         if (had) media.firstOrNull { it.id == id }?.let { renderVector(it, save = false) }   // убрать предпросмотр
     }
 
@@ -15725,7 +16664,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val from = vecBoxCanvas(id, sx, sy) ?: return true
         val p1 = vecBoxCanvas(id, sx + 24f * getApplication<Application>().resources.displayMetrics.density, sy)
         val radius = if (p1 == null) 12.0 else kotlin.math.hypot(p1.x - from.x, p1.y - from.y).coerceAtLeast(2.0)
-        vecBoxHandle = com.vibetoon.domain.raster.TransformBox.hit(box, from, radius); vecBoxStart = box; vecBoxFrom = from
+        // 0.8.2: ручка поворота над рамкой фигур - как у рамки выделения
+        vecBoxKnob = rotateKnobHit(_vecTransform.value, sx, sy)
+        vecBoxHandle = if (vecBoxKnob) com.vibetoon.domain.raster.TransformBox.Handle.ROTATE else com.vibetoon.domain.raster.TransformBox.hit(box, from, radius)
+        vecBoxStart = box; vecBoxFrom = from
+        if (vecBoxKnob) _selRotateLabel.value = com.vibetoon.domain.raster.SelectionRotateKnob.label(box)
         rasterMode = 8
         return true
     }
@@ -15733,7 +16676,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun vecBoxMove(sx: Float, sy: Float) {
         val start = vecBoxStart ?: return; val from = vecBoxFrom ?: return; val handle = vecBoxHandle ?: return
         val to = vecBoxCanvas(vecBoxLayer, sx, sy) ?: return
-        vecBox = com.vibetoon.domain.raster.TransformBox.drag(start, handle, _selTransformMode.value, from, to, _selTransformProportional.value)
+        vecBox = if (vecBoxKnob) com.vibetoon.domain.raster.SelectionRotateKnob.rotate(start, from, to).also { _selRotateLabel.value = com.vibetoon.domain.raster.SelectionRotateKnob.label(it) }
+            else com.vibetoon.domain.raster.TransformBox.drag(start, handle, _selTransformMode.value, from, to, _selTransformProportional.value)
         refreshVecBoxOverlay()
         previewVecBox()
     }
@@ -16371,16 +17315,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Просит у GL-потока миниатюру слоя; если текстура ещё не загружена, вернётся позже (повторный вызов). */
     @Volatile private var thumbGen = 0
 
+    /**
+     * 0.8.4: файл рисунка переписан на диске: живая миниатюра рисунка, который сейчас не показан ни в одном слое, больше
+     * не нужна (плитка возьмёт свежую дисковую); у показанного она остаётся - её обновит следующий снимок текстуры.
+     */
+    private fun liveThumbDiskChanged(file: java.io.File) {
+        val path = file.absolutePath
+        val pid = projectId
+        val shownNow = pid != null && cellShown.values.any { rel -> projects.fileOf(pid, rel).absolutePath == path }
+        liveCellThumbs.diskChanged(path, shownNow)
+    }
+
     fun requestThumb(id: Int) {
         if (thumbs.containsKey(id) || id >= BONE_ID_BASE) return
         if (!thumbPending.add(id)) return
         val view = RenderHost.view ?: run { thumbPending.remove(id); return }
         val size = 48
         val gen = thumbGen
+        // 0.8.4: у покадрового слоя в текстуре - показанный рисунок; его плитка на таймлайне берёт эту миниатюру
+        // раньше дисковой (PNG пишется только при сохранении - иначе новый/нарисованный кадр не виден до перезапуска)
+        val shownRel = if (_playing.value) null else cellShown[id]?.takeIf { media.any { m -> m.id == id && m.cells.isNotEmpty() } }
+        val cellPath = shownRel?.let { rel -> projectId?.let { pid -> projects.fileOf(pid, rel).absolutePath } }
         view.layerThumb(id, size) { bytes ->
             thumbPending.remove(id)
             if (gen != thumbGen) return@layerThumb
-            if (bytes == null || bytes.size < size * size * 4) return@layerThumb
+            if (bytes == null || bytes.size < size * size * 4) { thumbRetry(id); return@layerThumb }
             val px = IntArray(size * size)
             for (i in px.indices) {
                 val o = i * 4
@@ -16389,8 +17348,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             val bmp = android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888)
             bmp.isPremultiplied = true
-            viewModelScope.launch { thumbs[id] = bmp.asImageBitmap() }
+            viewModelScope.launch {
+                val img = bmp.asImageBitmap()
+                thumbs[id] = img
+                if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img); postFrameThumbRedraw() }
+            }
         }
+    }
+
+    /** 0.8.4: живые миниатюры показанных рисунков покадровых слоёв (см. LiveCellThumbs). */
+    private val liveCellThumbs = com.vibetoon.domain.perf.LiveCellThumbs<androidx.compose.ui.graphics.ImageBitmap>()
+    /** 0.8.4: слои, миниатюра которых заказана повторно после пустого ответа GL (текстура ещё не загружена). */
+    private val thumbRetries = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    /**
+     * 0.8.4: GL ещё не отдал миниатюру (новый слой, текстура грузится) - повтор из VM, не дожидаясь строки панели: раньше
+     * строка просила миниатюру до 40 раз, потом сдавалась, и штрих на новом слое больше её не обновлял до перезапуска.
+     */
+    private fun thumbRetry(id: Int) {
+        val n = thumbRetries.merge(id, 1) { a, b -> a + b } ?: 1
+        if (n > THUMB_RETRY_MAX) { thumbRetries.remove(id); return }
+        viewModelScope.launch { delay(THUMB_RETRY_MS); if (!_playing.value && (media.any { it.id == id } || layers.any { it.id == id })) requestThumb(id) }
     }
 
     /** Содержимое слоя изменилось (текст, Liquify): миниатюра пересоздаётся. */
@@ -16403,6 +17381,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // рисунке, а один раз, когда палец остановился (рамка выделенного слоя считается как обычно - по запросу)
         if (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) { dropBox(id); staleAfterPlay += id; scheduleScrubSettle(); return }
         thumbs.remove(id); dropBox(id); contentBoxScheduled(id)
+        // 0.8.4: миниатюра заказывается сразу (строка панели могла уже прекратить попытки) - новый слой и нарисованный
+        // кадр видны на таймлайне без перезапуска; плитка показанного рисунка обновится вместе с ней
+        thumbRetries.remove(id)
+        viewModelScope.launch { requestThumb(id) }
     }
 
     /** 0.5.9: время последнего шага протяжки плейхеда ([scrubTo]); 0 - протяжки не было. */
@@ -18963,7 +19945,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (changes.isEmpty()) { _state.value = UiState.Message("Плашка уже на месте"); return }
         checkpoint("cliptool", force = true)
+        val before = changes.associate { (id, _) -> id to clipOf(id) }
         changes.forEach { (id, c) -> storeClip(id, c) }
+        // 0.7.7: перенос плашки к плейхеду / флажку (длина та же) - ключи слоя едут вместе с ней; обрезка ключи не двигает
+        for ((id, c) in changes) before[id]?.let { b -> if (b.length == c.length && b.start != c.start) followClipKeys(listOf(id), c.start - b.start) }
         pushScene(); markDirty()
         val c = changes.last().second
         _state.value = UiState.Message("Плашка: кадры ${c.start + 1}–${c.end} (${c.length})")
@@ -18976,7 +19961,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = com.vibetoon.domain.anim.ClipTiming.exact(clipOf(id), start, end, duration())
         if (c == clipOf(id)) return
         checkpoint("clipexact$id", force = true)
+        val b = clipOf(id)
         storeClip(id, c)
+        if (b.length == c.length && b.start != c.start) followClipKeys(listOf(id), c.start - b.start)   // 0.7.7: перенос - с ключами
         pushScene(); markDirty()
         _state.value = UiState.Message("Плашка: кадры ${c.start + 1}–${c.end} (${c.length})")
     }
@@ -20043,7 +21030,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun frameThumb(layerId: Int, start: Int, decode: Boolean): androidx.compose.ui.graphics.ImageBitmap? {
         val pid = projectId ?: return null
         val rel = cellFileIndex[layerId]?.get(start) ?: return null
-        return frameThumbs.get(projects.fileOf(pid, rel), decode && com.vibetoon.domain.perf.FrameThumbPolicy.mayDecode(_playing.value))
+        val file = projects.fileOf(pid, rel)
+        // 0.8.4: свежая миниатюра с текстуры (ещё не записанный рисунок) важнее дисковой
+        val live = liveCellThumbs.get(file.absolutePath)
+        return liveCellThumbs.pick(live, if (live != null) null else frameThumbs.get(file, decode && com.vibetoon.domain.perf.FrameThumbPolicy.mayDecode(_playing.value)))
     }
 
     /** Ширина / высота рисунков покадрового слоя (для ширины плиток-миниатюр). */

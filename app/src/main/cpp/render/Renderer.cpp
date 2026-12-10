@@ -848,6 +848,7 @@ int Renderer::initGL() {
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(GLfloat), reinterpret_cast<const void*>(2 * sizeof(GLfloat)));
     glGenBuffers(1, &meshIbo_);
+    meshupload::invalidate(meshUploaded_);   // 0.7.9: новый буфер пуст
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, meshIbo_);
     glBindVertexArray(0);
 
@@ -919,6 +920,7 @@ int Renderer::initGL() {
     verifyFbo_ = 0; uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
     mipFbo_[0] = mipFbo_[1] = 0; paintRefusal_ = 0;   // 0.6.0
     strokeLod0_ = false; strokeLodTex_ = 0;   // 0.6.1: текстуры прошлого контекста недействительны
+    liveLayer_ = -1; liveTex_ = 0;   // 0.8.2: живой показ деформации - тоже
     // 0.5.6 (дополнение): на Mali каждый рисунок кадра - новая текстура (UploadVerifyPolicy::initial)
     uploadVerify_ = uploadverify::initial(reinterpret_cast<const char*>(glGetString(GL_RENDERER)));
     if (uploadVerify_.byGpu) LOGI("Mali GPU: frame drawings always go to a new texture (no rewrite of existing textures)");
@@ -1250,6 +1252,8 @@ void Renderer::setEffects(const int* ids, const int* counts, int n, const float*
 void Renderer::setMeshes(const int* ids, const int* counts, int n, const float* verts, const int* tris) {
     bumpEpoch();
     meshes_.clear();
+    ++meshGen_;                          // 0.7.9: адреса прежних сеток больше не ключ заливки
+    meshupload::invalidate(meshUploaded_);
     size_t vo = 0, to = 0;
     for (int i = 0; i < n; ++i) {
         const int vc = counts[i * 2], tc = counts[i * 2 + 1];
@@ -1650,7 +1654,8 @@ const Renderer::Tex* Renderer::resolveTex(int layerId, float rect[4]) const {
 }
 
 void Renderer::setTextureAliases(const int* ids, const int* prim, const int* fallback, const float* rects, int n) {
-    std::unordered_map<int, TexAlias> next;
+    std::unordered_map<int, TexAlias>& next = aliasScratch_;   // 0.7.8: без новой таблицы на каждый кадр
+    next.clear();
     for (int i = 0; i < n; ++i) {
         TexAlias a;
         a.primary = prim[i];
@@ -1665,7 +1670,8 @@ void Renderer::setTextureAliases(const int* ids, const int* prim, const int* fal
     }
     // 0.5.0: сбрасываются записи кэша эффектов только у слоёв, чья подмена изменилась (раньше - у всех слоёв с подменой:
     // смена рисунка одного слоя в Play пересчитывала эффекты всех экземпляров символов и слоёв с рисунками Play)
-    std::vector<int> changed;
+    std::vector<int>& changed = aliasChanged_;
+    changed.clear();
     for (const auto& kv : next) {
         const auto o = aliases_.find(kv.first);
         if (o == aliases_.end() || o->second.primary != kv.second.primary || o->second.fallback != kv.second.fallback) changed.push_back(kv.first);
@@ -1722,11 +1728,9 @@ void Renderer::evictTexture(int id) {
     LOGI("texture %d evicted (LRU), %zu/%zu MB in use", id, textureBytes_ / texbudget::kMiB, budget_ / texbudget::kMiB);
 }
 
-bool Renderer::ensureRoom(size_t need, int keepId) {
-    if (texbudget::fits(textureBytes_, need, budget_)) return true;
-    if (need > budget_) return false;
-    // закреплены: слои текущей сцены и формы их экземпляров, слой под кистью и его чтения, изменённые на месте,
-    // не разрешённые Kotlin к вытеснению
+// Кандидаты на вытеснение: закреплены слои текущей сцены и формы их экземпляров, слой под кистью и его чтения,
+// изменённые на месте, не разрешённые Kotlin к вытеснению.
+std::vector<texbudget::Candidate> Renderer::evictionCandidates(int keepId) const {
     std::unordered_set<int> live;
     for (const Item& it : scene_) {
         if (it.op != 0) continue;
@@ -1748,6 +1752,26 @@ bool Renderer::ensureRoom(size_t need, int keepId) {
         c.pinned = id == keepId || live.count(id) || !evictable_.count(id) || modifiedTex_.count(id);
         cands.push_back(c);
     }
+    return cands;
+}
+
+// 0.7.7: Kotlin просит освободить текстуры скрытых слоёв и далёких от кадра плашек. Каждая проверяется так же, как при
+// LRU (закреплённые не трогаются); освобождённые уходят в события «вытеснена» - Kotlin вернёт их, когда слой снова
+// появится в сцене, и сразу повторит загрузки, ждавшие места.
+int Renderer::releaseTextures(const int* ids, int n) {
+    if (n <= 0 || textures_.empty() || exportMode_) return 0;
+    std::vector<int> requested(ids, ids + n);
+    const std::vector<int> victims = texbudget::releasePlan(evictionCandidates(-1), requested);
+    for (int id : victims) evictTexture(id);
+    if (!victims.empty())
+        LOGI("released %zu textures (hidden/far), %zu/%zu MB in use", victims.size(), textureBytes_ / texbudget::kMiB, budget_ / texbudget::kMiB);
+    return static_cast<int>(victims.size());
+}
+
+bool Renderer::ensureRoom(size_t need, int keepId) {
+    if (texbudget::fits(textureBytes_, need, budget_)) return true;
+    if (need > budget_) return false;
+    std::vector<texbudget::Candidate> cands = evictionCandidates(keepId);
     std::vector<int> victims;
     if (!texbudget::plan(std::move(cands), textureBytes_, need, budget_, victims)) return false;
     for (int id : victims) evictTexture(id);
@@ -2279,10 +2303,12 @@ void Renderer::copyBackdrop() {
 void Renderer::drawQuadOrGrid(const float* warp) {
     if (curMesh_) {
         glBindVertexArray(meshVao_);
+        // 0.7.9: та же сетка того же поколения уже в буфере - привязки как раньше, без повторной заливки
+        const bool upload = meshupload::needsUpload(meshUploaded_, curMesh_, meshGen_);
         glBindBuffer(GL_ARRAY_BUFFER, meshVbo_);
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->verts.size() * sizeof(GLfloat)), curMesh_->verts.data(), GL_STREAM_DRAW);
+        if (upload) glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->verts.size() * sizeof(GLfloat)), curMesh_->verts.data(), GL_STREAM_DRAW);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, meshIbo_);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->idx.size() * sizeof(GLushort)), curMesh_->idx.data(), GL_STREAM_DRAW);
+        if (upload) glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(curMesh_->idx.size() * sizeof(GLushort)), curMesh_->idx.data(), GL_STREAM_DRAW);
         glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(curMesh_->idx.size()), GL_UNSIGNED_SHORT, nullptr);
         glBindVertexArray(vao_);
     } else if (warp || curPersp_) {
@@ -3102,6 +3128,7 @@ int Renderer::readPixel(int x, int y) const {
 }
 
 void Renderer::release() {
+    meshupload::invalidate(meshUploaded_);   // 0.7.9
     dropPaintWork();
     dropGroupCache();
     for (auto& kv : textures_) glDeleteTextures(1, &kv.second.id);

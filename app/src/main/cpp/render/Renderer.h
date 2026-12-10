@@ -21,6 +21,7 @@
 #include "render/PlaybackScalePolicy.h"
 #include "render/TextureBudgetPolicy.h"
 #include "render/TexTombstones.h"
+#include "render/MeshUploadPolicy.h"
 
 namespace vt {
 
@@ -155,6 +156,10 @@ public:
     int paintPoll(std::vector<uint8_t>& out);
     // Прямая перезапись прямоугольника слоя (Undo/Redo): без смешивания, glTexSubImage2D.
     bool paintRestore(int layerId, int x, int y, int w, int h, const uint8_t* rgba);
+    // 0.8.2 (LivePatchPolicy): живой показ кисти деформации - уровень 0 без mip-уровней на каждый показ, уровни в конце.
+    bool livePatchBegin(int layerId);
+    bool livePatch(int layerId, int x, int y, int w, int h, const uint8_t* rgba);
+    void livePatchEnd(int layerId, bool rebuild);
     // GL-поток; 0 успех, отрицательные коды: неверные данные, слой/размер изменился,
     // очередь загрузок не пуста, лимит памяти/размера, ошибка CPU или GL.
     int replaceTextureChecked(int layerId, int expectedW, int expectedH, int w, int h, const uint8_t* rgba);
@@ -193,6 +198,8 @@ public:
     size_t textureBytesUsed() const { return textureBytes_; }
     // Какие текстуры можно вытеснять при нехватке памяти (их Kotlin умеет восстановить). Список целиком заменяет прежний.
     void setEvictable(const int* ids, int n);
+    // 0.7.7: освободить текстуры (скрытые слои, плашки далеко от кадра); закреплённые пропускаются. Возвращает число.
+    int releaseTextures(const int* ids, int n);
     // События памяти текстур с прошлого вызова: пары [вид, id]; вид 1 - текстура вытеснена (не в сцене, давно не
     // показывалась), 2 - загрузка отклонена: не хватило бюджета, 3 - больше GL_MAX_TEXTURE_SIZE. Очередь очищается.
     static constexpr int kTexEvicted = 1;
@@ -282,6 +289,8 @@ private:
     void strokeLodEnd();
     bool strokeLod0_ = false;
     GLuint strokeLodTex_ = 0;
+    int liveLayer_ = -1;      // 0.8.2: слой живого показа деформации (-1 - нет)
+    GLuint liveTex_ = 0;
     int paintRefusal_ = 0;
     GLuint verifyFbo_ = 0;
     bool aliasHidden(int layerId) const;   // 0.5.2: подмена «скрыть, если нет текстуры» (призрак кальки при Play)
@@ -289,6 +298,11 @@ private:
     const Tex* findTex(int layerId) const;       // теневая текстура (в снимке символа) или текстура слоя
     struct TexAlias { int primary = -1, fallback = -1; float pr[4] = {0.f, 0.f, 1.f, 1.f}; float fr[4] = {0.f, 0.f, 1.f, 1.f}; };
     std::unordered_map<int, TexAlias> aliases_;
+    // 0.7.8: рабочие контейнеры setTextureAliases (вызывается на каждом кадре Play с формами символов): после swap в
+    // aliasScratch_ лежит прошлая таблица, её узлы и корзины переиспользуются следующим вызовом. Данных не хранят -
+    // каждый вызов начинается с clear(); освобождаются вместе с Renderer.
+    std::unordered_map<int, TexAlias> aliasScratch_;
+    std::vector<int> aliasChanged_;
     std::unordered_map<int, std::array<float, 4>> crops_;   // спринт 45: обрезка слоёв
     TexTombstones droppedTex_;   // спринт 55: ограниченный список (раньше рос всю сессию)
     // --- кэш результата эффектов (см. FxCachePolicy.h) ---
@@ -441,6 +455,8 @@ private:
     };
     std::unordered_map<int, MeshGeom> meshes_;
     const MeshGeom* curMesh_ = nullptr;  // сетка слоя, который рисуется сейчас
+    uint64_t meshGen_ = 0;               // 0.7.9: поколение setMeshes (см. MeshUploadPolicy.h)
+    meshupload::Slot meshUploaded_;      // 0.7.9: какая сетка сейчас лежит в meshVbo_/meshIbo_
     GLuint meshVao_ = 0, meshVbo_ = 0, meshIbo_ = 0;
     GLint uSolidMvp_ = -1, uSolidColor_ = -1;
     GLint uTexMvp_ = -1, uTexOpacity_ = -1, uTexSampler_ = -1, uTexLod_ = -1, uBlLod_ = -1;
@@ -497,6 +513,7 @@ private:
     void pushTexEvent(int kind, int id);
     // Освободить место под [need] байт вытеснением (не трогая [keepId]); false - места не будет.
     bool ensureRoom(size_t need, int keepId);
+    std::vector<texbudget::Candidate> evictionCandidates(int keepId) const;
     bool keepCaptureAsTexture(GLuint srcFbo, int id, int w, int h);
     void evictTexture(int id);
     void markModified(int id) { modifiedTex_.insert(id); }

@@ -68,7 +68,8 @@ class VtRenderer(
         val maxTex = RenderNative.initGL(handle)
         Log.i(TAG_GL, "initGL maxTexture=$maxTex")
         // пакет 29: бюджет текстур по памяти устройства; список вытесняемых - тот же, что у прежнего рендерера
-        val budget = textureBudget(maxTex)
+        // 0.7.7: бюджет, уже поднятый во время работы (TextureMemoryHost.grownBytes), новый контекст не уменьшает
+        val budget = maxOf(textureBudget(maxTex), TextureMemoryHost.grownBytes)
         RenderNative.setTextureBudget(handle, budget)
         TextureMemoryHost.budgetBytes = budget
         TextureMemoryHost.maxTextureSize = maxTex
@@ -140,6 +141,21 @@ class VtRenderer(
 
     // ---- пакет 29: память текстур ----
     private var lastEvictable: IntArray? = null
+    /** 0.7.7: новый бюджет текстур (только GL-поток). */
+    fun applyTextureBudget(bytes: Long) {
+        TextureMemoryHost.grownBytes = maxOf(TextureMemoryHost.grownBytes, bytes)
+        if (handle != 0L) RenderNative.setTextureBudget(handle, bytes)
+        TextureMemoryHost.budgetBytes = bytes
+        Log.i(TAG_GL, "texture budget raised to ${bytes / (1024 * 1024)} MB")
+    }
+
+    /** 0.7.7: освободить текстуры (скрытые слои, далёкие плашки); события «вытеснена» уходят ViewModel (только GL-поток). */
+    fun releaseTextures(ids: IntArray) {
+        if (handle == 0L || ids.isEmpty()) return
+        RenderNative.releaseTextures(handle, ids)
+        RenderNative.textureMemory(handle)?.let { if (it.size >= 2) { TextureMemoryHost.usedBytes = it[0]; TextureMemoryHost.budgetBytes = it[1] } }
+        RenderNative.takeTextureEvents(handle)?.let { ev -> runCatching { onTextureEvents(ev) } }
+    }
 
     /** Какие текстуры можно вытеснять (только GL-поток); переживает пересоздание контекста. */
     fun setEvictable(ids: IntArray) {
@@ -231,6 +247,10 @@ class VtRenderer(
     fun paintPoll(): ByteArray? = if (handle == 0L) null else RenderNative.paintPoll(handle)
     fun paintRestore(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Boolean =
         handle != 0L && RenderNative.paintRestore(handle, layerId, x, y, w, h, data)
+    fun livePatchBegin(layerId: Int): Boolean = handle != 0L && RenderNative.livePatchBegin(handle, layerId)
+    fun livePatch(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray): Boolean =
+        handle != 0L && RenderNative.livePatch(handle, layerId, x, y, w, h, data)
+    fun livePatchEnd(layerId: Int, rebuild: Boolean) { if (handle != 0L) RenderNative.livePatchEnd(handle, layerId, rebuild) }
 
     fun replaceTextureChecked(layerId: Int, expectedW: Int, expectedH: Int, width: Int, height: Int, data: ByteArray): Int =
         if (handle == 0L) -2 else RenderNative.replaceTextureChecked(handle, layerId, expectedW, expectedH, width, height, data)
@@ -369,6 +389,30 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     fun setEvictable(ids: IntArray) {
         queueEvent { vtRenderer.setEvictable(ids) }
     }
+
+    /** 0.7.7: освободить текстуры скрытых слоёв и далёких от кадра плашек (в GL-потоке; закреплённые рендерер не трогает). */
+    fun releaseTextures(ids: IntArray) {
+        if (ids.isEmpty()) return
+        queueEvent { vtRenderer.releaseTextures(ids) }
+        requestRender()
+    }
+
+    /**
+     * 0.7.7 (Honor Pad 10, Adreno): загрузка не поместилась в бюджет, а у устройства сейчас есть свободная память -
+     * бюджет поднимается (TextureBudget.grow, до TextureBudget.ceiling). Главный поток; новый бюджет или null.
+     */
+    fun growTextureBudget(): Long? = runCatching {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val cur = TextureMemoryHost.budgetBytes
+        val next = com.vibetoon.domain.render.TextureBudget.grow(cur, mi.totalMem, mi.availMem, mi.threshold, mi.lowMemory,
+            am.isLowRamDevice, TextureMemoryHost.maxTextureSize, android.os.Process.is64Bit())
+        if (next <= cur) null else {
+            TextureMemoryHost.budgetBytes = next
+            queueEvent { vtRenderer.applyTextureBudget(next) }
+            next
+        }
+    }.getOrNull()
 
     /**
      * Поверхность уходит на паузу. GLSurfaceView.onPause ждёт GL-поток, а тот сначала выполняет ВСЕ события очереди
@@ -814,6 +858,24 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     /** Undo/Redo: перезапись прямоугольника слоя; [callback] из GL-потока. */
     fun paintRestore(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray, callback: (Boolean) -> Unit = {}) {
         queueEvent { callback(vtRenderer.paintRestore(layerId, x, y, w, h, data)); requestRender() }
+    }
+
+    /** 0.8.2: начало живого показа кисти деформации (LivePatchPolicy); [callback] из GL-потока. */
+    fun livePatchBegin(layerId: Int, callback: (Boolean) -> Unit) {
+        queueEvent { callback(try { vtRenderer.livePatchBegin(layerId) } catch (_: Throwable) { false }) }
+    }
+
+    /**
+     * 0.8.2: участок мазка деформации в уровень 0 слоя (без mip-уровней); [data] нельзя менять до [callback] (из GL-потока,
+     * перед ближайшим кадром) - так показ идёт не чаще кадра: следующий участок готовится, пока этот рисуется.
+     */
+    fun livePatch(layerId: Int, x: Int, y: Int, w: Int, h: Int, data: ByteArray, callback: (Boolean) -> Unit) {
+        queueEvent { val ok = try { vtRenderer.livePatch(layerId, x, y, w, h, data) } catch (_: Throwable) { false }; callback(ok); requestRender() }
+    }
+
+    /** 0.8.2: конец живого показа; [rebuild] = false - mip-уровни соберёт следующий paintRestore (запись мазка). */
+    fun livePatchEnd(layerId: Int, rebuild: Boolean) {
+        queueEvent { try { vtRenderer.livePatchEnd(layerId, rebuild) } catch (_: Throwable) { }; requestRender() }
     }
 
     /** Запрос нельзя объявлять отменённым после начала выполнения на GL. */
