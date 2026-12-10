@@ -2080,6 +2080,7 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
     var addMenu by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var renameFor by remember { mutableStateOf<Int?>(null) }
+    val rowTaps = remember { com.vibetoon.domain.ui.RowTapGate() }
     var symbolModeFor by remember { mutableStateOf<Int?>(null) }
     symbolModeFor?.let { sid ->
         com.vibetoon.ui.motion.AlertDialog(
@@ -2245,8 +2246,13 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                                 }
                             )
                             .combinedClickable(
-                                onClick = { if (multi) vm.toggleSelect(l.id) else if (r.isGroup) vm.toggleGroup(l.id) else vm.selectLayer(l.id) },
-                                onLongClick = { menuFor = l.id }   // долгое нажатие: только контекстное меню; порядок меняется за ручку
+                                onClick = {
+                                    // 0.8.5: двойной тап по строке - «Имя слоя», как на таймлайне (RowTapGate); обычный тап - сразу
+                                    val t = if (multi || playing) null else rowTaps.onTap(l.id, android.os.SystemClock.uptimeMillis(), willToggle = r.isGroup)
+                                    if (t != null && t.double) { if (t.revertToggle) vm.toggleGroup(l.id); renameFor = l.id }
+                                    else if (multi) vm.toggleSelect(l.id) else if (r.isGroup) vm.toggleGroup(l.id) else vm.selectLayer(l.id)
+                                },
+                                onLongClick = { rowTaps.reset(); menuFor = l.id }   // долгое нажатие: только контекстное меню; порядок меняется за ручку
                             )
                             .padding(start = (4 + 10 * r.depth).dp, end = 2.dp),
                         verticalAlignment = Alignment.CenterVertically

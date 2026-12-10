@@ -3570,6 +3570,12 @@ To playhead|移到播放头
 Delete flag|删除旗标
 Flags|旗标
 No flags yet: place one at the playhead with the flag button|暂无旗标：用旗标按钮在播放头处放置一个
+The photo has several QR codes: {}. Tap the code you need or draw a frame around it and press “Recognize”|照片中有多个二维码：{}。点按需要的二维码，或用框圈出它并点按“识别”
+Code {} · brush|二维码 {} · 画笔
+Code {} · other QR|二维码 {} · 其他二维码
+Code {} · not read|二维码 {} · 未读取
+The frame contains several QR codes: leave only one brush code in it|框内有多个二维码：请只保留一个画笔二维码
+None of the codes found looks like a VibeToon brush code|找到的二维码都不像 VibeToon 画笔二维码
 """
 
 ZH_BY_RU = r"""

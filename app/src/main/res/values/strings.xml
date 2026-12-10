@@ -3614,4 +3614,10 @@
     <string name="ui_delete_flag">Удалить флажок</string>
     <string name="ui_flags">Флажки</string>
     <string name="ui_no_flags_yet_place_one_at_the_playhe">Флажков нет: поставьте флажок кнопкой с флажком на плейхеде</string>
+    <string name="ui_the_photo_has_several_qr_codes_tap_t">На фото несколько QR-кодов: {}. Коснитесь нужного кода или обведите его рамкой и нажмите «Распознать»</string>
+    <string name="ui_code_brush">Код {} · кисть</string>
+    <string name="ui_code_other_qr">Код {} · другой QR</string>
+    <string name="ui_code_not_read">Код {} · не прочитан</string>
+    <string name="ui_the_frame_contains_several_qr_codes_">В рамке несколько QR-кодов: оставьте в ней один код кисти</string>
+    <string name="ui_none_of_the_codes_found_looks_like_a">Ни один из найденных кодов не похож на код кисти VibeToon</string>
 </resources>
