@@ -57,77 +57,165 @@ class PadAxis(
 data class PadKey(val frame: Int, val value: Float)
 
 /**
- * Контроллер: id, имя, слой с сеткой ([layer], -1 - не выбран), оси, связаны ли оси, число вершин сетки, под которое
- * записаны формы ([vertexCount]; другая сетка - формы не действуют, ничего не ломается), формы по узлам.
- * Узел n = iy * x.nodes + ix. Неизменяемый: правки возвращают новый объект (история Undo/Redo - по ссылкам).
+ * Привязанный к контроллеру слой с сеткой Mesh и его формы по узлам контроллера: ΔV_{m,k} = V_{m,k} − V_{m,0} для этого
+ * слоя (у губ, зубов, кожи - своё число вершин и своя геометрия, поэтому у каждого слоя свои массивы). [vertexCount] -
+ * сетка, под которую записаны формы (другая сетка - формы слоя не действуют, ничего не ломается). Неизменяемый.
  */
-class ParamPad(
-    val id: Int,
-    val name: String,
+class PadTarget(
     val layer: Int,
-    val x: PadAxis,
-    val y: PadAxis,
-    val linked: Boolean = true,
     val vertexCount: Int = 0,
-    /** Размер = x.nodes * y.nodes; null - у узла нет ключа формы. Массивы не изменяются после записи. */
-    val shapes: List<FloatArray?> = List(x.nodes * y.nodes) { null }
+    /** Индекс - узел контроллера; null - у слоя нет формы в этом узле. Массивы не изменяются после записи. */
+    val shapes: List<FloatArray?> = emptyList()
 ) {
-    val nodeCount: Int get() = x.nodes * y.nodes
-
-    fun node(ix: Int, iy: Int): Int = iy * x.nodes + ix
-
     fun shape(n: Int): FloatArray? = shapes.getOrNull(n)
 
     fun isKeyed(n: Int): Boolean = shapes.getOrNull(n) != null
 
-    /** Число узлов с ключом формы (считается один раз: горячий путь не перебирает список). */
+    /** Число узлов с формой этого слоя (считается один раз). */
     val keyedCount: Int = shapes.count { it != null }
 
     /** Формы подходят к сетке из [count] вершин. */
     fun fits(count: Int): Boolean = count > 0 && vertexCount == count
 
-    fun copy(name: String = this.name, layer: Int = this.layer, x: PadAxis = this.x, y: PadAxis = this.y,
-             linked: Boolean = this.linked, vertexCount: Int = this.vertexCount, shapes: List<FloatArray?> = this.shapes) =
-        ParamPad(id, name, layer, x, y, linked, vertexCount, shapes)
-
-    fun withShape(n: Int, delta: FloatArray?, count: Int): ParamPad {
+    /** Форма узла [n] (сетка из [count] вершин); первая форма под новую сетку убирает формы прежней сетки этого слоя. */
+    fun withShape(n: Int, nodeCount: Int, delta: FloatArray?, count: Int): PadTarget {
         if (n !in 0 until nodeCount) return this
-        val list = ArrayList(shapes)
-        while (list.size < nodeCount) list += null
-        // первая форма под новую сетку: старые формы другой сетки больше не подходят - убираются
+        val list = ArrayList<FloatArray?>(nodeCount)
+        for (i in 0 until nodeCount) list += shapes.getOrNull(i)
         if (delta != null && vertexCount != count) for (i in list.indices) list[i] = null
         list[n] = delta
-        return copy(vertexCount = if (delta != null) count else vertexCount, shapes = list)
+        return PadTarget(layer, if (delta != null) count else vertexCount, list)
     }
 
-    /** Связать/развязать оси: меняется только вид; значения осей, ключи таймлайна и формы - те же объекты. */
-    fun withLinked(on: Boolean): ParamPad = if (on == linked) this else copy(linked = on)
+    fun withShapes(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, list)
 
     override fun equals(other: Any?): Boolean {
-        if (other !is ParamPad) return false
-        if (id != other.id || name != other.name || layer != other.layer || x != other.x || y != other.y ||
-            linked != other.linked || vertexCount != other.vertexCount || shapes.size != other.shapes.size) return false
-        for (i in shapes.indices) {
-            val a = shapes[i]; val b = other.shapes[i]
+        if (other !is PadTarget) return false
+        if (layer != other.layer || vertexCount != other.vertexCount) return false
+        val n = maxOf(shapes.size, other.shapes.size)
+        for (i in 0 until n) {
+            val a = shapes.getOrNull(i); val b = other.shapes.getOrNull(i)
             if (a === b) continue
             if (a == null || b == null || !a.contentEquals(b)) return false
         }
         return true
     }
 
-    override fun hashCode(): Int = (id * 31 + name.hashCode()) * 31 + layer
+    override fun hashCode(): Int = layer * 31 + vertexCount
+}
+
+/**
+ * Контроллер: id, имя, привязанные слои с сеткой ([targets], упорядочены, без повторов), оси, связаны ли оси.
+ * Ключ узла n = iy * x.nodes + ix - это набор форм всех привязанных слоёв в этом узле ([keyShapes]): один ADD KEY
+ * записывает сразу губы, зубы, кожу... Неизменяемый: правки возвращают новый объект (Undo/Redo - по ссылкам).
+ *
+ * Для совместимости с одним слоем: [layer], [vertexCount], [fits], [shape] и withShape(n, ...) относятся к первому
+ * привязанному слою.
+ */
+class ParamPad(
+    val id: Int,
+    val name: String,
+    val targets: List<PadTarget>,
+    val x: PadAxis,
+    val y: PadAxis,
+    val linked: Boolean = true
+) {
+    val nodeCount: Int get() = x.nodes * y.nodes
+
+    fun node(ix: Int, iy: Int): Int = iy * x.nodes + ix
+
+    /** Id привязанных слоёв по порядку. */
+    val layers: List<Int> = targets.map { it.layer }
+
+    /** Первый привязанный слой (-1 - слоёв нет). */
+    val layer: Int get() = targets.firstOrNull()?.layer ?: -1
+    val vertexCount: Int get() = targets.firstOrNull()?.vertexCount ?: 0
+    fun fits(count: Int): Boolean = targets.firstOrNull()?.fits(count) == true
+    fun shape(n: Int): FloatArray? = targets.firstOrNull()?.shape(n)
+
+    /** Привязанный слой [layer] или null (поиск без выделений - горячий путь). */
+    fun target(layer: Int): PadTarget? {
+        for (i in targets.indices) { val t = targets[i]; if (t.layer == layer) return t }
+        return null
+    }
+
+    /** Узлы, где хоть у одного слоя есть форма (считается один раз). */
+    private val keyedNodes: BooleanArray = BooleanArray(x.nodes * y.nodes).also { k ->
+        for (t in targets) for (i in k.indices) if (t.isKeyed(i)) k[i] = true
+    }
+
+    /** В узле [n] есть ключ (форма хотя бы одного привязанного слоя). */
+    fun isKeyed(n: Int): Boolean = n in keyedNodes.indices && keyedNodes[n]
+
+    /** Число узлов с ключом. */
+    val keyedCount: Int = keyedNodes.count { it }
+
+    /** Сколько привязанных слоёв имеют форму в узле [n]. */
+    fun layersKeyedAt(n: Int): Int { var c = 0; for (t in targets) if (t.isKeyed(n)) c++; return c }
+
+    /** Ключ узла [n] как карта «слой -> ΔV» (perLayerDelta; вне горячего пути). */
+    fun keyShapes(n: Int): Map<Int, FloatArray> {
+        val m = LinkedHashMap<Int, FloatArray>()
+        for (t in targets) t.shape(n)?.let { m[t.layer] = it }
+        return m
+    }
+
+    fun copy(name: String = this.name, targets: List<PadTarget> = this.targets, x: PadAxis = this.x, y: PadAxis = this.y,
+             linked: Boolean = this.linked) = ParamPad(id, name, targets, x, y, linked)
+
+    /** Форма слоя [layer] в узле [n]; слоя нет среди привязанных - без изменений. */
+    fun withShape(layer: Int, n: Int, delta: FloatArray?, count: Int): ParamPad {
+        if (n !in 0 until nodeCount) return this
+        var hit = false
+        val out = targets.map { if (it.layer == layer) { hit = true; it.withShape(n, nodeCount, delta, count) } else it }
+        return if (hit) copy(targets = out) else this
+    }
+
+    /** Форма первого привязанного слоя (совместимость с одним слоем). */
+    fun withShape(n: Int, delta: FloatArray?, count: Int): ParamPad =
+        if (targets.isEmpty()) this else withShape(targets[0].layer, n, delta, count)
+
+    /** Удалить ключ узла [n]: формы всех привязанных слоёв в этом узле. */
+    fun withoutNode(n: Int): ParamPad {
+        if (!isKeyed(n)) return this
+        return copy(targets = targets.map { if (it.isKeyed(n)) it.withShape(n, nodeCount, null, it.vertexCount) else it })
+    }
+
+    /** Привязать слой (в конец списка); уже привязан или слоёв максимум - без изменений. */
+    fun withLayer(layer: Int): ParamPad =
+        if (layer < 0 || target(layer) != null || targets.size >= MAX_LAYERS) this else copy(targets = targets + PadTarget(layer))
+
+    /** Отвязать слой: его формы уходят вместе с ним (Undo вернёт), формы других слоёв не трогаются. */
+    fun withoutLayer(layer: Int): ParamPad = if (target(layer) == null) this else copy(targets = targets.filter { it.layer != layer })
+
+    /** Связать/развязать оси: меняется только вид; значения осей, ключи таймлайна и формы - те же объекты. */
+    fun withLinked(on: Boolean): ParamPad = if (on == linked) this else copy(linked = on)
+
+    override fun equals(other: Any?): Boolean = other is ParamPad && id == other.id && name == other.name && x == other.x &&
+        y == other.y && linked == other.linked && targets == other.targets
+
+    override fun hashCode(): Int = (id * 31 + name.hashCode()) * 31 + layers.hashCode()
 
     companion object {
         const val MAX_DIV = 8
         const val MAX_PADS = 32
+        /** Слоёв на один контроллер (рот из 6-10 слоёв помещается с запасом). */
+        const val MAX_LAYERS = 24
         /** Ключ переключателя «Бета» в настройках приложения (vt_app). */
         const val PREF = "beta_param_pad"
         const val MAX_NODES = (MAX_DIV + 1) * (MAX_DIV + 1)
+        /** Точка нового контроллера: внизу посередине (form - центр, open - закрыто), как нейтральный рот в Live2D. */
+        const val START_U = 0.5f
+        const val START_V = 0f
 
-        fun create(id: Int, name: String, layer: Int, xName: String = "X", yName: String = "Y", xDiv: Int = 2, yDiv: Int = 2): ParamPad {
-            val xa = PadAxis(xName, xDiv.coerceIn(1, MAX_DIV), value = 0.5f)
-            val ya = PadAxis(yName, yDiv.coerceIn(0, MAX_DIV), value = 0f)
-            return ParamPad(id, name, layer, xa, ya)
+        fun create(id: Int, name: String, layer: Int, xName: String = "X", yName: String = "Y", xDiv: Int = 2, yDiv: Int = 2): ParamPad =
+            create(id, name, if (layer >= 0) listOf(layer) else emptyList(), xName, yName, xDiv, yDiv)
+
+        fun create(id: Int, name: String, layers: List<Int>, xName: String = "X", yName: String = "Y", xDiv: Int = 2, yDiv: Int = 2): ParamPad {
+            val xa = PadAxis(xName, xDiv.coerceIn(1, MAX_DIV), value = START_U)
+            val ya = PadAxis(yName, yDiv.coerceIn(0, MAX_DIV), value = START_V)
+            val ts = layers.filter { it >= 0 }.distinct().take(MAX_LAYERS).map { PadTarget(it) }
+            return ParamPad(id, name, ts, xa, ya)
         }
     }
 }
@@ -322,15 +410,23 @@ object ParamPadMath {
         val xd = xDiv.coerceIn(1, ParamPad.MAX_DIV); val yd = yDiv.coerceIn(0, ParamPad.MAX_DIV)
         if (xd == pad.x.divisions && yd == pad.y.divisions) return pad
         val nxN = xd + 1; val nyN = yd + 1
-        val out = arrayOfNulls<FloatArray>(nxN * nyN)
+        // узел старой сетки -> узел новой (по положению 0..1); два ключа в одном узле - отказ
+        val map = IntArray(pad.nodeCount) { -1 }
+        val taken = BooleanArray(nxN * nyN)
         for (iy in 0 until pad.y.nodes) for (ix in 0 until pad.x.nodes) {
-            val s = pad.shape(pad.node(ix, iy)) ?: continue
+            val n = pad.node(ix, iy)
+            if (!pad.isKeyed(n)) continue
             val fu = if (pad.x.divisions == 0) 0f else ix.toFloat() / pad.x.divisions
             val fv = if (pad.y.divisions == 0) 0f else iy.toFloat() / pad.y.divisions
             val jx = Math.round(fu * xd); val jy = if (yd == 0) 0 else Math.round(fv * yd)
             val k = jy * nxN + jx
-            if (out[k] != null) return null
-            out[k] = s
+            if (taken[k]) return null
+            taken[k] = true; map[n] = k
+        }
+        val targets = pad.targets.map { t ->
+            val out = arrayOfNulls<FloatArray>(nxN * nyN)
+            for (n in map.indices) { val k = map[n]; if (k >= 0) t.shape(n)?.let { out[k] = it } }
+            t.withShapes(out.toList())
         }
         fun labels(a: PadAxis, d: Int): List<String> = if (a.labels.isEmpty()) emptyList() else List(d + 1) { i ->
             // подпись остаётся у узла с тем же положением на оси
@@ -340,7 +436,7 @@ object ParamPadMath {
             if (kotlin.math.abs(src - r) < 1e-3f) a.label(r) else ""
         }
         return pad.copy(x = pad.x.copy(divisions = xd, labels = labels(pad.x, xd)), y = pad.y.copy(divisions = yd, labels = labels(pad.y, yd)),
-            shapes = out.toList())
+            targets = targets)
     }
 }
 
@@ -390,7 +486,7 @@ class ParamPadRig {
         if (count <= 0 || pads.isEmpty()) return null
         // сколько контроллеров действуют на этот слой
         var n = 0
-        for (i in pads.indices) { val p = pads[i]; if (p.layer == layer && p.fits(count) && p.keyedCount > 0) n++ }
+        for (i in pads.indices) if (activeTarget(pads[i], layer, count) != null) n++
         if (n == 0) return null
         val s = state(layer)
         if (s.memoPads.size < n) { s.memoPads = arrayOfNulls(n * 2); s.memoU = FloatArray(n * 2); s.memoV = FloatArray(n * 2); s.memoN = -1 }
@@ -399,7 +495,7 @@ class ParamPadRig {
         var j = 0
         for (i in pads.indices) {
             val p = pads[i]
-            if (p.layer != layer || !p.fits(count) || p.keyedCount == 0) continue
+            if (activeTarget(p, layer, count) == null) continue
             val u = p.x.valueAt(frame); val v = p.y.valueAt(frame)
             if (same && (s.memoPads[j] !== p || s.memoU[j] != u || s.memoV[j] != v)) same = false
             s.memoPads[j] = p; s.memoU[j] = u; s.memoV[j] = v
@@ -417,15 +513,17 @@ class ParamPadRig {
     }
 
     private fun accumulate(s: LayerState, p: ParamPad, u: Float, v: Float, count: Int): Boolean {
+        val t = activeTarget(p, s.layer, count) ?: return false
         val nx = p.x.nodes; val ny = p.y.nodes; val nn = nx * ny
         if (nn > ParamPad.MAX_NODES) return false
-        for (i in 0 until nn) s.keyed[i] = p.shape(i)?.let { it.size >= count * 2 } == true
+        // веса - по узлам, где форма есть именно у этого слоя: слой без формы в узле берёт её от своих соседних ключей
+        for (i in 0 until nn) s.keyed[i] = t.shape(i)?.let { it.size >= count * 2 } == true
         if (!ParamPadMath.weights(nx, ny, s.keyed, u, v, s.w)) return false
         val out = s.sum; val len = count * 2
         for (i in 0 until nn) {
             val wi = s.w[i]
             if (wi == 0f) continue
-            val sh = p.shape(i) ?: continue
+            val sh = t.shape(i) ?: continue
             for (k in 0 until len) {
                 val d = sh[k]
                 if (d == d) out[k] += wi * d   // NaN в форме (повреждённый файл) не портит сетку
@@ -435,28 +533,37 @@ class ParamPadRig {
     }
 
     companion object {
-        /** ΔV одного контроллера в точке (u, v) в новый массив (вне горячего пути: ADD KEY, экспорт, тесты). */
-        fun deltaOf(p: ParamPad, u: Float, v: Float, count: Int): FloatArray {
+        /** Привязанный слой [layer] контроллера [p], если его формы действуют на сетку из [count] вершин. */
+        fun activeTarget(p: ParamPad, layer: Int, count: Int): PadTarget? {
+            val t = p.target(layer) ?: return null
+            return if (t.fits(count) && t.keyedCount > 0) t else null
+        }
+
+        /** ΔV слоя [layer] контроллера в точке (u, v) в новый массив (вне горячего пути: ADD KEY, экспорт, тесты). */
+        fun deltaOf(p: ParamPad, layer: Int, u: Float, v: Float, count: Int): FloatArray {
             val out = FloatArray(count * 2)
-            if (!p.fits(count)) return out
+            val t = activeTarget(p, layer, count) ?: return out
             val nx = p.x.nodes; val ny = p.y.nodes
-            val keyed = BooleanArray(nx * ny) { p.shape(it)?.let { s -> s.size >= count * 2 } == true }
+            val keyed = BooleanArray(nx * ny) { t.shape(it)?.let { s -> s.size >= count * 2 } == true }
             val w = FloatArray(nx * ny)
             if (!ParamPadMath.weights(nx, ny, keyed, u, v, w)) return out
             for (i in 0 until nx * ny) {
                 val wi = w[i]; if (wi == 0f) continue
-                val sh = p.shape(i) ?: continue
+                val sh = t.shape(i) ?: continue
                 for (k in 0 until count * 2) { val d = sh[k]; if (d == d) out[k] += wi * d }
             }
             return out
         }
 
+        /** ΔV первого привязанного слоя (совместимость с одним слоем). */
+        fun deltaOf(p: ParamPad, u: Float, v: Float, count: Int): FloatArray = deltaOf(p, p.layer, u, v, count)
+
         /** Сумма ΔV всех контроллеров слоя на кадре в новый массив или null (экспорт - свой поток, без общих буферов). */
         fun sumOf(pads: List<ParamPad>, layer: Int, count: Int, frame: Float): FloatArray? {
             var out: FloatArray? = null
             for (p in pads) {
-                if (p.layer != layer || !p.fits(count) || p.keyedCount == 0) continue
-                val d = deltaOf(p, p.x.valueAt(frame), p.y.valueAt(frame), count)
+                if (activeTarget(p, layer, count) == null) continue
+                val d = deltaOf(p, layer, p.x.valueAt(frame), p.y.valueAt(frame), count)
                 val o = out ?: FloatArray(count * 2).also { out = it }
                 for (k in d.indices) o[k] += d[k]
             }
@@ -512,5 +619,19 @@ class PadEditRef private constructor(
     companion object {
         fun capture(layer: Int, mesh: Mesh, base: Map<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): PadEditRef =
             PadEditRef(layer, mesh, Array(mesh.count) { base[MeshMath.vertexId(layer, it)] }, Array(mesh.count) { anim.tracks[MeshMath.vertexId(layer, it)] })
+    }
+}
+
+/**
+ * Начало правки формы для всех привязанных слоёв контроллера сразу (рот: губы, зубы, кожа...): ADD KEY берёт правку
+ * каждого слоя и возвращает все слои к началу. Слои без сетки и удалённые слои просто не входят в набор.
+ */
+class PadEditSet(val refs: List<PadEditRef>) {
+    fun ref(layer: Int): PadEditRef? { for (r in refs) if (r.layer == layer) return r; return null }
+
+    companion object {
+        /** [meshes] - привязанные слои, у которых сейчас есть сетка (по порядку контроллера). */
+        fun capture(meshes: List<Pair<Int, Mesh>>, base: Map<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): PadEditSet =
+            PadEditSet(meshes.map { (l, m) -> PadEditRef.capture(l, m, base, anim) })
     }
 }

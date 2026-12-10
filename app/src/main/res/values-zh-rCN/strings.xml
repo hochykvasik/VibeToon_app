@@ -3698,4 +3698,23 @@
     <string name="ui_mesh_layer_2">网格图层</string>
     <string name="ui_the_project_has_no_mesh_layers_selec">项目中没有带网格的图层：选择一个图层，打开 Mesh 模式并点按“自动网格”（或“网格画笔”“点与线”）。</string>
     <string name="ui_changing_the_layer_resets_the_shapes">更换图层会重置形状：它们是为之前网格的顶点记录的（撤销可恢复）。</string>
+    <string name="ui_mesh_layers">网格图层…</string>
+    <string name="ui_mesh_layers_2">网格图层</string>
+    <string name="ui_check_the_layers_this_controller_cha">勾选此控制器要改变的图层：一个节点关键帧会记录所有勾选图层的形状。</string>
+    <string name="ui_layer_deleted">图层已删除</string>
+    <string name="ui_inactive">不起作用</string>
+    <string name="ui_unchecking_removes_this_layer_s_shap">取消勾选会删除该图层的形状（可撤销恢复）。新图层会在下次 ADD KEY 时获得形状。</string>
+    <string name="ui_bind_selected">绑定所选图层</string>
+    <string name="ui_the_controller_already_has_the_maxim">该控制器的图层数量已达上限</string>
+    <string name="ui_layer_unbound_its_shapes_were_remove">已解除图层绑定：其形状已删除（可撤销恢复）</string>
+    <string name="ui_no_new_mesh_layers_among_the_selecte">所选图层中没有新的网格图层</string>
+    <string name="ui_mesh_layers_bound">已绑定网格图层：{}</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha">网格已改变的图层：{} - 其旧形状已重置，关键帧已记录</string>
+    <string name="ui_node_key_updated_layers">节点关键帧已更新：{} 个图层</string>
+    <string name="ui_shape_key_added_layers">已添加形状关键帧：{} 个图层</string>
+    <string name="ui_bind_mesh_layers_mesh_layers">请绑定网格图层：≡ → “网格图层”</string>
+    <string name="ui_the_controller_s_layers_were_deleted">控制器的图层已删除：控制器不起作用。≡ → “网格图层”</string>
+    <string name="ui_the_bound_layers_have_no_mesh_create">绑定的图层没有网格：请在 Mesh 模式中创建（“自动网格”）</string>
+    <string name="ui_mesh_changed_on_layers_their_old_sha_2">网格已改变的图层：{} - 其旧形状不起作用。ADD KEY 会记录新形状</string>
+    <string name="ui_mesh_layers_of_put_the_point_on_a_no">网格图层：{}/{}。将点放到节点上，用 Mesh 工具编辑网格，然后点 ADD KEY</string>
 </resources>

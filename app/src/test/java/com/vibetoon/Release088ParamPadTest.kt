@@ -153,7 +153,7 @@ class Release088ParamPadTest {
         }
         val un = base.withLinked(false)
         assertFalse(un.linked)
-        assertSame(base.x, un.x); assertSame(base.y, un.y); assertSame(base.shapes, un.shapes)
+        assertSame(base.x, un.x); assertSame(base.y, un.y); assertSame(base.targets, un.targets)
         val back = un.withLinked(true)
         assertEquals(base, back)
         for (f in listOf(0f, 3f, 10f)) assertEquals(base.x.valueAt(f), back.x.valueAt(f), 0f)
@@ -382,7 +382,7 @@ class Release088ParamPadTest {
                 "checkpoint(\"pad-tkey\", force = true)", "checkpoint(\"pad-axes\", force = true)", "checkpoint(\"pad-layer\", force = true)")) {
             assertTrue(k, vm.contains(k))
         }
-        assertTrue(vm.contains("Слой контроллера удалён: контроллер не действует"))
+        assertTrue(vm.contains("Слои контроллера удалены: контроллер не действует"))
         assertTrue(vm.contains("У слоя нет сетки: создайте её в режиме Mesh («Авто-сетка»)"))
         // перетаскивание вершины слоя с формами вычитает добавку контроллера (вершина под пальцем)
         assertTrue(vm.contains("if (!pinLayers[t].isNullOrEmpty() || padTouches(t, m)) {"))
@@ -390,8 +390,8 @@ class Release088ParamPadTest {
 
     @Test fun newStringsTranslatedAndDocsMarkedBeta() {
         val table = kt("ui/i18n/I18nTable.kt")
-        for (s in listOf("2D-контроллер параметров (Бета)", "Новый контроллер", "Оси и деления…", "Слой с сеткой…", "Удалить ключ",
-                "Ключ формы добавлен", "Форма узла обновлена", "2D-контроллер β")) assertTrue(s, table.contains("\"$s\""))
+        for (s in listOf("2D-контроллер параметров (Бета)", "Новый контроллер", "Оси и деления…", "Слои с сеткой…", "Удалить ключ",
+                "Привязать выделенные", "2D-контроллер β")) assertTrue(s, table.contains("\"$s\""))
         for (path in listOf("res/values-en/strings.xml", "res/values-zh-rCN/strings.xml", "res/values-ja/strings.xml")) {
             assertTrue(path, src(path).contains("ui_2d_parameter_controller_beta"))
         }

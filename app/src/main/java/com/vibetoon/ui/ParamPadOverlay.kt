@@ -138,7 +138,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                             if (p != null) {
                                 DropdownMenuItem(text = { Text("Переименовать…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 1 })
                                 DropdownMenuItem(text = { Text("Оси и деления…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 2 })
-                                DropdownMenuItem(text = { Text("Слой с сеткой…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 3 })
+                                DropdownMenuItem(text = { Text("Слои с сеткой…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 3 })
                                 val node = vm.padNodeNow(p)
                                 DropdownMenuItem(text = { Text("Удалить ключ", fontSize = 13.sp) }, enabled = node >= 0 && p.isKeyed(node), onClick = { menu = false; vm.padDeleteShape() })
                                 DropdownMenuItem(text = { Text("Удалить контроллер", fontSize = 13.sp) }, onClick = { menu = false; dialog = 4 })
@@ -168,7 +168,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                         listOfNotNull(p.x.name + ": " + p.x.label(ix).ifEmpty { (ix + 1).toString() },
                             if (p.y.divisions > 0) p.y.name + ": " + p.y.label(iy).ifEmpty { (iy + 1).toString() } else null).joinToString(" · ")
                     }
-                    Text(nodeText + if (node >= 0 && p.isKeyed(node)) "  ●" else "", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(nodeText + if (node >= 0 && p.isKeyed(node)) "  ● " + p.layersKeyedAt(node) + "/" + p.targets.size else "", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (p.linked && p.y.divisions > 0) {
@@ -246,7 +246,14 @@ private fun PadArea(vm: MainViewModel, p: ParamPad, u: Float, v: Float, node: In
         val r = 5.dp.toPx()
         for (j in 0..ny) for (i in 0..nx) {
             val c = Offset(px(i), py(j))
-            if (p.isKeyed(p.node(i, j))) drawCircle(primary, r, c) else drawCircle(outline, r, c, style = Stroke(1.5.dp.toPx()))
+            val n = p.node(i, j)
+            val k = p.layersKeyedAt(n)
+            when {
+                k == 0 -> drawCircle(outline, r, c, style = Stroke(1.5.dp.toPx()))
+                // ключ есть не у всех привязанных слоёв (слой привязан позже) - кольцо с точкой
+                k < p.targets.size -> { drawCircle(primary, r, c, style = Stroke(1.5.dp.toPx())); drawCircle(primary, r * 0.5f, c) }
+                else -> drawCircle(primary, r, c)
+            }
         }
         if (node >= 0) {
             val i = node % p.x.nodes; val j = node / p.x.nodes
@@ -382,21 +389,46 @@ private fun AxisFields(title: String, name: String, onName: (String) -> Unit, di
         label = { Text(L("Узел") + " " + (i + 1)) }, modifier = Modifier.fillMaxWidth())
 }
 
-/** «Слой с сеткой»: слои проекта с сеткой Mesh; без сеток - подсказка, как её создать. */
+/**
+ * «Слои с сеткой»: какие слои меняет контроллер (рот: губы, зубы, кожа, внутренняя часть...). Один ключ узла хранит
+ * формы всех отмеченных слоёв. Снятие отметки удаляет формы слоя (Undo вернёт). Удалённые слои и слои без сетки
+ * показаны отдельно - их можно отвязать.
+ */
 @Composable
-private fun LayerDialog(vm: MainViewModel, p: ParamPad, onDismiss: () -> Unit) {
+private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) {
+    val pads by vm.pads.collectAsStateWithLifecycle()
+    val p = pads.firstOrNull { it.id == p0.id } ?: p0
     val list = remember { vm.padMeshLayers() }
+    val bound = vm.padBoundLayers(p)
+    val meshIds = remember(list) { list.mapTo(HashSet()) { it.first } }
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Слой с сеткой") },
+        title = { Text("Слои с сеткой") },
         text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text("Отметьте слои, которые меняет этот контроллер: один ключ узла записывает формы всех отмеченных слоёв.", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (list.isEmpty()) Text("В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).", fontSize = 13.sp)
-                for ((id, name) in list) Text((if (id == p.layer) "● " else "") + name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().clickable { vm.padSetLayer(p.id, id); onDismiss() }.padding(vertical = 10.dp))
-                if (p.keyedCount > 0) Text("Смена слоя сбрасывает формы: они записаны под вершины прежней сетки (Undo вернёт).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for ((id, name) in list) {
+                    val on = p.target(id) != null
+                    Row(Modifier.fillMaxWidth().clickable { vm.padToggleLayer(p.id, id) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(checked = on, onCheckedChange = { vm.padToggleLayer(p.id, id) })
+                        Text(name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                }
+                // привязанные слои, которых нет среди слоёв с сеткой: удалены или без сетки - не действуют
+                for ((id, name, _) in bound) if (id !in meshIds) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text((name ?: L("Слой удалён")) + " — " + L("не действует"), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                        TextButton({ vm.padToggleLayer(p.id, id) }) { Text("Отвязать") }
+                    }
+                }
+                if (p.keyedCount > 0) Text("Снятие отметки удаляет формы этого слоя (Undo вернёт). Новый слой получает формы при следующем ADD KEY.", fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Закрыть") } }
+        confirmButton = { TextButton(onDismiss) { Text("Готово") } },
+        dismissButton = { TextButton({ vm.padBindSelection(p.id) }) { Text("Привязать выделенные") } }
     )
 }

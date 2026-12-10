@@ -4,10 +4,11 @@ import com.vibetoon.domain.anim.PadAxis
 import com.vibetoon.domain.anim.PadKey
 import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadMath
+import com.vibetoon.domain.anim.PadTarget
 
 /**
  * 0.8.8 (Бета): 2D-контроллеры в «.tsproj» - ключ «paramPads» (старые версии его пропускают). Хранится всё: имя,
- * слой с сеткой, связаны ли оси, оси (имя, деления, подписи узлов, значение, ключи таймлайна) и формы узлов (ΔV).
+ * привязанные слои с сеткой (у каждого - свои формы узлов), связаны ли оси, оси (имя, деления, подписи узлов, значение, ключи таймлайна) и формы узлов (ΔV).
  * Чтение терпимо к повреждениям: неверные числа зажимаются, формы неподходящей длины и узлы вне сетки пропускаются.
  */
 object ParamPadJson {
@@ -16,12 +17,32 @@ object ParamPadJson {
 
     fun toJson(pads: List<ParamPad>): List<Map<String, Any?>> = pads.map { p ->
         linkedMapOf<String, Any?>(
-            "id" to p.id, "n" to p.name, "ly" to p.layer, "lk" to p.linked, "vc" to p.vertexCount,
+            "id" to p.id, "n" to p.name, "lk" to p.linked,
             "x" to axis(p.x), "y" to axis(p.y),
-            "s" to linkedMapOf<String, Any?>().also { m ->
-                for (i in 0 until p.nodeCount) p.shape(i)?.let { m[i.toString()] = MiniJson.Compact(it.asList()) }
+            // 0.8.8: привязанные слои по порядку, у каждого - число вершин сетки и формы по узлам
+            "t" to p.targets.map { t ->
+                linkedMapOf<String, Any?>("ly" to t.layer, "vc" to t.vertexCount, "s" to shapesJson(t.shapes, p.nodeCount))
             }
         )
+    }
+
+    private fun shapesJson(shapes: List<FloatArray?>, nodes: Int): Map<String, Any?> = linkedMapOf<String, Any?>().also { m ->
+        for (i in 0 until nodes) shapes.getOrNull(i)?.let { m[i.toString()] = MiniJson.Compact(it.asList()) }
+    }
+
+    private fun readTarget(o: Map<*, *>, nodes: Int): PadTarget? {
+        val ly = (o["ly"] as? Number)?.toInt() ?: return null
+        if (ly < 0) return null
+        val vc = ((o["vc"] as? Number)?.toInt() ?: 0).coerceIn(0, com.vibetoon.domain.anim.MeshMath.MAX_VERTS)
+        val shapes = arrayOfNulls<FloatArray>(nodes)
+        (o["s"] as? Map<*, *>)?.forEach { (k, v) ->
+            val n = (k as? String)?.toIntOrNull() ?: return@forEach
+            if (n !in 0 until nodes) return@forEach
+            val vals = (v as? List<*>) ?: return@forEach
+            if (vc == 0 || vals.size != vc * 2) return@forEach
+            shapes[n] = FloatArray(vals.size) { i -> (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f }
+        }
+        return PadTarget(ly, vc, shapes.toList())
     }
 
     private fun axis(a: PadAxis): Map<String, Any?> = linkedMapOf<String, Any?>("n" to a.name, "d" to a.divisions, "v" to a.value.toDouble()).also { m ->
@@ -40,17 +61,18 @@ object ParamPadJson {
             if (id < 0 || !ids.add(id)) continue
             val x = readAxis(o["x"], 1, "X") ?: continue
             val y = readAxis(o["y"], 0, "Y") ?: continue
-            val vc = ((o["vc"] as? Number)?.toInt() ?: 0).coerceIn(0, com.vibetoon.domain.anim.MeshMath.MAX_VERTS)
             val nodes = x.nodes * y.nodes
-            val shapes = arrayOfNulls<FloatArray>(nodes)
-            (o["s"] as? Map<*, *>)?.forEach { (k, v) ->
-                val n = (k as? String)?.toIntOrNull() ?: return@forEach
-                if (n !in 0 until nodes) return@forEach
-                val vals = (v as? List<*>) ?: return@forEach
-                if (vc == 0 || vals.size != vc * 2) return@forEach
-                shapes[n] = FloatArray(vals.size) { i -> (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f }
-            }
-            out += ParamPad(id, name(o["n"], "2D"), (o["ly"] as? Number)?.toInt() ?: -1, x, y, o["lk"] != false, vc, shapes.toList())
+            val targets = ArrayList<PadTarget>()
+            val seen = HashSet<Int>()
+            val list2 = o["t"] as? List<*>
+            if (list2 != null) {
+                for (t in list2) {
+                    if (targets.size >= ParamPad.MAX_LAYERS) break
+                    val tg = (t as? Map<*, *>)?.let { readTarget(it, nodes) } ?: continue
+                    if (seen.add(tg.layer)) targets += tg
+                }
+            } else readTarget(o, nodes)?.let { targets += it }   // ранняя сборка 0.8.8: один слой - «ly», «vc», «s»
+            out += ParamPad(id, name(o["n"], "2D"), targets, x, y, o["lk"] != false)
         }
         return out
     }
