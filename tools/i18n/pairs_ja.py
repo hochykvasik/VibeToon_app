@@ -3592,6 +3592,15 @@ Cycle drawings|絵をサイクルにする
 Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.|サイクルにする絵（歩きの一歩、点滅など）を選択するか、再生ヘッドを1枚の絵に置いて「サイクル」→「2 回繰り返す」をタップします。繰り返しは元の絵のすぐ後ろに入り、後続の絵はずれます。繰り返しは元の絵とリンクしています：どれかに描き足すとすべてが変わり、ディスク容量も使いません。
 drawings row, after “Paste drawings”|絵の行、「絵を貼り付け」の後
 To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.|繰り返しを独立した絵にするには、その上で「フレームを複製」を使い、繰り返しを削除します。
+Frame durations|フレームの長さ
+Following frames shift; drawings and other lengths are kept|後続のフレームはずれ、絵とほかの長さはそのままです
+All frames:|全フレーム：
+The layer has no drawings of its own|このレイヤーには自分の絵がありません
+Frame {} · from {}|フレーム {} · {} から
+All frames length: {}|全フレームの長さ：{}
+Length of each frame|各フレームの長さ
+Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.|絵の行の「フレームの長さ」をタップすると、レイヤーの絵の一覧が開き、それぞれに「−」と「+」があります。後続の絵はずれ、長さと内容は変わりません。「全フレーム」ボタンですべてを同じ長さにできます。再生ヘッド下の絵の端にある赤いハンドルは指でドラッグでき、レイヤークリップの端も一緒に動きます。
+Each change is undone with a single “Undo”; the lengths are saved in .tsproj.|変更は「元に戻す」1回で取り消せ、長さは .tsproj に保存されます。
 """
 
 JA_BY_RU = r"""

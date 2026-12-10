@@ -3595,6 +3595,15 @@ Cycle drawings|循环绘画
 Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.|选中一个循环的绘画（走路的一步、闪烁），或把播放头放在一张绘画上，点按“循环”→“重复 2 次”。重复紧接在原稿之后，后面的绘画顺延。重复与原稿关联：在任何一张上绘画，所有重复都会改变，而且重复不占用磁盘空间。
 drawings row, after “Paste drawings”|绘画行，在“粘贴绘画”之后
 To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.|要让某个重复成为独立的绘画，在它上面使用“复制帧”，然后删除该重复。
+Frame durations|帧时长
+Following frames shift; drawings and other lengths are kept|后面的帧会顺延，绘画和其他时长保持不变
+All frames:|所有帧：
+The layer has no drawings of its own|该图层没有自己的绘画
+Frame {} · from {}|第 {} 帧 · 从 {} 开始
+All frames length: {}|所有帧时长：{}
+Length of each frame|每帧的时长
+Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.|点按绘画行中的“帧时长”：会打开该图层的绘画列表，每张都有自己的“−”和“+”。后面的绘画会顺延，它们的时长和内容不变；“所有帧”按钮为全部设置同一时长。播放头下绘画边缘的红色手柄可以用手指拖动——图层片段的边缘会随之移动。
+Each change is undone with a single “Undo”; the lengths are saved in .tsproj.|每次更改都可用一次“撤销”撤回，时长保存在 .tsproj 中。
 """
 
 ZH_BY_RU = r"""

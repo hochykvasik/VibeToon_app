@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.7: плашка группы по вложенным слоям, протяжка покадрового слоя, «Длительность кадров», раздельные ключи при правке
+
+- **Новых ключей настроек нет. `.tsproj` не менялся:** плашка группы считается при показе; своя запись группы в `clips` (как раньше) — «ворота» (обрезка), длины кадров — прежний `hold` рисунка.
+- **`domain/anim/GroupSpan`:** `fallback(duration, fallbackLen)` (пустая группа — `fps` кадров), `leafRange(clip, cells, duration)` (цикл — до конца, покадровый без скорости/реверса/стоп-кадра — до конца последнего рисунка), `contentRange` (рекурсивно, защита от цикла по `seen`), `gated` (пересечение с воротами; пустое — сами ворота), `bar`, `trimGate(old, content, edge, value, duration)` (край за содержимым — сторона открыта; обе открыты — null).
+- **VM:** `groupBarState()` — кэш `groupBarMemo` по ссылкам (`layers`, `_clips`, `duration`, `_cellSpans`, `media.size`, `fps`); `groupBars()`, `rowClip(id)`; `dragClipEdge` → `dragGroupEdge` (одна `checkpoint("clip$id")`); `moveClipTo` пропускает группы без ворот. `splitSelected`: вторая часть — `regroup` в родителя исходной и `StackOrder.place(... above = true)`.
+- **TimelinePanel:** плашка строки группы — `groupBars[id]` (`remember(rows, clips, cellSpans, duration)`); `clipGestures(movable = !r.isGroup)` — середина плашки группы не переносит.
+- **`domain/project/FrameStretch`:** `DRAG_MAX` = 480, `dragLimit(len0)` = max(480, len0); `visibleSel(sel, clipStart, clipEnd)` (= `TimelineReveal.cellStrip`) — зона касания ручки рисунка; `followClip(clip, oldEnd, newEnd, cells, duration)` — край плашки за рисунком; `setLengths(cells, lengths, duration, maxDuration)` — сдвиг следующих на разницу, `uniform`, `rows`. `cellDragGestures`: `visibleSel` + `dragLimit` вместо `MAX_FRAME_HOLD`; VM `resizeFrameCell`/`planCellResize`/`previewCellResizeDuration` — `dragLimit`; `commitCellEdit(clipAfter)` — плашка в той же записи Undo.
+- **«Длительность кадров»:** `FrameDurationsDialog` (TimelinePanel), VM `frameDurationRows(layerId)`, `setFrameCellLength(layerId, start?, length)` — `undoKey` `celllen{id}:{start}`, запрет при Play и на закреплённом слое; «Всем кадрам» 1/2/3/4/6/8/12.
+- **`LayerKeyFlow.transformEdit`:** `keepSplitKey` в обеих ветках — правка ключа с маской каналов добавляет только изменённые каналы.
+- **Версия:** `versionCode` 87, `versionName` "0.8.7".
+- **Переводы:** +9 строк (2 шаблона с `{}`), RU/EN/zh-CN/ja, всего 3648.
+- **Документы:** новый `docs/CYCLE_SUMMARY_RU.md` — итог цикла 0.6.1–0.8.7.
+- **Тесты:** `Release087Test` (26). `Release056Test` и `Release086Test` — заголовки с растущим диапазоном версий.
+
 #### 0.8.6: рамка камеры, Catmull-Rom кисти деформации, умная длина новых слоёв, сверка пера, «Зациклить»
 
 - **Новые ключи `vt_app`:** `CanvasBounds.PREF_DIM` (`camera_outside_dim`, по умолчанию вкл.) — «Затемнение за камерой»; `NewLayerLength.PREF` (`new_layer_length`: `smart` / `full`, по умолчанию `smart`) — значение для новых проектов. Попадают в Backup (весь `vt_app`).

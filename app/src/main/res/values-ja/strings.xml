@@ -3640,4 +3640,13 @@
     <string name="ui_select_the_drawings_of_a_cycle_a_wal">サイクルにする絵（歩きの一歩、点滅など）を選択するか、再生ヘッドを1枚の絵に置いて「サイクル」→「2 回繰り返す」をタップします。繰り返しは元の絵のすぐ後ろに入り、後続の絵はずれます。繰り返しは元の絵とリンクしています：どれかに描き足すとすべてが変わり、ディスク容量も使いません。</string>
     <string name="ui_drawings_row_after_paste_drawings">絵の行、「絵を貼り付け」の後</string>
     <string name="ui_to_turn_a_repeat_into_a_separate_dra">繰り返しを独立した絵にするには、その上で「フレームを複製」を使い、繰り返しを削除します。</string>
+    <string name="ui_frame_durations">フレームの長さ</string>
+    <string name="ui_following_frames_shift_drawings_and_">後続のフレームはずれ、絵とほかの長さはそのままです</string>
+    <string name="ui_all_frames">全フレーム：</string>
+    <string name="ui_the_layer_has_no_drawings_of_its_own">このレイヤーには自分の絵がありません</string>
+    <string name="ui_frame_from">フレーム {} · {} から</string>
+    <string name="ui_all_frames_length">全フレームの長さ：{}</string>
+    <string name="ui_length_of_each_frame">各フレームの長さ</string>
+    <string name="ui_tap_frame_durations_in_the_drawings_">絵の行の「フレームの長さ」をタップすると、レイヤーの絵の一覧が開き、それぞれに「−」と「+」があります。後続の絵はずれ、長さと内容は変わりません。「全フレーム」ボタンですべてを同じ長さにできます。再生ヘッド下の絵の端にある赤いハンドルは指でドラッグでき、レイヤークリップの端も一緒に動きます。</string>
+    <string name="ui_each_change_is_undone_with_a_single_">変更は「元に戻す」1回で取り消せ、長さは .tsproj に保存されます。</string>
 </resources>
