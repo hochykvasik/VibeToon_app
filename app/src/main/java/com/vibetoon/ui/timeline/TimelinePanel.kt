@@ -273,6 +273,7 @@ fun TimelinePanel(
     var flagDrag by remember { mutableStateOf<IntArray?>(null) }
     // 0.8.4: переименование слоя/группы двойным тапом по строке имени (имя - в модели слоя, Undo/Redo, .tsproj)
     var renameRow by remember { mutableStateOf<Int?>(null) }
+    val rowTaps = remember { com.vibetoon.domain.ui.RowTapGate() }
     renameRow?.let { rid -> TimelineRenameDialog(vm, rid) { renameRow = null } }
     flagMenu?.let { f -> FlagDialog(vm, f, markerNames[f].orEmpty()) { flagMenu = null } }
     if (showFlags) FlagListDialog(vm, markers, markerNames, { showFlags = false }) { f -> showFlags = false; flagMenu = f }
@@ -903,10 +904,16 @@ fun TimelinePanel(
                             // 0.3.1: выбранный слой обведён рамкой - его видно и на светлой, и на тёмной теме
                             .then(if (l.id in selection) Modifier.border(1.5.dp, accent) else Modifier)
                             .combinedClickable(
-                                onClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) tapRow(l.id, r.isGroup) },
-                                onLongClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) longRow(l.id) },
-                                // 0.8.4: двойной тап по имени слоя или группы - переименование прямо на таймлайне
-                                onDoubleClick = { if (!playing) renameRow = l.id })
+                                onClick = {
+                                    val now = android.os.SystemClock.uptimeMillis()
+                                    if (now >= rowTapGuard[0]) {
+                                        // 0.8.5: двойной тап по имени - «Имя слоя» (RowTapGate), обычный тап - сразу, без ожидания второго
+                                        val t = if (multi || playing) null else rowTaps.onTap(l.id, now, willToggle = r.isGroup)
+                                        if (t != null && t.double) { if (t.revertToggle) vm.toggleGroup(l.id); renameRow = l.id }
+                                        else tapRow(l.id, r.isGroup)
+                                    }
+                                },
+                                onLongClick = { if (android.os.SystemClock.uptimeMillis() >= rowTapGuard[0]) { rowTaps.reset(); longRow(l.id) } })
                             .padding(start = (4 + INDENT_DP * r.depth).dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

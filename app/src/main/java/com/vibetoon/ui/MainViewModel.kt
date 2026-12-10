@@ -11832,9 +11832,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 0.5.8: автопоиск не нашёл QR на картинке - ручная рамка в окне импорта. [preview] - уменьшенная копия картинки для
      * экрана (рамка задаётся долями, поэтому совпадает с картинкой полного размера); [busy] - идёт чтение области.
      */
-    data class QrFrame(val preview: android.graphics.Bitmap, val busy: Boolean = false)
+    data class QrFrame(val preview: android.graphics.Bitmap, val busy: Boolean = false, val spots: List<com.vibetoon.domain.qr.QrScan.Spot> = emptyList()) {
+        /** 0.8.5: на фото два и больше QR-кода - окно обрезки: выбрать нужный код рамкой или касанием. */
+        val multi: Boolean get() = spots.size >= 2
+    }
     private val QR_FRAME_NOT_READ = "QR-код не распознан. Попробуйте более чёткий кадр или скриншот либо исходный PNG"
     private val QR_FRAME_TOO_SMALL = "Рамка слишком мала: обведите QR-код целиком"
+    /** 0.8.5: в рамке обрезки остались два и больше кода - читать «первый попавшийся» нельзя. */
+    private val QR_FRAME_SEVERAL = "В рамке несколько QR-кодов: оставьте в ней один код кисти"
     private val _brushImportStatus = MutableStateFlow<BrushImportStatus?>(null)
     val brushImportStatus: StateFlow<BrushImportStatus?> = _brushImportStatus.asStateFlow()
     /** Картинка полного размера для чтения рамки (не на экране; освобождается сборщиком после закрытия окна). */
@@ -11931,14 +11936,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val text = read?.text
             // 0.5.7: ошибка - в окне импорта QR (и в конструкторе, и из меню ⋮), не на холсте
             if (text == null) {
-                // 2) 0.5.8: автопоиск не нашёл - то же окно переходит в ручной режим: рамка на картинке и чтение только её
+                // 2) 0.5.8: автопоиск не нашёл - то же окно переходит в ручной режим: рамка на картинке и чтение только её.
+                // 0.8.5: на фото два и больше QR-кода - то же окно как окно обрезки (а не первый попавшийся код): найденные
+                // коды обведены, рамка - вокруг первого кода кисти, касание кода ставит рамку на него, «Распознать» читает рамку
                 val img = read?.image
+                val several = read?.spots.orEmpty().take(com.vibetoon.domain.qr.QrScan.MAX_SPOTS)
                 val preview = if (img == null) null else withContext(Dispatchers.Default) { runCatching { com.vibetoon.data.QrImages.preview(img) }.getOrNull() }
                 if (img != null && preview != null) {
                     qrFrameSource = img
                     _brushImportStatus.value = BrushImportStatus(qr = true, reading = false, frame = QrFrame(preview))
+                        .let { if (several.size >= 2) it.copy(frame = it.frame?.copy(spots = several)) else it }
                     return@launch
                 }
+                img?.recycle()   // 0.8.5: копия для окна не получилась - исходник не держится до следующего импорта
+                // коды на фото есть, но копию для окна сделать не удалось (нехватка памяти) - не «кода нет»
+                if (several.size >= 2) { brushImportFailed(true, "Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом"); return@launch }
                 brushImportFailed(true, if (read?.opened == true) com.vibetoon.domain.paint.BrushQr.QrError.NO_CODE.ru
                     else "Не удалось открыть картинку: выберите PNG или JPEG с QR-кодом")
                 return@launch
@@ -11962,10 +11974,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _brushImportStatus.value = st.copy(error = QR_FRAME_TOO_SMALL)
             return
         }
+        // 0.8.5: окно обрезки нескольких кодов - в рамке должен остаться один код (иначе прочитался бы любой из них)
+        if (frame.multi && com.vibetoon.domain.qr.QrScan.insideRegion(frame.spots, floatArrayOf(l, t, r, b)) >= 2) {
+            _brushImportStatus.value = st.copy(error = QR_FRAME_SEVERAL)
+            return
+        }
+        val known = if (frame.multi) com.vibetoon.domain.qr.QrScan.soleText(frame.spots, floatArrayOf(l, t, r, b)) else null
         _brushImportStatus.value = st.copy(error = null, frame = frame.copy(busy = true))
         viewModelScope.launch {
             val text = withContext(Dispatchers.Default) {
-                runCatching { com.vibetoon.data.QrImages.decodeRegion(src, l, t, r, b) }.getOrNull()
+                // 0.8.5: в рамке ровно один найденный код - его строка из общего сканирования служит запасом, если вырезка
+                // не прочиталась (блик или размытие на краю); чужой код в рамку не попадает (проверено выше)
+                runCatching { com.vibetoon.data.QrImages.decodeRegion(src, l, t, r, b) }.getOrNull() ?: known
             }
             // окно закрыто или выбрана другая картинка, пока шло чтение - результат не нужен
             if (_brushImportStatus.value?.frame?.preview !== frame.preview) return@launch

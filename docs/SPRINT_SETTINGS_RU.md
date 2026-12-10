@@ -233,6 +233,19 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.5: несколько QR-кодов кистей на фото — окно обрезки; двойной тап по строке слоя
+
+- **Новых ключей настроек нет.** Формат `.tsproj` не менялся.
+- **`domain/qr/QrScan`** (чистый JVM): `Spot(box, text)` (`cx`, `cy`, `w`, `h`, `isBrush`), `Route` NONE / SINGLE / CROP, `BRUSH_PREFIX` = "VTB1:", `MAX_SPOTS` = 12, `CROP_PAD` = 0.18, `SAME_OVERLAP` = 0.5; `route`, `overlap`, `merge` (повторы, зажим 0..1, порядок), `ordered` (строки, затем слева направо), `initial` (первый код кисти), `cropRegion` (поле до середины зазора с соседями), `hit`, `insideRegion`, `soleText`, `plausibleFinders` (угол 60–120°, стороны ≤ 1,6, ≥ 12 px), `boxFromFinders`, `toFractions`.
+- **`data/QrDecoder`:** `scan(w, h, argb)` / `scanGray(g)` — `QRCodeMultiReader`, `GenericMultipleBarcodeReader` и `MultiDetector` (найден, но не прочитан) по картинке, её инверсии и уменьшенной копии; результат — `QrScan.merge`.
+- **`data/QrImages`:** `UriRead.spots`; `found()` читает пиксели один раз: CROP — картинка остаётся (`keep`) вместе с кодами, SINGLE — строка кода, NONE — прежний `decodePixels`.
+- **`MainViewModel`:** `QrFrame.spots`, `multi`; `importBrushQrFrom` — при ≥ 2 кодах окно рамки с `spots` (до `MAX_SPOTS`), копия не получилась — `recycle()` исходника; `decodeBrushQrRegion` — `QR_FRAME_SEVERAL`, если в рамке ≥ 2 кодов, запасная строка `soleText`, если вырезка не прочиталась.
+- **`BrushTransferChoice`:** `BrushImportStatusDialog` — `picked`, `pick(i)`, кнопки «Код N · …»; `QrFrameEditor(…, spots, picked, onPick)` — касание кода, пунктирные обводки с номерами.
+- **`domain/ui/RowTapGate`:** `DOUBLE_TAP_MS` = 300, `onTap(rowId, nowMs, willToggle)` → `Tap(double, revertToggle)`, `reset()`; подключён в `TimelinePanel`, `CleanLayersPanel`, `EditorShell` (вместо `onDoubleClick`).
+- **Версия:** `versionCode` 85, `versionName` "0.8.5".
+- **Переводы:** +6 строк (4 шаблона с `{}`), RU/EN/zh-CN/ja, всего 3619.
+- **Тесты:** `Release085MultiQrTest` (20). `Release056Test` — заголовок 0.4.8–0.8.5; `Release058Test`, `Release084TimelineFlagsTest` — новые строки вызова.
+
 #### 0.8.4: флажки с подписями, ножницы и края по выделению, имена на таймлайне, границы кадра
 
 - **Новый ключ `vt_app`:** `CanvasBounds.PREF` = `canvas_frame_bounds` (Boolean, по умолчанию вкл.) — «Границы кадра». Переключатель — пункт меню «Действия» (`CoachMenuItem(..., trailing = Icons.Default.Check)`), `MainViewModel.toggleFrameBounds()`.

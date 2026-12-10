@@ -3227,6 +3227,8 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Удалить флажок" to R.string.ui_delete_flag,
     "Флажки" to R.string.ui_flags,
     "Флажков нет: поставьте флажок кнопкой с флажком на плейхеде" to R.string.ui_no_flags_yet_place_one_at_the_playhe,
+    "В рамке несколько QR-кодов: оставьте в ней один код кисти" to R.string.ui_the_frame_contains_several_qr_codes_,
+    "Ни один из найденных кодов не похож на код кисти VibeToon" to R.string.ui_none_of_the_codes_found_looks_like_a,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -3253,6 +3255,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Выделена\\ группа:\\ (.+?)\\ рисунков\\ \\-\\ перетащите,\\ чтобы\\ перенести;\\ «Дубль\\ группы»,\\ «−/\\+»\\ и\\ ручка\\ меняют\\ всю\\ группу\$" to R.string.ui_group_selected_drawings_drag_to_move,
     "^«(.+?)»\\ выше,\\ за\\ краем\\ панели\\ «(.+?)»:\\ проведите\\ по\\ панели\\ пальцем\\ сверху\\ вниз\\ \\-\\ список\\ уедет\\ вниз,\\ и\\ она\\ появится\$" to R.string.ui_is_further_up_past_the_edge_of_the_s,
     "^Экран\\ показывает\\ до\\ (.+?)\\ кадров\\ в\\ секунду:\\ при\\ просмотре\\ часть\\ кадров\\ пропускается,\\ в\\ экспорт\\ попадают\\ все\$" to R.string.ui_the_screen_shows_up_to_frames_per_se,
+    "^На\\ фото\\ несколько\\ QR\\-кодов:\\ (.+?)\\.\\ Коснитесь\\ нужного\\ кода\\ или\\ обведите\\ его\\ рамкой\\ и\\ нажмите\\ «Распознать»\$" to R.string.ui_the_photo_has_several_qr_codes_tap_t,
     "^Маска\\ слоя\\ «(.+?)»:\\ сама\\ не\\ рисуется\\.\\ Ластик\\ скрывает\\ слой,\\ кисть\\ возвращает\\ \\(с\\ инверсией\\ \\-\\ наоборот\\)\\.\$" to R.string.ui_mask_of_layer_it_is_never_drawn_itse,
     "^Лесенка:\\ (.+?)\\ клипов\\ встык;\\ (.+?)\\ не\\ поместились\\ в\\ проект\\ и\\ упёрлись\\ в\\ его\\ конец\\ \\(увеличьте\\ длительность\\)\$" to R.string.ui_stagger_clips_back_to_back_did_not_f,
     "^Векторный\\ слой\\ «(.+?)»:\\ рисуйте\\ кистью\\ \\(путь,\\ линия,\\ прямоугольник,\\ эллипс\\)\\ или\\ добавляйте\\ «Фигуры»\$" to R.string.ui_vector_layer_draw_with_the_brush_pat,
@@ -3515,6 +3518,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^встык,\\ промежуток\\ (.+?)\$" to R.string.ui_back_to_back_gap,
     "^Лесенка:\\ (.+?)\\ клипов,\\ (.+?)\$" to R.string.ui_stagger_clips,
     "^Плашка:\\ кадры\\ (.+?)–(.+?)\\ \\((.+?)\\)\$" to R.string.ui_clip_frames,
+    "^Код\\ (.+?)\\ ·\\ не\\ прочитан\$" to R.string.ui_code_not_read,
     "^Загрузка\\ слоёв:\\ (.+?)/(.+?)\$" to R.string.ui_loading_layers,
     "^Привязано\\ слоёв:\\ (.+?)\$" to R.string.ui_layers_bound,
     "^Слоёв\\ с\\ ключами:\\ (.+?)\$" to R.string.ui_layers_with_keys,
@@ -3531,6 +3535,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Ключи\\ изменены:\\ (.+?)\$" to R.string.ui_keys_changed,
     "^Кодек:\\ (.+?),\\ (.+?)×(.+?),\\ (.+?)\\ fps\$" to R.string.ui_codec_fps,
     "^Сила\\ наклона:\\ (.+?)\\ %\$" to R.string.ui_tilt_strength,
+    "^Код\\ (.+?)\\ ·\\ другой\\ QR\$" to R.string.ui_code_other_qr,
     "^Копия\\ \\.tsproj:\\ (.+?)\$" to R.string.ui_backup_tsproj,
     "^(.+?)\\ —\\ в\\ разработке\$" to R.string.ui_coming_soon,
     "^Прозрачность:\\ (.+?)%\$" to R.string.ui_opacity,
@@ -3561,6 +3566,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^каскад,\\ шаг\\ (.+?)\$" to R.string.ui_cascade_step,
     "^Новый\\ кадр:\\ (.+?)\$" to R.string.ui_new_frame,
     "^Выделено:\\ (.+?)\\ ✕\$" to R.string.ui_selected_3,
+    "^Код\\ (.+?)\\ ·\\ кисть\$" to R.string.ui_code_brush,
     "^(.+?)\\ \\(позиция\\ (.+?)\\)\$" to R.string.ui_position,
     "^Добавлено:\\ (.+?)\$" to R.string.ui_added,
     "^«(.+?)»\\ с\\ кадра\\ (.+?)\$" to R.string.ui_from_frame,

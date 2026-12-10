@@ -3614,4 +3614,10 @@
     <string name="ui_delete_flag">Delete flag</string>
     <string name="ui_flags">Flags</string>
     <string name="ui_no_flags_yet_place_one_at_the_playhe">No flags yet: place one at the playhead with the flag button</string>
+    <string name="ui_the_photo_has_several_qr_codes_tap_t">The photo has several QR codes: {}. Tap the code you need or draw a frame around it and press “Recognize”</string>
+    <string name="ui_code_brush">Code {} · brush</string>
+    <string name="ui_code_other_qr">Code {} · other QR</string>
+    <string name="ui_code_not_read">Code {} · not read</string>
+    <string name="ui_the_frame_contains_several_qr_codes_">The frame contains several QR codes: leave only one brush code in it</string>
+    <string name="ui_none_of_the_codes_found_looks_like_a">None of the codes found looks like a VibeToon brush code</string>
 </resources>

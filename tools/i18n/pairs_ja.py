@@ -3567,6 +3567,12 @@ To playhead|再生ヘッドへ
 Delete flag|フラグを削除
 Flags|フラグ一覧
 No flags yet: place one at the playhead with the flag button|フラグはまだありません。フラグボタンで再生ヘッドの位置に置いてください
+The photo has several QR codes: {}. Tap the code you need or draw a frame around it and press “Recognize”|写真に複数の QR コードがあります：{}。必要なコードをタップするか、枠で囲んで「認識」を押してください
+Code {} · brush|コード {} · ブラシ
+Code {} · other QR|コード {} · 別の QR
+Code {} · not read|コード {} · 未読
+The frame contains several QR codes: leave only one brush code in it|枠内に複数の QR コードがあります。ブラシのコードを 1 つだけ残してください
+None of the codes found looks like a VibeToon brush code|見つかったコードはどれも VibeToon のブラシコードではありません
 """
 
 JA_BY_RU = r"""

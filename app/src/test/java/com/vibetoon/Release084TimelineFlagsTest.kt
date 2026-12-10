@@ -118,7 +118,8 @@ class Release084TimelineFlagsTest {
     }
 
     @Test fun renameFromTimelineUsesStableIdAndHistory() {
-        assertTrue(tl.contains("onDoubleClick = { if (!playing) renameRow = l.id })"))
+        // 0.8.5: двойной тап ловит RowTapGate (обычный тап без задержки ~300 мс), переименование - то же окно
+        assertTrue(tl.contains("if (t != null && t.double) { if (t.revertToggle) vm.toggleGroup(l.id); renameRow = l.id }"))
         val dlg = between(tl, "private fun TimelineRenameDialog(", "\n}\n")
         assertTrue(dlg.contains("com.vibetoon.domain.ui.CleanLayersSpec.renamed(nm.text, current) != null"))
         assertTrue(dlg.contains("vm.renameLayer(id, nm.text)"))

@@ -3291,4 +3291,10 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Удалить флажок|Delete flag
 Флажки|Flags
 Флажков нет: поставьте флажок кнопкой с флажком на плейхеде|No flags yet: place one at the playhead with the flag button
+На фото несколько QR-кодов: {}. Коснитесь нужного кода или обведите его рамкой и нажмите «Распознать»|The photo has several QR codes: {}. Tap the code you need or draw a frame around it and press “Recognize”
+Код {} · кисть|Code {} · brush
+Код {} · другой QR|Code {} · other QR
+Код {} · не прочитан|Code {} · not read
+В рамке несколько QR-кодов: оставьте в ней один код кисти|The frame contains several QR codes: leave only one brush code in it
+Ни один из найденных кодов не похож на код кисти VibeToon|None of the codes found looks like a VibeToon brush code
 """

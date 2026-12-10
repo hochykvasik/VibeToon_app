@@ -3614,4 +3614,10 @@
     <string name="ui_delete_flag">删除旗标</string>
     <string name="ui_flags">旗标</string>
     <string name="ui_no_flags_yet_place_one_at_the_playhe">暂无旗标：用旗标按钮在播放头处放置一个</string>
+    <string name="ui_the_photo_has_several_qr_codes_tap_t">照片中有多个二维码：{}。点按需要的二维码，或用框圈出它并点按“识别”</string>
+    <string name="ui_code_brush">二维码 {} · 画笔</string>
+    <string name="ui_code_other_qr">二维码 {} · 其他二维码</string>
+    <string name="ui_code_not_read">二维码 {} · 未读取</string>
+    <string name="ui_the_frame_contains_several_qr_codes_">框内有多个二维码：请只保留一个画笔二维码</string>
+    <string name="ui_none_of_the_codes_found_looks_like_a">找到的二维码都不像 VibeToon 画笔二维码</string>
 </resources>
