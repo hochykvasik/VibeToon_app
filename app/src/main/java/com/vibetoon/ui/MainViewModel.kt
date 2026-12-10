@@ -5612,8 +5612,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- 0.8.7: плашка группы = отрезок вложенных слоёв ([com.vibetoon.domain.anim.GroupSpan]) ----
 
-    private fun isGroupLayer(id: Int): Boolean =
-        layers.any { it.id == id && (it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED) }
+    private fun isGroupLayer(id: Int): Boolean = id in groupLayerIds()
+
+    // финальный аудит 0.8.7: id групп - один раз на список слоёв (раньше перебор всех слоёв на каждый вызов: на
+    // протяжке края у выделения из многих слоёв - O(выделение × слои) на событие пальца)
+    private var groupIdsMemo: Pair<List<LayerInfo>, Set<Int>>? = null
+    private fun groupLayerIds(): Set<Int> {
+        val ls = layers
+        groupIdsMemo?.let { (k, v) -> if (k === ls) return v }
+        val ids = ls.filter { it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED }.mapTo(HashSet()) { it.id }
+        groupIdsMemo = ls to ids
+        return ids
+    }
 
     @Volatile private var groupBarMemo: Triple<List<Any?>, Map<Int, Clip>, Map<Int, IntArray?>>? = null
 
@@ -5622,20 +5632,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val key = listOf<Any?>(layers, _clips.value, duration(), _cellSpans.value, media.size, _animation.value.settings.fps)
         groupBarMemo?.let { (k, bars, content) -> if (k.size == key.size && k.indices.all { k[it] === key[it] || k[it] == key[it] }) return bars to content }
         val d = duration()
-        val groups = layers.filter { it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED }
-        if (groups.isEmpty()) { groupBarMemo = Triple(key, emptyMap(), emptyMap()); return emptyMap<Int, Clip>() to emptyMap() }
-        val groupIds = groups.mapTo(HashSet()) { it.id }
+        val groupIds = groupLayerIds()
+        if (groupIds.isEmpty()) { groupBarMemo = Triple(key, emptyMap(), emptyMap()); return emptyMap<Int, Clip>() to emptyMap() }
         val children = layers.filter { it.kind != LayerKind.GROUP_END && (it.id in groupIds || !it.isEmpty) }.groupBy({ it.parentId }, { it.id })
         val cellsOf = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }
         val leaf: (Int) -> IntArray? = { id -> com.vibetoon.domain.anim.GroupSpan.leafRange(clipOf(id), cellsOf[id].orEmpty(), d) }
         val gate: (Int) -> Clip? = { _clips.value[it] }
         val fallback = _animation.value.settings.fps.coerceAtLeast(1)
-        val bars = HashMap<Int, Clip>(groups.size * 2)
-        val content = HashMap<Int, IntArray?>(groups.size * 2)
-        for (g in groups) {
-            content[g.id] = com.vibetoon.domain.anim.GroupSpan.contentRange(g.id, { children[it].orEmpty() }, { it in groupIds }, leaf, gate, d)
-            bars[g.id] = com.vibetoon.domain.anim.GroupSpan.bar(g.id, { children[it].orEmpty() }, { it in groupIds }, leaf, gate, d, fallback)
-        }
+        // финальный аудит 0.8.7: содержимое всех групп - один обход дерева (каждый слой и вложенная группа - один раз)
+        val content = com.vibetoon.domain.anim.GroupSpan.contentAll(groupIds, { children[it].orEmpty() }, { it in groupIds }, leaf, gate, d)
+        val bars = HashMap<Int, Clip>(groupIds.size * 2)
+        for (g in groupIds) bars[g] = com.vibetoon.domain.anim.GroupSpan.barOf(content[g], gate(g), d, fallback)
         groupBarMemo = Triple(key, bars, content)
         return bars to content
     }
@@ -5869,7 +5876,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         rebuildLayers()
         // 0.8.7: и встаёт в стопке сразу над исходной частью
-        for ((src, copyId) in splitPairs) com.vibetoon.domain.model.StackOrder.place(layers, stackOrder, copyId, src, above = true)?.let { stackOrder = it; rebuildLayers() }
+        // финальный аудит 0.8.7: порядок всех частей считается на локальном списке, пересборка слоёв - одна (раньше по
+        // одной на каждый разрезанный слой). StackOrder.apply переставляет только братьев, а у изменённой группы порядок
+        // перечисляет всех детей - список совпадает с тем, что дала бы пересборка после каждой части.
+        var stackLs = layers
+        var order = stackOrder
+        for ((src, copyId) in splitPairs) com.vibetoon.domain.model.StackOrder.place(stackLs, order, copyId, src, above = true)?.let {
+            order = it; stackLs = com.vibetoon.domain.model.StackOrder.apply(stackLs, it)
+        }
+        if (order !== stackOrder) { stackOrder = order; rebuildLayers() }
         pushScene()
         for (copy in copies.filter { it.isVisual }) viewModelScope.launch {
             withContext(decodeDispatcher) { runCatching { uploadTextureFor(pid, copy) } }

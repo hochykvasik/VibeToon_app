@@ -145,7 +145,7 @@ class Release087Test {
         val st = between(vm, "private fun groupBarState()", "fun groupBars()")
         assertTrue(st.contains("layers.filter"))
         assertFalse(st.contains("collapsed"))
-        assertTrue(st.contains("GroupSpan.bar("))
+        assertTrue(st.contains("GroupSpan.contentAll(") && st.contains("GroupSpan.barOf("))   // финальный аудит: один обход дерева
     }
 
     @Test fun groupBarNeedsNoNewFileFields() {
@@ -373,7 +373,7 @@ class Release087Test {
         val split = between(vm, "    fun splitSelected() {", "private fun splitCells(")
         assertTrue(split.contains("if (parent != -1) regroup = regroup.filter { it.first != newId } + (newId to parent)"))
         assertTrue(split.contains("splitPairs += id to newId"))
-        assertTrue(split.contains("StackOrder.place(layers, stackOrder, copyId, src, above = true)"))
+        assertTrue(split.contains("StackOrder.place(stackLs, order, copyId, src, above = true)"))   // финальный аудит: одна пересборка
         assertTrue(split.contains("checkpoint(\"split\", force = true)"))
         // плашка группы после разреза - те же края: части 0..8 и 8..20 вместе покрывают 0..20
         val clips = mapOf(1 to Clip(0, 8), 4 to Clip(8, 20))
