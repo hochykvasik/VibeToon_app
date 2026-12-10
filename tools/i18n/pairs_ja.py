@@ -3601,6 +3601,55 @@ All frames length: {}|全フレームの長さ：{}
 Length of each frame|各フレームの長さ
 Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.|絵の行の「フレームの長さ」をタップすると、レイヤーの絵の一覧が開き、それぞれに「−」と「+」があります。後続の絵はずれ、長さと内容は変わりません。「全フレーム」ボタンですべてを同じ長さにできます。再生ヘッド下の絵の端にある赤いハンドルは指でドラッグでき、レイヤークリップの端も一緒に動きます。
 Each change is undone with a single “Undo”; the lengths are saved in .tsproj.|変更は「元に戻す」1回で取り消せ、長さは .tsproj に保存されます。
+Maximum number of controllers reached|コントローラーの数が上限に達しました
+Controller deleted|コントローラーを削除しました
+Two shape keys would land on the same node: delete the extra key or choose a different number of divisions|2つのシェイプキーが同じノードに重なります：余分なキーを削除するか、別の分割数を選んでください
+The layer has no mesh: create one in Mesh mode (“Auto mesh”)|レイヤーにメッシュがありません：Mesh モードで作成してください（「自動メッシュ」）
+Layer changed: shapes of the previous mesh were reset (Undo restores them)|レイヤーを変更しました：以前のメッシュのシェイプはリセットされました（元に戻すで復元）
+The layer mesh is on another drawing: go to it|レイヤーのメッシュは別の絵にあります：その絵に移動してください
+Place the point on a controller node|ポイントをコントローラーのノードに置いてください
+The mesh changed: old shapes were reset, shape key added|メッシュが変更されました：古いシェイプをリセットし、シェイプキーを追加しました
+Node shape updated|ノードのシェイプを更新しました
+Shape key added|シェイプキーを追加しました
+This node has no shape key|このノードにはシェイプキーがありません
+Shape key deleted|シェイプキーを削除しました
+No controllers: ≡ → “New controller”|コントローラーがありません：≡ →「新しいコントローラー」
+Choose a controller|コントローラーを選んでください
+Choose a mesh layer: ≡ → “Mesh layer”|メッシュのレイヤーを選んでください：≡ →「メッシュのレイヤー」
+The controller layer was deleted: the controller is inactive. ≡ → “Mesh layer”|コントローラーのレイヤーは削除されました：コントローラーは無効です。≡ →「メッシュのレイヤー」
+The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones|レイヤーのメッシュが変更されました：シェイプが合わず無効です。ADD KEY で新しく記録します
+Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY|ポイントをノードに置き、Mesh ツールでメッシュを編集してから ADD KEY
+2D Parameter Controller (Beta)|2D パラメーターコントローラー（ベータ）
+Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|実験的機能：2D パッド付きのパネル（Live2D のように）がシェイプキーで Mesh を動かします。Mesh モードの「2D コントローラー β」ボタンで開きます。オフにすると従来どおりで、プロジェクトのコントローラーは保持されます
+2D controller β|2D コントローラー β
+Close the 2D controller|2D コントローラーを閉じる
+2D controller|2D コントローラー
+New controller|新しいコントローラー
+Axes linked: 2D pad|軸はリンク中：2D パッド
+Axes unlinked: two sliders|軸のリンク解除：2 つのスライダー
+Controller menu|コントローラーメニュー
+Rename…|名前を変更…
+Axes and divisions…|軸と分割…
+Mesh layer…|メッシュのレイヤー…
+Delete controller|コントローラーを削除
+between nodes|ノードの間
+◆ Frame|◆ フレーム
+◇ Frame|◇ フレーム
+Delete the controller?|コントローラーを削除しますか？
+The controller's shape keys and timeline keys will be deleted. You can revert this with Undo.|コントローラーのシェイプキーとタイムラインのキーが削除されます。元に戻すで取り消せます。
+Controller 2D pad|コントローラーの 2D パッド
+Controller name|コントローラー名
+Axes and divisions|軸と分割
+X axis (horizontal)|X 軸（横）
+Y axis (vertical)|Y 軸（縦）
+Shape keys stay at nodes with the same position. Node labels are, for example, “closed”, “half open”, “open”.|シェイプキーは同じ位置のノードに残ります。ノードのラベルは例えば「閉」「半開」「開」など。
+Axis name|軸の名前
+Divisions|分割
+single axis|1 軸
+Node|ノード
+Mesh layer|メッシュのレイヤー
+The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).|プロジェクトにメッシュのレイヤーがありません：レイヤーを選び、Mesh モードをオンにして「自動メッシュ」（または「メッシュブラシ」「点と線」）をタップしてください。
+Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).|レイヤーを変更するとシェイプはリセットされます：以前のメッシュの頂点用に記録されたためです（元に戻すで復元）。
 """
 
 JA_BY_RU = r"""

@@ -233,6 +233,17 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.8 (Бета): 2D-контроллер параметров
+
+- **Новый ключ `vt_app`:** `ParamPad.PREF` (`beta_param_pad`, по умолчанию выкл.) — «2D-контроллер параметров (Бета)» на вкладке «Общие»; попадает в Backup (весь `vt_app`). VM слушает его в `onAppPrefChanged` → `setPadBeta`, плюс прямой вызов из настроек. Выкл.: `fullMeshOffsets` и экспорт не трогают формы, панель и кнопка скрыты — поведение 0.8.7.
+- **`.tsproj`:** ключ `paramPads` (`ParamPadJson`): `id`, `n`, `ly` (слой, -1 — нет), `lk` (связь), `vc` (вершин), оси `x`/`y` (`n`, `d` деления, `l` подписи, `v` значение, `k` — плоский список кадр/значение), `s` — формы по номеру узла (2 числа на вершину). Чтение: деления X 1..8, Y 0..8, значения 0..1, NaN → 0, формы не той длины и узлы вне сетки пропускаются, повтор id и больше `MAX_PADS` (32) — пропуск.
+- **`domain/anim/ParamPad.kt` (без Android):** `PadAxis` (имя, деления, подписи, значение, `keys`; `valueAt(frame)`, `withKey`, `withoutKey`), `ParamPad` (неизменяемый; узел = `iy * x.nodes + ix`; `withShape`, `withLinked`, `fits(count)`, `keyedCount` считается один раз), `ParamPadMath` (`weights` — 3 шага; `keyValue` — PCHIP с нулевыми крайними касательными и зажимом между соседними ключами; `nodeAt`, `snap` (`SNAP` 0.18 деления), `regrid` — null при совпадении ключей), `ParamPadRig` (сумма ΔV контроллеров слоя: буферы на слой, мемо по ссылкам контроллеров и значениям осей, `stamp`, `computeCount`; `deltaOf`/`sumOf` — для ADD KEY и экспорта), `PadEditRef` (начало правки: `edit` — сейчас − начало на кадре, `restore` — возврат base и дорожек вершин слоя).
+- **VM:** `_pads`/`_padActive`/`_padPanel`/`_padBeta`, `padRig`, `padEditRef` — объявлены до init. `fullMeshOffsets` → `withPadDelta` (новый массив только при изменении V0 или `stamp`, мемо `padMeshMemo`); `meshMove` вычитает добавку (`padTouches`); экспорт — `ParamPadRig.sumOf`. `Snapshot.pads` (null — старая запись), `snapshot()`/restore, `ProjectData.paramPads` при сохранении и открытии. Действия: `padCreate`, `padDelete`, `padRename`, `padSetAxes`, `padSetLayer` (сброс форм, Undo вернёт), `padToggleLink` (`checkpoint("pad-link")`), `padDrag(u?, v?, end)` (null — ось не трогается; ось с ключами — автоключ; `checkpoint("pad-move-id")`), `padKeyFrame(axis)`, `padAddKey`, `padDeleteShape`, `padStatus`.
+- **UI:** `ui/ParamPadOverlay.kt` (над редактором, как окно референса), фишка «2D-контроллер β» в `MeshToolRow`.
+- **Версия:** `versionCode` 88, `versionName` "0.8.8".
+- **Переводы:** +49 строк, RU/EN/zh-CN/ja, всего 3697.
+- **Тесты:** `Release088ParamPadTest` (22).
+
 #### 0.8.7: плашка группы по вложенным слоям, протяжка покадрового слоя, «Длительность кадров», раздельные ключи при правке
 
 - **Новых ключей настроек нет. `.tsproj` не менялся:** плашка группы считается при показе; своя запись группы в `clips` (как раньше) — «ворота» (обрезка), длины кадров — прежний `hold` рисунка.
