@@ -932,6 +932,9 @@ private fun TopBar(
                     // 0.8.4: постоянные границы кадра (обводка и затемнение за кадром), как рамка камеры в ToonSquid
                     val frameBoundsOn by vm.frameBounds.collectAsStateWithLifecycle()
                     CoachMenuItem("Границы кадра", highlight = coachTarget == "Границы кадра", trailing = if (frameBoundsOn) Icons.Default.Check else null) { vm.toggleFrameBounds() }
+                    // 0.8.6: равномерное серое затемнение за кадром камеры (как в ToonSquid); действует, когда в сцене есть камера
+                    val cameraDimOn by vm.cameraDim.collectAsStateWithLifecycle()
+                    CoachMenuItem("Затемнение за камерой", highlight = coachTarget == "Затемнение за камерой", trailing = if (cameraDimOn) Icons.Default.Check else null) { vm.toggleCameraDim() }
                     DropdownMenuItem(text = { Text("Повернуть холст на 90°") }, onClick = { actions = false; vm.rotateCamera90() })
                     DropdownMenuItem(text = { Text("Сбросить поворот холста (0°)") }, onClick = { actions = false; vm.resetCameraRotation() })
                     DropdownMenuItem(text = { Text("Отразить холст по горизонтали") }, onClick = { actions = false; vm.flipCameraX() })

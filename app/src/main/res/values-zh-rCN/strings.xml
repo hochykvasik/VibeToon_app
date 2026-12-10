@@ -3574,7 +3574,6 @@
     <string name="ui_clip_edges_and_clip_moving_respond_o">图层片段的边缘和移动仅在手指原地短按住后生效（有振动反馈）；快速滑动只滚动时间轴，不改变长度。关闭时水平拖动边缘立即生效。两种情况下垂直滚动都不会改变长度</string>
     <string name="ui_open_actions_or_above_the_layer_list">打开“操作”（或图层列表上方的 ⊕），选择“摄像机（平移和缩放）”。一个项目只有一台摄像机：它是单独的图层，本身不绘制任何内容——画面中显示的是摄像机看到的内容。</string>
     <string name="ui_the_frame_and_its_bounds">画面及其边界</string>
-    <string name="ui_the_frame_is_what_goes_into_the_expo">画面就是导出的内容。它带有边框，框外的一切都会变暗；有摄像机时变暗更明显。“操作”中的“画面边界”可开关边框。用手指缩放、平移和旋转画布只改变编辑器中的视图，不影响导出；“重置画布视图”可恢复原始视图。</string>
     <string name="ui_frame_bounds">画面边界</string>
     <string name="ui_camera_position">摄像机位置</string>
     <string name="ui_select_the_camera_layer_in_the_list_">在列表中选择摄像机图层，在“属性”选项卡中修改 X 和 Y。摄像机向右移动时，画面中的场景向左移动；向上移动时，场景向下移动。这是正常的：场景不动，移动的是视角。</string>
@@ -3620,4 +3619,25 @@
     <string name="ui_code_not_read">二维码 {} · 未读取</string>
     <string name="ui_the_frame_contains_several_qr_codes_">框内有多个二维码：请只保留一个画笔二维码</string>
     <string name="ui_none_of_the_codes_found_looks_like_a">找到的二维码都不像 VibeToon 画笔二维码</string>
+    <string name="ui_smart_length_visible_window">智能长度（按可见窗口）</string>
+    <string name="ui_whole_timeline_2">整个时间轴</string>
+    <string name="ui_only_drawings_of_a_frame_by_frame_la">只能循环逐帧图层的绘画</string>
+    <string name="ui_no_room_for_repeats_the_maximum_proj">没有空间放置重复：已达到项目最大时长</string>
+    <string name="ui_cycle_repeats_drawings_are_linked_to">循环：重复 {} 次，绘画与原稿关联</string>
+    <string name="ui_new_layers_smart_length_both_clip_ed">新图层：智能长度 - 片段两端都在时间轴上可见</string>
+    <string name="ui_new_layers_whole_timeline">新图层：整条时间轴</string>
+    <string name="ui_dim_outside_camera">相机外变暗</string>
+    <string name="ui_make_cycle">循环</string>
+    <string name="ui_new_layer_smart_length_window">新图层：智能长度（按窗口）</string>
+    <string name="ui_new_layer_whole_timeline">新图层：整条时间轴</string>
+    <string name="ui_repeat_once">重复 1 次</string>
+    <string name="ui_repeat_2_times">重复 2 次</string>
+    <string name="ui_repeat_3_times">重复 3 次</string>
+    <string name="ui_the_frame_and_dimming_appear_when_th">场景中有“相机”图层时才显示边框和变暗</string>
+    <string name="ui_the_frame_is_what_goes_into_the_expo">画框就是导出的内容。有相机时，画框有清晰的边框，画框外的一切被均匀的灰色压暗——画面仍可见，但变得柔和。没有相机时画布是干净的。“操作”中的“画面边界”和“相机外变暗”分别开关边框和变暗；关闭相机图层的眼睛可同时隐藏两者。缩放和旋转画布只改变编辑器中的视角；“重置画布视图”可恢复原始视图。</string>
+    <string name="ui_camera_zoom_stays_sharp_the_frame_is">相机放大保持清晰：画框按项目的完整尺寸渲染，没有中间的缩小图像。</string>
+    <string name="ui_cycle_drawings">循环绘画</string>
+    <string name="ui_select_the_drawings_of_a_cycle_a_wal">选中一个循环的绘画（走路的一步、闪烁），或把播放头放在一张绘画上，点按“循环”→“重复 2 次”。重复紧接在原稿之后，后面的绘画顺延。重复与原稿关联：在任何一张上绘画，所有重复都会改变，而且重复不占用磁盘空间。</string>
+    <string name="ui_drawings_row_after_paste_drawings">绘画行，在“粘贴绘画”之后</string>
+    <string name="ui_to_turn_a_repeat_into_a_separate_dra">要让某个重复成为独立的绘画，在它上面使用“复制帧”，然后删除该重复。</string>
 </resources>

@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.6: рамка камеры, Catmull-Rom кисти деформации, умная длина новых слоёв, сверка пера, «Зациклить»
+
+- **Новые ключи `vt_app`:** `CanvasBounds.PREF_DIM` (`camera_outside_dim`, по умолчанию вкл.) — «Затемнение за камерой»; `NewLayerLength.PREF` (`new_layer_length`: `smart` / `full`, по умолчанию `smart`) — значение для новых проектов. Попадают в Backup (весь `vt_app`).
+- **`.tsproj`:** `meta.layerLength` (`NewLayerLength.JSON_KEY`, только `smart`/`full`, иначе не пишется и при чтении — ""; есть в `META_KEYS`); у плашки — `"auto": true` (`Clip.auto`, плашка умной длины). Старые версии игнорируют оба ключа.
+- **`domain/render/CanvasBounds`:** `OUTSIDE_ALPHA` = 0.55, `OUTSIDE_GRAY` = 0x40, `FRAME_DP` = 1.25; `cameraOverlayShown(setting, hasCamera, fittingNow)`, `cameraPresent(cameraId, hiddenByEye, inScene)`, `outsideAlpha(dim)`, `fittingBoundsShown`. `MainScreen.drawCameraFrame(view, alpha)` — сплошная рамка + EvenOdd-затемнение; `drawCanvasBounds` (подгонка) — без пунктира. VM `refreshCameraOverlay()` — в `rebuildLayers` и в `pushScene` (не в Play).
+- **Экспорт камеры (проверка, без изменений):** `beginExport` (Renderer.cpp) сбрасывает зум/сдвиг вида и рисует кадр в полный размер; уменьшенный буфер — только Play (`PlaybackScalePolicy`); FBO групп — полного размера.
+- **`DeformBrush`:** `Session.bicubic` (по умолчанию true), `CR` — веса Catmull-Rom 33×4 (сумма 256), `sampleQ` — 4×4 с зажимом по 4 ближайшим, альфа первой, цвет ≤ альфы; `sampleBilinear` — прежняя выборка.
+- **`domain/anim/NewLayerLength`:** `Mode` SMART/FULL, `MIN_GRAB_DP` = 24, `EDGE_MARGIN_DP` = 16, `FALLBACK_FRAMES` = 48, `MIN_WINDOW_FRAMES` = 2; `Window(firstFrame, visibleFrames, framePx, density)`, `range(mode, playhead, duration, window, limit)`. TimelinePanel публикует окно (`reportTimelineWindow`), VM `smartLayerClip()` (предел — конец сцены `SceneMath.at`) в `addBlankLayer`/`addPaintLayer`; `drawingLayerMode` и кальки слоёв-рисунков не считают `Clip.auto`.
+- **`domain/raster/SelectionExitSync`:** `modeAfterExit` (2, 7 → 0), `sizeMismatch(vm, gl)`, `layerPixel`/`canvasPoint`. VM `syncPaintGeometry(id, exit)` — в `clearSelection` и `setSelection` (снятие, смена размера/слоя); сверка `paintSizes` с `textureAfterUploads`, пропуск при `cellBusy`/`playCellHold`/смене проекта. `SelectionSourcePolicy.moveSafeClip` — перенос (не отделение) допускает плашку без смены времени.
+- **`domain/project/FrameCycle`:** `make(cells, picked, repeats, duration, maxDuration, maxHold)` → `FrameGroup.Result` (повторы — те же файлы), `linked`, `distinctFiles`, `MAX_REPEATS` = 16. VM `makeFrameCycle(n)` → `commitGroup` (одна запись Undo). Кнопка «Зациклить» в строке рисунков.
+- **Версия:** `versionCode` 86, `versionName` "0.8.6".
+- **Переводы:** +20 строк (1 шаблон с `{}`), RU/EN/zh-CN/ja, всего 3639.
+- **Тесты:** `Release086Test` (24). `Release056Test` — заголовок 0.4.8–0.8.6; `Release085MultiQrTest` — заголовок заметок.
+
 #### 0.8.5: несколько QR-кодов кистей на фото — окно обрезки; двойной тап по строке слоя
 
 - **Новых ключей настроек нет.** Формат `.tsproj` не менялся.

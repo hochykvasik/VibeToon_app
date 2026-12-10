@@ -3527,7 +3527,6 @@ Protect clips from accidental touches|クリップを誤タッチから保護
 Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ - 横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません
 Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.|「アクション」（またはレイヤー一覧の上の ⊕）を開き、「カメラ（パンとズーム）」を選びます。カメラはプロジェクトに1台だけです。何も描画しない独立したレイヤーで、フレームにはカメラが映すものが入ります。
 The frame and its bounds|フレームとその境界
-The frame is what goes into the export. It has an outline and everything outside it is dimmed; with a camera the dimming is stronger. “Frame bounds” in “Actions” turns the outline on and off. Zooming, panning and rotating the canvas with your fingers only changes your view in the editor, not the export; “Reset canvas view” restores the original view.|フレームは書き出される範囲です。枠で囲まれ、外側はすべて暗くなります。カメラがあると暗さが強くなります。枠は「アクション」の「フレーム境界」でオン・オフします。指でのキャンバスのズーム・移動・回転はエディターでの見え方だけを変え、書き出しには影響しません。「キャンバス表示をリセット」で元の表示に戻ります。
 Frame bounds|フレーム境界
 Camera position|カメラの位置
 Select the camera layer in the list and change X and Y on the “Properties” tab. When the camera moves right, the scene in the frame moves left; when it moves up, the scene moves down. That is expected: the scene stays still, the view moves.|一覧でカメラレイヤーを選び、「プロパティ」タブで X と Y を変更します。カメラが右へ動くとフレーム内のシーンは左へ、上へ動くとシーンは下へ動きます。これで正しい動作です。シーンは止まっていて、視点が動いています。
@@ -3573,6 +3572,26 @@ Code {} · other QR|コード {} · 別の QR
 Code {} · not read|コード {} · 未読
 The frame contains several QR codes: leave only one brush code in it|枠内に複数の QR コードがあります。ブラシのコードを 1 つだけ残してください
 None of the codes found looks like a VibeToon brush code|見つかったコードはどれも VibeToon のブラシコードではありません
+Smart length (visible window)|スマート長さ（表示範囲）
+Only drawings of a frame-by-frame layer can be cycled|サイクルにできるのはコマ撮りレイヤーの絵だけです
+No room for repeats: the maximum project length has been reached|繰り返しを置く場所がありません：プロジェクトの最大長に達しました
+Cycle: {} repeats, drawings are linked to the originals|サイクル：繰り返し {} 回、絵は元の絵とリンクしています
+New layers: smart length - both clip edges are visible on the timeline|新しいレイヤー：スマート長さ - クリップの両端がタイムラインに見えます
+New layers: whole timeline|新しいレイヤー：タイムライン全体
+Dim outside camera|カメラ外を暗く
+Make cycle|サイクル
+New layer: smart length (window)|新規レイヤー：スマート長さ（表示範囲）
+New layer: whole timeline|新規レイヤー：タイムライン全体
+Repeat once|1 回繰り返す
+Repeat 2 times|2 回繰り返す
+Repeat 3 times|3 回繰り返す
+The frame and dimming appear when the scene has a “Camera” layer|シーンに「カメラ」レイヤーがあるときに枠と暗転が表示されます
+The frame is what goes into the export. With a camera it has a crisp outline and everything outside is evenly dimmed with gray - the artwork stays visible but muted. Without a camera the canvas is clean. “Frame bounds” and “Dim outside camera” in “Actions” turn the outline and the dimming on and off; the camera layer's eye hides both. Zooming and rotating the canvas only change your view in the editor; “Reset canvas view” restores the original.|フレームはエクスポートされる範囲です。カメラがあると、フレームはくっきりした枠で囲まれ、外側はすべて均一なグレーで暗くなります——絵は見えますが控えめになります。カメラがなければキャンバスはすっきりしたままです。「アクション」の「フレーム境界」と「カメラ外を暗く」で枠と暗転をオン・オフでき、カメラレイヤーの目をオフにすると両方が隠れます。ズームと回転はエディターでの見え方だけを変えます。「キャンバス表示をリセット」で元に戻ります。
+Camera zoom stays sharp: the frame is rendered at the full project size, without an intermediate downscaled image.|カメラのズームはシャープなままです：フレームはプロジェクトのフルサイズで描画され、途中で縮小した画像は使いません。
+Cycle drawings|絵をサイクルにする
+Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.|サイクルにする絵（歩きの一歩、点滅など）を選択するか、再生ヘッドを1枚の絵に置いて「サイクル」→「2 回繰り返す」をタップします。繰り返しは元の絵のすぐ後ろに入り、後続の絵はずれます。繰り返しは元の絵とリンクしています：どれかに描き足すとすべてが変わり、ディスク容量も使いません。
+drawings row, after “Paste drawings”|絵の行、「絵を貼り付け」の後
+To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.|繰り返しを独立した絵にするには、その上で「フレームを複製」を使い、繰り返しを削除します。
 """
 
 JA_BY_RU = r"""

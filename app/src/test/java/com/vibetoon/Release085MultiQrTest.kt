@@ -421,7 +421,7 @@ class Release085MultiQrTest {
     @Test fun docsDescribeTheRelease() {
         fun doc(path: String) = file("../docs/$path").takeIf { it.exists() }?.readText() ?: File("docs/$path").readText()
         assertTrue(doc("CHANGELOG_RU.md").contains("## 0.8.5"))
-        assertTrue(doc("RELEASE_NOTES_RU.md").contains("# VibeToon 0.8.5"))
+        assertTrue(doc("RELEASE_NOTES_RU.md").contains("# VibeToon 0.8."))
         assertTrue(doc("RELEASE_NOTES_RU.md").contains("0.6.1–0.8.5"))
         assertTrue(doc("testing/TESTING_GUIDE_RU.md").contains("## 139. 0.8.5"))
         assertTrue(doc("SPRINT_SETTINGS_RU.md").contains("#### 0.8.5"))

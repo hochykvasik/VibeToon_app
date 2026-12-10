@@ -3574,7 +3574,6 @@
     <string name="ui_clip_edges_and_clip_moving_respond_o">レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ - 横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません</string>
     <string name="ui_open_actions_or_above_the_layer_list">「アクション」（またはレイヤー一覧の上の ⊕）を開き、「カメラ（パンとズーム）」を選びます。カメラはプロジェクトに1台だけです。何も描画しない独立したレイヤーで、フレームにはカメラが映すものが入ります。</string>
     <string name="ui_the_frame_and_its_bounds">フレームとその境界</string>
-    <string name="ui_the_frame_is_what_goes_into_the_expo">フレームは書き出される範囲です。枠で囲まれ、外側はすべて暗くなります。カメラがあると暗さが強くなります。枠は「アクション」の「フレーム境界」でオン・オフします。指でのキャンバスのズーム・移動・回転はエディターでの見え方だけを変え、書き出しには影響しません。「キャンバス表示をリセット」で元の表示に戻ります。</string>
     <string name="ui_frame_bounds">フレーム境界</string>
     <string name="ui_camera_position">カメラの位置</string>
     <string name="ui_select_the_camera_layer_in_the_list_">一覧でカメラレイヤーを選び、「プロパティ」タブで X と Y を変更します。カメラが右へ動くとフレーム内のシーンは左へ、上へ動くとシーンは下へ動きます。これで正しい動作です。シーンは止まっていて、視点が動いています。</string>
@@ -3620,4 +3619,25 @@
     <string name="ui_code_not_read">コード {} · 未読</string>
     <string name="ui_the_frame_contains_several_qr_codes_">枠内に複数の QR コードがあります。ブラシのコードを 1 つだけ残してください</string>
     <string name="ui_none_of_the_codes_found_looks_like_a">見つかったコードはどれも VibeToon のブラシコードではありません</string>
+    <string name="ui_smart_length_visible_window">スマート長さ（表示範囲）</string>
+    <string name="ui_whole_timeline_2">タイムライン全体</string>
+    <string name="ui_only_drawings_of_a_frame_by_frame_la">サイクルにできるのはコマ撮りレイヤーの絵だけです</string>
+    <string name="ui_no_room_for_repeats_the_maximum_proj">繰り返しを置く場所がありません：プロジェクトの最大長に達しました</string>
+    <string name="ui_cycle_repeats_drawings_are_linked_to">サイクル：繰り返し {} 回、絵は元の絵とリンクしています</string>
+    <string name="ui_new_layers_smart_length_both_clip_ed">新しいレイヤー：スマート長さ - クリップの両端がタイムラインに見えます</string>
+    <string name="ui_new_layers_whole_timeline">新しいレイヤー：タイムライン全体</string>
+    <string name="ui_dim_outside_camera">カメラ外を暗く</string>
+    <string name="ui_make_cycle">サイクル</string>
+    <string name="ui_new_layer_smart_length_window">新規レイヤー：スマート長さ（表示範囲）</string>
+    <string name="ui_new_layer_whole_timeline">新規レイヤー：タイムライン全体</string>
+    <string name="ui_repeat_once">1 回繰り返す</string>
+    <string name="ui_repeat_2_times">2 回繰り返す</string>
+    <string name="ui_repeat_3_times">3 回繰り返す</string>
+    <string name="ui_the_frame_and_dimming_appear_when_th">シーンに「カメラ」レイヤーがあるときに枠と暗転が表示されます</string>
+    <string name="ui_the_frame_is_what_goes_into_the_expo">フレームはエクスポートされる範囲です。カメラがあると、フレームはくっきりした枠で囲まれ、外側はすべて均一なグレーで暗くなります——絵は見えますが控えめになります。カメラがなければキャンバスはすっきりしたままです。「アクション」の「フレーム境界」と「カメラ外を暗く」で枠と暗転をオン・オフでき、カメラレイヤーの目をオフにすると両方が隠れます。ズームと回転はエディターでの見え方だけを変えます。「キャンバス表示をリセット」で元に戻ります。</string>
+    <string name="ui_camera_zoom_stays_sharp_the_frame_is">カメラのズームはシャープなままです：フレームはプロジェクトのフルサイズで描画され、途中で縮小した画像は使いません。</string>
+    <string name="ui_cycle_drawings">絵をサイクルにする</string>
+    <string name="ui_select_the_drawings_of_a_cycle_a_wal">サイクルにする絵（歩きの一歩、点滅など）を選択するか、再生ヘッドを1枚の絵に置いて「サイクル」→「2 回繰り返す」をタップします。繰り返しは元の絵のすぐ後ろに入り、後続の絵はずれます。繰り返しは元の絵とリンクしています：どれかに描き足すとすべてが変わり、ディスク容量も使いません。</string>
+    <string name="ui_drawings_row_after_paste_drawings">絵の行、「絵を貼り付け」の後</string>
+    <string name="ui_to_turn_a_repeat_into_a_separate_dra">繰り返しを独立した絵にするには、その上で「フレームを複製」を使い、繰り返しを削除します。</string>
 </resources>
