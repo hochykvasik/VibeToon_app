@@ -237,6 +237,21 @@ internal fun CleanDrawOverlay(
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { GradientOptions(vm) }
         }
+        // 0.8.1: рамка выделения открыта (сразу после выделения) - «Применить» и «Отмена» всегда под рукой, без панели
+        val selFrame by vm.selTransform.collectAsStateWithLifecycle()
+        val frameBusy by vm.selectionExtractBusy.collectAsStateWithLifecycle()
+        if (selFrame != null && panel == null) Surface(
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f), shape = RoundedCornerShape(50), shadowElevation = 4.dp,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = (spec.bottomReserveDp + CleanDrawLayout.GAP_DP).dp)
+                .widthIn(max = (spec.widthDp - 2 * CleanDrawLayout.EDGE_DP).coerceAtLeast(120f).dp).opaque().coachTarget("clean:selframe")
+        ) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Рамка выделения", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                OutlinedButton(onClick = vm::cancelSelectionTransform, enabled = !frameBusy, modifier = Modifier.heightIn(min = 40.dp)) { Text("Отмена", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                androidx.compose.material3.Button(onClick = vm::applySelectionTransform, enabled = !frameBusy, modifier = Modifier.heightIn(min = 40.dp)) { Text("Применить", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+            }
+        }
         if (picker) CleanBrushPicker(vm, tool, onTool = { t -> onTool(t) }, onClose = { panel = null })
     }
 }
@@ -382,6 +397,7 @@ private fun ToolsPanel(vm: MainViewModel, tool: String, columns: Int, onTool: (T
         Triple(ToolId.BRUSH.icon, ToolId.BRUSH.title) { if (gradient) vm.toggleGradient(); onTool(ToolId.BRUSH) },
         Triple(ToolId.ERASER.icon, ToolId.ERASER.title) { onTool(ToolId.ERASER) },
         Triple(ToolId.SMUDGE.icon, "Палец (смазка)") { onTool(ToolId.SMUDGE) },
+        Triple(ToolId.DEFORM.icon, ToolId.DEFORM.title) { onTool(ToolId.DEFORM) },   // 0.8.1: кисти деформации
         Triple(ToolId.FILL.icon, ToolId.FILL.title) { onTool(ToolId.FILL) },
         Triple(ToolId.LASSO_FILL.icon, ToolId.LASSO_FILL.title) { onTool(ToolId.LASSO_FILL) },
         // 0.4.2: градиент - кисть в режиме «Градиент» (от точки касания к точке отпускания); сначала кисть, потом режим:

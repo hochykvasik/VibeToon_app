@@ -120,15 +120,17 @@ class AppSettings(context: Context) {
     var speedThickness by mutableStateOf(com.vibetoon.domain.paint.SpeedThickness.sanitizePref(p.getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL)))
     var stylusEraserTip by mutableStateOf(p.getBoolean("stylus_eraser_tip", true))
     var pressureHud by mutableStateOf(p.getBoolean("pressure_hud", false))
+    /** 0.8.1: круг курсора кисти по нажиму пера (PressureCursor); выключено - круг фиксированного размера. */
+    var pressureCursor by mutableStateOf(p.getBoolean(com.vibetoon.domain.input.PressureCursor.PREF, com.vibetoon.domain.input.PressureCursor.DEFAULT))
     /** Спринт 40: наклон пера меняет кисть (TiltMath.Mode: 0 - не влияет, 1 - толщина, 2 - штриховка, 3 - плоское перо) и сила 0..100. */
     var stylusTilt by mutableStateOf(com.vibetoon.domain.input.TiltMath.Mode.of(p.getInt("stylus_tilt", 0)).id)
     var stylusTiltStrength by mutableStateOf(p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100))
     /** Спринт 44: кнопка на корпусе пера (StylusButtons.Action: 0 - не использовать, 1 - ластик, пока зажата, 2 - пипетка). */
     var stylusButton by mutableStateOf(com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id)
-    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).putInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.sanitizePref(speedThickness)).apply() }
+    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putBoolean(com.vibetoon.domain.input.PressureCursor.PREF, pressureCursor).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).putInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.sanitizePref(speedThickness)).apply() }
     fun resetStylus() {
         pressureCurve = com.vibetoon.domain.input.PressureCurve.DEFAULT_ENCODED; stabilization = com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
-        stylusEraserTip = true; pressureHud = false
+        stylusEraserTip = true; pressureHud = false; pressureCursor = com.vibetoon.domain.input.PressureCursor.DEFAULT
         stylusTilt = 0; stylusTiltStrength = com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT
         speedThickness = com.vibetoon.domain.paint.SpeedThickness.NEUTRAL
@@ -316,6 +318,7 @@ class AppSettings(context: Context) {
         stabilization = p.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL).coerceIn(1, 10)
         stylusEraserTip = p.getBoolean("stylus_eraser_tip", true)
         pressureHud = p.getBoolean("pressure_hud", false)
+        pressureCursor = p.getBoolean(com.vibetoon.domain.input.PressureCursor.PREF, com.vibetoon.domain.input.PressureCursor.DEFAULT)
         stylusTilt = com.vibetoon.domain.input.TiltMath.Mode.of(p.getInt("stylus_tilt", 0)).id
         stylusTiltStrength = p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100)
         stylusButton = com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id

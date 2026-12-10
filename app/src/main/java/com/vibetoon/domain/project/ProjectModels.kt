@@ -25,7 +25,12 @@ data class ProjectMeta(
     /** Магнит таймлайна: плейхед при перетаскивании прилипает к ключам, маркерам и границам клипов. */
     val magnet: Boolean = false,
     /** Папка менеджера проектов (пусто - в корне). */
-    val folder: String = ""
+    val folder: String = "",
+    /**
+     * 0.8.6: начальная длина новых слоёв-рисунков ([com.vibetoon.domain.anim.NewLayerLength.Mode.key]: "smart" / "full");
+     * пусто - значение по умолчанию приложения (старые проекты).
+     */
+    val layerLength: String = ""
 )
 
 /** Ссылка на PSD внутри папки проекта (файл копируется в проект при импорте). */
@@ -180,7 +185,13 @@ data class Clip(
      * 0.6.9: множитель, уже применённый к параметрам-скоростям эффектов слоя и потомков («Скорость» пути, Spin, частота
      * Swing - [com.vibetoon.domain.anim.ClipRetime]). До 0.6.9 их не меняли - у старых проектов 1.
      */
-    val rateSpeed: Float = 1f
+    val rateSpeed: Float = 1f,
+    /**
+     * 0.8.6: плашка поставлена «Умной длиной» нового слоя (NewLayerLength), а не пользователем. Такой слой остаётся
+     * обычным слоем: «+ Кадр» добавляет кадр в него, а не новый слой-рисунок (FrameMath.layerMode), кальки слоёв-рисунков
+     * его не считают. В .tsproj - ключ "auto" (старые версии его не читают и видят обычную плашку).
+     */
+    val auto: Boolean = false
 ) {
     val length get() = end - start
 
@@ -297,7 +308,9 @@ data class ProjectData(
      * 0.6.1: начатые черновики ручной сетки (точки и линии, ещё не заполненные «Автозаполнением»): id слоя -> черновик.
      * Хранятся в «meshDrafts»; старые версии приложения это поле пропускают, их сетки читаются как раньше.
      */
-    val meshDrafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap()
+    val meshDrafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap(),
+    /** 0.8.4: подписи флажков таймлайна (кадр -> подпись, см. TimelineFlags); в файле - «markerNames». */
+    val markerNames: Map<Int, String> = emptyMap()
 ) {
     fun animation() = Animation(ProjectSettings(meta.fps, meta.durationFrames), tracks)
 }

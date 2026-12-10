@@ -48,12 +48,15 @@ object ProjectJson {
         if (!m.loop) root["loop"] = false
         if (m.magnet) root["magnet"] = true
         if (m.folder.isNotEmpty()) root["folder"] = m.folder
+        if (m.layerLength.isNotEmpty()) root[com.vibetoon.domain.anim.NewLayerLength.JSON_KEY] = m.layerLength   // 0.8.6
         d.psd?.let {
             root["psd"] = linkedMapOf("file" to it.file, "name" to it.name, "width" to it.width, "height" to it.height)
         }
         root["media"] = d.media.map(::mediaToMap)
         if (d.deleted.isNotEmpty()) root["deleted"] = d.deleted.sorted()
         if (d.markers.isNotEmpty()) root["markers"] = d.markers.sorted()
+        // 0.8.4: подписи флажков - отдельным ключом: старые версии читают «markers» как раньше
+        if (d.markerNames.isNotEmpty()) root["markerNames"] = d.markerNames.entries.sortedBy { it.key }.associate { (f, n) -> f.toString() to n }
         if (d.clips.isNotEmpty()) root["clips"] = d.clips.entries.associate { (id, c) -> id.toString() to clipToMap(c) }
         if (d.links.isNotEmpty()) root["links"] = d.links.entries.associate { (c, par) -> c.toString() to par }
         if (d.bones.isNotEmpty()) root["bones"] = d.bones.map {
@@ -169,13 +172,15 @@ object ProjectJson {
             updatedAt = root.long("updatedAt", 0L),
             loop = root["loop"] as? Boolean ?: true,
             magnet = root["magnet"] as? Boolean ?: false,
-            folder = root["folder"] as? String ?: ""
+            folder = root["folder"] as? String ?: "",
+            layerLength = (root[com.vibetoon.domain.anim.NewLayerLength.JSON_KEY] as? String)
+                ?.takeIf { k -> com.vibetoon.domain.anim.NewLayerLength.Mode.entries.any { it.key == k } } ?: ""
         )
     }
 
     /** Поля заголовка проекта - все они лежат на верхнем уровне project.json. */
     val META_KEYS = setOf("format", "version", "id", "name", "width", "height", "fps", "duration", "background",
-        "createdAt", "updatedAt", "loop", "magnet", "folder")
+        "createdAt", "updatedAt", "loop", "magnet", "folder", com.vibetoon.domain.anim.NewLayerLength.JSON_KEY)
 
     /**
      * Спринт 52: только заголовок проекта (для экрана проектов). Разбираются лишь поля верхнего уровня из [META_KEYS];
@@ -276,10 +281,17 @@ object ProjectJson {
                     s, o.int("e", meta.durationFrames).coerceAtLeast(s + 1),
                     o.dbl("speed", 1.0).toFloat(), o["rev"] == true, o["freeze"] == true, o.int("off", 0), o["loop"] == true,
                     o.dbl("kspeed", 1.0).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f,
-                    o.dbl("rspeed", 1.0).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f   // 0.6.9
+                    o.dbl("rspeed", 1.0).toFloat().takeIf { it.isFinite() && it > 0f } ?: 1f,   // 0.6.9
+                    auto = o["auto"] == true   // 0.8.6
                 )
             }
             val markers = (root["markers"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.filter { it >= 0 }.distinct().sorted()
+            val markerNames = HashMap<Int, String>()
+            (root["markerNames"] as? Map<*, *>)?.forEach { (k, v) ->
+                val f = (k as? String)?.toIntOrNull() ?: return@forEach
+                val n = com.vibetoon.domain.anim.TimelineFlags.cleanName(v as? String) ?: return@forEach
+                if (f in markers) markerNames[f] = n
+            }
             val links = HashMap<Int, Int>()
             root.obj("links")?.forEach { (key, v) ->
                 val c = key.toIntOrNull(); val par = (v as? Number)?.toInt()
@@ -452,7 +464,7 @@ object ProjectJson {
                 if (list.isNotEmpty()) stackOrder[parent] = list
             }
             Result.success(ProjectData(meta, psd, base, tracks, media, deleted, clips, markers, links, bones, regroup, warps, meshes,
-                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts))
+                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts, markerNames))
         }
     } catch (e: JsonException) {
         Result.failure(IllegalStateException("Повреждённый файл проекта: ${e.message}"))
@@ -650,7 +662,7 @@ object ProjectJson {
 
     private fun clipToMap(c: Clip) = linkedMapOf<String, Any?>(
         "s" to c.start, "e" to c.end, "speed" to c.speed.toDouble(), "rev" to c.reverse, "freeze" to c.freeze, "off" to c.offset, "loop" to c.loop
-    ).also { if (c.keySpeed != 1f) it["kspeed"] = c.keySpeed.toDouble(); if (c.rateSpeed != 1f) it["rspeed"] = c.rateSpeed.toDouble() }
+    ).also { if (c.keySpeed != 1f) it["kspeed"] = c.keySpeed.toDouble(); if (c.rateSpeed != 1f) it["rspeed"] = c.rateSpeed.toDouble(); if (c.auto) it["auto"] = true }
 
     // 0.4.4: Float пишется коротко (MiniJson.floatText), читается как прежде - через Double в тот же Float
     private fun transformToMap(t: LayerTransform) = linkedMapOf<String, Any?>(

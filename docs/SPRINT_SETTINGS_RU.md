@@ -233,12 +233,221 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.7: плашка группы по вложенным слоям, протяжка покадрового слоя, «Длительность кадров», раздельные ключи при правке
+
+- **Новых ключей настроек нет. `.tsproj` не менялся:** плашка группы считается при показе; своя запись группы в `clips` (как раньше) — «ворота» (обрезка), длины кадров — прежний `hold` рисунка.
+- **`domain/anim/GroupSpan`:** `fallback(duration, fallbackLen)` (пустая группа — `fps` кадров), `leafRange(clip, cells, duration)` (цикл — до конца, покадровый без скорости/реверса/стоп-кадра — до конца последнего рисунка), `contentRange` (рекурсивно, защита от цикла по `seen`), `gated` (пересечение с воротами; пустое — сами ворота), `bar`, `trimGate(old, content, edge, value, duration)` (край за содержимым — сторона открыта; обе открыты — null).
+- **VM:** `groupBarState()` — кэш `groupBarMemo` по ссылкам (`layers`, `_clips`, `duration`, `_cellSpans`, `media.size`, `fps`); `groupBars()`, `rowClip(id)`; `dragClipEdge` → `dragGroupEdge` (одна `checkpoint("clip$id")`); `moveClipTo` пропускает группы без ворот. `splitSelected`: вторая часть — `regroup` в родителя исходной и `StackOrder.place(... above = true)`.
+- **TimelinePanel:** плашка строки группы — `groupBars[id]` (`remember(rows, clips, cellSpans, duration)`); `clipGestures(movable = !r.isGroup)` — середина плашки группы не переносит.
+- **`domain/project/FrameStretch`:** `DRAG_MAX` = 480, `dragLimit(len0)` = max(480, len0); `visibleSel(sel, clipStart, clipEnd)` (= `TimelineReveal.cellStrip`) — зона касания ручки рисунка; `followClip(clip, oldEnd, newEnd, cells, duration)` — край плашки за рисунком; `setLengths(cells, lengths, duration, maxDuration)` — сдвиг следующих на разницу, `uniform`, `rows`. `cellDragGestures`: `visibleSel` + `dragLimit` вместо `MAX_FRAME_HOLD`; VM `resizeFrameCell`/`planCellResize`/`previewCellResizeDuration` — `dragLimit`; `commitCellEdit(clipAfter)` — плашка в той же записи Undo.
+- **«Длительность кадров»:** `FrameDurationsDialog` (TimelinePanel), VM `frameDurationRows(layerId)`, `setFrameCellLength(layerId, start?, length)` — `undoKey` `celllen{id}:{start}`, запрет при Play и на закреплённом слое; «Всем кадрам» 1/2/3/4/6/8/12.
+- **`LayerKeyFlow.transformEdit`:** `keepSplitKey` в обеих ветках — правка ключа с маской каналов добавляет только изменённые каналы.
+- **Финальный аудит 0.8.7 (без изменения поведения):** `FrameMath.endsSorted(sorted, duration)` — концы экспозиции за один проход с конца; `FrameMath.spans`, `FrameStretch.rows`/`setLengths`, `GroupSpan.leafRange` — через него; `FrameMath.end` — цикл без `filter`. `GroupSpan.contentAll(groups, …)` (memo + защита от цикла) и `GroupSpan.barOf(content, own, duration, fallbackLen)` (`bar` = `barOf(contentRange(...))`); VM `groupLayerIds()` — кэш по ссылке на `layers`, `isGroupLayer` = `id in groupLayerIds()`. `splitSelected`: `StackOrder.place` на локальном `stackLs` + `StackOrder.apply`, одна `rebuildLayers()`. `FrameDurationsDialog` — `LazyColumn`. Тест `Release087AuditTest`.
+- **Версия:** `versionCode` 87, `versionName` "0.8.7".
+- **Переводы:** +9 строк (2 шаблона с `{}`), RU/EN/zh-CN/ja, всего 3648.
+- **Документы:** новый `docs/CYCLE_SUMMARY_RU.md` — итог цикла 0.6.1–0.8.7.
+- **Тесты:** `Release087Test` (26). `Release056Test` и `Release086Test` — заголовки с растущим диапазоном версий.
+
+#### 0.8.6: рамка камеры, Catmull-Rom кисти деформации, умная длина новых слоёв, сверка пера, «Зациклить»
+
+- **Новые ключи `vt_app`:** `CanvasBounds.PREF_DIM` (`camera_outside_dim`, по умолчанию вкл.) — «Затемнение за камерой»; `NewLayerLength.PREF` (`new_layer_length`: `smart` / `full`, по умолчанию `smart`) — значение для новых проектов. Попадают в Backup (весь `vt_app`).
+- **`.tsproj`:** `meta.layerLength` (`NewLayerLength.JSON_KEY`, только `smart`/`full`, иначе не пишется и при чтении — ""; есть в `META_KEYS`); у плашки — `"auto": true` (`Clip.auto`, плашка умной длины). Старые версии игнорируют оба ключа.
+- **`domain/render/CanvasBounds`:** `OUTSIDE_ALPHA` = 0.55, `OUTSIDE_GRAY` = 0x40, `FRAME_DP` = 1.25; `cameraOverlayShown(setting, hasCamera, fittingNow)`, `cameraPresent(cameraId, hiddenByEye, inScene)`, `outsideAlpha(dim)`, `fittingBoundsShown`. `MainScreen.drawCameraFrame(view, alpha)` — сплошная рамка + EvenOdd-затемнение; `drawCanvasBounds` (подгонка) — без пунктира. VM `refreshCameraOverlay()` — в `rebuildLayers` и в `pushScene` (не в Play).
+- **Экспорт камеры (проверка, без изменений):** `beginExport` (Renderer.cpp) сбрасывает зум/сдвиг вида и рисует кадр в полный размер; уменьшенный буфер — только Play (`PlaybackScalePolicy`); FBO групп — полного размера.
+- **`DeformBrush`:** `Session.bicubic` (по умолчанию true), `CR` — веса Catmull-Rom 33×4 (сумма 256), `sampleQ` — 4×4 с зажимом по 4 ближайшим, альфа первой, цвет ≤ альфы; `sampleBilinear` — прежняя выборка.
+- **`domain/anim/NewLayerLength`:** `Mode` SMART/FULL, `MIN_GRAB_DP` = 24, `EDGE_MARGIN_DP` = 16, `FALLBACK_FRAMES` = 48, `MIN_WINDOW_FRAMES` = 2; `Window(firstFrame, visibleFrames, framePx, density)`, `range(mode, playhead, duration, window, limit)`. TimelinePanel публикует окно (`reportTimelineWindow`), VM `smartLayerClip()` (предел — конец сцены `SceneMath.at`) в `addBlankLayer`/`addPaintLayer`; `drawingLayerMode` и кальки слоёв-рисунков не считают `Clip.auto`.
+- **`domain/raster/SelectionExitSync`:** `modeAfterExit` (2, 7 → 0), `sizeMismatch(vm, gl)`, `layerPixel`/`canvasPoint`. VM `syncPaintGeometry(id, exit)` — в `clearSelection` и `setSelection` (снятие, смена размера/слоя); сверка `paintSizes` с `textureAfterUploads`, пропуск при `cellBusy`/`playCellHold`/смене проекта. `SelectionSourcePolicy.moveSafeClip` — перенос (не отделение) допускает плашку без смены времени.
+- **`domain/project/FrameCycle`:** `make(cells, picked, repeats, duration, maxDuration, maxHold)` → `FrameGroup.Result` (повторы — те же файлы), `linked`, `distinctFiles`, `MAX_REPEATS` = 16. VM `makeFrameCycle(n)` → `commitGroup` (одна запись Undo). Кнопка «Зациклить» в строке рисунков.
+- **Версия:** `versionCode` 86, `versionName` "0.8.6".
+- **Переводы:** +20 строк (1 шаблон с `{}`), RU/EN/zh-CN/ja, всего 3639.
+- **Тесты:** `Release086Test` (24). `Release056Test` — заголовок 0.4.8–0.8.6; `Release085MultiQrTest` — заголовок заметок.
+
+#### 0.8.5: несколько QR-кодов кистей на фото — окно обрезки; двойной тап по строке слоя
+
+- **Новых ключей настроек нет.** Формат `.tsproj` не менялся.
+- **`domain/qr/QrScan`** (чистый JVM): `Spot(box, text)` (`cx`, `cy`, `w`, `h`, `isBrush`), `Route` NONE / SINGLE / CROP, `BRUSH_PREFIX` = "VTB1:", `MAX_SPOTS` = 12, `CROP_PAD` = 0.18, `SAME_OVERLAP` = 0.5; `route`, `overlap`, `merge` (повторы, зажим 0..1, порядок), `ordered` (строки, затем слева направо), `initial` (первый код кисти), `cropRegion` (поле до середины зазора с соседями), `hit`, `insideRegion`, `soleText`, `plausibleFinders` (угол 60–120°, стороны ≤ 1,6, ≥ 12 px), `boxFromFinders`, `toFractions`.
+- **`data/QrDecoder`:** `scan(w, h, argb)` / `scanGray(g)` — `QRCodeMultiReader`, `GenericMultipleBarcodeReader` и `MultiDetector` (найден, но не прочитан) по картинке, её инверсии и уменьшенной копии; результат — `QrScan.merge`.
+- **`data/QrImages`:** `UriRead.spots`; `found()` читает пиксели один раз: CROP — картинка остаётся (`keep`) вместе с кодами, SINGLE — строка кода, NONE — прежний `decodePixels`.
+- **`MainViewModel`:** `QrFrame.spots`, `multi`; `importBrushQrFrom` — при ≥ 2 кодах окно рамки с `spots` (до `MAX_SPOTS`), копия не получилась — `recycle()` исходника; `decodeBrushQrRegion` — `QR_FRAME_SEVERAL`, если в рамке ≥ 2 кодов, запасная строка `soleText`, если вырезка не прочиталась.
+- **`BrushTransferChoice`:** `BrushImportStatusDialog` — `picked`, `pick(i)`, кнопки «Код N · …»; `QrFrameEditor(…, spots, picked, onPick)` — касание кода, пунктирные обводки с номерами.
+- **`domain/ui/RowTapGate`:** `DOUBLE_TAP_MS` = 300, `onTap(rowId, nowMs, willToggle)` → `Tap(double, revertToggle)`, `reset()`; подключён в `TimelinePanel`, `CleanLayersPanel`, `EditorShell` (вместо `onDoubleClick`).
+- **Версия:** `versionCode` 85, `versionName` "0.8.5".
+- **Переводы:** +6 строк (4 шаблона с `{}`), RU/EN/zh-CN/ja, всего 3619.
+- **Тесты:** `Release085MultiQrTest` (20). `Release056Test` — заголовок 0.4.8–0.8.5; `Release058Test`, `Release084TimelineFlagsTest` — новые строки вызова.
+
+#### 0.8.4: флажки с подписями, ножницы и края по выделению, имена на таймлайне, границы кадра
+
+- **Новый ключ `vt_app`:** `CanvasBounds.PREF` = `canvas_frame_bounds` (Boolean, по умолчанию вкл.) — «Границы кадра». Переключатель — пункт меню «Действия» (`CoachMenuItem(..., trailing = Icons.Default.Check)`), `MainViewModel.toggleFrameBounds()`.
+- **`domain/anim/TimelineFlags`:** `MAX_NAME` = 40, `cleanName`, `normalize`, `add`, `remove`, `move(frames, names, from, to, duration)` (слияние при совпадении, подпись едет с флажком), `rename`, `hit(frames, x, frameW, slop)`, `dragTarget`, `title` («Флажок N»), `clampTo`.
+- **`domain/project/TimelineSplit`:** `clipsInside(clips, frame)` — только плашки, где `start < frame < end`; `cells(cells, picked, frame, duration, newFile)` → `Cells(cells, copies, target)` или `null`; `cellsToCut`.
+- **`domain/anim/ClipGroupEdge`:** `START` = 1, `END` = 2, `edgeOf(old, start, end)`, `clampDelta(clips, edge, want, duration)` (по самой тесной плашке, `Clip.MIN_LENGTH`), `apply`.
+- **`domain/perf/LiveCellThumbs`:** LRU живых миниатюр рисунков (`DEFAULT_CAP` = 256): `put`, `get`, `diskChanged(file, shownNow)`, `remove`, `clear`, `pick`, `shouldRetry`.
+- **`.tsproj`:** `ProjectData.markerNames` → поле `"markerNames"` (кадр → подпись), не пишется, если пусто; подписи флажков, которых нет в `"markers"`, при чтении отбрасываются.
+- **`MainViewModel`:**
+  - Флажки: `_markerNames`, снимок истории хранит `markers` и `markerNames`; `setFlags` → `checkpoint("flags", force = true)`; `addFlagAt`, `moveFlag`, `renameFlag`, `deleteFlag`, `goToFlag`, `flagTitle`.
+  - `splitSelected` — ветка `splitCells` (выделенные рисунки, копия файла после `flushPaintWithRetry`, `commitCellEdit`, `followFxCells`) и пакетная ветка `clipsInside` с одним `checkpoint("split")`.
+  - `dragClipEdge(id, start, end)` — один слой → `setClip`; несколько выделенных → `checkpoint("clipgroup")`, авто-длина через `contentEndExcept(ids)`, `ClipGroupEdge`.
+  - Миниатюры: `requestThumb` — `shownRel`/`cellPath`, `liveCellThumbs.put`; `thumbRetry` (`THUMB_RETRY_MAX` = 12, `THUMB_RETRY_MS` = 400); `frameThumb` предпочитает живую; `liveThumbDiskChanged` после записи PNG (`writePaintedLayer`, `liqSave`).
+  - `_frameBounds`, `_hasCamera` (обновляется в `rebuildLayers`).
+- **`TimelinePanel`:** `TlIcon` — `TooltipBox`/`PlainTooltip` по долгому нажатию (если нет своего `onLong`); `TlDivider`; жест линейки `awaitEachGesture` + `awaitLongPressOrCancellation` + `drag` для переноса флажка; подписи — `drawText` с многоточием; `FlagDialog`, `FlagListDialog`, `TimelineRenameDialog` (двойной тап по строке).
+- **`MainScreen`:** `FrameBoundsLayer` (`CanvasBounds.persistentShown`, `persistentDim`: 0,5 с камерой, иначе `DIM_ALPHA`); `SelectionTransformLayer` при включённых границах рисует их всегда.
+- **Уроки:** «Камера: Pan и Zoom» (8 шагов), «Флажки, ножницы и плашки»; у поля «Глубина (параллакс)» — `coachTarget`.
+- **Версия:** `versionCode` 84, `versionName` "0.8.4".
+- **Переводы:** +42 строки (RU/EN/zh-CN/ja), всего 3613.
+- **Тесты:** `Release084TimelineFlagsTest` (17). `Release056Test` — заголовок 0.4.8–0.8.4.
+
+#### 0.8.3: слои и рисунки сразу видны на таймлайне, защита плашек от случайного касания
+
+- **Новый ключ `vt_app`:** `ClipEdgeGate.PREF` = `timeline_clip_guard` (Boolean, по умолчанию `ClipEdgeGate.DEFAULT` = выкл.) — «Защита плашек от случайного касания». Переключатель в `TimelineSettingsDialog` (`guard0`/`onGuard`; `clipGuardPref()`/`clipGuardWriter()`, применяется сразу, как подтяжка). Состояние панели — `clipGuard` → `clipGuardNow` в `clipGestures(guard = …)`. Попадает в Backup (кодируется весь `vt_app`). Формат `.tsproj`, кисти и экспорт не менялись.
+- **`domain/anim/TimelineReveal`:**
+  - `coverClip(clip, from, to, duration, onlyIfStartOutside)` — плашка, расширенная до отрезка `[from, to)`, или `null`. `null` возвращается, если отрезок уже внутри, плашка со скоростью ≠ 1, реверсом, стоп-кадром или циклом, или если при `onlyIfStartOutside` начало внутри. Результат — `Clip.clamped` с сохранением полей.
+  - `cellRange(cells, frame, duration, fallbackLen)` — `[start, end)` рисунка на кадре. Конец — `hold`, иначе до следующего рисунка, но не дальше `fallbackLen`.
+  - `newIds(before, after)` — пусто при первом построении.
+  - `expandFor(ids, layers, collapsed)` — без групп-предков. Если раскрывать нечего, возвращает тот же объект; циклы обрабатываются безопасно.
+  - `keyModeIds` и `keyModeRows(rows, keyed, cellIds, selection)` — к слоям с ключами добавляются слои с рисунками и выбранные слои (только `LayerKind.LAYER`), группы-предки добавляет `KeyMode.rows`.
+  - `cellStrip(spanStart, spanEnd, clipStart, clipEnd)` — рисунок внутри плашки обрезается её краем (как раньше); рисунок целиком за плашкой показывается своей длиной с флагом «за плашкой».
+  - `rowScrollTarget(top, bottom, scroll, viewport, max, newSelection)` — при новом выборе прокрутка к верху строки (как раньше), иначе только если строка не видна.
+- **`MainViewModel`:**
+  - `commitCellEdit(..., reveal, revealIfOutside)` — после `followCellKeys` вызывается `coverClip`, затем `storeClip` до `rebuildLayers`, всё в той же записи Undo. Сообщение дополняется «{} · плашка слоя: кадры {}–{}».
+  - Вызовы: `addEmptyFrameAt` и `duplicateFrame` — `cellRange(edit.cells, edit.target, edit.duration, hold)`. `moveFrameCell` — `cellRange(…, _frameHold.value)`, `revealIfOutside = true`. `pasteFrames` — `intArrayOf(at, at + clip.span)`. `deleteFrame`, `cut`, ручки длины и группы — без `reveal`.
+  - `rebuildLayers` — `knownLayerIds`, `newIds`, затем `expandFor` перед `rebuildRows()`. Сброс в `resetEditor()` и перед первым построением PSD (`defaultCollapsed` сохраняется).
+  - `editMarkers` — `if (cellMoves.isNotEmpty()) rebuildLayers()`: пересчёт `cellMap`, `cellSpans` и `cellFileIndex`.
+- **`TimelinePanel`:**
+  - `shownRows` — `TimelineReveal.keyModeRows(rows, keyedIds, cellMap.keys, selection)`.
+  - Полоска рисунка — `cellStrip` (рисунок за плашкой затеняется `hiddenCellShade`).
+  - Прокрутка к выбранной строке — `LaunchedEffect(selected, selIndex)` и `withFrameNanos`, затем `rowScrollTarget`.
+  - `clipGestures` — `awaitClipGate` (`ClipEdgeGate.decide`). Касание края по-прежнему забирается, а движения до решения — нет. При защите действует `withTimeoutOrNull(HOLD_MS)` (таймаут — «тянуть», `onArm` даёт вибрацию). Первый шаг считается от точки решения.
+  - `cellDragGestures` — `ClipEdgeGate.verticalFirst` отменяет жест до решения.
+- **`domain/input/ClipEdgeGate`:**
+  - `decide(dx, dy, elapsedMs, slop, guard, pressed)` → `WAIT`/`DRAG`/`SCROLL`/`RELEASED`. Сдвиг по `hypot` больше `slop` и `|dy| ≥ |dx|` — прокрутка. Без защиты — `DRAG` при горизонтальном сдвиге. С защитой: сдвиг раньше `HOLD_MS` = 280 мс — прокрутка, удержание — `DRAG`.
+  - `verticalFirst(dx, dy, slop)`.
+- **`InspectorPanel.NumberField`:** до начала протяжки `ClipEdgeGate.verticalFirst` прекращает жест, и значение не меняется.
+- **Версия:** `versionCode` 83, `versionName` "0.8.3".
+- **Переводы:** +3 строки (RU/EN/zh-CN/ja), всего 3571.
+- **Тесты:** `Release083TimelineRevealTest` (24). `Release056Test` — заголовок 0.4.8–0.8.3; `Release082DeformRotateTest` — версия «0.8.2 или новее».
+
+#### 0.8.2: ручка поворота рамки выделения, плавные кисти деформации
+
+- **Новых настроек и ключей `vt_app` нет.** Формат `.tsproj`, Backup, кисти и экспорт не менялись.
+- **`domain/raster/SelectionRotateKnob`:** `place(q, stalk, viewW, viewH, margin)` — (основание, кнопка, сторона) в экранных px: середина стороны + нормаль наружу (от центра рамки, и у отражённой) × `STALK_DP` = 40 dp; порядок сторон верх → низ → лево → право, первая, чья кнопка не ближе `margin` к краю экрана, иначе верх. `hit(knob, q, x, y, hitR)` — `HIT_DP` = 30 dp и не дальше, чем до углов и середин сторон. `rotate(start, from, to)` — поворот вокруг опоры от рамки на начало жеста, `snapDelta` — прилипание к кратным `SNAP_DEG` = 15° в пределах `SNAP_TOL_DEG` = 2°; `angleDeg`, `label` («45°», «-12.5°»).
+- **`MainViewModel` (рамка):** `rotateKnob(q)` (та же раскладка для оверлея и попадания: `viewW`/`viewH`, отступ `DRAW_DP` + 6 dp), `rotateKnobHit`; `selDown` — кнопка первой, `releasesOnTouch` не срабатывает на кнопке; `selBoxMove` — `SelectionRotateKnob.rotate` при `selBoxKnob`; `selRotateLabel` — угол во время поворота; `endKnobDrag()` в `rasterUp`/`rasterCancel` (режимы 7 и 8), `cancelSelectionTransform`, `cancelVectorTransform`. `vecBoxDown`/`vecBoxMove` — то же для рамки фигур. Один `selBoxEdited` на протяжку — один шаг Undo рамки.
+- **`MainScreen.SelectionTransformLayer`:** ножка (тёмная 4 dp + акцент 2 dp), кнопка радиусом `DRAW_DP` = 12 dp — белая с круговой стрелкой (при повороте — акцентная), подпись угла над кнопкой (у верхнего края — под ней).
+- **`domain/raster/DeformBrush` (0.8.2):** `falloffSq(t = d²/r²)` = smoothstep(1 − √t), равен `falloff`; `maxShift(mode, r, k, dir)` — запас копии поля; `pushMinStep(r)` = max(1, r/10), `pushMaxStep(r)` = max(1, r/4), `pushFraction(base, p)` = √strength; `cellFor(r)` — шаг узлов поля: 1 до `CELL_RADIUS` = 96, далее ×2 на каждое удвоение, не больше `MAX_CELL` = 4; `Session(src, off, w, h, cell = 1)` — поле в узлах (i·cell, j·cell), `shiftAt` и показ интерполируют билинейно; `renderTo(dst, rc)` — участок плотно (строка = `rc.w`); `blendInPlace(packed, r, orig, origOff, layerW, cov)` — формула `SelectionClip.blend` на месте; `Stroke(mode, r, base)` + `Dab` — точки пера → шаги (равный шаг вдоль мазка; «Толкание» — накопление, нарезка, `finish` доводит остаток). Показ — `sampleQ`: целочисленная билинейная выборка в 1/32 px (отличие от прежней float-выборки — до 9/255 на шумовом рисунке).
+- **`MainViewModel` (деформация):** снимок слоя без `copyOf`; `Session(..., cellFor(r))`, `Stroke(dp.mode, r, dp.strength)`; показ — `livePatchBegin` в начале, затем участок `pending` рисуется в `shownBuf` и уходит `livePatch`, пока `inFlight` (ответ GL-потока будит мазок `DEFORM_TICK`); конец — `livePatchEnd(id, rebuild = !writes)` перед `commitRaster` (его `paintRestore` собирает уровни), отмена — `livePatchEnd(false)` + возврат участка, сбой — `livePatchEnd(true)` в `finally`.
+- **Нативно (`render/LivePatchPolicy.h`, `Paint.cpp`):** `livePatchBegin(layer)` — `GL_TEXTURE_MAX_LEVEL` = 0 (не на слое открытого штриха); `livePatch` — `glTexSubImage2D` в уровень 0 и карта прозрачности, без `refreshMips` (другая текстура/слой — прежний `paintRestore`); `livePatchEnd(layer, rebuild)` — `MAX_LEVEL` = 1000 и при `rebuild` — `refreshMips`. Сброс при потере контекста — `Renderer.cpp`. JNI `RenderNative.livePatch*`, `VtGLSurfaceView.livePatch*` (очередь GL). CI: `LivePatchPolicyTest` в 64- и 32-битном прогоне.
+- **Версия:** `versionCode` 82, `versionName` "0.8.2".
+- **Переводы:** 2 строки изменены (RU/EN/zh-CN/ja), новых нет.
+- **Тесты:** `Release082DeformRotateTest` (19), `LivePatchPolicyTest` (нативный). `Release081DrawingModeTest` — `Session(orig, 8, lp.w, lp.h` (+ шаг сетки); `Release056Test` — заголовок 0.4.8–0.8.2.
+
+#### 0.8.1: режим рисования — выделение и рамка по выделенному, кисти деформации, круг по нажиму, значок ластика
+
+- **Новые ключи `vt_app`:** `pressure_cursor` (Boolean, по умолчанию `true`) — «Стилус» → «Круг курсора по нажиму». Сохраняется в `saveStylus`, сбрасывается в `resetStylus`, перечитывается после восстановления резервной копии; попадает в ручную резервную копию (весь `vt_app`).
+- **`domain/raster/DeformBrush`:**
+  - `Mode` PINCH/EXPAND/PUSH/TWIRL (id 0–3, `ru` — подпись); `falloff` — smoothstep; `strength(base, p)` — ползунок × нажим (палец — 1, перо — не меньше 0,05); `spacing(r)` = r/5; радиус 2–400 px слоя.
+  - `Session(src, off, w, h)` — снимок слоя (RGBA premultiplied, отступ 8) не меняется; `dab` копит поле смещений `D` (выборка `D(p + s) + s`, сначала во временный буфер — порядок не важен); поле — плитки `ShortArray(64·64·2)` с шагом 1/32 px, создаются только под кистью; `render` — одна билинейная выборка исходника (premultiplied: цвет ≤ альфа), за краем — прозрачно.
+- **`MainViewModel` (деформация):** `RasterTool.DEFORM`, `rasterMode = 11`; `deformDown` читает слой один раз (`readLayer`), `cellBusy` — отказ с сообщением; точки — в канал, расчёт на `Dispatchers.Default`; «Толкание» — шаги ≤ r/4, остальные — равный шаг вдоль мазка; показ `paintRestore` только изменённого прямоугольника раз в 33 мс; выделение — `SelectionClip.blend`; отпускание — один `commitRaster` (Undo), `pendingEntryBegin/End` вокруг; `rasterCancel` — восстановление показанного без записи в историю. Нажим — `rasterPressure(p, stylus)` из MainScreen перед `rasterDown/Move` (сигнатуры `rasterDown(sx, sy)` не менялись), кривая — `pressure_curve`.
+- **`domain/raster/SelectionAutoFrame`:** `shouldOpen(byGesture, replace, transformable, empty)`; `releasesOnTouch` — нетронутая авто-рамка, касание дальше `BAND` = 3 × радиус ручки; `applyOnLeave(auto, identity, valid)`; `binaryOrAny(soft, half)`; `keepLast` — точка отпускания лассо при сдвиге ≥ 1 px; `History<T>` — Undo/Redo правок рамки, глубина `HISTORY` = 40.
+- **`MainViewModel` (выделение):** `autoFrameAfterGesture(id)` после `applyCombined`/`applyCombinedSoft` (лассо, прямоугольник, овал, палочка); пустое выделение в режиме «Новое» — сообщение. `requestHistoryStep` сначала спрашивает `selBoxHistoryStep(undo)` (пока открыта рамка; без правок Undo только закрывает рамку, Redo ничего не делает); `selBoxEdited(before)` — после перетаскивания (`rasterUp`, режим 7), опоры и чисел. `selDown`: рамка другого слоя закрывается; дальнее касание отпускает нетронутую авто-рамку. `leaveSelectTool` применяет тронутую авто-рамку.
+- **`SelectionEdge.grid`:** при `step > 1` и выделенных пикселях < `smallLimit(step)` = (12·step)² блоки с выделенными пикселями поднимаются до `SMALL_LEVEL` = 0,6 (порог контура 0,5). Крупные выделения не меняются.
+- **`TransformBox.hit`:** при `smallSide(b) < 3·radius` опора не ловится, а внутри рамки ручка берётся только в пределах `min(radius, smallSide/4)`; иначе — `MOVE`.
+- **`StylusTakeover.shouldTakeOverRaster`** — перехват пером растрового жеста пальцем (как у кисти в 0.8.0): `MainScreen.rasterPenTakeover` / `penRasterAfterTakeover`.
+- **`domain/input/PressureCursor`:** `scale(p, enabled, stylus)` = 0,3 + 0,7·p (выключено, палец, NaN — 1); `radius` не меньше 2 px. `updatePaintCursor` берёт `cursorPressure` (событие пера) и `cursorByPressure` (читается в начале штриха).
+- **Значки:** `ui/VtIcons.Eraser` (наклон −40°, корпус залит, стёртый конец — контур), `VtIcons.Deform`; сетка 24×24, линия 1,6.
+- **UI:** `ToolId.DEFORM` в `TOOLS_WITH_ROW`, строка инструмента — режимы, «Размер», «Сила», «Нажим пера»; пункт в меню инструментов чистого режима; плашка «Рамка выделения» («Отмена» / «Применить», `clean:selframe`).
+- **Версия:** `versionCode` 81, `versionName` "0.8.1".
+- **Переводы:** +11 строк (RU/EN/zh-CN/ja).
+- **Тесты:** `Release081DrawingModeTest` (26). Проверки версии в `Release080StrokeGestureTest`, `Release080FinalAuditTest` — «0.8.x и новее»; `Release056Test` — заголовок 0.4.8–0.8.1. Поиск подписей `ToolId` в `Release030`/`032`/`034`/`043` и `Sprint53WiringTest` принимает и значки `VtIcons` (ластик, деформация).
+
+#### 0.8.0: переход штрих → жест пальцами, финальная проверка рисования (без новых функций)
+
+- **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, кисти, штампы, рендер и экспорт не менялись. Изменено только поведение жеста пальцами в защитном окне после пера.
+- **`domain/input/StrokeGestureHandoff`:**
+  - `guardEscape(penPressedNow, penDownTracked, touchPressed)` — `true`, если перо не касается (ни в событии, ни по наблюдателю контакта) и прижато `MIN_FINGERS` (2) и больше пальцев.
+  - `touchCounts(handoff, penPressedNow, blocked)` — фильтр пальцев в жесте холста: при снятой защите и поднятом пере палец участвует, иначе действует прежнее правило `StylusTouchFilter.blockTouch`.
+- **`MainScreen` (основной `pointerInput` холста):** `var handoff` на жест. Его ставят три защитные петли, каждая проверяет `guardEscape` после перехвата пером и до поглощения касаний:
+  1. «Определение касаний» (`touchFilter.blockTouch` на `down`);
+  2. растровый инструмент (`rasterToolActive && Touch && paintPalmBlocked`);
+  3. кисть и ластик — проверка вынесена из ветки штриха в отдельный шаг перед ней, с теми же условиями: `canStartStroke`, `!down.isPen()`, `paintPalmBlocked`.
+- **Что делает `handoff`:**
+  - `multi = interruptedMulti || handoff`; ветки растра и штриха пропускаются (`!handoff`), захват pivot, ручек и костей не берётся (`multi`).
+  - Дальше работает прежний цикл трансформации: `transformGestureStarted` (touchSlop) → `onTransform`, при отпускании `snapCameraRotation`, без `onTap`.
+  - В цикле `penTakeover` действует и при `handoff`: перо снова рисует через `penStrokesAfterTakeover`. Ранний выход по `blockTouch(down)` пропускается, пока `handoff && !penNow`.
+- **Состояние пера:**
+  - `StylusTouchFilter.penPressed` — флаг прижатия пера из наблюдателя контакта (`observePen`).
+  - `MainViewModel.stylusIsDown()` — флаг `stylusDown` (`paintStylus`).
+  - Оба сбрасываются при подъёме пера, как раньше. `GUARD_MS` = 1200 не менялся.
+- **Не продолжается как жест холста:** пальцы, лежавшие на экране во время штриха пером. Жест кончается со штрихом, как раньше, иначе лежащая ладонь двигала бы холст.
+- **Рисование (горячий путь):**
+  - `StrokeStabilizer.addTo(x, y, p, out)` очищает и заполняет список вызывающего; `add` создаёт список и вызывает `addTo`. `MainViewModel.paintMove` использует `stabilizedPoints` — один `ArrayList` на VM, чистится после раздачи точек.
+  - `DabStroker.NO_DABS` — общий пустой `FloatArray(0)` для дребезга, событий без штампа (в том числе `take()` при k = 0 в удержании конца) и пустого `densifyTail`. Непустые ответы — по-прежнему новые массивы.
+  - `MainViewModel.onTransform` проверяет поворот через `rotateCanvasEnabled()`: тот же ключ `rotate_canvas_2f`, по умолчанию `true`, при ошибке `true`, из кэшированного `appPrefs()`. Раньше вызывал `appSettings()` (8 чтений и объект `PixelModes`) на каждое событие щипка.
+- **Финальная контрольная проверка (та же версия):**
+  - `StylusSample.historical` при `count <= 0` возвращает `StylusSample.NO_HISTORY` (общий `FloatArray(0)`); вызывающие — две петли штриха в `MainScreen` — только читают `hp[i]` для `i < count`.
+  - Проверено без изменений:
+    - `CurveCache` — `synchronized` LRU на 512 записей;
+    - `RefMemo2` — сравнение входов по ссылке, входы неизменяемые;
+    - `ExportPixels.UNPREMUL` — `lazy`, синхронизирован;
+    - `ExportVideoFrames.close` освобождает все retriever;
+    - извлекатели и кодеки в `AudioEngine`, `Mp4Audio`, `VideoStream`, `MediaImporter` — в `finally`;
+    - все потребители `DabStroker` только читают массивы (кисть, песочница, превью кисти, `BrushStudio`).
+  - Сводка — `docs/OPTIMIZATION_SUMMARY_RU.md`.
+- **Версия:** `versionCode` 80, `versionName` "0.8.0".
+- **Переводы:** новых строк нет.
+- **Тесты:** `Release080StrokeGestureTest` (19), эталон `Legacy079Dab`, `Release080FinalAuditTest`.
+  - Обновлены проверки версии в `Release071`/`073`–`077`, `Release077GpuMemoryTest`, `Release077KeyFollowTest`, `Release078OptimizationTest` и `Release079OptimizationTest`: теперь «эта версия или новее, 0.7.x–0.9.x».
+  - Обновлён `Release056Test`: заголовок 0.4.8–0.8.0.
+
+#### 0.7.9: точечный аудит (без новых функций и без изменения результата)
+
+- **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, рендер и экспорт не менялись.
+- **`domain/perf/FirstIndex`:** `FirstIndex.of(list) { id }` — индекс «первый элемент с этим ключом», тот же ответ, что `list.firstOrNull { it.id == k }` (при повторах — первый, не последний, как у `associateBy`). Строится из неизменяемой копии и живёт одну операцию; ничего не кэширует.
+- **`MainViewModel.restore`:** `oldFirst = FirstIndex.of(oldMedia)` строится из `media.toList()` до `media.clear()`; используется для файла рисунка (`RasterVersionPolicy.keepCurrentFile`), выделенных рисунков (`FramePick.followed`), перерисовки текста и векторов.
+- **Инвариант неизменяемости:** `groupDeformationAnchors`, `warpGridSizes`, `denseWarps`, `pivotOverrides` — `private var …: Map<…>`, любая правка — новая карта (`+`, `-`, `emptyMap()`, `toMap()` при загрузке). Поэтому `snapshot()`, `restore()` и `saveNow()` берут их по ссылке. Изменяемые `base` (HashMap) и `media` (MutableList) копируются, как раньше. Нельзя делать эти карты изменяемыми, не вернув копии.
+- **`saveNow`:** `liveIds` — одно множество id слоёв для `SceneCanvas.prune` и `StackOrder.prune` (обе функции множество не меняют).
+- **`importImageSequence`:** `ensureActive()` перед копией каждого кадра; `CancellationException` → `NonCancellable + IO` удаляет `copied`, если слой не вставлен.
+- **`ExportFiles.replace(tmp, target)`:** сначала `tmp.renameTo(target)` (атомарная замена), иначе прежний путь: удалить цель → rename → копия. Используют `Mp4Audio.addTrack` и `MediaImporter.downscaleFile`.
+- **`AudioEngine.decode`:** `ch > 2` проверяется до `ShortArray(count)`.
+- **Нативный рендер (`render/MeshUploadPolicy.h`):** `meshupload::Slot meshUploaded_` — какая сетка лежит в `meshVbo_`/`meshIbo_` (адрес в `meshes_` + `meshGen_`). `drawQuadOrGrid` привязывает буферы как раньше, `glBufferData` — только при `needsUpload`. Сброс: `setMeshes` (`++meshGen_` после `meshes_.clear()`), создание буферов в `initGL`, `release()`. `curMesh_` берётся только из `meshes_`.
+- **Версия:** `versionCode` 79, `versionName` "0.7.9".
+- **Переводы:** новых строк нет. **Тесты:** `Release079OptimizationTest` (15), нативный `MeshUploadPolicyTest` (в CI, в том числе 32-битная сборка). Обновлены `Release056Test` (заголовок 0.4.8–0.7.9) и `Release078OptimizationTest` (версия 0.7.8 или новее).
+
+#### 0.7.8: оптимизация и надёжность (без новых функций и без изменения результата)
+
+- **Правило выпуска:** новых настроек, строк интерфейса и ключей `vt_app` нет. Формат `.tsproj`, Backup, значения ключей и кривых, рендер и экспорт не менялись. Каждое ускорение сравнивается автотестом с прежним кодом.
+- **GIF (`domain/export/GifEncoder.kt`):**
+  - `GifEncoder.lzw` — словарь с открытой адресацией: `LZW_SLOTS` = 8192, массивы `dictKeys`/`dictCodes`, хэш Фибоначчи на 13 бит, линейное пробирование. Сброс словаря при 4096 кодах — `Arrays.fill(dictKeys, -1)`. Коды и порядок выдачи прежние.
+  - `GifQuantizer.quantize(argb, transparency, scratch)` — устойчивая сортировка подсчётом по каналу (0..31) вместо `sortedBy`, палитра в `IntArray`.
+  - `GifQuantizer.Scratch` — `hist`, `lut`, `keys`/`counts`/`tmpKeys`/`tmpCounts` (растут по числу цветов), `indices` (по размеру кадра), `bucket`.
+  - **Инвариант кэша:** Scratch хранит только память, не данные. Каждый кадр сбрасывает `hist` (0) и `lut` (−1). `GifFrameData.indices` из Scratch действителен до следующего кадра того же кодировщика. Scratch живёт столько же, сколько `GifEncoder`, и уходит вместе с ним. `quantize(argb, t)` без буферов выделяет свои массивы, как раньше.
+  - Эталон в тестах — `Legacy077Gif`, копия кодировщика 0.7.7.
+- **Снимок кадра (`domain/export/ExportPixels.kt`):**
+  - `argbFromGl(b, w, h, out)` — переворот строк и прямой цвет; `argbFromRgba(b, offset, count)` — без переворота, для `writeLayerPng` и `liqPsdCache`.
+  - Таблица `UNPREMUL` (`a·256 + c` → `min(255, c·255/a)`, a = 1..254) — 64 КБ, ленивая, не зависит от проекта, не освобождается.
+  - `MainViewModel.captureArgb(b, w, h, reuse)` — обёртка. `exportGif`, `exportPngZip` и экспорт MOV держат `argbBuf` на весь экспорт: кодировщик и `Bitmap.createBitmap` копируют пиксели сразу. Буфер уходит вместе с корутиной экспорта, в том числе при ошибке или отмене. PSD-слои и итог PSD — без общего буфера, как раньше.
+- **MP4, запасной путь (`render/VideoExporter.kt`, `YuvSink`):**
+  - `VideoPixels.fromGlRgba(rgba, w, h, into)` — плоскости прошлого кадра того же размера заполняются заново; другой размер — новые плоскости.
+  - `VideoPixels.writePlane(buffer, start, src, w, h, rowStride, pixelStride)` — при `pixelStride` 1 строка пишется блоком через `duplicate()`, позиция буфера кодека не меняется; иначе — прежний путь по байту.
+  - `yuvBuf` обнуляется в `release(...)`: конец, ошибка или отмена.
+- **Импорт одиночного файла (`ProjectRepository`, не ZIP):** `SafeFiles.readCapped(s, 64 * 1024 * 1024)` вместо `s.readBytes()` с последующей проверкой. Больше 64 МБ — прежний `ImportException(Reason.TOO_LARGE)`, но чтение останавливается сразу за пределом.
+- **Кадр Play и протяжки (`MainViewModel`):**
+  - `hiddenIds()` = `hiddenIdsMemo.get(layerProps, symbolHidden(ctx))`. `RefMemo2` (`domain/perf`) кэширует одно значение по ссылкам на два неизменяемых входа. Ключ и результат лежат в одном объекте в `@Volatile` поле (поток экспорта и UI не перепутают состояния).
+  - **Инвариант:** пересчёт при новой карте `_layerProps` (глаз, замок, имя, загрузка, Undo) или новом множестве `symbolHidden`. Содержимое не сравнивается: равная, но новая карта тоже пересчитывается. `resetEditor()` вызывает `hiddenIdsMemo.clear()`.
+  - `transformsNow`: `for (g in ghosts) add(g.id)` без промежуточного списка.
+  - `appPrefs()` запоминает объект `SharedPreferences` (`appPrefsCache`): Android и так отдаёт один объект на имя. Значения не кэшируются. `autoKeyEnabled()` читает через `appPrefs()`.
+- **Нативный рендер (`Renderer::setTextureAliases`):** `aliasScratch_` и `aliasChanged_` — рабочие контейнеры. После `swap` в `aliasScratch_` лежит прошлая таблица, следующий вызов начинает с `clear()`. Данные кадра в них не переживают вызов. Сброс кэша эффектов (`dropFxEntry`) и новая эпоха — только у изменившихся подмен, как раньше.
+- **Импорт видео (`MediaImporter.decodeVideoFrame`):** кадр RGB_565 после копии в ARGB_8888 сразу освобождается (`recycle`). Если копия не удалась — понятное `IOException` вместо NPE.
+- **Что не выгружается никогда (без изменений с 0.7.7):** несохранённые правки кисти и инструментов (`everEdited` / `modifiedTex_`), текущий кадр, активный слой, видимые слои и формы показанных экземпляров. Правила `TextureRelease` / `TextureBudget` (§130) не менялись.
+- **Версия:** `versionCode` 78, `versionName` "0.7.8".
+- **Переводы:** новых строк нет. **Тесты:** `Release078OptimizationTest` (16) и `Legacy077Gif` (эталон). Обновлены `Release056Test` (заголовок 0.4.8–0.7.8), `Release077KeyFollowTest` и `Release077GpuMemoryTest` (версия 0.7.7 или новее).
+
 #### 0.7.7: доли своих цветов «Контурного градиента», аудит звука, импорта и экспорта
 
 - **Шейдер (`kFragFx`):** `const float FX_HOLD = 0.6;` — `fxCustom`: доля цвета `a <= FX_HOLD` — чистый `fxCustomColor(i)`, дальше `u = (a − FX_HOLD) / (1 − FX_HOLD)`, `w = smoothstep(u)` → `okMixHue`. `okMixHue`: L и C линейно по `w`, оттенок по `wh = smoothstep(w)` (кратчайшая дуга, задержка у концов). Режим 27 (стороны, течение, `okMix` у «Внутри», «Снаружи» под рисунком), упаковка `uP2`/`uP3` и запись эффекта не менялись.
 - **Kotlin-зеркало:** `ContourStyle.HOLD = 0.6f`, `mixCustom` (плато + переход), `pureRange(i, n)`, `Ok.mixHue` с `wh`.
 - **Звук:** `Clip.sourceAtOrNaN(time): Double` (NaN — клип молчит), `sourceAt` = обёртка; `AudioMix.render`, `ScrubAudio.render` — цикл по индексу и `sourceAtOrNaN`; `AudioEngine.Session` — `sourceAtOrNaN` на сэмпл. `AudioEngine.decode`: `setDataSource` и `configure`/`start` кодека внутри `try` (освобождение в `finally`).
 - **Видео:** `VideoFrames`, `VideoThumbs`, `ExportVideoFrames` — `MediaMetadataRetriever.release()` при ошибке `setDataSource`; `ExportVideoFrames`: общий `pxBuf` (рост по размеру кадра, сброс в `close`), `badFiles` — файл, который не открылся, не открывается на каждом кадре.
+- **Ключи за рисунком и плашкой (исправление после выпуска):** `KeyFollow` (`domain/anim`): `cellMoves(old, oldDuration, new, newDuration)` — рисунки по файлу (одинаковые — по порядку), `Move(s0, e0, s1, e1, scale)`; `map` — сдвиг на `s1 − s0`, при смене своей длины (`hold`) или более короткой экспозиции на новом месте — пропорционально внутри `[s1, e1)`; `followKeys` — ключи вне переехавших рисунков на месте, чужие ключи внутри новой экспозиции переехавшего рисунка убираются; `followCells` — все дорожки слоя (`TrackGroups.ids`); `shiftLayers`, `shiftVolume`, `shiftTime` — перенос плашки. `MainViewModel`: `followCellKeys` в `commitCellEdit` / `commitCells` (после `checkpoint`, одна запись Undo) и в правке маркеров символа; `followClipKeys` в `moveClipTo` (запись «clipmove»), `clipTool` (перенос без смены длины) и `setClipExact`; покадровые слои при переносе плашки пропускаются. Тест: `Release077KeyFollowTest` (15).
+- **Память GPU: освобождение и рост предела (исправление после выпуска):** `TextureRelease` (`domain/render`): `hidden` (слой или предок выключен глазом), `distance`/`chainDistance` (кадры до плашки, с плашками групп), `farFrames(fps)` = max(24, 2·fps), `pressure` (занято ≥ `PRESSURE` 0.7 бюджета или есть ждущие места), `plan` (скрытые — всегда, далёкие — при давлении; сцена и `keep` — никогда), `releasableDefs` (символ без экземпляров в сцене: все скрыты или при давлении все далеко), `formsOf`; `DELAY_MS` 700. `TextureResidency`: `waitingForRoom`, `freed()` (отклонённые по бюджету — к повтору сразу, частота предупреждения не сбрасывается), `nextRetryAt(sceneIds)`. `TextureBudget`: `ceiling` (64 бит: min(totalMem/4, `ELASTIC_MAX` 2048 МБ); lowRam 160, GL < 4096 — 256, 32 бит — 384), `reserve` = max(512 МБ, totalMem/10), `grow(current, totalMem, availMem, threshold, lowMemory, lowRam, maxTex, is64Bit)` = min(ceiling, current + (availMem − threshold − reserve)/2); `compute` (старт) без изменений. `SymbolFormCache.texDefs()`. Нативно: `texbudget::kMaxBudget` 2048 МБ, `releasePlan`; `Renderer::evictionCandidates` (общий с `ensureRoom`), `Renderer::releaseTextures` → `evictTexture` (событие «вытеснена»); JNI `RenderNative.releaseTextures`. `VtGLSurfaceView`: `releaseTextures` (GL-поток, сразу забирает события), `growTextureBudget` (`ActivityManager.MemoryInfo`), `TextureMemoryHost.grownBytes` переживает новый контекст. `MainViewModel`: `scheduleTextureRelease` из `pushScene` (не в Play) → `releaseHiddenTextures` (кандидаты — `lastEvictable` без нерезидентных и рисунков Play; участники видимых символов и символов в очереди снимков закреплены); `handleTextureEvents` → `residency.freed()` при вытеснении, `onTextureBudgetRejected` (рост предела раз в 2 с + немедленное освобождение), `dismissGpuWarning`, `scheduleTextureRetry`; `pinnedForms` — только экземпляры в сцене; `prewarmForms`/`buildAliases` не заказывают формы скрытых экземпляров. Тест: `Release077GpuMemoryTest` (16), `TextureBudgetPolicyTest`.
 - **Версия:** `versionCode` 77, `versionName` "0.7.7".
 - **Переводы:** новых строк нет (3556). **Тесты:** `Release077Test` (12); обновлены `Release073Test`, `Release076Test`, `Release056Test`.
 
