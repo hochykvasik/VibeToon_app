@@ -310,7 +310,9 @@ data class ProjectData(
      */
     val meshDrafts: Map<Int, com.vibetoon.domain.anim.MeshDraft> = emptyMap(),
     /** 0.8.4: подписи флажков таймлайна (кадр -> подпись, см. TimelineFlags); в файле - «markerNames». */
-    val markerNames: Map<Int, String> = emptyMap()
+    val markerNames: Map<Int, String> = emptyMap(),
+    /** 0.8.8 (Бета): 2D-контроллеры параметров (оси, связь, слой с сеткой, ключи и формы); в файле - «paramPads». */
+    val paramPads: List<com.vibetoon.domain.anim.ParamPad> = emptyList()
 ) {
     fun animation() = Animation(ProjectSettings(meta.fps, meta.durationFrames), tracks)
 }

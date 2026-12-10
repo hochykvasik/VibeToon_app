@@ -132,6 +132,8 @@ object ProjectJson {
         if (d.meshDrafts.isNotEmpty()) root["meshDrafts"] = d.meshDrafts.entries.associate { (id, dr) ->
             id.toString() to com.vibetoon.domain.anim.MeshBuild.toJson(dr).mapValues { (_, v) -> if (v is List<*>) MiniJson.Compact(v) else v }
         }
+        // 0.8.8 (Бета): 2D-контроллеры параметров - отдельным ключом, старые версии его пропускают
+        if (d.paramPads.isNotEmpty()) root[ParamPadJson.KEY] = ParamPadJson.toJson(d.paramPads)
         root["base"] = LazyValues(d.base) { MiniJson.Compact(transformToMap(it)) }
         root["tracks"] = LazyValues(d.tracks) { track -> LazyList(track.keys) { MiniJson.Compact(keyToMap(it)) } }
         return root
@@ -464,7 +466,8 @@ object ProjectJson {
                 if (list.isNotEmpty()) stackOrder[parent] = list
             }
             Result.success(ProjectData(meta, psd, base, tracks, media, deleted, clips, markers, links, bones, regroup, warps, meshes,
-                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts, markerNames))
+                (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts, markerNames,
+                ParamPadJson.fromJson(root[ParamPadJson.KEY])))
         }
     } catch (e: JsonException) {
         Result.failure(IllegalStateException("Повреждённый файл проекта: ${e.message}"))

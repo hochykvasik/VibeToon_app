@@ -3326,4 +3326,53 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Длительность каждого кадра|Length of each frame
 Нажмите «Длительность кадров» в строке рисунков: откроется список рисунков слоя, у каждого свои «−» и «+». Следующие рисунки сдвигаются, их длины и содержимое не меняются; кнопки «Всем кадрам» задают одну длину всем. Красную ручку на краю рисунка под плейхедом можно тянуть пальцем - край плашки слоя едет следом.|Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.
 Каждое изменение отменяется одним «Отменить», длины сохраняются в .tsproj.|Each change is undone with a single “Undo”; the lengths are saved in .tsproj.
+Контроллеров уже максимум|Maximum number of controllers reached
+Контроллер удалён|Controller deleted
+Два ключа формы попадут в один узел: удалите лишний ключ или выберите другое число делений|Two shape keys would land on the same node: delete the extra key or choose a different number of divisions
+У слоя нет сетки: создайте её в режиме Mesh («Авто-сетка»)|The layer has no mesh: create one in Mesh mode (“Auto mesh”)
+Слой сменён: формы прежней сетки сброшены (Undo вернёт)|Layer changed: shapes of the previous mesh were reset (Undo restores them)
+Сетка слоя - на другом рисунке: перейдите к нему|The layer mesh is on another drawing: go to it
+Поставьте точку на узел контроллера|Place the point on a controller node
+Сетка изменилась: старые формы сброшены, ключ формы добавлен|The mesh changed: old shapes were reset, shape key added
+Форма узла обновлена|Node shape updated
+Ключ формы добавлен|Shape key added
+На этом узле нет ключа формы|This node has no shape key
+Ключ формы удалён|Shape key deleted
+Нет контроллеров: ≡ → «Новый контроллер»|No controllers: ≡ → “New controller”
+Выберите контроллер|Choose a controller
+Выберите слой с сеткой: ≡ → «Слой с сеткой»|Choose a mesh layer: ≡ → “Mesh layer”
+Слой контроллера удалён: контроллер не действует. ≡ → «Слой с сеткой»|The controller layer was deleted: the controller is inactive. ≡ → “Mesh layer”
+Сетка слоя изменилась: формы не подходят и не действуют. ADD KEY запишет новые|The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones
+Точку - на узел, правьте сетку инструментами Mesh, затем ADD KEY|Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY
+2D-контроллер параметров (Бета)|2D Parameter Controller (Beta)
+Экспериментально: панель с 2D-площадкой (как в Live2D) двигает сетку Mesh по ключам форм. Открывается в режиме Mesh кнопкой «2D-контроллер β». Выключено - всё как раньше, контроллеры проекта сохраняются|Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept
+2D-контроллер β|2D controller β
+Закрыть 2D-контроллер|Close the 2D controller
+2D-контроллер|2D controller
+Новый контроллер|New controller
+Оси связаны: 2D-площадка|Axes linked: 2D pad
+Оси развязаны: два ползунка|Axes unlinked: two sliders
+Меню контроллера|Controller menu
+Переименовать…|Rename…
+Оси и деления…|Axes and divisions…
+Слой с сеткой…|Mesh layer…
+Удалить контроллер|Delete controller
+между узлами|between nodes
+◆ Кадр|◆ Frame
+◇ Кадр|◇ Frame
+Удалить контроллер?|Delete the controller?
+Ключи форм и ключи таймлайна контроллера будут удалены. Отменить можно через Undo.|The controller's shape keys and timeline keys will be deleted. You can revert this with Undo.
+2D-площадка контроллера|Controller 2D pad
+Имя контроллера|Controller name
+Оси и деления|Axes and divisions
+Ось X (по горизонтали)|X axis (horizontal)
+Ось Y (по вертикали)|Y axis (vertical)
+Ключи форм остаются в узлах с тем же положением. Подписи узлов - например «закрыт», «полуоткрыт», «открыт».|Shape keys stay at nodes with the same position. Node labels are, for example, “closed”, “half open”, “open”.
+Имя оси|Axis name
+Деления|Divisions
+одна ось|single axis
+Узел|Node
+Слой с сеткой|Mesh layer
+В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).|The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).
+Смена слоя сбрасывает формы: они записаны под вершины прежней сетки (Undo вернёт).|Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).
 """

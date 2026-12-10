@@ -1782,6 +1782,12 @@ private fun MeshToolRow(vm: MainViewModel) {
             OutlinedButton(onClick = vm::pinResetAll, enabled = pin.count > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Сброс", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::pinDeleteSelected, enabled = pin.selected >= 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Удалить пин", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
+        // 0.8.8 (Бета): 2D-контроллер параметров - кнопка есть, только когда «Бета» включена в настройках
+        val padBeta by vm.padBeta.collectAsStateWithLifecycle()
+        if (padBeta) {
+            val padOpen by vm.padPanel.collectAsStateWithLifecycle()
+            androidx.compose.material3.FilterChip(selected = padOpen, onClick = { vm.setPadPanel(!padOpen) }, label = { Text("2D-контроллер β", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        }
         val high by vm.meshHigh.collectAsStateWithLifecycle()
         androidx.compose.material3.FilterChip(selected = !high, onClick = { vm.setMeshHigh(false) }, label = { Text("Стандарт", fontSize = 12.sp) })
         androidx.compose.material3.FilterChip(selected = high, onClick = { vm.setMeshHigh(true) }, label = { Text("Высокая", fontSize = 12.sp) })

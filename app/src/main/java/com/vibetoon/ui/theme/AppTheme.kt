@@ -58,6 +58,9 @@ class AppSettings(context: Context) {
     fun saveExport() { p.edit().putBoolean("compatible_video_export", compatibleVideoExport).putBoolean("perf_hud", perfHud).apply() }
     /** Панель метрик производительности поверх холста (время кадра, отсечённые слои, проходы эффектов). */
     var perfHud by mutableStateOf(p.getBoolean("perf_hud", false))
+    /** 0.8.8: «Бета» - 2D-контроллер параметров (выключен - редактор работает как в 0.8.7). */
+    var paramPadBeta by mutableStateOf(p.getBoolean(com.vibetoon.domain.anim.ParamPad.PREF, false))
+    fun saveParamPadBeta() { p.edit().putBoolean(com.vibetoon.domain.anim.ParamPad.PREF, paramPadBeta).apply() }
     /** 0.5.0: «Разрешение при Play» - код режима PlaybackProxy.Mode (off / auto / 75 / 50), по умолчанию «Авто». */
     var playProxy by mutableStateOf(com.vibetoon.domain.render.PlaybackProxy.Mode.of(p.getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null)).code)
     fun savePlayProxy() { p.edit().putString(com.vibetoon.domain.render.PlaybackProxy.PREF, playProxy).apply() }
@@ -287,6 +290,7 @@ class AppSettings(context: Context) {
         resetFrameAfterPause = p.getBoolean("reset_frame_after_pause", false)
         compatibleVideoExport = p.getBoolean("compatible_video_export", false)
         perfHud = p.getBoolean("perf_hud", false)
+        paramPadBeta = p.getBoolean(com.vibetoon.domain.anim.ParamPad.PREF, false)
         playProxy = com.vibetoon.domain.render.PlaybackProxy.Mode.of(p.getString(com.vibetoon.domain.render.PlaybackProxy.PREF, null)).code
         vectorWorkflow = p.getBoolean("vector_workflow", false)
         autoPixelEdit = p.getBoolean("auto_pixel_edit", false)
