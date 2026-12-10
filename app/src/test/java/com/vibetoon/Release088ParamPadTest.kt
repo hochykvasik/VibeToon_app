@@ -331,14 +331,22 @@ class Release088ParamPadTest {
         val rig = ParamPadRig()
         val list = listOf(p)
         repeat(300) { rig.delta(list, 7, big, it.toFloat()) }   // прогрев
-        val bean = java.lang.management.ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
-        val before = bean?.takeIf { it.isThreadAllocatedMemorySupported }?.getThreadAllocatedBytes(Thread.currentThread().id) ?: -1L
+        // счётчик выделений потока через рефлексию (в android.jar для unit-тестов нет java.lang.management)
+        val tid = Thread.currentThread().id
+        val allocated: () -> Long = runCatching {
+            val bean = Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+            val m = Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
+            m.isAccessible = true
+            val f: () -> Long = { (m.invoke(bean, tid) as Long) }
+            f.also { check(it() >= 0) }
+        }.getOrElse { { -1L } }
+        val before = allocated()
         val c0 = rig.computeCount
         var f = 0f
         repeat(2000) { rig.delta(list, 7, big, f); f += 0.05f }
         assertTrue(rig.computeCount - c0 >= 1900)
         if (before >= 0) {
-            val after = bean!!.getThreadAllocatedBytes(Thread.currentThread().id)
+            val after = allocated()
             assertTrue("выделено ${after - before} байт", after - before < 64 * 1024)
         }
     }
