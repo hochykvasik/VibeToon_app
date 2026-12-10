@@ -3248,6 +3248,13 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Выделите рисунки цикла (шаг ходьбы, мерцание) или поставьте плейхед на один рисунок и нажмите «Зациклить» → «Повторить 2 раза». Повторы встанут сразу за исходными, следующие рисунки сдвинутся. Повторы связаны с исходными: дорисуйте любой из них - изменятся все, и места на диске повторы не занимают." to R.string.ui_select_the_drawings_of_a_cycle_a_wal,
     "строка рисунков, после «Вставить рисунки»" to R.string.ui_drawings_row_after_paste_drawings,
     "Чтобы повтор стал отдельным рисунком, сделайте на нём «Дубль кадра» и удалите повтор." to R.string.ui_to_turn_a_repeat_into_a_separate_dra,
+    "Длительность кадров" to R.string.ui_frame_durations,
+    "Следующие кадры сдвигаются, рисунки и остальные длины сохраняются" to R.string.ui_following_frames_shift_drawings_and_,
+    "Всем кадрам:" to R.string.ui_all_frames,
+    "У слоя нет своих рисунков" to R.string.ui_the_layer_has_no_drawings_of_its_own,
+    "Длительность каждого кадра" to R.string.ui_length_of_each_frame,
+    "Нажмите «Длительность кадров» в строке рисунков: откроется список рисунков слоя, у каждого свои «−» и «+». Следующие рисунки сдвигаются, их длины и содержимое не меняются; кнопки «Всем кадрам» задают одну длину всем. Красную ручку на краю рисунка под плейхедом можно тянуть пальцем - край плашки слоя едет следом." to R.string.ui_tap_frame_durations_in_the_drawings_,
+    "Каждое изменение отменяется одним «Отменить», длины сохраняются в .tsproj." to R.string.ui_each_change_is_undone_with_a_single_,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -3524,6 +3531,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Удалить\\ проекты\\ \\((.+?)\\)\\?\$" to R.string.ui_delete_projects,
     "^Вырезано\\ рисунков:\\ (.+?)\$" to R.string.ui_drawings_cut,
     "^Путь\\ «(.+?)»\\ перерисован\$" to R.string.ui_path_redrawn,
+    "^Длина\\ всех\\ кадров:\\ (.+?)\$" to R.string.ui_all_frames_length,
     "^Слой\\ «(.+?)»\\ скопирован\$" to R.string.ui_layer_copied,
     "^Вставлено\\ ключей:\\ (.+?)\$" to R.string.ui_keys_pasted,
     "^Всего\\ кадров\\ \\(до\\ (.+?)\\)\$" to R.string.ui_total_frames_up_to,
@@ -3606,6 +3614,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Проектов:\\ (.+?)\$" to R.string.ui_projects_2,
     "^Шаг\\ (.+?)\\ из\\ (.+?):\\ (.+?)\$" to R.string.ui_step_of_2,
     "^Перелёт:\\ \\+(.+?)\$" to R.string.ui_overshoot_2,
+    "^Кадр\\ (.+?)\\ ·\\ с\\ (.+?)\$" to R.string.ui_frame_from,
     "^Кадр\\ (.+?)\\ из\\ (.+?)\$" to R.string.ui_frame_of,
     "^Удалено:\\ (.+?)\$" to R.string.ui_deleted,
     "^Выбрано:\\ (.+?)\$" to R.string.ui_selected,

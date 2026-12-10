@@ -3640,4 +3640,13 @@
     <string name="ui_select_the_drawings_of_a_cycle_a_wal">Выделите рисунки цикла (шаг ходьбы, мерцание) или поставьте плейхед на один рисунок и нажмите «Зациклить» → «Повторить 2 раза». Повторы встанут сразу за исходными, следующие рисунки сдвинутся. Повторы связаны с исходными: дорисуйте любой из них - изменятся все, и места на диске повторы не занимают.</string>
     <string name="ui_drawings_row_after_paste_drawings">строка рисунков, после «Вставить рисунки»</string>
     <string name="ui_to_turn_a_repeat_into_a_separate_dra">Чтобы повтор стал отдельным рисунком, сделайте на нём «Дубль кадра» и удалите повтор.</string>
+    <string name="ui_frame_durations">Длительность кадров</string>
+    <string name="ui_following_frames_shift_drawings_and_">Следующие кадры сдвигаются, рисунки и остальные длины сохраняются</string>
+    <string name="ui_all_frames">Всем кадрам:</string>
+    <string name="ui_the_layer_has_no_drawings_of_its_own">У слоя нет своих рисунков</string>
+    <string name="ui_frame_from">Кадр {} · с {}</string>
+    <string name="ui_all_frames_length">Длина всех кадров: {}</string>
+    <string name="ui_length_of_each_frame">Длительность каждого кадра</string>
+    <string name="ui_tap_frame_durations_in_the_drawings_">Нажмите «Длительность кадров» в строке рисунков: откроется список рисунков слоя, у каждого свои «−» и «+». Следующие рисунки сдвигаются, их длины и содержимое не меняются; кнопки «Всем кадрам» задают одну длину всем. Красную ручку на краю рисунка под плейхедом можно тянуть пальцем - край плашки слоя едет следом.</string>
+    <string name="ui_each_change_is_undone_with_a_single_">Каждое изменение отменяется одним «Отменить», длины сохраняются в .tsproj.</string>
 </resources>

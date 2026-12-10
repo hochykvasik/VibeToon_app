@@ -3640,4 +3640,13 @@
     <string name="ui_select_the_drawings_of_a_cycle_a_wal">Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.</string>
     <string name="ui_drawings_row_after_paste_drawings">drawings row, after “Paste drawings”</string>
     <string name="ui_to_turn_a_repeat_into_a_separate_dra">To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.</string>
+    <string name="ui_frame_durations">Frame durations</string>
+    <string name="ui_following_frames_shift_drawings_and_">Following frames shift; drawings and other lengths are kept</string>
+    <string name="ui_all_frames">All frames:</string>
+    <string name="ui_the_layer_has_no_drawings_of_its_own">The layer has no drawings of its own</string>
+    <string name="ui_frame_from">Frame {} · from {}</string>
+    <string name="ui_all_frames_length">All frames length: {}</string>
+    <string name="ui_length_of_each_frame">Length of each frame</string>
+    <string name="ui_tap_frame_durations_in_the_drawings_">Tap “Frame durations” in the drawings row: a list of the layer\'s drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.</string>
+    <string name="ui_each_change_is_undone_with_a_single_">Each change is undone with a single “Undo”; the lengths are saved in .tsproj.</string>
 </resources>

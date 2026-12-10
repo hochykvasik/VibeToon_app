@@ -357,10 +357,10 @@ class Release086Test {
         assertTrue(Regex("versionCode = (8[6-9]|9\\d|\\d{3,})").containsMatchIn(gradle))
         assertTrue(doc("CHANGELOG_RU.md").contains("## 0.8.6"))
         assertTrue(doc("CHANGELOG_RU.md").contains("0.6.1–0.8.6"))
-        assertTrue(doc("RELEASE_NOTES_RU.md").contains("# VibeToon 0.8.6"))
+        assertTrue(doc("RELEASE_NOTES_RU.md").contains("# VibeToon 0.8."))   // 0.8.7+: заголовок нового выпуска
         assertTrue(doc("testing/TESTING_GUIDE_RU.md").contains("## 140. 0.8.6"))
         assertTrue(doc("SPRINT_SETTINGS_RU.md").contains("#### 0.8.6"))
-        assertTrue(doc("OPTIMIZATION_SUMMARY_RU.md").contains("0.6.1–0.8.6"))
+        assertTrue(Regex("0\\.6\\.1–0\\.8\\.([6-9])").containsMatchIn(doc("OPTIMIZATION_SUMMARY_RU.md")))   // сводка растёт с выпусками
         assertTrue(doc("CHANGELOG_RU.md").contains("Резервная копия вручную"))
     }
 }

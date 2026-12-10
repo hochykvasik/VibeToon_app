@@ -28,6 +28,7 @@ import com.vibetoon.ui.shell.LocalStub
 import com.vibetoon.ui.thumbnailChecker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -516,6 +517,11 @@ fun TimelinePanel(
             // спринт 52: удержание - автоповтор с ускорением (сначала по 1 кадру, потом по 2 и по 4)
             RepeatIcon(Icons.Default.Remove, "Короче на кадр (удерживайте)", enabled = !playing) { vm.nudgeFrameLength(-it) }
             RepeatIcon(Icons.Default.Add, "Длиннее на кадр (удерживайте)", enabled = !playing) { vm.nudgeFrameLength(it) }
+            // 0.8.7: длительность каждого кадра слоя - списком (−/+ у каждого рисунка, «Всем кадрам»)
+            var durSheet by remember { mutableStateOf(false) }
+            if (totalCells > 0) OutlinedButton(onClick = { durSheet = true }, enabled = !playing, contentPadding = fb,
+                modifier = Modifier.height(32.dp).coachTarget("Длительность кадров")) { Text("Длительность кадров", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            if (durSheet) selected?.let { sid -> FrameDurationsDialog(vm, sid) { durSheet = false } }
             Box {
                 // спринт 52: «Новый кадр: N» тянется влево-вправо, как ползунок (шаг - 12 dp); касание - меню с ползунком
                 var dragHold by remember { mutableStateOf<Int?>(null) }
@@ -1212,6 +1218,8 @@ fun TimelinePanel(
                         }
                     )
                 ) {
+                    // 0.8.7: плашки групп по вложенным слоям - пересчёт при изменении слоёв, плашек, рисунков и длины
+                    val groupBars = remember(rows, clips, cellSpans, duration) { vm.groupBars() }
                     for ((ri, r) in shownRows.withIndex()) {
                         val l = r.layer
                         // у группы тоже видны её собственные ключи (трансформация и Вращение/Качание/Ось растяжения группы)
@@ -1222,7 +1230,8 @@ fun TimelinePanel(
                         // 0.3.3: кадры с ключами эффектов - звезда-искра вместо ромба (векторная, не эмодзи)
                         val fxFrames = remember(animation, l.id) { TrackGroups.effectFrames(l.id, animation.tracks) }
                         val isSel = l.id in selection
-                        val clip = clips[l.id] ?: vm.clipOf(l.id)
+                        // 0.8.7: плашка группы - по вложенным слоям (самый длинный задаёт конец), не весь таймлайн
+                        val clip = if (r.isGroup) groupBars[l.id] ?: vm.rowClip(l.id) else clips[l.id] ?: vm.clipOf(l.id)
                         val clipNow = rememberUpdatedState(clip)
                         val isSelNow = rememberUpdatedState(isSel)
                         val spansNow = rememberUpdatedState(cellSpans[l.id].orEmpty())
@@ -1242,7 +1251,7 @@ fun TimelinePanel(
                                           liveDuration = r?.takeIf { it.size >= 6 }?.let { vm.previewCellResizeDuration(it[0], it[1], it[4], it[5]) }
                                       },
                                           onLong = { cellLongAt[0] = android.os.SystemClock.uptimeMillis(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) { cellDrag = it })
-                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, cellOwns = if (cellDragOn) spansNow else null, guard = clipGuardNow, onArm = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
+                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, movable = !r.isGroup, cellOwns = if (cellDragOn) spansNow else null, guard = clipGuardNow, onArm = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
                                 .background(
                                     when {
                                         isSel -> accent.copy(alpha = 0.12f)
@@ -1908,8 +1917,11 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
             val y = down.position.y / size.height
             if (y < 0.08f || y > 0.92f) return@awaitEachGesture
             val all = spans.value
-            val sel = com.vibetoon.domain.perf.FrameThumbPolicy.spanAt(all, frameNow.value)?.let { s0 -> all.firstOrNull { it[0] == s0 } }
             val c0 = clip.value
+            // 0.8.7: рамка рисунка под плейхедом - такой, как её видно (рисунок за краем плашки обрезан): ручка на экране и
+            // зона касания совпадают (раньше касание ждали на полном конце экспозиции - ручка «не реагировала»)
+            val sel = com.vibetoon.domain.project.FrameStretch.visibleSel(com.vibetoon.domain.perf.FrameThumbPolicy.spanAt(all, frameNow.value)
+                ?.let { s0 -> all.firstOrNull { it[0] == s0 } }, c0.start, c0.end)
             val hit = com.vibetoon.domain.project.FrameRipple.cellHit(all, sel, down.position.x, frameWPx, handleReach, reach,
                 c0.start * frameWPx, c0.end * frameWPx, clipGrab) ?: return@awaitEachGesture
             if (hit.mode == 3 && (y < 0.15f || y > 0.85f)) return@awaitEachGesture
@@ -1944,6 +1956,7 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                 val s0 = sel?.get(0) ?: return@awaitEachGesture
                 val e0 = sel[1]
                 val prevEnd = all.filter { it[0] < s0 }.maxOfOrNull { it[1] } ?: 0
+                val limit = com.vibetoon.domain.project.FrameStretch.dragLimit(e0 - s0)   // 0.8.7: длинный рисунок не «прыгает» к 48
                 var value = if (mode == 2) e0 - s0 else s0
                 var moved = false
                 var shown = Int.MIN_VALUE   // 0.4.1: призрак и будущая длина проекта - только при смене кадра, не на каждое событие
@@ -1954,8 +1967,8 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                         if (c == null || ev.changes.any { it.id != down.id && it.pressed }) { cancelled = true; break }
                         val frames = ((c.position.x - down.position.x) / frameWPx).roundToInt()
                         if (frames != 0) moved = true
-                        value = if (mode == 2) com.vibetoon.domain.project.FrameRipple.draggedLength(e0 - s0, frames, com.vibetoon.ui.MAX_FRAME_HOLD)
-                                else (s0 + frames).coerceIn(maxOf(prevEnd, e0 - com.vibetoon.ui.MAX_FRAME_HOLD, 0), e0 - 1)
+                        value = if (mode == 2) com.vibetoon.domain.project.FrameRipple.draggedLength(e0 - s0, frames, limit)
+                                else (s0 + frames).coerceIn(maxOf(prevEnd, e0 - limit, 0), e0 - 1)
                         if (value != shown) {
                             shown = value
                             resizePreview(if (mode == 2) intArrayOf(id, s0, s0, s0 + value, mode, value) else intArrayOf(id, s0, value, e0, mode, value))
@@ -2014,10 +2027,10 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awa
  * Позиция пальца считается от абсолютной координаты в содержимом, а не суммой приращений: прокрутка не даёт рывков.
  */
 private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, selected: State<Boolean>, vm: MainViewModel,
-                                  cellOwns: State<List<IntArray>>? = null,
+                                  movable: Boolean = true, cellOwns: State<List<IntArray>>? = null,
                                   scope: CoroutineScope? = null, hScroll: ScrollState? = null, viewportPx: () -> Int = { 0 },
                                   guard: State<Boolean>? = null, onArm: () -> Unit = {}): Modifier =
-    pointerInput(id, frameWPx) {
+    pointerInput(id, frameWPx, movable) {
         val grab = HANDLE_GRAB_W.toPx()
         val edge = 48.dp.toPx()
         val maxStep = 18.dp.toPx()
@@ -2037,7 +2050,8 @@ private fun Modifier.clipGestures(id: Int, frameWPx: Float, clip: State<Clip>, s
             val mode = when {
                 dl <= grab && dl <= dr -> 1                                              // левый край
                 dr <= grab -> 2                                                          // правый край
-                selected.value && down.position.x in sx..ex -> 3                         // середина выбранного клипа
+                // 0.8.7: плашка группы считается по вложенным слоям - за середину не переносится (края - обрезка группы)
+                movable && selected.value && down.position.x in sx..ex -> 3              // середина выбранного клипа
                 else -> 0
             }
             if (mode == 0) return@awaitEachGesture
@@ -2298,5 +2312,57 @@ private fun TimelineRenameDialog(vm: MainViewModel, id: Int, onClose: () -> Unit
         },
         confirmButton = { TextButton(onClick = { vm.renameLayer(id, nm.text); onClose() }, enabled = ok) { Text("Готово") } },
         dismissButton = { TextButton(onClick = onClose) { Text("Отмена") } }
+    )
+}
+
+/**
+ * 0.8.7: «Длительность кадров» выбранного покадрового слоя: у каждого рисунка своя длина с «−/+» (удержание -
+ * автоповтор), касание строки - плейхед на рисунок; «Всем кадрам» - одна длина для всех. Следующие рисунки сдвигаются
+ * на разницу, содержимое и остальные длины сохраняются ([com.vibetoon.domain.project.FrameStretch.setLengths]);
+ * Undo/Redo, в .tsproj - «hold» рисунка.
+ */
+@Composable
+private fun FrameDurationsDialog(vm: MainViewModel, layerId: Int, onClose: () -> Unit) {
+    val spans by vm.cellSpans.collectAsStateWithLifecycle()
+    val frame by vm.frame.collectAsStateWithLifecycle()
+    val rows = remember(spans[layerId]) { vm.frameDurationRows(layerId) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Длительность кадров") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Следующие кадры сдвигаются, рисунки и остальные длины сохраняются", fontSize = 12.sp)
+                Text("Всем кадрам:", fontSize = 12.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (n in listOf(1, 2, 3, 4, 6, 8, 12)) OutlinedButton(onClick = { vm.setFrameCellLength(layerId, null, n) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
+                        androidx.compose.material3.Text("$n", fontSize = 12.sp)
+                    }
+                }
+                HorizontalDivider()
+                if (rows.isEmpty()) Text("У слоя нет своих рисунков")
+                for ((i, r) in rows.withIndex()) {
+                    val start = r[0]
+                    val len = r[1]
+                    val here = frame >= start && frame < start + len
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (here) SELECTED_CELL_COLOR.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable { vm.scrubTo(start) }
+                    ) {
+                        Text("Кадр ${i + 1} · с ${start + 1}", fontSize = 13.sp, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                        RepeatIcon(Icons.Default.Remove, "Короче на кадр (удерживайте)", enabled = len > 1) { step ->
+                            vm.frameDurationRows(layerId).firstOrNull { it[0] == start }?.let { cur -> vm.setFrameCellLength(layerId, start, (cur[1] - step).coerceAtLeast(1)) }
+                        }
+                        androidx.compose.material3.Text("$len", fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(36.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        RepeatIcon(Icons.Default.Add, "Длиннее на кадр (удерживайте)", enabled = len < com.vibetoon.domain.project.FrameStretch.DRAG_MAX) { step ->
+                            vm.frameDurationRows(layerId).firstOrNull { it[0] == start }?.let { cur -> vm.setFrameCellLength(layerId, start, cur[1] + step) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Готово") } }
     )
 }

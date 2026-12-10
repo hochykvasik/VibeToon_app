@@ -5610,6 +5610,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Клип узла (если записи нет - весь проект). */
     fun clipOf(id: Int): Clip = _clips.value[id] ?: defaultClip(id)
 
+    // ---- 0.8.7: плашка группы = отрезок вложенных слоёв ([com.vibetoon.domain.anim.GroupSpan]) ----
+
+    private fun isGroupLayer(id: Int): Boolean =
+        layers.any { it.id == id && (it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED) }
+
+    @Volatile private var groupBarMemo: Triple<List<Any?>, Map<Int, Clip>, Map<Int, IntArray?>>? = null
+
+    /** Содержимое (без ворот) и плашки всех групп - по полному дереву (свёрнутые папки тоже), с кэшем по модели. */
+    private fun groupBarState(): Pair<Map<Int, Clip>, Map<Int, IntArray?>> {
+        val key = listOf<Any?>(layers, _clips.value, duration(), _cellSpans.value, media.size, _animation.value.settings.fps)
+        groupBarMemo?.let { (k, bars, content) -> if (k.size == key.size && k.indices.all { k[it] === key[it] || k[it] == key[it] }) return bars to content }
+        val d = duration()
+        val groups = layers.filter { it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED }
+        if (groups.isEmpty()) { groupBarMemo = Triple(key, emptyMap(), emptyMap()); return emptyMap<Int, Clip>() to emptyMap() }
+        val groupIds = groups.mapTo(HashSet()) { it.id }
+        val children = layers.filter { it.kind != LayerKind.GROUP_END && (it.id in groupIds || !it.isEmpty) }.groupBy({ it.parentId }, { it.id })
+        val cellsOf = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }
+        val leaf: (Int) -> IntArray? = { id -> com.vibetoon.domain.anim.GroupSpan.leafRange(clipOf(id), cellsOf[id].orEmpty(), d) }
+        val gate: (Int) -> Clip? = { _clips.value[it] }
+        val fallback = _animation.value.settings.fps.coerceAtLeast(1)
+        val bars = HashMap<Int, Clip>(groups.size * 2)
+        val content = HashMap<Int, IntArray?>(groups.size * 2)
+        for (g in groups) {
+            content[g.id] = com.vibetoon.domain.anim.GroupSpan.contentRange(g.id, { children[it].orEmpty() }, { it in groupIds }, leaf, gate, d)
+            bars[g.id] = com.vibetoon.domain.anim.GroupSpan.bar(g.id, { children[it].orEmpty() }, { it in groupIds }, leaf, gate, d, fallback)
+        }
+        groupBarMemo = Triple(key, bars, content)
+        return bars to content
+    }
+
+    /**
+     * 0.8.7: плашки групп для таймлайна: начало/конец/длина - по вложенным слоям (самый длинный задаёт конец), пустая
+     * группа - короткая плашка (1 секунда), не весь таймлайн. Только вид: рендер, ключи и выгрузка GPU не меняются.
+     */
+    fun groupBars(): Map<Int, Clip> = groupBarState().first
+
+    /** 0.8.7: плашка строки таймлайна: у группы - [groupBars], у слоя - его клип. */
+    fun rowClip(id: Int): Clip = if (isGroupLayer(id)) groupBars()[id] ?: clipOf(id) else clipOf(id)
+
+    /**
+     * 0.8.7: край плашки группы тянут пальцем - «ворота» группы ([com.vibetoon.domain.anim.GroupSpan.trimGate]): обрезка
+     * показа всей группы с этой стороны. Край, отпущенный за содержимое, ворот не ставит; ворота, открытые с обеих
+     * сторон, снимаются. Вся протяжка - одна запись Undo.
+     */
+    private fun dragGroupEdge(id: Int, start: Int, end: Int) {
+        val (bars, content) = groupBarState()
+        val shown = bars[id] ?: return
+        val edge = when { start != shown.start -> 1; end != shown.end -> 2; else -> return }
+        val next = com.vibetoon.domain.anim.GroupSpan.trimGate(_clips.value[id], content[id], edge, if (edge == 1) start else end, duration())
+        if (next == _clips.value[id]) return
+        checkpoint("clip$id")
+        _clips.value = if (next == null) _clips.value - id else _clips.value + (id to next)
+        pushScene()
+        markDirty()
+    }
+
     /** Клип по умолчанию: слой виден весь проект, аудио звучит свою длину. */
     private fun defaultClip(id: Int): Clip {
         val d = duration()
@@ -5630,10 +5686,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Перетаскивание клипа за середину полоски: начало меняется, длительность остаётся. */
     fun moveClipTo(id: Int, newStart: Int) {
-        checkpoint("clipmove$id")
-        val c = clipOf(id)
         // выделено несколько слоёв: все их клипы двигаются на одинаковое число кадров
-        val group = if (id in _selection.value && _selection.value.size > 1) _selection.value else setOf(id)
+        // 0.8.7: плашка группы считается по вложенным слоям - группа без своих ворот не переносится (её плашка едет за
+        // содержимым); ворота группы (обрезка) переносятся вместе с выделенными слоями. Сдвиг - от показанной плашки.
+        val group = (if (id in _selection.value && _selection.value.size > 1) _selection.value else setOf(id))
+            .filterTo(LinkedHashSet()) { !isGroupLayer(it) || _clips.value.containsKey(it) }
+        if (group.isEmpty()) return
+        checkpoint("clipmove$id")
+        val c = rowClip(id)
         // 0.4.3: с «Авто-длиной таймлайна» плашка (и плашка, растянутая до конца проекта) едет вправо за конец -
         // проект удлиняется вживую, пока палец тянет; плашка, стоявшая у конца, уехав влево, укорачивает проект до
         // остального содержимого (как правый край в [setClip]). Длина, плашки и сцены - в той же записи Undo «clipmove».
@@ -5787,10 +5847,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         checkpoint("split", force = true)
         val copies = ArrayList<MediaItem>()
+        val splitPairs = ArrayList<Pair<Int, Int>>()   // 0.8.7: (исходная часть, новая часть)
         for ((index, parts) in inside) {
             val item = items[index]
             val id = item.id
             val newId = nextMediaId()
+            splitPairs += id to newId
             val copy = item.copy(id = newId)
             media += copy; copies += copy
             _clips.value = _clips.value + (id to parts.first) + (newId to parts.second)
@@ -5800,8 +5862,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             fxLayers[id]?.let { fxLayers = fxLayers + (newId to it); copyEffectTracks(id, newId) }
             layerProps[id]?.let { setProps(layerProps + (newId to it)) }
+            // 0.8.7: вторая часть разрезанного слоя остаётся в той же группе (раньше уходила в корень дерева - группа
+            // «теряла» часть слоя, а её плашка - конец)
+            val parent = layers.firstOrNull { it.id == id }?.parentId ?: -1
+            if (parent != -1) regroup = regroup.filter { it.first != newId } + (newId to parent)
         }
-        rebuildLayers(); pushScene()
+        rebuildLayers()
+        // 0.8.7: и встаёт в стопке сразу над исходной частью
+        for ((src, copyId) in splitPairs) com.vibetoon.domain.model.StackOrder.place(layers, stackOrder, copyId, src, above = true)?.let { stackOrder = it; rebuildLayers() }
+        pushScene()
         for (copy in copies.filter { it.isVisual }) viewModelScope.launch {
             withContext(decodeDispatcher) { runCatching { uploadTextureFor(pid, copy) } }
             RenderHost.view?.requestRender()
@@ -8620,7 +8689,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * до нового конца.
      */
     private fun commitCellEdit(id: Int, edit: com.vibetoon.domain.project.FrameRipple.Edit, message: String, undoKey: String? = null,
-                               allowShrink: Boolean = false, reveal: IntArray? = null, revealIfOutside: Boolean = false) {
+                               allowShrink: Boolean = false, reveal: IntArray? = null, revealIfOutside: Boolean = false,
+                               clipAfter: Clip? = null) {
         val i = media.indexOfFirst { it.id == id }
         if (i < 0) return
         // 0.5.6: подтяжка («−») и другие правки рисунков меняют рисунок под плейхедом через updateCells, без setFrame -
@@ -8654,6 +8724,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 storeClip(id, grown)
                 note = "$note · плашка слоя: кадры ${grown.start + 1}–${grown.end}"
             }
+        }
+        // 0.8.7: плашка слоя после протяжки ручки рисунка (FrameStretch.followClip) - в той же записи Undo
+        if (clipAfter != null && _clips.value.containsKey(id)) {
+            val c = Clip.clamped(clipAfter.start, clipAfter.end, duration(), clipAfter)
+            if (c != _clips.value[id]) { storeClip(id, c); note = "$note · плашка слоя: кадры ${c.start + 1}–${c.end}" }
         }
         rebuildLayers()
         pushScene()
@@ -8698,7 +8773,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.4.8: правая ручка рисунка из группы - будущая длина проекта для всей группы
         if (edge == 2) groupPick(m)?.takeIf { start in it }?.let { g ->
             val cur = m.cells.firstOrNull { it.start == start } ?: return null
-            val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, g, value.coerceIn(1, MAX_FRAME_HOLD) - FrameMath.lengthOf(m.cells, cur, duration()),
+            val gl = FrameMath.lengthOf(m.cells, cur, duration())
+            val r = com.vibetoon.domain.project.FrameGroup.resize(m.cells, g, value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(gl)) - gl,
                 duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD, pull = pullOnShrink(), keepTail = autoLengthOn()) ?: return null
             return durationAfterCells(m.id, m.cells, r.edit, allowShrink = true).takeIf { it != duration() }
         }
@@ -8710,12 +8786,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cur = m.cells.firstOrNull { it.start == start } ?: return null
         return when (edge) {
             2 -> {
-                val len = value.coerceIn(1, MAX_FRAME_HOLD)
-                if (len == FrameMath.lengthOf(m.cells, cur, duration())) null
+                val len0 = FrameMath.lengthOf(m.cells, cur, duration())
+                val len = value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(len0))   // 0.8.7: как resizeFrameCell
+                if (len == len0) null
                 else com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
                     pull = pullOnShrink(), keepTail = autoLengthOn())
             }
-            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD)
+            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                com.vibetoon.domain.project.FrameStretch.dragLimit(FrameMath.lengthOf(m.cells, cur, duration())))
             else -> null
         }
     }
@@ -8894,17 +8972,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cur = m.cells.firstOrNull { it.start == start } ?: return
         // 0.4.8: правая ручка рисунка из выделенной группы - длина всех выделенных рисунков на ту же разницу
         if (edge == 2) groupPick(m)?.takeIf { start in it }?.let { g ->
-            resizeFrameGroup(m, g, value.coerceIn(1, MAX_FRAME_HOLD) - FrameMath.lengthOf(m.cells, cur, duration()), undoKey = null); return
+            val gl = FrameMath.lengthOf(m.cells, cur, duration())
+            resizeFrameGroup(m, g, value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(gl)) - gl, undoKey = null); return
         }
+        val len0 = FrameMath.lengthOf(m.cells, cur, duration())
+        // 0.8.7: протяжка - до FrameStretch.DRAG_MAX кадров и не короче текущей длины: длинный рисунок (последний, до конца
+        // проекта) больше не «прыгает» к 48 кадрам от первого движения ручки
         val edit = when (edge) {
             2 -> {
-                val len = value.coerceIn(1, MAX_FRAME_HOLD)
-                if (len == FrameMath.lengthOf(m.cells, cur, duration())) return
+                val len = value.coerceIn(1, com.vibetoon.domain.project.FrameStretch.dragLimit(len0))
+                if (len == len0) return
                 com.vibetoon.domain.project.FrameRipple.resize(m.cells, start, len, duration(), TimeFormat.MAX_DURATION_FRAMES,
                     pull = pullOnShrink(), keepTail = autoLengthOn())
                     ?: run { _state.value = UiState.Message("Нет места: достигнута наибольшая длительность проекта"); return }
             }
-            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES, MAX_FRAME_HOLD) ?: return
+            1 -> com.vibetoon.domain.project.FrameRipple.resizeStart(m.cells, start, value, duration(), TimeFormat.MAX_DURATION_FRAMES,
+                com.vibetoon.domain.project.FrameStretch.dragLimit(len0)) ?: return
             else -> return
         }
         if (edit.cells == m.cells) return
@@ -8913,8 +8996,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val len = FrameMath.lengthOf(edit.cells, now, edit.duration)
         val playhead = _frame.value.coerceIn(now.start, now.start + len - 1)
         val moved = edit.cells.count { it.start > now.start && m.cells.none { o -> o.start == it.start && o.file == it.file } }
-        val pulledLeft = edge == 2 && len < FrameMath.lengthOf(m.cells, cur, duration())
-        commitCellEdit(m.id, edit.copy(target = playhead), if (edge == 2) cellLengthNote(len, moved, pulledLeft) else "Длина рисунка: $len", undoKey = null, allowShrink = true)
+        val pulledLeft = edge == 2 && len < len0
+        // 0.8.7: край плашки слоя, на котором стояла ручка рисунка, едет за рисунком (слой растягивается/сжимается целиком)
+        val follow = if (edge == 2) com.vibetoon.domain.project.FrameStretch.followClip(_clips.value[m.id], cur.start + len0, now.start + len,
+            edit.cells, maxOf(edit.duration, duration())) else null
+        commitCellEdit(m.id, edit.copy(target = playhead), if (edge == 2) cellLengthNote(len, moved, pulledLeft) else "Длина рисунка: $len", clipAfter = follow,
+            undoKey = null, allowShrink = true)
+    }
+
+    /**
+     * 0.8.7: лист «Длительность кадров»: длины рисунков выбранного покадрового слоя (начало, длина) по порядку.
+     * Пусто - у слоя нет своих рисунков.
+     */
+    fun frameDurationRows(layerId: Int): List<IntArray> {
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE } ?: return emptyList()
+        return com.vibetoon.domain.project.FrameStretch.rows(m.cells, duration())
+    }
+
+    /**
+     * 0.8.7: длина отдельного кадра покадрового слоя из листа «Длительность кадров» ([start] -> [length]; null - всем
+     * кадрам слоя). Следующие рисунки сдвигаются на разницу (файлы, длины остальных и промежутки сохраняются), ключи
+     * едут со своими рисунками, проект при нужде удлиняется. Повторные шаги одного кадра подряд - одна запись Undo.
+     */
+    fun setFrameCellLength(layerId: Int, start: Int?, length: Int) {
+        if (_playing.value) return
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() } ?: return
+        if (isLockedId(m.id)) { lockedNotice(); return }
+        val st = com.vibetoon.domain.project.FrameStretch
+        val edit = (if (start == null) st.uniform(m.cells, length, duration(), TimeFormat.MAX_DURATION_FRAMES)
+                    else st.setLengths(m.cells, mapOf(start to length), duration(), TimeFormat.MAX_DURATION_FRAMES)) ?: return
+        val shown = edit.cells.firstOrNull { it.start == edit.target } ?: return
+        val playhead = if (start == null) _frame.value.coerceIn(0, edit.duration - 1) else shown.start
+        val note = if (start == null) "Длина всех кадров: $length" else "Длина рисунка: ${FrameMath.lengthOf(edit.cells, shown, edit.duration)}"
+        commitCellEdit(m.id, edit.copy(target = playhead), note, undoKey = "celllen${m.id}:${start ?: -1}", allowShrink = true)
     }
 
     /**
@@ -10081,10 +10195,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * одна запись Undo. Один слой (или правка из вкладки «Клип») - прежний [setClip].
      */
     fun dragClipEdge(id: Int, start: Int, end: Int) {
+        if (isGroupLayer(id)) { dragGroupEdge(id, start, end); return }   // 0.8.7: край плашки группы - её ворота
         val sel = _selection.value
         val old = clipOf(id)
         val edge = com.vibetoon.domain.anim.ClipGroupEdge.edgeOf(old, start, end)
-        val others = if (sel.size < 2 || id !in sel || edge == 0) emptyList() else sel.filter { it != id && it < BONE_ID_BASE && !isLockedId(it) }
+        val others = if (sel.size < 2 || id !in sel || edge == 0) emptyList() else sel.filter { it != id && it < BONE_ID_BASE && !isLockedId(it) && !isGroupLayer(it) }
         if (others.isEmpty()) { setClip(id, start, end); return }
         checkpoint("clipgroup")
         val ids = others.toHashSet().apply { add(id) }

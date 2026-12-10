@@ -3317,4 +3317,13 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Выделите рисунки цикла (шаг ходьбы, мерцание) или поставьте плейхед на один рисунок и нажмите «Зациклить» → «Повторить 2 раза». Повторы встанут сразу за исходными, следующие рисунки сдвинутся. Повторы связаны с исходными: дорисуйте любой из них - изменятся все, и места на диске повторы не занимают.|Select the drawings of a cycle (a walk step, a flicker) or put the playhead on one drawing and tap “Make cycle” → “Repeat 2 times”. The repeats go right after the originals and the following drawings shift. The repeats are linked to the originals: draw on any of them and all of them change, and the repeats take no disk space.
 строка рисунков, после «Вставить рисунки»|drawings row, after “Paste drawings”
 Чтобы повтор стал отдельным рисунком, сделайте на нём «Дубль кадра» и удалите повтор.|To turn a repeat into a separate drawing, use “Duplicate frame” on it and delete the repeat.
+Длительность кадров|Frame durations
+Следующие кадры сдвигаются, рисунки и остальные длины сохраняются|Following frames shift; drawings and other lengths are kept
+Всем кадрам:|All frames:
+У слоя нет своих рисунков|The layer has no drawings of its own
+Кадр {} · с {}|Frame {} · from {}
+Длина всех кадров: {}|All frames length: {}
+Длительность каждого кадра|Length of each frame
+Нажмите «Длительность кадров» в строке рисунков: откроется список рисунков слоя, у каждого свои «−» и «+». Следующие рисунки сдвигаются, их длины и содержимое не меняются; кнопки «Всем кадрам» задают одну длину всем. Красную ручку на краю рисунка под плейхедом можно тянуть пальцем - край плашки слоя едет следом.|Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.
+Каждое изменение отменяется одним «Отменить», длины сохраняются в .tsproj.|Each change is undone with a single “Undo”; the lengths are saved in .tsproj.
 """
