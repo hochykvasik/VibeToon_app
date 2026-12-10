@@ -2330,18 +2330,23 @@ private fun FrameDurationsDialog(vm: MainViewModel, layerId: Int, onClose: () ->
         onDismissRequest = onClose,
         title = { Text("Длительность кадров") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Следующие кадры сдвигаются, рисунки и остальные длины сохраняются", fontSize = 12.sp)
-                Text("Всем кадрам:", fontSize = 12.sp)
+            // финальный аудит 0.8.7: ленивый список - на длинной покадровой (сотни и тысячи рисунков) строятся только
+            // видимые строки, а смена кадра на Play/протяжке перерисовывает только их
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                item { Text("Следующие кадры сдвигаются, рисунки и остальные длины сохраняются", fontSize = 12.sp) }
+                item { Text("Всем кадрам:", fontSize = 12.sp) }
+                item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (n in listOf(1, 2, 3, 4, 6, 8, 12)) OutlinedButton(onClick = { vm.setFrameCellLength(layerId, null, n) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
                         androidx.compose.material3.Text("$n", fontSize = 12.sp)
                     }
                 }
-                HorizontalDivider()
-                if (rows.isEmpty()) Text("У слоя нет своих рисунков")
-                for ((i, r) in rows.withIndex()) {
+                }
+                item { HorizontalDivider() }
+                if (rows.isEmpty()) item { Text("У слоя нет своих рисунков") }
+                items(rows.size) { i ->
+                    val r = rows[i]
                     val start = r[0]
                     val len = r[1]
                     val here = frame >= start && frame < start + len

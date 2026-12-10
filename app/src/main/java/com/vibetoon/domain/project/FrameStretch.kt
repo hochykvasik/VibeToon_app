@@ -61,11 +61,12 @@ object FrameStretch {
                    max: Int = DRAG_MAX): FrameRipple.Edit? {
         if (cells.isEmpty() || duration < 1 || lengths.isEmpty()) return null
         val sorted = cells.sortedBy { it.start }
+        val ends = FrameMath.endsSorted(sorted, duration)   // финальный аудит 0.8.7: O(n) вместо lengthOf на каждый рисунок
         val out = ArrayList<FrameCell>(sorted.size)
         var shift = 0L
         var target = -1
         for ((i, c) in sorted.withIndex()) {
-            val len0 = FrameMath.lengthOf(sorted, c, duration)
+            val len0 = (ends[i] - c.start).coerceAtLeast(1)
             val want = lengths[c.start]
             val start = c.start + shift
             if (start < 0 || start > Int.MAX_VALUE) return null
@@ -99,6 +100,7 @@ object FrameStretch {
     /** Строки листа «Длительность кадров»: (начало, длина) по порядку. */
     fun rows(cells: List<FrameCell>, duration: Int): List<IntArray> {
         val sorted = cells.sortedBy { it.start }
-        return sorted.map { intArrayOf(it.start, FrameMath.lengthOf(sorted, it, duration)) }
+        val ends = FrameMath.endsSorted(sorted, duration)   // финальный аудит 0.8.7: O(n) на длинной покадровой
+        return sorted.mapIndexed { i, c -> intArrayOf(c.start, (ends[i] - c.start).coerceAtLeast(1)) }
     }
 }

@@ -35,8 +35,10 @@ object GroupSpan {
         val s = clip.start.coerceIn(0, d - 1)
         var e = if (clip.loop) d else clip.end.coerceIn(s + 1, d)
         if (cells.isNotEmpty() && !clip.loop && clip.speed == 1f && !clip.reverse && !clip.freeze) {
-            val spans = FrameMath.spans(cells, d)
-            val last = spans.maxOfOrNull { it[1] } ?: e
+            // финальный аудит 0.8.7: концы за один проход, без массива на каждый рисунок
+            val ends = FrameMath.endsSorted(cells.sortedBy { it.start }, d)
+            var last = Int.MIN_VALUE
+            for (x in ends) if (x > last) last = x
             if (last in (s + 1) until e) e = last
         }
         return intArrayOf(s, e)
@@ -75,12 +77,44 @@ object GroupSpan {
 
     /** Плашка группы для таймлайна (см. описание объекта). Остальные поля - от ворот (если есть). */
     fun bar(groupId: Int, childrenOf: (Int) -> List<Int>, isGroup: (Int) -> Boolean, leaf: (Int) -> IntArray?,
-            gate: (Int) -> Clip?, duration: Int, fallbackLen: Int): Clip {
-        val own = gate(groupId)
-        val content = contentRange(groupId, childrenOf, isGroup, leaf, gate, duration)
-            ?: return own?.let { Clip.clamped(it.start, if (it.loop) duration else it.end, duration, it) } ?: fallback(duration, fallbackLen)
+            gate: (Int) -> Clip?, duration: Int, fallbackLen: Int): Clip =
+        barOf(contentRange(groupId, childrenOf, isGroup, leaf, gate, duration), gate(groupId), duration, fallbackLen)
+
+    /** Плашка группы по уже посчитанному содержимому [content] (null - пусто) и её воротам [own] - как [bar]. */
+    fun barOf(content: IntArray?, own: Clip?, duration: Int, fallbackLen: Int): Clip {
+        if (content == null) return own?.let { Clip.clamped(it.start, if (it.loop) duration else it.end, duration, it) } ?: fallback(duration, fallbackLen)
         val r = gated(content, own, duration)
         return (own ?: Clip(r[0], r[1])).copy(start = r[0], end = r[1], loop = false)
+    }
+
+    /**
+     * Финальный аудит 0.8.7: содержимое ([contentRange]) всех групп [groups] за один обход дерева - отрезок каждой
+     * вложенной группы и каждого слоя считается один раз (раньше - заново для каждого предка и ещё раз для плашки:
+     * O(групп × глубина) на большом персонаже). Для дерева без циклов результат тот же, что у [contentRange];
+     * повреждённый файл с циклом не зацикливает обход (группа «в работе» даёт null).
+     */
+    fun contentAll(groups: Collection<Int>, childrenOf: (Int) -> List<Int>, isGroup: (Int) -> Boolean,
+                   leaf: (Int) -> IntArray?, gate: (Int) -> Clip?, duration: Int): Map<Int, IntArray?> {
+        val memo = HashMap<Int, IntArray?>(groups.size * 2)
+        val busy = HashSet<Int>()
+        fun content(g: Int): IntArray? {
+            if (memo.containsKey(g)) return memo[g]
+            if (!busy.add(g)) return null
+            var s = Int.MAX_VALUE
+            var e = Int.MIN_VALUE
+            for (c in childrenOf(g)) {
+                val r = if (isGroup(c)) content(c)?.let { gated(it, gate(c), duration) } else leaf(c)
+                if (r == null || r.size < 2 || r[1] <= r[0]) continue
+                if (r[0] < s) s = r[0]
+                if (r[1] > e) e = r[1]
+            }
+            busy.remove(g)
+            val out = if (s == Int.MAX_VALUE) null else intArrayOf(s, e)
+            memo[g] = out
+            return out
+        }
+        for (g in groups) content(g)
+        return memo
     }
 
     /**
