@@ -2248,7 +2248,7 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                             .combinedClickable(
                                 onClick = {
                                     // 0.8.5: двойной тап по строке - «Имя слоя», как на таймлайне (RowTapGate); обычный тап - сразу
-                                    val t = if (multi || playing) null else rowTaps.onTap(l.id, android.os.SystemClock.uptimeMillis(), willToggle = r.isGroup)
+                                    val t = if (multi || vm.playing.value) null else rowTaps.onTap(l.id, android.os.SystemClock.uptimeMillis(), willToggle = r.isGroup)
                                     if (t != null && t.double) { if (t.revertToggle) vm.toggleGroup(l.id); renameFor = l.id }
                                     else if (multi) vm.toggleSelect(l.id) else if (r.isGroup) vm.toggleGroup(l.id) else vm.selectLayer(l.id)
                                 },

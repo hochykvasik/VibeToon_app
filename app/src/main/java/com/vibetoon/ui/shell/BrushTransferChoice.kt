@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -196,7 +197,7 @@ private fun QrFrameEditor(
                 // 0.8.5: касание найденного кода (окно обрезки нескольких кодов) - рамка встаёт вокруг него
                 .pointerInput(enabled, spots.size) {
                     if (!enabled || spots.isEmpty()) return@pointerInput
-                    androidx.compose.foundation.gestures.detectTapGestures { p ->
+                    detectTapGestures { p ->
                         val i = com.vibetoon.domain.qr.QrScan.hit(curSpots, p.x / size.width.coerceAtLeast(1), p.y / size.height.coerceAtLeast(1))
                         if (i >= 0) pickNow(i)
                     }
