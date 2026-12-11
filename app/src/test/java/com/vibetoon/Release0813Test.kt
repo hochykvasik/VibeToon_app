@@ -210,8 +210,9 @@ class Release0813Test {
         assertFalse("MeshFold удалён", file("src/main/java/com/vibetoon/domain/anim/MeshFold.kt").exists())
         val vm = kt("ui/MainViewModel.kt")
         assertFalse(vm.contains("MeshFold")); assertFalse(vm.contains("padUnfold(")); assertFalse(vm.contains("foldMemo"))
-        assertTrue(vm.contains("        val out = PuppetMath.addTo(m, v, pins, poff, w, h, sx, sy)\n        arapMemo[id] = ArapMemo("))
-        assertTrue(vm.contains("val pins0 = pinLayers[id] ?: return v"))
+        // 0.8.14: пины на своей сетке (V0), формы контроллеров сверху - так же без скрытых поправок
+        assertTrue(vm.contains("            val out = PuppetMath.addTo(m, v0, pins, poff, w, h, sx, sy)\n            arapMemo[id] = ArapMemo("))
+        assertTrue(vm.contains("val pins = pinLayers[id] ?: return if (pad) withPadDelta(id, m, frame, v0) else v0"))
         assertTrue(vm.contains("val touched = BrushMath.stroke(m, adj, live.second, w, h, pu, pv, u, v, radiusPx, 1f, _brushMode.value, bias)\n        if (touched.isEmpty()) return"))
         assertFalse(vm.contains("limitVertex"))
         assertFalse(kt("domain/anim/PadStudio.kt").contains("MeshFold"))

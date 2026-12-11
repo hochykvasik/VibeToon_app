@@ -354,7 +354,9 @@ class Release088ParamPadTest {
     // ================================================================ подключение в редакторе
 
     @Test fun betaToggleOffKeepsEditorAs087() {
-        assertTrue(vm.contains("val v = if (_padBeta.value && _pads.value.isNotEmpty()) withPadDelta(id, m, frame, v0) else v0"))
+        // 0.8.14: ΔV складывается поверх пинов (PadPins.compose); выключенная «Бета» или нет контроллеров - как в 0.8.7
+        assertTrue(vm.contains("val pad = _padBeta.value && _pads.value.isNotEmpty()"))
+        assertTrue(vm.contains("return if (pad) withPadDelta(id, m, frame, pinned) else pinned"))
         assertTrue(vm.contains("val padsExp = if (_padBeta.value) _pads.value else emptyList()"))
         assertTrue(vm.contains("if (padsExp.isNotEmpty()) com.vibetoon.domain.anim.ParamPadRig.sumOf(padsExp, lid, m.count, mf.toFloat())"))
         assertTrue(vm.contains("_padBeta.value && _pads.value.isNotEmpty() && padRig.delta("))

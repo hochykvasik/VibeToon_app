@@ -233,6 +233,32 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.14 (Бета): 2D-контроллер как в Live2D — без щели, слой зубов целиком, без упора в рамку, кисть в ключе
+
+Исправление по проверке 0.8.13 на устройстве; новых ключей `vt_app` и `.tsproj` нет.
+
+- **Итоговая сетка — `PadPins.compose`:** V = PIN(V0) + Σ w·ΔV. Подключено везде:
+  - VM `fullMeshOffsets`: ARAP/путь по V0 с кэшем `arapMemo`, затем `withPadDelta`;
+  - экспорт `buildSceneAt`;
+  - `PadStudio.visible`;
+  - `PadEditRef.visibleEdit`: PIN(сейчас) − PIN(начало), форма контроллера сокращается.
+
+  `PadPins.shift` остаётся только для показа и перетаскивания пина (`padShiftAt`).
+- **Трансформация при открытой панели:**
+  - `transformsNow`: id `PadXf.id(l)` из `base` даёт слой `l`, плюс `padXfLayers(pads)`;
+  - экспорт: `PadXf.sceneLayers(baseCopy.keys, pads)`.
+
+  Раньше слой без своих ключей и базы не попадал в кадр, и двигалась только точка опоры.
+- **Предел смещений — `domain/anim/DeformLimit`:**
+  - `SPAN` = 4 длины большей стороны слоя, одинаково по обеим осям в пикселях;
+  - на сцене `RENDER_SPAN` = 8 (через `meshAspect`);
+  - заменяет ±1,5 в `pinMove` и при перетаскивании вершины, ±2 в `setVertexOffsets` (кисть), `SHAPE_LIMIT` в `PadStudio.bake` и ±3 в `SceneBuilder.safe`.
+  
+  NaN/Inf → 0.
+- **Версия:** `versionCode` 94, `versionName` "0.8.14".
+- **Переводы:** новых строк нет, 3750 строк RU/EN/zh-CN/ja.
+- **Тесты:** `Release0814Test` (10); `Release0811Test`, `Release0813Test` обновлены.
+
 #### 0.8.13 (Бета): пины и «Кисть сетки» снова локальные — удалена скрытая «защита от складок»
 
 Критическое исправление по проверке 0.8.12 на устройстве; новых ключей `vt_app` и `.tsproj` нет.

@@ -51,8 +51,11 @@ class PadBake(
 object PadStudio {
     /** Точка ближе этой доли оси к узлу более мелкой сетки - ключ ложится в новый узел (0.5 ± 0.04 -> узел 0.5). */
     const val REFINE_TOL = 0.04f
-    /** Предел сдвига вершины в форме (доли слоя): защита от «улёта» при повреждённых данных. */
-    const val SHAPE_LIMIT = 1.5f
+    /**
+     * Предел сдвига вершины в форме у квадратного слоя (доли слоя): защита от «улёта» при повреждённых данных.
+     * 0.8.14: = [DeformLimit.SPAN]; у вытянутого слоя предел по короткой стороне больше (пиксели от большей стороны).
+     */
+    const val SHAPE_LIMIT = DeformLimit.SPAN
 
     /**
      * Узел для ADD KEY на кадре [frame]. Точка на узле - он сам. Между узлами: для каждой оси ищется наименьшее
@@ -158,7 +161,8 @@ object PadStudio {
             // 0.8.13: форма хранится ровно такой, какой её видно (без поправок): ключ и показ до записи совпадают
             val shape = FloatArray(count * 2) { k ->
                 val x = cur[k] + (edit?.getOrNull(k) ?: 0f)
-                if (x.isFinite()) x.coerceIn(-SHAPE_LIMIT, SHAPE_LIMIT) else 0f
+                // 0.8.14: предел - только от «улёта», в пикселях от большей стороны слоя (тонкая губа не упирается в рамку)
+                if (k % 2 == 0) DeformLimit.clamp(x, c.w, c.h) else DeformLimit.clamp(x, c.h, c.w)
             }
             n = n.withShape(c.layer, spot.node, shape, count)
             keyed += c.layer
@@ -196,10 +200,9 @@ object PadStudio {
     fun visible(pads: List<ParamPad>, c: PadLayerCtx, base: Map<Int, LayerTransform>, anim: Animation, frame: Int, fx: Boolean): FloatArray {
         val v0 = MeshMath.offsets(c.layer, c.mesh, frame, base, anim, fx)
         val d = ParamPadRig.sumOf(pads, c.layer, c.mesh.count, frame.toFloat())
-        val v = if (d == null) v0 else FloatArray(v0.size) { v0[it] + d[it] }
-        if (c.pins.isEmpty()) return v
-        val poff = PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
-        return PuppetMath.addTo(c.mesh, v, PadPins.shift(c.mesh, c.pins, d), poff, c.w, c.h, c.scaleX, c.scaleY)
+        val poff = if (c.pins.isEmpty()) FloatArray(0) else PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
+        // 0.8.14: как в Live2D - пины на своей сетке, формы ключей складываются сверху (PadPins.compose)
+        return PadPins.compose(c.mesh, v0, d, c.pins, poff, c.w, c.h, c.scaleX, c.scaleY)
     }
 }
 
@@ -237,6 +240,26 @@ object PadPins {
         if (k < 0 || k * 2 + 1 >= delta.size) return
         val x = delta[k * 2]; val y = delta[k * 2 + 1]
         if (x.isFinite() && y.isFinite()) { out[0] = x; out[1] = y }
+    }
+
+    /**
+     * 0.8.14: итоговая сетка слоя - как в Live2D: V = PIN(V0) + Σ w·ΔV. Пины (путь/ARAP) решаются на СВОИХ
+     * смещениях слоя [own] (база + ключи вершин), их поле сдвига от узла контроллера не зависит; формы ключей [delta]
+     * складываются сверху линейно.
+     *
+     * Раньше (0.8.11-0.8.13) покой пути ехал за формой (пин + ΔV в его точке), а вершины решались на видимой форме:
+     * поле пинов зависело от узла нелинейно. При открытии рта и между узлами смещения пинов в базе давали РАЗНЫЙ сдвиг
+     * на каждом промежуточном положении - кусок губы «уезжал» вместе с пинами, у соседних слоёв (кожа, зубы) без пинов
+     * появлялась щель. Теперь поле пинов одно на все узлы: интерполяция - ровно смесь записанных форм, без «убегания».
+     * Пин по-прежнему рисуется и тянется на видимой губе: ближайшая к пину вершина = V0 + смещение пина + ΔV в ней.
+     * [delta] null/другой длины - только пины (как в 0.8.7); пинов нет - [own] + [delta]. Решение пинов - то же
+     * [PuppetMath.addTo] (локальное, без скрытых поправок, 0.8.13).
+     */
+    fun compose(mesh: Mesh, own: FloatArray, delta: FloatArray?, pins: List<Pin>, pinOff: FloatArray, w: Float, h: Float,
+                scaleX: Float = 1f, scaleY: Float = 1f): FloatArray {
+        val p = if (pins.isEmpty() || pinOff.size < pins.size * 2) own else PuppetMath.addTo(mesh, own, pins, pinOff, w, h, scaleX, scaleY)
+        if (delta == null || delta.size != p.size) return p
+        return FloatArray(p.size) { k -> (p[k] + delta[k]).let { if (it.isFinite()) it else p[k] } }
     }
 
     /** Пины в покое на форме [delta]: (u + ΔV, v + ΔV) в точке каждого пина. null/пусто/нулевой сдвиг - те же [pins]. */

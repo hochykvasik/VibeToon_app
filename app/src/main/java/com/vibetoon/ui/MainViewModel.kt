@@ -4592,9 +4592,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Warp и пинов из base и дорожек - десятки тысяч лишних вычислений трансформации на каждом кадре Play/скраббинга.
         val node = com.vibetoon.domain.render.SceneHotPath::isNodeId
         val gaps = cellGapIds(_frame.value)   // спринт 51: рисунок закончился своей длиной - до следующего пусто
+        val padOn = _padBeta.value
         val ids = HashSet<Int>().apply {
             addAll(gaps)
-            for (id in base.keys) if (node(id)) add(id)
+            // 0.8.14 (Бета): слой с незаписанной трансформацией 2D-контроллера (запись PadXf.id в base) - тоже в сцене:
+            // раньше слой без своих ключей/базы (нижние зубы) не попадал сюда - ехала только точка опоры, а не слой
+            for (id in base.keys) if (node(id)) add(id) else if (padOn && com.vibetoon.domain.anim.PadXf.isId(id)) add(com.vibetoon.domain.anim.PadXf.layerOf(id))
+            if (padOn && _pads.value.isNotEmpty()) addAll(padXfLayers(_pads.value))   // слои с трансформациями в ключах узлов
             for (id in override.keys) if (node(id)) add(id)
             for (id in _animation.value.tracks.keys) if (node(id)) add(id)
             addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); for (g in ghosts) add(g.id)   // 0.7.8: без промежуточного списка
@@ -16971,22 +16975,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun fullMeshOffsets(id: Int, m: Mesh, frame: Int, fx: Boolean): FloatArray {
         val v0 = brushLive?.takeIf { it.first == id && it.second.size == m.count * 2 }?.second ?: MeshMath.offsets(id, m, frame, base, _animation.value, fx, meshTrackCache)
         // 0.8.8 (Бета): + ΔV 2D-контроллеров слоя (V = V0 + ΔV, без накопления); выключено или контроллеров нет - как в 0.8.7
-        val v = if (_padBeta.value && _pads.value.isNotEmpty()) withPadDelta(id, m, frame, v0) else v0
-        val pins0 = pinLayers[id] ?: return v
-        val (w, h) = layerSize(id) ?: return v
-        val poff = PuppetMath.offsets(id, pins0.size, frame, base, _animation.value, fx)
-        // 0.8.11 (Бета): покой пути через пины - на видимой форме контроллера (пин + ΔV в его точке, см. PadPins): у
-        // открытого рта путь лежит на открытой губе, сдвиг пина не ломает уголки. Без форм - тот же список пинов
-        val pins = if (v === v0) pins0 else com.vibetoon.domain.anim.PadPins.shift(m, pins0, padRig.delta(_pads.value, id, m.count, frame.toFloat()))
+        val pad = _padBeta.value && _pads.value.isNotEmpty()
+        val pins = pinLayers[id] ?: return if (pad) withPadDelta(id, m, frame, v0) else v0
+        val (w, h) = layerSize(id) ?: return if (pad) withPadDelta(id, m, frame, v0) else v0
+        val poff = PuppetMath.offsets(id, pins.size, frame, base, _animation.value, fx)
+        // 0.8.14 (Бета): как в Live2D - V = PIN(V0) + ΔV (PadPins.compose): пины решаются на своей сетке слоя, формы
+        // контроллеров складываются сверху. Поле пинов не зависит от узла - между узлами нет «убегания» куска губы за
+        // пинами и щели с соседними слоями. Решение пинов не пересчитывается при движении точки контроллера (кэш по V0).
         // pushScene вызывается на каждый кадр и жест; ARAP-решение пересчитывается только если сетка, пины или их смещения изменились
         // спринт 43: путь через пины считается с учётом масштаба слоя (нормали верны у растянутого слоя)
         val lt = effective(id); val sx = lt.scaleX; val sy = lt.scaleY
         val hit = arapMemo[id]
-        if (hit != null && hit.mesh === m && (hit.pins === pins || hit.pins == pins) && hit.w == w && hit.h == h && hit.sx == sx && hit.sy == sy && hit.v.contentEquals(v) && hit.poff.contentEquals(poff)) return hit.out
-        // 0.8.13: сдвиг пинов - строго локальный, как в 0.8.11 (без скрытой «защиты от складок», она двигала всю сетку)
-        val out = PuppetMath.addTo(m, v, pins, poff, w, h, sx, sy)
-        arapMemo[id] = ArapMemo(m, pins, v.copyOf(), poff, w, h, sx, sy, out)
-        return out
+        val pinned = if (hit != null && hit.mesh === m && (hit.pins === pins || hit.pins == pins) && hit.w == w && hit.h == h && hit.sx == sx && hit.sy == sy && hit.v.contentEquals(v0) && hit.poff.contentEquals(poff)) hit.out
+        else {
+            // 0.8.13: сдвиг пинов - строго локальный, как в 0.8.11 (без скрытой «защиты от складок», она двигала всю сетку)
+            val out = PuppetMath.addTo(m, v0, pins, poff, w, h, sx, sy)
+            arapMemo[id] = ArapMemo(m, pins, v0.copyOf(), poff, w, h, sx, sy, out)
+            out
+        }
+        return if (pad) withPadDelta(id, m, frame, pinned) else pinned
     }
 
     /**
@@ -17095,7 +17102,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // смещение, при котором пин оказывается под пальцем (в долях слоя), с защитой от «улёта»
         // 0.8.10: за вычетом сдвига 2D-контроллера в точке пина - пин, нарисованный на губе, остаётся под пальцем
         val sh = meshLayers[t]?.let { padShiftAt(t, it, p.u, p.v) }
-        setPinOffset(t, k, (u - p.u - (sh?.get(0) ?: 0f)).coerceIn(-1.5f, 1.5f), (v - p.v - (sh?.get(1) ?: 0f)).coerceIn(-1.5f, 1.5f))
+        // 0.8.14: пин идёт за пальцем и за жёлтую рамку (как в Live2D) - предел только от «улёта» (DeformLimit)
+        val (lw, lh) = layerSize(t) ?: (1f to 1f)
+        setPinOffset(t, k, com.vibetoon.domain.anim.DeformLimit.clamp(u - p.u - (sh?.get(0) ?: 0f), lw, lh),
+            com.vibetoon.domain.anim.DeformLimit.clamp(v - p.v - (sh?.get(1) ?: 0f), lh, lw))
         pushScene()
         markDirty()
     }
@@ -18539,10 +18549,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun setVertexOffsets(t: Int, m: Mesh, offsets: Map<Int, Pair<Float, Float>>) {
         if (offsets.isEmpty()) return
         val changes = HashMap<Int, LayerTransform>(offsets.size)
+        val (lw, lh) = layerSize(t) ?: (1f to 1f)
         for ((k, o) in offsets) {
             // защита от NaN и от «улёта» вершины при быстром жесте: смещение держим в разумных пределах
-            val ox = if (o.first.isFinite()) o.first.coerceIn(-2f, 2f) else 0f
-            val oy = if (o.second.isFinite()) o.second.coerceIn(-2f, 2f) else 0f
+            // 0.8.14: предел - в пикселях от большей стороны слоя (DeformLimit): тонкая губа не упирается в жёлтую рамку
+            val ox = com.vibetoon.domain.anim.DeformLimit.clamp(o.first, lw, lh)
+            val oy = com.vibetoon.domain.anim.DeformLimit.clamp(o.second, lh, lw)
             val id = MeshMath.vertexId(t, k)
             // 0.8.12 (Бета): 2D-контроллер открыт - вершина не пишет ключ сетки на таймлайн (нет ромба), правка ждёт ADD KEY
             if (padHoldMesh()) { base[id] = com.vibetoon.domain.anim.PadHold.bind(ox, oy, _animation.value.tracks[id], _frame.value, _fx.value); continue }
@@ -19216,7 +19228,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 oy = com.vibetoon.domain.anim.LayerKeyFlow.vertexTarget(v, m.v(k), shown[k * 2 + 1], own[k * 2 + 1])
             }
         }
-        ox = ox.coerceIn(-1.5f, 1.5f); oy = oy.coerceIn(-1.5f, 1.5f)
+        // 0.8.14: без упора в рамку выделения - предел только от «улёта» (DeformLimit, пиксели от большей стороны)
+        val (lw, lh) = layerSize(t) ?: (1f to 1f)
+        ox = com.vibetoon.domain.anim.DeformLimit.clamp(ox, lw, lh); oy = com.vibetoon.domain.anim.DeformLimit.clamp(oy, lh, lw)
         checkpoint("mesh$t-$k")
         // FX выкл: меняется Bind Pose сетки; FX вкл: ключ кадра с исходной формой на кадре 0 (спринт 41)
         setVertexOffsets(t, m, mapOf(k to (ox to oy)))
@@ -22124,7 +22138,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 51: рисунки со своей длиной - в пустом промежутке слой не виден и в экспорте
         val heldCells = media.filter { it.kind == MediaKind.IMAGE && it.cells.any { c -> c.hold > 0 } }.associate { it.id to it.cells }
         val durExp = st.durationFrames
-        val ids = baseCopy.keys + anim.tracks.keys.filter { it >= 0 } + clipsCopy.keys + fxIdsExp + adjCopy.keys + hiddenExp + outsideIds + neutral + ownedExp + heldCells.keys
+        // 0.8.14 (Бета): слои с незаписанной трансформацией и трансформациями ключей контроллеров - как на холсте
+        val padXfIdsExp: Set<Int> = if (_padBeta.value) com.vibetoon.domain.anim.PadXf.sceneLayers(baseCopy.keys, _pads.value) else emptySet()
+        val ids = baseCopy.keys + padXfIdsExp + anim.tracks.keys.filter { it >= 0 } + clipsCopy.keys + fxIdsExp + adjCopy.keys + hiddenExp + outsideIds + neutral + ownedExp + heldCells.keys
         val r = roots; val cw = canvasW; val ch = canvasH; val f = fit; val tids = textIds; val lnk = (if (neutral.isEmpty()) _links.value else _links.value - neutral).let { l -> if (symMembers0 != null) com.vibetoon.domain.project.SymbolBoneLink.snapshotLinks(l, symMembers0) else l }; val bnd = boneHeads(); val wl = warpLayers; val indep = independentBones(); val ml = meshLayers; val mcExp = meshCells; val cellsExp = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells }; val pl = perspLayers; val btl = boneTails(); val sk = effectiveSkins(); val tl = turbLayers; val fxlAll = if (snapCtx == null || symbol == null) fxLayers else com.vibetoon.domain.project.SymbolPlacement.snapshotFx(fxLayers, symbolMembers(symbol), snapCtx.second, neutral); val fxl = com.vibetoon.domain.project.EffectScope.enabledOnly(fxlAll); val camId = if (symbol != null) -1 else cameraIdNow(); val pinl = pinLayers; val lsz = layers.associate { it.id to (it.width.toFloat() to it.height.toFloat()) }
         // 0.8.8 (Бета): формы 2D-контроллеров в экспорте - те же, что на холсте (выключено - пусто, как в 0.8.7)
         val padsExp = if (_padBeta.value) _pads.value else emptyList()
@@ -22253,13 +22269,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val mf = com.vibetoon.domain.anim.TimeQuant.deformFrame(lid, pf, tqExp)   // 0.7.1: сетка - на ступенчатом кадре, как на холсте
                     val v = MeshMath.offsets(lid, m, mf, baseCopy, anim, true)
                     val dExp = (if (padsExp.isNotEmpty()) com.vibetoon.domain.anim.ParamPadRig.sumOf(padsExp, lid, m.count, mf.toFloat()) else null)?.takeIf { it.size == v.size }
-                    dExp?.let { d -> for (k in v.indices) v[k] += d[k] }
-                    // 0.8.11: пины - на видимой форме контроллера, как на холсте (PadPins)
-                    val ps = pinl[lid]?.let { com.vibetoon.domain.anim.PadPins.shift(m, it, dExp) }
+                    // 0.8.14: как на холсте - V = PIN(V0) + ΔV (PadPins.compose), пины на своей сетке, формы сверху
+                    val ps = pinl[lid]
                     val sz = lsz[lid]
                     m to (if (ps != null && sz != null) anim.evaluate(lid, mf, baseCopy[lid]).let { lt ->
-                        PuppetMath.addTo(m, v, ps, PuppetMath.offsets(lid, ps.size, mf, baseCopy, anim, true), sz.first, sz.second, lt.scaleX, lt.scaleY)
-                    } else v)
+                        com.vibetoon.domain.anim.PadPins.compose(m, v, dExp, ps, PuppetMath.offsets(lid, ps.size, mf, baseCopy, anim, true), sz.first, sz.second, lt.scaleX, lt.scaleY)
+                    } else { dExp?.let { d -> for (k in v.indices) v[k] += d[k] }; v })
                 }.let { mm: Map<Int, Pair<Mesh, FloatArray>> ->   // 0.6.5: копии «Отголосков» слоя с сеткой - сетка в позе кадра копии (как на холсте)
                     if (echoExp.isEmpty() || ml.isEmpty()) mm else HashMap<Int, Pair<Mesh, FloatArray>>(mm).apply {
                         for (c in echoExp) {
