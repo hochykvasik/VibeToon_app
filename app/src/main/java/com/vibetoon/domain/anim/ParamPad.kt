@@ -220,6 +220,31 @@ class ParamPad(
     }
 }
 
+/**
+ * 0.8.9 (Бета): готовые наборы параметров, как в Live2D: «Рот» (Mouth Form × Mouth Open), «Гласные» (MOUTH A/I/U/E/O
+ * на одной оси), «Глаз» (Eyeball X × Eyeball Y), «Ползунок» (одна ось 0..1) и «Свой 2D» (X × Y, 3×3). Имена осей и
+ * подписи узлов потом свободно меняются («Оси и деления…», «Подпись узла…»). Старт точки - нейтраль набора: у рта и
+ * своего 2D - внизу посередине (рот закрыт), у глаза - в центре (взгляд прямо), у одной оси - в начале.
+ */
+enum class PadPreset(val title: String, val xName: String, val xDiv: Int, val xLabels: List<String>,
+                     val yName: String, val yDiv: Int, val yLabels: List<String>, val startU: Float, val startV: Float) {
+    CUSTOM("Свой 2D (X × Y)", "X", 2, emptyList(), "Y", 2, emptyList(), ParamPad.START_U, ParamPad.START_V),
+    MOUTH("Рот: Mouth Form × Mouth Open", "Mouth Form", 2, listOf("-1", "0", "1"), "Mouth Open", 1, listOf("0", "1"), 0.5f, 0f),
+    VOWELS("Гласные: MOUTH A I U E O", "Vowel", 5, listOf("—", "A", "I", "U", "E", "O"), "", 0, emptyList(), 0f, 0f),
+    EYEBALL("Глаз: Eyeball X × Eyeball Y", "Eyeball X", 2, listOf("-1", "0", "1"), "Eyeball Y", 2, listOf("-1", "0", "1"), 0.5f, 0.5f),
+    SLIDER("Ползунок: одна ось 0..1", "Param", 1, listOf("0", "1"), "", 0, emptyList(), 0f, 0f);
+
+    /** Новый контроллер набора с привязанными слоями [layers]. Имя по умолчанию - название набора без пояснения. */
+    fun create(id: Int, name: String, layers: List<Int>): ParamPad {
+        val base = ParamPad.create(id, name, layers, xName, yName.ifEmpty { "Y" }, xDiv, yDiv)
+        return base.copy(x = base.x.copy(labels = xLabels.take(base.x.nodes), value = ParamPadMath.clamp01(startU)),
+            y = base.y.copy(labels = yLabels.take(base.y.nodes), value = if (base.y.divisions == 0) 0f else ParamPadMath.clamp01(startV)))
+    }
+
+    /** Короткое имя для контроллера: до двоеточия. */
+    val shortName: String get() = title.substringBefore(':').substringBefore(" (")
+}
+
 /** Математика контроллера: веса узлов (3 шага), ключи таймлайна, смена сетки делений. Без выделений памяти в горячем пути. */
 object ParamPadMath {
     /** Точка ближе этой доли деления к узлу считается стоящей на узле (погрешность float). */
@@ -576,49 +601,92 @@ class ParamPadRig {
  * Начало правки формы: смещения вершин слоя (ручные в base и дорожки ключей) в момент выбора узла. ADD KEY берёт
  * разницу «сейчас − начало» (правка инструментами Mesh), переносит её в форму узла и возвращает вершины слоя к началу -
  * правка не удваивается (V = V0 + ΔV), анимация других слоёв не трогается.
+ *
+ * 0.8.9: вместе с вершинами запоминаются смещения пинов слоя (губа, оттянутая пинами, - тоже правка формы). Раньше
+ * ADD KEY видел только вершины: форма ключа выходила нулевой, а изгиб пинами оставался на слое навсегда - точка
+ * контроллера ничего не анимировала. Теперь в форму идёт итоговая (видимая) сетка, пины возвращаются к началу.
  */
 class PadEditRef private constructor(
     val layer: Int,
     val mesh: Mesh,
     private val base: Array<com.vibetoon.domain.render.LayerTransform?>,
-    private val tracks: Array<AnimationTrack?>
+    private val tracks: Array<AnimationTrack?>,
+    private val pinBase: Array<com.vibetoon.domain.render.LayerTransform?> = arrayOfNulls(PuppetMath.MAX_PINS),
+    private val pinTracks: Array<AnimationTrack?> = arrayOfNulls(PuppetMath.MAX_PINS)
 ) {
     /** Правка с начала: сейчас − начало, 2 числа на вершину (на кадре [frame]). */
     fun edit(frame: Int, fx: Boolean, nowBase: Map<Int, com.vibetoon.domain.render.LayerTransform>, nowAnim: Animation): FloatArray {
         val out = FloatArray(mesh.count * 2)
-        for (k in 0 until mesh.count) {
-            val id = MeshMath.vertexId(layer, k)
-            var dx = (nowBase[id]?.dx ?: 0f) - (base[k]?.dx ?: 0f)
-            var dy = (nowBase[id]?.dy ?: 0f) - (base[k]?.dy ?: 0f)
-            if (fx) {
-                nowAnim.tracks[id]?.evaluate(frame)?.let { dx += it.dx; dy += it.dy }
-                tracks[k]?.evaluate(frame)?.let { dx -= it.dx; dy -= it.dy }
-            }
-            out[k * 2] = if (dx.isNaN()) 0f else dx
-            out[k * 2 + 1] = if (dy.isNaN()) 0f else dy
-        }
+        for (k in 0 until mesh.count) diff(MeshMath.vertexId(layer, k), base[k], tracks[k], frame, fx, nowBase, nowAnim, out, k)
         return out
     }
 
-    /** Вернуть вершины слоя к началу правки: [base] меняется на месте, возвращается анимация с прежними дорожками вершин. */
+    /** 0.8.9: правка пинов с начала (сейчас − начало), 2 числа на пин, [count] пинов. */
+    fun pinEdit(count: Int, frame: Int, fx: Boolean, nowBase: Map<Int, com.vibetoon.domain.render.LayerTransform>, nowAnim: Animation): FloatArray {
+        val n = count.coerceIn(0, PuppetMath.MAX_PINS)
+        val out = FloatArray(n * 2)
+        for (k in 0 until n) diff(PuppetMath.pinId(layer, k), pinBase[k], pinTracks[k], frame, fx, nowBase, nowAnim, out, k)
+        return out
+    }
+
+    private fun diff(id: Int, b0: com.vibetoon.domain.render.LayerTransform?, t0: AnimationTrack?, frame: Int, fx: Boolean,
+                     nowBase: Map<Int, com.vibetoon.domain.render.LayerTransform>, nowAnim: Animation, out: FloatArray, k: Int) {
+        var dx = (nowBase[id]?.dx ?: 0f) - (b0?.dx ?: 0f)
+        var dy = (nowBase[id]?.dy ?: 0f) - (b0?.dy ?: 0f)
+        if (fx) {
+            nowAnim.tracks[id]?.evaluate(frame)?.let { dx += it.dx; dy += it.dy }
+            t0?.evaluate(frame)?.let { dx -= it.dx; dy -= it.dy }
+        }
+        out[k * 2] = if (dx.isNaN()) 0f else dx
+        out[k * 2 + 1] = if (dy.isNaN()) 0f else dy
+    }
+
+    /** Есть ли незаписанная правка (вершины или [pinCount] пинов сдвинуты с начала правки). */
+    fun hasEdit(pinCount: Int, frame: Int, fx: Boolean, nowBase: Map<Int, com.vibetoon.domain.render.LayerTransform>, nowAnim: Animation): Boolean =
+        edit(frame, fx, nowBase, nowAnim).any { kotlin.math.abs(it) > EDIT_EPS } ||
+            pinEdit(pinCount, frame, fx, nowBase, nowAnim).any { kotlin.math.abs(it) > EDIT_EPS }
+
+    /** Вернуть вершины и пины слоя к началу правки: [base] меняется на месте, возвращается анимация с прежними дорожками. */
     fun restore(base: MutableMap<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): Animation {
         var tracksOut: HashMap<Int, AnimationTrack>? = null
-        for (k in 0 until mesh.count) {
-            val id = MeshMath.vertexId(layer, k)
-            val b = this.base[k]
+        fun back(id: Int, b: com.vibetoon.domain.render.LayerTransform?, old: AnimationTrack?) {
             if (b == null) base.remove(id) else base[id] = b
-            val cur = anim.tracks[id]; val old = tracks[k]
+            val cur = anim.tracks[id]
             if (cur !== old) {
                 val m = tracksOut ?: HashMap(anim.tracks).also { tracksOut = it }
                 if (old == null) m.remove(id) else m[id] = old
             }
         }
+        for (k in 0 until mesh.count) back(MeshMath.vertexId(layer, k), this.base[k], tracks[k])
+        for (k in 0 until PuppetMath.MAX_PINS) back(PuppetMath.pinId(layer, k), pinBase[k], pinTracks[k])
         return tracksOut?.let { anim.copy(tracks = it) } ?: anim
     }
 
     companion object {
+        /** Меньше этого сдвиг вершины/пина (доли слоя) - не правка. */
+        const val EDIT_EPS = 1e-5f
+
         fun capture(layer: Int, mesh: Mesh, base: Map<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): PadEditRef =
-            PadEditRef(layer, mesh, Array(mesh.count) { base[MeshMath.vertexId(layer, it)] }, Array(mesh.count) { anim.tracks[MeshMath.vertexId(layer, it)] })
+            PadEditRef(layer, mesh, Array(mesh.count) { base[MeshMath.vertexId(layer, it)] }, Array(mesh.count) { anim.tracks[MeshMath.vertexId(layer, it)] },
+                Array(PuppetMath.MAX_PINS) { base[PuppetMath.pinId(layer, it)] }, Array(PuppetMath.MAX_PINS) { anim.tracks[PuppetMath.pinId(layer, it)] })
+
+        /**
+         * 0.8.9: правка формы с учётом пинов - разница ИТОГОВОЙ сетки (вершины + деформация пинов/пути) «сейчас» и «в
+         * начале правки» при той же добавке контроллера [pad] на узле. [own] - свои смещения вершин сейчас (base + ключи),
+         * [edit] - их правка с начала; [pinOff] - смещения пинов сейчас, [pinEdit] - их правка. Без пинов или если пины не
+         * двигались и сетка та же - ровно [edit] (как в 0.8.8). Нечисловое - 0.
+         */
+        fun visibleEdit(mesh: Mesh, own: FloatArray, edit: FloatArray, pad: FloatArray, pins: List<Pin>, pinOff: FloatArray, pinEdit: FloatArray,
+                        w: Float, h: Float, scaleX: Float = 1f, scaleY: Float = 1f): FloatArray {
+            val len = mesh.count * 2
+            if (pins.isEmpty() || own.size < len || edit.size < len || pad.size < len || pinOff.size < pins.size * 2 || pinEdit.size < pins.size * 2) return edit
+            val nowV = FloatArray(len) { own[it] + pad[it] }
+            val startV = FloatArray(len) { own[it] - edit[it] + pad[it] }
+            val startP = FloatArray(pins.size * 2) { pinOff[it] - pinEdit[it] }
+            val now = PuppetMath.addTo(mesh, nowV, pins, pinOff, w, h, scaleX, scaleY)
+            val start = PuppetMath.addTo(mesh, startV, pins, startP, w, h, scaleX, scaleY)
+            return FloatArray(len) { k -> (now[k] - start[k]).let { if (it.isFinite()) it else 0f } }
+        }
     }
 }
 

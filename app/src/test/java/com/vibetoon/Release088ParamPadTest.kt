@@ -402,7 +402,8 @@ class Release088ParamPadTest {
         assertTrue(doc("testing/TESTING_GUIDE_RU.md").contains("## 143. 0.8.8"))
         assertTrue(doc("CHANGELOG_RU.md").contains("Резервная копия вручную"))
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionName = \"0.8.8\""))
-        assertTrue(gradle.contains("versionCode = 88"))
+        // 0.8.9 - исправления 2D-контроллера поверх 0.8.8: версия 0.8.8 или новее
+        assertTrue(Regex("versionName = \"0\\.8\\.[89]\"").containsMatchIn(gradle))
+        assertTrue(Regex("versionCode = (8[89]|9\\d)\\b").containsMatchIn(gradle))
     }
 }

@@ -233,6 +233,19 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.9 (Бета): форма ключа с учётом пинов, путь пинов с двумя закреплёнными концами, наборы параметров
+
+Исправления 2D-контроллера; новых ключей `vt_app` и `.tsproj` нет (наборы и подписи — существующие поля `paramPads`).
+
+- **`PadEditRef`:** кроме вершин запоминает base и дорожки всех `MAX_PINS` пинов слоя (`PuppetMath.pinId`); `pinEdit(count, frame, fx, base, anim)`, `hasEdit(pinCount, …)` (`EDIT_EPS` 1e-5), `restore` возвращает и вершины, и пины. `PadEditRef.visibleEdit(mesh, own, edit, pad, pins, pinOff, pinEdit, w, h, sx, sy)` = `addTo(own + pad, pins, pinOff) − addTo(own − edit + pad, pins, pinOff − pinEdit)`; без пинов — ровно `edit` (поведение 0.8.8).
+- **VM:** `padAddKey(only: Int? = null)` → `padVisibleEdit` (размер и масштаб слоя — как в `fullMeshOffsets`); `only` — только этот слой, начало правки остальных слоёв сохраняется. `padRecapture` (не force): точка ушла на другой узел при незаписанной правке (`padPending`) — начало правки не сбрасывается, подсказка. `padHasPending`, `padStatus` — напоминание. `hitMeshOffsets` у слоя с формами (`padTouches`) — `fullMeshOffsets`. `padCreate(preset)`, `padEditLayer(layer)` (= `selectLayer`), `padEditingLayer()`, `padRenameNode(id, node, x, y)` (через `padSetAxes`, одна запись Undo).
+- **Путь пинов:** `PinChains.pathOrder(pins, g, w, h)` — кратчайший незамкнутый путь (перебор до 7 точек, дальше ближайший сосед + 2-opt), применяется, если путь по порядку добавления длиннее в `REORDER_RATIO` (1.25) раза; корень — конец у первого добавленного пина. Считается один раз при привязке (`PathCache.order`), `links(pins, w, h)` — в том же порядке. `PuppetMath.anchorOf(po, order, w, h)` — 1, если кончик стоит, а двигаются другие точки; 0, если кончик сдвинут ≥ `ANCHOR_TIP_RATIO` (0.5) от наибольшего сдвига (smoothstep). `PathDeformer.deform(q, b, cur, anchor, points)`: `s = s_rest + anchor·(remap(s_rest) − s_rest)` — `PathMath.knots` (длины дуги в точках пути) и `PathMath.remap` (участки между соседними точками пропорционально, за концами 1:1); мягкий корень `along + anchor·(1 − along)`. `Binding.rest` — исходная кривая. По умолчанию (`anchor` 0) — прежний расчёт пряди.
+- **`PadPreset`** (`domain/anim/ParamPad.kt`): `CUSTOM`, `MOUTH`, `VOWELS`, `EYEBALL`, `SLIDER` — имена осей, деления, подписи, старт; `create(id, name, layers)`, `shortName`.
+- **UI (`ParamPadOverlay.kt`):** узлы — залитый круг 7 dp с белой каймой / половина заливки (`drawArc`) / кольцо 4 dp; активный узел — кольцо 12 dp × 3 dp; точка — с перекрестьем. `LayerChips` («Править слой:»), `PresetDialog`, `NodeLabelDialog`, пункт «ADD KEY только для слоя «…»», тап по имени оси — «Оси и деления».
+- **Версия:** `versionCode` 89, `versionName` "0.8.9".
+- **Переводы:** +19 строк, RU/EN/zh-CN/ja, всего 3735.
+- **Тесты:** `Release089Test` (13).
+
 #### 0.8.8 (Бета): 2D-контроллер параметров, несколько слоёв Mesh на одном ключе
 
 Контроллер меняет несколько слоёв сразу; точка нового контроллера стоит внизу посередине.

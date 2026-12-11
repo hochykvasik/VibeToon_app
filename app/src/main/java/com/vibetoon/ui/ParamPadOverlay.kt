@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -62,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibetoon.domain.anim.PadAxis
+import com.vibetoon.domain.anim.PadPreset
 import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadMath
 import com.vibetoon.ui.i18n.L
@@ -87,11 +90,12 @@ fun ParamPadOverlay(vm: MainViewModel) {
     // подсказка зависит от слоёв и сеток: перечитывается после любой сборки сцены и смены сетки
     val rev by vm.sceneRev.collectAsStateWithLifecycle()
     val meshOv by vm.meshOverlay.collectAsStateWithLifecycle()
+    val selLayer by vm.selected.collectAsStateWithLifecycle()   // 0.8.9: какой привязанный слой сейчас правится
     val p = pads.firstOrNull { it.id == activeId }
     val status = remember(p, rev, meshOv, pads.size) { vm.padStatus(p) }
     val ready = remember(p, rev, meshOv) { vm.padReady(p) }
     var pos by remember { mutableStateOf(Offset(12f, 120f)) }
-    var dialog by remember { mutableStateOf(0) }   // 1 имя, 2 оси, 3 слой, 4 удалить контроллер
+    var dialog by remember { mutableStateOf(0) }   // 1 имя, 2 оси, 3 слой, 4 удалить контроллер, 5 новый (набор), 6 подпись узла
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val areaW = maxWidth.value; val areaH = maxHeight.value
         val w = 252f
@@ -123,7 +127,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                             modifier = Modifier.fillMaxWidth().clickable { pick = true }.padding(horizontal = 4.dp, vertical = 6.dp))
                         DropdownMenu(pick, { pick = false }) {
                             for (q in pads) DropdownMenuItem(text = { Text((if (q.id == activeId) "● " else "") + q.name, fontSize = 13.sp) }, onClick = { pick = false; vm.padSelect(q.id) })
-                            DropdownMenuItem(text = { Text("Новый контроллер", fontSize = 13.sp) }, onClick = { pick = false; vm.padCreate() })
+                            DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { pick = false; dialog = 5 })
                         }
                     }
                     if (p != null) IconButton({ vm.padToggleLink(p.id) }, Modifier.size(30.dp)) {
@@ -134,12 +138,17 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     Box {
                         IconButton({ menu = true }, Modifier.size(30.dp)) { Icon(Icons.Default.Menu, L("Меню контроллера"), Modifier.size(18.dp)) }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(text = { Text("Новый контроллер", fontSize = 13.sp) }, onClick = { menu = false; vm.padCreate() })
+                            DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 5 })
                             if (p != null) {
                                 DropdownMenuItem(text = { Text("Переименовать…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 1 })
                                 DropdownMenuItem(text = { Text("Оси и деления…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 2 })
-                                DropdownMenuItem(text = { Text("Слои с сеткой…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 3 })
                                 val node = vm.padNodeNow(p)
+                                DropdownMenuItem(text = { Text("Подпись узла…", fontSize = 13.sp) }, enabled = node >= 0, onClick = { menu = false; dialog = 6 })
+                                DropdownMenuItem(text = { Text("Слои с сеткой…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 3 })
+                                // 0.8.9: ключ только для выбранного слоя - поправить одну сетку, не трогая формы остальных
+                                val only = selLayer?.takeIf { p.targets.size > 1 && p.target(it) != null }
+                                if (only != null) DropdownMenuItem(text = { Text(L("ADD KEY только для слоя") + " «" + vm.layerName(only) + "»", fontSize = 13.sp) },
+                                    enabled = node >= 0 && ready, onClick = { menu = false; vm.padAddKey(only) })
                                 DropdownMenuItem(text = { Text("Удалить ключ", fontSize = 13.sp) }, enabled = node >= 0 && p.isKeyed(node), onClick = { menu = false; vm.padDeleteShape() })
                                 DropdownMenuItem(text = { Text("Удалить контроллер", fontSize = 13.sp) }, onClick = { menu = false; dialog = 4 })
                             }
@@ -153,9 +162,10 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     val node = ParamPadMath.nodeAt(p, u, v)
                     val dur = anim.settings.durationFrames.coerceAtLeast(1)
                     if (p.linked && p.y.divisions > 0) {
-                        Text(p.y.name + " ↑", fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp))
+                        // 0.8.9: тап по имени оси - переименовать оси и узлы
+                        Text(p.y.name + " ↑", fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp).clickable { dialog = 2 })
                         PadArea(vm, p, u, v, node)
-                        Text("→ " + p.x.name, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(end = 10.dp))
+                        Text("→ " + p.x.name, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(end = 10.dp).clickable { dialog = 2 })
                         KeyStrip(vm, p.x, frame, dur)
                         KeyStrip(vm, p.y, frame, dur)
                     } else {
@@ -170,6 +180,8 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     }
                     Text(nodeText + if (node >= 0 && p.isKeyed(node)) "  ● " + p.layersKeyedAt(node) + "/" + p.targets.size else "", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
+                    // 0.8.9: «Править слой» - привязанные слои; тап выбирает слой для инструментов Mesh и пинов
+                    if (p.targets.size > 1) LayerChips(vm, p, selLayer, node)
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (p.linked && p.y.divisions > 0) {
                             val keyed = p.x.keyAt(frame) != null && p.y.keyAt(frame) != null
@@ -178,7 +190,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = vm::padAddKey, enabled = ready && node >= 0, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+                        Button(onClick = { vm.padAddKey() }, enabled = ready && node >= 0, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
                             Text("ADD KEY", fontSize = 12.sp, maxLines = 1)
                         }
                     }
@@ -191,6 +203,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
         1 -> RenameDialog(p0.name, { dialog = 0 }) { vm.padRename(p0.id, it); dialog = 0 }
         2 -> AxesDialog(vm, p0) { dialog = 0 }
         3 -> LayerDialog(vm, p0) { dialog = 0 }
+        6 -> NodeLabelDialog(vm, p0) { dialog = 0 }
         4 -> com.vibetoon.ui.motion.AlertDialog(
             onDismissRequest = { dialog = 0 },
             title = { Text("Удалить контроллер?") },
@@ -200,6 +213,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
         )
         else -> Unit
     }
+    if (dialog == 5) PresetDialog({ dialog = 0 }) { vm.padCreate(it); dialog = 0 }
 }
 
 /** 2D-площадка: узлы сетки, ключи форм, узел под точкой и сама точка; тап и перетаскивание двигают обе оси. */
@@ -243,26 +257,98 @@ private fun PadArea(vm: MainViewModel, p: ParamPad, u: Float, v: Float, node: In
         fun py(iy: Int) = pad + hh - hh * iy / ny
         for (i in 0..nx) drawLine(outline.copy(alpha = 0.5f), Offset(px(i), pad), Offset(px(i), pad + hh), 1.dp.toPx())
         for (j in 0..ny) drawLine(outline.copy(alpha = 0.5f), Offset(pad, py(j)), Offset(pad + ww, py(j)), 1.dp.toPx())
-        val r = 5.dp.toPx()
+        // 0.8.9: узлы с ключом хорошо видны: крупный залитый круг с белой каймой; ключ не у всех слоёв - половина
+        // заливки; пустой узел - маленькое кольцо. Узел под точкой - толстое кольцо, сама точка - красная с перекрестьем.
+        val r = 7.dp.toPx()
+        val border = 2.dp.toPx()
         for (j in 0..ny) for (i in 0..nx) {
             val c = Offset(px(i), py(j))
             val n = p.node(i, j)
             val k = p.layersKeyedAt(n)
             when {
-                k == 0 -> drawCircle(outline, r, c, style = Stroke(1.5.dp.toPx()))
-                // ключ есть не у всех привязанных слоёв (слой привязан позже) - кольцо с точкой
-                k < p.targets.size -> { drawCircle(primary, r, c, style = Stroke(1.5.dp.toPx())); drawCircle(primary, r * 0.5f, c) }
-                else -> drawCircle(primary, r, c)
+                k == 0 -> drawCircle(outline, 4.dp.toPx(), c, style = Stroke(1.5.dp.toPx()))
+                k < p.targets.size -> {
+                    drawCircle(Color.White, r + border, c)
+                    drawCircle(primary, r, c, style = Stroke(2.dp.toPx()))
+                    drawArc(primary, 90f, 180f, true, Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(r * 2, r * 2))
+                }
+                else -> { drawCircle(Color.White, r + border, c); drawCircle(primary, r, c) }
             }
         }
         if (node >= 0) {
             val i = node % p.x.nodes; val j = node / p.x.nodes
-            drawCircle(ring, 9.dp.toPx(), Offset(px(i), py(j)), style = Stroke(2.dp.toPx()))
+            drawCircle(ring, 12.dp.toPx(), Offset(px(i), py(j)), style = Stroke(3.dp.toPx()))
         }
         val m = Offset(pad + ww * u, pad + hh - hh * v)
-        drawCircle(Color.White, 7.dp.toPx(), m)
-        drawCircle(Color(0xFFE53935), 5.5.dp.toPx(), m)
+        val red = Color(0xFFE53935)
+        drawLine(red.copy(alpha = 0.45f), Offset(pad, m.y), Offset(pad + ww, m.y), 1.dp.toPx())
+        drawLine(red.copy(alpha = 0.45f), Offset(m.x, pad), Offset(m.x, pad + hh), 1.dp.toPx())
+        drawCircle(Color.White, 8.dp.toPx(), m)
+        drawCircle(red, 6.dp.toPx(), m)
     }
+}
+
+/** 0.8.9: «Править слой»: привязанные слои контроллера; выбранный подсвечен, ● - у слоя есть форма в узле под точкой. */
+@Composable
+private fun LayerChips(vm: MainViewModel, p: ParamPad, sel: Int?, node: Int) {
+    Text("Править слой:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp))
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (t in p.targets) {
+            val on = t.layer == sel
+            val keyedHere = node >= 0 && t.shape(node) != null
+            val name = vm.layerNameOrNull(t.layer) ?: L("Слой удалён")
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable { vm.padEditLayer(t.layer) }
+            ) {
+                Text((if (keyedHere) "● " else "") + name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 120.dp).padding(horizontal = 8.dp, vertical = 4.dp))
+            }
+        }
+    }
+}
+
+/** 0.8.9: новый контроллер - готовый набор параметров (как в Live2D) или свой 2D. Имена потом свободно меняются. */
+@Composable
+private fun PresetDialog(onDismiss: () -> Unit, onPick: (PadPreset) -> Unit) {
+    com.vibetoon.ui.motion.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новый контроллер") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text("Выделенные слои с сеткой привяжутся к контроллеру. Имена осей и узлов можно поменять позже.", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (pr in PadPreset.values()) {
+                    Text(pr.title, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(pr) }.padding(vertical = 10.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text("Отмена") } }
+    )
+}
+
+/** 0.8.9: подпись узла под точкой (имя формы): по X и по Y, например «0» и «open». Пусто - номер узла. */
+@Composable
+private fun NodeLabelDialog(vm: MainViewModel, p: ParamPad, onDismiss: () -> Unit) {
+    val node = vm.padNodeNow(p)
+    if (node < 0) { androidx.compose.runtime.SideEffect { onDismiss() }; return }
+    val ix = node % p.x.nodes; val iy = node / p.x.nodes
+    var xl by remember { mutableStateOf(p.x.label(ix)) }
+    var yl by remember { mutableStateOf(p.y.label(iy)) }
+    com.vibetoon.ui.motion.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Подпись узла") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(xl, { xl = it.take(40) }, singleLine = true, label = { Text(p.x.name) }, modifier = Modifier.fillMaxWidth())
+                if (p.y.divisions > 0) OutlinedTextField(yl, { yl = it.take(40) }, singleLine = true, label = { Text(p.y.name) }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = { TextButton({ if (vm.padRenameNode(p.id, node, xl, yl)) onDismiss() }) { Text("Готово") } },
+        dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
+    )
 }
 
 /**

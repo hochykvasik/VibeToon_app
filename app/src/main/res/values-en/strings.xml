@@ -3717,4 +3717,23 @@
     <string name="ui_the_bound_layers_have_no_mesh_create">The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)</string>
     <string name="ui_mesh_changed_on_layers_their_old_sha_2">Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones</string>
     <string name="ui_mesh_layers_of_put_the_point_on_a_no">Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY</string>
+    <string name="ui_mesh_edit_not_recorded_add_key_will_">Mesh edit not recorded: ADD KEY will record it into this node (or Undo)</string>
+    <string name="ui_there_is_an_unrecorded_mesh_or_pin_e">There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node</string>
+    <string name="ui_node_key_recorded_only_for_layer">Node key recorded only for layer “{}”</string>
+    <string name="ui_new_controller_2">New controller…</string>
+    <string name="ui_node_label">Node label…</string>
+    <string name="ui_node_label_2">Node label</string>
+    <string name="ui_add_key_only_for_layer">ADD KEY only for layer</string>
+    <string name="ui_edit_layer">Edit layer:</string>
+    <string name="ui_selected_mesh_layers_will_be_bound_t">Selected mesh layers will be bound to the controller. Axis and node names can be changed later.</string>
+    <string name="ui_custom_2d_x_y">Custom 2D (X × Y)</string>
+    <string name="ui_mouth_mouth_form_mouth_open">Mouth: Mouth Form × Mouth Open</string>
+    <string name="ui_vowels_mouth_a_i_u_e_o">Vowels: MOUTH A I U E O</string>
+    <string name="ui_eye_eyeball_x_eyeball_y">Eye: Eyeball X × Eyeball Y</string>
+    <string name="ui_slider_one_axis_0_1">Slider: one axis 0..1</string>
+    <string name="ui_mouth">Mouth</string>
+    <string name="ui_vowels">Vowels</string>
+    <string name="ui_eye">Eye</string>
+    <string name="ui_slider">Slider</string>
+    <string name="ui_custom_2d">Custom 2D</string>
 </resources>

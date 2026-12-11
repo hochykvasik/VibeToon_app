@@ -3672,6 +3672,25 @@ The controller’s layers were deleted: the controller is inactive. ≡ → “M
 The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)|绑定的图层没有网格：请在 Mesh 模式中创建（“自动网格”）
 Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones|网格已改变的图层：{} - 其旧形状不起作用。ADD KEY 会记录新形状
 Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY|网格图层：{}/{}。将点放到节点上，用 Mesh 工具编辑网格，然后点 ADD KEY
+Mesh edit not recorded: ADD KEY will record it into this node (or Undo)|网格修改尚未记录：ADD KEY 会把它记录到此节点（或撤销）
+There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node|有未记录的网格或图钉修改：ADD KEY 会把它记录到当前点所在的节点
+Node key recorded only for layer “{}”|节点关键帧仅为图层“{}”记录
+New controller…|新建控制器…
+Node label…|节点标签…
+Node label|节点标签
+ADD KEY only for layer|仅为图层 ADD KEY
+Edit layer:|编辑图层：
+Selected mesh layers will be bound to the controller. Axis and node names can be changed later.|选中的网格图层将绑定到控制器。轴和节点的名称以后可以修改。
+Custom 2D (X × Y)|自定义 2D（X × Y）
+Mouth: Mouth Form × Mouth Open|嘴：Mouth Form × Mouth Open
+Vowels: MOUTH A I U E O|元音：MOUTH A I U E O
+Eye: Eyeball X × Eyeball Y|眼睛：Eyeball X × Eyeball Y
+Slider: one axis 0..1|滑块：单轴 0..1
+Mouth|嘴
+Vowels|元音
+Eye|眼睛
+Slider|滑块
+Custom 2D|自定义 2D
 """
 
 ZH_BY_RU = r"""
