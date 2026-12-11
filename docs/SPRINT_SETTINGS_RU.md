@@ -233,6 +233,19 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.11 (Бета): пины на видимой форме контроллера, защита от вылета без ложного упора, «Кисть сетки» в ключах, круглые метки ключей, свёртка контроллеров
+
+По проверке 0.8.10 на устройстве; новых ключей `vt_app` и `.tsproj` нет (свёртка — только состояние редактора).
+
+- **`PadPins`** (`domain/anim/PadStudio.kt`, без Android): `nearest(mesh, u, v)`, `anchors(mesh, pins)` (ближайшие вершины пинов, `WeakHashMap` по сетке + список пинов), `shiftAt`, `shift(mesh, pins, delta)` — пины в покое на форме ΔV (`u + ΔV`, `v + ΔV` в ближайшей вершине); нет сдвига — тот же список. Используется в `PadEditRef.visibleEdit` (сдвиг формы `pad`, путь `PadStudio.editOf`), `PadStudio.visible` (сдвиг ΣΔV), `fullMeshOffsets` (`val pins = if (v === v0) pins0 else …PadPins.shift(m, pins0, padRig.delta(…))`, `ArapMemo` сравнивает список по равенству), экспорте (`dExp` — один `sumOf` на слой). `padShiftAt` — через `PadPins.nearest`; `pinAddAt` вычитает сдвиг формы (3 уточнения).
+- **`PuppetMath.clampMoves`:** `CLAMP_K` 1,5 → 6, `CLAMP_PAD` 4 → 32 px — только против вылета; NaN — откат к исходному.
+- **`BrushMath.stroke(…, bias: FloatArray? = null)`:** положение вершин = своё смещение + `bias`; Smooth сглаживает поле `own + bias` и пишет `own`; Grab/Bloat/Pinch — расслабление только своего поля. VM: `brushBias` (`brushBiasOf(t, m)` = `fullMeshOffsets − own`, только если `padTouches`) снимается в начале мазка, сбрасывается вместе с `brushLive`.
+- **`PadTimeline`** (`domain/anim/PadView.kt`): `frames(pads, only)`, `next(frames, frame, forward)`, `hit(frames, x, frameW, grab)`, `ownersAt(pads, frame)`. VM: `padKeyFrames(pads)` (пусто при выключенной «Бете»), `padJumpKey(forward)` → `scrubTo`. `TimelinePanel`: полоса `PAD_KEYS_H` (22 dp) под линейкой — круги (`drawCircle`), заливка у активного контроллера, тап → `PadTimeline.hit`, ◀ ▶.
+- **`PadFold`** (`domain/anim/PadView.kt`): `toggle`, `prune` (тот же объект без изменений), `expanded`, `bodyVisible(folded, active, id)`, `collapseAll`, `chevron`. VM: `_padFolded`/`padFolded`, `padToggleFold(id)` (разворот выбирает контроллер), `padFoldOthers()`, `padUnfoldAll()`; сброс при открытии/закрытии проекта, `prune` при удалении контроллера. Без `checkpoint`, `pushScene`, `markDirty`. Панель: `PadRow` для каждого контроллера, тело — у активного развёрнутого.
+- **Версия:** `versionCode` 91, `versionName` "0.8.11".
+- **Переводы:** +5 строк, RU/EN/zh-CN/ja, всего 3745.
+- **Тесты:** `Release0811Test` (14).
+
 #### 0.8.10 (Бета): путь 2D-контроллера «правка → ключ → кадр» в одном модуле, автопривязка отредактированных слоёв, ключ между узлами
 
 Исправления 2D-контроллера после проверки 0.8.9 на устройстве; новых ключей `vt_app` и `.tsproj` нет (добавленный узел — существующие поля делений и форм `paramPads`).

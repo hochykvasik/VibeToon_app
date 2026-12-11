@@ -3336,6 +3336,11 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Ползунок" to R.string.ui_slider,
     "Свой 2D" to R.string.ui_custom_2d,
     "ADD KEY добавит узел" to R.string.ui_add_key_adds_a_node,
+    "Предыдущий ключ 2D-контроллера" to R.string.ui_previous_2d_controller_key,
+    "Следующий ключ 2D-контроллера" to R.string.ui_next_2d_controller_key,
+    "Свернуть контроллер" to R.string.ui_collapse_controller,
+    "Развернуть контроллер" to R.string.ui_expand_controller,
+    "Свернуть остальные" to R.string.ui_collapse_others,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

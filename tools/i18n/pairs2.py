@@ -3418,4 +3418,9 @@ ADD KEY только для слоя|ADD KEY only for layer
 Слои с правкой привязаны к контроллеру: {}|Edited layers bound to the controller: {}
 Правка у слоёв без привязки: {}. ADD KEY привяжет их и запишет форму|Edits on unbound layers: {}. ADD KEY binds them and records the shape
 ADD KEY добавит узел|ADD KEY adds a node
+Предыдущий ключ 2D-контроллера|Previous 2D controller key
+Следующий ключ 2D-контроллера|Next 2D controller key
+Свернуть контроллер|Collapse controller
+Развернуть контроллер|Expand controller
+Свернуть остальные|Collapse others
 """

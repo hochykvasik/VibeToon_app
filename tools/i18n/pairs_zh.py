@@ -3696,6 +3696,11 @@ Key recorded into the nearest node: {}|关键帧已记录到最近的节点：{}
 Edited layers bound to the controller: {}|已编辑的图层已绑定到控制器：{}
 Edits on unbound layers: {}. ADD KEY binds them and records the shape|未绑定图层有编辑：{}。ADD KEY 会绑定它们并记录形状
 ADD KEY adds a node|ADD KEY 将添加节点
+Previous 2D controller key|上一个 2D 控制器关键帧
+Next 2D controller key|下一个 2D 控制器关键帧
+Collapse controller|折叠控制器
+Expand controller|展开控制器
+Collapse others|折叠其他
 """
 
 ZH_BY_RU = r"""

@@ -130,6 +130,8 @@ import kotlin.math.roundToInt
 private val ROW_H = 28.dp
 private val RULER_H = 26.dp
 private val MARKER_H = 26.dp
+/** 0.8.11: высота полосы ключей 2D-контроллеров (круглые метки). */
+private val PAD_KEYS_H = 22.dp
 private val NAME_W = 156.dp
 /** 0.3.1: рамка рисунка под плейхедом у выбранного покадрового слоя. */
 /** 0.3.6: выделенный для буфера рисунок. */
@@ -268,6 +270,11 @@ fun TimelinePanel(
         vm.toggleSelect(id)
     }
     val markers by vm.markers.collectAsStateWithLifecycle()
+    // 0.8.11 (Бета): ключи 2D-контроллеров - круглые метки на своей полосе «2D» под линейкой (только при «Бете»)
+    val padBeta by vm.padBeta.collectAsStateWithLifecycle()
+    val padList by vm.pads.collectAsStateWithLifecycle()
+    val padActiveId by vm.padActive.collectAsStateWithLifecycle()
+    val padFrames = remember(padList, padBeta) { vm.padKeyFrames(padList) }
     // 0.8.4: подписи флажков, их меню и перенос долгим нажатием на линейке (TimelineFlags)
     val markerNames by vm.markerNames.collectAsStateWithLifecycle()
     var showFlags by remember { mutableStateOf(false) }
@@ -817,6 +824,50 @@ fun TimelinePanel(
                             style = TextStyle(fontSize = 9.sp, color = markerColor), maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             size = androidx.compose.ui.geometry.Size(room, size.height * 0.58f))
+                    }
+                }
+            }
+        }
+
+        // ---- 0.8.11 (Бета): ключи 2D-контроллеров - КРУГИ (круг не занят: ключи слоёв - ромбы, флажки - метки линейки).
+        // Залитый круг - у активного контроллера есть ключ оси на кадре, кольцо - ключ только у других контроллеров.
+        // Тап рядом с кругом - к ключу, мимо - перемотка; ◀ ▶ - к соседнему ключу. Рисуется только видимая часть.
+        if (padBeta && padFrames.isNotEmpty() && editingSym == null) Row {
+            val padColor = Color(0xFF00897B)
+            Row(Modifier.width(NAME_W).height(PAD_KEYS_H).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(10.dp)) { drawCircle(padColor) }
+                Text("2D", modifier = Modifier.padding(start = 4.dp).weight(1f), fontSize = 11.sp, maxLines = 1, softWrap = false)
+                Icon(Icons.Default.SkipPrevious, L("Предыдущий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(false) }.padding(2.dp))
+                Icon(Icons.Default.SkipNext, L("Следующий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(true) }.padding(2.dp))
+            }
+            val padFramesNow = rememberUpdatedState(padFrames)
+            Box(Modifier.horizontalScroll(hScroll, enabled = false)) {
+                Canvas(
+                    Modifier
+                        .width(contentW)
+                        .height(PAD_KEYS_H)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                        .pointerInput(frameWPx, duration) {
+                            detectTapGestures { pt ->
+                                val hit = com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, pt.x, frameWPx, 14.dp.toPx())
+                                vm.scrubTo(hit ?: (pt.x / frameWPx).roundToInt().coerceIn(0, duration - 1))
+                            }
+                        }
+                ) {
+                    val cy = size.height / 2f
+                    drawLine(lineColor, Offset(0f, cy), Offset(size.width, cy))
+                    drawPlayhead(frame * frameWPx, playheadColor)
+                    val x0 = hScroll.value - 20.dp.toPx(); val x1 = hScroll.value + viewportPx + 20.dp.toPx()
+                    val r = 5.dp.toPx(); val ring = 2.dp.toPx()
+                    val activePad = padList.firstOrNull { it.id == padActiveId }
+                    for (f in padFrames) {
+                        val x = f * frameWPx
+                        if (x < x0 || x > x1) continue
+                        val c = Offset(x, cy)
+                        val mine = activePad != null && (activePad.x.keyAt(f) != null || activePad.y.keyAt(f) != null)
+                        drawCircle(Color.White, r + ring * 0.75f, c)
+                        if (mine) drawCircle(padColor, r, c)
+                        else drawCircle(padColor, r - ring / 2f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(ring))
                     }
                 }
             }
