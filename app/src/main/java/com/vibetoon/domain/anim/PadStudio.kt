@@ -1,0 +1,181 @@
+package com.vibetoon.domain.anim
+
+import com.vibetoon.domain.render.LayerTransform
+
+/**
+ * 0.8.10 (Бета): весь путь 2D-контроллера от правки сетки до кадра, одним модулем без Android - редактор вызывает
+ * эти функции, а юнит-тесты проходят тот же путь целиком (рот из нескольких слоёв, пины, промежуточные положения).
+ *
+ *  1. Начало правки ([PadEditSet]): смещения вершин и пинов ВСЕХ слоёв с сеткой на этом рисунке в момент выбора узла.
+ *     Раньше снимались только привязанные слои: правка непривязанного слоя (нижняя губа, когда к контроллеру привязана
+ *     верхняя) не попадала в ключ, а пины этого слоя оставались согнутыми навсегда - точка ничего не анимировала.
+ *  2. Куда пишет ADD KEY ([keySpot]): узел под точкой; точка между узлами - на оси добавляется узел (деления
+ *     умножаются, ключи остаются на своих местах: «полуоткрыт» = Mouth Open 0.5); иначе - ближайший узел.
+ *  3. Запись ([bake]): форма каждого слоя = видимое сейчас (ΔV в точке + правка с начала, с учётом пинов). Слой с
+ *     правкой, но без привязки, привязывается автоматически (как ключ параметра в Live2D). Правка уходит из вершин и
+ *     пинов (V = V0 + ΔV, без удвоения).
+ *  4. Кадр ([visible]): V_m = V_m0 + Σ ΔV_m(u, v), затем пины - ровно то, что рисует редактор и экспорт.
+ */
+class PadLayerCtx(
+    val layer: Int,
+    val mesh: Mesh,
+    val pins: List<Pin> = emptyList(),
+    val w: Float = 1f,
+    val h: Float = 1f,
+    val scaleX: Float = 1f,
+    val scaleY: Float = 1f
+)
+
+/** Куда записывается ключ: контроллер (возможно, с добавленным узлом), узел и значения осей узла. */
+class PadKeySpot(val pad: ParamPad, val node: Int, val u: Float, val v: Float, val refined: Boolean, val snapped: Boolean)
+
+/**
+ * Итог ADD KEY: новый контроллер, узел, слои с записанной формой, автоматически привязанные слои, слои со сброшенными
+ * формами (сетка сменилась) и начала правки, к которым возвращаются вершины и пины ([PadEditRef.restore]).
+ */
+class PadBake(
+    val pad: ParamPad,
+    val node: Int,
+    val keyed: List<Int>,
+    val bound: List<Int>,
+    val reset: Int,
+    val restore: List<PadEditRef>,
+    val refined: Boolean,
+    val snapped: Boolean
+)
+
+object PadStudio {
+    /** Точка ближе этой доли оси к узлу более мелкой сетки - ключ ложится в новый узел (0.5 ± 0.04 -> узел 0.5). */
+    const val REFINE_TOL = 0.04f
+    /** Предел сдвига вершины в форме (доли слоя): защита от «улёта» при повреждённых данных. */
+    const val SHAPE_LIMIT = 1.5f
+
+    /**
+     * Узел для ADD KEY на кадре [frame]. Точка на узле - он сам. Между узлами: для каждой оси ищется наименьшее
+     * кратное число делений (до [ParamPad.MAX_DIV]), у которого узел ближе [REFINE_TOL] к точке, - сетка мельчает,
+     * старые ключи остаются на тех же положениях; не нашлось (или [refine] = false) - ближайший узел. Ось с ключами
+     * таймлайна получает ключ на кадре в значении узла (точка встаёт ровно на узел - картинка не прыгает).
+     */
+    fun keySpot(p: ParamPad, frame: Int, refine: Boolean = true): PadKeySpot? {
+        val ff = frame.toFloat()
+        val u = p.x.valueAt(ff); val v = p.y.valueAt(ff)
+        val n0 = ParamPadMath.nodeAt(p, u, v)
+        if (n0 >= 0) return PadKeySpot(p, n0, u, v, refined = false, snapped = false)
+        var refined = false; var snapped = false
+        fun fix(a: PadAxis, value: Float): Pair<Int, Float> {
+            val div = a.divisions
+            if (div <= 0) return 0 to 0f
+            val on = ParamPadMath.nodeOnAxis(value, div)
+            if (on >= 0) return div to on.toFloat() / div
+            if (refine) {
+                var d = div * 2
+                while (d <= ParamPad.MAX_DIV) {
+                    val r = Math.round(ParamPadMath.clamp01(value) * d)
+                    if (kotlin.math.abs(value - r.toFloat() / d) <= REFINE_TOL) { refined = true; return d to r.toFloat() / d }
+                    d += div
+                }
+            }
+            snapped = true
+            return div to Math.round(ParamPadMath.clamp01(value) * div).toFloat() / div
+        }
+        val (xd, xu) = fix(p.x, u)
+        val (yd, yv) = fix(p.y, v)
+        val g = ParamPadMath.regrid(p, xd, yd) ?: return null
+        fun put(a: PadAxis, value: Float): PadAxis = if (a.keys.isNotEmpty()) a.withKey(frame, value).copy(value = value) else a.copy(value = value)
+        val q = g.copy(x = put(g.x, xu), y = if (g.y.divisions == 0) g.y else put(g.y, yv))
+        val n = ParamPadMath.nodeAt(q, q.x.valueAt(ff), q.y.valueAt(ff))
+        if (n < 0) return null
+        return PadKeySpot(q, n, q.x.valueAt(ff), q.y.valueAt(ff), refined, snapped)
+    }
+
+    /** Слои из [ctx], у которых с начала правки [set] сдвинуты вершины или пины. */
+    fun pendingLayers(set: PadEditSet?, ctx: List<PadLayerCtx>, base: Map<Int, LayerTransform>, anim: Animation, frame: Int, fx: Boolean): List<Int> {
+        if (set == null) return emptyList()
+        var out: ArrayList<Int>? = null
+        for (c in ctx) {
+            val r = set.ref(c.layer)?.takeIf { it.mesh === c.mesh } ?: continue
+            if (r.hasEdit(c.pins.size, frame, fx, base, anim)) (out ?: ArrayList<Int>().also { out = it }).add(c.layer)
+        }
+        return out ?: emptyList()
+    }
+
+    /** Правка слоя с начала [ref] как видимая разница итоговой сетки (вершины + пины) при добавке контроллера [cur]. */
+    fun editOf(c: PadLayerCtx, ref: PadEditRef, cur: FloatArray, base: Map<Int, LayerTransform>, anim: Animation, frame: Int, fx: Boolean): FloatArray {
+        val edit = ref.edit(frame, fx, base, anim)
+        if (c.pins.isEmpty()) return edit
+        val own = MeshMath.offsets(c.layer, c.mesh, frame, base, anim, fx)
+        val poff = PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
+        val pe = ref.pinEdit(c.pins.size, frame, fx, base, anim)
+        return PadEditRef.visibleEdit(c.mesh, own, edit, cur, c.pins, poff, pe, c.w, c.h, c.scaleX, c.scaleY)
+    }
+
+    /**
+     * ADD KEY для контроллера [p] на кадре [frame]. [ctx] - слои с сеткой на этом рисунке (все, не только привязанные),
+     * [set] - начало правки. [only] - «ADD KEY только для слоя». [autoBind] - слой с правкой без привязки привязывается.
+     * Ничего не меняет: вершины и пины возвращает вызывающий ([PadBake.restore]) после записи Undo. null - некуда писать
+     * (нет ни одного привязанного слоя с сеткой и нет правки).
+     */
+    fun bake(p: ParamPad, set: PadEditSet?, ctx: List<PadLayerCtx>, base: Map<Int, LayerTransform>, anim: Animation,
+             frame: Int, fx: Boolean, only: Int? = null, autoBind: Boolean = true): PadBake? {
+        val spot = keySpot(p, frame) ?: return null
+        val ff = frame.toFloat()
+        val u0 = p.x.valueAt(ff); val v0 = p.y.valueAt(ff)
+        // какие слои получают форму: привязанные + (автоматически) слои с правкой без привязки
+        val extra = ArrayList<Int>()
+        if (only != null) {
+            if (p.target(only) == null && ctx.any { it.layer == only }) extra += only
+        } else if (autoBind) {
+            for (l in pendingLayers(set, ctx, base, anim, frame, fx)) if (p.target(l) == null) extra += l
+        }
+        var n = spot.pad
+        val bound = ArrayList<Int>()
+        // новый слой: в узлах, где ключи уже есть, - исходный вид (ΔV = 0), иначе его единственный ключ держался бы везде
+        for (l in extra) {
+            val count = ctx.firstOrNull { it.layer == l }?.mesh?.count ?: continue
+            val m = n.withRestLayer(l, count)
+            if (m !== n) { bound += l; n = m }
+        }
+        val keyed = ArrayList<Int>(); val restore = ArrayList<PadEditRef>()
+        var reset = 0
+        for (c in ctx) {
+            if (only != null && c.layer != only) continue
+            val tg = n.target(c.layer) ?: continue
+            val count = c.mesh.count
+            val fits = tg.fits(count)
+            if (!fits && tg.keyedCount > 0) reset++
+            // видимое сейчас: ΔV в точке (по сетке до добавления узла - формы те же) + правка с начала
+            val cur = if (fits) ParamPadRig.deltaOf(p, c.layer, u0, v0, count) else FloatArray(count * 2)
+            val ref = set?.ref(c.layer)?.takeIf { it.mesh === c.mesh }
+            val edit = if (ref == null) null else editOf(c, ref, cur, base, anim, frame, fx)
+            val shape = FloatArray(count * 2) { k ->
+                val x = cur[k] + (edit?.getOrNull(k) ?: 0f)
+                if (x.isFinite()) x.coerceIn(-SHAPE_LIMIT, SHAPE_LIMIT) else 0f
+            }
+            n = n.withShape(c.layer, spot.node, shape, count)
+            keyed += c.layer
+            if (ref != null) restore += ref
+        }
+        if (keyed.isEmpty()) return null
+        return PadBake(n, spot.node, keyed, bound, reset, restore, spot.refined, spot.snapped)
+    }
+
+    /** Вернуть вершины и пины слоёв итога [b] к началу правки: [base] меняется на месте, возвращается анимация. */
+    fun restore(b: PadBake, base: MutableMap<Int, LayerTransform>, anim: Animation): Animation {
+        var a = anim
+        for (r in b.restore) a = r.restore(base, a)
+        return a
+    }
+
+    /**
+     * Итоговые смещения вершин слоя на кадре - то же, что рисует редактор: свои смещения (ручные + ключи вершин),
+     * плюс ΔV всех контроллеров слоя в их точках на кадре, плюс деформация пинов. Вне горячего пути (тесты, проверка).
+     */
+    fun visible(pads: List<ParamPad>, c: PadLayerCtx, base: Map<Int, LayerTransform>, anim: Animation, frame: Int, fx: Boolean): FloatArray {
+        val v0 = MeshMath.offsets(c.layer, c.mesh, frame, base, anim, fx)
+        val d = ParamPadRig.sumOf(pads, c.layer, c.mesh.count, frame.toFloat())
+        val v = if (d == null) v0 else FloatArray(v0.size) { v0[it] + d[it] }
+        if (c.pins.isEmpty()) return v
+        val poff = PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
+        return PuppetMath.addTo(c.mesh, v, c.pins, poff, c.w, c.h, c.scaleX, c.scaleY)
+    }
+}

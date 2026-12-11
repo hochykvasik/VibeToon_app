@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.10 (Бета): путь 2D-контроллера «правка → ключ → кадр» в одном модуле, автопривязка отредактированных слоёв, ключ между узлами
+
+Исправления 2D-контроллера после проверки 0.8.9 на устройстве; новых ключей `vt_app` и `.tsproj` нет (добавленный узел — существующие поля делений и форм `paramPads`).
+
+- **`PadStudio`** (`domain/anim/PadStudio.kt`, без Android): `PadLayerCtx(layer, mesh, pins, w, h, scaleX, scaleY)`; `keySpot(pad, frame, refine)` — узел под точкой, иначе наименьшее кратное число делений до `MAX_DIV` с узлом ближе `REFINE_TOL` (0.04) (через `ParamPadMath.regrid`, ключи на тех же положениях; ось с ключами таймлайна — ключ на кадре в значении узла), иначе ближайший узел; `pendingLayers(set, ctx, …)`; `editOf(ctx, ref, cur, …)` (= прежний `padVisibleEdit`); `bake(pad, set, ctx, base, anim, frame, fx, only, autoBind = true)` → `PadBake(pad, node, keyed, bound, reset, restore, refined, snapped)` — ничего не меняет; `restore(bake, base, anim)`; `visible(pads, ctx, …)` — V0 + ΣΔV + пины (эталон кадра редактора).
+- **Автопривязка:** слой из `pendingLayers` без привязки → `ParamPad.withRestLayer(layer, count)` — в узлах, где у контроллера уже есть ключи, форма слоя ΔV = 0 (общий нулевой массив); так же при `padToggleLayer` и `padBindSelection`.
+- **`PadEditRef`:** `hasEdit` без выделений (сравнение ссылок base/дорожки, затем разность на кадре, ранний выход); `rebind(mesh)` — то же начало правки для сетки с тем же числом вершин. **`PadEditSet`:** `sync(meshes, base, anim)` (тот же объект, если сетки те же; новый слой / другое число вершин — `capture`), `recaptured(layers, …)`.
+- **`ParamPadRig`:** `stamp` — из общего счётчика `clock` (не сбрасывается в `clear()`); `padMeshMemo.clear()` при открытии и закрытии проекта.
+- **VM:** начало правки — у всех слоёв с сеткой на рисунке (`padEditMeshes()`); `pushScene`: `if (padEditRef != null && meshLayers !== padSyncMeshes) padSyncEdit()`; `padRecapture` синхронизирует набор (`sync`) и не сбрасывает его при незаписанной правке; Undo/Redo больше не обнуляет `padEditRef` (раньше — `padEditRef = null` в восстановлении снимка) и вызывает `padRecapture()` без force; без force также `padSelect`, `padCreate`, `padSetAxes`, `padToggleLayer`, `padBindSelection`, `padDeleteShape`. `padAddKey(only)` → `PadStudio.bake` → `checkpoint("pad-key")` → `PadStudio.restore` → `replacePad`; сообщения для автопривязки, нового узла и ближайшего узла (`padNodeText`). `padPendingUnbound()`, `padReady` = привязанные слои с сеткой или правка без привязки. `padShiftAt(t, mesh, u, v)` — сдвиг формы у ближайшей вершины: `refreshPinOverlay` рисует пины со сдвигом, `pinMove` вычитает его.
+- **UI:** ADD KEY и «ADD KEY только для слоя» активны и между узлами; под площадкой — «между узлами · ADD KEY добавит узел».
+- **Версия:** `versionCode` 90, `versionName` "0.8.10".
+- **Переводы:** +5 строк, RU/EN/zh-CN/ja, всего 3740.
+- **Тесты:** `Release0810Test` (15).
+
 #### 0.8.9 (Бета): форма ключа с учётом пинов, путь пинов с двумя закреплёнными концами, наборы параметров
 
 Исправления 2D-контроллера; новых ключей `vt_app` и `.tsproj` нет (наборы и подписи — существующие поля `paramPads`).

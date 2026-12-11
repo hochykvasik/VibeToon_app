@@ -148,7 +148,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                                 // 0.8.9: ключ только для выбранного слоя - поправить одну сетку, не трогая формы остальных
                                 val only = selLayer?.takeIf { p.targets.size > 1 && p.target(it) != null }
                                 if (only != null) DropdownMenuItem(text = { Text(L("ADD KEY только для слоя") + " «" + vm.layerName(only) + "»", fontSize = 13.sp) },
-                                    enabled = node >= 0 && ready, onClick = { menu = false; vm.padAddKey(only) })
+                                    enabled = ready, onClick = { menu = false; vm.padAddKey(only) })
                                 DropdownMenuItem(text = { Text("Удалить ключ", fontSize = 13.sp) }, enabled = node >= 0 && p.isKeyed(node), onClick = { menu = false; vm.padDeleteShape() })
                                 DropdownMenuItem(text = { Text("Удалить контроллер", fontSize = 13.sp) }, onClick = { menu = false; dialog = 4 })
                             }
@@ -173,7 +173,8 @@ fun ParamPadOverlay(vm: MainViewModel) {
                         if (p.y.divisions > 0) AxisSlider(vm, p, 1, v, frame, dur)
                     }
                     // подпись узла под точкой
-                    val nodeText = if (node < 0) L("между узлами") else {
+                    // 0.8.10: между узлами ADD KEY добавит узел на оси (полуоткрыт = 0.5) или запишет в ближайший
+                    val nodeText = if (node < 0) L("между узлами") + " · " + L("ADD KEY добавит узел") else {
                         val ix = node % p.x.nodes; val iy = node / p.x.nodes
                         listOfNotNull(p.x.name + ": " + p.x.label(ix).ifEmpty { (ix + 1).toString() },
                             if (p.y.divisions > 0) p.y.name + ": " + p.y.label(iy).ifEmpty { (iy + 1).toString() } else null).joinToString(" · ")
@@ -190,7 +191,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = { vm.padAddKey() }, enabled = ready && node >= 0, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+                        Button(onClick = { vm.padAddKey() }, enabled = ready, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
                             Text("ADD KEY", fontSize = 12.sp, maxLines = 1)
                         }
                     }

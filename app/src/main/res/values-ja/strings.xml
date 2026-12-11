@@ -3736,4 +3736,9 @@
     <string name="ui_eye">目</string>
     <string name="ui_slider">スライダー</string>
     <string name="ui_custom_2d">カスタム 2D</string>
+    <string name="ui_key_recorded_into_a_new_node_between">ノード間の新しいノードにキーを記録しました：{}</string>
+    <string name="ui_key_recorded_into_the_nearest_node">最も近いノードにキーを記録しました：{}</string>
+    <string name="ui_edited_layers_bound_to_the_controlle">編集したレイヤーをコントローラーにバインドしました：{}</string>
+    <string name="ui_edits_on_unbound_layers_add_key_bind">未バインドのレイヤーに編集があります：{}。ADD KEY でバインドして形状を記録します</string>
+    <string name="ui_add_key_adds_a_node">ADD KEY でノードを追加</string>
 </resources>
