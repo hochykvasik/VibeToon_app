@@ -114,6 +114,19 @@ object PadXf {
         if (isZero(d)) base.remove(id(layer)) else base[id(layer)] = encode(d)
     }
 
+    /**
+     * 0.8.14: слои, трансформацию которых сцена обязана посчитать из-за 2D-контроллеров: слои с незаписанной
+     * трансформацией (запись [id] в `base`) и слои с трансформациями в ключах узлов. Раньше в сцену попадали только
+     * слои с базой/ключами таймлайна: у слоя без них (нижние зубы) «Трансформация» при открытом контроллере писала
+     * незаписанную правку, точка опоры (считается через effective) ехала, а сам слой стоял - «двигается только точка».
+     * [keys] - ключи `base`; добавляет в [out] и возвращает его.
+     */
+    fun sceneLayers(keys: Iterable<Int>, pads: List<ParamPad>, out: MutableSet<Int> = HashSet()): MutableSet<Int> {
+        for (k in keys) if (isId(k)) out.add(layerOf(k))
+        for (p in pads) for (t in p.targets) if (t.xfCount > 0) out.add(t.layer)
+        return out
+    }
+
     /** Слои из [layers], у которых есть незаписанная трансформация (по порядку [layers]). */
     fun pendingLayers(base: Map<Int, LayerTransform>, layers: Iterable<Int>): List<Int> {
         var out: ArrayList<Int>? = null

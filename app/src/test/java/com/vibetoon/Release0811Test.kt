@@ -354,15 +354,15 @@ class Release0811Test {
 
     @Test fun editorAndExportUseVisiblePinsAndBrushBias() {
         val vm = kt("ui/MainViewModel.kt")
-        assertTrue(vm.contains("val pins = if (v === v0) pins0 else com.vibetoon.domain.anim.PadPins.shift(m, pins0, padRig.delta(_pads.value, id, m.count, frame.toFloat()))"))
-        assertTrue(vm.contains("val ps = pinl[lid]?.let { com.vibetoon.domain.anim.PadPins.shift(m, it, dExp) }"))
+        // 0.8.14: пины решаются на своей сетке слоя, формы - сверху (PadPins.compose, Live2D): пин по-прежнему на видимой губе
+        assertTrue(vm.contains("return if (pad) withPadDelta(id, m, frame, pinned) else pinned"))
+        assertTrue(vm.contains("com.vibetoon.domain.anim.PadPins.compose(m, v, dExp, ps,"))
         assertTrue(vm.contains("val best = com.vibetoon.domain.anim.PadPins.nearest(m, u, v)"))
         assertTrue(vm.contains("BrushMath.stroke(m, adj, live.second, w, h, pu, pv, u, v, radiusPx, 1f, _brushMode.value, bias)"))
         assertTrue(vm.contains("if (!padTouches(t, m)) return null"))   // без форм кисть как в 0.8.7
         assertTrue(vm.contains("repeat(3) { val sh = padShiftAt(t, m, ru, rv) ?: return@repeat"))
         val studio = kt("domain/anim/PadStudio.kt")
-        assertTrue(studio.contains("PadPins.shift(c.mesh, c.pins, d)"))
-        assertTrue(kt("domain/anim/ParamPad.kt").contains("val ps = PadPins.shift(mesh, pins, pad)"))
+        assertTrue(studio.contains("PadPins.compose(c.mesh, v0, d, c.pins, poff, c.w, c.h, c.scaleX, c.scaleY)"))
         assertFalse(studio.contains("import android"))
         assertFalse(kt("domain/anim/PadView.kt").contains("import android"))
         // без сдвига - тот же список (без выделений в покое и при выключенной «Бете»)
