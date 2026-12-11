@@ -3669,6 +3669,25 @@ The controller’s layers were deleted: the controller is inactive. ≡ → “M
 The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)|バインドしたレイヤーにメッシュがありません。Mesh モードで作成してください（「自動メッシュ」）
 Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones|メッシュが変わったレイヤー: {} - 古い形状は無効です。ADD KEY で新しい形状を記録します
 Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY|メッシュレイヤー: {} / {}。点をノードに置き、Mesh ツールでメッシュを編集してから ADD KEY
+Mesh edit not recorded: ADD KEY will record it into this node (or Undo)|メッシュの編集はまだ記録されていません: ADD KEY でこのノードに記録します（または元に戻す）
+There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node|未記録のメッシュまたはピンの編集があります: ADD KEY で点のノードに記録します
+Node key recorded only for layer “{}”|ノードのキーはレイヤー「{}」だけに記録されました
+New controller…|新しいコントローラー…
+Node label…|ノードのラベル…
+Node label|ノードのラベル
+ADD KEY only for layer|レイヤーだけに ADD KEY
+Edit layer:|編集するレイヤー:
+Selected mesh layers will be bound to the controller. Axis and node names can be changed later.|選択したメッシュレイヤーがコントローラーにバインドされます。軸とノードの名前は後で変更できます。
+Custom 2D (X × Y)|カスタム 2D（X × Y）
+Mouth: Mouth Form × Mouth Open|口: Mouth Form × Mouth Open
+Vowels: MOUTH A I U E O|母音: MOUTH A I U E O
+Eye: Eyeball X × Eyeball Y|目: Eyeball X × Eyeball Y
+Slider: one axis 0..1|スライダー: 1 軸 0..1
+Mouth|口
+Vowels|母音
+Eye|目
+Slider|スライダー
+Custom 2D|カスタム 2D
 """
 
 JA_BY_RU = r"""

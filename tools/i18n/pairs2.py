@@ -3394,4 +3394,23 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 У привязанных слоёв нет сетки: создайте её в режиме Mesh («Авто-сетка»)|The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)
 Сетка изменилась у слоёв: {} - их старые формы не действуют. ADD KEY запишет новые|Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones
 Слоёв с сеткой: {} из {}. Точку - на узел, правьте сетки инструментами Mesh, затем ADD KEY|Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY
+Правка сетки не записана: ADD KEY запишет её в этот узел (или Undo)|Mesh edit not recorded: ADD KEY will record it into this node (or Undo)
+Есть незаписанная правка сетки или пинов: ADD KEY запишет её в узел точки|There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node
+Ключ узла записан только для слоя «{}»|Node key recorded only for layer “{}”
+Новый контроллер…|New controller…
+Подпись узла…|Node label…
+Подпись узла|Node label
+ADD KEY только для слоя|ADD KEY only for layer
+Править слой:|Edit layer:
+Выделенные слои с сеткой привяжутся к контроллеру. Имена осей и узлов можно поменять позже.|Selected mesh layers will be bound to the controller. Axis and node names can be changed later.
+Свой 2D (X × Y)|Custom 2D (X × Y)
+Рот: Mouth Form × Mouth Open|Mouth: Mouth Form × Mouth Open
+Гласные: MOUTH A I U E O|Vowels: MOUTH A I U E O
+Глаз: Eyeball X × Eyeball Y|Eye: Eyeball X × Eyeball Y
+Ползунок: одна ось 0..1|Slider: one axis 0..1
+Рот|Mouth
+Гласные|Vowels
+Глаз|Eye
+Ползунок|Slider
+Свой 2D|Custom 2D
 """

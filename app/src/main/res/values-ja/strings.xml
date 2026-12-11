@@ -3717,4 +3717,23 @@
     <string name="ui_the_bound_layers_have_no_mesh_create">バインドしたレイヤーにメッシュがありません。Mesh モードで作成してください（「自動メッシュ」）</string>
     <string name="ui_mesh_changed_on_layers_their_old_sha_2">メッシュが変わったレイヤー: {} - 古い形状は無効です。ADD KEY で新しい形状を記録します</string>
     <string name="ui_mesh_layers_of_put_the_point_on_a_no">メッシュレイヤー: {} / {}。点をノードに置き、Mesh ツールでメッシュを編集してから ADD KEY</string>
+    <string name="ui_mesh_edit_not_recorded_add_key_will_">メッシュの編集はまだ記録されていません: ADD KEY でこのノードに記録します（または元に戻す）</string>
+    <string name="ui_there_is_an_unrecorded_mesh_or_pin_e">未記録のメッシュまたはピンの編集があります: ADD KEY で点のノードに記録します</string>
+    <string name="ui_node_key_recorded_only_for_layer">ノードのキーはレイヤー「{}」だけに記録されました</string>
+    <string name="ui_new_controller_2">新しいコントローラー…</string>
+    <string name="ui_node_label">ノードのラベル…</string>
+    <string name="ui_node_label_2">ノードのラベル</string>
+    <string name="ui_add_key_only_for_layer">レイヤーだけに ADD KEY</string>
+    <string name="ui_edit_layer">編集するレイヤー:</string>
+    <string name="ui_selected_mesh_layers_will_be_bound_t">選択したメッシュレイヤーがコントローラーにバインドされます。軸とノードの名前は後で変更できます。</string>
+    <string name="ui_custom_2d_x_y">カスタム 2D（X × Y）</string>
+    <string name="ui_mouth_mouth_form_mouth_open">口: Mouth Form × Mouth Open</string>
+    <string name="ui_vowels_mouth_a_i_u_e_o">母音: MOUTH A I U E O</string>
+    <string name="ui_eye_eyeball_x_eyeball_y">目: Eyeball X × Eyeball Y</string>
+    <string name="ui_slider_one_axis_0_1">スライダー: 1 軸 0..1</string>
+    <string name="ui_mouth">口</string>
+    <string name="ui_vowels">母音</string>
+    <string name="ui_eye">目</string>
+    <string name="ui_slider">スライダー</string>
+    <string name="ui_custom_2d">カスタム 2D</string>
 </resources>
