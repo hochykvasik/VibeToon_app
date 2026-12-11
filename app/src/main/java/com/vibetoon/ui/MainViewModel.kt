@@ -813,7 +813,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pause()
         // спринт 56: итог экспорта прежнего проекта не всплывает окном в следующем (идущий экспорт выход не пускает)
         if (_export.value !is ExportUi.Running) _export.value = ExportUi.Idle
-        arapMemo.clear(); foldMemo.clear()   // 0.8.12
+        arapMemo.clear()
         clearSelection(); penCancel(); _rasterTool.value = null
         _loop.value = true; _magnet.value = false; _layerLength.value = layerLengthDefault(); vecLayer = -1; vecPts.clear(); vecPressures.clear(); vecGen.clear()
         cellNamesInFlight.clear()
@@ -8571,7 +8571,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val trim = com.vibetoon.domain.perf.EditorTrimPolicy
         if (trim.dropPlayScenes(level)) playScenes.clear()
         if (trim.dropPlayScenes(level) && !_playing.value) resetPlayCells(drop = true)   // 0.5.0: рисунки Play восстановимы из файлов
-        if (trim.dropDeformCaches(level)) { deformCache.clear(); arapMemo.clear(); foldMemo.clear() }
+        if (trim.dropDeformCaches(level)) { deformCache.clear(); arapMemo.clear() }
         else for (id in trim.stale(arapMemo, layers.mapTo(HashSet()) { it.id })) arapMemo.remove(id)
         // спринт 52: формы символов (текстуры) тоже отдают память; на экране формы остаются
         // спринт 56: но не посреди экспорта - его кадры ссылаются на эти текстуры (кадр вышел бы без символа)
@@ -16972,8 +16972,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val v0 = brushLive?.takeIf { it.first == id && it.second.size == m.count * 2 }?.second ?: MeshMath.offsets(id, m, frame, base, _animation.value, fx, meshTrackCache)
         // 0.8.8 (Бета): + ΔV 2D-контроллеров слоя (V = V0 + ΔV, без накопления); выключено или контроллеров нет - как в 0.8.7
         val v = if (_padBeta.value && _pads.value.isNotEmpty()) withPadDelta(id, m, frame, v0) else v0
-        val pins0 = pinLayers[id] ?: return padUnfold(id, m, v)
-        val (w, h) = layerSize(id) ?: return padUnfold(id, m, v)
+        val pins0 = pinLayers[id] ?: return v
+        val (w, h) = layerSize(id) ?: return v
         val poff = PuppetMath.offsets(id, pins0.size, frame, base, _animation.value, fx)
         // 0.8.11 (Бета): покой пути через пины - на видимой форме контроллера (пин + ΔV в его точке, см. PadPins): у
         // открытого рта путь лежит на открытой губе, сдвиг пина не ломает уголки. Без форм - тот же список пинов
@@ -16983,9 +16983,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val lt = effective(id); val sx = lt.scaleX; val sy = lt.scaleY
         val hit = arapMemo[id]
         if (hit != null && hit.mesh === m && (hit.pins === pins || hit.pins == pins) && hit.w == w && hit.h == h && hit.sx == sx && hit.sy == sy && hit.v.contentEquals(v) && hit.poff.contentEquals(poff)) return hit.out
-        val out0 = PuppetMath.addTo(m, v, pins, poff, w, h, sx, sy)
-        // 0.8.12 (Бета): у слоя 2D-контроллера пины не складывают треугольники - «кожа» под губой отодвигается, а не наезжает
-        val out = if (padBound(id)) com.vibetoon.domain.anim.MeshFold.unfold(m, out0) else out0
+        // 0.8.13: сдвиг пинов - строго локальный, как в 0.8.11 (без скрытой «защиты от складок», она двигала всю сетку)
+        val out = PuppetMath.addTo(m, v, pins, poff, w, h, sx, sy)
         arapMemo[id] = ArapMemo(m, pins, v.copyOf(), poff, w, h, sx, sy, out)
         return out
     }
@@ -17002,26 +17001,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (best < 0 || best * 2 + 1 >= d.size) return null
         val sx = d[best * 2]; val sy = d[best * 2 + 1]
         return if (sx.isFinite() && sy.isFinite()) floatArrayOf(sx, sy) else null
-    }
-
-    private class FoldMemo(val mesh: Mesh, val input: FloatArray, val out: FloatArray)
-    private val foldMemo = HashMap<Int, FoldMemo>()
-
-    /**
-     * 0.8.12 (Бета): показ сетки слоя 2D-контроллера без складок (MeshFold.unfold). Без складок - тот же массив и без
-     * выделений памяти (одна проверка треугольников); со складками результат запоминается (тот же вход - без пересчёта
-     * на каждом кадре Play). «Бета» выключена или слой не привязан - как в 0.8.11.
-     */
-    private fun padUnfold(id: Int, m: Mesh, off: FloatArray): FloatArray {
-        if (!padBound(id)) return off
-        val hit = foldMemo[id]
-        if (hit != null && hit.mesh === m && hit.input.contentEquals(off)) return hit.out
-        val out = com.vibetoon.domain.anim.MeshFold.unfold(m, off)
-        if (out !== off) {
-            if (foldMemo.size > 64) foldMemo.clear()
-            foldMemo[id] = FoldMemo(m, off.copyOf(), out)
-        } else if (hit != null) foldMemo.remove(id)
-        return out
     }
 
     private class ArapMemo(val mesh: Mesh, val pins: List<Pin>, val v: FloatArray, val poff: FloatArray, val w: Float, val h: Float, val sx: Float, val sy: Float, val out: FloatArray)
@@ -19306,9 +19285,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (pads.isEmpty() || id !in padXfLayers(pads)) return t
         return com.vibetoon.domain.anim.PadXf.apply(t, padRig.xform(pads, id, frame.toFloat()))
     }
-
-    /** 0.8.12: слой привязан к какому-нибудь 2D-контроллеру (защита сетки от складок - только у таких слоёв). */
-    private fun padBound(id: Int): Boolean = _padBeta.value && _pads.value.any { it.target(id) != null }
 
     /** У слоя [t] сейчас есть добавка форм 2D-контроллера (перетаскивание вершины вычитает её). */
     private fun padTouches(t: Int, m: Mesh): Boolean =
@@ -22278,14 +22254,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val v = MeshMath.offsets(lid, m, mf, baseCopy, anim, true)
                     val dExp = (if (padsExp.isNotEmpty()) com.vibetoon.domain.anim.ParamPadRig.sumOf(padsExp, lid, m.count, mf.toFloat()) else null)?.takeIf { it.size == v.size }
                     dExp?.let { d -> for (k in v.indices) v[k] += d[k] }
-                    val boundExp = padsExp.any { it.target(lid) != null }   // 0.8.12: показ слоя контроллера - без складок, как на холсте
                     // 0.8.11: пины - на видимой форме контроллера, как на холсте (PadPins)
                     val ps = pinl[lid]?.let { com.vibetoon.domain.anim.PadPins.shift(m, it, dExp) }
                     val sz = lsz[lid]
                     m to (if (ps != null && sz != null) anim.evaluate(lid, mf, baseCopy[lid]).let { lt ->
                         PuppetMath.addTo(m, v, ps, PuppetMath.offsets(lid, ps.size, mf, baseCopy, anim, true), sz.first, sz.second, lt.scaleX, lt.scaleY)
-                            .let { o -> if (boundExp) com.vibetoon.domain.anim.MeshFold.unfold(m, o) else o }
-                    } else if (boundExp) com.vibetoon.domain.anim.MeshFold.unfold(m, v) else v)
+                    } else v)
                 }.let { mm: Map<Int, Pair<Mesh, FloatArray>> ->   // 0.6.5: копии «Отголосков» слоя с сеткой - сетка в позе кадра копии (как на холсте)
                     if (echoExp.isEmpty() || ml.isEmpty()) mm else HashMap<Int, Pair<Mesh, FloatArray>>(mm).apply {
                         for (c in echoExp) {

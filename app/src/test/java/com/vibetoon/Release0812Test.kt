@@ -4,7 +4,6 @@ import com.vibetoon.domain.anim.Animation
 import com.vibetoon.domain.anim.AnimationTrack
 import com.vibetoon.domain.anim.Keyframe
 import com.vibetoon.domain.anim.Mesh
-import com.vibetoon.domain.anim.MeshFold
 import com.vibetoon.domain.anim.MeshMath
 import com.vibetoon.domain.anim.PadEditSet
 import com.vibetoon.domain.anim.PadFold
@@ -43,7 +42,8 @@ import kotlin.math.sqrt
  *  1. Ключ узла хранит сложное состояние: ΔV сеток одних слоёв + трансформации (Δx, Δy, ln sx, ln sy, Δθ) других;
  *     обе части смешиваются одними весами w_k(u, v) - плавно, без скачков, всегда заново от нейтрали.
  *  2. Пока контроллер открыт, правка сетки/пинов/кисти и «Трансформация» не пишут ключи на таймлайн (нет ромбов).
- *  3. Туда-обратно - ровно назад, без складок: защита MeshFold (смешивание форм, пины, кисть, запись ключа).
+ *  3. Туда-обратно - ровно назад: кадр всегда заново из исходной сетки по весам (0.8.13: без скрытой «защиты от складок»,
+ *     она двигала и сжимала всю сетку - см. Release0813Test).
  *  4. Круглые метки и свёртка контроллеров (0.8.11) работают как прежде.
  */
 class Release0812Test {
@@ -273,57 +273,29 @@ class Release0812Test {
 
     // ================================================================ 3. без складок, ровно назад
 
-    /** Сдвиг вершины [k] за соседей: треугольники выворачиваются. */
-    private fun folded(k: Int, dx: Float): FloatArray = FloatArray(mesh.count * 2).also { it[k * 2] = dx }
-
-    @Test fun foldGuardPushesSkinInsteadOfOverlapping() {
-        val k = near(.5f, .5f)
-        val bad = folded(k, .3f)
-        assertTrue(MeshFold.bad(mesh, bad) > 0)
-        val fixed = MeshFold.unfold(mesh, bad)
-        assertEquals(0, MeshFold.bad(mesh, fixed))
-        assertEquals("ведущая вершина идёт за пальцем до конца (без упора)", .3f, fixed[k * 2], 1e-6f)
-        val nb = near(.55f, .5f)
-        assertTrue("соседняя кожа отодвинулась, а не наехала", fixed[nb * 2] > .05f)
-        assertSame("вход не меняется", bad, bad); assertEquals(.3f, bad[k * 2], 0f); assertEquals(0f, bad[nb * 2], 0f)
-        // без складок - тот же массив (горячий путь кадра без выделений)
-        val ok = folded(k, .005f)
-        assertSame(ok, MeshFold.unfold(mesh, ok))
-        val zero = FloatArray(mesh.count * 2)
-        assertSame(ok, MeshFold.relax(mesh, zero, ok))
-        assertSame(ok, MeshFold.relaxDelta(mesh, zero, ok))
-        // детерминированно: тот же вход - тот же результат (туда-обратно без накопления)
-        assertArrayEquals(fixed, MeshFold.unfold(mesh, folded(k, .3f)), 0f)
-        // уже сложенное в начале не мешает (не из чего чинить) и не ломает остальное
-        assertSame(bad, MeshFold.relax(mesh, bad, bad))
-        // два «ведущих» навстречу друг другу - тоже без складок (запасной путь)
-        val clash = FloatArray(mesh.count * 2).also { val a = near(.45f, .5f); val b = near(.55f, .5f); it[a * 2] = .2f; it[b * 2] = -.2f }
-        assertEquals(0, MeshFold.bad(mesh, MeshFold.unfold(mesh, clash)))
-        // мусор на входе - без падений
-        assertTrue(MeshFold.unfold(mesh, FloatArray(mesh.count * 2) { Float.NaN }).size == mesh.count * 2)
-    }
-
-    @Test fun downAndBackReturnsExactlyWithoutFolds() {
+    @Test fun downAndBackReturnsExactly() {
         val w = World()
         var p = PadPreset.MOUTH.create(1, "Рот", listOf(LIP))
         p = key(p, w, capture(w)).first
         p = at(p, .5f, 1f)
         val s = capture(w)
-        // грубая правка: вершина далеко за соседей (раньше - «кожа наезжает», image-239)
+        // губа вниз дугой (как открытый рот)
+        for (k in 0 until mesh.count) openArc(mesh.u(k), mesh.v(k)).let { if (it != 0f) w.base[MeshMath.vertexId(LIP, k)] = LayerTransform(dy = it) }
         val k = near(.5f, .6f)
-        w.base[MeshMath.vertexId(LIP, k)] = LayerTransform(dy = .45f)
+        val want = openArc(mesh.u(k), mesh.v(k))
         p = key(p, w, s).first
         val shape = p.target(LIP)!!.shape(ParamPadMath.nodeAt(p, .5f, 1f))!!
-        assertEquals("форма хранится как есть (защита - только показ)", .45f, shape[k * 2 + 1], 1e-5f)
+        assertEquals("форма хранится как есть", want, shape[k * 2 + 1], 1e-5f)
         val open = PadStudio.visible(listOf(at(p, .5f, 1f)), ctxLip, w.base, w.anim, 0, false)
-        assertEquals("показ без складок", 0, MeshFold.bad(mesh, open))
-        assertEquals("ведущая вершина - до конца", .45f, open[k * 2 + 1], 1e-5f)
+        assertEquals("показ - ровно форма, без поправок", want, open[k * 2 + 1], 1e-5f)
         val start = PadStudio.visible(listOf(at(p, .5f, 0f)), ctxLip, w.base, w.anim, 0, false)
-        // вниз и обратно вверх по шагам: ни одной складки, в конце - ровно исходная сетка
+        // вниз и обратно вверх по шагам: плавно (без скачков), в конце - ровно исходная сетка
         val path = (0..20).map { it / 20f } + (19 downTo 0).map { it / 20f }
+        var prev = start
         for (v in path) {
             val vis = PadStudio.visible(listOf(at(p, .5f, v)), ctxLip, w.base, w.anim, 0, false)
-            assertEquals("складка при v=$v", 0, MeshFold.bad(mesh, vis))
+            for (i in vis.indices) assertTrue("скачок при v=$v", abs(vis[i] - prev[i]) <= .3f * .2f + 1e-4f)
+            prev = vis
         }
         assertArrayEquals(start, PadStudio.visible(listOf(at(p, .5f, 0f)), ctxLip, w.base, w.anim, 0, false), 0f)
         // смена узлов туда-сюда - одно и то же
@@ -332,7 +304,7 @@ class Release0812Test {
         assertArrayEquals(a, PadStudio.visible(listOf(at(p, .5f, .65f)), ctxLip, w.base, w.anim, 0, false), 0f)
     }
 
-    @Test fun pinsDownAndBackAreFoldFreeOnControllerLayers() {
+    @Test fun pinsDownAndBackReturnExactlyOnControllerLayers() {
         val w = World()
         val pins = listOf(Pin(.1f, .3f, radius = 60f), Pin(.9f, .3f, radius = 60f), Pin(.5f, .3f, radius = 60f))
         val c = PadLayerCtx(LIP, mesh, pins, W, H)
@@ -341,25 +313,21 @@ class Release0812Test {
         val start = PadStudio.visible(listOf(p), c, w.base, w.anim, 0, false)
         for (dy in listOf(.1f, .3f, .6f, .9f, .6f, .3f, .1f, 0f)) {
             w.base[PuppetMath.pinId(LIP, 2)] = LayerTransform(dy = dy)
-            assertEquals("складка при сдвиге пина $dy", 0, MeshFold.bad(mesh, PadStudio.visible(listOf(p), c, w.base, w.anim, 0, false)))
+            val vis = PadStudio.visible(listOf(p), c, w.base, w.anim, 0, false)
+            assertArrayEquals("показ - ровно сдвиг пинов, без поправок", PuppetMath.addTo(mesh, FloatArray(mesh.count * 2), pins, PuppetMath.offsets(LIP, pins.size, 0, w.base, w.anim, false), W, H), vis, 0f)
         }
         assertArrayEquals("пин вернулся - сетка ровно та же", start, PadStudio.visible(listOf(p), c, w.base, w.anim, 0, false), 0f)
     }
 
-    @Test fun foldGuardIsWiredInEditorBrushAndExport() {
+    @Test fun transformsAreWiredInEditorAndExport() {
         val vm = kt("ui/MainViewModel.kt")
-        assertTrue(vm.contains("val out = if (padBound(id)) com.vibetoon.domain.anim.MeshFold.unfold(m, out0) else out0"))
-        assertTrue(vm.contains("val pins0 = pinLayers[id] ?: return padUnfold(id, m, v)"))
-        assertTrue(vm.contains("private fun padUnfold(id: Int, m: Mesh, off: FloatArray): FloatArray"))
-        assertTrue(vm.contains("} else if (boundExp) com.vibetoon.domain.anim.MeshFold.unfold(m, v) else v)"))
-        assertTrue(vm.contains(".let { o -> if (boundExp) com.vibetoon.domain.anim.MeshFold.unfold(m, o) else o }"))
+        assertFalse("0.8.13: без скрытой защиты от складок", vm.contains("MeshFold"))
         assertTrue(vm.contains("val t = padXfNow(id, fxOf(id, fr)"))
         assertTrue(vm.contains("com.vibetoon.domain.anim.PadXf.withPads(tt, padsExp, baseCopy, id, qf.toFloat())"))
         assertTrue(vm.contains("com.vibetoon.domain.anim.PadXf.applyPending(r, base[com.vibetoon.domain.anim.PadXf.id(id)])"))
-        // выключенная «Бета» - как в 0.8.7: ни трансформаций, ни защиты
+        // выключенная «Бета» - как в 0.8.7: без трансформаций контроллера
         assertTrue(vm.contains("if (!_padBeta.value) return t"))
-        assertTrue(vm.contains("private fun padBound(id: Int): Boolean = _padBeta.value &&"))
-        for (f in listOf("domain/anim/MeshFold.kt", "domain/anim/PadXform.kt")) assertFalse(f, kt(f).contains("import android"))
+        assertFalse(kt("domain/anim/PadXform.kt").contains("import android"))
         val ov = kt("ui/ParamPadOverlay.kt")
         assertTrue(ov.contains("L(\"только трансформация\")"))
         assertTrue(ov.contains("val keyedHere = node >= 0 && t.isKeyed(node)"))

@@ -155,8 +155,7 @@ object PadStudio {
             val cur = if (fits) ParamPadRig.deltaOf(p, c.layer, u0, v0, count) else FloatArray(count * 2)
             val ref = set?.ref(c.layer)?.takeIf { it.mesh === c.mesh }
             val edit = if (ref == null) null else editOf(c, ref, cur, base, anim, frame, fx)
-            // 0.8.12: форма хранится как есть (то, что видно до защиты от складок); MeshFold действует только на показ -
-            // записанный ключ и показ до записи совпадают, туда-обратно ничего не теряется
+            // 0.8.13: форма хранится ровно такой, какой её видно (без поправок): ключ и показ до записи совпадают
             val shape = FloatArray(count * 2) { k ->
                 val x = cur[k] + (edit?.getOrNull(k) ?: 0f)
                 if (x.isFinite()) x.coerceIn(-SHAPE_LIMIT, SHAPE_LIMIT) else 0f
@@ -198,12 +197,9 @@ object PadStudio {
         val v0 = MeshMath.offsets(c.layer, c.mesh, frame, base, anim, fx)
         val d = ParamPadRig.sumOf(pads, c.layer, c.mesh.count, frame.toFloat())
         val v = if (d == null) v0 else FloatArray(v0.size) { v0[it] + d[it] }
-        // 0.8.12: у слоя контроллера показ - без складок (MeshFold.unfold, как в кадре редактора и экспорте)
-        val bound = pads.any { it.target(c.layer) != null }
-        if (c.pins.isEmpty()) return if (bound) MeshFold.unfold(c.mesh, v) else v
+        if (c.pins.isEmpty()) return v
         val poff = PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
-        val out = PuppetMath.addTo(c.mesh, v, PadPins.shift(c.mesh, c.pins, d), poff, c.w, c.h, c.scaleX, c.scaleY)
-        return if (bound) MeshFold.unfold(c.mesh, out) else out
+        return PuppetMath.addTo(c.mesh, v, PadPins.shift(c.mesh, c.pins, d), poff, c.w, c.h, c.scaleX, c.scaleY)
     }
 }
 
