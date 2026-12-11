@@ -106,6 +106,7 @@ object PadStudio {
         val own = MeshMath.offsets(c.layer, c.mesh, frame, base, anim, fx)
         val poff = PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
         val pe = ref.pinEdit(c.pins.size, frame, fx, base, anim)
+        // 0.8.11: пины лежат на ВИДИМОЙ форме (покой пути = пин + сдвиг формы cur в точке пина, см. PadPins) - внутри visibleEdit
         return PadEditRef.visibleEdit(c.mesh, own, edit, cur, c.pins, poff, pe, c.w, c.h, c.scaleX, c.scaleY)
     }
 
@@ -176,6 +177,59 @@ object PadStudio {
         val v = if (d == null) v0 else FloatArray(v0.size) { v0[it] + d[it] }
         if (c.pins.isEmpty()) return v
         val poff = PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
-        return PuppetMath.addTo(c.mesh, v, c.pins, poff, c.w, c.h, c.scaleX, c.scaleY)
+        return PuppetMath.addTo(c.mesh, v, PadPins.shift(c.mesh, c.pins, d), poff, c.w, c.h, c.scaleX, c.scaleY)
+    }
+}
+
+/**
+ * 0.8.11 (Бета): пины на форме 2D-контроллера. Пин хранится в исходной сетке (u, v), а рисуется и тянется со сдвигом
+ * формы ΔV в своей точке (0.8.10). Раньше путь через пины привязывался к ИСХОДНОМУ положению пинов, а вершины - к
+ * видимой (уже открытой) форме: у открытого рта путь шёл по закрытой линии губ, вершины нижней губы оказывались далеко
+ * от него по нормали, и лёгкий сдвиг среднего пина гнул уголки и сминал треугольники у верхней губы. Теперь покой пути =
+ * пин + сдвиг формы в точке пина (та же вершина, что у рисования и перетаскивания): путь лежит на видимой губе, и
+ * деформация плавная при любом открытии. Без контроллера (сдвига нет) - те же самые пины (тот же объект, 0.8.10).
+ */
+object PadPins {
+    private class Memo(val pins: List<Pin>, val near: IntArray)
+    private val memo = java.util.WeakHashMap<Mesh, Memo>()
+
+    /** Ближайшая к точке (u, v) исходной сетки вершина; -1 - вершин нет. */
+    fun nearest(mesh: Mesh, u: Float, v: Float): Int {
+        var best = -1; var bd = Float.MAX_VALUE
+        for (k in 0 until mesh.count) { val du = mesh.u(k) - u; val dv = mesh.v(k) - v; val dd = du * du + dv * dv; if (dd < bd) { bd = dd; best = k } }
+        return best
+    }
+
+    /** Ближайшие вершины всех пинов (запоминаются по сетке и списку пинов: в покое и при анимации - без перебора). */
+    fun anchors(mesh: Mesh, pins: List<Pin>): IntArray {
+        synchronized(memo) { memo[mesh]?.let { if (it.pins === pins || it.pins == pins) return it.near } }
+        val near = IntArray(pins.size) { nearest(mesh, pins[it].u, pins[it].v) }
+        synchronized(memo) { memo[mesh] = Memo(pins, near) }
+        return near
+    }
+
+    /** Сдвиг формы [delta] (2 числа на вершину, доли слоя) в точке пина [i]; нечисловое - 0. */
+    fun shiftAt(mesh: Mesh, pins: List<Pin>, delta: FloatArray, i: Int, out: FloatArray) {
+        out[0] = 0f; out[1] = 0f
+        val k = anchors(mesh, pins).getOrElse(i) { -1 }
+        if (k < 0 || k * 2 + 1 >= delta.size) return
+        val x = delta[k * 2]; val y = delta[k * 2 + 1]
+        if (x.isFinite() && y.isFinite()) { out[0] = x; out[1] = y }
+    }
+
+    /** Пины в покое на форме [delta]: (u + ΔV, v + ΔV) в точке каждого пина. null/пусто/нулевой сдвиг - те же [pins]. */
+    fun shift(mesh: Mesh, pins: List<Pin>, delta: FloatArray?): List<Pin> {
+        if (delta == null || pins.isEmpty() || mesh.count == 0 || delta.size < mesh.count * 2) return pins
+        val near = anchors(mesh, pins)
+        var out: ArrayList<Pin>? = null
+        for ((i, p) in pins.withIndex()) {
+            val k = near.getOrElse(i) { -1 }
+            if (k < 0) continue
+            val x = delta[k * 2]; val y = delta[k * 2 + 1]
+            if (!x.isFinite() || !y.isFinite() || (kotlin.math.abs(x) < 1e-7f && kotlin.math.abs(y) < 1e-7f)) continue
+            val o = out ?: ArrayList(pins).also { out = it }
+            o[i] = p.copy(u = p.u + x, v = p.v + y)
+        }
+        return out ?: pins
     }
 }

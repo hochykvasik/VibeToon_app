@@ -242,6 +242,9 @@ object PuppetMath {
     /**
      * Защита от «вылета» вершин: добавка к смещению каждой вершины не больше [CLAMP_K] * смещение пина + [CLAMP_PAD] px
      * (иначе пин или кусок сетки может улететь за пределы слоя); нечисловые значения откатываются к исходным.
+     * 0.8.11: предел - только от настоящего «вылета». Раньше (1.5x + 4 px) он срабатывал на обычном изгибе: вершины губы
+     * в стороне от пути при повороте касательной проходят больше пина, упирались в предел - сетка «вставала» (грустная
+     * форма не опускалась дальше) и уголки ломались. Теперь 6x + 32 px: изгиб и дуга свободны, сбой расчёта - по-прежнему нет.
      */
     fun clampMoves(base: FloatArray, out: FloatArray, maxPinPx: Float, w: Float, h: Float): FloatArray {
         val lim = maxPinPx * CLAMP_K + CLAMP_PAD
@@ -253,8 +256,8 @@ object PuppetMath {
         }
         return out
     }
-    const val CLAMP_K = 1.5f
-    const val CLAMP_PAD = 4f
+    const val CLAMP_K = 6f
+    const val CLAMP_PAD = 32f
 
     /**
      * Deform Path (спринт 43 - как Path Deformer в Live2D, см. [PathDeformer]): сплайн через пины в исходном положении и

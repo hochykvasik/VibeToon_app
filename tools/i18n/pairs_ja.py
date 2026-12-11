@@ -3693,6 +3693,11 @@ Key recorded into the nearest node: {}|最も近いノードにキーを記録�
 Edited layers bound to the controller: {}|編集したレイヤーをコントローラーにバインドしました：{}
 Edits on unbound layers: {}. ADD KEY binds them and records the shape|未バインドのレイヤーに編集があります：{}。ADD KEY でバインドして形状を記録します
 ADD KEY adds a node|ADD KEY でノードを追加
+Previous 2D controller key|前の 2D コントローラーキー
+Next 2D controller key|次の 2D コントローラーキー
+Collapse controller|コントローラーを折りたたむ
+Expand controller|コントローラーを展開
+Collapse others|他を折りたたむ
 """
 
 JA_BY_RU = r"""

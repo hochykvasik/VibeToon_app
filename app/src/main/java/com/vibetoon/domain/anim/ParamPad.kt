@@ -736,8 +736,10 @@ class PadEditRef private constructor(
             val nowV = FloatArray(len) { own[it] + pad[it] }
             val startV = FloatArray(len) { own[it] - edit[it] + pad[it] }
             val startP = FloatArray(pins.size * 2) { pinOff[it] - pinEdit[it] }
-            val now = PuppetMath.addTo(mesh, nowV, pins, pinOff, w, h, scaleX, scaleY)
-            val start = PuppetMath.addTo(mesh, startV, pins, startP, w, h, scaleX, scaleY)
+            // 0.8.11: покой пути через пины - на форме контроллера [pad] (как в кадре редактора, см. PadPins)
+            val ps = PadPins.shift(mesh, pins, pad)
+            val now = PuppetMath.addTo(mesh, nowV, ps, pinOff, w, h, scaleX, scaleY)
+            val start = PuppetMath.addTo(mesh, startV, ps, startP, w, h, scaleX, scaleY)
             return FloatArray(len) { k -> (now[k] - start[k]).let { if (it.isFinite()) it else 0f } }
         }
     }

@@ -3741,4 +3741,9 @@
     <string name="ui_edited_layers_bound_to_the_controlle">已编辑的图层已绑定到控制器：{}</string>
     <string name="ui_edits_on_unbound_layers_add_key_bind">未绑定图层有编辑：{}。ADD KEY 会绑定它们并记录形状</string>
     <string name="ui_add_key_adds_a_node">ADD KEY 将添加节点</string>
+    <string name="ui_previous_2d_controller_key">上一个 2D 控制器关键帧</string>
+    <string name="ui_next_2d_controller_key">下一个 2D 控制器关键帧</string>
+    <string name="ui_collapse_controller">折叠控制器</string>
+    <string name="ui_expand_controller">展开控制器</string>
+    <string name="ui_collapse_others">折叠其他</string>
 </resources>

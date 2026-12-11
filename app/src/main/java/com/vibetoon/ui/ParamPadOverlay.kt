@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibetoon.domain.anim.PadAxis
+import com.vibetoon.domain.anim.PadFold
 import com.vibetoon.domain.anim.PadPreset
 import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadMath
@@ -139,6 +140,11 @@ fun ParamPadOverlay(vm: MainViewModel) {
                         IconButton({ menu = true }, Modifier.size(30.dp)) { Icon(Icons.Default.Menu, L("Меню контроллера"), Modifier.size(18.dp)) }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 5 })
+                            // 0.8.11: порядок в длинном списке (рот, глаза, гласные): свернуть остальные / развернуть все
+                            if (pads.size > 1) {
+                                DropdownMenuItem(text = { Text("Свернуть остальные", fontSize = 13.sp) }, onClick = { menu = false; vm.padFoldOthers() })
+                                DropdownMenuItem(text = { Text("Развернуть все", fontSize = 13.sp) }, onClick = { menu = false; vm.padUnfoldAll() })
+                            }
                             if (p != null) {
                                 DropdownMenuItem(text = { Text("Переименовать…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 1 })
                                 DropdownMenuItem(text = { Text("Оси и деления…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 2 })
@@ -156,43 +162,49 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     }
                 }
                 Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                if (p != null) {
-                    val ff = frame.toFloat()
-                    val u = p.x.valueAt(ff); val v = p.y.valueAt(ff)
-                    val node = ParamPadMath.nodeAt(p, u, v)
-                    val dur = anim.settings.durationFrames.coerceAtLeast(1)
-                    if (p.linked && p.y.divisions > 0) {
-                        // 0.8.9: тап по имени оси - переименовать оси и узлы
-                        Text(p.y.name + " ↑", fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp).clickable { dialog = 2 })
-                        PadArea(vm, p, u, v, node)
-                        Text("→ " + p.x.name, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(end = 10.dp).clickable { dialog = 2 })
-                        KeyStrip(vm, p.x, frame, dur)
-                        KeyStrip(vm, p.y, frame, dur)
-                    } else {
-                        AxisSlider(vm, p, 0, u, frame, dur)
-                        if (p.y.divisions > 0) AxisSlider(vm, p, 1, v, frame, dur)
-                    }
-                    // подпись узла под точкой
-                    // 0.8.10: между узлами ADD KEY добавит узел на оси (полуоткрыт = 0.5) или запишет в ближайший
-                    val nodeText = if (node < 0) L("между узлами") + " · " + L("ADD KEY добавит узел") else {
-                        val ix = node % p.x.nodes; val iy = node / p.x.nodes
-                        listOfNotNull(p.x.name + ": " + p.x.label(ix).ifEmpty { (ix + 1).toString() },
-                            if (p.y.divisions > 0) p.y.name + ": " + p.y.label(iy).ifEmpty { (iy + 1).toString() } else null).joinToString(" · ")
-                    }
-                    Text(nodeText + if (node >= 0 && p.isKeyed(node)) "  ● " + p.layersKeyedAt(node) + "/" + p.targets.size else "", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
-                    // 0.8.9: «Править слой» - привязанные слои; тап выбирает слой для инструментов Mesh и пинов
-                    if (p.targets.size > 1) LayerChips(vm, p, selLayer, node)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // 0.8.11: список контроллеров со стрелками ▸/▾ (как группы параметров в Live2D). Тело - только у активного
+                // развёрнутого контроллера; свёртка - только вид (не Undo, не кадр). Тело активного - сразу под его строкой
+                val folded by vm.padFolded.collectAsStateWithLifecycle()
+                for (q in pads) {
+                    PadRow(vm, q, q.id == activeId, folded, frame)
+                    if (p != null && q.id == p.id && PadFold.bodyVisible(folded, activeId, p.id)) {
+                        val ff = frame.toFloat()
+                        val u = p.x.valueAt(ff); val v = p.y.valueAt(ff)
+                        val node = ParamPadMath.nodeAt(p, u, v)
+                        val dur = anim.settings.durationFrames.coerceAtLeast(1)
                         if (p.linked && p.y.divisions > 0) {
-                            val keyed = p.x.keyAt(frame) != null && p.y.keyAt(frame) != null
-                            OutlinedButton(onClick = { vm.padKeyFrame(2) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
-                                Text(if (keyed) "◆ Кадр" else "◇ Кадр", fontSize = 12.sp, maxLines = 1)
-                            }
+                            // 0.8.9: тап по имени оси - переименовать оси и узлы
+                            Text(p.y.name + " ↑", fontSize = 11.sp, modifier = Modifier.padding(start = 10.dp).clickable { dialog = 2 })
+                            PadArea(vm, p, u, v, node)
+                            Text("→ " + p.x.name, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(end = 10.dp).clickable { dialog = 2 })
+                            KeyStrip(vm, p.x, frame, dur)
+                            KeyStrip(vm, p.y, frame, dur)
+                        } else {
+                            AxisSlider(vm, p, 0, u, frame, dur)
+                            if (p.y.divisions > 0) AxisSlider(vm, p, 1, v, frame, dur)
                         }
-                        Spacer(Modifier.weight(1f))
-                        Button(onClick = { vm.padAddKey() }, enabled = ready, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
-                            Text("ADD KEY", fontSize = 12.sp, maxLines = 1)
+                        // подпись узла под точкой
+                        // 0.8.10: между узлами ADD KEY добавит узел на оси (полуоткрыт = 0.5) или запишет в ближайший
+                        val nodeText = if (node < 0) L("между узлами") + " · " + L("ADD KEY добавит узел") else {
+                            val ix = node % p.x.nodes; val iy = node / p.x.nodes
+                            listOfNotNull(p.x.name + ": " + p.x.label(ix).ifEmpty { (ix + 1).toString() },
+                                if (p.y.divisions > 0) p.y.name + ": " + p.y.label(iy).ifEmpty { (iy + 1).toString() } else null).joinToString(" · ")
+                        }
+                        Text(nodeText + if (node >= 0 && p.isKeyed(node)) "  ● " + p.layersKeyedAt(node) + "/" + p.targets.size else "", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp))
+                        // 0.8.9: «Править слой» - привязанные слои; тап выбирает слой для инструментов Mesh и пинов
+                        if (p.targets.size > 1) LayerChips(vm, p, selLayer, node)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (p.linked && p.y.divisions > 0) {
+                                val keyed = p.x.keyAt(frame) != null && p.y.keyAt(frame) != null
+                                OutlinedButton(onClick = { vm.padKeyFrame(2) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+                                    Text(if (keyed) "◆ Кадр" else "◇ Кадр", fontSize = 12.sp, maxLines = 1)
+                                }
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Button(onClick = { vm.padAddKey() }, enabled = ready, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+                                Text("ADD KEY", fontSize = 12.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -215,6 +227,37 @@ fun ParamPadOverlay(vm: MainViewModel) {
         else -> Unit
     }
     if (dialog == 5) PresetDialog({ dialog = 0 }) { vm.padCreate(it); dialog = 0 }
+}
+
+/**
+ * 0.8.11: строка контроллера в списке: стрелка ▸/▾ сворачивает и разворачивает (развёрнутый становится активным), тап
+ * по строке - выбрать контроллер (свёрнутый заодно разворачивается). ● n - узлов с ключами; у развёрнутого неактивного -
+ * значения осей на кадре. Без пересчёта форм: только чтение значений осей.
+ */
+@Composable
+private fun PadRow(vm: MainViewModel, q: ParamPad, active: Boolean, folded: Set<Int>, frame: Int) {
+    val open = PadFold.expanded(folded, q.id)
+    val desc = L(if (open) "Свернуть контроллер" else "Развернуть контроллер")
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else Color.Transparent)
+            .clickable { vm.padSelect(q.id); if (!open) vm.padToggleFold(q.id) }
+            .padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(30.dp).clickable { vm.padToggleFold(q.id) }.semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+            Text(PadFold.chevron(folded, q.id), fontSize = 15.sp, color = if (active) primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(q.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (open && !active) {
+            val ff = frame.toFloat()
+            fun r2(x: Float) = (kotlin.math.round(x * 100f) / 100f).toString()
+            Text(if (q.y.divisions > 0) r2(q.x.valueAt(ff)) + " · " + r2(q.y.valueAt(ff)) else r2(q.x.valueAt(ff)), fontSize = 10.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
+        }
+        if (q.keyedCount > 0) Text("● " + q.keyedCount, fontSize = 11.sp, color = primary, maxLines = 1)
+    }
 }
 
 /** 2D-площадка: узлы сетки, ключи форм, узел под точкой и сама точка; тап и перетаскивание двигают обе оси. */
