@@ -65,14 +65,26 @@ class PadTarget(
     val layer: Int,
     val vertexCount: Int = 0,
     /** Индекс - узел контроллера; null - у слоя нет формы в этом узле. Массивы не изменяются после записи. */
-    val shapes: List<FloatArray?> = emptyList()
+    val shapes: List<FloatArray?> = emptyList(),
+    /**
+     * 0.8.12: трансформация слоя в узлах (инструмент «Трансформация» при открытом контроллере): [PadXf.SIZE] чисел -
+     * Δx, Δy (пиксели), ln sx, ln sy (логарифм масштаба), Δθ (радианы) от нейтрали. null - у слоя нет трансформации в
+     * узле (берётся от соседних узлов с трансформацией). Слой без сетки может иметь только трансформации.
+     */
+    val xforms: List<FloatArray?> = emptyList()
 ) {
     fun shape(n: Int): FloatArray? = shapes.getOrNull(n)
 
-    fun isKeyed(n: Int): Boolean = shapes.getOrNull(n) != null
+    /** 0.8.12: трансформация слоя в узле [n] или null. */
+    fun xform(n: Int): FloatArray? = xforms.getOrNull(n)?.takeIf { it.size >= PadXf.SIZE }
 
-    /** Число узлов с формой этого слоя (считается один раз). */
+    fun isKeyed(n: Int): Boolean = shapes.getOrNull(n) != null || xform(n) != null
+
+    /** Число узлов с формой сетки этого слоя (считается один раз). */
     val keyedCount: Int = shapes.count { it != null }
+
+    /** 0.8.12: число узлов с трансформацией этого слоя. */
+    val xfCount: Int = xforms.count { it != null && it.size >= PadXf.SIZE }
 
     /** Формы подходят к сетке из [count] вершин. */
     fun fits(count: Int): Boolean = count > 0 && vertexCount == count
@@ -84,17 +96,38 @@ class PadTarget(
         for (i in 0 until nodeCount) list += shapes.getOrNull(i)
         if (delta != null && vertexCount != count) for (i in list.indices) list[i] = null
         list[n] = delta
-        return PadTarget(layer, if (delta != null) count else vertexCount, list)
+        return PadTarget(layer, if (delta != null) count else vertexCount, list, xforms)
     }
 
-    fun withShapes(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, list)
+    /**
+     * 0.8.12: трансформация узла [n]. [restAt] - узлы контроллера с ключами: у слоя, у которого трансформаций ещё не
+     * было, в этих узлах ставится нейтраль (нули), иначе единственная трансформация держалась бы по всей площадке
+     * (зубы опустились бы и при закрытом рте). null - убрать трансформацию узла.
+     */
+    fun withXform(n: Int, nodeCount: Int, xf: FloatArray?, restAt: (Int) -> Boolean = { false }): PadTarget {
+        if (n !in 0 until nodeCount) return this
+        val list = ArrayList<FloatArray?>(nodeCount)
+        for (i in 0 until nodeCount) list += xform(i)
+        if (xf != null && xfCount == 0) for (i in 0 until nodeCount) if (i != n && restAt(i)) list[i] = FloatArray(PadXf.SIZE)
+        list[n] = xf?.let { PadXf.clean(it) }
+        return PadTarget(layer, vertexCount, shapes, list)
+    }
+
+    fun withShapes(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, list, xforms)
+
+    /** 0.8.12: те же формы, другие трансформации узлов. */
+    fun withXforms(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, shapes, list)
 
     override fun equals(other: Any?): Boolean {
         if (other !is PadTarget) return false
         if (layer != other.layer || vertexCount != other.vertexCount) return false
-        val n = maxOf(shapes.size, other.shapes.size)
+        return same(shapes, other.shapes) && same(xforms, other.xforms)
+    }
+
+    private fun same(x: List<FloatArray?>, y: List<FloatArray?>): Boolean {
+        val n = maxOf(x.size, y.size)
         for (i in 0 until n) {
-            val a = shapes.getOrNull(i); val b = other.shapes.getOrNull(i)
+            val a = x.getOrNull(i); val b = y.getOrNull(i)
             if (a === b) continue
             if (a == null || b == null || !a.contentEquals(b)) return false
         }
@@ -175,10 +208,33 @@ class ParamPad(
     fun withShape(n: Int, delta: FloatArray?, count: Int): ParamPad =
         if (targets.isEmpty()) this else withShape(targets[0].layer, n, delta, count)
 
-    /** Удалить ключ узла [n]: формы всех привязанных слоёв в этом узле. */
+    /** Удалить ключ узла [n]: формы всех привязанных слоёв в этом узле (0.8.12: и их трансформации). */
     fun withoutNode(n: Int): ParamPad {
         if (!isKeyed(n)) return this
-        return copy(targets = targets.map { if (it.isKeyed(n)) it.withShape(n, nodeCount, null, it.vertexCount) else it })
+        return copy(targets = targets.map { t ->
+            var r = t
+            if (r.shape(n) != null) r = r.withShape(n, nodeCount, null, r.vertexCount)
+            if (r.xform(n) != null) r = r.withXform(n, nodeCount, null)
+            r
+        })
+    }
+
+    /**
+     * 0.8.12: трансформация слоя [layer] в узле [n] (Δx, Δy, ln sx, ln sy, Δθ). У слоя без прежних трансформаций в
+     * других узлах с ключами - нейтраль. Слоя нет среди привязанных - без изменений.
+     */
+    fun withXform(layer: Int, n: Int, xf: FloatArray?): ParamPad {
+        if (n !in 0 until nodeCount) return this
+        var hit = false
+        val out = targets.map { if (it.layer == layer) { hit = true; it.withXform(n, nodeCount, xf) { i -> isKeyed(i) } } else it }
+        return if (hit) copy(targets = out) else this
+    }
+
+    /** 0.8.12: трансформации узла [n] как карта «слой -> (Δx, Δy, ln sx, ln sy, Δθ)» (вне горячего пути). */
+    fun keyXforms(n: Int): Map<Int, FloatArray> {
+        val m = LinkedHashMap<Int, FloatArray>()
+        for (t in targets) t.xform(n)?.let { m[t.layer] = it }
+        return m
     }
 
     /** Привязать слой (в конец списка); уже привязан или слоёв максимум - без изменений. */
@@ -197,7 +253,7 @@ class ParamPad(
         val zero = FloatArray(count * 2)
         val nc = nodeCount
         return a.copy(targets = a.targets.map { t ->
-            if (t.layer != layer) t else PadTarget(layer, count, List(nc) { n -> if (isKeyed(n)) zero else null })
+            if (t.layer != layer) t else PadTarget(layer, count, List(nc) { n -> if (isKeyed(n)) zero else null }, t.xforms)
         })
     }
 
@@ -466,8 +522,10 @@ object ParamPadMath {
         }
         val targets = pad.targets.map { t ->
             val out = arrayOfNulls<FloatArray>(nxN * nyN)
-            for (n in map.indices) { val k = map[n]; if (k >= 0) t.shape(n)?.let { out[k] = it } }
-            t.withShapes(out.toList())
+            val xo = arrayOfNulls<FloatArray>(nxN * nyN)
+            for (n in map.indices) { val k = map[n]; if (k >= 0) { t.shape(n)?.let { out[k] = it }; t.xform(n)?.let { xo[k] = it } } }
+            // 0.8.12: трансформации узлов переезжают вместе с формами
+            PadTarget(t.layer, t.vertexCount, out.toList(), if (t.xfCount == 0) t.xforms else xo.toList())
         }
         fun labels(a: PadAxis, d: Int): List<String> = if (a.labels.isEmpty()) emptyList() else List(d + 1) { i ->
             // подпись остаётся у узла с тем же положением на оси
@@ -579,6 +637,27 @@ class ParamPadRig {
         return true
     }
 
+    private val xfBuf = FloatArray(PadXf.SIZE)
+    private val xfW = FloatArray(ParamPad.MAX_NODES)
+    private val xfKeyed = BooleanArray(ParamPad.MAX_NODES)
+
+    /**
+     * 0.8.12: сумма трансформаций (Δx, Δy, ln sx, ln sy, Δθ) всех контроллеров слоя [layer] на кадре [frame] - в общий
+     * буфер (без выделений памяти: вызывается на каждый узел сцены каждого кадра) или null, если трансформаций нет.
+     * Буфер меняется следующим вызовом. Веса - те же w_k(u, v), что у форм сетки (по узлам с трансформацией слоя).
+     */
+    fun xform(pads: List<ParamPad>, layer: Int, frame: Float): FloatArray? {
+        if (pads.isEmpty()) return null
+        var has = false
+        for (i in pads.indices) {
+            val p = pads[i]
+            val t = xfTarget(p, layer) ?: continue
+            if (!has) java.util.Arrays.fill(xfBuf, 0f)
+            if (addXf(p, t, p.x.valueAt(frame), p.y.valueAt(frame), xfKeyed, xfW, xfBuf)) has = true
+        }
+        return if (has) xfBuf else null
+    }
+
     companion object {
         /** Привязанный слой [layer] контроллера [p], если его формы действуют на сетку из [count] вершин. */
         fun activeTarget(p: ParamPad, layer: Int, count: Int): PadTarget? {
@@ -598,6 +677,43 @@ class ParamPadRig {
                 val wi = w[i]; if (wi == 0f) continue
                 val sh = t.shape(i) ?: continue
                 for (k in 0 until count * 2) { val d = sh[k]; if (d == d) out[k] += wi * d }
+            }
+            return out
+        }
+
+        /** 0.8.12: привязанный слой [layer] контроллера [p], если у него есть трансформации узлов. */
+        fun xfTarget(p: ParamPad, layer: Int): PadTarget? = p.target(layer)?.takeIf { it.xfCount > 0 }
+
+        private fun addXf(p: ParamPad, t: PadTarget, u: Float, v: Float, keyed: BooleanArray, w: FloatArray, out: FloatArray): Boolean {
+            val nx = p.x.nodes; val ny = p.y.nodes; val nn = nx * ny
+            if (nn > keyed.size || nn > w.size) return false
+            for (i in 0 until nn) keyed[i] = t.xform(i) != null
+            if (!ParamPadMath.weights(nx, ny, keyed, u, v, w)) return false
+            for (i in 0 until nn) {
+                val wi = w[i]; if (wi == 0f) continue
+                val xf = t.xform(i) ?: continue
+                for (c in 0 until PadXf.SIZE) { val d = xf[c]; if (d == d) out[c] += wi * d }
+            }
+            return true
+        }
+
+        /** 0.8.12: трансформация слоя [layer] контроллера в точке (u, v) в новый массив (нули - нет трансформаций). */
+        fun xformOf(p: ParamPad, layer: Int, u: Float, v: Float): FloatArray {
+            val out = FloatArray(PadXf.SIZE)
+            val t = xfTarget(p, layer) ?: return out
+            val nn = p.nodeCount
+            addXf(p, t, u, v, BooleanArray(nn), FloatArray(nn), out)
+            return out
+        }
+
+        /** 0.8.12: сумма трансформаций контроллеров слоя на кадре в новый массив или null (экспорт - свой поток). */
+        fun xformSum(pads: List<ParamPad>, layer: Int, frame: Float): FloatArray? {
+            var out: FloatArray? = null
+            for (p in pads) {
+                if (xfTarget(p, layer) == null) continue
+                val d = xformOf(p, layer, p.x.valueAt(frame), p.y.valueAt(frame))
+                val o = out ?: FloatArray(PadXf.SIZE).also { out = it }
+                for (c in 0 until PadXf.SIZE) o[c] += d[c]
             }
             return out
         }

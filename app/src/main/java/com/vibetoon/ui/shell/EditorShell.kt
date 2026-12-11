@@ -1707,6 +1707,10 @@ private fun MeshToolRow(vm: MainViewModel) {
     val build by vm.meshBuild.collectAsStateWithLifecycle()
     val selectedLayer by vm.selected.collectAsStateWithLifecycle()   // 0.6.2
     val inGroup by vm.meshInGroup.collectAsStateWithLifecycle()   // 0.6.5: выбрана группа со слоем с сеткой внутри
+    // 0.8.12 (Бета): 2D-контроллер открыт - правка сетки и пинов ждёт ADD KEY, ключи таймлайна не пишутся
+    val padBetaOn by vm.padBeta.collectAsStateWithLifecycle()
+    val padOpenNow by vm.padPanel.collectAsStateWithLifecycle()
+    val padHold = padBetaOn && padOpenNow
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -1724,6 +1728,7 @@ private fun MeshToolRow(vm: MainViewModel) {
                     else -> "Сетки нет: «Авто-сетка», «Кисть сетки» или «Точки и линии» → «Автозаполнение»"
                 }
                 overlay.points.isEmpty() -> "Сетка: выберите слой"
+                padHold && (tool == MeshTool.PIN_MOVE || tool == MeshTool.MOVE || tool == MeshTool.SMUDGE) -> "2D-контроллер: правка ждёт ADD KEY, ключи таймлайна не пишутся"
                 tool == MeshTool.PIN_ADD -> "Тап по рисунку ставит пин"
                 tool == MeshTool.PIN_MOVE -> if (fx) "FX вкл: пин пишется в ключи" else "FX выкл: тяните пин (форма привязки)"
                 tool == MeshTool.ADD -> "Тап добавляет вершину"

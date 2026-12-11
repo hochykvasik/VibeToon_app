@@ -3746,4 +3746,9 @@
     <string name="ui_collapse_controller">折叠控制器</string>
     <string name="ui_expand_controller">展开控制器</string>
     <string name="ui_collapse_others">折叠其他</string>
+    <string name="ui_2d_controller_edits_wait_for_add_key">2D 控制器：编辑等待 ADD KEY，不写入时间轴关键帧</string>
+    <string name="ui_transform_only">仅变换</string>
+    <string name="ui_moving_scaling_and_rotating_a_layer_">控制器打开时，用“变换”工具对图层的移动、缩放和旋转也会记录到关键帧中（图层会自动绑定，无需网格）。</string>
+    <string name="ui_transform_recorded_into_the_node_key">变换已记录到节点关键帧：图层 {}</string>
+    <string name="ui_unrecorded_layer_transform_add_key_r">未记录的图层变换：{}。ADD KEY 会将其记录到该点的节点</string>
 </resources>

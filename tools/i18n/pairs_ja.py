@@ -3698,6 +3698,11 @@ Next 2D controller key|次の 2D コントローラーキー
 Collapse controller|コントローラーを折りたたむ
 Expand controller|コントローラーを展開
 Collapse others|他を折りたたむ
+2D controller: edits wait for ADD KEY, no timeline keys are written|2D コントローラー：編集は ADD KEY 待ち、タイムラインのキーは書き込まれません
+transform only|トランスフォームのみ
+Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).|コントローラーを開いている間に「トランスフォーム」ツールで行ったレイヤーの移動・拡大縮小・回転もキーに記録されます（レイヤーは自動でバインドされ、メッシュは不要です）。
+Transform recorded into the node key: layers {}|トランスフォームをノードキーに記録しました：レイヤー {}
+Unrecorded layer transform: {}. ADD KEY records it into the point's node|未記録のレイヤートランスフォーム：{}。ADD KEY で点のノードに記録します
 """
 
 JA_BY_RU = r"""

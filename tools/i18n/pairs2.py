@@ -3423,4 +3423,9 @@ ADD KEY добавит узел|ADD KEY adds a node
 Свернуть контроллер|Collapse controller
 Развернуть контроллер|Expand controller
 Свернуть остальные|Collapse others
+2D-контроллер: правка ждёт ADD KEY, ключи таймлайна не пишутся|2D controller: edits wait for ADD KEY, no timeline keys are written
+только трансформация|transform only
+Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна).|Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).
+Трансформация записана в ключ узла: слоёв {}|Transform recorded into the node key: layers {}
+Незаписанная трансформация слоёв: {}. ADD KEY запишет её в узел точки|Unrecorded layer transform: {}. ADD KEY records it into the point's node
 """

@@ -41,7 +41,11 @@ class PadBake(
     val reset: Int,
     val restore: List<PadEditRef>,
     val refined: Boolean,
-    val snapped: Boolean
+    val snapped: Boolean,
+    /** 0.8.12: слои, у которых в узел записана трансформация. */
+    val xfKeyed: List<Int> = emptyList(),
+    /** 0.8.12: слои, чья незаписанная трансформация перенесена в ключ (убирается из `base` в [PadStudio.restore]). */
+    val xfCleared: List<Int> = emptyList()
 )
 
 object PadStudio {
@@ -117,23 +121,26 @@ object PadStudio {
      * (нет ни одного привязанного слоя с сеткой и нет правки).
      */
     fun bake(p: ParamPad, set: PadEditSet?, ctx: List<PadLayerCtx>, base: Map<Int, LayerTransform>, anim: Animation,
-             frame: Int, fx: Boolean, only: Int? = null, autoBind: Boolean = true): PadBake? {
+             frame: Int, fx: Boolean, only: Int? = null, autoBind: Boolean = true, xfPending: Map<Int, FloatArray> = emptyMap()): PadBake? {
         val spot = keySpot(p, frame) ?: return null
         val ff = frame.toFloat()
         val u0 = p.x.valueAt(ff); val v0 = p.y.valueAt(ff)
         // какие слои получают форму: привязанные + (автоматически) слои с правкой без привязки
         val extra = ArrayList<Int>()
         if (only != null) {
-            if (p.target(only) == null && ctx.any { it.layer == only }) extra += only
+            if (p.target(only) == null && (ctx.any { it.layer == only } || xfPending.containsKey(only))) extra += only
         } else if (autoBind) {
             for (l in pendingLayers(set, ctx, base, anim, frame, fx)) if (p.target(l) == null) extra += l
+            // 0.8.12: слой, сдвинутый/повёрнутый «Трансформацией» при открытом контроллере, тоже привязывается сам
+            for (l in xfPending.keys) if (p.target(l) == null && l !in extra) extra += l
         }
         var n = spot.pad
         val bound = ArrayList<Int>()
         // новый слой: в узлах, где ключи уже есть, - исходный вид (ΔV = 0), иначе его единственный ключ держался бы везде
         for (l in extra) {
-            val count = ctx.firstOrNull { it.layer == l }?.mesh?.count ?: continue
-            val m = n.withRestLayer(l, count)
+            val count = ctx.firstOrNull { it.layer == l }?.mesh?.count
+            // 0.8.12: слой без сетки (только трансформация) - просто привязка; нейтраль в старых узлах ставит withXform
+            val m = if (count != null) n.withRestLayer(l, count) else n.withLayer(l)
             if (m !== n) { bound += l; n = m }
         }
         val keyed = ArrayList<Int>(); val restore = ArrayList<PadEditRef>()
@@ -148,6 +155,8 @@ object PadStudio {
             val cur = if (fits) ParamPadRig.deltaOf(p, c.layer, u0, v0, count) else FloatArray(count * 2)
             val ref = set?.ref(c.layer)?.takeIf { it.mesh === c.mesh }
             val edit = if (ref == null) null else editOf(c, ref, cur, base, anim, frame, fx)
+            // 0.8.12: форма хранится как есть (то, что видно до защиты от складок); MeshFold действует только на показ -
+            // записанный ключ и показ до записи совпадают, туда-обратно ничего не теряется
             val shape = FloatArray(count * 2) { k ->
                 val x = cur[k] + (edit?.getOrNull(k) ?: 0f)
                 if (x.isFinite()) x.coerceIn(-SHAPE_LIMIT, SHAPE_LIMIT) else 0f
@@ -156,14 +165,28 @@ object PadStudio {
             keyed += c.layer
             if (ref != null) restore += ref
         }
-        if (keyed.isEmpty()) return null
-        return PadBake(n, spot.node, keyed, bound, reset, restore, spot.refined, spot.snapped)
+        // 0.8.12: трансформации узла - у привязанных слоёв с трансформациями и у слоёв с незаписанной трансформацией:
+        // значение = видимое сейчас (сумма по весам в точке) + незаписанная правка; правка уходит из слоя (restore)
+        val xfKeyed = ArrayList<Int>(); val xfCleared = ArrayList<Int>()
+        for (t in n.targets) {
+            val l = t.layer
+            if (only != null && l != only) continue
+            val pend = xfPending[l]?.takeIf { !PadXf.isZero(it) }
+            if (pend == null && t.xfCount == 0) continue
+            val cur = ParamPadRig.xformOf(p, l, u0, v0)
+            n = n.withXform(l, spot.node, PadXf.add(cur, pend))
+            xfKeyed += l
+            if (pend != null) xfCleared += l
+        }
+        if (keyed.isEmpty() && xfKeyed.isEmpty()) return null
+        return PadBake(n, spot.node, keyed, bound, reset, restore, spot.refined, spot.snapped, xfKeyed, xfCleared)
     }
 
     /** Вернуть вершины и пины слоёв итога [b] к началу правки: [base] меняется на месте, возвращается анимация. */
     fun restore(b: PadBake, base: MutableMap<Int, LayerTransform>, anim: Animation): Animation {
         var a = anim
         for (r in b.restore) a = r.restore(base, a)
+        for (l in b.xfCleared) base.remove(PadXf.id(l))   // 0.8.12: трансформация теперь в ключе - слой к нейтрали
         return a
     }
 
@@ -175,9 +198,12 @@ object PadStudio {
         val v0 = MeshMath.offsets(c.layer, c.mesh, frame, base, anim, fx)
         val d = ParamPadRig.sumOf(pads, c.layer, c.mesh.count, frame.toFloat())
         val v = if (d == null) v0 else FloatArray(v0.size) { v0[it] + d[it] }
-        if (c.pins.isEmpty()) return v
+        // 0.8.12: у слоя контроллера показ - без складок (MeshFold.unfold, как в кадре редактора и экспорте)
+        val bound = pads.any { it.target(c.layer) != null }
+        if (c.pins.isEmpty()) return if (bound) MeshFold.unfold(c.mesh, v) else v
         val poff = PuppetMath.offsets(c.layer, c.pins.size, frame, base, anim, fx)
-        return PuppetMath.addTo(c.mesh, v, PadPins.shift(c.mesh, c.pins, d), poff, c.w, c.h, c.scaleX, c.scaleY)
+        val out = PuppetMath.addTo(c.mesh, v, PadPins.shift(c.mesh, c.pins, d), poff, c.w, c.h, c.scaleX, c.scaleY)
+        return if (bound) MeshFold.unfold(c.mesh, out) else out
     }
 }
 
