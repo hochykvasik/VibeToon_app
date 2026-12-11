@@ -3341,6 +3341,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Свернуть контроллер" to R.string.ui_collapse_controller,
     "Развернуть контроллер" to R.string.ui_expand_controller,
     "Свернуть остальные" to R.string.ui_collapse_others,
+    "2D-контроллер: правка ждёт ADD KEY, ключи таймлайна не пишутся" to R.string.ui_2d_controller_edits_wait_for_add_key,
+    "только трансформация" to R.string.ui_transform_only,
+    "Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна)." to R.string.ui_moving_scaling_and_rotating_a_layer_,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -3402,6 +3405,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Секвенция\\ импортирована:\\ (.+?)\\ кадров\\.\\ Проект\\ продлён\\ до\\ конца\\ секвенции\$" to R.string.ui_sequence_imported_frames_project_ext,
     "^Ключей:\\ (.+?)\\ на\\ слоях:\\ (.+?)\\ \\-\\ одна\\ кривая\\ всем,\\ остальные\\ ключи\\ не\\ меняются\$" to R.string.ui_keys_on_layers_one_curve_for_all_oth,
     "^Сетка\\ изменилась\\ у\\ слоёв:\\ (.+?)\\ \\-\\ их\\ старые\\ формы\\ сброшены,\\ ключ\\ записан\$" to R.string.ui_mesh_changed_on_layers_their_old_sha,
+    "^Незаписанная\\ трансформация\\ слоёв:\\ (.+?)\\.\\ ADD\\ KEY\\ запишет\\ её\\ в\\ узел\\ точки\$" to R.string.ui_unrecorded_layer_transform_add_key_r,
     "^GIF\\ \\((.+?)\\ кадров\\)\\ импортирован\\ как\\ символ\\ «Символ\\ (.+?)»:\\ крутится\\ по\\ кругу\$" to R.string.ui_gif_frames_imported_as_symbol_symbol,
     "^Правка\\ у\\ слоёв\\ без\\ привязки:\\ (.+?)\\.\\ ADD\\ KEY\\ привяжет\\ их\\ и\\ запишет\\ форму\$" to R.string.ui_edits_on_unbound_layers_add_key_bind,
     "^Скрыто\\ служебных\\ файлов\\ \\(кэш\\ миниатюр,\\ Liquify,\\ кадры\\ анимации\\):\\ (.+?)\$" to R.string.ui_hidden_service_files_thumbnail_cache,
@@ -3471,6 +3475,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Добавлено:\\ (.+?)\\.\\ Проект\\ продлён\\ до\\ конца\\ звука\$" to R.string.ui_added_project_extended_to_the_end_of,
     "^Устройство\\ не\\ кодирует\\ (.+?)×(.+?)\\ \\((.+?)\\):\\ видео\\ будет\\ (.+?)×(.+?)\$" to R.string.ui_the_device_cannot_encode_the_video_w,
     "^Наибольшая\\ длительность\\ при\\ этой\\ частоте:\\ (.+?)\$" to R.string.ui_longest_duration_at_this_frame_rate,
+    "^Трансформация\\ записана\\ в\\ ключ\\ узла:\\ слоёв\\ (.+?)\$" to R.string.ui_transform_recorded_into_the_node_key,
     "^Картинка\\ вставлена\\ в\\ рисунок\\ «(.+?)»\\ на\\ кадре\\ (.+?)\$" to R.string.ui_picture_inserted_into_the_drawing_at,
     "^Текстовые\\ слои\\ импортированы\\ картинками:\\ (.+?)\$" to R.string.ui_text_layers_imported_as_images,
     "^«(.+?)»\\ появится\\ на\\ одном\\ из\\ следующих\\ этапов\$" to R.string.ui_will_appear_in_one_of_the_next_stage,

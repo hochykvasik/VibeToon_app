@@ -339,7 +339,7 @@ private fun LayerChips(vm: MainViewModel, p: ParamPad, sel: Int?, node: Int) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (t in p.targets) {
             val on = t.layer == sel
-            val keyedHere = node >= 0 && t.shape(node) != null
+            val keyedHere = node >= 0 && t.isKeyed(node)   // 0.8.12: форма сетки или трансформация слоя в узле
             val name = vm.layerNameOrNull(t.layer) ?: L("Слой удалён")
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -347,7 +347,7 @@ private fun LayerChips(vm: MainViewModel, p: ParamPad, sel: Int?, node: Int) {
                 contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clickable { vm.padEditLayer(t.layer) }
             ) {
-                Text((if (keyedHere) "● " else "") + name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text((if (keyedHere) "● " else "") + (if (t.xfCount > 0) "⤢ " else "") + name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 120.dp).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
@@ -538,6 +538,8 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text("Отметьте слои, которые меняет этот контроллер: один ключ узла записывает формы всех отмеченных слоёв.", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна).", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (list.isEmpty()) Text("В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).", fontSize = 13.sp)
                 for ((id, name) in list) {
                     val on = p.target(id) != null
@@ -548,9 +550,11 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
                 }
                 // привязанные слои, которых нет среди слоёв с сеткой: удалены или без сетки - не действуют
                 for ((id, name, _) in bound) if (id !in meshIds) {
+                    // 0.8.12: слой без сетки с трансформациями в ключах действует (сдвиг, масштаб, поворот)
+                    val xfOnly = name != null && (p.target(id)?.xfCount ?: 0) > 0
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text((name ?: L("Слой удалён")) + " — " + L("не действует"), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                        Text((name ?: L("Слой удалён")) + " — " + (if (xfOnly) L("только трансформация") else L("не действует")), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (xfOnly) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                         TextButton({ vm.padToggleLayer(p.id, id) }) { Text("Отвязать") }
                     }
                 }

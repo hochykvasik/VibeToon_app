@@ -5,6 +5,7 @@ import com.vibetoon.domain.anim.PadKey
 import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadMath
 import com.vibetoon.domain.anim.PadTarget
+import com.vibetoon.domain.anim.PadXf
 
 /**
  * 0.8.8 (Бета): 2D-контроллеры в «.tsproj» - ключ «paramPads» (старые версии его пропускают). Хранится всё: имя,
@@ -21,7 +22,10 @@ object ParamPadJson {
             "x" to axis(p.x), "y" to axis(p.y),
             // 0.8.8: привязанные слои по порядку, у каждого - число вершин сетки и формы по узлам
             "t" to p.targets.map { t ->
-                linkedMapOf<String, Any?>("ly" to t.layer, "vc" to t.vertexCount, "s" to shapesJson(t.shapes, p.nodeCount))
+                linkedMapOf<String, Any?>("ly" to t.layer, "vc" to t.vertexCount, "s" to shapesJson(t.shapes, p.nodeCount)).also { m ->
+                    // 0.8.12: трансформации узлов (Δx, Δy, ln sx, ln sy, Δθ) - только если есть (старые версии пропускают)
+                    if (t.xfCount > 0) m["tr"] = shapesJson(t.xforms, p.nodeCount)
+                }
             }
         )
     }
@@ -42,7 +46,18 @@ object ParamPadJson {
             if (vc == 0 || vals.size != vc * 2) return@forEach
             shapes[n] = FloatArray(vals.size) { i -> (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f }
         }
-        return PadTarget(ly, vc, shapes.toList())
+        // 0.8.12: трансформации узлов; неверная длина и узлы вне сетки пропускаются, числа зажимаются (PadXf.clean)
+        val xf = arrayOfNulls<FloatArray>(nodes)
+        var anyXf = false
+        (o["tr"] as? Map<*, *>)?.forEach { (k, v) ->
+            val n = (k as? String)?.toIntOrNull() ?: return@forEach
+            if (n !in 0 until nodes) return@forEach
+            val vals = (v as? List<*>) ?: return@forEach
+            if (vals.size != PadXf.SIZE) return@forEach
+            xf[n] = PadXf.clean(FloatArray(vals.size) { i -> (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f })
+            anyXf = true
+        }
+        return PadTarget(ly, vc, shapes.toList(), if (anyXf) xf.toList() else emptyList())
     }
 
     private fun axis(a: PadAxis): Map<String, Any?> = linkedMapOf<String, Any?>("n" to a.name, "d" to a.divisions, "v" to a.value.toDouble()).also { m ->

@@ -3701,6 +3701,11 @@ Next 2D controller key|下一个 2D 控制器关键帧
 Collapse controller|折叠控制器
 Expand controller|展开控制器
 Collapse others|折叠其他
+2D controller: edits wait for ADD KEY, no timeline keys are written|2D 控制器：编辑等待 ADD KEY，不写入时间轴关键帧
+transform only|仅变换
+Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).|控制器打开时，用“变换”工具对图层的移动、缩放和旋转也会记录到关键帧中（图层会自动绑定，无需网格）。
+Transform recorded into the node key: layers {}|变换已记录到节点关键帧：图层 {}
+Unrecorded layer transform: {}. ADD KEY records it into the point's node|未记录的图层变换：{}。ADD KEY 会将其记录到该点的节点
 """
 
 ZH_BY_RU = r"""
