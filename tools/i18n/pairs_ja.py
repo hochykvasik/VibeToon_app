@@ -3688,6 +3688,11 @@ Vowels|母音
 Eye|目
 Slider|スライダー
 Custom 2D|カスタム 2D
+Key recorded into a new node between nodes: {}|ノード間の新しいノードにキーを記録しました：{}
+Key recorded into the nearest node: {}|最も近いノードにキーを記録しました：{}
+Edited layers bound to the controller: {}|編集したレイヤーをコントローラーにバインドしました：{}
+Edits on unbound layers: {}. ADD KEY binds them and records the shape|未バインドのレイヤーに編集があります：{}。ADD KEY でバインドして形状を記録します
+ADD KEY adds a node|ADD KEY でノードを追加
 """
 
 JA_BY_RU = r"""

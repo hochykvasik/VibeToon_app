@@ -185,6 +185,22 @@ class ParamPad(
     fun withLayer(layer: Int): ParamPad =
         if (layer < 0 || target(layer) != null || targets.size >= MAX_LAYERS) this else copy(targets = targets + PadTarget(layer))
 
+    /**
+     * 0.8.10: привязать слой с сеткой из [count] вершин к контроллеру, у которого уже есть ключи. Пока эти ключи
+     * записывались, слой был виден в исходном виде - поэтому в каждом узле с ключом он получает форму «без изменений»
+     * (ΔV = 0). Раньше у слоя оставался единственный ключ (тот, что записали после привязки), и этот ключ держался по
+     * всей площадке: рот открывался и больше не закрывался, как ни двигай точку.
+     */
+    fun withRestLayer(layer: Int, count: Int): ParamPad {
+        val a = withLayer(layer)
+        if (a === this || count <= 0 || keyedCount == 0) return a
+        val zero = FloatArray(count * 2)
+        val nc = nodeCount
+        return a.copy(targets = a.targets.map { t ->
+            if (t.layer != layer) t else PadTarget(layer, count, List(nc) { n -> if (isKeyed(n)) zero else null })
+        })
+    }
+
     /** Отвязать слой: его формы уходят вместе с ним (Undo вернёт), формы других слоёв не трогаются. */
     fun withoutLayer(layer: Int): ParamPad = if (target(layer) == null) this else copy(targets = targets.filter { it.layer != layer })
 
@@ -487,6 +503,12 @@ class ParamPadRig {
 
     private var states = arrayOfNulls<LayerState>(4)
     private var used = 0
+    /**
+     * 0.8.10: номера пересчёта - из одного счётчика, который [clear] не сбрасывает. Раньше после открытия проекта номер
+     * слоя начинался заново с 1 и мог совпасть с номером из кэша редактора (тот же слой, те же V0) - сетка показывала
+     * старую форму до следующего движения точки.
+     */
+    private var clock = 0L
     /** Число пересчётов (для тестов «нет пересчёта без изменений»). */
     var computeCount = 0L
         private set
@@ -533,7 +555,7 @@ class ParamPadRig {
         var has = false
         for (k in 0 until n) has = accumulate(s, s.memoPads[k]!!, s.memoU[k], s.memoV[k], count) || has
         s.has = has
-        s.stamp++
+        s.stamp = ++clock
         return if (has) s.sum else null
     }
 
@@ -641,10 +663,41 @@ class PadEditRef private constructor(
         out[k * 2 + 1] = if (dy.isNaN()) 0f else dy
     }
 
-    /** Есть ли незаписанная правка (вершины или [pinCount] пинов сдвинуты с начала правки). */
-    fun hasEdit(pinCount: Int, frame: Int, fx: Boolean, nowBase: Map<Int, com.vibetoon.domain.render.LayerTransform>, nowAnim: Animation): Boolean =
-        edit(frame, fx, nowBase, nowAnim).any { kotlin.math.abs(it) > EDIT_EPS } ||
-            pinEdit(pinCount, frame, fx, nowBase, nowAnim).any { kotlin.math.abs(it) > EDIT_EPS }
+    /**
+     * Есть ли незаписанная правка (вершины или [pinCount] пинов сдвинуты с начала правки). 0.8.10: без выделений памяти и
+     * с ранним выходом - вызывается подсказкой панели после каждой сборки сцены; нетронутые смещения (тот же объект в
+     * base и та же дорожка) не вычисляются вовсе.
+     */
+    fun hasEdit(pinCount: Int, frame: Int, fx: Boolean, nowBase: Map<Int, com.vibetoon.domain.render.LayerTransform>, nowAnim: Animation): Boolean {
+        for (k in 0 until mesh.count) if (moved(MeshMath.vertexId(layer, k), base[k], tracks[k], frame, fx, nowBase, nowAnim)) return true
+        val n = pinCount.coerceIn(0, PuppetMath.MAX_PINS)
+        for (k in 0 until n) if (moved(PuppetMath.pinId(layer, k), pinBase[k], pinTracks[k], frame, fx, nowBase, nowAnim)) return true
+        return false
+    }
+
+    private fun moved(id: Int, b0: com.vibetoon.domain.render.LayerTransform?, t0: AnimationTrack?, frame: Int, fx: Boolean,
+                      nowBase: Map<Int, com.vibetoon.domain.render.LayerTransform>, nowAnim: Animation): Boolean {
+        val b = nowBase[id]
+        val t = if (fx) nowAnim.tracks[id] else null
+        if (b === b0 && (!fx || t === t0)) return false
+        var dx = (b?.dx ?: 0f) - (b0?.dx ?: 0f)
+        var dy = (b?.dy ?: 0f) - (b0?.dy ?: 0f)
+        if (fx && t !== t0) {
+            t?.evaluate(frame)?.let { dx += it.dx; dy += it.dy }
+            t0?.evaluate(frame)?.let { dx -= it.dx; dy -= it.dy }
+        }
+        return (dx == dx && kotlin.math.abs(dx) > EDIT_EPS) || (dy == dy && kotlin.math.abs(dy) > EDIT_EPS)
+    }
+
+    /**
+     * 0.8.10: та же точка начала правки для новой сетки слоя с тем же числом вершин (удаление треугольников, правка
+     * связей): смещения вершин хранятся по номеру вершины, поэтому начало правки остаётся верным. Другое число вершин - null.
+     */
+    fun rebind(m: Mesh): PadEditRef? = when {
+        m === mesh -> this
+        m.count != mesh.count -> null
+        else -> PadEditRef(layer, m, base, tracks, pinBase, pinTracks)
+    }
 
     /** Вернуть вершины и пины слоя к началу правки: [base] меняется на месте, возвращается анимация с прежними дорожками. */
     fun restore(base: MutableMap<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): Animation {
@@ -696,6 +749,27 @@ class PadEditRef private constructor(
  */
 class PadEditSet(val refs: List<PadEditRef>) {
     fun ref(layer: Int): PadEditRef? { for (r in refs) if (r.layer == layer) return r; return null }
+
+    /**
+     * 0.8.10: привести набор к текущим сеткам [meshes] (все слои с сеткой на этом рисунке), не теряя незаписанную правку:
+     *  - та же сетка - начало правки остаётся;
+     *  - новая сетка с тем же числом вершин - то же начало ([PadEditRef.rebind]);
+     *  - новый слой с сеткой или другое число вершин - начало = сейчас (правка с этого момента попадёт в ключ);
+     *  - слоя больше нет - убирается.
+     * Ничего не изменилось - возвращается тот же объект (дешёвая проверка на каждую сборку сцены).
+     */
+    fun sync(meshes: List<Pair<Int, Mesh>>, base: Map<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): PadEditSet {
+        if (meshes.size == refs.size) {
+            var same = true
+            for (i in meshes.indices) { val r = refs[i]; if (r.layer != meshes[i].first || r.mesh !== meshes[i].second) { same = false; break } }
+            if (same) return this
+        }
+        return PadEditSet(meshes.map { (l, m) -> ref(l)?.rebind(m) ?: PadEditRef.capture(l, m, base, anim) })
+    }
+
+    /** Новое начало правки только для слоёв [layers] (после «ADD KEY только для слоя»); у остальных правка сохраняется. */
+    fun recaptured(layers: Set<Int>, base: Map<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): PadEditSet =
+        PadEditSet(refs.map { r -> if (r.layer in layers) PadEditRef.capture(r.layer, r.mesh, base, anim) else r })
 
     companion object {
         /** [meshes] - привязанные слои, у которых сейчас есть сетка (по порядку контроллера). */

@@ -3413,4 +3413,9 @@ ADD KEY только для слоя|ADD KEY only for layer
 Глаз|Eye
 Ползунок|Slider
 Свой 2D|Custom 2D
+Ключ записан в новый узел между узлами: {}|Key recorded into a new node between nodes: {}
+Ключ записан в ближайший узел: {}|Key recorded into the nearest node: {}
+Слои с правкой привязаны к контроллеру: {}|Edited layers bound to the controller: {}
+Правка у слоёв без привязки: {}. ADD KEY привяжет их и запишет форму|Edits on unbound layers: {}. ADD KEY binds them and records the shape
+ADD KEY добавит узел|ADD KEY adds a node
 """

@@ -3736,4 +3736,9 @@
     <string name="ui_eye">眼睛</string>
     <string name="ui_slider">滑块</string>
     <string name="ui_custom_2d">自定义 2D</string>
+    <string name="ui_key_recorded_into_a_new_node_between">关键帧已记录到节点之间的新节点：{}</string>
+    <string name="ui_key_recorded_into_the_nearest_node">关键帧已记录到最近的节点：{}</string>
+    <string name="ui_edited_layers_bound_to_the_controlle">已编辑的图层已绑定到控制器：{}</string>
+    <string name="ui_edits_on_unbound_layers_add_key_bind">未绑定图层有编辑：{}。ADD KEY 会绑定它们并记录形状</string>
+    <string name="ui_add_key_adds_a_node">ADD KEY 将添加节点</string>
 </resources>

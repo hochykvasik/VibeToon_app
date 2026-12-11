@@ -3335,6 +3335,7 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Глаз" to R.string.ui_eye,
     "Ползунок" to R.string.ui_slider,
     "Свой 2D" to R.string.ui_custom_2d,
+    "ADD KEY добавит узел" to R.string.ui_add_key_adds_a_node,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
@@ -3397,6 +3398,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Ключей:\\ (.+?)\\ на\\ слоях:\\ (.+?)\\ \\-\\ одна\\ кривая\\ всем,\\ остальные\\ ключи\\ не\\ меняются\$" to R.string.ui_keys_on_layers_one_curve_for_all_oth,
     "^Сетка\\ изменилась\\ у\\ слоёв:\\ (.+?)\\ \\-\\ их\\ старые\\ формы\\ сброшены,\\ ключ\\ записан\$" to R.string.ui_mesh_changed_on_layers_their_old_sha,
     "^GIF\\ \\((.+?)\\ кадров\\)\\ импортирован\\ как\\ символ\\ «Символ\\ (.+?)»:\\ крутится\\ по\\ кругу\$" to R.string.ui_gif_frames_imported_as_symbol_symbol,
+    "^Правка\\ у\\ слоёв\\ без\\ привязки:\\ (.+?)\\.\\ ADD\\ KEY\\ привяжет\\ их\\ и\\ запишет\\ форму\$" to R.string.ui_edits_on_unbound_layers_add_key_bind,
     "^Скрыто\\ служебных\\ файлов\\ \\(кэш\\ миниатюр,\\ Liquify,\\ кадры\\ анимации\\):\\ (.+?)\$" to R.string.ui_hidden_service_files_thumbnail_cache,
     "^«(.+?)»\\ и\\ все\\ его\\ файлы\\ будут\\ удалены\\ без\\ возможности\\ восстановления\\.\$" to R.string.ui_and_all_its_files_will_be_deleted_pe,
     "^Выделение\\ вынесено\\ в\\ слой\\ «(.+?)»:\\ теперь\\ его\\ можно\\ привязать\\ к\\ кости\$" to R.string.ui_selection_moved_to_layer_you_can_now,
@@ -3468,6 +3470,8 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Текстовые\\ слои\\ импортированы\\ картинками:\\ (.+?)\$" to R.string.ui_text_layers_imported_as_images,
     "^«(.+?)»\\ появится\\ на\\ одном\\ из\\ следующих\\ этапов\$" to R.string.ui_will_appear_in_one_of_the_next_stage,
     "^Новая\\ цепочка\\ (.+?):\\ тапами\\ поставьте\\ её\\ пины\$" to R.string.ui_new_chain_tap_to_place_its_pins,
+    "^Ключ\\ записан\\ в\\ новый\\ узел\\ между\\ узлами:\\ (.+?)\$" to R.string.ui_key_recorded_into_a_new_node_between,
+    "^Слои\\ с\\ правкой\\ привязаны\\ к\\ контроллеру:\\ (.+?)\$" to R.string.ui_edited_layers_bound_to_the_controlle,
     "^Liquify:\\ проведите\\ по\\ картинке\\ ·\\ кисть\\ (.+?)\$" to R.string.ui_liquify_drag_over_the_image_brush,
     "^Автозаполнение:\\ (.+?)\\ вершин,\\ (.+?)\\ треугольников\$" to R.string.ui_auto_fill_vertices_triangles,
     "^Выбрано:\\ (.+?)\\ \\(правка\\ применяется\\ ко\\ всем\\)\$" to R.string.ui_selected_edits_apply_to_all,
@@ -3506,6 +3510,7 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Не\\ удалось\\ перенести\\ проектов:\\ (.+?)\$" to R.string.ui_could_not_move_projects,
     "^Рисунки\\ поменялись\\ местами:\\ (.+?)\\ ⇄\\ (.+?)\$" to R.string.ui_drawings_swapped,
     "^Эффект\\ «(.+?)»\\ \\-\\ на\\ всех\\ кадрах\\ слоя\$" to R.string.ui_effect_on_all_frames_of_the_layer,
+    "^Ключ\\ записан\\ в\\ ближайший\\ узел:\\ (.+?)\$" to R.string.ui_key_recorded_into_the_nearest_node,
     "^(.+?)\\ КБ\\.\\ Сохранено\\ в\\ папку\\ проекта\$" to R.string.ui_kb_saved_to_the_project_folder,
     "^Автопривязка:\\ слоёв\\ привязано\\ (.+?)\$" to R.string.ui_auto_bind_layers_bound,
     "^Длительность:\\ (.+?)\\ \\(мин:сек:кадры\\)\$" to R.string.ui_duration_min_sec_frames,

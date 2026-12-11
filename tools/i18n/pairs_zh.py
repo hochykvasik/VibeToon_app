@@ -3691,6 +3691,11 @@ Vowels|元音
 Eye|眼睛
 Slider|滑块
 Custom 2D|自定义 2D
+Key recorded into a new node between nodes: {}|关键帧已记录到节点之间的新节点：{}
+Key recorded into the nearest node: {}|关键帧已记录到最近的节点：{}
+Edited layers bound to the controller: {}|已编辑的图层已绑定到控制器：{}
+Edits on unbound layers: {}. ADD KEY binds them and records the shape|未绑定图层有编辑：{}。ADD KEY 会绑定它们并记录形状
+ADD KEY adds a node|ADD KEY 将添加节点
 """
 
 ZH_BY_RU = r"""

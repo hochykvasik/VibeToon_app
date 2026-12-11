@@ -3736,4 +3736,9 @@
     <string name="ui_eye">Глаз</string>
     <string name="ui_slider">Ползунок</string>
     <string name="ui_custom_2d">Свой 2D</string>
+    <string name="ui_key_recorded_into_a_new_node_between">Ключ записан в новый узел между узлами: {}</string>
+    <string name="ui_key_recorded_into_the_nearest_node">Ключ записан в ближайший узел: {}</string>
+    <string name="ui_edited_layers_bound_to_the_controlle">Слои с правкой привязаны к контроллеру: {}</string>
+    <string name="ui_edits_on_unbound_layers_add_key_bind">Правка у слоёв без привязки: {}. ADD KEY привяжет их и запишет форму</string>
+    <string name="ui_add_key_adds_a_node">ADD KEY добавит узел</string>
 </resources>

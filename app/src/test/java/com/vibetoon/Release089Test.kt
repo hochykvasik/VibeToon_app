@@ -259,8 +259,11 @@ class Release089Test {
 
     @Test fun appWiresPinShapesPendingEditsAndLayerTools() {
         val vm = kt("ui/MainViewModel.kt")
-        assertTrue(vm.contains("val edit = if (ref == null) FloatArray(m.count * 2) else padVisibleEdit(t, m, ref, cur, f)"))
-        assertTrue(vm.contains("PadEditRef.visibleEdit(m, own, edit, cur, pins, poff, pe, w, h, lt.scaleX, lt.scaleY)"))
+        // 0.8.10: видимая правка с пинами - в PadStudio (тот же код у редактора и тестов), масштаб слоя - из сцены
+        val studio = kt("domain/anim/PadStudio.kt")
+        assertTrue(studio.contains("val edit = if (ref == null) null else editOf(c, ref, cur, base, anim, frame, fx)"))
+        assertTrue(studio.contains("PadEditRef.visibleEdit(c.mesh, own, edit, cur, c.pins, poff, pe, c.w, c.h, c.scaleX, c.scaleY)"))
+        assertTrue(vm.contains("com.vibetoon.domain.anim.PadLayerCtx(l, m, pinLayers[l].orEmpty(), w, h, lt.scaleX, lt.scaleY)"))
         assertTrue(vm.contains("if (!force && same && ref != null && padPending(ref))"))
         assertTrue(vm.contains("?: (if (padTouches(t, m)) fullMeshOffsets(t, m, _frame.value, _fx.value) else null)"))
         assertTrue(vm.contains("fun padAddKey(only: Int? = null)"))
@@ -289,9 +292,9 @@ class Release089Test {
             assertTrue(d, t.contains("0.8.9") && t.contains("пин") && t.contains("2D-контроллер"))
         }
         assertTrue(doc("testing/TESTING_GUIDE_RU.md").contains("## 144. 0.8.9"))
-        assertTrue(doc("OPTIMIZATION_SUMMARY_RU.md").contains("0.6.1–0.8.9"))
+        assertTrue(Regex("0\\.6\\.1–0\\.8\\.(9|1\\d)").containsMatchIn(doc("OPTIMIZATION_SUMMARY_RU.md")))   // 0.8.10: и следующие выпуски
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionName = \"0.8.9\""))
-        assertTrue(gradle.contains("versionCode = 89"))
+        assertTrue(Regex("versionName = \"0\\.(8\\.(9|1\\d)|9\\.\\d+)\"").containsMatchIn(gradle))   // 0.8.9 или новее
+        assertTrue(Regex("versionCode = (89|9\\d|\\d{3,})\\b").containsMatchIn(gradle))
     }
 }
