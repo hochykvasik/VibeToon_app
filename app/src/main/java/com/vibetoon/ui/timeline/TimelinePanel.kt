@@ -2153,8 +2153,7 @@ private val TIME_EASES = listOf(
 private fun EaseMenu(enabled: Boolean, current: Int, options: List<Pair<Int, String>>, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        val desc = L("Пресеты перехода")
-        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.ArrowDropDown, desc) }
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.ArrowDropDown, L("Пресеты перехода")) }
         DropdownMenu(open, { open = false }) {
             for ((e, t) in options) DropdownMenuItem(text = { Text((if (e == current) "✓ " else "") + L(t), fontSize = 13.sp) }, onClick = { open = false; onPick(e) })
         }

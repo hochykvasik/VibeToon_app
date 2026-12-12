@@ -14651,7 +14651,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.vibetoon.domain.raster.GapPolicy.Action.PROCEED -> Unit
         }
         return when (t) {
-            RasterTool.FILL -> { fillAt(id, sx, sy); true }
             RasterTool.SMUDGE -> pxSmudgeDown(id, sx, sy)
             RasterTool.DEFORM -> deformDown(id, sx, sy, rasterP, rasterStylus)
             RasterTool.SELECT -> selDown(id, sx, sy)
