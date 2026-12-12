@@ -3739,6 +3739,8 @@ Delete folder (controllers are kept)|删除文件夹（控制器会保留）
 Axis slider|轴滑块
 Axis key on this frame: tap to update, long press to remove|此帧的轴关键帧：点按更新，长按移除
 Set an axis key on this frame|在此帧设置轴关键帧
+2D key transition: {}|2D 关键帧过渡：{}
+2D key curve: {}|2D 关键帧曲线：{}
 """
 
 ZH_BY_RU = r"""

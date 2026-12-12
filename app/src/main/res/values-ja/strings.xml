@@ -3784,4 +3784,6 @@
     <string name="ui_axis_slider">軸スライダー</string>
     <string name="ui_axis_key_on_this_frame_tap_to_update">このフレームの軸キー：タップで更新、長押しで削除</string>
     <string name="ui_set_an_axis_key_on_this_frame">このフレームに軸のキーを設定</string>
+    <string name="ui_2d_key_transition_2">2D キーの補間：{}</string>
+    <string name="ui_2d_key_curve_2">2D キーのカーブ：{}</string>
 </resources>

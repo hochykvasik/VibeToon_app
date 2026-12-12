@@ -3736,6 +3736,8 @@ Delete folder (controllers are kept)|フォルダーを削除（コントロー�
 Axis slider|軸スライダー
 Axis key on this frame: tap to update, long press to remove|このフレームの軸キー：タップで更新、長押しで削除
 Set an axis key on this frame|このフレームに軸のキーを設定
+2D key transition: {}|2D キーの補間：{}
+2D key curve: {}|2D キーのカーブ：{}
 """
 
 JA_BY_RU = r"""
