@@ -233,6 +233,23 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.15 (Бета): ключи 2D-контроллеров как обычные ключи — выделение, удаление, перенос, кривые, строки таймлайна, папки, несколько окон
+
+Новые поля `.tsproj` (необязательные): у контроллера `c` (ARGB) и `fd` (папка), у оси `e` (кадр → переход, кроме Плавно) и `kc` (кадр → своя кривая), корневой `paramFolders` (`{id, n, c?}`). Новых ключей `vt_app` нет.
+
+- **Модель — `domain/anim/ParamPad.kt`:**
+  - `PadKey(frame, value, ease, curve)` — переход к следующему ключу, `parsed` — кривая, разобранная один раз;
+  - `PadEase` (0 SMOOTH … 6 CUSTOM): `fraction`, `title`, `curveOf`, `fromEasing`;
+  - `ParamPadMath.keyValue` — свой переход сегмента без выделений памяти; `weights`, шаг 2б `corner3` — три ключа ячейки, четвёртый угол параллелограммом;
+  - `ParamPad.color`, `ParamPad.folder`.
+- **`domain/anim/PadKeys.kt`:** `PadKeyRef`, `ParamFolder`, `PadColors` (`forPreset`, `of`, `clean`), `PadKeyEdit` (`refsAt`, `allOf`, `prune`, `tap`, `delete`, `move`, `setEase`, `firstKey`, `commonEase`, `bindForFirstKey`, `keyNow`), `PadTlRow`/`PadTlRows` (`rows`, `refs`, `selectedAt`, `toggle`, `GROUP_ID`, `folderKey`), `PadOpen` (2/3), `PadDock`, `PadSlider`.
+- **VM:** `padTapKey`, `padSelectKeys`, `padClearKeySel`, `padDeleteSelectedKeys` (`pad-tkey-del`), `padMoveSelectedKeys` (`pad-tkey-move`), `padSetSelectedEase` (`pad-tkey-ease`), `padOpenCurveEditor` (`selectedPadTargets`), `padKeyNow` (`pad-tkey`), `padUnkeyFrame`; цвета/папки/имена — `pad-color`, `pad-edit`, `pad-folder*`, `pad-axis-name`. Вид без Undo: `padTlFolded`, `padTlAxes`, `boneGroupFolded`, `padOpen`, `padWinCollapsed`, `padDock`, `padKeySelection`. `padKeyFrame` больше не снимает ключ.
+- **Таймлайн — `TimelinePanel.kt`:** заголовок «2D», `PadTimelineRow` (папка/контроллер/ось, цвет метки, тап, перенос `detectDragGesturesAfterLongPress`, «+◆»), панель «Ключи 2D», группа «Кости (n)». Рисуются только кадры в окне прокрутки.
+- **Окно — `ParamPadOverlay.kt`:** несколько открытых контроллеров, `FolderRow`/`FolderDialog`, `PadEditDialog` (цвет, папка), `AxisNameDialog`, `AxisSlider` (центр, −1..1), шапка/край.
+- **Версия:** `versionCode` 95, `versionName` "0.8.15".
+- **Переводы:** +33 строки, 3783 строки RU/EN/zh-CN/ja.
+- **Тесты:** `Release0815Test` (13); `Release0810Test`, `Release0811Test` обновлены.
+
 #### 0.8.14 (Бета): 2D-контроллер как в Live2D — без щели, слой зубов целиком, без упора в рамку, кисть в ключе
 
 Исправление по проверке 0.8.13 на устройстве; новых ключей `vt_app` и `.tsproj` нет.

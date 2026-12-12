@@ -16,8 +16,8 @@ android {
         applicationId = "com.vibetoon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 94
-        versionName = "0.8.14"
+        versionCode = 95
+        versionName = "0.8.15"
         // пакет 14: короткий хеш коммита сборки (в CI - GITHUB_SHA) - виден в окне экспорта, чтобы проверять, какая сборка установлена
         buildConfigField("String", "BUILD_ID", "\"" + (System.getenv("GITHUB_SHA")?.take(7) ?: "local") + "\"")
 

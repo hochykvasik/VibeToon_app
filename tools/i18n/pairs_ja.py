@@ -3703,6 +3703,39 @@ transform only|トランスフォームのみ
 Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).|コントローラーを開いている間に「トランスフォーム」ツールで行ったレイヤーの移動・拡大縮小・回転もキーに記録されます（レイヤーは自動でバインドされ、メッシュは不要です）。
 Transform recorded into the node key: layers {}|トランスフォームをノードキーに記録しました：レイヤー {}
 Unrecorded layer transform: {}. ADD KEY records it into the point's node|未記録のレイヤートランスフォーム：{}。ADD KEY で点のノードに記録します
+Ease in and out|イーズインアウト
+2D keys deleted: {}|削除した 2D キー：{}
+2D key transition|2D キーの補間
+Select 2D keys on the timeline|タイムラインで 2D キーを選択してください
+2D key curve|2D キーのカーブ
+How the axis value moves to the next key. The value stays within the axis range 0..1.|次のキーへの軸の値の変化。値は軸の範囲 0..1 を超えません。
+There is already a key on this frame|このフレームにはすでにキーがあります
+Maximum number of folders reached|フォルダーの数が上限に達しました
+Folder {}|フォルダー {}
+2D keys|2D キー
+All controller keys|コントローラーのすべてのキー
+Show axis rows|軸の行を表示
+Hide axis rows|軸の行を隠す
+Controller key on the current frame|現在のフレームにコントローラーのキー
+Axis key on the current frame|現在のフレームに軸のキー
+Show the 2D controller window|2D コントローラーのウィンドウを表示
+Expand the 2D controller window|2D コントローラーのウィンドウを展開
+Collapse the 2D controller window to its title bar|2D コントローラーのウィンドウをタイトルバーに折りたたむ
+New folder…|新しいフォルダー…
+Hide at the edge|端に隠す
+Color and folder…|色とフォルダー…
+Remove the frame key|フレームのキーを削除
+Expand folder|フォルダーを展開
+Collapse folder|フォルダーを折りたたむ
+Label color|ラベルの色
+Controller|コントローラー
+Label color: the controller's keys on the timeline|ラベルの色：タイムライン上のコントローラーのキーの色
+Folder name|フォルダー名
+Color label|カラーラベル
+Delete folder (controllers are kept)|フォルダーを削除（コントローラーは残ります）
+Axis slider|軸スライダー
+Axis key on this frame: tap to update, long press to remove|このフレームの軸キー：タップで更新、長押しで削除
+Set an axis key on this frame|このフレームに軸のキーを設定
 """
 
 JA_BY_RU = r"""

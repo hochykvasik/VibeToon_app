@@ -35,7 +35,9 @@ class PadAxis(
     fun keyAt(frame: Int): PadKey? { for (i in keys.indices) if (keys[i].frame == frame) return keys[i]; return null }
 
     fun withKey(frame: Int, v: Float): PadAxis {
-        val k = PadKey(frame, ParamPadMath.clamp01(v))
+        // 0.8.15: перезапись значения ключа сохраняет его кривую (переход к следующему ключу)
+        val old = keyAt(frame)
+        val k = if (old == null) PadKey(frame, ParamPadMath.clamp01(v)) else old.copy(value = ParamPadMath.clamp01(v))
         val out = ArrayList<PadKey>(keys.size + 1)
         var put = false
         for (e in keys) {
@@ -54,7 +56,74 @@ class PadAxis(
     override fun hashCode(): Int = ((name.hashCode() * 31 + divisions) * 31 + labels.hashCode()) * 31 + keys.hashCode()
 }
 
-data class PadKey(val frame: Int, val value: Float)
+/**
+ * Ключ таймлайна оси. 0.8.15: [ease] - переход к СЛЕДУЮЩЕМУ ключу ([PadEase]); по умолчанию [PadEase.SMOOTH] - прежняя
+ * монотонная кубическая (старые проекты выглядят как раньше). [curve] - своя кривая ([Curve.toList]) для [PadEase.CUSTOM].
+ */
+data class PadKey(val frame: Int, val value: Float, val ease: Int = PadEase.SMOOTH, val curve: List<Float>? = null) {
+    /** Своя кривая, разобранная один раз на ключ (горячий путь кадра не разбирает список); не входит в equals. */
+    val parsed: Curve? by lazy(LazyThreadSafetyMode.PUBLICATION) { if (ease == PadEase.CUSTOM) Curve.parse(curve) else null }
+}
+
+/**
+ * 0.8.15: переход ключа оси 2D-контроллера к следующему ключу - те же виды, что у обычных ключей: плавно (монотонная
+ * кубическая по соседним ключам), линейно, Hold (держится до следующего ключа), плавный разгон / торможение / оба и
+ * своя кривая из редактора «График…» (может перелетать между значениями; за пределы оси 0..1 значение не выходит).
+ */
+object PadEase {
+    const val SMOOTH = 0
+    const val LINEAR = 1
+    const val HOLD = 2
+    const val EASE_IN = 3
+    const val EASE_OUT = 4
+    const val EASE_IN_OUT = 5
+    const val CUSTOM = 6
+
+    fun valid(e: Int): Boolean = e in SMOOTH..CUSTOM
+
+    /** Доля пути сегмента ключа [k] на доле времени [t] (кроме [SMOOTH] - его считает [ParamPadMath.keyValue]). */
+    fun fraction(k: PadKey, t: Float): Float {
+        val x = if (t.isNaN() || t < 0f) 0f else if (t > 1f) 1f else t
+        return when (k.ease) {
+            LINEAR -> x
+            HOLD -> if (x >= 1f) 1f else 0f
+            EASE_IN -> EasingType.EASE_IN.apply(x)
+            EASE_OUT -> EasingType.EASE_OUT.apply(x)
+            EASE_IN_OUT -> EasingType.EASE_IN_OUT.apply(x)
+            CUSTOM -> k.parsed?.evalFast(x) ?: x
+            else -> x
+        }
+    }
+
+    /** Пресет обычных ключей -> переход ключа оси (одни и те же кнопки для всех ключей). */
+    fun fromEasing(e: EasingType): Int = when (e) {
+        EasingType.LINEAR -> LINEAR
+        EasingType.EASE_IN -> EASE_IN
+        EasingType.EASE_OUT -> EASE_OUT
+        EasingType.EASE_IN_OUT -> EASE_IN_OUT
+        EasingType.STEP -> HOLD
+    }
+
+    /** Кривая для редактора «График…»: своя или кривая пресета (плавно и Hold показываются линией). */
+    fun curveOf(k: PadKey): Curve = when (k.ease) {
+        CUSTOM -> k.parsed ?: Curve.LINEAR
+        EASE_IN -> Curve.of(EasingType.EASE_IN)
+        EASE_OUT -> Curve.of(EasingType.EASE_OUT)
+        EASE_IN_OUT -> Curve.of(EasingType.EASE_IN_OUT)
+        else -> Curve.LINEAR
+    }
+
+    /** Короткое имя для кнопок и подсказок (переводится через i18n по русскому ключу). */
+    fun title(e: Int): String = when (e) {
+        LINEAR -> "Линейно"
+        HOLD -> "Hold"
+        EASE_IN -> "Плавное начало"
+        EASE_OUT -> "Плавный конец"
+        EASE_IN_OUT -> "Плавно в начале и в конце"
+        CUSTOM -> "Своя кривая"
+        else -> "Плавно"
+    }
+}
 
 /**
  * Привязанный к контроллеру слой с сеткой Mesh и его формы по узлам контроллера: ΔV_{m,k} = V_{m,k} − V_{m,0} для этого
@@ -151,7 +220,11 @@ class ParamPad(
     val targets: List<PadTarget>,
     val x: PadAxis,
     val y: PadAxis,
-    val linked: Boolean = true
+    val linked: Boolean = true,
+    /** 0.8.15: цвет метки контроллера (ARGB; 0 - по умолчанию из палитры [PadColors]): ключи на таймлайне этого цвета. */
+    val color: Int = 0,
+    /** 0.8.15: папка контроллера ([ParamFolder.id]; -1 - без папки). */
+    val folder: Int = -1
 ) {
     val nodeCount: Int get() = x.nodes * y.nodes
 
@@ -194,7 +267,8 @@ class ParamPad(
     }
 
     fun copy(name: String = this.name, targets: List<PadTarget> = this.targets, x: PadAxis = this.x, y: PadAxis = this.y,
-             linked: Boolean = this.linked) = ParamPad(id, name, targets, x, y, linked)
+             linked: Boolean = this.linked, color: Int = this.color, folder: Int = this.folder) =
+        ParamPad(id, name, targets, x, y, linked, color, folder)
 
     /** Форма слоя [layer] в узле [n]; слоя нет среди привязанных - без изменений. */
     fun withShape(layer: Int, n: Int, delta: FloatArray?, count: Int): ParamPad {
@@ -264,7 +338,7 @@ class ParamPad(
     fun withLinked(on: Boolean): ParamPad = if (on == linked) this else copy(linked = on)
 
     override fun equals(other: Any?): Boolean = other is ParamPad && id == other.id && name == other.name && x == other.x &&
-        y == other.y && linked == other.linked && targets == other.targets
+        y == other.y && linked == other.linked && targets == other.targets && color == other.color && folder == other.folder
 
     override fun hashCode(): Int = (id * 31 + name.hashCode()) * 31 + layers.hashCode()
 
@@ -365,7 +439,9 @@ object ParamPadMath {
      *  3) иначе - раздельная интерполяция вдоль осей: в каждой строке (столбце) - между ближайшими ключами слева и справа,
      *     пустые строки (столбцы) заполняются по расстоянию до ближайших строк с ключами; за краем - ближайший ключ.
      *     Считаются оба порядка (сначала X, затем Y и наоборот) и усредняются - результат не зависит от того, какая
-     *     ось «первая». Веса всегда неотрицательны и нормированы, деления на ноль нет, координаты зажаты в сетку.
+     *     ось «первая». Веса неотрицательны и нормированы, деления на ноль нет, координаты зажаты в сетку.
+     *  2б) (0.8.15) три ключа в углах ячейки - четвёртый достраивается параллелограммом; вес противоположного угла
+     *     может быть отрицательным (не меньше −1), сумма по-прежнему 1.
      */
     fun weights(nx: Int, ny: Int, keyed: BooleanArray, u: Float, v: Float, w: FloatArray): Boolean {
         val n = nx * ny
@@ -391,10 +467,34 @@ object ParamPadMath {
             w[c] += (1f - fx) * fy; w[d] += fx * fy
             return true
         }
+        // шаг 2б (0.8.15): ключи в трёх углах ячейки - четвёртый угол достраивается параллелограммом (D = B + C − A) и
+        // дальше билинейно. Так «вверх + вправо» у глаза с ключами-крестом (центр, вверх, вправо) даёт полный сдвиг по
+        // обеим осям, а не половину каждого (раньше зрачок по диагонали не доходил до угла). Сумма весов = 1, веса
+        // линейны - вершины, трансформации и пины складываются той же суммой Σ w·ΔV.
+        if (nx > 1 && ny > 1 && corner3(keyed, a, b, c, d, fx, fy, w)) return true
         // шаг 3: вдоль осей + заполнение по расстоянию
         separable(nx, ny, keyed, gx, gy, w, 0.5f, rowsFirst = true)
         separable(nx, ny, keyed, gx, gy, w, 0.5f, rowsFirst = false)
         normalize(w, n)
+        return true
+    }
+
+    /**
+     * 0.8.15: ровно три угла ячейки с ключами - веса билинейной интерполяции с достроенным углом. Углы: [a] (ix0, iy0),
+     * [b] (ix1, iy0), [c] (ix0, iy1), [d] (ix1, iy1). Недостающий угол = сумма двух соседних минус противоположный.
+     */
+    private fun corner3(keyed: BooleanArray, a: Int, b: Int, c: Int, d: Int, fx: Float, fy: Float, w: FloatArray): Boolean {
+        val ka = keyed[a]; val kb = keyed[b]; val kc = keyed[c]; val kd = keyed[d]
+        var cnt = 0
+        if (ka) cnt++; if (kb) cnt++; if (kc) cnt++; if (kd) cnt++
+        if (cnt != 3) return false
+        val wa = (1f - fx) * (1f - fy); val wb = fx * (1f - fy); val wc = (1f - fx) * fy; val wd = fx * fy
+        when {
+            !kd -> { w[a] += wa - wd; w[b] += wb + wd; w[c] += wc + wd }   // D = B + C − A
+            !ka -> { w[b] += wb + wa; w[c] += wc + wa; w[d] += wd - wa }   // A = B + C − D
+            !kb -> { w[a] += wa + wb; w[d] += wd + wb; w[c] += wc - wb }   // B = A + D − C
+            else -> { w[a] += wa + wc; w[d] += wd + wc; w[b] += wb - wc }  // C = A + D − B
+        }
         return true
     }
 
@@ -477,6 +577,8 @@ object ParamPadMath {
         if (h <= 0f) return clamp01(k1.value)
         val t = (frame - k0.frame) / h
         val y0 = clamp01(k0.value); val y1 = clamp01(k1.value)
+        // 0.8.15: свой переход сегмента (линейно, Hold, разгон/торможение, своя кривая) - без выделений памяти
+        if (k0.ease != PadEase.SMOOTH) return clamp01(y0 + (y1 - y0) * PadEase.fraction(k0, t))
         val m0 = tangent(keys, i); val m1 = tangent(keys, i + 1)
         val t2 = t * t; val t3 = t2 * t
         val r = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m1

@@ -301,7 +301,7 @@ class Release0811Test {
 
     @Test fun timelineStripIsWiredAsCirclesAndBetaOnly() {
         val tl = kt("ui/timeline/TimelinePanel.kt")
-        assertTrue(tl.contains("if (padBeta && padFrames.isNotEmpty() && editingSym == null) Row {"))
+        assertTrue(tl.contains("if (padBeta && padList.isNotEmpty() && editingSym == null) Row {"))
         assertTrue(tl.contains("com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, pt.x, frameWPx, 14.dp.toPx())"))
         assertTrue(tl.contains("if (mine) drawCircle(padColor, r, c)"))
         assertTrue(tl.contains("vm.padJumpKey(false)") && tl.contains("vm.padJumpKey(true)"))
@@ -344,8 +344,10 @@ class Release0811Test {
         assertFalse(toggle.contains("checkpoint(")); assertFalse(toggle.contains("pushScene()")); assertFalse(toggle.contains("markDirty()"))
         for (f in listOf("domain/project/ProjectJson.kt", "domain/project/ParamPadJson.kt", "domain/anim/ParamPad.kt")) assertFalse(f, kt(f).contains("padFold") || kt(f).contains("folded") || kt(f).contains("PadFold"))
         val ov = kt("ui/ParamPadOverlay.kt")
-        assertTrue(ov.contains("PadRow(vm, q, q.id == activeId, folded, frame)"))
-        assertTrue(ov.contains("if (p != null && q.id == p.id && PadFold.bodyVisible(folded, activeId, p.id)) {"))
+        // 0.8.15: тело контроллера показывается у открытых контроллеров (несколько окон, PadOpen), свёртка - вид
+        assertTrue(ov.contains("PadEntry(vm, q, q.id == activeId, q.id in openIds, frame, dur, selLayer, onDialog, indent = 0)"))
+        assertTrue(ov.contains("PadRow(vm, q, active, open, frame, indent) { onDialog(7, q.id, 0) }"))
+        assertTrue(ov.contains("if (!open) return"))
         assertTrue(ov.contains("vm.padFoldOthers()") && ov.contains("vm.padUnfoldAll()"))
         assertFalse(ov.contains("import android."))
     }
