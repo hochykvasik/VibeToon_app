@@ -134,6 +134,7 @@ object ProjectJson {
         }
         // 0.8.8 (Бета): 2D-контроллеры параметров - отдельным ключом, старые версии его пропускают
         if (d.paramPads.isNotEmpty()) root[ParamPadJson.KEY] = ParamPadJson.toJson(d.paramPads)
+        if (d.paramFolders.isNotEmpty()) root[ParamPadJson.FOLDERS_KEY] = ParamPadJson.foldersToJson(d.paramFolders)   // 0.8.15
         root["base"] = LazyValues(d.base) { MiniJson.Compact(transformToMap(it)) }
         root["tracks"] = LazyValues(d.tracks) { track -> LazyList(track.keys) { MiniJson.Compact(keyToMap(it)) } }
         return root
@@ -467,7 +468,7 @@ object ProjectJson {
             }
             Result.success(ProjectData(meta, psd, base, tracks, media, deleted, clips, markers, links, bones, regroup, warps, meshes,
                 (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts, markerNames,
-                ParamPadJson.fromJson(root[ParamPadJson.KEY])))
+                ParamPadJson.fromJson(root[ParamPadJson.KEY]), ParamPadJson.foldersFromJson(root[ParamPadJson.FOLDERS_KEY])))
         }
     } catch (e: JsonException) {
         Result.failure(IllegalStateException("Повреждённый файл проекта: ${e.message}"))

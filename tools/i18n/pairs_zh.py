@@ -3706,6 +3706,39 @@ transform only|仅变换
 Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).|控制器打开时，用“变换”工具对图层的移动、缩放和旋转也会记录到关键帧中（图层会自动绑定，无需网格）。
 Transform recorded into the node key: layers {}|变换已记录到节点关键帧：图层 {}
 Unrecorded layer transform: {}. ADD KEY records it into the point's node|未记录的图层变换：{}。ADD KEY 会将其记录到该点的节点
+Ease in and out|缓入缓出
+2D keys deleted: {}|已删除 2D 关键帧：{}
+2D key transition|2D 关键帧过渡
+Select 2D keys on the timeline|请在时间轴上选择 2D 关键帧
+2D key curve|2D 关键帧曲线
+How the axis value moves to the next key. The value stays within the axis range 0..1.|轴值向下一个关键帧的过渡方式。数值不会超出轴的范围 0..1。
+There is already a key on this frame|此帧已有关键帧
+Maximum number of folders reached|文件夹数量已达上限
+Folder {}|文件夹 {}
+2D keys|2D 关键帧
+All controller keys|控制器的全部关键帧
+Show axis rows|显示轴行
+Hide axis rows|隐藏轴行
+Controller key on the current frame|在当前帧添加控制器关键帧
+Axis key on the current frame|在当前帧添加轴关键帧
+Show the 2D controller window|显示 2D 控制器窗口
+Expand the 2D controller window|展开 2D 控制器窗口
+Collapse the 2D controller window to its title bar|将 2D 控制器窗口折叠为标题栏
+New folder…|新建文件夹…
+Hide at the edge|隐藏到边缘
+Color and folder…|颜色和文件夹…
+Remove the frame key|移除此帧关键帧
+Expand folder|展开文件夹
+Collapse folder|折叠文件夹
+Label color|标签颜色
+Controller|控制器
+Label color: the controller's keys on the timeline|标签颜色：时间轴上控制器关键帧的颜色
+Folder name|文件夹名称
+Color label|颜色标签
+Delete folder (controllers are kept)|删除文件夹（控制器会保留）
+Axis slider|轴滑块
+Axis key on this frame: tap to update, long press to remove|此帧的轴关键帧：点按更新，长按移除
+Set an axis key on this frame|在此帧设置轴关键帧
 """
 
 ZH_BY_RU = r"""

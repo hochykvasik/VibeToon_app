@@ -3428,4 +3428,37 @@ ADD KEY добавит узел|ADD KEY adds a node
 Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна).|Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).
 Трансформация записана в ключ узла: слоёв {}|Transform recorded into the node key: layers {}
 Незаписанная трансформация слоёв: {}. ADD KEY запишет её в узел точки|Unrecorded layer transform: {}. ADD KEY records it into the point's node
+Плавно в начале и в конце|Ease in and out
+Удалено ключей 2D: {}|2D keys deleted: {}
+Переход ключей 2D|2D key transition
+Выберите ключи 2D на таймлайне|Select 2D keys on the timeline
+Кривая ключей 2D|2D key curve
+Переход значения оси к следующему ключу. Значение не выходит за пределы оси 0..1.|How the axis value moves to the next key. The value stays within the axis range 0..1.
+Ключ на этом кадре уже стоит|There is already a key on this frame
+Папок уже максимум|Maximum number of folders reached
+Папка {}|Folder {}
+Ключи 2D|2D keys
+Все ключи контроллера|All controller keys
+Показать строки осей|Show axis rows
+Скрыть строки осей|Hide axis rows
+Ключ контроллера на текущем кадре|Controller key on the current frame
+Ключ оси на текущем кадре|Axis key on the current frame
+Показать окно 2D-контроллера|Show the 2D controller window
+Развернуть окно 2D-контроллера|Expand the 2D controller window
+Свернуть окно 2D-контроллера в шапку|Collapse the 2D controller window to its title bar
+Новая папка…|New folder…
+Спрятать у края|Hide at the edge
+Цвет и папка…|Color and folder…
+Снять ключ кадра|Remove the frame key
+Развернуть папку|Expand folder
+Свернуть папку|Collapse folder
+Цвет метки|Label color
+Контроллер|Controller
+Цвет метки: ключи контроллера на таймлайне|Label color: the controller's keys on the timeline
+Имя папки|Folder name
+Цветная метка|Color label
+Удалить папку (контроллеры останутся)|Delete folder (controllers are kept)
+Ползунок оси|Axis slider
+Ключ оси на кадре: тап - обновить, долгое нажатие - снять|Axis key on this frame: tap to update, long press to remove
+Поставить ключ оси на кадре|Set an axis key on this frame
 """

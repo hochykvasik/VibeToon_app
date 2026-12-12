@@ -1,6 +1,10 @@
 package com.vibetoon.domain.project
 
+import com.vibetoon.domain.anim.Curve
 import com.vibetoon.domain.anim.PadAxis
+import com.vibetoon.domain.anim.PadColors
+import com.vibetoon.domain.anim.PadEase
+import com.vibetoon.domain.anim.ParamFolder
 import com.vibetoon.domain.anim.PadKey
 import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadMath
@@ -27,7 +31,11 @@ object ParamPadJson {
                     if (t.xfCount > 0) m["tr"] = shapesJson(t.xforms, p.nodeCount)
                 }
             }
-        )
+        ).also { m ->
+            // 0.8.15: цвет метки и папка - только если заданы (старые версии пропускают)
+            if (p.color != 0) m["c"] = p.color.toLong() and 0xFFFFFFFFL
+            if (p.folder >= 0) m["fd"] = p.folder
+        }
     }
 
     private fun shapesJson(shapes: List<FloatArray?>, nodes: Int): Map<String, Any?> = linkedMapOf<String, Any?>().also { m ->
@@ -63,6 +71,39 @@ object ParamPadJson {
     private fun axis(a: PadAxis): Map<String, Any?> = linkedMapOf<String, Any?>("n" to a.name, "d" to a.divisions, "v" to a.value.toDouble()).also { m ->
         if (a.labels.any { it.isNotEmpty() }) m["l"] = a.labels
         if (a.keys.isNotEmpty()) m["k"] = MiniJson.Compact(a.keys.flatMap { listOf(it.frame.toDouble(), it.value.toDouble()) })
+        // 0.8.15: переходы ключей (кадр -> вид) и свои кривые (кадр -> Curve.toList) - только не «плавно» по умолчанию
+        val eased = a.keys.filter { it.ease != PadEase.SMOOTH && PadEase.valid(it.ease) }
+        if (eased.isNotEmpty()) m["e"] = linkedMapOf<String, Any?>().also { e -> for (k in eased) e[k.frame.toString()] = k.ease }
+        val curved = a.keys.filter { it.ease == PadEase.CUSTOM && it.curve != null }
+        if (curved.isNotEmpty()) m["kc"] = linkedMapOf<String, Any?>().also { e -> for (k in curved) e[k.frame.toString()] = MiniJson.Compact(k.curve!!) }
+    }
+
+    /** 0.8.15: папки контроллеров - ключ «paramFolders» (старые версии пропускают). */
+    const val FOLDERS_KEY = "paramFolders"
+
+    fun foldersToJson(folders: List<ParamFolder>): List<Map<String, Any?>> = folders.map { f ->
+        linkedMapOf<String, Any?>("id" to f.id, "n" to f.name).also { m -> if (f.color != 0) m["c"] = f.color.toLong() and 0xFFFFFFFFL }
+    }
+
+    fun foldersFromJson(raw: Any?): List<ParamFolder> {
+        val list = raw as? List<*> ?: return emptyList()
+        val out = ArrayList<ParamFolder>()
+        val ids = HashSet<Int>()
+        for (item in list) {
+            if (out.size >= ParamPad.MAX_PADS) break
+            val o = item as? Map<*, *> ?: continue
+            val id = (o["id"] as? Number)?.toInt() ?: continue
+            if (id < 0 || !ids.add(id)) continue
+            out += ParamFolder(id, name(o["n"], "Папка"), color(o["c"]))
+        }
+        return out
+    }
+
+    /** Цвет ARGB из файла (число 0..0xFFFFFFFF); неверное - 0 (цвет по умолчанию). */
+    private fun color(raw: Any?): Int {
+        val v = (raw as? Number)?.toLong() ?: return 0
+        if (v < 0L || v > 0xFFFFFFFFL) return 0
+        return PadColors.clean(v.toInt())
     }
 
     fun fromJson(raw: Any?): List<ParamPad> {
@@ -87,7 +128,8 @@ object ParamPadJson {
                     if (seen.add(tg.layer)) targets += tg
                 }
             } else readTarget(o, nodes)?.let { targets += it }   // ранняя сборка 0.8.8: один слой - «ly», «vc», «s»
-            out += ParamPad(id, name(o["n"], "2D"), targets, x, y, o["lk"] != false)
+            val fd = (o["fd"] as? Number)?.toInt()?.takeIf { it >= 0 } ?: -1
+            out += ParamPad(id, name(o["n"], "2D"), targets, x, y, o["lk"] != false, color(o["c"]), fd)
         }
         return out
     }
@@ -105,6 +147,17 @@ object ParamPadJson {
             val kv = (flat[i + 1] as? Number)?.toFloat()
             if (f != null && kv != null && f.isFinite() && f >= 0 && f < Int.MAX_VALUE) keys[f.toInt()] = PadKey(f.toInt(), ParamPadMath.clamp01(kv))
             i += 2
+        }
+        // 0.8.15: переходы и свои кривые ключей; неизвестный вид и кривая без ключа пропускаются
+        val curves = a["kc"] as? Map<*, *>
+        (a["e"] as? Map<*, *>)?.forEach { (k, e) ->
+            val fr = (k as? String)?.toIntOrNull() ?: return@forEach
+            val ease = (e as? Number)?.toInt() ?: return@forEach
+            val key = keys[fr] ?: return@forEach
+            if (!PadEase.valid(ease) || ease == PadEase.SMOOTH) return@forEach
+            val c = if (ease == PadEase.CUSTOM) (curves?.get(k) as? List<*>)?.mapNotNull { (it as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } }
+                ?.takeIf { Curve.parse(it) != null } else null
+            keys[fr] = if (ease == PadEase.CUSTOM && c == null) key.copy(ease = PadEase.LINEAR) else key.copy(ease = ease, curve = c)
         }
         return PadAxis(name(a["n"], def), d, labels, v, keys.values.toList())
     }

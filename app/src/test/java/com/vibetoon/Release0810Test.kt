@@ -259,12 +259,15 @@ class Release0810Test {
                 if (j < n) { val d = grid[i][j].indices.maxOf { abs(grid[i][j][it] - grid[i][j + 1][it]) }; assertTrue("слой $l ($i,$j)->y: $d", d <= peak * 2.5f / n + 1e-4f) }
             }
         }
-        // веса неотрицательны и в сумме 1 в любой точке
+        // веса в сумме 1 в любой точке; 0.8.15: в ячейке с тремя ключами четвёртый угол достраивается параллелограммом
+        // (улыбка + открыт = улыбка + открыт − нейтраль), поэтому вес противоположного угла может быть отрицательным,
+        // но не меньше −1, а на узлах с ключами и в ячейках со всеми ключами веса неотрицательны
         val keyed = BooleanArray(6) { p.isKeyed(it) }
         val wts = FloatArray(6)
         for (i in 0..20) for (j in 0..20) {
             assertTrue(ParamPadMath.weights(3, 2, keyed, i / 20f, j / 20f, wts))
-            assertEquals(1f, wts.sum(), 1e-5f); assertTrue(wts.all { it >= 0f })
+            assertEquals(1f, wts.sum(), 1e-5f); assertTrue(wts.all { it >= -1f - 1e-5f && it <= 2f + 1e-5f })
+            if (j == 0) assertTrue(wts.all { it >= 0f })
         }
     }
 
