@@ -3786,4 +3786,10 @@
     <string name="ui_set_an_axis_key_on_this_frame">Set an axis key on this frame</string>
     <string name="ui_2d_key_transition_2">2D key transition: {}</string>
     <string name="ui_2d_key_curve_2">2D key curve: {}</string>
+    <string name="ui_window_size">Window size</string>
+    <string name="ui_transition_presets">Transition presets</string>
+    <string name="ui_transition_graph">Transition: Graph…</string>
+    <string name="ui_centred_slider_1_0_1">Centred slider: −1..0..1</string>
+    <string name="ui_centred_slider">Centred slider</string>
+    <string name="ui_neutral_in_the_centre_shapes_to_the_">Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D</string>
 </resources>

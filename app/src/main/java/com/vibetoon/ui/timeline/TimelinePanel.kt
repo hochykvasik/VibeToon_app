@@ -456,11 +456,9 @@ fun TimelinePanel(
             // переход ключей времени символа (если они есть в выделении): резкая смена формы или плавное проигрывание кадров
             val tkInst = keySel.firstOrNull { (id, f) -> timeKeyMap[id]?.any { it.frame == f } == true }?.first
             if (tkInst != null) {
-                Text("Переход:", fontSize = 12.sp, maxLines = 1, softWrap = false)
-                for ((e, t) in listOf(com.vibetoon.domain.project.TimeEase.HOLD to "Hold", com.vibetoon.domain.project.TimeEase.SMOOTH to "Плавно", com.vibetoon.domain.project.TimeEase.LINEAR to "Линейно",
-                        com.vibetoon.domain.project.TimeEase.EASE_IN to "Плавное начало", com.vibetoon.domain.project.TimeEase.EASE_OUT to "Плавный конец"))
-                    OutlinedButton(onClick = { vm.setTimeKeyEase(tkInst, e) }, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text(t, fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                OutlinedButton(onClick = { vm.openTimeKeysCurveEditor(tkInst) }, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("График…", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                // 0.8.16: быстрые кнопки пресетов убраны - «График…» и маленькое меню ▾ (Hold - резкая смена формы)
+                OutlinedButton(onClick = { vm.openTimeKeysCurveEditor(tkInst) }, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Переход: График…", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                EaseMenu(enabled = !playing, current = -1, options = TIME_EASES) { vm.setTimeKeyEase(tkInst, it) }
             }
         }
         // ---- 0.8.15: выделенные ключи 2D-контроллеров: удалить, переход к следующему ключу, график, все ключи контроллера ----
@@ -469,21 +467,20 @@ fun TimelinePanel(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
         ) {
-            Text(L("Ключи 2D") + ": " + padKeySel.size, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            TextButton(onClick = vm::padClearKeySel, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+            // 0.8.16: «Снять выделение» - первой кнопкой (видна без прокрутки); тап по пустому месту полосы 2D тоже снимает
+            val keyBtn = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+            OutlinedButton(onClick = vm::padClearKeySel, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
                 Text("✕ Снять выделение", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
-            val keyBtn = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+            Text(L("Ключи 2D") + ": " + padKeySel.size, fontSize = 12.sp, maxLines = 1, softWrap = false)
             OutlinedButton(onClick = vm::padDeleteSelectedKeys, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            // 0.8.16: переход - через «График…» (быстрые кнопки пресетов убраны, панель не перегружена); Hold и пресеты,
+            // которые нельзя нарисовать кривой, - в маленьком меню ▾ рядом
             val curEase = remember(padList, padKeySel) { vm.padSelectedEase() }
-            for (e in listOf(com.vibetoon.domain.anim.PadEase.SMOOTH, com.vibetoon.domain.anim.PadEase.LINEAR, com.vibetoon.domain.anim.PadEase.HOLD,
-                    com.vibetoon.domain.anim.PadEase.EASE_IN, com.vibetoon.domain.anim.PadEase.EASE_OUT, com.vibetoon.domain.anim.PadEase.EASE_IN_OUT))
-                OutlinedButton(onClick = { vm.padSetSelectedEase(e) }, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                    Text((if (curEase == e) "✓ " else "") + L(com.vibetoon.domain.anim.PadEase.title(e)), fontSize = 12.sp, maxLines = 1, softWrap = false)
-                }
             OutlinedButton(onClick = vm::padOpenCurveEditor, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                Text((if (curEase == com.vibetoon.domain.anim.PadEase.CUSTOM) "✓ " else "") + L("График…"), fontSize = 12.sp, maxLines = 1, softWrap = false)
+                Text(L("График…") + if (curEase >= 0) " · " + L(com.vibetoon.domain.anim.PadEase.title(curEase)) else "", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
+            EaseMenu(enabled = !playing, current = curEase, options = PAD_EASES) { vm.padSetSelectedEase(it) }
             OutlinedButton(onClick = { padList.firstOrNull { it.id == padActiveId }?.let { vm.padSelectKeys(com.vibetoon.domain.anim.PadKeyEdit.allOf(it)) } },
                 enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Все ключи контроллера", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
@@ -883,12 +880,15 @@ fun TimelinePanel(
             Row(Modifier.width(NAME_W).height(PAD_KEYS_H).padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (groupFolded) "▸" else "▾", fontSize = 13.sp, modifier = Modifier.clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.GROUP_ID) }.padding(horizontal = 3.dp))
                 Canvas(Modifier.size(10.dp)) { drawCircle(padColor) }
-                Text("2D", modifier = Modifier.padding(start = 4.dp).weight(1f), fontSize = 11.sp, maxLines = 1, softWrap = false)
+                // 0.8.16: тап по имени группы тоже сворачивает/разворачивает (не нужно целиться в маленькую стрелку)
+                Text("2D", modifier = Modifier.padding(start = 4.dp).weight(1f).clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.GROUP_ID) }, fontSize = 11.sp, maxLines = 1, softWrap = false)
                 Icon(Icons.Default.SkipPrevious, L("Предыдущий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(false) }.padding(2.dp))
                 Icon(Icons.Default.SkipNext, L("Следующий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(true) }.padding(2.dp))
             }
             val padFramesNow = rememberUpdatedState(padFrames)
             val groupRow = padRows.firstOrNull()
+            // 0.8.16: метки общей полосы «2D» - цвета контроллеров с ключом на кадре (рот фиолетовый, глаз синий)
+            val groupColors = remember(padList, groupRow) { if (groupRow == null) null else com.vibetoon.domain.anim.PadTlRows.frameColors(groupRow, padList) }
             Box(Modifier.horizontalScroll(hScroll, enabled = false)) {
                 Canvas(
                     Modifier
@@ -910,16 +910,19 @@ fun TimelinePanel(
                     val x0 = hScroll.value - 20.dp.toPx(); val x1 = hScroll.value + viewportPx + 20.dp.toPx()
                     val r = 5.dp.toPx(); val ring = 2.dp.toPx()
                     val ringStroke = androidx.compose.ui.graphics.drawscope.Stroke(ring)
-                    for (f in padFrames) {
+                    val selOut = androidx.compose.ui.graphics.drawscope.Stroke(ring * 2.6f)
+                    val selIn = androidx.compose.ui.graphics.drawscope.Stroke(ring * 1.5f)
+                    val gFrames = groupRow?.frames ?: padFrames
+                    for (i in gFrames.indices) {
+                        val f = gFrames[i]
                         val x = f * frameWPx
                         if (x < x0 || x > x1) continue
                         val c = Offset(x, cy)
                         val mine = f in padActiveFrames
-                        drawCircle(Color.White, r + ring * 0.75f, c)
-                        if (mine) drawCircle(padColor, r, c)
-                        else { drawCircle(padColor, r - ring / 2f, c, style = ringStroke); drawCircle(padColor, ring * 0.7f, c) }
-                        if (groupRow != null && com.vibetoon.domain.anim.PadTlRows.selectedAt(groupRow, padKeySel, f))
-                            drawCircle(accent, r + ring * 1.8f, c, style = ringStroke)
+                        val picked = groupRow != null && com.vibetoon.domain.anim.PadTlRows.selectedAt(groupRow, padKeySel, f)
+                        val cols = groupColors?.getOrNull(i)
+                        if (cols == null) { if (mine) drawCircle(padColor, r, c) else drawCircle(padColor, r - ring / 2f, c, style = ringStroke) }
+                        else drawPadKey(c, r, ring, cols, mine, picked, ringStroke, selOut, selIn)
                     }
                 }
             }
@@ -2031,6 +2034,9 @@ private fun PadTimelineRow(vm: MainViewModel, row: com.vibetoon.domain.anim.PadT
                            contentW: androidx.compose.ui.unit.Dp, hScroll: ScrollState, viewportPx: Int, lineColor: Color, playheadColor: Color,
                            accent: Color, dragDx: Int, onDragDx: (Int) -> Unit) {
     val color = Color(row.color)
+    // 0.8.16: у папки - цвета контроллеров с ключом на кадре; у контроллера и оси - цвет метки
+    val colors = remember(row, pads) { com.vibetoon.domain.anim.PadTlRows.frameColors(row, pads) }
+    val one = remember(row.color) { intArrayOf(row.color) }
     val rowNow = rememberUpdatedState(row)
     val padsNow = rememberUpdatedState(pads)
     val selNow = rememberUpdatedState(sel)
@@ -2049,7 +2055,8 @@ private fun PadTimelineRow(vm: MainViewModel, row: com.vibetoon.domain.anim.PadT
                     Text(if (row.folded) "▸" else "▾", fontSize = 13.sp,
                         modifier = Modifier.clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.folderKey(row.folder)) }.padding(horizontal = 3.dp))
                     Icon(Icons.Default.Folder, null, Modifier.size(13.dp), tint = color)
-                    Text(row.label, modifier = Modifier.padding(start = 4.dp).weight(1f), fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text(row.label, modifier = Modifier.padding(start = 4.dp).weight(1f).clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.folderKey(row.folder)) },
+                        fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 com.vibetoon.domain.anim.PadTlRow.PAD -> {
                     val desc = L(if (row.folded) "Показать строки осей" else "Скрыть строки осей")
@@ -2115,19 +2122,76 @@ private fun PadTimelineRow(vm: MainViewModel, row: com.vibetoon.domain.anim.PadT
                 val x0 = hScroll.value - 20.dp.toPx(); val x1 = hScroll.value + viewportPx + 20.dp.toPx()
                 val r = 4.5.dp.toPx(); val ring = 1.8.dp.toPx()
                 val stroke = androidx.compose.ui.graphics.drawscope.Stroke(ring)
-                for (f in row.frames) {
+                val selOut = androidx.compose.ui.graphics.drawscope.Stroke(ring * 2.6f)
+                val selIn = androidx.compose.ui.graphics.drawscope.Stroke(ring * 1.5f)
+                val frames = row.frames
+                for (i in frames.indices) {
+                    val f = frames[i]
                     val picked = com.vibetoon.domain.anim.PadTlRows.selectedAt(row, sel, f)
                     val x = (f + if (picked) dragDx else 0) * frameWPx
                     if (x < x0 || x > x1) continue
                     val c = Offset(x, cy)
                     val mine = if (row.kind == com.vibetoon.domain.anim.PadTlRow.FOLDER) activeFolder == row.folder && f in activeFrames else row.pad == activeId
-                    drawCircle(Color.White, r + ring * 0.75f, c)
-                    if (mine) drawCircle(color, r, c)
-                    else { drawCircle(color, r - ring / 2f, c, style = stroke); drawCircle(color, ring * 0.7f, c) }
-                    if (picked) drawCircle(accent, r + ring * 1.8f, c, style = stroke)
+                    drawPadKey(c, r, ring, colors.getOrElse(i) { one }, mine, picked, stroke, selOut, selIn)
                 }
             }
         }
+    }
+}
+
+/** 0.8.16: пресеты переходов в меню ▾ (вместо ряда кнопок): ключи 2D и ключи времени символа. */
+private val PAD_EASES = listOf(
+    com.vibetoon.domain.anim.PadEase.SMOOTH to "Плавно", com.vibetoon.domain.anim.PadEase.LINEAR to "Линейно", com.vibetoon.domain.anim.PadEase.HOLD to "Hold",
+    com.vibetoon.domain.anim.PadEase.EASE_IN to "Плавное начало", com.vibetoon.domain.anim.PadEase.EASE_OUT to "Плавный конец",
+    com.vibetoon.domain.anim.PadEase.EASE_IN_OUT to "Плавно в начале и в конце")
+private val TIME_EASES = listOf(
+    com.vibetoon.domain.project.TimeEase.HOLD to "Hold", com.vibetoon.domain.project.TimeEase.SMOOTH to "Плавно", com.vibetoon.domain.project.TimeEase.LINEAR to "Линейно",
+    com.vibetoon.domain.project.TimeEase.EASE_IN to "Плавное начало", com.vibetoon.domain.project.TimeEase.EASE_OUT to "Плавный конец")
+
+/** 0.8.16: маленькая кнопка ▾ с пресетами перехода - одна вместо ряда кнопок. */
+@Composable
+private fun EaseMenu(enabled: Boolean, current: Int, options: List<Pair<Int, String>>, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        val desc = L("Пресеты перехода")
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.ArrowDropDown, desc) }
+        DropdownMenu(open, { open = false }) {
+            for ((e, t) in options) DropdownMenuItem(text = { Text((if (e == current) "✓ " else "") + L(t), fontSize = 13.sp) }, onClick = { open = false; onPick(e) })
+        }
+    }
+}
+
+/** 0.8.16: яркая обводка выделенного ключа 2D (янтарная с тёмным контуром - видна на светлой и тёмной теме). */
+private val PAD_SEL_COLOR = Color(0xFFFFC400)
+
+/**
+ * 0.8.16: метка ключа 2D: залитый круг - активный контроллер, кольцо с точкой - остальные; несколько контроллеров на
+ * кадре (общая полоса «2D», папка) - круг делится на доли их цветов. Выделенный ключ - толстое янтарное кольцо с тёмным
+ * контуром. Без выделений памяти: штрихи создаются один раз на отрисовку полосы.
+ */
+private fun DrawScope.drawPadKey(c: Offset, r: Float, ring: Float, colors: IntArray, mine: Boolean, picked: Boolean,
+                                 stroke: androidx.compose.ui.graphics.drawscope.Stroke, selOut: androidx.compose.ui.graphics.drawscope.Stroke,
+                                 selIn: androidx.compose.ui.graphics.drawscope.Stroke) {
+    drawCircle(Color.White, r + ring * 0.75f, c)
+    val n = colors.size
+    if (n <= 1) {
+        val color = Color(if (n == 1) colors[0] else 0xFF00897B.toInt())
+        if (mine) drawCircle(color, r, c)
+        else { drawCircle(color, r - ring / 2f, c, style = stroke); drawCircle(color, ring * 0.7f, c) }
+    } else {
+        val sweep = 360f / n
+        val ri = if (mine) r else r - ring / 2f
+        val tl = Offset(c.x - ri, c.y - ri); val sz = androidx.compose.ui.geometry.Size(ri * 2f, ri * 2f)
+        for (k in 0 until n) {
+            if (mine) drawArc(Color(colors[k]), -90f + k * sweep, sweep, true, tl, sz)
+            else drawArc(Color(colors[k]), -90f + k * sweep, sweep, false, tl, sz, style = stroke)
+        }
+        if (!mine) drawCircle(Color(colors[0]), ring * 0.7f, c)
+    }
+    if (picked) {
+        val rs = r + ring * 2.4f
+        drawCircle(Color.Black.copy(alpha = 0.6f), rs, c, style = selOut)
+        drawCircle(PAD_SEL_COLOR, rs, c, style = selIn)
     }
 }
 

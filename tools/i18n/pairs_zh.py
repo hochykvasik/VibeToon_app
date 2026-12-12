@@ -3741,6 +3741,12 @@ Axis key on this frame: tap to update, long press to remove|此帧的轴关键�
 Set an axis key on this frame|在此帧设置轴关键帧
 2D key transition: {}|2D 关键帧过渡：{}
 2D key curve: {}|2D 关键帧曲线：{}
+Window size|窗口大小
+Transition presets|过渡预设
+Transition: Graph…|过渡：曲线图…
+Centred slider: −1..0..1|居中滑块：−1..0..1
+Centred slider|居中滑块
+Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中间为中性，形态向左（−1）和向右（+1）- 如 Live2D 中的 HEART_EYES 或眉毛
 """
 
 ZH_BY_RU = r"""

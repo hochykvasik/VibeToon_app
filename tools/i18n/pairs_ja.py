@@ -3738,6 +3738,12 @@ Axis key on this frame: tap to update, long press to remove|このフレーム�
 Set an axis key on this frame|このフレームに軸のキーを設定
 2D key transition: {}|2D キーの補間：{}
 2D key curve: {}|2D キーのカーブ：{}
+Window size|ウィンドウサイズ
+Transition presets|遷移プリセット
+Transition: Graph…|遷移：グラフ…
+Centred slider: −1..0..1|中央付きスライダー：−1..0..1
+Centred slider|中央付きスライダー
+Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中央がニュートラル、形は左（−1）と右（+1）へ - Live2D の HEART_EYES や眉のように
 """
 
 JA_BY_RU = r"""

@@ -359,7 +359,7 @@ class Release0815Test {
         assertTrue(tl.contains("vm.padTapKey(rowNow.value, hit)"))
         assertTrue(tl.contains("vm.padMoveSelectedKeys(dx)"))
         assertTrue(tl.contains("onClick = vm::padDeleteSelectedKeys"))
-        assertTrue(tl.contains("vm.padSetSelectedEase(e)"))
+        assertTrue(tl.contains("vm.padSetSelectedEase(it)"))   // 0.8.16: пресеты - в меню ▾ рядом с «График…»
         assertTrue(tl.contains("onClick = vm::padOpenCurveEditor"))
         assertTrue(tl.contains("vm.padKeyNow(row.pad, row.axis)") && tl.contains("vm.padKeyNow(row.pad)"))
         assertTrue(tl.contains("vm.padTlToggleAxes(row.pad)"))
@@ -374,7 +374,7 @@ class Release0815Test {
         // производительность: только видимые кадры, строки считаются при изменении данных, Stroke вне цикла
         val row = tl.substring(tl.indexOf("private fun PadTimelineRow("), tl.indexOf("private fun DrawScope.drawDiamond("))
         assertTrue(row.contains("if (x < x0 || x > x1) continue"))
-        val loop = row.substring(row.indexOf("for (f in row.frames)"))
+        val loop = row.substring(row.indexOf("for (i in frames.indices)"))   // 0.8.16: цвета по индексу кадра
         assertFalse(loop.substring(0, loop.indexOf("\n    }\n")).contains("Stroke("))
         assertTrue(tl.contains("val padRows = remember(padList, padFolders, padTlFolded, padTlAxes, padBeta)"))
         assertFalse(tl.contains("import android.graphics"))

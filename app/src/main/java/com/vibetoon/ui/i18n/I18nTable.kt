@@ -3375,6 +3375,12 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Ползунок оси" to R.string.ui_axis_slider,
     "Ключ оси на кадре: тап - обновить, долгое нажатие - снять" to R.string.ui_axis_key_on_this_frame_tap_to_update,
     "Поставить ключ оси на кадре" to R.string.ui_set_an_axis_key_on_this_frame,
+    "Размер окна" to R.string.ui_window_size,
+    "Пресеты перехода" to R.string.ui_transition_presets,
+    "Переход: График…" to R.string.ui_transition_graph,
+    "Ползунок с центром: −1..0..1" to R.string.ui_centred_slider_1_0_1,
+    "Ползунок с центром" to R.string.ui_centred_slider,
+    "Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D" to R.string.ui_neutral_in_the_centre_shapes_to_the_,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

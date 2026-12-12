@@ -31,7 +31,7 @@ object PadColors {
     fun forPreset(p: PadPreset): Int = when (p) {
         PadPreset.MOUTH, PadPreset.VOWELS -> PURPLE
         PadPreset.EYEBALL -> BLUE
-        PadPreset.SLIDER -> ORANGE
+        PadPreset.SLIDER, PadPreset.SLIDER_CENTER -> ORANGE
         PadPreset.CUSTOM -> TEAL
     }
 
@@ -289,6 +289,30 @@ object PadTlRows {
         return false
     }
 
+    /**
+     * 0.8.16: цвета меток на кадрах строки [row] (по индексу [PadTlRow.frames]): у заголовка «2D» и папки - цвета
+     * контроллеров, у которых на этом кадре есть ключ (рот фиолетовый, глаз синий - метка делится на доли), у строки
+     * контроллера и оси - один цвет строки. Считается один раз на изменение контроллеров (remember в UI), не в отрисовке.
+     */
+    fun frameColors(row: PadTlRow, pads: List<ParamPad>): Array<IntArray> {
+        val n = row.frames.size
+        if (row.kind == PadTlRow.PAD || row.kind == PadTlRow.AXIS) { val one = intArrayOf(row.color); return Array(n) { one } }
+        val inside = if (row.kind == PadTlRow.FOLDER) pads.filter { it.folder == row.folder } else pads
+        val sets = inside.map { p -> HashSet<Int>(p.x.keys.size + p.y.keys.size).also { s -> for (k in p.x.keys) s += k.frame; for (k in p.y.keys) s += k.frame } }
+        val colors = IntArray(inside.size) { PadColors.of(inside[it]) }
+        val fallback = intArrayOf(row.color)
+        return Array(n) { i ->
+            val f = row.frames[i]
+            var c = 0
+            for (j in sets.indices) if (f in sets[j]) c++
+            if (c == 0) fallback else {
+                val out = IntArray(c); var w = 0
+                for (j in sets.indices) if (f in sets[j]) out[w++] = colors[j]
+                out
+            }
+        }
+    }
+
     /** Свернуть/развернуть строку (заголовок, папка): только вид. */
     fun toggle(folded: Set<Int>, key: Int): Set<Int> = if (key in folded) folded - key else folded + key
 }
@@ -376,4 +400,17 @@ object PadSlider {
 
     /** Значение в подписи: у оси с центральным узлом -1..1 (как параметры Live2D), иначе 0..1. */
     fun shown(v: Float, div: Int): Float = if (centerNode(div) >= 0) ParamPadMath.clamp01(v) * 2f - 1f else ParamPadMath.clamp01(v)
+}
+
+/** 0.8.16: размер окна 2D-контроллера - слегка меньше или больше (текст и сетка остаются удобными). Только вид. */
+object PadWin {
+    const val MIN = 0.8f
+    const val MAX = 1.3f
+
+    /** Масштаб, зажатый в [MIN]..[MAX] и округлённый до 5 % (шаги ±10 % не накапливают погрешность). */
+    fun scale(v: Float): Float {
+        if (v.isNaN()) return 1f
+        val c = if (v < MIN) MIN else if (v > MAX) MAX else v
+        return kotlin.math.round(c * 20f) / 20f
+    }
 }
