@@ -3784,4 +3784,6 @@
     <string name="ui_axis_slider">轴滑块</string>
     <string name="ui_axis_key_on_this_frame_tap_to_update">此帧的轴关键帧：点按更新，长按移除</string>
     <string name="ui_set_an_axis_key_on_this_frame">在此帧设置轴关键帧</string>
+    <string name="ui_2d_key_transition_2">2D 关键帧过渡：{}</string>
+    <string name="ui_2d_key_curve_2">2D 关键帧曲线：{}</string>
 </resources>

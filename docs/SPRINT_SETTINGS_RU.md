@@ -247,7 +247,7 @@
 - **Таймлайн — `TimelinePanel.kt`:** заголовок «2D», `PadTimelineRow` (папка/контроллер/ось, цвет метки, тап, перенос `detectDragGesturesAfterLongPress`, «+◆»), панель «Ключи 2D», группа «Кости (n)». Рисуются только кадры в окне прокрутки.
 - **Окно — `ParamPadOverlay.kt`:** несколько открытых контроллеров, `FolderRow`/`FolderDialog`, `PadEditDialog` (цвет, папка), `AxisNameDialog`, `AxisSlider` (центр, −1..1), шапка/край.
 - **Версия:** `versionCode` 95, `versionName` "0.8.15".
-- **Переводы:** +33 строки, 3783 строки RU/EN/zh-CN/ja.
+- **Переводы:** +35 строк, 3785 строк RU/EN/zh-CN/ja.
 - **Тесты:** `Release0815Test` (13); `Release0810Test`, `Release0811Test` обновлены.
 
 #### 0.8.14 (Бета): 2D-контроллер как в Live2D — без щели, слой зубов целиком, без упора в рамку, кисть в ключе

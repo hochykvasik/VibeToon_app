@@ -3461,4 +3461,6 @@ ADD KEY добавит узел|ADD KEY adds a node
 Ползунок оси|Axis slider
 Ключ оси на кадре: тап - обновить, долгое нажатие - снять|Axis key on this frame: tap to update, long press to remove
 Поставить ключ оси на кадре|Set an axis key on this frame
+Переход ключей 2D: {}|2D key transition: {}
+Кривая ключей 2D: {}|2D key curve: {}
 """

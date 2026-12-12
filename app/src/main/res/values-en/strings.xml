@@ -3784,4 +3784,6 @@
     <string name="ui_axis_slider">Axis slider</string>
     <string name="ui_axis_key_on_this_frame_tap_to_update">Axis key on this frame: tap to update, long press to remove</string>
     <string name="ui_set_an_axis_key_on_this_frame">Set an axis key on this frame</string>
+    <string name="ui_2d_key_transition_2">2D key transition: {}</string>
+    <string name="ui_2d_key_curve_2">2D key curve: {}</string>
 </resources>

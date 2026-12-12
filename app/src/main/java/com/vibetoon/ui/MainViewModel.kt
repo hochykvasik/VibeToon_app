@@ -19576,7 +19576,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkpoint("pad-tkey-ease", force = true)
         _pads.value = next
         pushScene(); markDirty()
-        padMsg(com.vibetoon.ui.i18n.L("Переход ключей 2D") + ": " + com.vibetoon.ui.i18n.L(com.vibetoon.domain.anim.PadEase.title(ease)))
+        padMsg("Переход ключей 2D: ${com.vibetoon.domain.anim.PadEase.title(ease)}")   // перевод - при показе (шаблон, значение тоже)
     }
 
     fun padSelectedEase(): Int = com.vibetoon.domain.anim.PadKeyEdit.commonEase(_pads.value, _padKeySel.value)
@@ -19588,7 +19588,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         selectedCurveTargets = emptyList()
         selectedTimeTargets = null
         selectedPadTargets = _padKeySel.value
-        _curveTitle.value = com.vibetoon.ui.i18n.L("Кривая ключей 2D") + ": " + _padKeySel.value.size
+        _curveTitle.value = "Кривая ключей 2D: ${_padKeySel.value.size}"
         _curveNote.value = "Переход значения оси к следующему ключу. Значение не выходит за пределы оси 0..1."
         _curveEditor.value = true
     }

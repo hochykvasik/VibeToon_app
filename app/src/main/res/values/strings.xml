@@ -3784,4 +3784,6 @@
     <string name="ui_axis_slider">Ползунок оси</string>
     <string name="ui_axis_key_on_this_frame_tap_to_update">Ключ оси на кадре: тап - обновить, долгое нажатие - снять</string>
     <string name="ui_set_an_axis_key_on_this_frame">Поставить ключ оси на кадре</string>
+    <string name="ui_2d_key_transition_2">Переход ключей 2D: {}</string>
+    <string name="ui_2d_key_curve_2">Кривая ключей 2D: {}</string>
 </resources>
