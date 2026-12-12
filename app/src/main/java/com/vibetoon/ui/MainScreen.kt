@@ -199,6 +199,7 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     SaveRecoveryDialog(vm)
     // спринт 56: плавающее окно референса - над редактором, под окнами и подсказками
     ReferenceWindowOverlay(vm, onReplace = addActions.reference)
+    ParamPadOverlay(vm)   // 0.8.8 (Бета): 2D-контроллер параметров - только при включённой «Бета» и открытой панели
     com.vibetoon.ui.shell.CoachOverlay()
     // спринт 36: итог вставки SVG - что не перенесено
     val svgNotes by vm.svgNotes.collectAsStateWithLifecycle()

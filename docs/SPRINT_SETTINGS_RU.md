@@ -233,6 +233,138 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.16 (Бета): переходы через «График…», «Снять выделение», цвета полосы «2D», тап по ползунку, размер окна 2D, защита заливки
+
+Новых полей `.tsproj` и ключей `vt_app` нет.
+
+- **Модель — `domain/anim/PadKeys.kt`:** `PadTlRows.frameColors(row, pads): Array<IntArray>` — цвета меток по кадрам строки (заголовок и папка — контроллеры с ключом на кадре, контроллер/ось — один массив цвета строки); `PadWin` (`MIN` 0.8, `MAX` 1.3, `scale` — зажим и округление до 5 %, NaN → 1); `PadColors.forPreset(SLIDER_CENTER)` = ORANGE.
+- **`ParamPad.kt`:** `PadPreset.SLIDER_CENTER` («Ползунок с центром: −1..0..1», 2 деления, подписи −1/0/1, старт 0.5).
+- **`domain/raster/FillTap.kt`:** `down`/`move` (допуск `slopPx`)/`cancel`/`up(): Boolean`, `armed`, `moved`.
+- **VM:** `rasterDown` для `RasterTool.FILL` только взводит `fillTap` (`rasterMode = 12`); `rasterMove` → `fillTap.move`; `rasterUp` → `fillTapUp()` (GapPolicy: REFUSE / NEW_DRAWING → `fillInNewDrawing` / PROCEED → `fillAt`); `rasterCancel` → `fillTap.cancel()`. Допуск 12 dp. `padWinScale`/`padSetWinScale` — вид, без Undo. `clearKeySelection()` снимает и `_padKeySel`.
+- **Таймлайн — `TimelinePanel.kt`:** `EaseMenu` (▾, «Пресеты перехода»), `PAD_EASES`, `TIME_EASES`, `PAD_SEL_COLOR` 0xFFFFC400, `DrawScope.drawPadKey` (белая подложка, доли цветов, кольцо выделения: тёмное 0.6 + янтарное, радиус r + 2.4·ring). Панель «Ключи 2D»: «✕ Снять выделение» первой, «График… · переход», ▾, «Все ключи контроллера». Ключи времени символа: «Переход: График…» + ▾. Тап по имени «2D» и папки — свёртка.
+- **Окно — `ParamPadOverlay.kt`:** `AxisSlider` на `awaitEachGesture` (касание — сразу значение `PadSlider.valueAt`, протяжка, отпускание — `padDrag(…, true)` с примагничиванием, двойной тап — центр); строка контроллера — `padToggleFold`; масштаб — ширина `252f * winScale` и `LocalDensity` × `winScale`; пункт меню «Размер окна» (−/+ 10 %); пояснение к «Ползунку с центром» в «Новый контроллер».
+- **Версия:** `versionCode` 96, `versionName` "0.8.16".
+- **Переводы:** +6 строк, 3791 строка RU/EN/zh-CN/ja.
+- **Тесты:** `Release0816Test` (12); `Release0815Test` обновлён.
+
+#### 0.8.15 (Бета): ключи 2D-контроллеров как обычные ключи — выделение, удаление, перенос, кривые, строки таймлайна, папки, несколько окон
+
+Новые поля `.tsproj` (необязательные): у контроллера `c` (ARGB) и `fd` (папка), у оси `e` (кадр → переход, кроме Плавно) и `kc` (кадр → своя кривая), корневой `paramFolders` (`{id, n, c?}`). Новых ключей `vt_app` нет.
+
+- **Модель — `domain/anim/ParamPad.kt`:**
+  - `PadKey(frame, value, ease, curve)` — переход к следующему ключу, `parsed` — кривая, разобранная один раз;
+  - `PadEase` (0 SMOOTH … 6 CUSTOM): `fraction`, `title`, `curveOf`, `fromEasing`;
+  - `ParamPadMath.keyValue` — свой переход сегмента без выделений памяти; `weights`, шаг 2б `corner3` — три ключа ячейки, четвёртый угол параллелограммом;
+  - `ParamPad.color`, `ParamPad.folder`.
+- **`domain/anim/PadKeys.kt`:** `PadKeyRef`, `ParamFolder`, `PadColors` (`forPreset`, `of`, `clean`), `PadKeyEdit` (`refsAt`, `allOf`, `prune`, `tap`, `delete`, `move`, `setEase`, `firstKey`, `commonEase`, `bindForFirstKey`, `keyNow`), `PadTlRow`/`PadTlRows` (`rows`, `refs`, `selectedAt`, `toggle`, `GROUP_ID`, `folderKey`), `PadOpen` (2/3), `PadDock`, `PadSlider`.
+- **VM:** `padTapKey`, `padSelectKeys`, `padClearKeySel`, `padDeleteSelectedKeys` (`pad-tkey-del`), `padMoveSelectedKeys` (`pad-tkey-move`), `padSetSelectedEase` (`pad-tkey-ease`), `padOpenCurveEditor` (`selectedPadTargets`), `padKeyNow` (`pad-tkey`), `padUnkeyFrame`; цвета/папки/имена — `pad-color`, `pad-edit`, `pad-folder*`, `pad-axis-name`. Вид без Undo: `padTlFolded`, `padTlAxes`, `boneGroupFolded`, `padOpen`, `padWinCollapsed`, `padDock`, `padKeySelection`. `padKeyFrame` больше не снимает ключ.
+- **Таймлайн — `TimelinePanel.kt`:** заголовок «2D», `PadTimelineRow` (папка/контроллер/ось, цвет метки, тап, перенос `detectDragGesturesAfterLongPress`, «+◆»), панель «Ключи 2D», группа «Кости (n)». Рисуются только кадры в окне прокрутки.
+- **Окно — `ParamPadOverlay.kt`:** несколько открытых контроллеров, `FolderRow`/`FolderDialog`, `PadEditDialog` (цвет, папка), `AxisNameDialog`, `AxisSlider` (центр, −1..1), шапка/край.
+- **Версия:** `versionCode` 95, `versionName` "0.8.15".
+- **Переводы:** +35 строк, 3785 строк RU/EN/zh-CN/ja.
+- **Тесты:** `Release0815Test` (13); `Release0810Test`, `Release0811Test` обновлены.
+
+#### 0.8.14 (Бета): 2D-контроллер как в Live2D — без щели, слой зубов целиком, без упора в рамку, кисть в ключе
+
+Исправление по проверке 0.8.13 на устройстве; новых ключей `vt_app` и `.tsproj` нет.
+
+- **Итоговая сетка — `PadPins.compose`:** V = PIN(V0) + Σ w·ΔV. Подключено везде:
+  - VM `fullMeshOffsets`: ARAP/путь по V0 с кэшем `arapMemo`, затем `withPadDelta`;
+  - экспорт `buildSceneAt`;
+  - `PadStudio.visible`;
+  - `PadEditRef.visibleEdit`: PIN(сейчас) − PIN(начало), форма контроллера сокращается.
+
+  `PadPins.shift` остаётся только для показа и перетаскивания пина (`padShiftAt`).
+- **Трансформация при открытой панели:**
+  - `transformsNow`: id `PadXf.id(l)` из `base` даёт слой `l`, плюс `padXfLayers(pads)`;
+  - экспорт: `PadXf.sceneLayers(baseCopy.keys, pads)`.
+
+  Раньше слой без своих ключей и базы не попадал в кадр, и двигалась только точка опоры.
+- **Предел смещений — `domain/anim/DeformLimit`:**
+  - `SPAN` = 4 длины большей стороны слоя, одинаково по обеим осям в пикселях;
+  - на сцене `RENDER_SPAN` = 8 (через `meshAspect`);
+  - заменяет ±1,5 в `pinMove` и при перетаскивании вершины, ±2 в `setVertexOffsets` (кисть), `SHAPE_LIMIT` в `PadStudio.bake` и ±3 в `SceneBuilder.safe`.
+  
+  NaN/Inf → 0.
+- **Версия:** `versionCode` 94, `versionName` "0.8.14".
+- **Переводы:** новых строк нет, 3750 строк RU/EN/zh-CN/ja.
+- **Тесты:** `Release0814Test` (10); `Release0811Test`, `Release0813Test` обновлены.
+
+#### 0.8.13 (Бета): пины и «Кисть сетки» снова локальные — удалена скрытая «защита от складок»
+
+Критическое исправление по проверке 0.8.12 на устройстве; новых ключей `vt_app` и `.tsproj` нет.
+
+- **Удалён `MeshFold`** (`domain/anim/MeshFold.kt`) и всё его подключение: VM `padUnfold`/`foldMemo`/`padBound`, `fullMeshOffsets` (снова `PuppetMath.addTo` без поправки, локальный сдвиг пинов), экспорт `buildSceneAt`, `PadStudio.visible`. Причина: при складке хоть одного треугольника сглаживание расходилось на всю сетку (сдвиг и сжатие всего меша от пина или кисти).
+- **Без изменений:** `BrushMath.stroke` (ядро с компактным носителем — только вершины под кистью), `PuppetMath`/`PinChains`, `PadXf`, `PadHold`, ADD KEY, `.tsproj` (`tr`).
+- **Версия:** `versionCode` 93, `versionName` "0.8.13".
+- **Переводы:** новых строк нет, 3750 строк RU/EN/zh-CN/ja.
+- **Тесты:** `Release0813Test` (8), `Release0812Test` обновлён.
+
+#### 0.8.12 (Бета): Трансформация слоёв в ключах 2D-контроллера, правка без ключей таймлайна, сетка без складок
+
+По проверке 0.8.11 на устройстве; новых ключей `vt_app` нет, в `.tsproj` у цели контроллера — необязательное поле `tr` (старые файлы читаются как раньше).
+
+- **`PadXf`** (`domain/anim/PadXform.kt`, без Android): трансформация узла (Δx, Δy, ln sx, ln sy, Δθ), смешивание теми же весами, что ΔV; незаписанная правка — в `base` под id 820M + слой (Undo, `.tsproj`); `applyPending`, `withPads`, `store`. **`PadHold.bind`**: при открытом контроллере правка вершины/пина пишется в привязку (цель минус ключ кадра) — без ключа таймлайна.
+- **`PadTarget`**: `xforms`, `withXform`, `keyXforms`, `xfCount`; `withoutNode`/`withRestLayer`/`regrid` сохраняют трансформации. **`ParamPadRig`**: `xform(pads, id, t)` в общем буфере. **`PadStudio.bake(…, xfPending)`**: `PadBake.xfKeyed`/`xfCleared`.
+- **`MeshFold`** (`domain/anim/MeshFold.kt`): `bad`, `unfold`, `relax`, `relaxDelta`; ведущие вершины на месте, кожа — конусом с уклоном `SLOPE`, затем сглаживание Якоби, запасной шаг к покою. VM: `padUnfold` (только слои контроллера при «Бете», память результата по входу), `fullMeshOffsets`, экспорт `buildSceneAt`.
+- **VM:** `padHoldMesh()` (Бета + панель открыта + активный контроллер), `padHoldXf(id)`, `padXfPendingMap`, `padXfNow`, `padBound`; подсказка строки Mesh «2D-контроллер: правка ждёт ADD KEY, ключи таймлайна не пишутся».
+- **Версия:** `versionCode` 92, `versionName` "0.8.12".
+- **Переводы:** +5 строк, RU/EN/zh-CN/ja, всего 3750.
+- **Тесты:** `Release0812Test` (13).
+
+#### 0.8.11 (Бета): пины на видимой форме контроллера, защита от вылета без ложного упора, «Кисть сетки» в ключах, круглые метки ключей, свёртка контроллеров
+
+По проверке 0.8.10 на устройстве; новых ключей `vt_app` и `.tsproj` нет (свёртка — только состояние редактора).
+
+- **`PadPins`** (`domain/anim/PadStudio.kt`, без Android): `nearest(mesh, u, v)`, `anchors(mesh, pins)` (ближайшие вершины пинов, `WeakHashMap` по сетке + список пинов), `shiftAt`, `shift(mesh, pins, delta)` — пины в покое на форме ΔV (`u + ΔV`, `v + ΔV` в ближайшей вершине); нет сдвига — тот же список. Используется в `PadEditRef.visibleEdit` (сдвиг формы `pad`, путь `PadStudio.editOf`), `PadStudio.visible` (сдвиг ΣΔV), `fullMeshOffsets` (`val pins = if (v === v0) pins0 else …PadPins.shift(m, pins0, padRig.delta(…))`, `ArapMemo` сравнивает список по равенству), экспорте (`dExp` — один `sumOf` на слой). `padShiftAt` — через `PadPins.nearest`; `pinAddAt` вычитает сдвиг формы (3 уточнения).
+- **`PuppetMath.clampMoves`:** `CLAMP_K` 1,5 → 6, `CLAMP_PAD` 4 → 32 px — только против вылета; NaN — откат к исходному.
+- **`BrushMath.stroke(…, bias: FloatArray? = null)`:** положение вершин = своё смещение + `bias`; Smooth сглаживает поле `own + bias` и пишет `own`; Grab/Bloat/Pinch — расслабление только своего поля. VM: `brushBias` (`brushBiasOf(t, m)` = `fullMeshOffsets − own`, только если `padTouches`) снимается в начале мазка, сбрасывается вместе с `brushLive`.
+- **`PadTimeline`** (`domain/anim/PadView.kt`): `frames(pads, only)`, `next(frames, frame, forward)`, `hit(frames, x, frameW, grab)`, `ownersAt(pads, frame)`. VM: `padKeyFrames(pads)` (пусто при выключенной «Бете»), `padJumpKey(forward)` → `scrubTo`. `TimelinePanel`: полоса `PAD_KEYS_H` (22 dp) под линейкой — круги (`drawCircle`), заливка у активного контроллера, тап → `PadTimeline.hit`, ◀ ▶.
+- **`PadFold`** (`domain/anim/PadView.kt`): `toggle`, `prune` (тот же объект без изменений), `expanded`, `bodyVisible(folded, active, id)`, `collapseAll`, `chevron`. VM: `_padFolded`/`padFolded`, `padToggleFold(id)` (разворот выбирает контроллер), `padFoldOthers()`, `padUnfoldAll()`; сброс при открытии/закрытии проекта, `prune` при удалении контроллера. Без `checkpoint`, `pushScene`, `markDirty`. Панель: `PadRow` для каждого контроллера, тело — у активного развёрнутого.
+- **Версия:** `versionCode` 91, `versionName` "0.8.11".
+- **Переводы:** +5 строк, RU/EN/zh-CN/ja, всего 3745.
+- **Тесты:** `Release0811Test` (14).
+
+#### 0.8.10 (Бета): путь 2D-контроллера «правка → ключ → кадр» в одном модуле, автопривязка отредактированных слоёв, ключ между узлами
+
+Исправления 2D-контроллера после проверки 0.8.9 на устройстве; новых ключей `vt_app` и `.tsproj` нет (добавленный узел — существующие поля делений и форм `paramPads`).
+
+- **`PadStudio`** (`domain/anim/PadStudio.kt`, без Android): `PadLayerCtx(layer, mesh, pins, w, h, scaleX, scaleY)`; `keySpot(pad, frame, refine)` — узел под точкой, иначе наименьшее кратное число делений до `MAX_DIV` с узлом ближе `REFINE_TOL` (0.04) (через `ParamPadMath.regrid`, ключи на тех же положениях; ось с ключами таймлайна — ключ на кадре в значении узла), иначе ближайший узел; `pendingLayers(set, ctx, …)`; `editOf(ctx, ref, cur, …)` (= прежний `padVisibleEdit`); `bake(pad, set, ctx, base, anim, frame, fx, only, autoBind = true)` → `PadBake(pad, node, keyed, bound, reset, restore, refined, snapped)` — ничего не меняет; `restore(bake, base, anim)`; `visible(pads, ctx, …)` — V0 + ΣΔV + пины (эталон кадра редактора).
+- **Автопривязка:** слой из `pendingLayers` без привязки → `ParamPad.withRestLayer(layer, count)` — в узлах, где у контроллера уже есть ключи, форма слоя ΔV = 0 (общий нулевой массив); так же при `padToggleLayer` и `padBindSelection`.
+- **`PadEditRef`:** `hasEdit` без выделений (сравнение ссылок base/дорожки, затем разность на кадре, ранний выход); `rebind(mesh)` — то же начало правки для сетки с тем же числом вершин. **`PadEditSet`:** `sync(meshes, base, anim)` (тот же объект, если сетки те же; новый слой / другое число вершин — `capture`), `recaptured(layers, …)`.
+- **`ParamPadRig`:** `stamp` — из общего счётчика `clock` (не сбрасывается в `clear()`); `padMeshMemo.clear()` при открытии и закрытии проекта.
+- **VM:** начало правки — у всех слоёв с сеткой на рисунке (`padEditMeshes()`); `pushScene`: `if (padEditRef != null && meshLayers !== padSyncMeshes) padSyncEdit()`; `padRecapture` синхронизирует набор (`sync`) и не сбрасывает его при незаписанной правке; Undo/Redo больше не обнуляет `padEditRef` (раньше — `padEditRef = null` в восстановлении снимка) и вызывает `padRecapture()` без force; без force также `padSelect`, `padCreate`, `padSetAxes`, `padToggleLayer`, `padBindSelection`, `padDeleteShape`. `padAddKey(only)` → `PadStudio.bake` → `checkpoint("pad-key")` → `PadStudio.restore` → `replacePad`; сообщения для автопривязки, нового узла и ближайшего узла (`padNodeText`). `padPendingUnbound()`, `padReady` = привязанные слои с сеткой или правка без привязки. `padShiftAt(t, mesh, u, v)` — сдвиг формы у ближайшей вершины: `refreshPinOverlay` рисует пины со сдвигом, `pinMove` вычитает его.
+- **UI:** ADD KEY и «ADD KEY только для слоя» активны и между узлами; под площадкой — «между узлами · ADD KEY добавит узел».
+- **Версия:** `versionCode` 90, `versionName` "0.8.10".
+- **Переводы:** +5 строк, RU/EN/zh-CN/ja, всего 3740.
+- **Тесты:** `Release0810Test` (15).
+
+#### 0.8.9 (Бета): форма ключа с учётом пинов, путь пинов с двумя закреплёнными концами, наборы параметров
+
+Исправления 2D-контроллера; новых ключей `vt_app` и `.tsproj` нет (наборы и подписи — существующие поля `paramPads`).
+
+- **`PadEditRef`:** кроме вершин запоминает base и дорожки всех `MAX_PINS` пинов слоя (`PuppetMath.pinId`); `pinEdit(count, frame, fx, base, anim)`, `hasEdit(pinCount, …)` (`EDIT_EPS` 1e-5), `restore` возвращает и вершины, и пины. `PadEditRef.visibleEdit(mesh, own, edit, pad, pins, pinOff, pinEdit, w, h, sx, sy)` = `addTo(own + pad, pins, pinOff) − addTo(own − edit + pad, pins, pinOff − pinEdit)`; без пинов — ровно `edit` (поведение 0.8.8).
+- **VM:** `padAddKey(only: Int? = null)` → `padVisibleEdit` (размер и масштаб слоя — как в `fullMeshOffsets`); `only` — только этот слой, начало правки остальных слоёв сохраняется. `padRecapture` (не force): точка ушла на другой узел при незаписанной правке (`padPending`) — начало правки не сбрасывается, подсказка. `padHasPending`, `padStatus` — напоминание. `hitMeshOffsets` у слоя с формами (`padTouches`) — `fullMeshOffsets`. `padCreate(preset)`, `padEditLayer(layer)` (= `selectLayer`), `padEditingLayer()`, `padRenameNode(id, node, x, y)` (через `padSetAxes`, одна запись Undo).
+- **Путь пинов:** `PinChains.pathOrder(pins, g, w, h)` — кратчайший незамкнутый путь (перебор до 7 точек, дальше ближайший сосед + 2-opt), применяется, если путь по порядку добавления длиннее в `REORDER_RATIO` (1.25) раза; корень — конец у первого добавленного пина. Считается один раз при привязке (`PathCache.order`), `links(pins, w, h)` — в том же порядке. `PuppetMath.anchorOf(po, order, w, h)` — 1, если кончик стоит, а двигаются другие точки; 0, если кончик сдвинут ≥ `ANCHOR_TIP_RATIO` (0.5) от наибольшего сдвига (smoothstep). `PathDeformer.deform(q, b, cur, anchor, points)`: `s = s_rest + anchor·(remap(s_rest) − s_rest)` — `PathMath.knots` (длины дуги в точках пути) и `PathMath.remap` (участки между соседними точками пропорционально, за концами 1:1); мягкий корень `along + anchor·(1 − along)`. `Binding.rest` — исходная кривая. По умолчанию (`anchor` 0) — прежний расчёт пряди.
+- **`PadPreset`** (`domain/anim/ParamPad.kt`): `CUSTOM`, `MOUTH`, `VOWELS`, `EYEBALL`, `SLIDER` — имена осей, деления, подписи, старт; `create(id, name, layers)`, `shortName`.
+- **UI (`ParamPadOverlay.kt`):** узлы — залитый круг 7 dp с белой каймой / половина заливки (`drawArc`) / кольцо 4 dp; активный узел — кольцо 12 dp × 3 dp; точка — с перекрестьем. `LayerChips` («Править слой:»), `PresetDialog`, `NodeLabelDialog`, пункт «ADD KEY только для слоя «…»», тап по имени оси — «Оси и деления».
+- **Версия:** `versionCode` 89, `versionName` "0.8.9".
+- **Переводы:** +19 строк, RU/EN/zh-CN/ja, всего 3735.
+- **Тесты:** `Release089Test` (13).
+
+#### 0.8.8 (Бета): 2D-контроллер параметров, несколько слоёв Mesh на одном ключе
+
+Контроллер меняет несколько слоёв сразу; точка нового контроллера стоит внизу посередине.
+
+- **Новый ключ `vt_app`:** `ParamPad.PREF` (`beta_param_pad`, по умолчанию выкл.) — «2D-контроллер параметров (Бета)» на вкладке «Общие»; попадает в Backup (весь `vt_app`). VM слушает его в `onAppPrefChanged` → `setPadBeta`, плюс прямой вызов из настроек. Выкл.: `fullMeshOffsets` и экспорт не трогают формы, панель и кнопка скрыты — поведение 0.8.7.
+- **`.tsproj`:** ключ `paramPads` (`ParamPadJson`): `id`, `n`, `lk` (связь), оси `x`/`y` (`n`, `d` деления, `l` подписи, `v` значение, `k` — плоский список кадр/значение), `t` — привязанные слои по порядку: `ly` (слой), `vc` (вершин его сетки), `s` — формы слоя по номеру узла (2 числа на вершину). Ранняя однослойная запись (`ly`/`vc`/`s` на уровне контроллера) читается как один слой. Чтение: повтор слоя, отрицательный слой и больше `MAX_LAYERS` (24) — пропуск; деления X 1..8, Y 0..8, значения 0..1, NaN → 0, формы не той длины и узлы вне сетки пропускаются, повтор id и больше `MAX_PADS` (32) — пропуск.
+- **`domain/anim/ParamPad.kt` (без Android):** `PadAxis` (имя, деления, подписи, значение, `keys`; `valueAt(frame)`, `withKey`, `withoutKey`), `PadTarget` (слой, `vertexCount`, формы по узлам; `withShape` — первая форма под новую сетку чистит старые формы только этого слоя), `ParamPad` (неизменяемый; `targets`; узел = `iy * x.nodes + ix`; `withShape(layer, n, ΔV, count)`, `withoutNode`, `withLayer`/`withoutLayer`, `keyShapes(n)` — карта «слой → ΔV», `layersKeyedAt`, `withLinked`; `START_U` 0.5 / `START_V` 0 — точка внизу посередине), `ParamPadMath` (`weights` — 3 шага; `keyValue` — PCHIP с нулевыми крайними касательными и зажимом между соседними ключами; `nodeAt`, `snap` (`SNAP` 0.18 деления), `regrid` — null при совпадении ключей), `ParamPadRig` (сумма ΔV контроллеров слоя; веса — по ключам именно этого слоя: буферы на слой, мемо по ссылкам контроллеров и значениям осей, `stamp`, `computeCount`; `deltaOf`/`sumOf` — для ADD KEY и экспорта), `PadEditSet` (начало правки всех привязанных слоёв с сеткой), `PadEditRef` (начало правки слоя: `edit` — сейчас − начало на кадре, `restore` — возврат base и дорожек вершин слоя).
+- **VM:** `_pads`/`_padActive`/`_padPanel`/`_padBeta`, `padRig`, `padEditRef` — объявлены до init. `fullMeshOffsets` → `withPadDelta` (новый массив только при изменении V0 или `stamp`, мемо `padMeshMemo`); `meshMove` вычитает добавку (`padTouches`); экспорт — `ParamPadRig.sumOf`. `Snapshot.pads` (null — старая запись), `snapshot()`/restore, `ProjectData.paramPads` при сохранении и открытии. Действия: `padCreate`, `padDelete`, `padRename`, `padSetAxes`, `padToggleLayer` / `padBindSelection` (`checkpoint("pad-layer")`; отвязка уносит формы слоя), `padMeshes` (привязанные слои, которые сейчас есть и с сеткой на этом рисунке), `padToggleLink` (`checkpoint("pad-link")`), `padDrag(u?, v?, end)` (null — ось не трогается; ось с ключами — автоключ; `checkpoint("pad-move-id")`), `padKeyFrame(axis)`, `padAddKey` (цикл по всем привязанным слоям, одна запись Undo, возврат вершин всех слоёв), `padDeleteShape`, `padStatus`.
+- **UI:** `ui/ParamPadOverlay.kt` (над редактором, как окно референса), фишка «2D-контроллер β» в `MeshToolRow`.
+- **Версия:** `versionCode` 88, `versionName` "0.8.8".
+- **Переводы:** +68 строк, RU/EN/zh-CN/ja, всего 3716.
+- **Тесты:** `Release088ParamPadTest` (22), `Release088MultiMeshTest` (18) — несколько слоёв, старт внизу посередине.
+
 #### 0.8.7: плашка группы по вложенным слоям, протяжка покадрового слоя, «Длительность кадров», раздельные ключи при правке
 
 - **Новых ключей настроек нет. `.tsproj` не менялся:** плашка группы считается при показе; своя запись группы в `clips` (как раньше) — «ворота» (обрезка), длины кадров — прежний `hold` рисунка.

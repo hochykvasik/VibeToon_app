@@ -75,8 +75,11 @@ class Release062Test {
         for (s in listOf("_fillParams.value.allLayers", "FrameMath.visible(m.cells, f, duration()) == null", "FragmentClipboard.sameQuad(q, texQuad(id), 0.5f)",
             "m.background", "id in hidden", "FILL_REFS")) assertTrue(s, refs.contains(s))
         val down = body(vm, "fun rasterDown(sx: Float, sy: Float): Boolean")
-        assertTrue("пустой промежуток - GapPolicy до записи", down.indexOf("GapPolicy.action(gapOp, inFrameGap(id))") in 0 until down.indexOf("RasterTool.FILL -> { fillAt(id, sx, sy); true }"))
-        assertTrue(down.contains("fillInNewDrawing(id, sx, sy)"))
+        // 0.8.16: заливка - при отпускании тапа ([fillTapUp]): GapPolicy проверяется до записи и там
+        val tapUp = body(vm, "private fun fillTapUp()")
+        assertTrue("пустой промежуток - GapPolicy до записи", tapUp.indexOf("GapPolicy.action(com.vibetoon.domain.raster.GapPolicy.Op.FILL, inFrameGap(id))") in 0 until tapUp.indexOf("fillAt(id, sx, sy)"))
+        assertTrue(tapUp.contains("fillInNewDrawing(id, sx, sy)"))
+        assertTrue(down.indexOf("GapPolicy.action(gapOp, inFrameGap(id))") >= 0)
         assertTrue(kt("ui/RasterToolState.kt").contains("val allLayers: Boolean = true"))
         val shell = kt("ui/shell/EditorShell.kt")
         assertTrue(shell.contains("label = { Text(\"Все слои\"") && shell.contains("label = { Text(\"Этот слой\""))

@@ -3601,6 +3601,149 @@ All frames length: {}|全フレームの長さ：{}
 Length of each frame|各フレームの長さ
 Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.|絵の行の「フレームの長さ」をタップすると、レイヤーの絵の一覧が開き、それぞれに「−」と「+」があります。後続の絵はずれ、長さと内容は変わりません。「全フレーム」ボタンですべてを同じ長さにできます。再生ヘッド下の絵の端にある赤いハンドルは指でドラッグでき、レイヤークリップの端も一緒に動きます。
 Each change is undone with a single “Undo”; the lengths are saved in .tsproj.|変更は「元に戻す」1回で取り消せ、長さは .tsproj に保存されます。
+Maximum number of controllers reached|コントローラーの数が上限に達しました
+Controller deleted|コントローラーを削除しました
+Two shape keys would land on the same node: delete the extra key or choose a different number of divisions|2つのシェイプキーが同じノードに重なります：余分なキーを削除するか、別の分割数を選んでください
+The layer has no mesh: create one in Mesh mode (“Auto mesh”)|レイヤーにメッシュがありません：Mesh モードで作成してください（「自動メッシュ」）
+Layer changed: shapes of the previous mesh were reset (Undo restores them)|レイヤーを変更しました：以前のメッシュのシェイプはリセットされました（元に戻すで復元）
+The layer mesh is on another drawing: go to it|レイヤーのメッシュは別の絵にあります：その絵に移動してください
+Place the point on a controller node|ポイントをコントローラーのノードに置いてください
+The mesh changed: old shapes were reset, shape key added|メッシュが変更されました：古いシェイプをリセットし、シェイプキーを追加しました
+Node shape updated|ノードのシェイプを更新しました
+Shape key added|シェイプキーを追加しました
+This node has no shape key|このノードにはシェイプキーがありません
+Shape key deleted|シェイプキーを削除しました
+No controllers: ≡ → “New controller”|コントローラーがありません：≡ →「新しいコントローラー」
+Choose a controller|コントローラーを選んでください
+Choose a mesh layer: ≡ → “Mesh layer”|メッシュのレイヤーを選んでください：≡ →「メッシュのレイヤー」
+The controller layer was deleted: the controller is inactive. ≡ → “Mesh layer”|コントローラーのレイヤーは削除されました：コントローラーは無効です。≡ →「メッシュのレイヤー」
+The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones|レイヤーのメッシュが変更されました：シェイプが合わず無効です。ADD KEY で新しく記録します
+Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY|ポイントをノードに置き、Mesh ツールでメッシュを編集してから ADD KEY
+2D Parameter Controller (Beta)|2D パラメーターコントローラー（ベータ）
+Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|実験的機能：2D パッド付きのパネル（Live2D のように）がシェイプキーで Mesh を動かします。Mesh モードの「2D コントローラー β」ボタンで開きます。オフにすると従来どおりで、プロジェクトのコントローラーは保持されます
+2D controller β|2D コントローラー β
+Close the 2D controller|2D コントローラーを閉じる
+2D controller|2D コントローラー
+New controller|新しいコントローラー
+Axes linked: 2D pad|軸はリンク中：2D パッド
+Axes unlinked: two sliders|軸のリンク解除：2 つのスライダー
+Controller menu|コントローラーメニュー
+Rename…|名前を変更…
+Axes and divisions…|軸と分割…
+Mesh layer…|メッシュのレイヤー…
+Delete controller|コントローラーを削除
+between nodes|ノードの間
+◆ Frame|◆ フレーム
+◇ Frame|◇ フレーム
+Delete the controller?|コントローラーを削除しますか？
+The controller's shape keys and timeline keys will be deleted. You can revert this with Undo.|コントローラーのシェイプキーとタイムラインのキーが削除されます。元に戻すで取り消せます。
+Controller 2D pad|コントローラーの 2D パッド
+Controller name|コントローラー名
+Axes and divisions|軸と分割
+X axis (horizontal)|X 軸（横）
+Y axis (vertical)|Y 軸（縦）
+Shape keys stay at nodes with the same position. Node labels are, for example, “closed”, “half open”, “open”.|シェイプキーは同じ位置のノードに残ります。ノードのラベルは例えば「閉」「半開」「開」など。
+Axis name|軸の名前
+Divisions|分割
+single axis|1 軸
+Node|ノード
+Mesh layer|メッシュのレイヤー
+The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).|プロジェクトにメッシュのレイヤーがありません：レイヤーを選び、Mesh モードをオンにして「自動メッシュ」（または「メッシュブラシ」「点と線」）をタップしてください。
+Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).|レイヤーを変更するとシェイプはリセットされます：以前のメッシュの頂点用に記録されたためです（元に戻すで復元）。
+Mesh layers…|メッシュレイヤー…
+Mesh layers|メッシュレイヤー
+Check the layers this controller changes: one node key records the shapes of all checked layers.|このコントローラーが変形するレイヤーにチェックを入れてください。1つのノードキーにチェックしたすべてのレイヤーの形状が記録されます。
+Layer deleted|レイヤーは削除されました
+inactive|無効
+Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.|チェックを外すとこのレイヤーの形状が削除されます（元に戻すで復元できます）。新しいレイヤーは次の ADD KEY で形状を得ます。
+Bind selected|選択中のレイヤーをバインド
+The controller already has the maximum number of layers|このコントローラーのレイヤー数は上限に達しています
+Layer unbound: its shapes were removed (Undo restores them)|レイヤーのバインドを解除しました。形状は削除されました（元に戻すで復元できます）
+No new mesh layers among the selected ones|選択中のレイヤーに新しいメッシュレイヤーはありません
+Mesh layers bound: {}|バインドしたメッシュレイヤー: {}
+Mesh changed on layers: {} - their old shapes were reset, key recorded|メッシュが変わったレイヤー: {} - 古い形状はリセットされ、キーを記録しました
+Node key updated: {} layers|ノードキーを更新しました: {} レイヤー
+Shape key added: {} layers|形状キーを追加しました: {} レイヤー
+Bind mesh layers: ≡ → “Mesh layers”|メッシュレイヤーをバインドしてください: ≡ →「メッシュレイヤー」
+The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”|コントローラーのレイヤーは削除されました。コントローラーは無効です。≡ →「メッシュレイヤー」
+The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)|バインドしたレイヤーにメッシュがありません。Mesh モードで作成してください（「自動メッシュ」）
+Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones|メッシュが変わったレイヤー: {} - 古い形状は無効です。ADD KEY で新しい形状を記録します
+Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY|メッシュレイヤー: {} / {}。点をノードに置き、Mesh ツールでメッシュを編集してから ADD KEY
+Mesh edit not recorded: ADD KEY will record it into this node (or Undo)|メッシュの編集はまだ記録されていません: ADD KEY でこのノードに記録します（または元に戻す）
+There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node|未記録のメッシュまたはピンの編集があります: ADD KEY で点のノードに記録します
+Node key recorded only for layer “{}”|ノードのキーはレイヤー「{}」だけに記録されました
+New controller…|新しいコントローラー…
+Node label…|ノードのラベル…
+Node label|ノードのラベル
+ADD KEY only for layer|レイヤーだけに ADD KEY
+Edit layer:|編集するレイヤー:
+Selected mesh layers will be bound to the controller. Axis and node names can be changed later.|選択したメッシュレイヤーがコントローラーにバインドされます。軸とノードの名前は後で変更できます。
+Custom 2D (X × Y)|カスタム 2D（X × Y）
+Mouth: Mouth Form × Mouth Open|口: Mouth Form × Mouth Open
+Vowels: MOUTH A I U E O|母音: MOUTH A I U E O
+Eye: Eyeball X × Eyeball Y|目: Eyeball X × Eyeball Y
+Slider: one axis 0..1|スライダー: 1 軸 0..1
+Mouth|口
+Vowels|母音
+Eye|目
+Slider|スライダー
+Custom 2D|カスタム 2D
+Key recorded into a new node between nodes: {}|ノード間の新しいノードにキーを記録しました：{}
+Key recorded into the nearest node: {}|最も近いノードにキーを記録しました：{}
+Edited layers bound to the controller: {}|編集したレイヤーをコントローラーにバインドしました：{}
+Edits on unbound layers: {}. ADD KEY binds them and records the shape|未バインドのレイヤーに編集があります：{}。ADD KEY でバインドして形状を記録します
+ADD KEY adds a node|ADD KEY でノードを追加
+Previous 2D controller key|前の 2D コントローラーキー
+Next 2D controller key|次の 2D コントローラーキー
+Collapse controller|コントローラーを折りたたむ
+Expand controller|コントローラーを展開
+Collapse others|他を折りたたむ
+2D controller: edits wait for ADD KEY, no timeline keys are written|2D コントローラー：編集は ADD KEY 待ち、タイムラインのキーは書き込まれません
+transform only|トランスフォームのみ
+Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).|コントローラーを開いている間に「トランスフォーム」ツールで行ったレイヤーの移動・拡大縮小・回転もキーに記録されます（レイヤーは自動でバインドされ、メッシュは不要です）。
+Transform recorded into the node key: layers {}|トランスフォームをノードキーに記録しました：レイヤー {}
+Unrecorded layer transform: {}. ADD KEY records it into the point's node|未記録のレイヤートランスフォーム：{}。ADD KEY で点のノードに記録します
+Ease in and out|イーズインアウト
+2D keys deleted: {}|削除した 2D キー：{}
+2D key transition|2D キーの補間
+Select 2D keys on the timeline|タイムラインで 2D キーを選択してください
+2D key curve|2D キーのカーブ
+How the axis value moves to the next key. The value stays within the axis range 0..1.|次のキーへの軸の値の変化。値は軸の範囲 0..1 を超えません。
+There is already a key on this frame|このフレームにはすでにキーがあります
+Maximum number of folders reached|フォルダーの数が上限に達しました
+Folder {}|フォルダー {}
+2D keys|2D キー
+All controller keys|コントローラーのすべてのキー
+Show axis rows|軸の行を表示
+Hide axis rows|軸の行を隠す
+Controller key on the current frame|現在のフレームにコントローラーのキー
+Axis key on the current frame|現在のフレームに軸のキー
+Show the 2D controller window|2D コントローラーのウィンドウを表示
+Expand the 2D controller window|2D コントローラーのウィンドウを展開
+Collapse the 2D controller window to its title bar|2D コントローラーのウィンドウをタイトルバーに折りたたむ
+New folder…|新しいフォルダー…
+Hide at the edge|端に隠す
+Color and folder…|色とフォルダー…
+Remove the frame key|フレームのキーを削除
+Expand folder|フォルダーを展開
+Collapse folder|フォルダーを折りたたむ
+Label color|ラベルの色
+Controller|コントローラー
+Label color: the controller's keys on the timeline|ラベルの色：タイムライン上のコントローラーのキーの色
+Folder name|フォルダー名
+Color label|カラーラベル
+Delete folder (controllers are kept)|フォルダーを削除（コントローラーは残ります）
+Axis slider|軸スライダー
+Axis key on this frame: tap to update, long press to remove|このフレームの軸キー：タップで更新、長押しで削除
+Set an axis key on this frame|このフレームに軸のキーを設定
+2D key transition: {}|2D キーの補間：{}
+2D key curve: {}|2D キーのカーブ：{}
+Window size|ウィンドウサイズ
+Transition presets|遷移プリセット
+Transition: Graph…|遷移：グラフ…
+Centred slider: −1..0..1|中央付きスライダー：−1..0..1
+Centred slider|中央付きスライダー
+Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中央がニュートラル、形は左（−1）と右（+1）へ - Live2D の HEART_EYES や眉のように
 """
 
 JA_BY_RU = r"""

@@ -3326,4 +3326,147 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Длительность каждого кадра|Length of each frame
 Нажмите «Длительность кадров» в строке рисунков: откроется список рисунков слоя, у каждого свои «−» и «+». Следующие рисунки сдвигаются, их длины и содержимое не меняются; кнопки «Всем кадрам» задают одну длину всем. Красную ручку на краю рисунка под плейхедом можно тянуть пальцем - край плашки слоя едет следом.|Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.
 Каждое изменение отменяется одним «Отменить», длины сохраняются в .tsproj.|Each change is undone with a single “Undo”; the lengths are saved in .tsproj.
+Контроллеров уже максимум|Maximum number of controllers reached
+Контроллер удалён|Controller deleted
+Два ключа формы попадут в один узел: удалите лишний ключ или выберите другое число делений|Two shape keys would land on the same node: delete the extra key or choose a different number of divisions
+У слоя нет сетки: создайте её в режиме Mesh («Авто-сетка»)|The layer has no mesh: create one in Mesh mode (“Auto mesh”)
+Слой сменён: формы прежней сетки сброшены (Undo вернёт)|Layer changed: shapes of the previous mesh were reset (Undo restores them)
+Сетка слоя - на другом рисунке: перейдите к нему|The layer mesh is on another drawing: go to it
+Поставьте точку на узел контроллера|Place the point on a controller node
+Сетка изменилась: старые формы сброшены, ключ формы добавлен|The mesh changed: old shapes were reset, shape key added
+Форма узла обновлена|Node shape updated
+Ключ формы добавлен|Shape key added
+На этом узле нет ключа формы|This node has no shape key
+Ключ формы удалён|Shape key deleted
+Нет контроллеров: ≡ → «Новый контроллер»|No controllers: ≡ → “New controller”
+Выберите контроллер|Choose a controller
+Выберите слой с сеткой: ≡ → «Слой с сеткой»|Choose a mesh layer: ≡ → “Mesh layer”
+Слой контроллера удалён: контроллер не действует. ≡ → «Слой с сеткой»|The controller layer was deleted: the controller is inactive. ≡ → “Mesh layer”
+Сетка слоя изменилась: формы не подходят и не действуют. ADD KEY запишет новые|The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones
+Точку - на узел, правьте сетку инструментами Mesh, затем ADD KEY|Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY
+2D-контроллер параметров (Бета)|2D Parameter Controller (Beta)
+Экспериментально: панель с 2D-площадкой (как в Live2D) двигает сетку Mesh по ключам форм. Открывается в режиме Mesh кнопкой «2D-контроллер β». Выключено - всё как раньше, контроллеры проекта сохраняются|Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept
+2D-контроллер β|2D controller β
+Закрыть 2D-контроллер|Close the 2D controller
+2D-контроллер|2D controller
+Новый контроллер|New controller
+Оси связаны: 2D-площадка|Axes linked: 2D pad
+Оси развязаны: два ползунка|Axes unlinked: two sliders
+Меню контроллера|Controller menu
+Переименовать…|Rename…
+Оси и деления…|Axes and divisions…
+Слой с сеткой…|Mesh layer…
+Удалить контроллер|Delete controller
+между узлами|between nodes
+◆ Кадр|◆ Frame
+◇ Кадр|◇ Frame
+Удалить контроллер?|Delete the controller?
+Ключи форм и ключи таймлайна контроллера будут удалены. Отменить можно через Undo.|The controller's shape keys and timeline keys will be deleted. You can revert this with Undo.
+2D-площадка контроллера|Controller 2D pad
+Имя контроллера|Controller name
+Оси и деления|Axes and divisions
+Ось X (по горизонтали)|X axis (horizontal)
+Ось Y (по вертикали)|Y axis (vertical)
+Ключи форм остаются в узлах с тем же положением. Подписи узлов - например «закрыт», «полуоткрыт», «открыт».|Shape keys stay at nodes with the same position. Node labels are, for example, “closed”, “half open”, “open”.
+Имя оси|Axis name
+Деления|Divisions
+одна ось|single axis
+Узел|Node
+Слой с сеткой|Mesh layer
+В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).|The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).
+Смена слоя сбрасывает формы: они записаны под вершины прежней сетки (Undo вернёт).|Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).
+Слои с сеткой…|Mesh layers…
+Слои с сеткой|Mesh layers
+Отметьте слои, которые меняет этот контроллер: один ключ узла записывает формы всех отмеченных слоёв.|Check the layers this controller changes: one node key records the shapes of all checked layers.
+Слой удалён|Layer deleted
+не действует|inactive
+Снятие отметки удаляет формы этого слоя (Undo вернёт). Новый слой получает формы при следующем ADD KEY.|Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.
+Привязать выделенные|Bind selected
+Слоёв на контроллере уже максимум|The controller already has the maximum number of layers
+Слой отвязан: его формы удалены (Undo вернёт)|Layer unbound: its shapes were removed (Undo restores them)
+Среди выделенных нет новых слоёв с сеткой|No new mesh layers among the selected ones
+Привязано слоёв с сеткой: {}|Mesh layers bound: {}
+Сетка изменилась у слоёв: {} - их старые формы сброшены, ключ записан|Mesh changed on layers: {} - their old shapes were reset, key recorded
+Ключ узла обновлён: слоёв {}|Node key updated: {} layers
+Ключ формы добавлен: слоёв {}|Shape key added: {} layers
+Привяжите слои с сеткой: ≡ → «Слои с сеткой»|Bind mesh layers: ≡ → “Mesh layers”
+Слои контроллера удалены: контроллер не действует. ≡ → «Слои с сеткой»|The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”
+У привязанных слоёв нет сетки: создайте её в режиме Mesh («Авто-сетка»)|The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)
+Сетка изменилась у слоёв: {} - их старые формы не действуют. ADD KEY запишет новые|Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones
+Слоёв с сеткой: {} из {}. Точку - на узел, правьте сетки инструментами Mesh, затем ADD KEY|Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY
+Правка сетки не записана: ADD KEY запишет её в этот узел (или Undo)|Mesh edit not recorded: ADD KEY will record it into this node (or Undo)
+Есть незаписанная правка сетки или пинов: ADD KEY запишет её в узел точки|There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node
+Ключ узла записан только для слоя «{}»|Node key recorded only for layer “{}”
+Новый контроллер…|New controller…
+Подпись узла…|Node label…
+Подпись узла|Node label
+ADD KEY только для слоя|ADD KEY only for layer
+Править слой:|Edit layer:
+Выделенные слои с сеткой привяжутся к контроллеру. Имена осей и узлов можно поменять позже.|Selected mesh layers will be bound to the controller. Axis and node names can be changed later.
+Свой 2D (X × Y)|Custom 2D (X × Y)
+Рот: Mouth Form × Mouth Open|Mouth: Mouth Form × Mouth Open
+Гласные: MOUTH A I U E O|Vowels: MOUTH A I U E O
+Глаз: Eyeball X × Eyeball Y|Eye: Eyeball X × Eyeball Y
+Ползунок: одна ось 0..1|Slider: one axis 0..1
+Рот|Mouth
+Гласные|Vowels
+Глаз|Eye
+Ползунок|Slider
+Свой 2D|Custom 2D
+Ключ записан в новый узел между узлами: {}|Key recorded into a new node between nodes: {}
+Ключ записан в ближайший узел: {}|Key recorded into the nearest node: {}
+Слои с правкой привязаны к контроллеру: {}|Edited layers bound to the controller: {}
+Правка у слоёв без привязки: {}. ADD KEY привяжет их и запишет форму|Edits on unbound layers: {}. ADD KEY binds them and records the shape
+ADD KEY добавит узел|ADD KEY adds a node
+Предыдущий ключ 2D-контроллера|Previous 2D controller key
+Следующий ключ 2D-контроллера|Next 2D controller key
+Свернуть контроллер|Collapse controller
+Развернуть контроллер|Expand controller
+Свернуть остальные|Collapse others
+2D-контроллер: правка ждёт ADD KEY, ключи таймлайна не пишутся|2D controller: edits wait for ADD KEY, no timeline keys are written
+только трансформация|transform only
+Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна).|Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).
+Трансформация записана в ключ узла: слоёв {}|Transform recorded into the node key: layers {}
+Незаписанная трансформация слоёв: {}. ADD KEY запишет её в узел точки|Unrecorded layer transform: {}. ADD KEY records it into the point's node
+Плавно в начале и в конце|Ease in and out
+Удалено ключей 2D: {}|2D keys deleted: {}
+Переход ключей 2D|2D key transition
+Выберите ключи 2D на таймлайне|Select 2D keys on the timeline
+Кривая ключей 2D|2D key curve
+Переход значения оси к следующему ключу. Значение не выходит за пределы оси 0..1.|How the axis value moves to the next key. The value stays within the axis range 0..1.
+Ключ на этом кадре уже стоит|There is already a key on this frame
+Папок уже максимум|Maximum number of folders reached
+Папка {}|Folder {}
+Ключи 2D|2D keys
+Все ключи контроллера|All controller keys
+Показать строки осей|Show axis rows
+Скрыть строки осей|Hide axis rows
+Ключ контроллера на текущем кадре|Controller key on the current frame
+Ключ оси на текущем кадре|Axis key on the current frame
+Показать окно 2D-контроллера|Show the 2D controller window
+Развернуть окно 2D-контроллера|Expand the 2D controller window
+Свернуть окно 2D-контроллера в шапку|Collapse the 2D controller window to its title bar
+Новая папка…|New folder…
+Спрятать у края|Hide at the edge
+Цвет и папка…|Color and folder…
+Снять ключ кадра|Remove the frame key
+Развернуть папку|Expand folder
+Свернуть папку|Collapse folder
+Цвет метки|Label color
+Контроллер|Controller
+Цвет метки: ключи контроллера на таймлайне|Label color: the controller's keys on the timeline
+Имя папки|Folder name
+Цветная метка|Color label
+Удалить папку (контроллеры останутся)|Delete folder (controllers are kept)
+Ползунок оси|Axis slider
+Ключ оси на кадре: тап - обновить, долгое нажатие - снять|Axis key on this frame: tap to update, long press to remove
+Поставить ключ оси на кадре|Set an axis key on this frame
+Переход ключей 2D: {}|2D key transition: {}
+Кривая ключей 2D: {}|2D key curve: {}
+Размер окна|Window size
+Пресеты перехода|Transition presets
+Переход: График…|Transition: Graph…
+Ползунок с центром: −1..0..1|Centred slider: −1..0..1
+Ползунок с центром|Centred slider
+Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D|Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D
 """

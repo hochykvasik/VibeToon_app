@@ -3604,6 +3604,149 @@ All frames length: {}|所有帧时长：{}
 Length of each frame|每帧的时长
 Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.|点按绘画行中的“帧时长”：会打开该图层的绘画列表，每张都有自己的“−”和“+”。后面的绘画会顺延，它们的时长和内容不变；“所有帧”按钮为全部设置同一时长。播放头下绘画边缘的红色手柄可以用手指拖动——图层片段的边缘会随之移动。
 Each change is undone with a single “Undo”; the lengths are saved in .tsproj.|每次更改都可用一次“撤销”撤回，时长保存在 .tsproj 中。
+Maximum number of controllers reached|控制器数量已达上限
+Controller deleted|控制器已删除
+Two shape keys would land on the same node: delete the extra key or choose a different number of divisions|两个形状关键帧会落在同一节点上：请删除多余的关键帧或选择其他分段数
+The layer has no mesh: create one in Mesh mode (“Auto mesh”)|该图层没有网格：请在 Mesh 模式中创建（“自动网格”）
+Layer changed: shapes of the previous mesh were reset (Undo restores them)|已更换图层：之前网格的形状已重置（撤销可恢复）
+The layer mesh is on another drawing: go to it|该图层的网格在另一张绘画上：请前往该绘画
+Place the point on a controller node|请将点放在控制器的节点上
+The mesh changed: old shapes were reset, shape key added|网格已改变：旧形状已重置，已添加形状关键帧
+Node shape updated|节点形状已更新
+Shape key added|已添加形状关键帧
+This node has no shape key|该节点没有形状关键帧
+Shape key deleted|形状关键帧已删除
+No controllers: ≡ → “New controller”|没有控制器：≡ → “新建控制器”
+Choose a controller|请选择控制器
+Choose a mesh layer: ≡ → “Mesh layer”|请选择带网格的图层：≡ → “网格图层”
+The controller layer was deleted: the controller is inactive. ≡ → “Mesh layer”|控制器的图层已删除：控制器不起作用。≡ → “网格图层”
+The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones|图层网格已改变：形状不匹配且不起作用。ADD KEY 会记录新的形状
+Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY|将点放在节点上，用 Mesh 工具编辑网格，然后点 ADD KEY
+2D Parameter Controller (Beta)|2D 参数控制器（测试版）
+Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|实验功能：带 2D 面板的控制器（类似 Live2D）按形状关键帧移动 Mesh 网格。在 Mesh 模式中用“2D 控制器 β”按钮打开。关闭时一切照旧，项目中的控制器会保留
+2D controller β|2D 控制器 β
+Close the 2D controller|关闭 2D 控制器
+2D controller|2D 控制器
+New controller|新建控制器
+Axes linked: 2D pad|轴已关联：2D 面板
+Axes unlinked: two sliders|轴已解除关联：两个滑块
+Controller menu|控制器菜单
+Rename…|重命名…
+Axes and divisions…|轴与分段…
+Mesh layer…|网格图层…
+Delete controller|删除控制器
+between nodes|在节点之间
+◆ Frame|◆ 帧
+◇ Frame|◇ 帧
+Delete the controller?|删除控制器？
+The controller's shape keys and timeline keys will be deleted. You can revert this with Undo.|控制器的形状关键帧和时间轴关键帧将被删除。可用撤销恢复。
+Controller 2D pad|控制器 2D 面板
+Controller name|控制器名称
+Axes and divisions|轴与分段
+X axis (horizontal)|X 轴（水平）
+Y axis (vertical)|Y 轴（垂直）
+Shape keys stay at nodes with the same position. Node labels are, for example, “closed”, “half open”, “open”.|形状关键帧保留在位置相同的节点上。节点标签例如“闭合”“半开”“张开”。
+Axis name|轴名称
+Divisions|分段
+single axis|单轴
+Node|节点
+Mesh layer|网格图层
+The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).|项目中没有带网格的图层：选择一个图层，打开 Mesh 模式并点按“自动网格”（或“网格画笔”“点与线”）。
+Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).|更换图层会重置形状：它们是为之前网格的顶点记录的（撤销可恢复）。
+Mesh layers…|网格图层…
+Mesh layers|网格图层
+Check the layers this controller changes: one node key records the shapes of all checked layers.|勾选此控制器要改变的图层：一个节点关键帧会记录所有勾选图层的形状。
+Layer deleted|图层已删除
+inactive|不起作用
+Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.|取消勾选会删除该图层的形状（可撤销恢复）。新图层会在下次 ADD KEY 时获得形状。
+Bind selected|绑定所选图层
+The controller already has the maximum number of layers|该控制器的图层数量已达上限
+Layer unbound: its shapes were removed (Undo restores them)|已解除图层绑定：其形状已删除（可撤销恢复）
+No new mesh layers among the selected ones|所选图层中没有新的网格图层
+Mesh layers bound: {}|已绑定网格图层：{}
+Mesh changed on layers: {} - their old shapes were reset, key recorded|网格已改变的图层：{} - 其旧形状已重置，关键帧已记录
+Node key updated: {} layers|节点关键帧已更新：{} 个图层
+Shape key added: {} layers|已添加形状关键帧：{} 个图层
+Bind mesh layers: ≡ → “Mesh layers”|请绑定网格图层：≡ → “网格图层”
+The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”|控制器的图层已删除：控制器不起作用。≡ → “网格图层”
+The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)|绑定的图层没有网格：请在 Mesh 模式中创建（“自动网格”）
+Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones|网格已改变的图层：{} - 其旧形状不起作用。ADD KEY 会记录新形状
+Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY|网格图层：{}/{}。将点放到节点上，用 Mesh 工具编辑网格，然后点 ADD KEY
+Mesh edit not recorded: ADD KEY will record it into this node (or Undo)|网格修改尚未记录：ADD KEY 会把它记录到此节点（或撤销）
+There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node|有未记录的网格或图钉修改：ADD KEY 会把它记录到当前点所在的节点
+Node key recorded only for layer “{}”|节点关键帧仅为图层“{}”记录
+New controller…|新建控制器…
+Node label…|节点标签…
+Node label|节点标签
+ADD KEY only for layer|仅为图层 ADD KEY
+Edit layer:|编辑图层：
+Selected mesh layers will be bound to the controller. Axis and node names can be changed later.|选中的网格图层将绑定到控制器。轴和节点的名称以后可以修改。
+Custom 2D (X × Y)|自定义 2D（X × Y）
+Mouth: Mouth Form × Mouth Open|嘴：Mouth Form × Mouth Open
+Vowels: MOUTH A I U E O|元音：MOUTH A I U E O
+Eye: Eyeball X × Eyeball Y|眼睛：Eyeball X × Eyeball Y
+Slider: one axis 0..1|滑块：单轴 0..1
+Mouth|嘴
+Vowels|元音
+Eye|眼睛
+Slider|滑块
+Custom 2D|自定义 2D
+Key recorded into a new node between nodes: {}|关键帧已记录到节点之间的新节点：{}
+Key recorded into the nearest node: {}|关键帧已记录到最近的节点：{}
+Edited layers bound to the controller: {}|已编辑的图层已绑定到控制器：{}
+Edits on unbound layers: {}. ADD KEY binds them and records the shape|未绑定图层有编辑：{}。ADD KEY 会绑定它们并记录形状
+ADD KEY adds a node|ADD KEY 将添加节点
+Previous 2D controller key|上一个 2D 控制器关键帧
+Next 2D controller key|下一个 2D 控制器关键帧
+Collapse controller|折叠控制器
+Expand controller|展开控制器
+Collapse others|折叠其他
+2D controller: edits wait for ADD KEY, no timeline keys are written|2D 控制器：编辑等待 ADD KEY，不写入时间轴关键帧
+transform only|仅变换
+Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).|控制器打开时，用“变换”工具对图层的移动、缩放和旋转也会记录到关键帧中（图层会自动绑定，无需网格）。
+Transform recorded into the node key: layers {}|变换已记录到节点关键帧：图层 {}
+Unrecorded layer transform: {}. ADD KEY records it into the point's node|未记录的图层变换：{}。ADD KEY 会将其记录到该点的节点
+Ease in and out|缓入缓出
+2D keys deleted: {}|已删除 2D 关键帧：{}
+2D key transition|2D 关键帧过渡
+Select 2D keys on the timeline|请在时间轴上选择 2D 关键帧
+2D key curve|2D 关键帧曲线
+How the axis value moves to the next key. The value stays within the axis range 0..1.|轴值向下一个关键帧的过渡方式。数值不会超出轴的范围 0..1。
+There is already a key on this frame|此帧已有关键帧
+Maximum number of folders reached|文件夹数量已达上限
+Folder {}|文件夹 {}
+2D keys|2D 关键帧
+All controller keys|控制器的全部关键帧
+Show axis rows|显示轴行
+Hide axis rows|隐藏轴行
+Controller key on the current frame|在当前帧添加控制器关键帧
+Axis key on the current frame|在当前帧添加轴关键帧
+Show the 2D controller window|显示 2D 控制器窗口
+Expand the 2D controller window|展开 2D 控制器窗口
+Collapse the 2D controller window to its title bar|将 2D 控制器窗口折叠为标题栏
+New folder…|新建文件夹…
+Hide at the edge|隐藏到边缘
+Color and folder…|颜色和文件夹…
+Remove the frame key|移除此帧关键帧
+Expand folder|展开文件夹
+Collapse folder|折叠文件夹
+Label color|标签颜色
+Controller|控制器
+Label color: the controller's keys on the timeline|标签颜色：时间轴上控制器关键帧的颜色
+Folder name|文件夹名称
+Color label|颜色标签
+Delete folder (controllers are kept)|删除文件夹（控制器会保留）
+Axis slider|轴滑块
+Axis key on this frame: tap to update, long press to remove|此帧的轴关键帧：点按更新，长按移除
+Set an axis key on this frame|在此帧设置轴关键帧
+2D key transition: {}|2D 关键帧过渡：{}
+2D key curve: {}|2D 关键帧曲线：{}
+Window size|窗口大小
+Transition presets|过渡预设
+Transition: Graph…|过渡：曲线图…
+Centred slider: −1..0..1|居中滑块：−1..0..1
+Centred slider|居中滑块
+Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中间为中性，形态向左（−1）和向右（+1）- 如 Live2D 中的 HEART_EYES 或眉毛
 """
 
 ZH_BY_RU = r"""
