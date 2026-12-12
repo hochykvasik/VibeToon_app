@@ -378,7 +378,9 @@ enum class PadPreset(val title: String, val xName: String, val xDiv: Int, val xL
     MOUTH("Рот: Mouth Form × Mouth Open", "Mouth Form", 2, listOf("-1", "0", "1"), "Mouth Open", 1, listOf("0", "1"), 0.5f, 0f),
     VOWELS("Гласные: MOUTH A I U E O", "Vowel", 5, listOf("—", "A", "I", "U", "E", "O"), "", 0, emptyList(), 0f, 0f),
     EYEBALL("Глаз: Eyeball X × Eyeball Y", "Eyeball X", 2, listOf("-1", "0", "1"), "Eyeball Y", 2, listOf("-1", "0", "1"), 0.5f, 0.5f),
-    SLIDER("Ползунок: одна ось 0..1", "Param", 1, listOf("0", "1"), "", 0, emptyList(), 0f, 0f);
+    SLIDER("Ползунок: одна ось 0..1", "Param", 1, listOf("0", "1"), "", 0, emptyList(), 0f, 0f),
+    /** 0.8.16: ползунок с опорной точкой в центре (как параметры Live2D −1..0..1: HEART_EYES, брови, наклон). */
+    SLIDER_CENTER("Ползунок с центром: −1..0..1", "Param", 2, listOf("-1", "0", "1"), "", 0, emptyList(), 0.5f, 0f);
 
     /** Новый контроллер набора с привязанными слоями [layers]. Имя по умолчанию - название набора без пояснения. */
     fun create(id: Int, name: String, layers: List<Int>): ParamPad {

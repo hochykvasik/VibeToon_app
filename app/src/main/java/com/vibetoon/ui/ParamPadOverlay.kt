@@ -10,7 +10,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +68,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -122,6 +122,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
     val folderFolded by vm.padFolderFolded.collectAsStateWithLifecycle()
     val winCollapsed by vm.padWinCollapsed.collectAsStateWithLifecycle()
     val dock by vm.padDock.collectAsStateWithLifecycle()
+    val winScale by vm.padWinScale.collectAsStateWithLifecycle()   // 0.8.16: размер окна (только вид)
     // 0.8.15: лимит открытых контроллеров по экрану (поворот экрана пересчитывает)
     val sw = LocalConfiguration.current.smallestScreenWidthDp
     LaunchedEffect(sw) { vm.padSetOpenLimit(PadOpen.limit(sw)) }
@@ -140,8 +141,11 @@ fun ParamPadOverlay(vm: MainViewModel) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val areaW = maxWidth.value; val areaH = maxHeight.value
-        val w = 252f
-        val density = LocalDensity.current.density
+        // 0.8.16: окно слегка масштабируется (0.8..1.3): ширина снаружи, всё содержимое - через плотность (текст, сетка
+        // площадки и касания масштабируются одинаково, раскладка внутри не меняется - текст не переносится иначе)
+        val w = 252f * winScale
+        val outerDensity = LocalDensity.current
+        val density = outerDensity.density
         if (dock != PadDock.NONE) {
             // 0.8.15: окно спрятано у края - узкая вкладка; тап возвращает окно к этому краю
             val left = dock == PadDock.LEFT
@@ -163,6 +167,8 @@ fun ParamPadOverlay(vm: MainViewModel) {
             modifier = Modifier.offset(x.dp, y.dp).width(w.dp).heightIn(max = (areaH - y).coerceAtLeast(60f).dp),
             shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface
         ) {
+            val scaled = remember(outerDensity, winScale) { androidx.compose.ui.unit.Density(outerDensity.density * winScale, outerDensity.fontScale) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaled) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = if (winCollapsed) 0.dp else 6.dp)) {
                 // шапка: ×, перетаскивание, имя (выбор контроллера), цепочка, свернуть, меню
                 Row(
@@ -214,6 +220,15 @@ fun ParamPadOverlay(vm: MainViewModel) {
                                 DropdownMenuItem(text = { Text("Свернуть остальные", fontSize = 13.sp) }, onClick = { menu = false; vm.padFoldOthers() })
                                 DropdownMenuItem(text = { Text("Развернуть все", fontSize = 13.sp) }, onClick = { menu = false; vm.padUnfoldAll() })
                             }
+                            // 0.8.16: размер окна - шаг 10 %, 80..130 %
+                            DropdownMenuItem(text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Размер окна", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    TextButton({ vm.padSetWinScale(winScale - 0.1f) }, enabled = winScale > 0.85f) { Text("−", fontSize = 16.sp) }
+                                    Text("${kotlin.math.round(winScale * 100f).toInt()} %", fontSize = 12.sp)
+                                    TextButton({ vm.padSetWinScale(winScale + 0.1f) }, enabled = winScale < 1.25f) { Text("+", fontSize = 16.sp) }
+                                }
+                            }, onClick = { })
                             DropdownMenuItem(text = { Text("Спрятать у края", fontSize = 13.sp) }, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
                             if (p != null) {
                                 DropdownMenuItem(text = { Text("Переименовать…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 1 })
@@ -247,6 +262,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     }
                     for (q in pads) if (q.folder !in known) PadEntry(vm, q, q.id == activeId, q.id in openIds, frame, dur, selLayer, onDialog, indent = 0)
                 }
+            }
             }
         }
         }
@@ -344,8 +360,8 @@ private fun PadBody(vm: MainViewModel, p: ParamPad, frame: Int, dur: Int, selLay
 }
 
 /**
- * 0.8.11: строка контроллера в списке: стрелка ▸/▾ открывает и закрывает тело (0.8.15: открыто сразу несколько), тап -
- * выбрать контроллер (закрытый заодно открывается); двойной тап или долгое нажатие - имя, цвет метки и папка. Точка -
+ * 0.8.11: строка контроллера в списке: стрелка ▸/▾ открывает и закрывает тело (0.8.15: открыто сразу несколько). 0.8.16:
+ * тап по всей строке тоже открывает/сворачивает (не нужно целиться в стрелку), открытый становится активным; двойной тап или долгое нажатие - имя, цвет метки и папка. Точка -
  * цвет метки (ключи этого контроллера на таймлайне - того же цвета). ● n - узлов с ключами; у закрытого - значения осей.
  */
 @Composable
@@ -356,7 +372,7 @@ private fun PadRow(vm: MainViewModel, q: ParamPad, active: Boolean, open: Boolea
     Row(
         Modifier.fillMaxWidth()
             .background(if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else Color.Transparent)
-            .combinedClickable(onClick = { if (!open) vm.padToggleFold(q.id) else vm.padSelect(q.id) }, onDoubleClick = onEdit, onLongClick = onEdit)
+            .combinedClickable(onClick = { vm.padToggleFold(q.id) }, onDoubleClick = onEdit, onLongClick = onEdit)   // 0.8.16: тап по строке - открыть/свернуть
             .padding(start = indent.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -583,7 +599,12 @@ private fun PresetDialog(onDismiss: () -> Unit, onPick: (PadPreset) -> Unit) {
                 Text("Выделенные слои с сеткой привяжутся к контроллеру. Имена осей и узлов можно поменять позже.", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (pr in PadPreset.values()) {
-                    Text(pr.title, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().clickable { onPick(pr) }.padding(vertical = 10.dp))
+                    Column(Modifier.fillMaxWidth().clickable { onPick(pr) }.padding(vertical = 10.dp)) {
+                        Text(pr.title, fontSize = 14.sp)
+                        // 0.8.16: ползунок с центром - пояснение, чем он отличается от обычного (как параметры Live2D)
+                        if (pr == PadPreset.SLIDER_CENTER) Text("Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D",
+                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         },
@@ -649,27 +670,36 @@ private fun AxisSlider(vm: MainViewModel, p: ParamPad, axis: Int, value: Float, 
         Canvas(
             Modifier.weight(1f).height(34.dp)
                 .pointerInput(p.id, axis, div) {
+                    // 0.8.16: тап по полоске сразу переносит точку в место касания (раньше ждал проверки двойного тапа и
+                    // не срабатывал, если палец чуть сдвинулся); перенос пальцем - плавно; отпускание - примагничивание к
+                    // узлу (гласные A I U E O переключаются одним тапом). Двойной тап - к центру (у оси с центром).
                     val padX = 12.dp.toPx()
-                    detectTapGestures(onDoubleTap = {
-                        val c = PadSlider.centerNode(div)
-                        if (c >= 0) { val nv = c.toFloat() / div; if (axis == 0) vm.padDrag(nv, null, true) else vm.padDrag(null, nv, true) }
-                    }) { o ->
-                        val nv = PadSlider.valueAt(o.x, size.width.toFloat(), padX)
-                        if (axis == 0) vm.padDrag(nv, null, true) else vm.padDrag(null, nv, true)
+                    var lastUp = 0L; var lastX = -1f
+                    fun set(nv: Float, end: Boolean) {
+                        if (end) { if (axis == 0) vm.padDrag(nv, null, true) else vm.padDrag(null, nv, true) }
+                        else if (axis == 0) vm.padDrag(nv, null, false) else vm.padDrag(null, nv, false)
                     }
-                }
-                .pointerInput(p.id, axis, div) {
-                    val padX = 12.dp.toPx()
-                    var last = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { o -> last = PadSlider.valueAt(o.x, size.width.toFloat(), padX) },
-                        onDragEnd = { val nv = last; if (axis == 0) vm.padDrag(nv, null, true) else vm.padDrag(null, nv, true) },
-                        onDragCancel = { val nv = last; if (axis == 0) vm.padDrag(nv, null, true) else vm.padDrag(null, nv, true) }
-                    ) { ch, _ ->
-                        ch.consume()
-                        val nv = PadSlider.valueAt(ch.position.x, size.width.toFloat(), padX)
-                        last = nv
-                        if (axis == 0) vm.padDrag(nv, null, false) else vm.padDrag(null, nv, false)
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        val w = size.width.toFloat()
+                        val dbl = down.uptimeMillis - lastUp < viewConfiguration.doubleTapTimeoutMillis && kotlin.math.abs(down.position.x - lastX) < 48.dp.toPx()
+                        val c = PadSlider.centerNode(div)
+                        if (dbl && c >= 0) {
+                            set(c.toFloat() / div, true)
+                            lastUp = 0L
+                            do { val ev = awaitPointerEvent(); ev.changes.forEach { it.consume() } } while (ev.changes.any { it.pressed })
+                            return@awaitEachGesture
+                        }
+                        var nv = PadSlider.valueAt(down.position.x, w, padX)
+                        set(nv, false)
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) { lastUp = ch.uptimeMillis; lastX = ch.position.x; ch.consume(); break }
+                            if (ch.positionChanged()) { ch.consume(); nv = PadSlider.valueAt(ch.position.x, w, padX); set(nv, false) }
+                        }
+                        set(nv, true)
                     }
                 }
                 .semantics { contentDescription = desc }

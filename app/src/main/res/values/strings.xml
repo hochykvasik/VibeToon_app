@@ -3786,4 +3786,10 @@
     <string name="ui_set_an_axis_key_on_this_frame">Поставить ключ оси на кадре</string>
     <string name="ui_2d_key_transition_2">Переход ключей 2D: {}</string>
     <string name="ui_2d_key_curve_2">Кривая ключей 2D: {}</string>
+    <string name="ui_window_size">Размер окна</string>
+    <string name="ui_transition_presets">Пресеты перехода</string>
+    <string name="ui_transition_graph">Переход: График…</string>
+    <string name="ui_centred_slider_1_0_1">Ползунок с центром: −1..0..1</string>
+    <string name="ui_centred_slider">Ползунок с центром</string>
+    <string name="ui_neutral_in_the_centre_shapes_to_the_">Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D</string>
 </resources>

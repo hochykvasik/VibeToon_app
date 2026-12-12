@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.16 (Бета): переходы через «График…», «Снять выделение», цвета полосы «2D», тап по ползунку, размер окна 2D, защита заливки
+
+Новых полей `.tsproj` и ключей `vt_app` нет.
+
+- **Модель — `domain/anim/PadKeys.kt`:** `PadTlRows.frameColors(row, pads): Array<IntArray>` — цвета меток по кадрам строки (заголовок и папка — контроллеры с ключом на кадре, контроллер/ось — один массив цвета строки); `PadWin` (`MIN` 0.8, `MAX` 1.3, `scale` — зажим и округление до 5 %, NaN → 1); `PadColors.forPreset(SLIDER_CENTER)` = ORANGE.
+- **`ParamPad.kt`:** `PadPreset.SLIDER_CENTER` («Ползунок с центром: −1..0..1», 2 деления, подписи −1/0/1, старт 0.5).
+- **`domain/raster/FillTap.kt`:** `down`/`move` (допуск `slopPx`)/`cancel`/`up(): Boolean`, `armed`, `moved`.
+- **VM:** `rasterDown` для `RasterTool.FILL` только взводит `fillTap` (`rasterMode = 12`); `rasterMove` → `fillTap.move`; `rasterUp` → `fillTapUp()` (GapPolicy: REFUSE / NEW_DRAWING → `fillInNewDrawing` / PROCEED → `fillAt`); `rasterCancel` → `fillTap.cancel()`. Допуск 12 dp. `padWinScale`/`padSetWinScale` — вид, без Undo. `clearKeySelection()` снимает и `_padKeySel`.
+- **Таймлайн — `TimelinePanel.kt`:** `EaseMenu` (▾, «Пресеты перехода»), `PAD_EASES`, `TIME_EASES`, `PAD_SEL_COLOR` 0xFFFFC400, `DrawScope.drawPadKey` (белая подложка, доли цветов, кольцо выделения: тёмное 0.6 + янтарное, радиус r + 2.4·ring). Панель «Ключи 2D»: «✕ Снять выделение» первой, «График… · переход», ▾, «Все ключи контроллера». Ключи времени символа: «Переход: График…» + ▾. Тап по имени «2D» и папки — свёртка.
+- **Окно — `ParamPadOverlay.kt`:** `AxisSlider` на `awaitEachGesture` (касание — сразу значение `PadSlider.valueAt`, протяжка, отпускание — `padDrag(…, true)` с примагничиванием, двойной тап — центр); строка контроллера — `padToggleFold`; масштаб — ширина `252f * winScale` и `LocalDensity` × `winScale`; пункт меню «Размер окна» (−/+ 10 %); пояснение к «Ползунку с центром» в «Новый контроллер».
+- **Версия:** `versionCode` 96, `versionName` "0.8.16".
+- **Переводы:** +6 строк, 3791 строка RU/EN/zh-CN/ja.
+- **Тесты:** `Release0816Test` (12); `Release0815Test` обновлён.
+
 #### 0.8.15 (Бета): ключи 2D-контроллеров как обычные ключи — выделение, удаление, перенос, кривые, строки таймлайна, папки, несколько окон
 
 Новые поля `.tsproj` (необязательные): у контроллера `c` (ARGB) и `fd` (папка), у оси `e` (кадр → переход, кроме Плавно) и `kc` (кадр → своя кривая), корневой `paramFolders` (`{id, n, c?}`). Новых ключей `vt_app` нет.

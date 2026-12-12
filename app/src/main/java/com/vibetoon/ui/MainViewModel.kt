@@ -385,6 +385,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.8.15: окно 2D свёрнуто в шапку / спрятано у края ([com.vibetoon.domain.anim.PadDock]). */
     private val _padWinCollapsed = MutableStateFlow(false)
     val padWinCollapsed: StateFlow<Boolean> = _padWinCollapsed.asStateFlow()
+    private val _padWinScale = MutableStateFlow(1f)
+    /** 0.8.16: масштаб окна 2D-контроллера. */
+    val padWinScale: StateFlow<Float> = _padWinScale.asStateFlow()
     private val _padDock = MutableStateFlow(com.vibetoon.domain.anim.PadDock.NONE)
     val padDock: StateFlow<Int> = _padDock.asStateFlow()
     private val _padBeta = MutableStateFlow(runCatching {
@@ -14625,6 +14628,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (paintSizes[id] == null) { requestPaintSize(id); _state.value = UiState.Message("Слой готовится, повторите"); return false }
         swallowTap = true
+        // 0.8.16: заливка - при отпускании тапа (не в момент касания): сдвиг/зум двумя пальцами и смазанное касание не
+        // заливают холст. Проверки пустого кадра и сама заливка - в [fillTapUp]
+        if (t == RasterTool.FILL) {
+            fillTap.down(sx, sy); fillTapLayer = id; rasterMode = 12
+            return true
+        }
         // 0.6.2: пустой промежуток покадрового слоя - правка не уходит в невидимый прошлый рисунок (GapPolicy)
         val gapOp = when (t) {
             RasterTool.FILL -> com.vibetoon.domain.raster.GapPolicy.Op.FILL
@@ -14651,7 +14660,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 0.8.16: тап «Заливки»: касание взводит, отпускание без сдвига заливает (см. [com.vibetoon.domain.raster.FillTap]). */
+    private val fillTap by lazy { com.vibetoon.domain.raster.FillTap(12f * getApplication<Application>().resources.displayMetrics.density) }
+    private var fillTapLayer = -1
+
+    private fun fillTapUp() {
+        val id = fillTapLayer; fillTapLayer = -1
+        if (!fillTap.up() || id < 0 || _rasterTool.value != RasterTool.FILL || _playing.value) return
+        val sx = fillTap.x; val sy = fillTap.y
+        when (com.vibetoon.domain.raster.GapPolicy.action(com.vibetoon.domain.raster.GapPolicy.Op.FILL, inFrameGap(id))) {
+            com.vibetoon.domain.raster.GapPolicy.Action.REFUSE -> _state.value = UiState.Message("Пустой кадр: здесь нет рисунка")
+            com.vibetoon.domain.raster.GapPolicy.Action.NEW_DRAWING -> fillInNewDrawing(id, sx, sy)
+            com.vibetoon.domain.raster.GapPolicy.Action.PROCEED -> fillAt(id, sx, sy)
+        }
+    }
+
     fun rasterMove(sx: Float, sy: Float) {
+        if (rasterMode == 12) { fillTap.move(sx, sy); return }   // 0.8.16: сдвиг пальца - не тап заливки
         if (rasterMode == 11) { deformMove(sx, sy, rasterP); return }   // 0.8.1: кисть деформации
         if (rasterMode == 5 && kotlin.math.hypot(sx - closeTapX, sy - closeTapY) > 12f * getApplication<Application>().resources.displayMetrics.density) closeTapMoved = true
         if (rasterMode == 10) { canvasPickMove(sx, sy); return }   // 0.5.2: пипетка
@@ -14659,6 +14684,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rasterUp() {
+        if (rasterMode == 12) fillTapUp()
         if (rasterMode == 10) canvasPickEnd(commit = true)
         if (rasterMode == 11) deformUp()
         when (rasterMode) { 1 -> selDrawUp(); 2 -> selMoveUp(); 3 -> pxSmudgeUp(); 4 -> vecNodeUp(); 5 -> if (!closeTapMoved) finishPendingLasso(); 7 -> { selBoxEdited(selBoxStart); selBoxStart = null; selBoxHandle = null; endKnobDrag() }; 8 -> { vecBoxStart = null; vecBoxHandle = null; endKnobDrag() }; 9 -> lassoFillUp() }
@@ -14667,6 +14693,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Жест прерван вторым пальцем (камера). */
     fun rasterCancel() {
+        if (rasterMode == 12) { fillTap.cancel(); fillTapLayer = -1 }   // 0.8.16: второй палец - сдвиг/зум, без заливки
         if (rasterMode == 10) canvasPickEnd(commit = false)
         if (rasterMode == 11) deformUp(cancel = true)   // 0.8.1: мазок деформации отменяется целиком
         when (rasterMode) { 1 -> { _toolDrag.value = null; selPts.clear(); selLayerPts.clear() }; 2 -> { selShiftX = 0f; selShiftY = 0f; endLive() }; 3 -> pxSmudgeUp(); 4 -> vecNodeCancel(); 6 -> penDragCancel(); 7 -> { selBoxStart?.let { selBox = it }; selBoxStart = null; selBoxHandle = null; endKnobDrag(); refreshSelOverlay() }; 8 -> { vecBoxStart?.let { vecBox = it }; vecBoxStart = null; vecBoxHandle = null; endKnobDrag(); refreshVecBoxOverlay(); previewVecBox(force = true) }; 9 -> lassoFillReset() }
@@ -19506,6 +19533,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _padOpen.value = com.vibetoon.domain.anim.PadOpen.prune(_padOpen.value, _pads.value, l)
     }
 
+    /** 0.8.16: размер окна 2D (0.8..1.3, шаг 10 %) - только вид: не Undo и не «.tsproj». */
+    fun padSetWinScale(v: Float) {
+        val n = com.vibetoon.domain.anim.PadWin.scale(v)
+        if (n != _padWinScale.value) _padWinScale.value = n
+    }
+
     /** 0.8.15: окно 2D - свернуть в шапку и обратно. */
     fun padToggleWinCollapsed() { _padWinCollapsed.value = !_padWinCollapsed.value }
 
@@ -21076,7 +21109,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val keySelection: StateFlow<Set<Pair<Int, Int>>> = _keySel.asStateFlow()
 
     fun selectKeys(keys: Set<Pair<Int, Int>>) { _keySel.value = keys; if (keys.isNotEmpty()) _padKeySel.value = emptySet() }
-    fun clearKeySelection() { if (_keySel.value.isNotEmpty()) _keySel.value = emptySet() }
+    fun clearKeySelection() {
+        if (_keySel.value.isNotEmpty()) _keySel.value = emptySet()
+        if (_padKeySel.value.isNotEmpty()) _padKeySel.value = emptySet()   // 0.8.16: «Снять выделение» снимает и ключи 2D
+    }
 
     /**
      * Ключи времени экземпляров символов участвуют в общем выделении ключей (пара «экземпляр, кадр»): сдвиг, растяжение,

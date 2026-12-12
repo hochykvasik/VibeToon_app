@@ -3463,4 +3463,10 @@ ADD KEY добавит узел|ADD KEY adds a node
 Поставить ключ оси на кадре|Set an axis key on this frame
 Переход ключей 2D: {}|2D key transition: {}
 Кривая ключей 2D: {}|2D key curve: {}
+Размер окна|Window size
+Пресеты перехода|Transition presets
+Переход: График…|Transition: Graph…
+Ползунок с центром: −1..0..1|Centred slider: −1..0..1
+Ползунок с центром|Centred slider
+Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D|Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D
 """

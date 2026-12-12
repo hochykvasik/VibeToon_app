@@ -3786,4 +3786,10 @@
     <string name="ui_set_an_axis_key_on_this_frame">在此帧设置轴关键帧</string>
     <string name="ui_2d_key_transition_2">2D 关键帧过渡：{}</string>
     <string name="ui_2d_key_curve_2">2D 关键帧曲线：{}</string>
+    <string name="ui_window_size">窗口大小</string>
+    <string name="ui_transition_presets">过渡预设</string>
+    <string name="ui_transition_graph">过渡：曲线图…</string>
+    <string name="ui_centred_slider_1_0_1">居中滑块：−1..0..1</string>
+    <string name="ui_centred_slider">居中滑块</string>
+    <string name="ui_neutral_in_the_centre_shapes_to_the_">中间为中性，形态向左（−1）和向右（+1）- 如 Live2D 中的 HEART_EYES 或眉毛</string>
 </resources>
