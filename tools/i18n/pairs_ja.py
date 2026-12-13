@@ -3830,6 +3830,23 @@ Pressure → transparency: {}%|筆圧 → 透明度：{}%
 Pressure → transparency|筆圧 → 透明度
 With «Pressure → grain»: how much texture stays at firm pressure («Pastel»). Without it: texture valleys are darker than the brush color («Gouache»)|「筆圧 → 粒子」ありの場合：強い筆圧でどれだけテクスチャが残るか（「パステル」）。なしの場合：テクスチャのくぼみがブラシの色より濃くなります（「ガッシュ」）
 Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected|ペンのみ：筆圧が弱いほどストロークが透明になります。0 はオフ（「ブラシスタジオ」の各ブラシの値はそのまま）、100 では最も軽いタッチがほとんど見えません。太さは筆圧に応じてブラシが決め、この設定は透明度だけを変えます。マーカー、「フチ」、消しゴムは変わりません
+To window|ウィンドウへ
+Long hold|長押し
+Slide to edge|端に寄せる
+Close color window|カラーウィンドウを閉じる
+Palm rejection|手のひら除外
+Like Krita's «Touch painting: auto»: after the first pen touch, fingers and the palm no longer draw - fingers only pan, zoom and rotate the canvas, a two-finger tap is «Undo». Turn off if you draw with both a finger and a pen|Krita の「タッチ描画：自動」と同様：ペンで一度触れた後は指と手のひらで描画されません。指はキャンバスの移動・拡大縮小・回転のみ、2本指タップは「元に戻す」です。指とペンの両方で描く場合はオフにしてください
+How the pen behaves on the «Size» and «Opac.» fields and panel sliders. «After hold» (default): a pen swipe scrolls the row; the value changes only if you hold the pen on the field and then drag. «Long hold» is even safer. «Immediately» works as before. The brush row can also be scrolled by the grip strip on the left|「サイズ」「不透明」フィールドとパネルのスライダーでのペンの動作。「長押し後」（既定）：ペンのスワイプは行をスクロールし、フィールド上でペンを押さえてからドラッグしたときだけ値が変わります。「長押し」はさらに確実です。「すぐに」は従来どおり。ブラシの行は左側のつまみでもスクロールできます
+A large touch area counts as a palm: the stroke it started is canceled and the touch does not trigger «Undo». Works on screens that report touch size|大きな接触面は手のひらとみなされます：それで始まったストロークは取り消され、タッチで「元に戻す」は実行されません。接触サイズを報告する画面で機能します
+Palm by touch size|接触サイズで手のひらを判定
+Stroke at the canvas edge: the layer is getting a margin beyond the edge, please wait|キャンバス端のストローク：レイヤーに端の外側の余白を追加しています。お待ちください
+Pen response on panels|パネルでのペンの反応
+No finger drawing after pen|ペン使用後は指で描かない
+Show color window|カラーウィンドウを表示
+After hold|長押し後
+Drag to scroll the panel|ドラッグでパネルをスクロール
+Expanding layer|レイヤーを拡張中
+Immediately|すぐに
 """
 
 JA_BY_RU = r"""

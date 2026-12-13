@@ -3878,4 +3878,21 @@
     <string name="ui_pressure_transparency_2">Pressure → transparency</string>
     <string name="ui_with_pressure_grain_how_much_texture">With «Pressure → grain»: how much texture stays at firm pressure («Pastel»). Without it: texture valleys are darker than the brush color («Gouache»)</string>
     <string name="ui_pen_only_the_lighter_the_pressure_th">Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected</string>
+    <string name="ui_to_window">To window</string>
+    <string name="ui_long_hold">Long hold</string>
+    <string name="ui_slide_to_edge">Slide to edge</string>
+    <string name="ui_close_color_window">Close color window</string>
+    <string name="ui_palm_rejection">Palm rejection</string>
+    <string name="ui_like_krita_s_touch_painting_auto_aft">Like Krita\'s «Touch painting: auto»: after the first pen touch, fingers and the palm no longer draw - fingers only pan, zoom and rotate the canvas, a two-finger tap is «Undo». Turn off if you draw with both a finger and a pen</string>
+    <string name="ui_how_the_pen_behaves_on_the_size_and_">How the pen behaves on the «Size» and «Opac.» fields and panel sliders. «After hold» (default): a pen swipe scrolls the row; the value changes only if you hold the pen on the field and then drag. «Long hold» is even safer. «Immediately» works as before. The brush row can also be scrolled by the grip strip on the left</string>
+    <string name="ui_a_large_touch_area_counts_as_a_palm_">A large touch area counts as a palm: the stroke it started is canceled and the touch does not trigger «Undo». Works on screens that report touch size</string>
+    <string name="ui_palm_by_touch_size">Palm by touch size</string>
+    <string name="ui_stroke_at_the_canvas_edge_the_layer_">Stroke at the canvas edge: the layer is getting a margin beyond the edge, please wait</string>
+    <string name="ui_pen_response_on_panels">Pen response on panels</string>
+    <string name="ui_no_finger_drawing_after_pen">No finger drawing after pen</string>
+    <string name="ui_show_color_window">Show color window</string>
+    <string name="ui_after_hold">After hold</string>
+    <string name="ui_drag_to_scroll_the_panel">Drag to scroll the panel</string>
+    <string name="ui_expanding_layer">Expanding layer</string>
+    <string name="ui_immediately">Immediately</string>
 </resources>

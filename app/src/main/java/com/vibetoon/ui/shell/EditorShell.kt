@@ -2,6 +2,7 @@ package com.vibetoon.ui.shell
 
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Check
@@ -175,6 +176,21 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     var showExportChooser by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(0xFFE53935L) }
     var showColor by remember { mutableStateOf(false) }
+    // 0.8.22: круг цвета можно открепить в плавающее окно (ColorWindowOverlay); пока оно открыто, кружка цвета на
+    // верхней панели нет. Открепление и место окна помнятся между запусками (vt_colors)
+    val colorPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vt_colors", android.content.Context.MODE_PRIVATE)
+    var colorDetached by remember { mutableStateOf(colorPrefs.getBoolean(com.vibetoon.domain.ui.ColorWindow.PREF_DETACHED, false)) }
+    var colorFrame by remember { mutableStateOf(com.vibetoon.domain.ui.ColorWindow.decode(colorPrefs.getString(com.vibetoon.domain.ui.ColorWindow.PREF_FRAME, null))) }
+    androidx.compose.runtime.LaunchedEffect(colorDetached) { colorPrefs.edit().putBoolean(com.vibetoon.domain.ui.ColorWindow.PREF_DETACHED, colorDetached).apply() }
+    androidx.compose.runtime.LaunchedEffect(colorFrame) {
+        val f = colorFrame ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(400)   // пока окно тянут, запись не идёт на каждый кадр
+        colorPrefs.edit().putString(com.vibetoon.domain.ui.ColorWindow.PREF_FRAME, com.vibetoon.domain.ui.ColorWindow.encode(f)).apply()
+    }
+    /** Кнопка цвета: открытое окно выдвигается из-за края, иначе - полный выбор цвета (с кнопкой «В окно»). */
+    fun openColor() {
+        if (colorDetached) colorFrame = colorFrame?.copy(hidden = false) else showColor = true
+    }
     val boneMode by vm.boneMode.collectAsStateWithLifecycle()
     val symEdit by vm.editingSymbol.collectAsStateWithLifecycle()
     var markerEdit by remember { mutableStateOf(false) }
@@ -485,12 +501,12 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     vm, tool, color, drawSimple, onSimplified = { drawSimple = it },
                                     onTool = { t -> toolRowHidden = false; tool = t.name },
                                     onText = { add.text() },
-                                    onColor = { showColor = true },
+                                    onColor = { openColor() },
                                     onExit = ::exitDraw,
                                     toolSettings = {
                                         when {
-                                            paintOn != null -> PaintToolRow(vm) { showColor = true }
-                                            rasterOn != null -> RasterToolRow(vm, rasterOn, color) { showColor = true }
+                                            paintOn != null -> PaintToolRow(vm, com.vibetoon.domain.ui.ColorWindow.showOnTopBar(colorDetached)) { openColor() }
+                                            rasterOn != null -> RasterToolRow(vm, rasterOn, color) { openColor() }
                                             else -> Text("У этого инструмента нет настроек: жесты - прямо на холсте", fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                                         }
                                     },
@@ -625,7 +641,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     enter = com.vibetoon.ui.motion.Motions.toolbarEnter(),
                                     exit = com.vibetoon.ui.motion.Motions.toolbarExit()
                                 ) {
-                                    Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp).canvasTopBand("toolrow3")) { PaintToolRow(vm) { showColor = true } }
+                                    Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp).canvasTopBand("toolrow3")) { PaintToolRow(vm, com.vibetoon.domain.ui.ColorWindow.showOnTopBar(colorDetached)) { openColor() } }
                                 }
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = perspOn && !full && !toolRowHidden, modifier = Modifier.align(Alignment.TopStart),
@@ -656,7 +672,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     val shown = remember { mutableStateOf(rasterOn) }
                                     if (rasterOn != null) shown.value = rasterOn
                                     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp).canvasTopBand("toolrow7")) {
-                                        RasterToolRow(vm, shown.value, color) { showColor = true }   // 0.7.4: кружок цвета у «Заливки» и «Лассо-заливки»
+                                        RasterToolRow(vm, shown.value, color) { openColor() }   // 0.7.4: кружок цвета у «Заливки» и «Лассо-заливки»
                                     }
                                 }
                                 symEdit?.let { sid ->
@@ -678,6 +694,14 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = statusBottom.dp)) {
                                     StatusLine(vm)
                                 }
+                                // 0.8.22: открепленный круг цвета - плавающее окно поверх холста (выше панелей инструментов)
+                                if (colorDetached) com.vibetoon.ui.ColorWindowOverlay(
+                                    frame = colorFrame, color = color,
+                                    onFrame = { colorFrame = it },
+                                    onColor = { color = it },
+                                    onEyedropper = { tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") },
+                                    onClose = { colorDetached = false }
+                                )
                             }
                             // спринт 60: телефон в портрете - инструменты строкой под холстом (холст получает всю ширину)
                             if (spec.toolbarBottom) androidx.compose.animation.AnimatedVisibility(
@@ -742,7 +766,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     ) {
                         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                             Box(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.background).opaqueToCanvas().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) { RightPanel(
-                                vm, add, color, { showColor = true }, { rightOpen = false },
+                                vm, add, color, { openColor() }, { rightOpen = false },
                                 Modifier.width(if (wide) 320.dp else 236.dp).fillMaxHeight()
                             ) }
                         }
@@ -764,7 +788,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     Surface(shadowElevation = 12.dp, tonalElevation = 3.dp,
                         shape = if (leftHanded) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)) {
                         RightPanel(
-                            vm, add, color, { showColor = true }, { rightOpen = false },
+                            vm, add, color, { openColor() }, { rightOpen = false },
                             Modifier.width(spec.sidePanelDp.dp).fillMaxHeight()   // спринт 60: ширина по классу окна (в ландшафте телефона - не больше 42 %)
                         )
                     }
@@ -791,7 +815,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     if (brushStudioOpen) BrushStudioDialog(vm)
     com.vibetoon.ui.timeline.DuplicateAnimationDialog(vm)   // спринт 51: дубль слоя с ключами - с анимацией или без
     if (showColor) com.vibetoon.ui.inspector.ColorPickerDialog(
-        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") }, onDismiss = { showColor = false }
+        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") }, onDismiss = { showColor = false },
+        onDetach = { showColor = false; colorDetached = true; colorFrame = colorFrame?.copy(hidden = false) }
     )
 }
 
@@ -1259,8 +1284,11 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0x
     val vecBox by vm.vecTransform.collectAsStateWithLifecycle()
     var vecNumericOpen by remember { mutableStateOf(false) }
     if (vecNumericOpen) SelectionTransformDialog(onDismiss = { vecNumericOpen = false }, onApply = { n -> vecNumericOpen = false; vm.applyVecTransformNumeric(n) })
+    val rasterScroll = rememberScrollState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+    ToolRowGrip(rasterScroll)   // 0.8.22: хват прокрутки (как у панели кисти)
     Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.horizontalScroll(rasterScroll).padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         when (tool) {
@@ -1409,11 +1437,12 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0x
             null -> {}
         }
     }
+    }
 }
 
 /** Панель рисования: режим, размер (логарифмический регулятор «потяни»), непрозрачность, жёсткость, форма, новый слой. */
 @Composable
-private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
+private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor: () -> Unit) {
     val tool by vm.paintTool.collectAsStateWithLifecycle()
     val brush by vm.brush.collectAsStateWithLifecycle()
     val eraser by vm.eraser.collectAsStateWithLifecycle()
@@ -1435,6 +1464,9 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         guideMenu = com.vibetoon.domain.tutorial.CoachMenuTargets.needsGuidesMenu(coachTargets)
     }
     val rowDesc = L("Панель кисти")
+    // 0.8.22: слева - полоска-хват: протяжка по ней (пальцем или пером) прокручивает строку и никогда не двигает поля
+    Row(verticalAlignment = Alignment.CenterVertically) {
+    ToolRowGrip(rowScroll)
     Row(
         Modifier.coachTarget("paint:row").semantics { contentDescription = rowDesc }.horizontalScroll(rowScroll).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -1570,6 +1602,13 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
             if (prev != null) androidx.compose.foundation.Image(prev, null, modifier = Modifier.height(24.dp).width(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             com.vibetoon.ui.DropText(cur?.title ?: "Кисти", 12.sp, Modifier.padding(start = 6.dp))
         }
+        // 0.8.22: цвет - сразу рядом с выбором кисти (раньше в конце прокручиваемой строки); пока круг цвета откреплён
+        // в окно, кружка здесь нет
+        if (!isEraser && colorOnBar) Box(
+            Modifier.size(32.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(brush.color))
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                .clickable(onClick = onColor)
+        )
         // спринт 62: пока размер меняется (удержание поля или шаг ‹ ›), на холсте виден кружок этого размера
         Box(Modifier.coachTarget("paint:size")) {   // 0.4.4: цель урока «Размер кисти и стилус»
         com.vibetoon.ui.inspector.ScrubBox("Размер", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,
@@ -1606,12 +1645,31 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         }
         if (!isEraser && p.mode == com.vibetoon.domain.paint.StrokeMode.ACCUMULATE)
             com.vibetoon.ui.inspector.ScrubBox("Поток", p.flow * 100f, 1f, 100f, { v -> vm.updatePaint { it.copy(flow = v / 100f) } }, perPx = 0.35f)
-        if (!isEraser) Box(
-            Modifier.size(32.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(brush.color))
-                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                .clickable(onClick = onColor)
-        )
     }
+    }
+    }
+}
+
+/**
+ * 0.8.22: полоска-хват слева от прокручиваемой панели инструментов. Протяжка по ней прокручивает строку (перо на
+ * самой строке сначала решает «прокрутка или ползунок» - см. PenPanelResponse); видна, только когда строка не
+ * помещается.
+ */
+@Composable
+internal fun ToolRowGrip(scroll: androidx.compose.foundation.ScrollState) {
+    if (scroll.maxValue <= 0) return
+    val desc = L("Потяните, чтобы прокрутить панель")
+    Box(
+        Modifier.padding(start = 4.dp).width(com.vibetoon.domain.input.PenPanelResponse.GRIP_DP.dp).height(34.dp).clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            .semantics { contentDescription = desc }
+            .pointerInput(scroll) {
+                detectHorizontalDragGestures { change, dx -> change.consume(); scroll.dispatchRawDelta(-dx) }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.DragIndicator, null, Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
     }
 }
 

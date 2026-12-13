@@ -132,7 +132,11 @@ class AppSettings(context: Context) {
     var stylusTiltStrength by mutableStateOf(p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100))
     /** Спринт 44: кнопка на корпусе пера (StylusButtons.Action: 0 - не использовать, 1 - ластик, пока зажата, 2 - пипетка). */
     var stylusButton by mutableStateOf(com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id)
-    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putBoolean(com.vibetoon.domain.input.PressureCursor.PREF, pressureCursor).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).putInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.sanitizePref(speedThickness)).putInt(com.vibetoon.domain.paint.PressureOpacity.PREF, com.vibetoon.domain.paint.PressureOpacity.sanitize(pressureOpacity)).apply() }
+    /** 0.8.22: «Пальцем не рисовать после пера» (как «Рисование касанием: авто» в Krita), фильтр ладони по пятну касания, отклик пера на панелях. */
+    var touchPaintAuto by mutableStateOf(p.getBoolean("touch_paint_auto", true))   // ключ = TouchPaintPolicy.PREF_AUTO
+    var palmContactFilter by mutableStateOf(p.getBoolean("palm_contact_filter", true))   // ключ = TouchPaintPolicy.PREF_PALM
+    var penPanelResponse by mutableStateOf(com.vibetoon.domain.input.PenPanelResponse.sanitize(p.getInt("pen_panel_response", com.vibetoon.domain.input.PenPanelResponse.DEFAULT)))   // ключ = PenPanelResponse.PREF
+    fun saveStylus() { p.edit().putBoolean("touch_paint_auto", touchPaintAuto).putBoolean("palm_contact_filter", palmContactFilter).putInt("pen_panel_response", com.vibetoon.domain.input.PenPanelResponse.sanitize(penPanelResponse)).putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putBoolean(com.vibetoon.domain.input.PressureCursor.PREF, pressureCursor).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).putInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.sanitizePref(speedThickness)).putInt(com.vibetoon.domain.paint.PressureOpacity.PREF, com.vibetoon.domain.paint.PressureOpacity.sanitize(pressureOpacity)).apply() }
     fun resetStylus() {
         pressureCurve = com.vibetoon.domain.input.PressureCurve.DEFAULT_ENCODED; stabilization = com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
         stylusEraserTip = true; pressureHud = false; pressureCursor = com.vibetoon.domain.input.PressureCursor.DEFAULT
@@ -140,6 +144,8 @@ class AppSettings(context: Context) {
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT
         speedThickness = com.vibetoon.domain.paint.SpeedThickness.NEUTRAL
         pressureOpacity = com.vibetoon.domain.paint.PressureOpacity.DEFAULT
+        touchPaintAuto = com.vibetoon.domain.input.TouchPaintPolicy.DEFAULT_AUTO; palmContactFilter = com.vibetoon.domain.input.TouchPaintPolicy.DEFAULT_PALM
+        penPanelResponse = com.vibetoon.domain.input.PenPanelResponse.DEFAULT
         stylusButton = com.vibetoon.domain.input.StylusButtons.DEFAULT.id; saveStylus()
         forcedTaperMode = 0; forcedTaperStart = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_START_DP; forcedTaperEnd = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_END_DP
         forcedTaperTip = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_TIP; forcedTaperFade = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_FADE
@@ -325,6 +331,9 @@ class AppSettings(context: Context) {
         pressureCurve = com.vibetoon.domain.input.PressureCurve.decode(p.getString("pressure_curve", null)).encode()
         stabilization = p.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL).coerceIn(1, 10)
         stylusEraserTip = p.getBoolean("stylus_eraser_tip", true)
+        touchPaintAuto = p.getBoolean("touch_paint_auto", true)
+        palmContactFilter = p.getBoolean("palm_contact_filter", true)
+        penPanelResponse = com.vibetoon.domain.input.PenPanelResponse.sanitize(p.getInt("pen_panel_response", com.vibetoon.domain.input.PenPanelResponse.DEFAULT))
         pressureHud = p.getBoolean("pressure_hud", false)
         pressureCursor = p.getBoolean(com.vibetoon.domain.input.PressureCursor.PREF, com.vibetoon.domain.input.PressureCursor.DEFAULT)
         stylusTilt = com.vibetoon.domain.input.TiltMath.Mode.of(p.getInt("stylus_tilt", 0)).id

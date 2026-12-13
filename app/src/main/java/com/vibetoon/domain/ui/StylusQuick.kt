@@ -17,6 +17,9 @@ object StylusQuick {
         ERASER_TIP("Ластик на обратном конце пера", "stylus_eraser_tip"),
         TOUCH_DETECTION("Определение касаний", "touch_detection"),
         FINGER_DRAWING("Рисование пальцем", "finger_drawing"),
+        TOUCH_PAINT_AUTO("Пальцем не рисовать после пера", "touch_paint_auto"),   // 0.8.22
+        PALM_CONTACT("Ладонь по размеру касания", "palm_contact_filter"),   // 0.8.22
+        PEN_PANEL("Отклик пера на панелях", "pen_panel_response"),   // 0.8.22
         PRESSURE_HUD("Показывать нажим при рисовании", "pressure_hud"),
     }
 
