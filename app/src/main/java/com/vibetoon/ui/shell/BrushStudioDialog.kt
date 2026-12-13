@@ -305,6 +305,8 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.PATTERN)
                 // 0.8.19: объём зерна - впадины текстуры темнее цвета кисти (фактура гуаши)
                 Param("Объём текстуры", e.grainShade, 0f..1f, pct(e.grainShade)) { v -> ext { it.copy(grainShade = v) } }
+                // 0.8.21: у кистей с «Нажим → зерно» объём - доля фактуры при сильном нажиме (brushext::grainPressure)
+                Hint("С «Нажим → зерно»: сколько фактуры остаётся при сильном нажиме («Пастель»). Без него: впадины текстуры темнее цвета кисти («Гуашь»)")
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.GRAIN)
             }
             5 -> {

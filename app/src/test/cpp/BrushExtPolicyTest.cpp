@@ -214,7 +214,7 @@ int main() {
         float light = 0.f, firm = 0.f;
         for (float g = 0.f; g <= 1.f; g += 0.05f) { light += grainPressure(g, 0.15f, 1.f, 1.f); firm += grainPressure(g, 1.f, 1.f, 1.f); }
         assert(light < firm * 0.75f);
-        assert(near(grainPressure(0.2f, 0.f, 1.f, 1.f), 0.f));       // слабый нажим - впадины без краски (рассыпчато)
+        assert(near(grainPressure(0.15f, 0.f, 1.f, 1.f), 0.f));      // слабый нажим - впадины без краски (рассыпчато)
         assert(grainPressure(0.6f, 1.f, 1.f, 1.f) > 0.75f);           // сильный - плотно
         assert(grainPressure(0.6f, 0.5f, 1.f, 0.2f) < grainPressure(0.6f, 0.5f, 1.f, 1.f));   // у края штампа реже
         // объём: покрытие тянется к 1, впадины темнее; 0 - как раньше
@@ -277,6 +277,34 @@ int main() {
         float box[4];
         pairBounds(pairs.data(), 6, 2.f, box);
         assert(box[0] <= 100.f - 12.f && box[2] >= 500.f + 12.f);
+    }
+    {
+        // 0.8.21: «Нажим → зерно» как вычитание текстуры в Krita; «Объём» - фактура при сильном нажиме; сдвиг зерна на штрих
+        // уголь (объём 0): сильный нажим - середина плотная даже во впадинах, мягкий край штампа рассыпается («пылинки»)
+        assert(grainPressure(0.f, 1.f, 1.f, 1.f, 0.f) > 0.99f && grainPressure(0.4f, 1.f, 1.f, 1.f, 0.f) > 0.99f);
+        assert(grainPressure(0.f, 1.f, 1.f, 0.3f, 0.f) < 0.15f && grainPressure(1.f, 1.f, 1.f, 0.3f, 0.f) > 0.4f);
+        // слабый нажим - рассыпчато: впадины пустые, середина зерна вдвое реже, чем при сильном (прозрачность штриха
+        // от нажима даёт «Нажим → непрозрачность»)
+        assert(near(grainPressure(0.f, 0.2f, 1.f, 1.f, 0.f), 0.f));
+        assert(grainPressure(0.5f, 0.2f, 1.f, 1.f, 0.f) < 0.6f * grainPressure(0.5f, 1.f, 1.f, 1.f, 0.f));
+        // плавно: покрытие не убывает с нажимом
+        for (float g = 0.f; g <= 1.f; g += 0.1f) {
+            float prev = -1.f;
+            for (float p = 0.f; p <= 1.f; p += 0.05f) { const float v = grainPressure(g, p, 1.f, 1.f, 0.f); assert(v >= prev - 1e-6f); prev = v; }
+        }
+        // пастель (объём 0.7): при сильном нажиме фактура остаётся (впадина заметно светлее вершины), но насыщеннее, чем при слабом
+        const float pitFirm = grainPressure(0.f, 1.f, 1.f, 1.f, 0.7f), topFirm = grainPressure(1.f, 1.f, 1.f, 1.f, 0.7f);
+        assert(topFirm > 0.99f && pitFirm < 0.8f && pitFirm > 0.4f);
+        float sumLight = 0.f, sumFirm = 0.f;
+        for (float g = 0.f; g <= 1.f; g += 0.05f) { sumLight += grainPressure(g, 0.2f, 1.f, 1.f, 0.7f); sumFirm += grainPressure(g, 1.f, 1.f, 1.f, 0.7f); }
+        assert(sumLight < sumFirm * 0.7f);
+        // сдвиг зерна: 0 - без сдвига, у разных штрихов разный, детерминирован, в пределах 512 px
+        float o0[2], o1[2], o2[2], o1b[2];
+        grainOffset(0, o0); grainOffset(1, o1); grainOffset(2, o2); grainOffset(1, o1b);
+        assert(o0[0] == 0.f && o0[1] == 0.f);
+        assert(o1[0] == o1b[0] && o1[1] == o1b[1]);
+        assert(std::fabs(o1[0] - o2[0]) + std::fabs(o1[1] - o2[1]) > 1.f);
+        for (uint32_t s = 1; s < 200; ++s) { float o[2]; grainOffset(s, o); assert(o[0] >= 0.f && o[0] < 512.f && o[1] >= 0.f && o[1] < 512.f); }
     }
     std::puts("BrushExtPolicyTest OK");
     return 0;

@@ -3831,6 +3831,7 @@ Pressure → grain|压力 → 颗粒
 Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache|仅对带颗粒的画笔有效：铅笔、炭笔、粉彩、干马克笔、水粉
 Pressure → transparency: {}%|压力 → 透明度：{}%
 Pressure → transparency|压力 → 透明度
+With «Pressure → grain»: how much texture stays at firm pressure («Pastel»). Without it: texture valleys are darker than the brush color («Gouache»)|开启「压力 → 颗粒」时：用力按压时保留多少纹理（「粉彩」）。未开启时：纹理凹处比画笔颜色更深（「水粉」）
 Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected|仅限手写笔：压力越轻，笔触越透明。0 为关闭（保留「画笔工作室」中各画笔自己的数值），100 时最轻的触碰几乎看不见。粗细由画笔按压力决定，此设置只控制透明度。马克笔、「描边」和橡皮擦不受影响
 """
 

@@ -398,6 +398,7 @@ private:
         GLint outlineRing = -1, grainSlab = -1;   // 0.8.18
         GLint aux = -1, pressureGrain = -1, grainShade = -1, hatchSpacing = -1;   // 0.8.19
         GLint link = -1, linkStep = -1, linkRound = -1, linkCap = -1, brushR = -1;   // 0.8.20: связанные штампы
+        GLint grainOff = -1;   // 0.8.21: сдвиг зерна холста на штрих
     } uDabX_;
     BrushPreset paintPreset_;
     bool paintInit();
@@ -412,6 +413,9 @@ private:
     brushext::DabChain strokeChain_, sandChain_;
     bool linkDrawn_ = false;     // последний paintDrawDabs рисовал связанными кусками - linkBox_ задевает и предыдущие штампы
     float linkBox_[4] = {0.f, 0.f, 0.f, 0.f};
+    // 0.8.21: счётчики штрихов холста и песочницы - сдвиг зерна холста у кистей «Нажим → зерно» (brushext::grainOffset)
+    uint32_t strokeSerial_ = 0, sandSerial_ = 0;
+    float grainOff_[2] = {0.f, 0.f};
     GLuint strokeTex_ = 0, strokeFbo_ = 0, backupTex_ = 0, backupFbo_ = 0, layerFbo_ = 0;
     int paintW_ = 0, paintH_ = 0, paintLayer_ = -1, paintMode_ = 0;
     // 0.5.1: текстура слоя на начало штриха (PaintBackupPolicy::targetValid) и шейдер копии 1:1 слоя <-> «до»

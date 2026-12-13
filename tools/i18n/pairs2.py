@@ -3553,5 +3553,6 @@ G-перо|G-Pen
 Действует у кисти с зерном: карандаш, уголь, пастель, сухой маркер, гуашь|Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache
 Нажим → прозрачность: {}%|Pressure → transparency: {}%
 Нажим → прозрачность|Pressure → transparency
+С «Нажим → зерно»: сколько фактуры остаётся при сильном нажиме («Пастель»). Без него: впадины текстуры темнее цвета кисти («Гуашь»)|With «Pressure → grain»: how much texture stays at firm pressure («Pastel»). Without it: texture valleys are darker than the brush color («Gouache»)
 Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются|Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected
 """
