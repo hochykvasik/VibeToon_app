@@ -103,6 +103,7 @@ object BrushExchange {
         put("pressureGrain", e.pressureGrain, d.pressureGrain); put("grainShade", e.grainShade, d.grainShade)   // 0.8.19
         put("minSize", e.minSizePx, d.minSizePx); put("maxSize", e.maxSizePx, d.maxSizePx)
         if (e.blend != d.blend) m["blend"] = e.blend.name
+        if (e.flatPressure) m["flatPressure"] = true   // 0.8.23
         return m
     }
 
@@ -167,7 +168,8 @@ object BrushExchange {
             grainShade = n("grainShade", 0f, 0f, 1f) ?: return null,
             minSizePx = n("minSize", d.minSizePx, BrushMath.MIN_SIZE, BrushMath.MAX_SIZE) ?: return null,
             maxSizePx = n("maxSize", d.maxSizePx, BrushMath.MIN_SIZE, BrushMath.MAX_SIZE) ?: return null,
-            blend = enumOf(o["blend"], d.blend) ?: return null
+            blend = enumOf(o["blend"], d.blend) ?: return null,
+            flatPressure = b("flatPressure") ?: return null
         )
         return BrushExtras.sanitize(e, speedMax)
     }
@@ -221,7 +223,7 @@ object BrushExchange {
     fun encode(list: List<BrushPreset>, textures: Map<String, BrushTexture> = emptyMap(), embedBuiltins: Boolean = true): String {
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT, "version" to VERSION,
-            "brushes" to list.map { linkedMapOf("id" to it.id, "title" to it.title, "params" to paramsToMap(it.params)) }
+            "brushes" to list.map { linkedMapOf("id" to it.id, "title" to it.title, "params" to paramsToMap(PressureOpacity.carry(it.params, it.id))) }
         )
         val refs = referencedTextures(list)
         val withBuiltin = if (embedBuiltins) BuiltinBrushTextures.withBuiltins(textures, refs) else textures
@@ -331,7 +333,7 @@ object BrushExchange {
     /** Текущие настройки кисти/ластика как своя кисть (цвет не сохраняется). */
     fun fromCurrent(p: BrushParams, title: String, taken: Set<String>): BrushPreset {
         val id = freshId(taken + BrushPresets.all().map { it.id })
-        return BrushPreset(id, cleanTitle(title, "Своя кисть"), p.copy(color = BrushParams().color, presetId = id))
+        return BrushPreset(id, cleanTitle(title, "Своя кисть"), PressureOpacity.carry(p).copy(color = BrushParams().color, presetId = id))
     }
 
     fun suggestName(params: BrushParams, current: List<BrushPreset>): String {

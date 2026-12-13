@@ -68,7 +68,7 @@ object BrushPreviewPlan {
             val f = budget / (start + end)
             start *= f; end *= f
         }
-        val ext = if (e == BrushExtras.DEFAULT) e else e.copy(minSizePx = minPx, maxSizePx = maxPx, startLengthPx = start, endLengthPx = end)
+        val ext = if (BrushExtras.isPlain(e)) e else e.copy(minSizePx = minPx, maxSizePx = maxPx, startLengthPx = start, endLengthPx = end)
         return p.copy(size = p.size * k, taperPx = min(max(0f, p.taperPx * k), budget), ext = ext)
     }
 

@@ -84,7 +84,7 @@ object BrushQr {
         val root = linkedMapOf<String, Any?>(
             "f" to FORMAT, "v" to VERSION,
             "t" to BrushExchange.cleanTitle(preset.title, "Своя кисть"),
-            "p" to compactParams(preset.params)
+            "p" to compactParams(PressureOpacity.carry(preset.params, preset.id))   // 0.8.23: копия маркера остаётся маркером
         )
         if (refs.isNotEmpty()) root["x"] = refs.map { r -> linkedMapOf<String, Any?>("id" to r.id, "r" to r.role.name.lowercase(), "w" to r.w, "h" to r.h) }
         if (embed.isNotEmpty()) root["tx"] = linkedMapOf<String, Any?>().also { m -> embed.keys.sorted().forEach { id -> m[id] = BrushTextures.toBase64(embed.getValue(id)) } }

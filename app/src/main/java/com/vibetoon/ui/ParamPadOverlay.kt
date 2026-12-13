@@ -144,7 +144,14 @@ fun ParamPadOverlay(vm: MainViewModel) {
         val areaW = maxWidth.value; val areaH = maxHeight.value
         // 0.8.16: окно слегка масштабируется (0.8..1.3): ширина снаружи, всё содержимое - через плотность (текст, сетка
         // площадки и касания масштабируются одинаково, раскладка внутри не меняется - текст не переносится иначе)
-        val w = 252f * winScale
+        // 0.8.23: на узком экране окно не шире области (масштаб ограничивается, сохранённый не меняется)
+        val fitScale = com.vibetoon.domain.anim.PadWin.fit(winScale, areaW)
+        val w = com.vibetoon.domain.anim.PadWin.BASE_W * fitScale
+        // 0.8.23: поворот экрана - окно возвращается в область целиком (раньше оставалось на старых координатах)
+        LaunchedEffect(areaW, areaH) {
+            val (rx, ry) = com.vibetoon.domain.anim.PadWin.refit(pos.x, pos.y, w, areaW, areaH)
+            if (rx != pos.x || ry != pos.y) pos = Offset(rx, ry)
+        }
         val outerDensity = LocalDensity.current
         val density = outerDensity.density
         if (dock != PadDock.NONE) {
@@ -168,7 +175,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
             modifier = Modifier.offset(x.dp, y.dp).width(w.dp).heightIn(max = (areaH - y).coerceAtLeast(60f).dp),
             shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface
         ) {
-            val scaled = remember(outerDensity, winScale) { androidx.compose.ui.unit.Density(outerDensity.density * winScale, outerDensity.fontScale) }
+            val scaled = remember(outerDensity, fitScale) { androidx.compose.ui.unit.Density(outerDensity.density * fitScale, outerDensity.fontScale) }
             androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaled) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = if (winCollapsed) 0.dp else 6.dp)) {
                 // шапка: ×, перетаскивание, имя (выбор контроллера), цепочка, свернуть, меню

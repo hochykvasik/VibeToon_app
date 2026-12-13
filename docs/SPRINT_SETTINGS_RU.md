@@ -233,6 +233,16 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.23 (Бета): ColorWindow.width, PadWin.fit/refit, BrushExtras.flatPressure
+
+Новых полей `.tsproj` и ключей настроек нет. Новое поле `BrushExtras.flatPressure` (bool, false; JSON `ext.flatPressure`, пишется только `true`) — не уходит в GPU (`BrushGpu.COUNT` 21, формат штампа 9 чисел без изменений), полей `BrushExtras` теперь 44.
+
+- **`domain/ui/ColorWindow`:** `MIN_W` 220; `width(areaW) = min(W, max(MIN_W, areaW − 2·MARGIN))` — вместо `W` в `initial`, `clamp`, `release`, `hide`, `show` и в `ColorWindowOverlay` (`.width(ColorWindow.width(areaW).dp)`, стрелка «Задвинуть»). `release`: при `areaW − width < 4·EDGE_SNAP` окно не задвигается само.
+- **`ColorPickerLayout.windowWheelDp(widthDp)`** = `(w − 8 − RIGHT_MIN_DP).coerceIn(88, WINDOW_WHEEL_DP)`; `ColorPickerDialog(asWindow = true)` — `BoxWithConstraints`, круг `windowWheelDp(maxWidth − 16)`.
+- **`domain/anim/PadWin`:** `BASE_W` 252, `MARGIN` 8; `fit(scale, areaW) = min(scale(scale), max(MIN, (areaW − 16)/BASE_W))`; `refit(x, y, w, areaW, areaH)`. `ParamPadOverlay`: `fitScale` вместо `winScale` для ширины и плотности содержимого; `LaunchedEffect(areaW, areaH)` → `refit`. Сохранённый `padWinScale` не меняется.
+- **Маркер:** `PressureOpacity.exempt` — ещё и `ext.flatPressure`; `PressureOpacity.carry(p, id = p.presetId)` ставит флаг при `id == "marker"` — в `BrushQr.payload` (`preset.id`), `BrushExchange.encode` (`it.id`, значит и `.vtbrush`, и строка настроек), `BrushExchange.fromCurrent`, `StudioDraft.initial`. `BrushExtras.FLAT`, `isPlain(e)` (`DEFAULT` или `FLAT`) — в `DabStroker.plain`/`holdFirst` и `BrushPreviewPlan`; `resetOf(e)` — в `BrushStudio.reset`/`resetAll`.
+- **Переводы:** новых строк нет, всего 3894. **Тесты:** `Release0823Test` (12); `Release034BrushDeepTest` (44 поля), `Release0816Test` (литералы `fitScale`).
+
 #### 0.8.22 (Бета): TwoFingerTap, TouchPaintPolicy, PenPanelResponse, порог расширения слоя, PaintAutosave, ColorWindow
 
 Новых полей `.tsproj` нет. Новые ключи `vt_app`: `touch_paint_auto` (bool, true), `palm_contact_filter` (bool, true), `pen_panel_response` (int 0/1/2, 1) — в `AppSettings` (`saveStylus`, `resetStylus`, перечитывание), `StylusQuick.Item` `TOUCH_PAINT_AUTO`/`PALM_CONTACT`/`PEN_PANEL`; попадают в Backup (весь `vt_app`). `vt_colors`: `win_detached` (bool), `win_frame` (`v1;x;y;hidden;side`).

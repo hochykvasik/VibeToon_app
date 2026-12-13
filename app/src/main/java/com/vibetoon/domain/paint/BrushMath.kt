@@ -124,11 +124,11 @@ class DabStroker(private val params: BrushParams) {
      * сплющенных кистей в начале штриха торчал поперечный «кусок»). Первый штамп ждёт первого отрезка и получает
      * его направление; тап без движения отдаёт штамп в [end] как раньше.
      */
-    private val holdFirst = params.rotation == DabRotation.TRAJECTORY || (ext != BrushExtras.DEFAULT && ext.rotationFollow > 0f)
+    private val holdFirst = params.rotation == DabRotation.TRAJECTORY || (!BrushExtras.isPlain(ext) && ext.rotationFollow > 0f)
     private var pendingRot = false
     private var firstRotK = 0f
     /** Кисть без расширенных параметров: штрих идентичен версии 0.2. */
-    private val plain = ext == BrushExtras.DEFAULT
+    private val plain = BrushExtras.isPlain(ext)   // 0.8.23: копия маркера - тот же путь
     private val ctrl = ArrayList<Pt>()
     /** Спринт 66: кривая между точками касания (StrokeCurve: OFF - отрезки, SOFT - Катмулл-Ром, STRONG - B-сплайн). */
     var curve: Int = StrokeCurve.DEFAULT

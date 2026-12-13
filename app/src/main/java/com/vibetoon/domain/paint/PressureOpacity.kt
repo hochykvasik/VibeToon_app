@@ -22,7 +22,15 @@ object PressureOpacity {
 
     /** Кисти без влияния общей настройки. */
     fun exempt(p: BrushParams): Boolean =
-        p.presetId == "marker" || p.ext.type == BrushType.OUTLINE || p.mode == StrokeMode.ERASE
+        p.presetId == "marker" || p.ext.flatPressure || p.ext.type == BrushType.OUTLINE || p.mode == StrokeMode.ERASE
+
+    /**
+     * 0.8.23: маркер, который становится своей кистью, QR или файлом, уносит с собой [BrushExtras.flatPressure] (id у
+     * копии другой - по нему маркер больше не узнать). [id] - id кисти в списке (у встроенного маркера «marker»; у
+     * своих кистей совпадает с presetId). Остальные кисти - тот же объект.
+     */
+    fun carry(p: BrushParams, id: String = p.presetId): BrushParams =
+        if (id == "marker" && !p.ext.flatPressure) p.copy(ext = p.ext.copy(flatPressure = true)) else p
 
     /** Действующая сила 0..1 для кисти [p] при общей настройке [global] и вводе пером [stylus]. */
     fun strength(p: BrushParams, global: Int, stylus: Boolean): Float {

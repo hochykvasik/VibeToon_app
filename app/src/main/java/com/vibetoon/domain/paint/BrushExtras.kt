@@ -79,7 +79,13 @@ data class BrushExtras(
     val grainShade: Float = 0f,
     val minSizePx: Float = BrushMath.MIN_SIZE,
     val maxSizePx: Float = BrushMath.MAX_SIZE,
-    val blend: BrushBlend = BrushBlend.NORMAL
+    val blend: BrushBlend = BrushBlend.NORMAL,
+    /**
+     * 0.8.23: копия маркера (своя кисть, QR, файл) - общая настройка «Нажим → прозрачность» на неё не действует, как на
+     * сам маркер ([PressureOpacity.exempt]). Раньше копия получала новый id и на пере рисовала прозрачнее оригинала.
+     * Отдельного ползунка нет: это свойство переходит от маркера к его копиям.
+     */
+    val flatPressure: Boolean = false
 ) {
     /** Нужна ли скорость штриха (время точек): экономит работу, когда динамика скорости выключена. */
     val usesSpeed: Boolean get() = speedSize != SpeedThickness.NEUTRAL || speedOpacity != SpeedThickness.NEUTRAL || speedBlur > 0f
@@ -92,6 +98,14 @@ data class BrushExtras(
         const val MAX_TAPER_PX = 2000f
         const val MAX_END_TAPER_PX = 400f   // конец штриха ждёт столько пикселей: больше - заметная задержка
         val DEFAULT = BrushExtras()
+        /** 0.8.23: копия маркера без других расширенных параметров - штрих тот же, что у [DEFAULT] (путь версии 0.2). */
+        val FLAT = BrushExtras(flatPressure = true)
+
+        /** Без расширенных параметров (флаг маркера [flatPressure] на штрих не влияет). */
+        fun isPlain(e: BrushExtras): Boolean = e == DEFAULT || e == FLAT
+
+        /** Сброс расширенных параметров с сохранением флага маркера. */
+        fun resetOf(e: BrushExtras): BrushExtras = if (e.flatPressure) FLAT else DEFAULT
 
         private fun f(v: Float, lo: Float, hi: Float, def: Float): Float = if (v.isNaN()) def else v.coerceIn(lo, hi)
 
