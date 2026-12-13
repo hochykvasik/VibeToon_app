@@ -233,6 +233,42 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.19 (Бета): динамика штриха как в Krita, штриховки по пути штриха, нажим → зерно, объём текстуры, «Обводка»
+
+Новых полей `.tsproj` и ключей настроек нет. В `BrushExtras` два поля (в JSON кистей пишутся, только если не 0; старые файлы читаются как раньше).
+
+- **`BrushExtras`:** `pressureGrain` (0..1, «Нажим → зерно»), `grainShade` (0..1, «Объём текстуры»), `sanitize` → 0..1 (NaN → 0). Обмен — `BrushExchange.extToMap`/`extFromMap` (ключи `pressureGrain`, `grainShade`). Через `paramsToMap` они попадают в настройки, `.vtbrush` и QR (`BrushQr.compactParams`).
+- **`GrainGl` (`GrainMath.kt`):**
+  - режимы `GL_STROKE` 5 (зерно в координатах штриха), `GL_HATCH_ALONG` 6, `GL_HATCH_ACROSS` 7, `GL_HATCH_CROSS` 8 и `HATCH_PERIOD` 8 px;
+  - `mode(p)`: при MOVING + TRAJECTORY без разброса цвета HLINES → 6, VLINES → 7, CROSSHATCH → 8, STREAKS → 5; с разбросом цвета — 4/3, как в 0.8.18;
+  - `auxFree`, `isHatch`, `usesAux` (режимы 5–8 или `pressureGrain` > 0); `slab` только у режима 4.
+- **`DabStroker` (`BrushMath.kt`):**
+  - `ARC = HUE`, `PRESSURE = SAT`: при `usesAux` поля 6/7 штампа несут длину пути от начала штриха (px) и нажим;
+  - поворот первого штампа откладывается до первого отрезка (`holdFirst`/`pendingRot`/`fixFirstRotation`), тап отдаёт штамп в `end()`;
+  - `dirAngle` — касательная на каждом подшаге.
+- **QR — `BrushQr`:** `BUILTIN_KEY` = "bt" (уменьшенный id → id встроенного кончика/узора), `builtinOrigins`; `decode` подставляет встроенный id и не считает его пропавшим. `BrushExchange.decodeParsed` не кладёт встроенные текстуры в итог импорта.
+- **`HatchMath` (новый):** эталон шейдерной штриховки на CPU — `step`, `period`, `quadHalf`, `alpha(mode, qx, qy, r, arc, prs, grainScale, base)` и `raster` для тестов. Отрезок штампа — `[-шаг/2, шаг/2)` плюс запас `0,15·|qy| + 1` к краю.
+- **`BrushGpu`:** `AUX` 16, `PRESSURE_GRAIN` 17, `GRAIN_SHADE` 18, `HATCH_SPACING` 19, `COUNT` 20. У ластика нажим → зерно и объём выключены.
+- **Нативно:**
+  - `BrushExtPolicy.h` — `kAux` (0 при `kHsv`), `kPressureGrain`, `kGrainShade`, `kHatchSpacing`, `kCount` 20, `effectiveGrainMode(mode, aux)` (без пути — 5/6 → 4, 7/8 → 3), `grainPressure`, `grainAlpha`, `grainTone`;
+  - `Paint.cpp`:
+    - вершинный шейдер — `uHatchQuad` (квад штриховки по своему отрезку);
+    - фрагментный — `uAux`, `uPressureGrain`, `uGrainShade`, `uHatchSpacing`, `hash11`, блок штриховок `uGrainMode >= 6`, режим 5 по координатам штриха;
+    - объём: `a *= mix(g, 1, shade)`, `tone = 1 - 0.5·shade·(1 - g)`;
+  - `Renderer.h` — новые uniform-ы `uDabX_`.
+- **Пресеты:**
+  - «Перекрёстная штриховка» — MOVING + TRAJECTORY;
+  - «Уголь» — flow 0,45, `pressureGrain` 1, `pressureOpacity` 0,45;
+  - «Пастель» — `pressureGrain` 0,9, `pressureOpacity` 0,3;
+  - «Гуашь» — STREAKS MOVING (масштаб 1,4), `grainShade` 0,75;
+  - «Сухой маркер» — hardness 0,85, контраст 0,85, масштаб 1,25, `grainShade` 0,55;
+  - «Обводка» — шаг `BrushPresets.OUTLINE_SPACING` = 0,1.
+- **Превью меню — `BrushPreviewPlan`:** `previewRgb` «Обводки» — серый `OUTLINE_FILL` 0,9; `previewGpu(p, gpu)` — `OUTLINE_DARK` = 1 (чёрный контур), используется в `MainViewModel.requestBrushPreviews`.
+- **Студия — `BrushStudioDialog`:** «Объём текстуры» (вкладка 4), «Нажим → зерно» (вкладка 5); `BrushParamLinks.Key.GRAIN`, `NEED_GRAIN`.
+- **Переводы:** `tools/i18n/pairs_zh.py`/`pairs_ja.py` — пробелы у полноширинных знаков, ` - ` → «——»/«――»; +3 строки, 3873 строки RU/EN/zh-CN/ja.
+- **Версия:** `versionCode` 99, `versionName` "0.8.19".
+- **Тесты:** `Release0819Test`, нативный `BrushExtPolicyTest` (блок 0.8.19); обновлён `Release0818Test` (режимы с разбросом цвета, проверка версии «не ниже»).
+
 #### 0.8.18 (Бета): качество кистей, сглаженная «Обводка», «Хайлайтер», своя длина цикла и зона цикла, урок 2D-контроллера
 
 Новых полей `.tsproj` и ключей настроек нет (зоны циклов считаются по рисункам слоя; встроенные кончики — по id в `BrushExtras.tipId`).

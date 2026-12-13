@@ -284,10 +284,19 @@ class Release080StrokeGestureTest {
         for (pt in pts) { if (!pt[0].isFinite()) continue; t += 4; onEach(a(pt[0], pt[1], pt[2], t), b(pt[0], pt[1], pt[2], t)) }
     }
 
+    /**
+     * 0.8.19: кисти, зависящие от направления штриха, изменились сознательно: первый штамп кисти «по траектории» ждёт
+     * направления первого отрезка (раньше был повёрнут на 0), на сглаженной кривой направление - касательная, а не
+     * хорда (поворот и «Положение поперёк»). Для них сравнивается весь поток штампов (Release0819Test).
+     */
+    private fun directional(p: BrushParams, curve: Int) =
+        p.rotation == DabRotation.TRAJECTORY || (curve != StrokeCurve.OFF && (p.ext.jitterVertical > 0f || p.ext.rotationFollow > 0f))
+
     @Test fun dabsMatchTheOldStrokerByteForByte() {
         for ((name, params) in brushes()) for (curve in listOf(StrokeCurve.OFF, StrokeCurve.SOFT, StrokeCurve.STRONG)) for (seed in 1L..3L) {
             val old = Legacy079DabStroker(params).apply { this.curve = curve; seed(77); pressureInput = true; speedUnit = 1.5f }
             val now = DabStroker(params).apply { this.curve = curve; seed(77); pressureInput = true; speedUnit = 1.5f }
+            if (directional(params, curve)) { sameStream(name, curve, params, old, now, seed); continue }
             assertArrayEquals("$name: начало", old.begin(300f, 400f, 0.5f, 0L), now.begin(300f, 400f, 0.5f, 0L), 0f)
             var dabs = 0
             feed({ x, y, p, t -> old.add(x, y, p, t) }, { x, y, p, t -> now.add(x, y, p, t) }, strokePoints(seed, 300)) { o, n ->
@@ -299,6 +308,28 @@ class Release080StrokeGestureTest {
             val tailOld = old.end(); val tailNow = now.end()
             assertArrayEquals("$name: конец штриха (сужение)", tailOld, tailNow, 0f)
             assertTrue("$name: штрих рисует", dabs + tailNow.size > 0)
+        }
+    }
+
+    /** Весь поток штампов: то же число, размер и непрозрачность; положение - то же (без «Положения поперёк») или в полосе разброса. */
+    private fun sameStream(name: String, curve: Int, params: BrushParams, old: Legacy079DabStroker, now: DabStroker, seed: Long) {
+        val a = ArrayList<Float>(); val b = ArrayList<Float>()
+        fun put(l: ArrayList<Float>, v: FloatArray) { for (x in v) l += x }
+        put(a, old.begin(300f, 400f, 0.5f, 0L)); put(b, now.begin(300f, 400f, 0.5f, 0L))
+        feed({ x, y, p, t -> old.add(x, y, p, t) }, { x, y, p, t -> now.add(x, y, p, t) }, strokePoints(seed, 300)) { o, n -> put(a, o); put(b, n) }
+        old.setTilt(0.6f, 0.8f, 1.1f); now.setTilt(0.6f, 0.8f, 1.1f)
+        put(a, old.add(520f, 380f, 0.9f, 5000L)); put(b, now.add(520f, 380f, 0.9f, 5000L))
+        put(a, old.end()); put(b, now.end())
+        val s = DabStroker.STRIDE
+        assertEquals("$name, кривая $curve: число штампов", a.size, b.size)
+        assertTrue("$name: штрих рисует", b.isNotEmpty())
+        val band = 4f * params.ext.jitterVertical * params.size / 2f + 1e-3f
+        for (i in 0 until a.size / s) {
+            val o = i * s
+            for (f in listOf(DabStroker.R, DabStroker.FLOW, DabStroker.BLUR)) assertEquals("$name, кривая $curve, штамп $i, поле $f", a[o + f], b[o + f], 0f)
+            assertEquals("$name: x штампа $i", a[o], b[o], band)
+            assertEquals("$name: y штампа $i", a[o + 1], b[o + 1], band)
+            assertTrue(b[o + DabStroker.ROT].isFinite())
         }
     }
 

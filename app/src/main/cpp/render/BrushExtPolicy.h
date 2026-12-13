@@ -28,7 +28,11 @@ enum Field : int {
     kOutlineRing,        // 0.8.17: «Обводка» - доля радиуса под тёмную кайму (0.05..0.9)
     kOutlineDark,        // 0.8.17: насколько кайма темнее цвета кисти (0..1)
     kGrainSlab,          // 0.8.18: зерно «вдоль штриха» - полуширина полосы ближайших штампов (доля радиуса; 0 - нет)
-    kCount = 16
+    kAux,                // 0.8.19: 1 - штампы несут путь штриха (поле 6) и нажим (поле 7) вместо сдвигов цвета
+    kPressureGrain,      // 0.8.19: «Нажим → зерно» 0..1 - слабый нажим рассыпает зерно, сильный насыщает
+    kGrainShade,         // 0.8.19: «Объём текстуры» 0..1 - впадины зерна темнее цвета кисти
+    kHatchSpacing,       // 0.8.19: базовый интервал кисти (шаг штампов для штриховки «║»)
+    kCount = 20
 };
 
 constexpr int kMaxSide = 256;   // как BrushTextures.MAX_SIDE
@@ -45,6 +49,8 @@ struct Ext {
     int hsv = 0;
     float outlineRing = 0.32f, outlineDark = 0.5f;
     float grainSlab = 0.f;
+    int aux = 0;
+    float pressureGrain = 0.f, grainShade = 0.f, hatchSpacing = 0.f;
 };
 
 constexpr int kTypeOutline = 3;
@@ -53,6 +59,7 @@ inline float clampf(float v, float lo, float hi, float def) {
     if (!std::isfinite(v)) return def;
     return v < lo ? lo : (v > hi ? hi : v);
 }
+inline float clamp01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 inline int clampi(float v, int lo, int hi) {
     if (!std::isfinite(v)) return lo;
     const int i = static_cast<int>(std::lround(v));
@@ -79,8 +86,43 @@ inline Ext unpack(const float* v, int n) {
     e.outlineRing = clampf(v[kOutlineRing], 0.05f, 0.9f, 0.32f);
     e.outlineDark = clampf(v[kOutlineDark], 0.f, 1.f, 0.5f);
     e.grainSlab = clampf(v[kGrainSlab], 0.f, 2.f, 0.f);
+    e.aux = clampi(v[kAux], 0, 1);
+    e.pressureGrain = clampf(v[kPressureGrain], 0.f, 1.f, 0.f);
+    e.grainShade = clampf(v[kGrainShade], 0.f, 1.f, 0.f);
+    e.hatchSpacing = clampf(v[kHatchSpacing], 0.f, 3.f, 0.f);
+    if (e.hsv == 1) e.aux = 0;   // поля 6-8 заняты сдвигами цвета
     return e;
 }
+
+// ---- 0.8.19: зерно по пути штриха и процедурные штриховки (GrainGl.kt) ----
+constexpr int kGrainStroke = 5, kHatchAlong = 6, kHatchAcross = 7, kHatchCross = 8;
+
+// Режим зерна для шейдера: режимам по пути штриха нужны путь и нажим в штампах; без них (старый Kotlin, разброс
+// цвета) - режимы 0.8.18: волокна и «═» - полосой вдоль штриха (4), «║» и перекрёстная - на холсте (3).
+inline int effectiveGrainMode(int mode, int aux) {
+    if (mode < kGrainStroke || mode > kHatchCross) return mode < 0 ? 0 : mode;
+    if (aux) return mode;
+    return (mode == kGrainStroke || mode == kHatchAlong) ? 4 : 3;
+}
+
+// Модель «Нажим → зерно» (та же формула в kDabFrag): g - зерно 0..1 после контраста, pressure - нажим, k - сила,
+// shape - форма штампа 0..1 (к краю штампа зерно рассыпается сильнее). Слабый нажим: краска только на «вершинах»
+// зерна; сильный: впадины частично заполняются (насыщеннее).
+inline float grainPressure(float g, float pressure, float k, float shape) {
+    const float pr = clamp01(pressure);
+    const float kk = clamp01(k);
+    const float crumb = kk * clamp01((1.f - pr) + (1.f - clamp01(shape)) * 0.6f);
+    const float lo = 0.6f * crumb;
+    const float hi = lo + (1.f - 0.7f * crumb);
+    float v = clamp01((g - lo) / (hi - lo));
+    v = v + (1.f - v) * (0.4f * kk * pr);
+    return v;
+}
+
+// 0.8.19: «Объём текстуры» (shade 0..1): зерно становится рельефом, а не дырами - покрытие тянется к 1
+// (густая краска закрывает впадины), а впадины темнее цвета кисти. shade = 0 - как раньше (альфа * g, тон 1).
+inline float grainAlpha(float g, float shade) { const float s = clamp01(shade); return clamp01(g) * (1.f - s) + s; }
+inline float grainTone(float g, float shade) { return 1.f - clamp01(shade) * 0.5f * (1.f - clamp01(g)); }
 
 // ---- 0.8.17: кисть «Обводка» (как в ToonSquid): внутри - цвет кисти, снаружи - кайма темнее того же оттенка ----
 // Штамп пишет в буфер мазка «конус» (1 в центре -> 0 у края), буфер копит GL_MAX: максимум конусов - поле расстояния
@@ -103,7 +145,6 @@ inline void outlineRingColor(const float fill[3], float dark, float out[3]) {
 // четвёркам пикселей), кайма «пикселила». Крутой спад даёт 64 уровня на пиксель - край сглажен на любом радиусе.
 constexpr float kOutlineRampPx = 4.f;
 
-inline float clamp01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 
 // Значения штампа в пикселе на расстоянии [dist] от центра (радиус [radius], доля каймы [ring]); out - RGBA.
 inline void outlineDabField(float dist, float radius, float ring, float out[4]) {

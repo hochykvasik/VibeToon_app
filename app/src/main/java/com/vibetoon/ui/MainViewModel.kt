@@ -12743,10 +12743,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val p = pr.params
             val dabs = BrushPresets.previewDabs(p, w, h)
             // 0.3.2: превью тоже запекается с непрозрачностью штриха (кисть 30 % в списке - бледная, как на холсте)
-            val pc = com.vibetoon.domain.paint.BrushPreviewPlan.previewRgb(p)   // 0.8.18: «Обводка» - голубая с тёмной каймой
+            val pc = com.vibetoon.domain.paint.BrushPreviewPlan.previewRgb(p)   // 0.8.19: «Обводка» - серая заливка, чёрный контур
             view.brushSandbox(
                 p.mode.gl, pc[0], pc[1], pc[2], p.shape.gl, p.hardness, p.grain.gl, GrainGl.mode(p), p.grainScale, p.grainContrast, p.roundness, p.curve,
-                GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, null, p.opacity, w, h, gpu = gpuFor(p)
+                GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, null, p.opacity, w, h,
+                gpu = com.vibetoon.domain.paint.BrushPreviewPlan.previewGpu(p, gpuFor(p))
             ) { bytes ->
                 val bmp = rgbaBitmap(bytes, w, h)
                 viewModelScope.launch {

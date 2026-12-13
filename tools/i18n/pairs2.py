@@ -3548,4 +3548,7 @@ G-перо|G-Pen
 Повторов: {} · итого {} кадров ({} с)|Repeats: {} · total {} frames ({} s)
 Длина округляется до целых циклов: стык конца и начала совпадает|The length is rounded to whole cycles: the end meets the start seamlessly
 Введите длину больше нуля (не больше {} циклов)|Enter a length greater than zero (at most {} cycles)
+Объём текстуры|Texture volume
+Нажим → зерно|Pressure → grain
+Действует у кисти с зерном: карандаш, уголь, пастель, сухой маркер, гуашь|Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache
 """

@@ -184,6 +184,43 @@ int main() {
         g[kGrainSlab] = 9.f;
         assert(near(unpack(g, kCount).grainSlab, 2.f));
     }
+    {
+        // 0.8.19: путь штриха и нажим в штампах, нажим -> зерно, объём текстуры, процедурные штриховки
+        static_assert(kCount == 20, "brushext: 20 полей (0.8.19)");
+        float v[kCount] = {};
+        v[kAux] = 1.f; v[kPressureGrain] = 0.7f; v[kGrainShade] = 0.5f; v[kHatchSpacing] = 0.2f;
+        Ext e = unpack(v, kCount);
+        assert(e.aux == 1 && near(e.pressureGrain, 0.7f) && near(e.grainShade, 0.5f) && near(e.hatchSpacing, 0.2f));
+        // разброс цвета занимает поля 6-8 штампа - путь и нажим там не передаются
+        v[kHsv] = 1.f;
+        assert(unpack(v, kCount).aux == 0);
+        // мусор из Kotlin не ломает шейдер
+        float bad[kCount] = {};
+        bad[kPressureGrain] = std::nanf(""); bad[kGrainShade] = 9.f; bad[kHatchSpacing] = -3.f; bad[kAux] = 7.f;
+        const Ext b = unpack(bad, kCount);
+        assert(near(b.pressureGrain, 0.f) && near(b.grainShade, 1.f) && near(b.hatchSpacing, 0.f) && b.aux == 1);
+        // старый массив (16 полей 0.8.18) - новые поля выключены
+        float old16[16] = {};
+        const Ext o = unpack(old16, 16);
+        assert(o.aux == 0 && near(o.pressureGrain, 0.f) && near(o.grainShade, 0.f));
+        // режимы по пути штриха без пути в штампах - прежние режимы 0.8.18
+        assert(effectiveGrainMode(kGrainStroke, 0) == 4 && effectiveGrainMode(kHatchAlong, 0) == 4);
+        assert(effectiveGrainMode(kHatchAcross, 0) == 3 && effectiveGrainMode(kHatchCross, 0) == 3);
+        for (int m = 5; m <= 8; ++m) assert(effectiveGrainMode(m, 1) == m);
+        for (int m = 0; m <= 4; ++m) assert(effectiveGrainMode(m, 1) == m && effectiveGrainMode(m, 0) == m);
+        // нажим -> зерно: слабый нажим - меньше краски на тех же «вершинах» зерна, сильный - насыщеннее; k = 0 - без изменений
+        for (float g = 0.f; g <= 1.f; g += 0.1f) assert(near(grainPressure(g, 0.3f, 0.f, 1.f), g));
+        float light = 0.f, firm = 0.f;
+        for (float g = 0.f; g <= 1.f; g += 0.05f) { light += grainPressure(g, 0.15f, 1.f, 1.f); firm += grainPressure(g, 1.f, 1.f, 1.f); }
+        assert(light < firm * 0.75f);
+        assert(near(grainPressure(0.2f, 0.f, 1.f, 1.f), 0.f));       // слабый нажим - впадины без краски (рассыпчато)
+        assert(grainPressure(0.6f, 1.f, 1.f, 1.f) > 0.75f);           // сильный - плотно
+        assert(grainPressure(0.6f, 0.5f, 1.f, 0.2f) < grainPressure(0.6f, 0.5f, 1.f, 1.f));   // у края штампа реже
+        // объём: покрытие тянется к 1, впадины темнее; 0 - как раньше
+        assert(near(grainAlpha(0.3f, 0.f), 0.3f) && near(grainTone(0.3f, 0.f), 1.f));
+        assert(near(grainAlpha(0.f, 1.f), 1.f) && near(grainTone(0.f, 1.f), 0.5f) && near(grainTone(1.f, 1.f), 1.f));
+        assert(grainAlpha(0.2f, 0.75f) > 0.75f);
+    }
     std::puts("BrushExtPolicyTest OK");
     return 0;
 }

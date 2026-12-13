@@ -23,7 +23,14 @@ object BrushGpu {
     const val OUTLINE_DARK = 14
     /** 0.8.18: полуширина полосы ближайших штампов (доля радиуса) у зерна «вдоль штриха» (GrainGl.slab; 0 - нет). */
     const val GRAIN_SLAB = 15
-    const val COUNT = 16
+    /** 0.8.19: 1 - штампы несут путь штриха и нажим (поля HUE/SAT, [GrainGl.usesAux]). */
+    const val AUX = 16
+    /** 0.8.19: «Нажим → зерно» (0..1) и «Объём текстуры» (0..1) - [BrushExtras.pressureGrain]/[BrushExtras.grainShade]. */
+    const val PRESSURE_GRAIN = 17
+    const val GRAIN_SHADE = 18
+    /** 0.8.19: базовый интервал кисти - шейдер штриховки «║» знает шаг до следующего штампа (каждый штрих рисует один штамп). */
+    const val HATCH_SPACING = 19
+    const val COUNT = 20
     const val DEFAULT_OUTLINE_RING = 0.32f
     const val DEFAULT_OUTLINE_DARK = 0.5f
 
@@ -51,7 +58,13 @@ object BrushGpu {
         val blend = if (erase) BrushBlend.NORMAL else e.blend
         val type = if ((e.type == BrushType.DUAL && pattern == null) || (e.type == BrushType.OUTLINE && erase)) BrushType.MONO else e.type
         val slab = GrainGl.slab(p)
-        if (tip == null && pattern == null && !hsv && blend == BrushBlend.NORMAL && type == BrushType.MONO && slab == 0f) return null
+        // 0.8.19: путь и нажим в штампах, нажим -> зерно и объём текстуры (только у кисти с зерном)
+        val aux = GrainGl.usesAux(p)
+        val grainOn = p.grain != GrainKind.NONE && p.grainMode != GrainMode.NONE
+        val pressureGrain = if (grainOn && aux && !erase) e.pressureGrain else 0f
+        val shade = if (grainOn && !erase) e.grainShade else 0f
+        if (tip == null && pattern == null && !hsv && blend == BrushBlend.NORMAL && type == BrushType.MONO && slab == 0f &&
+            !aux && pressureGrain == 0f && shade == 0f) return null
         val v = FloatArray(COUNT)
         v[TIP_STRENGTH] = if (tip != null) e.tipStrength.coerceIn(0f, 1f) else 0f
         v[SHAPE_SMOOTHING] = e.shapeSmoothing
@@ -69,6 +82,10 @@ object BrushGpu {
         v[OUTLINE_RING] = DEFAULT_OUTLINE_RING
         v[OUTLINE_DARK] = DEFAULT_OUTLINE_DARK
         v[GRAIN_SLAB] = slab
+        v[AUX] = if (aux) 1f else 0f
+        v[PRESSURE_GRAIN] = pressureGrain
+        v[GRAIN_SHADE] = shade
+        v[HATCH_SPACING] = p.spacing
         return Gpu(v, tip, pattern)
     }
 }

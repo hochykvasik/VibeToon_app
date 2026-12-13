@@ -77,12 +77,18 @@ class Release0818Test {
         assertSame(GrainMath.texture(GrainKind.STREAKS), GrainMath.texture(GrainKind.STREAKS))
     }
 
+    /** 0.8.19: с разбросом цвета поля HUE/SAT штампа заняты - штриховки и волокна идут по пути 0.8.18 (режимы 4/3). */
+    private fun jit(id: String) = p(id).let { it.copy(ext = it.ext.copy(jitterHue = 0.1f)) }
+
     @Test fun grainGpuModeFollowsTheStroke() {
-        // горизонтальная штриховка и волокна маркера - вдоль штриха с полосой ближайших штампов (без муара)
-        assertEquals(GrainGl.GL_ALONG, GrainGl.mode(p("hline")))
-        assertEquals(GrainGl.GL_ALONG, GrainGl.mode(p("dry_marker")))
-        // вертикальная штриховка - ровные линии на холсте без поворота (без зигзагов на изгибах)
-        assertEquals(GrainGl.GL_FIXED, GrainGl.mode(p("vline")))
+        // 0.8.19: без разброса цвета - процедурные штриховки и волокна по пути штриха (Release0819Test)
+        assertEquals(GrainGl.GL_HATCH_ALONG, GrainGl.mode(p("hline")))
+        assertEquals(GrainGl.GL_STROKE, GrainGl.mode(p("dry_marker")))
+        assertEquals(GrainGl.GL_HATCH_ACROSS, GrainGl.mode(p("vline")))
+        // с разбросом цвета - режимы 0.8.18: «═» и волокна вдоль штриха с полосой ближайших штампов, «║» на холсте
+        assertEquals(GrainGl.GL_ALONG, GrainGl.mode(jit("hline")))
+        assertEquals(GrainGl.GL_ALONG, GrainGl.mode(jit("dry_marker")))
+        assertEquals(GrainGl.GL_FIXED, GrainGl.mode(jit("vline")))
         // карандаш и бумага - как раньше
         assertEquals(GrainMode.CANVAS.gl, GrainGl.mode(p("pencil")))
         assertEquals(0, GrainGl.mode(BrushParams()))
@@ -95,7 +101,7 @@ class Release0818Test {
 
     @Test fun grainSlabCoversTheGapBetweenDabs() {
         for (id in listOf("hline", "dry_marker")) {
-            val q = p(id)
+            val q = jit(id)
             val slab = GrainGl.slab(q)
             val r = q.size / 2f
             val step = 2f * r * BrushMath.effectiveSpacing(q.spacing, r)
@@ -105,6 +111,8 @@ class Release0818Test {
             assertNotNull(id, g)
             assertEquals(slab, g!!.ext[BrushGpu.GRAIN_SLAB], 1e-6f)
         }
+        // 0.8.19: штриховки и волокна по пути штриха полосы не используют
+        assertEquals(0f, GrainGl.slab(p("hline")), 0f)
         assertEquals(0f, GrainGl.slab(p("vline")), 0f)
         assertEquals(0f, GrainGl.slab(p("pencil")), 0f)
     }
@@ -343,7 +351,9 @@ class Release0818Test {
 
     @Test fun versionIs0818() {
         val g = file("build.gradle.kts").readText()
-        assertTrue(g.contains("versionCode = 98"))
-        assertTrue(g.contains("versionName = \"0.8.18\""))
+        // 0.8.19: версия растёт - проверка «не ниже 0.8.18»
+        val code = Regex("versionCode = (\\d+)").find(g)!!.groupValues[1].toInt()
+        assertTrue("versionCode $code", code >= 98)
+        assertTrue(Regex("versionName = \"0\\.8\\.(1[89]|[2-9]\\d)\"").containsMatchIn(g) || Regex("versionName = \"0\\.(9|[1-9]\\d)\\.").containsMatchIn(g))
     }
 }
