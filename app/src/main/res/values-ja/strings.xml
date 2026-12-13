@@ -3878,4 +3878,21 @@
     <string name="ui_pressure_transparency_2">筆圧 → 透明度</string>
     <string name="ui_with_pressure_grain_how_much_texture">「筆圧 → 粒子」ありの場合：強い筆圧でどれだけテクスチャが残るか（「パステル」）。なしの場合：テクスチャのくぼみがブラシの色より濃くなります（「ガッシュ」）</string>
     <string name="ui_pen_only_the_lighter_the_pressure_th">ペンのみ：筆圧が弱いほどストロークが透明になります。0 はオフ（「ブラシスタジオ」の各ブラシの値はそのまま）、100 では最も軽いタッチがほとんど見えません。太さは筆圧に応じてブラシが決め、この設定は透明度だけを変えます。マーカー、「フチ」、消しゴムは変わりません</string>
+    <string name="ui_to_window">ウィンドウへ</string>
+    <string name="ui_long_hold">長押し</string>
+    <string name="ui_slide_to_edge">端に寄せる</string>
+    <string name="ui_close_color_window">カラーウィンドウを閉じる</string>
+    <string name="ui_palm_rejection">手のひら除外</string>
+    <string name="ui_like_krita_s_touch_painting_auto_aft">Krita の「タッチ描画：自動」と同様：ペンで一度触れた後は指と手のひらで描画されません。指はキャンバスの移動・拡大縮小・回転のみ、2本指タップは「元に戻す」です。指とペンの両方で描く場合はオフにしてください</string>
+    <string name="ui_how_the_pen_behaves_on_the_size_and_">「サイズ」「不透明」フィールドとパネルのスライダーでのペンの動作。「長押し後」（既定）：ペンのスワイプは行をスクロールし、フィールド上でペンを押さえてからドラッグしたときだけ値が変わります。「長押し」はさらに確実です。「すぐに」は従来どおり。ブラシの行は左側のつまみでもスクロールできます</string>
+    <string name="ui_a_large_touch_area_counts_as_a_palm_">大きな接触面は手のひらとみなされます：それで始まったストロークは取り消され、タッチで「元に戻す」は実行されません。接触サイズを報告する画面で機能します</string>
+    <string name="ui_palm_by_touch_size">接触サイズで手のひらを判定</string>
+    <string name="ui_stroke_at_the_canvas_edge_the_layer_">キャンバス端のストローク：レイヤーに端の外側の余白を追加しています。お待ちください</string>
+    <string name="ui_pen_response_on_panels">パネルでのペンの反応</string>
+    <string name="ui_no_finger_drawing_after_pen">ペン使用後は指で描かない</string>
+    <string name="ui_show_color_window">カラーウィンドウを表示</string>
+    <string name="ui_after_hold">長押し後</string>
+    <string name="ui_drag_to_scroll_the_panel">ドラッグでパネルをスクロール</string>
+    <string name="ui_expanding_layer">レイヤーを拡張中</string>
+    <string name="ui_immediately">すぐに</string>
 </resources>

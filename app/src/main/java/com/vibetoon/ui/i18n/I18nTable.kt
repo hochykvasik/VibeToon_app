@@ -3485,6 +3485,23 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Нажим → прозрачность" to R.string.ui_pressure_transparency_2,
     "С «Нажим → зерно»: сколько фактуры остаётся при сильном нажиме («Пастель»). Без него: впадины текстуры темнее цвета кисти («Гуашь»)" to R.string.ui_with_pressure_grain_how_much_texture,
     "Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются" to R.string.ui_pen_only_the_lighter_the_pressure_th,
+    "В окно" to R.string.ui_to_window,
+    "Долгое удержание" to R.string.ui_long_hold,
+    "Задвинуть к краю" to R.string.ui_slide_to_edge,
+    "Закрыть окно цвета" to R.string.ui_close_color_window,
+    "Защита от ладони" to R.string.ui_palm_rejection,
+    "Как «Рисование касанием: авто» в Krita: после первого касания пером палец и ладонь больше не рисуют - пальцы только двигают, масштабируют и поворачивают холст, касание двумя пальцами - «Отменить». Выключите, если рисуете и пальцем, и пером" to R.string.ui_like_krita_s_touch_painting_auto_aft,
+    "Как перо ведёт себя на полях «Размер», «Непр.» и ползунках панелей. «После удержания» (по умолчанию) - свайп пером листает строку, значение меняется, только если подержать перо на поле и повести. «Долгое удержание» - ещё надёжнее. «Сразу» - как раньше. Строку кисти можно листать и за полоску-хват слева" to R.string.ui_how_the_pen_behaves_on_the_size_and_,
+    "Крупное пятно касания считается ладонью: начатый ею штрих отменяется, касание не делает «Отменить». Работает на экранах, которые сообщают размер касания" to R.string.ui_a_large_touch_area_counts_as_a_palm_,
+    "Ладонь по размеру касания" to R.string.ui_palm_by_touch_size,
+    "Мазок у края холста: слой получает поле за краем, пожалуйста, подождите" to R.string.ui_stroke_at_the_canvas_edge_the_layer_,
+    "Отклик пера на панелях" to R.string.ui_pen_response_on_panels,
+    "Пальцем не рисовать после пера" to R.string.ui_no_finger_drawing_after_pen,
+    "Показать окно цвета" to R.string.ui_show_color_window,
+    "После удержания" to R.string.ui_after_hold,
+    "Потяните, чтобы прокрутить панель" to R.string.ui_drag_to_scroll_the_panel,
+    "Расширяем слой" to R.string.ui_expanding_layer,
+    "Сразу" to R.string.ui_immediately,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3913,7 +3930,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(6916).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(6950).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
 }
 

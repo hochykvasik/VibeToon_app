@@ -3878,4 +3878,21 @@
     <string name="ui_pressure_transparency_2">Нажим → прозрачность</string>
     <string name="ui_with_pressure_grain_how_much_texture">С «Нажим → зерно»: сколько фактуры остаётся при сильном нажиме («Пастель»). Без него: впадины текстуры темнее цвета кисти («Гуашь»)</string>
     <string name="ui_pen_only_the_lighter_the_pressure_th">Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются</string>
+    <string name="ui_to_window">В окно</string>
+    <string name="ui_long_hold">Долгое удержание</string>
+    <string name="ui_slide_to_edge">Задвинуть к краю</string>
+    <string name="ui_close_color_window">Закрыть окно цвета</string>
+    <string name="ui_palm_rejection">Защита от ладони</string>
+    <string name="ui_like_krita_s_touch_painting_auto_aft">Как «Рисование касанием: авто» в Krita: после первого касания пером палец и ладонь больше не рисуют - пальцы только двигают, масштабируют и поворачивают холст, касание двумя пальцами - «Отменить». Выключите, если рисуете и пальцем, и пером</string>
+    <string name="ui_how_the_pen_behaves_on_the_size_and_">Как перо ведёт себя на полях «Размер», «Непр.» и ползунках панелей. «После удержания» (по умолчанию) - свайп пером листает строку, значение меняется, только если подержать перо на поле и повести. «Долгое удержание» - ещё надёжнее. «Сразу» - как раньше. Строку кисти можно листать и за полоску-хват слева</string>
+    <string name="ui_a_large_touch_area_counts_as_a_palm_">Крупное пятно касания считается ладонью: начатый ею штрих отменяется, касание не делает «Отменить». Работает на экранах, которые сообщают размер касания</string>
+    <string name="ui_palm_by_touch_size">Ладонь по размеру касания</string>
+    <string name="ui_stroke_at_the_canvas_edge_the_layer_">Мазок у края холста: слой получает поле за краем, пожалуйста, подождите</string>
+    <string name="ui_pen_response_on_panels">Отклик пера на панелях</string>
+    <string name="ui_no_finger_drawing_after_pen">Пальцем не рисовать после пера</string>
+    <string name="ui_show_color_window">Показать окно цвета</string>
+    <string name="ui_after_hold">После удержания</string>
+    <string name="ui_drag_to_scroll_the_panel">Потяните, чтобы прокрутить панель</string>
+    <string name="ui_expanding_layer">Расширяем слой</string>
+    <string name="ui_immediately">Сразу</string>
 </resources>

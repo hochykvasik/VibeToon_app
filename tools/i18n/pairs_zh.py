@@ -3833,6 +3833,23 @@ Pressure → transparency: {}%|压力 → 透明度：{}%
 Pressure → transparency|压力 → 透明度
 With «Pressure → grain»: how much texture stays at firm pressure («Pastel»). Without it: texture valleys are darker than the brush color («Gouache»)|开启「压力 → 颗粒」时：用力按压时保留多少纹理（「粉彩」）。未开启时：纹理凹处比画笔颜色更深（「水粉」）
 Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected|仅限手写笔：压力越轻，笔触越透明。0 为关闭（保留「画笔工作室」中各画笔自己的数值），100 时最轻的触碰几乎看不见。粗细由画笔按压力决定，此设置只控制透明度。马克笔、「描边」和橡皮擦不受影响
+To window|到窗口
+Long hold|长按
+Slide to edge|收到边缘
+Close color window|关闭颜色窗口
+Palm rejection|防误触（手掌）
+Like Krita's «Touch painting: auto»: after the first pen touch, fingers and the palm no longer draw - fingers only pan, zoom and rotate the canvas, a two-finger tap is «Undo». Turn off if you draw with both a finger and a pen|类似 Krita 的「触摸绘画：自动」：手写笔第一次触碰后，手指和手掌不再绘画——手指只用于平移、缩放和旋转画布，双指轻点为「撤销」。如果你同时用手指和手写笔绘画，请关闭此项
+How the pen behaves on the «Size» and «Opac.» fields and panel sliders. «After hold» (default): a pen swipe scrolls the row; the value changes only if you hold the pen on the field and then drag. «Long hold» is even safer. «Immediately» works as before. The brush row can also be scrolled by the grip strip on the left|手写笔在「大小」「不透明」字段和面板滑块上的行为。「按住后」（默认）：用笔滑动会滚动该行，只有在字段上按住笔再拖动时数值才会改变。「长按」更可靠。「立即」与以前相同。画笔行也可以通过左侧的拖动条滚动
+A large touch area counts as a palm: the stroke it started is canceled and the touch does not trigger «Undo». Works on screens that report touch size|较大的触摸面积视为手掌：由它开始的笔触会被取消，该触摸不会触发「撤销」。适用于能报告触摸大小的屏幕
+Palm by touch size|按触摸大小识别手掌
+Stroke at the canvas edge: the layer is getting a margin beyond the edge, please wait|画布边缘的笔触：图层正在扩展到边缘之外，请稍候
+Pen response on panels|手写笔在面板上的响应
+No finger drawing after pen|使用手写笔后手指不绘画
+Show color window|显示颜色窗口
+After hold|按住后
+Drag to scroll the panel|拖动以滚动面板
+Expanding layer|正在扩展图层
+Immediately|立即
 """
 
 ZH_BY_RU = r"""

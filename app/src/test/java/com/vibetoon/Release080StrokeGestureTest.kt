@@ -121,7 +121,8 @@ class Release080StrokeGestureTest {
 
     @Test fun penTakeoverStaysFirstAndSingleContactIsConsumed() {
         // в защитной петле кисти сначала перехват пером (новый штрих), затем два пальца, затем - ладонь гасится
-        val start = screen.indexOf("!down.isPen() && vm.paintPalmBlocked()) {")
+        // 0.8.22: условие защитной петли дополнено («Пальцем не рисовать после пера», ладонь по пятну касания)
+        val start = screen.indexOf("!down.isPen() && (vm.paintPalmBlocked() || vm.touchPaintBlocked(down.type == PointerType.Touch) || stylusTracker.palmInGesture)) {")
         assertTrue(start > 0)
         val loop = screen.substring(start, screen.indexOf("multi = true", start))
         val take = loop.indexOf("penTakeover(vm, e, gestureByTouch = true)")
@@ -144,7 +145,7 @@ class Release080StrokeGestureTest {
         assertTrue(vm.contains("fun stylusIsDown(): Boolean = stylusDown"))
         assertTrue(kt("domain/input/StylusTouchFilter.kt").contains("val penPressed: Boolean get() = penDown"))
         // палец рядом с пером без двух пальцев - по-прежнему ладонь (Sprint44)
-        assertTrue(screen.contains("if (vm.rasterToolActive() && down.type == PointerType.Touch && vm.paintPalmBlocked())"))
+        assertTrue(screen.contains("if (vm.rasterToolActive() && down.type == PointerType.Touch && (vm.paintPalmBlocked() || vm.touchPaintBlocked(true) || stylusTracker.palmInGesture))"))
     }
 
     @Test fun pinchReadsRotateSettingWithoutSnapshot() {

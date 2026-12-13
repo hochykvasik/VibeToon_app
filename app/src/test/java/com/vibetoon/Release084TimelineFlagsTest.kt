@@ -82,7 +82,9 @@ class Release084TimelineFlagsTest {
         assertTrue(req.contains("thumbRetry(id); return@layerThumb"))
         assertTrue(req.contains("if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img); postFrameThumbRedraw() }"))
         val inv = between(vm, "    private fun invalidateThumb(id: Int) {", "    /** 0.5.9: время последнего шага протяжки")
-        assertTrue("миниатюра заказывается сразу, строка могла прекратить попытки", inv.contains("viewModelScope.launch { requestThumb(id) }"))
+        // 0.8.22: заказ сразу, но заказы одного слоя сливаются и ждут конца идущего штриха (не дольше 3 с)
+        assertTrue("миниатюра заказывается сразу, строка могла прекратить попытки", inv.contains("thumbJobs[id] = viewModelScope.launch {") &&
+            inv.contains("PaintAutosave.thumbShouldWait(stroker != null, stylusDown, waited)") && inv.contains("thumbRetries.remove(id)"))
         // Play и протяжка по-прежнему откладывают GL-чтения (0.5.9 / спринт 54)
         assertTrue(inv.indexOf("if (_playing.value) { dropBox(id); staleAfterPlay += id; return }") in 0 until inv.indexOf("requestThumb(id)"))
         val ft = between(vm, "    fun frameThumb(layerId: Int, start: Int, decode: Boolean)", "    /** Ширина / высота рисунков")

@@ -3878,4 +3878,21 @@
     <string name="ui_pressure_transparency_2">压力 → 透明度</string>
     <string name="ui_with_pressure_grain_how_much_texture">开启「压力 → 颗粒」时：用力按压时保留多少纹理（「粉彩」）。未开启时：纹理凹处比画笔颜色更深（「水粉」）</string>
     <string name="ui_pen_only_the_lighter_the_pressure_th">仅限手写笔：压力越轻，笔触越透明。0 为关闭（保留「画笔工作室」中各画笔自己的数值），100 时最轻的触碰几乎看不见。粗细由画笔按压力决定，此设置只控制透明度。马克笔、「描边」和橡皮擦不受影响</string>
+    <string name="ui_to_window">到窗口</string>
+    <string name="ui_long_hold">长按</string>
+    <string name="ui_slide_to_edge">收到边缘</string>
+    <string name="ui_close_color_window">关闭颜色窗口</string>
+    <string name="ui_palm_rejection">防误触（手掌）</string>
+    <string name="ui_like_krita_s_touch_painting_auto_aft">类似 Krita 的「触摸绘画：自动」：手写笔第一次触碰后，手指和手掌不再绘画——手指只用于平移、缩放和旋转画布，双指轻点为「撤销」。如果你同时用手指和手写笔绘画，请关闭此项</string>
+    <string name="ui_how_the_pen_behaves_on_the_size_and_">手写笔在「大小」「不透明」字段和面板滑块上的行为。「按住后」（默认）：用笔滑动会滚动该行，只有在字段上按住笔再拖动时数值才会改变。「长按」更可靠。「立即」与以前相同。画笔行也可以通过左侧的拖动条滚动</string>
+    <string name="ui_a_large_touch_area_counts_as_a_palm_">较大的触摸面积视为手掌：由它开始的笔触会被取消，该触摸不会触发「撤销」。适用于能报告触摸大小的屏幕</string>
+    <string name="ui_palm_by_touch_size">按触摸大小识别手掌</string>
+    <string name="ui_stroke_at_the_canvas_edge_the_layer_">画布边缘的笔触：图层正在扩展到边缘之外，请稍候</string>
+    <string name="ui_pen_response_on_panels">手写笔在面板上的响应</string>
+    <string name="ui_no_finger_drawing_after_pen">使用手写笔后手指不绘画</string>
+    <string name="ui_show_color_window">显示颜色窗口</string>
+    <string name="ui_after_hold">按住后</string>
+    <string name="ui_drag_to_scroll_the_panel">拖动以滚动面板</string>
+    <string name="ui_expanding_layer">正在扩展图层</string>
+    <string name="ui_immediately">立即</string>
 </resources>

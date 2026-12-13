@@ -298,6 +298,26 @@ fun StylusSettingsSection(st: AppSettings) {
             Switch(checked = st.pressureCursor, onCheckedChange = { st.pressureCursor = it; st.saveStylus() })
         }
         Text("Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера", fontSize = 11.sp, color = muted)
+        // 0.8.22: защита от ладони (TouchPaintPolicy) и отклик пера на панелях (PenPanelResponse)
+        Text("Защита от ладони", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Пальцем не рисовать после пера", fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Switch(checked = st.touchPaintAuto, onCheckedChange = { st.touchPaintAuto = it; st.saveStylus() })
+        }
+        Text("Как «Рисование касанием: авто» в Krita: после первого касания пером палец и ладонь больше не рисуют - пальцы только двигают, масштабируют и поворачивают холст, касание двумя пальцами - «Отменить». Выключите, если рисуете и пальцем, и пером", fontSize = 11.sp, color = muted)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ладонь по размеру касания", fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Switch(checked = st.palmContactFilter, onCheckedChange = { st.palmContactFilter = it; st.saveStylus() })
+        }
+        Text("Крупное пятно касания считается ладонью: начатый ею штрих отменяется, касание не делает «Отменить». Работает на экранах, которые сообщают размер касания", fontSize = 11.sp, color = muted)
+        Text("Отклик пера на панелях", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            com.vibetoon.domain.input.PenPanelResponse.LEVELS.forEach { lv ->
+                FilterChip(selected = st.penPanelResponse == lv, onClick = { st.penPanelResponse = lv; st.saveStylus() },
+                    label = { Text(com.vibetoon.domain.input.PenPanelResponse.label(lv), fontSize = 12.sp) })
+            }
+        }
+        Text("Как перо ведёт себя на полях «Размер», «Непр.» и ползунках панелей. «После удержания» (по умолчанию) - свайп пером листает строку, значение меняется, только если подержать перо на поле и повести. «Долгое удержание» - ещё надёжнее. «Сразу» - как раньше. Строку кисти можно листать и за полоску-хват слева", fontSize = 11.sp, color = muted)
         Text("Защита от ладони: вкладка «Жесты» → «Определение касаний»", fontSize = 11.sp, color = muted)
         OutlinedButton(onClick = { st.resetStylus(); curve = PressureCurve.LINEAR }, modifier = Modifier.fillMaxWidth()) { Text("Сбросить настройки пера", fontSize = 13.sp) }
     }
@@ -370,6 +390,15 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
         QuickSwitch("Ластик на обратном конце пера", st.stylusEraserTip) { st.stylusEraserTip = it; st.saveStylus() }
         QuickSwitch("Определение касаний", st.touchDetection) { st.touchDetection = it; st.saveSprint68() }
         QuickSwitch("Рисование пальцем", st.fingerDrawing) { st.fingerDrawing = it; st.saveSprint68() }
+        QuickSwitch("Пальцем не рисовать после пера", st.touchPaintAuto) { st.touchPaintAuto = it; st.saveStylus() }   // 0.8.22
+        QuickSwitch("Ладонь по размеру касания", st.palmContactFilter) { st.palmContactFilter = it; st.saveStylus() }
+        Text("Отклик пера на панелях", fontSize = 13.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            com.vibetoon.domain.input.PenPanelResponse.LEVELS.forEach { lv ->
+                FilterChip(selected = st.penPanelResponse == lv, onClick = { st.penPanelResponse = lv; st.saveStylus() },
+                    label = { Text(com.vibetoon.domain.input.PenPanelResponse.label(lv), fontSize = 11.sp) })
+            }
+        }
         QuickSwitch("Показывать нажим при рисовании", st.pressureHud) { st.pressureHud = it; st.saveStylus() }
         Text("Кривая, кнопка пера и тестовая площадка - в «Настройки» → «Стилус»", fontSize = 11.sp, color = muted)
     }

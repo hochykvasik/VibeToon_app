@@ -959,11 +959,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         RenderHost.view?.setSelection(null)
     }
 
-    /** Автосохранение: через 1.5 с после последней правки. */
+    /**
+     * Автосохранение: через 1.5 с после последней правки. 0.8.22: и не посреди штриха - чтение всего слоя из видеопамяти
+     * и запись PNG (сохранение рисунка) больше не попадают на рисование: пока штрих идёт или перо прижато, запись ждёт
+     * (PaintAutosave), а начатый после паузы штрих не тормозит.
+     */
     private fun markDirty() {
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
-            delay(1500)
+            delay(com.vibetoon.domain.project.PaintAutosave.IDLE_MS)
+            var waited = 0L
+            while (com.vibetoon.domain.project.PaintAutosave.shouldWait(stroker != null || vecLayer >= 0, stylusDown, waited)) {
+                delay(com.vibetoon.domain.project.PaintAutosave.POLL_MS); waited += com.vibetoon.domain.project.PaintAutosave.POLL_MS
+            }
             saveNow()
         }
     }
@@ -3245,6 +3253,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // Пипетка удержанием не конкурирует со штрихом, выделением, костью или деформером.
     private var canvasLongPressClaimed = false
     fun beginCanvasGesture() { canvasLongPressClaimed = false; if (_sizePreview.value != null) hideSizePreview() }
+    /**
+     * 0.8.22: время (uptime, мс) последнего сдвига камеры или слоя жестом (щипок, сдвиг, поворот); 0 - не было.
+     * Наблюдатель касаний двумя/тремя пальцами не делает Undo/Redo, если в его жесте или только что двигали холст.
+     */
+    @Volatile private var lastCanvasTransformAt = 0L
+    fun lastCanvasTransformAt(): Long = lastCanvasTransformAt
     fun isCanvasLongPressClaimed() = canvasLongPressClaimed
     fun finishCanvasGesture(): Boolean {
         RenderHost.view?.setInteractive(false)
@@ -3749,6 +3763,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Два пальца: zoom вокруг центра жеста + сдвиг. */
     fun onTransform(gx: Float, gy: Float, dz: Float, dx: Float, dy: Float, rotDeg: Float = 0f) {
+        lastCanvasTransformAt = SystemClock.uptimeMillis()   // 0.8.22: касание двумя пальцами после щипка - не Undo (TwoFingerTap)
         cancelPendingLasso()
         // Мёртвая зона: поворот включается, когда за жест набралось больше 8°, иначе pinch-zoom дрожит углом.
         var rot = 0f
@@ -4973,6 +4988,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Во время воспроизведения правка слоя отключена.
      */
     fun onTransformLayer(dzX: Float, dzY: Float, rotationDeg: Float, dx: Float, dy: Float) {
+        lastCanvasTransformAt = SystemClock.uptimeMillis()   // 0.8.22: см. TwoFingerTap
         if (_playing.value) return
         val ids = transformTargets().ifEmpty { return }
         if (ids.any { isLockedId(it) }) { lockedNotice(); return }
@@ -12773,7 +12789,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * кисти - защита действует и для растровых инструментов (выделение, заливка), и после штриха пером по слою без
      * пикселей. Наведение (hover) защиту не запускает - иначе щипок камеры не работал бы, пока перо рядом.
      */
-    fun paintStylus(down: Boolean) { stylusDown = down; stylusLast = SystemClock.uptimeMillis() }
+    fun paintStylus(down: Boolean) { stylusDown = down; stylusLast = SystemClock.uptimeMillis(); if (down) penSeen = true }
+    /** 0.8.22: перо уже касалось холста в этом сеансе редактора (TouchPaintPolicy.autoBlocked). */
+    @Volatile private var penSeen = false
+    /**
+     * 0.8.22: палец не начинает рисование - «Пальцем не рисовать после пера» (как «Рисование касанием: авто» в Krita):
+     * после первого касания пером ладонь и пальцы только двигают холст. Перо и мышь не ограничиваются.
+     */
+    fun touchPaintBlocked(isTouch: Boolean): Boolean = com.vibetoon.domain.input.TouchPaintPolicy.autoBlocked(isTouch,
+        runCatching { stylusPrefs().getBoolean(com.vibetoon.domain.input.TouchPaintPolicy.PREF_AUTO, com.vibetoon.domain.input.TouchPaintPolicy.DEFAULT_AUTO) }
+            .getOrDefault(com.vibetoon.domain.input.TouchPaintPolicy.DEFAULT_AUTO), penSeen)
     fun paintPalmBlocked(): Boolean = com.vibetoon.domain.input.EditorInputPolicy.palmBlocked(stylusDown, stylusLast, SystemClock.uptimeMillis())
     /** 0.8.0: перо прижато (наблюдатель контакта на холсте) - для перехода от штриха к жесту пальцами (StrokeGestureHandoff). */
     fun stylusIsDown(): Boolean = stylusDown
@@ -13084,7 +13109,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val o = cover.overscanRegion(canvasW, canvasH)
             cover.planRegion(q, size[0], size[1], minOf(o[0], c.first.toDouble()), minOf(o[1], c.second.toDouble()),
                 maxOf(o[2], c.first.toDouble()), maxOf(o[3], c.second.toDouble()))
-                ?.takeIf { !inside || cover.worthGrowing(it) }
+                // 0.8.22: поле в несколько пикселей (округление, предел стороны 2048) не расширяет слой и за краем текстуры:
+                // раньше такие мазки каждый раз запускали расширение (окно «Создаём слой») на 1-4 пикселя
+                ?.takeIf { cover.worthGrowing(it) }
         } ?: return false
         val grown = com.vibetoon.domain.raster.LayerCanvasCover.grownMedia(m, size[0], size[1], pad) ?: return false
         val replay = GrowReplay(id, floatArrayOf(sx, sy, pressure))
@@ -13135,6 +13162,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pid = projectId
         val view = RenderHost.view
         if (pid == null || view == null) { finishGrow(replay, null); return }
+        _layerGrowing.value = true
         _selectionExtractBusy.value = true
         viewModelScope.launch {
             var note: String? = null
@@ -13207,6 +13235,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Log.w("VT/Paint", "grow layer ${m.id} failed", t)
                 note = "Не удалось расширить слой: мазок остаётся в прежних границах"
             } finally {
+                _layerGrowing.value = false
                 if (!rasterRecoveryRequired) _selectionExtractBusy.value = false
                 finishGrow(replay, note)
             }
@@ -13222,6 +13251,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val files = (m.cells.map { it.file } + m.file).distinct()
         val names = LinkedHashMap<String, String>()
         for (f in files) names[f] = "assets/" + newCellName(m)
+        _layerGrowing.value = true
         _selectionExtractBusy.value = true
         viewModelScope.launch {
             var note: String? = null
@@ -13274,6 +13304,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 cellNamesInFlight.removeAll(names.values.map { it.removePrefix("assets/") }.toSet())
                 if (!published) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { names.values.forEach { runCatching { projects.fileOf(pid, it).delete() } } }
+                _layerGrowing.value = false
                 _selectionExtractBusy.value = false
                 finishGrow(replay, note)
             }
@@ -13904,6 +13935,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     MediaItem(id, MediaKind.IMAGE, "Рисунок $count", "assets/$fileName", bw, bh, 0f, 0f, canvasW.toFloat(), canvasH.toFloat())
                 }
                 if (projectId != pid || closing) return@launch
+                // 0.8.22: размер текстуры известен (её только что загрузили) - рисовать можно сразу, без «Слой готовится»
+                // и без запроса размера у GL через 400 мс (как в addBlankLayer)
+                paintSizes[item.id] = intArrayOf(bw, bh)
                 checkpoint("add", force = true)
                 media += item
                 rebuildLayers()
@@ -13913,8 +13947,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 selectLayer(item.id)
                 markDirty()
                 _state.value = UiState.Message("Новый слой «${item.name}»: рисуйте кистью")
-                delay(400)
-                requestPaintSize(item.id)
             } catch (t: Throwable) {
                 Log.e("VT/Paint", "add paint layer failed", t)
                 _state.value = UiState.Error(t.message ?: "Не удалось создать слой")
@@ -15995,6 +16027,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _selectionExtractBusy = MutableStateFlow(false)
     val selectionExtractBusy: StateFlow<Boolean> = _selectionExtractBusy.asStateFlow()
+    /**
+     * 0.8.22: занятость - расширение слоя за край холста (мазок у края или за текстурой). Окно «Расширяем слой» видно,
+     * только если расширение идёт дольше [com.vibetoon.domain.ui.BusyNotice.GROW_DIALOG_DELAY_MS]: короткое расширение
+     * больше не мигает окном после штриха (касания при этом всё равно не проходят на панели).
+     */
+    private val _layerGrowing = MutableStateFlow(false)
+    val layerGrowing: StateFlow<Boolean> = _layerGrowing.asStateFlow()
 
     /** У переносов и отделения общий набор ограничений, но причина отказа показывается отдельно. */
     private fun selectionSourceRejection(src: MediaItem, separating: Boolean = true): com.vibetoon.domain.raster.SelectionSourcePolicy.Reason? {
@@ -17683,8 +17722,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.8.4: миниатюра заказывается сразу (строка панели могла уже прекратить попытки) - новый слой и нарисованный
         // кадр видны на таймлайне без перезапуска; плитка показанного рисунка обновится вместе с ней
         thumbRetries.remove(id)
-        viewModelScope.launch { requestThumb(id) }
+        // 0.8.22: заказы миниатюры одного слоя сливаются в один, и GL-чтение не идёт посреди следующего штриха
+        // (быстрые штрихи подряд раньше заказывали миниатюру после каждого - чтение текстуры попадало на рисование)
+        thumbJobs.remove(id)?.cancel()
+        thumbJobs[id] = viewModelScope.launch {
+            var waited = 0L
+            while (com.vibetoon.domain.project.PaintAutosave.thumbShouldWait(stroker != null, stylusDown, waited)) {
+                delay(com.vibetoon.domain.project.PaintAutosave.POLL_MS); waited += com.vibetoon.domain.project.PaintAutosave.POLL_MS
+            }
+            thumbJobs.remove(id)
+            requestThumb(id)
+        }
     }
+    private val thumbJobs = java.util.concurrent.ConcurrentHashMap<Int, kotlinx.coroutines.Job>()
 
     /** 0.5.9: время последнего шага протяжки плейхеда ([scrubTo]); 0 - протяжки не было. */
     private var scrubMoveAt = 0L
