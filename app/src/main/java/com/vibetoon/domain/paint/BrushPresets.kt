@@ -83,38 +83,51 @@ object BrushPresets {
      * работают в конструкторе кистей, в .vtbrush/QR и в превью как обычные. «Обводка» - свой тип штампа (BrushType.OUTLINE):
      * внутри цвет кисти, снаружи кайма темнее; круг одним штрихом остаётся одним контуром без завитков.
      */
+    /** 0.8.19: шаг штампов «Обводки» (0.8.17-0.8.18 - 0.06). */
+    const val OUTLINE_SPACING = 0.1f
+
     val added0817: List<BrushPreset> = listOf(
-        BrushPreset("outline", "Обводка", BrushParams(size = 28f, spacing = 0.06f, minSizePercent = 0.45f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
+        // 0.8.19: шаг 0.1 вместо 0.06 - на 40 % меньше штампов у быстрого штриха пером; край поля - объединение кругов,
+        // волна края от шага s - s^2/(8r): < 0.15 px снаружи и у каймы при любом радиусе (OUTLINE_SPACING, Release0819Test)
+        BrushPreset("outline", "Обводка", BrushParams(size = 28f, spacing = OUTLINE_SPACING, minSizePercent = 0.45f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
             presetId = "outline", ext = BrushExtras(type = BrushType.OUTLINE))),
         // 0.8.18: мягкие полупрозрачные наплывы - малый flow копится к середине, мокрая кайма у края, зерно бумаги на холсте
         BrushPreset("watercolor", "Акварель", BrushParams(size = 70f, spacing = 0.12f, minSizePercent = 0.55f, flow = 0.3f, opacity = 0.9f, hardness = 0.5f,
             mode = StrokeMode.ACCUMULATE, grain = GrainKind.PAPER, grainMode = GrainMode.CANVAS, grainScale = 1.4f, grainContrast = 1.1f, presetId = "watercolor",
             ext = BrushExtras(type = BrushType.WATERCOLOR, jitterSize = 0.08f, jitterOpacity = 0.15f))),
-        // 0.8.18: плотный скошенный штрих с волокнами подсохшего маркера вдоль движения (GrainGl.GL_ALONG), край без дыр
-        BrushPreset("dry_marker", "Сухой маркер", BrushParams(size = 40f, spacing = 0.06f, minSizePercent = 0.85f, flow = 1f, hardness = 0.92f, mode = StrokeMode.CAP_OPACITY,
+        // 0.8.18: плотный скошенный штрих с волокнами подсохшего маркера вдоль движения, край без дыр.
+        // 0.8.19: волокна в координатах штриха (GrainGl.GL_STROKE) - непрерывно изгибаются, без полос-кусков и лесенки;
+        // мягкие (низкий контраст, «Объём текстуры» - тон, а не прозрачные полосы), край сглажен
+        BrushPreset("dry_marker", "Сухой маркер", BrushParams(size = 40f, spacing = 0.06f, minSizePercent = 0.85f, flow = 1f, hardness = 0.85f, mode = StrokeMode.CAP_OPACITY,
             roundness = 0.58f, rotation = DabRotation.TRAJECTORY, grain = GrainKind.STREAKS, grainMode = GrainMode.MOVING,
-            grainScale = 1f, grainContrast = 1.3f, presetId = "dry_marker",
-            ext = BrushExtras(endOpacity = 0.35f, endLengthPx = 70f))),
+            grainScale = 1.25f, grainContrast = 0.85f, presetId = "dry_marker",
+            ext = BrushExtras(endOpacity = 0.35f, endLengthPx = 70f, grainShade = 0.55f))),
         BrushPreset("gpen", "G-перо", BrushParams(size = 12f, spacing = 0.05f, minSizePercent = 0.02f, hardness = 1f, mode = StrokeMode.CAP_OPACITY, taperPx = 24f,
             presetId = "gpen", ext = BrushExtras(startThickness = 0.1f, startLengthPx = 30f, endThickness = 0.05f, endLengthPx = 60f, pressureGamma = 1.3f))),
-        // 0.8.18: пастель (мел) - белые крапинки по всему мазку, зерно неподвижно на холсте (без дыр кусками)
+        // 0.8.18: пастель (мел) - белые крапинки по всему мазку, зерно неподвижно на холсте (без дыр кусками).
+        // 0.8.19: слабый нажим - рассыпчато и зернисто, сильный - насыщенно («Нажим → зерно», «Нажим → непрозрачность»)
         BrushPreset("chalk", "Пастель", BrushParams(size = 34f, spacing = 0.08f, minSizePercent = 0.6f, flow = 0.95f, hardness = 0.7f, mode = StrokeMode.CAP_OPACITY,
             grain = GrainKind.CHALK, grainMode = GrainMode.CANVAS, grainScale = 1f, grainContrast = 1.1f, presetId = "chalk",
-            ext = BrushExtras(jitterSize = 0.06f))),
-        // 0.8.18: гуашь - плотный укрывистый мазок, волокна щетины и рваный фактурный край (встроенный кончик)
+            ext = BrushExtras(jitterSize = 0.06f, pressureGrain = 0.9f, pressureOpacity = 0.3f))),
+        // 0.8.18: гуашь - плотный укрывистый мазок, волокна щетины и рваный фактурный край (встроенный кончик).
+        // 0.8.19: объём - следы щетины по пути штриха как рельеф (впадины темнее), краска остаётся плотной
         BrushPreset("gouache", "Гуашь", BrushParams(size = 46f, spacing = 0.05f, minSizePercent = 0.75f, flow = 1f, opacity = 1f, hardness = 0.9f,
-            mode = StrokeMode.CAP_OPACITY, rotation = DabRotation.TRAJECTORY, presetId = "gouache",
-            ext = BrushExtras(tipId = BuiltinBrushTextures.BRISTLE.id, tipStrength = 1f))),
-        // 0.8.18: уголь - плотная середина, крошащийся зернистый край, мягкие начало и конец
-        BrushPreset("charcoal", "Уголь", BrushParams(size = 28f, spacing = 0.06f, minSizePercent = 0.45f, flow = 0.6f, hardness = 0.6f, mode = StrokeMode.ACCUMULATE,
+            mode = StrokeMode.CAP_OPACITY, rotation = DabRotation.TRAJECTORY, grain = GrainKind.STREAKS, grainMode = GrainMode.MOVING,
+            grainScale = 1.4f, grainContrast = 1f, presetId = "gouache",
+            ext = BrushExtras(tipId = BuiltinBrushTextures.BRISTLE.id, tipStrength = 1f, grainShade = 0.75f))),
+        // 0.8.18: уголь - плотная середина, крошащийся зернистый край, мягкие начало и конец.
+        // 0.8.19: не «маркер с текстурой сверху»: лёгкий нажим - рассыпчатое зерно с просветами, которые не
+        // закрашиваются повторными штампами; сильный - плотнее и темнее (нажим меняет зерно и непрозрачность)
+        BrushPreset("charcoal", "Уголь", BrushParams(size = 28f, spacing = 0.06f, minSizePercent = 0.45f, flow = 0.45f, hardness = 0.6f, mode = StrokeMode.ACCUMULATE,
             grain = GrainKind.PENCIL, grainMode = GrainMode.CANVAS, grainScale = 0.8f, grainContrast = 1.35f, presetId = "charcoal",
-            ext = BrushExtras(tipId = BuiltinBrushTextures.CHARCOAL.id, tipStrength = 1f, jitterSize = 0.1f,
+            ext = BrushExtras(tipId = BuiltinBrushTextures.CHARCOAL.id, tipStrength = 1f, jitterSize = 0.1f, pressureGrain = 1f, pressureOpacity = 0.45f,
                 startThickness = 0.5f, startLengthPx = 30f, endThickness = 0.4f, endOpacity = 0.5f, endLengthPx = 60f))),
         BrushPreset("splatter", "Брызги", BrushParams(size = 60f, spacing = 0.6f, minSizePercent = 0.3f, hardness = 0.9f, mode = StrokeMode.CAP_OPACITY, presetId = "splatter",
             ext = BrushExtras(jitterVertical = 1.5f, jitterSize = 0.8f, jitterSpacing = 0.6f, jitterOpacity = 0.3f))),
-        // 0.8.18: чёткие линии без полупрозрачных промежутков - наложение штрихов не темнеет пятнами
+        // 0.8.18: чёткие линии без полупрозрачных промежутков - наложение штрихов не темнеет пятнами.
+        // 0.8.19: сетка в координатах штриха (GrainGl.GL_HATCH_CROSS) - изгибается и поворачивается вместе со штрихом
         BrushPreset("crosshatch", "Перекрёстная штриховка", BrushParams(size = 70f, spacing = 0.12f, minSizePercent = 1f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
-            grain = GrainKind.CROSSHATCH, grainMode = GrainMode.CANVAS, grainContrast = 1.6f, presetId = "crosshatch")),
+            grain = GrainKind.CROSSHATCH, grainMode = GrainMode.MOVING, rotation = DabRotation.TRAJECTORY, grainContrast = 1.6f, presetId = "crosshatch")),
         BrushPreset("soft_glow", "Мягкое свечение", BrushParams(size = 90f, spacing = 0.1f, minSizePercent = 0.5f, flow = 0.22f, opacity = 0.85f, hardness = 0f,
             mode = StrokeMode.ACCUMULATE, presetId = "soft_glow", ext = BrushExtras(blend = BrushBlend.ADD))),
         BrushPreset("ribbon", "Лента", BrushParams(size = 32f, spacing = 0.04f, minSizePercent = 0.6f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,

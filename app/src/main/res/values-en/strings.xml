@@ -3871,4 +3871,7 @@
     <string name="ui_repeats_total_frames_s">Repeats: {} · total {} frames ({} s)</string>
     <string name="ui_the_length_is_rounded_to_whole_cycle">The length is rounded to whole cycles: the end meets the start seamlessly</string>
     <string name="ui_enter_a_length_greater_than_zero_at_">Enter a length greater than zero (at most {} cycles)</string>
+    <string name="ui_texture_volume">Texture volume</string>
+    <string name="ui_pressure_grain">Pressure → grain</string>
+    <string name="ui_works_with_grainy_brushes_pencil_cha">Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache</string>
 </resources>

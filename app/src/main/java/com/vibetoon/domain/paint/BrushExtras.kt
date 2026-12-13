@@ -30,6 +30,10 @@ enum class PatternMode(val gl: Int) { CANVAS(1), DAB(2) }
  * [patternAngleDeg], [patternOffsetX]/[patternOffsetY] (px), [patternSmoothing].
  * Динамика: [speedSize] (-100..1000, 100 - нейтрально, см. [SpeedThickness]), [speedOpacity], [speedBlur],
  * [pressureOpacity], [pressureBlur], [pressureGamma] (подстройка нажима).
+ * 0.8.19: [pressureGrain] - нажим меняет зерно (как в Krita): слабый нажим - рассыпчатая, зернистая текстура (краска
+ * ложится только на «вершины» зерна, к краю штампа - ещё реже), сильный - насыщенная, плотная. [grainShade] - объём
+ * текстуры: зерно становится рельефом - густая краска закрывает впадины (покрытие тянется к 1), а впадины темнее
+ * цвета кисти (фактура гуаши, мягкие волокна сухого маркера) вместо прозрачных дыр.
  * Настройки: [minSizePx]/[maxSizePx] - пределы толщины, [blend] - режим смешивания.
  */
 data class BrushExtras(
@@ -71,6 +75,8 @@ data class BrushExtras(
     val pressureOpacity: Float = 0f,
     val pressureBlur: Float = 0f,
     val pressureGamma: Float = 1f,
+    val pressureGrain: Float = 0f,
+    val grainShade: Float = 0f,
     val minSizePx: Float = BrushMath.MIN_SIZE,
     val maxSizePx: Float = BrushMath.MAX_SIZE,
     val blend: BrushBlend = BrushBlend.NORMAL
@@ -114,6 +120,7 @@ data class BrushExtras(
                 speedOpacity = e.speedOpacity.coerceIn(SpeedThickness.MIN, SpeedThickness.SLIDER_MAX),
                 speedBlur = f(e.speedBlur, 0f, 1f, 0f), pressureOpacity = f(e.pressureOpacity, 0f, 1f, 0f),
                 pressureBlur = f(e.pressureBlur, 0f, 1f, 0f), pressureGamma = f(e.pressureGamma, 0.2f, 5f, 1f),
+                pressureGrain = f(e.pressureGrain, 0f, 1f, 0f), grainShade = f(e.grainShade, 0f, 1f, 0f),
                 minSizePx = minOf(lo, hi), maxSizePx = maxOf(lo, hi)
             )
         }

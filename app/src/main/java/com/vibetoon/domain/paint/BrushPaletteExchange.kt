@@ -100,6 +100,7 @@ object BrushExchange {
         if (e.speedOpacity != d.speedOpacity) m["speedOpacity"] = e.speedOpacity
         put("speedBlur", e.speedBlur, d.speedBlur); put("pressureOpacity", e.pressureOpacity, d.pressureOpacity)
         put("pressureBlur", e.pressureBlur, d.pressureBlur); put("pressureGamma", e.pressureGamma, d.pressureGamma)
+        put("pressureGrain", e.pressureGrain, d.pressureGrain); put("grainShade", e.grainShade, d.grainShade)   // 0.8.19
         put("minSize", e.minSizePx, d.minSizePx); put("maxSize", e.maxSizePx, d.maxSizePx)
         if (e.blend != d.blend) m["blend"] = e.blend.name
         return m
@@ -162,6 +163,8 @@ object BrushExchange {
             pressureOpacity = n("pressureOpacity", 0f, 0f, 1f) ?: return null,
             pressureBlur = n("pressureBlur", 0f, 0f, 1f) ?: return null,
             pressureGamma = n("pressureGamma", 1f, 0.2f, 5f) ?: return null,
+            pressureGrain = n("pressureGrain", 0f, 0f, 1f) ?: return null,
+            grainShade = n("grainShade", 0f, 0f, 1f) ?: return null,
             minSizePx = n("minSize", d.minSizePx, BrushMath.MIN_SIZE, BrushMath.MAX_SIZE) ?: return null,
             maxSizePx = n("maxSize", d.maxSizePx, BrushMath.MIN_SIZE, BrushMath.MAX_SIZE) ?: return null,
             blend = enumOf(o["blend"], d.blend) ?: return null
@@ -304,7 +307,8 @@ object BrushExchange {
             out += BrushPreset(id, cleanTitle(m["title"] as? String, if (params.mode == StrokeMode.ERASE) "Свой ластик" else "Своя кисть"), params)
         }
         val used = referencedTextures(out)
-        val tex = textures.filterKeys { it in used }
+        // 0.8.19: встроенный кончик/узор, пришедший картинкой (файл, QR), - не копия в своих текстурах: он есть в приложении
+        val tex = textures.filterKeys { it in used && !BuiltinBrushTextures.isBuiltin(it) }
         return if (out.isEmpty()) BrushImport(emptyList(), emptyMap(), skipped, badTex, ExchangeError.NO_BRUSHES) else BrushImport(out, tex, skipped, badTex, null)
     }
 

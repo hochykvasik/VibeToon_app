@@ -3456,6 +3456,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Длина цикла, секунд" to R.string.ui_cycle_length_seconds,
     "Длина цикла, кадров" to R.string.ui_cycle_length_frames,
     "Длина округляется до целых циклов: стык конца и начала совпадает" to R.string.ui_the_length_is_rounded_to_whole_cycle,
+    "Объём текстуры" to R.string.ui_texture_volume,
+    "Нажим → зерно" to R.string.ui_pressure_grain,
+    "Действует у кисти с зерном: карандаш, уголь, пастель, сухой маркер, гуашь" to R.string.ui_works_with_grainy_brushes_pencil_cha,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

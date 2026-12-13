@@ -86,13 +86,25 @@ object BrushPreviewPlan {
     }
 
     /**
-     * 0.8.18: цвет мини-мазка в меню кистей (RGB 0..1). Все кисти - чёрные, «Обводка» - светло-голубая: чёрная заливка
-     * с «тёмной» каймой сливалась в сплошное пятно, и по значку было не понять, что это обводка.
+     * 0.8.18: цвет мини-мазка в меню кистей (RGB 0..1). Все кисти - чёрные. 0.8.19: «Обводка» - строго чёрно-белая:
+     * внутри светло-серая заливка, снаружи чёрный контур ([previewGpu] делает кайму чёрной). Раньше была голубой -
+     * в меню из чёрных значков она выглядела цветной кистью.
      */
     fun previewRgb(p: BrushParams): FloatArray =
-        if (p.ext.type == BrushType.OUTLINE && p.mode != StrokeMode.ERASE) OUTLINE_PREVIEW.copyOf() else floatArrayOf(0f, 0f, 0f)
+        if (isOutline(p)) floatArrayOf(OUTLINE_FILL, OUTLINE_FILL, OUTLINE_FILL) else floatArrayOf(0f, 0f, 0f)
 
-    private val OUTLINE_PREVIEW = floatArrayOf(0.49f, 0.78f, 1f)
+    /** Серый заливки «Обводки» в превью (0..1): светлый, но отличимый от белого фона меню. */
+    const val OUTLINE_FILL = 0.9f
+
+    private fun isOutline(p: BrushParams) = p.ext.type == BrushType.OUTLINE && p.mode != StrokeMode.ERASE
+
+    /**
+     * 0.8.19: параметры GPU для мини-мазка: у «Обводки» кайма чёрная (затемнение 1), чтобы значок был чёрно-белым при любом
+     * затемнении каймы на холсте. У остальных кистей - как есть (тот же объект).
+     */
+    fun previewGpu(p: BrushParams, g: BrushGpu.Gpu?): BrushGpu.Gpu? =
+        if (g == null || !isOutline(p)) g
+        else BrushGpu.Gpu(g.ext.copyOf().also { it[BrushGpu.OUTLINE_DARK] = 1f }, g.tip, g.pattern)
 
     /**
      * Ключ превью: меняется, когда меняется что-то видимое в мини-мазке (не цвет кисти - превью чёрное). По нему

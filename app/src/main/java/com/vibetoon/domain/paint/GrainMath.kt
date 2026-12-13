@@ -36,16 +36,54 @@ enum class GrainKind(val gl: Int, val title: String) {
 object GrainGl {
     const val GL_FIXED = 3
     const val GL_ALONG = 4
+    /**
+     * 0.8.19: текстура зерна в координатах штриха: X - длина пути от начала штриха, Y - поперёк (оси штампа,
+     * повёрнутого по касательной). Соседние штампы берут одно и то же зерно - волокна сухого маркера и гуаши
+     * непрерывно изгибаются вместе со штрихом, без полос-кусков и без маски полосы (край штриха гладкий).
+     */
+    const val GL_STROKE = 5
+    /** 0.8.19: штриховка «═» - процедурные параллельные линии вдоль штриха (как грабли): изгибаются и поворачиваются за пером. */
+    const val GL_HATCH_ALONG = 6
+    /** 0.8.19: штриховка «║» - процедурные штрихи поперёк пути через равный шаг по длине пути, каждый рисует один штамп. */
+    const val GL_HATCH_ACROSS = 7
+    /** 0.8.19: перекрёстная штриховка - диагонали ±45° в координатах штриха (сетка изгибается вместе со штрихом). */
+    const val GL_HATCH_CROSS = 8
+
+    /** Период линий штриховки (px) при масштабе зерна 1 - как у текстуры линий (8 px). */
+    const val HATCH_PERIOD = 8f
+
+    /** Поля HUE/SAT штампа свободны (нет разброса цвета) - в них можно передать путь штриха и нажим. */
+    fun auxFree(p: BrushParams): Boolean = p.ext.jitterHue <= 0f && p.ext.jitterSaturation <= 0f && p.ext.jitterBrightness <= 0f
+
+    private fun grainOn(p: BrushParams) = p.grain != GrainKind.NONE && p.grainMode != GrainMode.NONE
 
     fun mode(p: BrushParams): Int {
-        if (p.grain == GrainKind.NONE || p.grainMode == GrainMode.NONE) return p.grainMode.gl
+        if (!grainOn(p)) return p.grainMode.gl
         val traj = p.rotation == DabRotation.TRAJECTORY
+        val moving = p.grainMode == GrainMode.MOVING && traj
+        val aux = auxFree(p)
         return when {
             p.grainMode == GrainMode.CANVAS && p.rotation == DabRotation.RANDOM -> GL_FIXED
-            p.grainMode == GrainMode.MOVING && traj && (p.grain == GrainKind.HLINES || p.grain == GrainKind.STREAKS) -> GL_ALONG
-            p.grainMode == GrainMode.MOVING && traj && (p.grain == GrainKind.VLINES || p.grain == GrainKind.CROSSHATCH) -> GL_FIXED
+            // 0.8.19: штриховки и волокна по пути штриха (нужны путь и нажим в штампе - без разброса цвета)
+            moving && aux && p.grain == GrainKind.HLINES -> GL_HATCH_ALONG
+            moving && aux && p.grain == GrainKind.VLINES -> GL_HATCH_ACROSS
+            moving && aux && p.grain == GrainKind.CROSSHATCH -> GL_HATCH_CROSS
+            moving && aux && p.grain == GrainKind.STREAKS -> GL_STROKE
+            // с разбросом цвета - как в 0.8.18
+            moving && (p.grain == GrainKind.HLINES || p.grain == GrainKind.STREAKS) -> GL_ALONG
+            moving && (p.grain == GrainKind.VLINES || p.grain == GrainKind.CROSSHATCH) -> GL_FIXED
             else -> p.grainMode.gl
         }
+    }
+
+    /** Процедурная штриховка (линии считает шейдер, а не текстура). */
+    fun isHatch(p: BrushParams): Boolean = mode(p) in GL_HATCH_ALONG..GL_HATCH_CROSS
+
+    /** Штампы несут путь штриха и нажим ([DabStroker.ARC]/[DabStroker.PRESSURE]): штриховки, зерно по штриху, «Нажим → зерно». */
+    fun usesAux(p: BrushParams): Boolean {
+        if (!auxFree(p) || !grainOn(p)) return false
+        val m = mode(p)
+        return m in GL_STROKE..GL_HATCH_CROSS || p.ext.pressureGrain > 0f
     }
 
     /**

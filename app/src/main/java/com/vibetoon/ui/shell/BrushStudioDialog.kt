@@ -303,6 +303,9 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Param("Смещение Y", e.patternOffsetY, -512f..512f, "${e.patternOffsetY.roundToInt()} px", 1f) { v -> ext { it.copy(patternOffsetY = v) } }
                 Param("Сглаживание узора", e.patternSmoothing, 0f..1f, pct(e.patternSmoothing)) { v -> ext { it.copy(patternSmoothing = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.PATTERN)
+                // 0.8.19: объём зерна - впадины текстуры темнее цвета кисти (фактура гуаши)
+                Param("Объём текстуры", e.grainShade, 0f..1f, pct(e.grainShade)) { v -> ext { it.copy(grainShade = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.GRAIN)
             }
             5 -> {
                 val speedMax = SpeedThickness.maxFor(p).toFloat()
@@ -313,6 +316,9 @@ fun BrushStudioDialog(vm: MainViewModel) {
                 Param("Нажим → толщина", 1f - p.minSizePercent, 0f..1f, pct(1f - p.minSizePercent)) { v -> edit { it.copy(minSizePercent = 1f - v) } }
                 Param("Нажим → непрозрачность", e.pressureOpacity, 0f..1f, pct(e.pressureOpacity)) { v -> ext { it.copy(pressureOpacity = v) } }
                 Param("Нажим → размытие", e.pressureBlur, 0f..1f, pct(e.pressureBlur)) { v -> ext { it.copy(pressureBlur = v) } }
+                // 0.8.19: слабый нажим - рассыпчатое зерно, сильный - насыщенное (уголь, пастель)
+                Param("Нажим → зерно", e.pressureGrain, 0f..1f, pct(e.pressureGrain)) { v -> ext { it.copy(pressureGrain = v) } }
+                Why(com.vibetoon.domain.paint.BrushParamLinks.Key.GRAIN)
                 Param("Подстройка нажима", e.pressureGamma, 0.2f..5f, "%.2f".format(java.util.Locale.ROOT, e.pressureGamma)) { v -> ext { it.copy(pressureGamma = v) } }
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.PRESSURE)
             }

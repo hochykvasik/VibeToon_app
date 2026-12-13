@@ -87,7 +87,8 @@ public:
     // Настройки формы и зерна кисти (остальное - режим, цвет, непрозрачность - передаётся отдельно).
     // shape: 0 - круг, 1 - квадрат. grainKind: 0 - нет, 1 - карандаш, 2 - скринтон, 3 - бумага.
     // grainMode: 0 - нет, 1 - зерно едет со штампом, 2 - зерно неподвижно в координатах холста (слоя):
-    //   grainUV = worldPos / (grainTextureSize * grainScale); 0.8.18: 3 - на холсте без поворота, 4 - вдоль штриха (GrainGl).
+    //   grainUV = worldPos / (grainTextureSize * grainScale); 0.8.18: 3 - на холсте без поворота, 4 - вдоль штриха (GrainGl);
+    //   0.8.19: 5 - зерно в координатах штриха, 6/7/8 - процедурные штриховки «═», «║», перекрёстная (нужен ext.aux).
     struct BrushPreset {
         int shape = 0;
         float hardness = 0.85f;
@@ -395,6 +396,7 @@ private:
         GLint tip = -1, tipStrength = -1, tipAspect = -1, shapeSmooth = -1, pat = -1, patMode = -1, patStrength = -1, patLower = -1;
         GLint patScale = -1, patAngle = -1, patSmooth = -1, patOff = -1, patSize = -1, type = -1, hsv = -1;
         GLint outlineRing = -1, grainSlab = -1;   // 0.8.18
+        GLint aux = -1, pressureGrain = -1, grainShade = -1, hatchSpacing = -1, hatchQuad = -1;   // 0.8.19
     } uDabX_;
     BrushPreset paintPreset_;
     bool paintInit();

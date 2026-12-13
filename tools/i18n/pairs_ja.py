@@ -2607,7 +2607,7 @@ The "Pattern texture" tab: "Pattern" → "Choose image…". "Canvas" keeps the p
 The "Dynamics" tab: "Speed → thickness", "Speed → opacity", "Speed → blur" depend on how fast you draw. "Pressure → thickness", "Pressure → opacity" and "Pressure adjustment" work only with a pen: a finger has no pressure.|「ダイナミクス」タブ：「速度 → 太さ」、「速度 → 不透明度」、「速度 → ぼかし」は描く速さで変わります。「筆圧 → 太さ」、「筆圧 → 不透明度」、「筆圧の調整」はペンでのみ働きます：指には筆圧がありません。
 The "Settings" tab: "Min thickness" and "Max thickness" limit the stamp at any pressure and speed; "Blend mode" is how the stroke lies on the drawing: "Normal", "Add", "Screen", "Behind".|「設定」タブ：「最小の太さ」と「最大の太さ」はどの筆圧・速度でもスタンプを制限します。「描画モード」はストロークが絵にどう重なるかです：「通常」、「加算」、「スクリーン」、「背面」。
 Sandbox|試し描き
-Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.|白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。 縦向きでは「試し描きを折りたたむ」で領域を隠し、スライダーの場所を広げます。
+Draw on the white area - this is the sandbox: the stroke uses the draft brush and the project does not change. After any slider the test strokes redraw by themselves. "Clear" wipes the area, "Reset brush" restores all parameters to defaults. In portrait, "Collapse sandbox" hides the area - more room for the sliders.|白い領域に描いてみましょう。ここが試し描き用キャンバスです：ストロークには下書きのブラシが使われ、プロジェクトは変わりません。スライダーを動かすとテスト用のストロークが自動で描き直されます。「クリア」で領域を消し、「ブラシをリセット」ですべてのパラメーターを初期値に戻します。縦向きでは「試し描きを折りたたむ」で領域を隠し、スライダーの場所を広げます。
 brush studio, the white area|ブラシスタジオ、白い領域
 below the sandbox|試し描きの下
 Save and draw|保存して描く
@@ -3135,7 +3135,7 @@ When a drawing of a frame-by-frame layer gets shorter (“−”, the frame hand
 Drawing length: {} · following drawings pulled up ({})|絵の長さ：{} · 後ろの絵を詰めました（{}）
 Could not create the project|プロジェクトを作成できませんでした
 The studio opens on the brush you are drawing with (a built-in one becomes a copy). The top row: “New” (+) creates a brush from the current settings, “Duplicate” (two pages) copies the selected one, “Delete” (trash can) removes it. Edits are a draft: “Save” writes them, and “Done” also saves anything unsaved and closes the window.|スタジオは今描いているブラシで開きます（内蔵ブラシはコピーになります）。上の列：「新規」（＋）は現在の設定からブラシを作成し、「複製」（2枚のページ）は選択中のブラシをコピーし、「削除」（ゴミ箱）は削除します。編集は下書きです：「保存」で書き込み、「完了」も未保存の内容を保存してウィンドウを閉じます。
-The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.|矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」- 選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。こうしてブラシを共有したり、別のデバイスに移したりします。
+The “Export…” arrow offers: “To file (.vtbrush)” - the selected brush with its tip and pattern images, “All custom brushes to file (.vtbrush)” or “To QR code”. The “Import…” arrow: “From file (.vtbrush)” or “From QR code (picture)”. This is how you share brushes and move them to another device.|矢印「書き出し…」の選択肢：「ファイルへ（.vtbrush）」――選択中のブラシを先端とパターンの画像ごと、「すべてのカスタムブラシをファイルへ（.vtbrush）」、「QR コードへ」。矢印「読み込む…」：「ファイルから（.vtbrush）」または「QR コードから（画像）」。こうしてブラシを共有したり、別のデバイスに移したりします。
 “To QR code” shows the QR code of the selected brush: another device scans it right off the screen, and the picture can be shared or saved. “From QR code (picture)” reads a QR code from a camera shot or a picture and selects the brush right away. A large texture does not fit in a QR code - a .vtbrush file carries the brush with it.|「QR コードへ」で選択中のブラシの QR コードを表示します：別のデバイスで画面から直接読み取れ、画像として共有・保存もできます。「QR コードから（画像）」でカメラの写真や画像から QR コードを読み取り、そのブラシをすぐに選択します。大きなテクスチャは QR コードに入りません。.vtbrush ファイルならテクスチャごとブラシを運べます。
 Import brushes|ブラシの読み込み
 Export brushes|ブラシの書き出し
@@ -3182,15 +3182,15 @@ To all frames|全フレームに
 On all frames|全フレーム
 To selected frames ({})|選択したフレームに（{}）
 On frames: {}|フレーム数：{}
-Effect “{}” - on all frames of the layer|エフェクト「{}」- レイヤーの全フレームに適用
-Effect “{}” - on selected frames: {}|エフェクト「{}」- 選択したフレームに適用：{}
+Effect “{}” - on all frames of the layer|エフェクト「{}」――レイヤーの全フレームに適用
+Effect “{}” - on selected frames: {}|エフェクト「{}」――選択したフレームに適用：{}
 Per-frame effects are for frame-by-frame layers, not groups|フレームごとのエフェクトはコマ撮りレイヤー用で、グループには使えません
-Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second|レイヤーに描けません：レイヤーの絵がビデオメモリに読み込まれていません。再読み込み中です - 1秒後にもう一度お試しください
+Layer not ready for drawing: the layer's drawing is not loaded into video memory. Reloading it - try again in a second|レイヤーに描けません：レイヤーの絵がビデオメモリに読み込まれていません。再読み込み中です――1秒後にもう一度お試しください
 Layer not ready for drawing: the canvas is still starting. Try again in a second|レイヤーに描けません：キャンバスがまだ起動中です。1秒後にもう一度お試しください
 Layer not ready for drawing: not enough video memory for the stroke buffer. Close other apps or make the layer smaller|レイヤーに描けません：ストロークバッファ用のビデオメモリが足りません。他のアプリを閉じるか、レイヤーを小さくしてください
-Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again|レイヤーに描けません：レイヤーのテクスチャに書き込めません。絵を再読み込み中です - もう一度お試しください
+Layer not ready for drawing: the layer texture does not accept writing. Reloading the drawing - try again|レイヤーに描けません：レイヤーのテクスチャに書き込めません。絵を再読み込み中です――もう一度お試しください
 Layer not ready for drawing: the layer texture does not accept writing. Save the project and open it again|レイヤーに描けません：レイヤーのテクスチャに書き込めません。プロジェクトを保存して開き直してください
-Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked|レイヤーに描けません：取り消し用のレイヤーのコピーに失敗しました。もう一度お試しください - コピーを再確認します
+Layer not ready for drawing: the layer copy for Undo failed. Try again - the copy will be rechecked|レイヤーに描けません：取り消し用のレイヤーのコピーに失敗しました。もう一度お試しください――コピーを再確認します
 Layer not ready for drawing: GPU error at the start of the stroke. Try again|レイヤーに描けません：ストローク開始時に GPU エラーが発生しました。もう一度お試しください
 Layer not ready for drawing: the layer's drawing changed during the stroke. Try again|レイヤーに描けません：ストローク中にレイヤーの絵が切り替わりました。もう一度お試しください
 Place the pins of the first chain first|まず最初のチェーンのピンを置いてください
@@ -3228,18 +3228,18 @@ The line would cross another line - not drawn|線が別の線と交差するた�
 Too close to another point|別の点に近すぎます
 Outline closed: press “Auto-fill”|輪郭が閉じました：「自動塗りつぶし」を押してください
 Auto-fill: at least 3 points are needed|自動塗りつぶし：3 つ以上の点が必要です
-Auto-fill: the outline is not closed - connect the last point to the first|自動塗りつぶし：輪郭が閉じていません - 最後の点を最初の点につないでください
-Auto-fill: lines cross - fix the outline|自動塗りつぶし：線が交差しています - 輪郭を直してください
+Auto-fill: the outline is not closed - connect the last point to the first|自動塗りつぶし：輪郭が閉じていません――最後の点を最初の点につないでください
+Auto-fill: lines cross - fix the outline|自動塗りつぶし：線が交差しています――輪郭を直してください
 Auto-fill: {} vertices, {} triangles|自動塗りつぶし：頂点 {} 個、三角形 {} 個
 Auto-fill: {} vertices, {} triangles · points outside the outline: {}|自動塗りつぶし：頂点 {} 個、三角形 {} 個 · 輪郭外の点：{}
 Mesh points removed|メッシュの点を削除しました
 Fill: tap a closed area; “All layers” also takes the outline from the line layer, “Gap” closes gaps|塗りつぶし：閉じた領域をタップ。「すべてのレイヤー」は線画レイヤーの輪郭も使い、「隙間」はすき間を閉じます
-Empty frame: a new drawing was created - outline the area again|空のフレーム：新しい絵を作成しました - もう一度範囲を囲んでください
+Empty frame: a new drawing was created - outline the area again|空のフレーム：新しい絵を作成しました――もう一度範囲を囲んでください
 Empty frame: a new drawing was created for the fill|空のフレーム：塗りつぶし用に新しい絵を作成しました
 The new drawing is still being prepared: tap with Fill again|新しい絵はまだ準備中です：もう一度塗りつぶしでタップしてください
 The tap is outside the layer drawing: tap inside the frame|タップがレイヤーの絵の外です：フレームの内側をタップしてください
-The fill reached the frame edges: the outline is not closed - increase “Gap”; “Undo” restores it|塗りつぶしがフレームの端まで広がりました：輪郭が閉じていません - 「隙間」を大きくしてください。「元に戻す」で戻せます
-The fill reached the frame edges: the outline is not closed or is on another layer - turn on “All layers” or increase “Gap”|塗りつぶしがフレームの端まで広がりました：輪郭が閉じていないか、別のレイヤーにあります - 「すべてのレイヤー」をオンにするか「隙間」を大きくしてください
+The fill reached the frame edges: the outline is not closed - increase “Gap”; “Undo” restores it|塗りつぶしがフレームの端まで広がりました：輪郭が閉じていません――「隙間」を大きくしてください。「元に戻す」で戻せます
+The fill reached the frame edges: the outline is not closed or is on another layer - turn on “All layers” or increase “Gap”|塗りつぶしがフレームの端まで広がりました：輪郭が閉じていないか、別のレイヤーにあります――「すべてのレイヤー」をオンにするか「隙間」を大きくしてください
 Stop playback, then try again|再生を止めてから、もう一度お試しください
 First apply or cancel the selection transform|先に選択範囲の変形を適用するかキャンセルしてください
 Fragment cut: go to another frame or layer and press “Paste fragment”|断片を切り取りました：別のフレームまたはレイヤーに移動して「断片を貼り付け」を押してください
@@ -3452,25 +3452,25 @@ Side|位置
 Custom colors: {} of {} - tap a circle to change the color|カスタムカラー：{} / {} - 円をタップして色を変更
 + Color|+ 色
 Remove color|色を削除
-Color flows along the drawing's edge: inside, outside or on both sides; “Custom colors” - up to 5 colors as a wave or one by one|絵の縁に沿って色が流れます：内側、外側、または両側。「カスタムカラー」- 最大5色をウェーブまたは順番に
+Color flows along the drawing's edge: inside, outside or on both sides; “Custom colors” - up to 5 colors as a wave or one by one|絵の縁に沿って色が流れます：内側、外側、または両側。「カスタムカラー」――最大5色をウェーブまたは順番に
 Contour layer|輪郭レイヤー
 Contour: {}|輪郭：{}
 No other layers: add a line layer|他のレイヤーがありません：線画レイヤーを追加してください
 No contour layer|輪郭レイヤーなし
-Contour layer: “{}” - the fill goes onto the active layer, the contour stays unchanged|輪郭レイヤー：「{}」- 塗りはアクティブレイヤーに入り、輪郭は変わりません
+Contour layer: “{}” - the fill goes onto the active layer, the contour stays unchanged|輪郭レイヤー：「{}」――塗りはアクティブレイヤーに入り、輪郭は変わりません
 The contour layer is gone: choose it again|輪郭レイヤーがなくなりました：もう一度選んでください
 The contour layer is still loading: tap again|輪郭レイヤーを読み込み中です：もう一度タップしてください
 The contour layer has no drawing on this frame|このフレームでは輪郭レイヤーに絵がありません
 The contour layer is not on the canvas: fill is unavailable|輪郭レイヤーがキャンバス上にありません：塗りつぶしできません
 Tap outside the contour layer: tap inside its drawing|輪郭レイヤーの外をタップしました：絵の内側をタップしてください
-The fill reached the frame edges: the outline on the contour layer is not closed - increase “Gap”; “Undo” restores it|塗りがフレームの端まで届きました：輪郭レイヤーの輪郭が閉じていません - 「隙間」を大きくしてください。「元に戻す」で元に戻ります
+The fill reached the frame edges: the outline on the contour layer is not closed - increase “Gap”; “Undo” restores it|塗りがフレームの端まで届きました：輪郭レイヤーの輪郭が閉じていません――「隙間」を大きくしてください。「元に戻す」で元に戻ります
 “Fill” paints a closed area with the brush color in one tap. “All layers” also takes the outline from visible layers in the same place, “Contour layer” takes it only from the chosen line layer: the color goes onto the active layer and the lines stay unchanged. The gap closes gaps. “Lasso fill” fills the shape you trace with your finger.|「塗りつぶし」はワンタップで閉じた領域をブラシの色で塗ります。「すべてのレイヤー」は同じ位置の表示中のレイヤーからも輪郭を取り、「輪郭レイヤー」は選んだ線画レイヤーだけから取ります：色はアクティブレイヤーに入り、線は変わりません。隙間はすき間を閉じます。「投げなわ塗り」は指でなぞった形を塗ります。
 Contour Gradient: side and custom colors|輪郭グラデーション：位置とカスタムカラー
-“Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.|「位置」は色が流れる場所を選びます：「内側」「外側」（絵の周りの帯）または「両側」。「パレット」-「カスタムカラー」：最大5色、円で色を変更、「+ 色」で追加。「ウェーブ」- すべての色が輪郭に沿って流れ、「順番に」- 輪郭全体が順に色を変えます。「速度、回転/秒」で再生と書き出しで動きます。
+“Side” chooses where the color flows: “Inside”, “Outside” (a band around the drawing) or “Both”. “Palette” - “Custom colors”: up to 5 colors, a circle changes its color, “+ Color” adds one. “As a wave” - all colors run along the contour, “One by one” - the whole contour changes colors in turn. “Speed, rev/s” moves them in Play and export.|「位置」は色が流れる場所を選びます：「内側」「外側」（絵の周りの帯）または「両側」。「パレット」-「カスタムカラー」：最大5色、円で色を変更、「+ 色」で追加。「ウェーブ」――すべての色が輪郭に沿って流れ、「順番に」――輪郭全体が順に色を変えます。「速度、回転/秒」で再生と書き出しで動きます。
 Color flow|色の流れ
 Fill color|塗りつぶしの色
 Effect visibility|エフェクトの表示
-The effect is off: its settings and keys are kept - the eye icon turns it back on|エフェクトはオフです：パラメーターとキーは保持されます - 目のアイコンでもう一度オンにできます
+The effect is off: its settings and keys are kept - the eye icon turns it back on|エフェクトはオフです：パラメーターとキーは保持されます――目のアイコンでもう一度オンにできます
 Pause to change the effect: effects can't be changed during playback|エフェクトを変更するには一時停止してください：再生中はエフェクトを変更できません
 Playing: pause to change effects|再生中：エフェクトを変更するには一時停止してください
 Effect “{}” is on|エフェクト「{}」をオンにしました
@@ -3506,17 +3506,17 @@ Linked handles and node shape|連動ハンドルと節点の形
 “Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|「ベジェ」タブの X・Y 欄の下。「連動ハンドル」がオンのとき、なめらかな節点のもう一方のハンドルが Alight Motion と同じく一緒に回ります：折れのない S 字カーブになります。「なめらか」は節点のハンドルを一直線に、「コーナー」はハンドルを消して節点で鋭く折れ、「フラット」はハンドルを水平にして値が一瞬止まります（波の頂点）。
 “Smooth” is available for inner nodes; the end nodes only move their handles.|「なめらか」は内側の節点にあります。両端の節点はハンドルだけ動かせます。
 Cycle settings|サイクルの設定
-Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|ループモードの下に細かな設定があります。「位相のずれ」は波の別の位置からサイクルを始めます - 別レイヤーの同じ動きがそろわなくなります。「バランス」50 % は対称な波、小さいと速く上がってゆっくり下がり、大きいとその逆です。「反転」はサイクルを逆再生し、「形を反転」は波を裏返します。「サイクル設定をリセット」で元に戻ります。
+Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|ループモードの下に細かな設定があります。「位相のずれ」は波の別の位置からサイクルを始めます――別レイヤーの同じ動きがそろわなくなります。「バランス」50 % は対称な波、小さいと速く上がってゆっくり下がり、大きいとその逆です。「反転」はサイクルを逆再生し、「形を反転」は波を裏返します。「サイクル設定をリセット」で元に戻ります。
 If the motion starts or ends off the key value, the window warns about the jump.|動きがキーの値から始まらない・終わらない場合、ウィンドウがジャンプを警告します。
 A curve for each property|プロパティごとのカーブ
-For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります - X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります――X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
 graph window, above the overshoot line|グラフウィンドウ、オーバーシュート行の上
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。
 Deform|デフォーム
 Push|押し出し
 Twirl|渦巻き
 Pen pressure|筆圧
-Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step|変形：絵の上をなぞる - 収縮・拡張・押し出し・渦巻き。離すと取り消し 1 回分
+Deform: stroke over the drawing - Pinch, Expand, Push or Twirl; lifting the pen is one Undo step|変形：絵の上をなぞる――収縮・拡張・押し出し・渦巻き。離すと取り消し 1 回分
 Selection frame|選択範囲の枠
 Frame around the selection: inside moves, corners and sides resize, the circle above the frame rotates; “Apply” or “Cancel”. Touching far away starts a new selection|選択範囲の枠：内側で移動、角と辺でサイズ変更、枠の上の丸で回転。「適用」または「キャンセル」。離れた場所に触れると新しい選択
 The selection is empty: outline a slightly larger area or zoom in on the canvas|選択範囲が空です：少し大きめに囲むか、キャンバスを拡大してください
@@ -3524,7 +3524,7 @@ Cursor circle follows pressure|カーソルの円を筆圧に合わせる
 Lighter pressure - smaller circle, harder - bigger (from 30 % to the full brush size). Turn off to keep the circle the same size|筆圧が弱いほど円は小さく、強いほど大きくなります（ブラシサイズの 30 %～100 %）。オフにすると円の大きさは一定です
 {} · layer clip: frames {}–{}|{} · レイヤーのクリップ：{}–{} フレーム
 Protect clips from accidental touches|クリップを誤タッチから保護
-Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ - 横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません
+Clip edges and clip moving respond only after a short hold of the finger in place (with a vibration); a quick swipe scrolls the timeline and does not change the length. Off - an edge follows a horizontal drag right away. Vertical scrolling never changes the length|レイヤーのクリップの端と移動は、指をその場で短く押し続けた後にだけ反応します（振動で通知）。素早いスワイプはタイムラインをスクロールし、長さは変わりません。オフ――横にドラッグするとすぐに端が動きます。縦スクロールではどちらの場合も長さは変わりません
 Open “Actions” (or ⊕ above the layer list) and choose “Camera (Pan & Zoom)”. A project has one camera: it is a separate layer that draws nothing - the frame shows what the camera sees.|「アクション」（またはレイヤー一覧の上の ⊕）を開き、「カメラ（パンとズーム）」を選びます。カメラはプロジェクトに1台だけです。何も描画しない独立したレイヤーで、フレームにはカメラが映すものが入ります。
 The frame and its bounds|フレームとその境界
 Frame bounds|フレーム境界
@@ -3576,7 +3576,7 @@ Smart length (visible window)|スマート長さ（表示範囲）
 Only drawings of a frame-by-frame layer can be cycled|サイクルにできるのはコマ撮りレイヤーの絵だけです
 No room for repeats: the maximum project length has been reached|繰り返しを置く場所がありません：プロジェクトの最大長に達しました
 Cycle: {} repeats, drawings are linked to the originals|サイクル：繰り返し {} 回、絵は元の絵とリンクしています
-New layers: smart length - both clip edges are visible on the timeline|新しいレイヤー：スマート長さ - クリップの両端がタイムラインに見えます
+New layers: smart length - both clip edges are visible on the timeline|新しいレイヤー：スマート長さ――クリップの両端がタイムラインに見えます
 New layers: whole timeline|新しいレイヤー：タイムライン全体
 Dim outside camera|カメラ外を暗く
 Make cycle|サイクル
@@ -3743,7 +3743,7 @@ Transition presets|遷移プリセット
 Transition: Graph…|遷移：グラフ…
 Centred slider: −1..0..1|中央付きスライダー：−1..0..1
 Centred slider|中央付きスライダー
-Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中央がニュートラル、形は左（−1）と右（+1）へ - Live2D の HEART_EYES や眉のように
+Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中央がニュートラル、形は左（−1）と右（+1）へ――Live2D の HEART_EYES や眉のように
 Splatter|スプラッター
 Select 2 or more keys on the timeline|タイムラインでキーを2つ以上選択してください
 There are already 60 brush groups: delete the ones you don't need|ブラシグループはすでに60個です。不要なものを削除してください
@@ -3823,6 +3823,9 @@ Cycle length, frames|サイクルの長さ（フレーム）
 Repeats: {} · total {} frames ({} s)|繰り返し: {} · 合計 {} フレーム（{} 秒）
 The length is rounded to whole cycles: the end meets the start seamlessly|長さはサイクル単位に丸められます: 終わりと始まりが継ぎ目なくつながります
 Enter a length greater than zero (at most {} cycles)|0 より大きい長さを入力してください（最大 {} サイクル）
+Texture volume|テクスチャの厚み
+Pressure → grain|筆圧 → 粒子
+Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache|粒子のあるブラシで有効：鉛筆、木炭、パステル、ドライマーカー、ガッシュ
 """
 
 JA_BY_RU = r"""
