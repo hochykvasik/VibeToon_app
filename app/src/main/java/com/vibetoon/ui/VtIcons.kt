@@ -135,9 +135,9 @@ object VtIcons {
         stroked("VtSharedCurve") {
             moveTo(4f, 3f); lineTo(4f, 20f); lineTo(21f, 20f)
             moveTo(6f, 16.5f)
-            cubicTo(8.5f, 16.5f, 8.5f, 7f, 11.5f, 7f)
-            cubicTo(14.5f, 7f, 13.5f, 14f, 16.5f, 14f)
-            cubicTo(18.5f, 14f, 18.5f, 6f, 20f, 5f)
+            curveTo(8.5f, 16.5f, 8.5f, 7f, 11.5f, 7f)
+            curveTo(14.5f, 7f, 13.5f, 14f, 16.5f, 14f)
+            curveTo(18.5f, 14f, 18.5f, 6f, 20f, 5f)
         }
     }
 }
