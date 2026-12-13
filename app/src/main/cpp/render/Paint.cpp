@@ -113,6 +113,11 @@ void main() {
         a = t * t * (3.0 - 2.0 * t);
         if (uCurve == 1) a = a * a * (3.0 - 2.0 * a);
     }
+    if (uType == 3) {
+        // 0.8.17: обводка - «конус» (1 в центре -> 0 у края); буфер мазка копит максимум - поле расстояния объединения
+        float dist = uShape == 1 ? max(abs(q.x), abs(q.y)) : length(q);
+        a = clamp(1.0 - dist / max(vRadius, 0.5), 0.0, 1.0);
+    }
     if (uTipStrength > 0.0) {
         vec2 tuv = q / max(vRadius, 0.5) / (2.0 * uTipAspect) + 0.5;
         float inside = step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
@@ -150,8 +155,9 @@ void main() {
         g = clamp((g - 0.5) * uGrainContrast + 0.5, 0.0, 1.0);
         a *= g;
     }
-    a *= vOpacity;
+    if (uType != 3) a *= vOpacity;   // 0.8.17: у обводки поле не масштабируется (иначе кайма «плавает»)
     if (a <= 0.0) discard;
+    if (uType == 3 && uErase == 0) { outColor = vec4(a); return; }   // цвета - при запекании (kOutlineFrag)
     vec3 col = uColor;
     if (uHsv == 1 && uErase == 0) {
         vec3 hsv = rgb2hsv(col);
@@ -202,6 +208,30 @@ out vec4 outColor;
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy);
     outColor = texelFetch(uStroke, p, 0) * (uOpacity * texelFetch(uClip, p, 0).r);
+}
+)";
+
+// 0.8.17: запекание кисти «Обводка»: поле расстояния из буфера мазка (альфа) -> внутри цвет кисти, у края - кайма
+// темнее того же оттенка (brushext::outlinePixel - та же формула на CPU). Сглаживание - fwidth (1 px при любом радиусе).
+const char* kOutlineFrag = R"(#version 300 es
+precision highp float;
+uniform sampler2D uStroke;
+uniform sampler2D uClip;
+uniform int uClipOn;
+uniform float uOpacity;
+uniform vec3 uFill;
+uniform vec3 uRingCol;
+uniform float uRing;
+out vec4 outColor;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    float f = texelFetch(uStroke, p, 0).a;
+    float fw = max(fwidth(f), 1.0 / 255.0);
+    float cover = clamp(f / fw, 0.0, 1.0);
+    float inner = clamp((f - uRing) / fw + 0.5, 0.0, 1.0);
+    vec3 col = mix(uRingCol, uFill, inner);
+    float k = uOpacity * (uClipOn == 1 ? texelFetch(uClip, p, 0).r : 1.0);
+    outColor = vec4(col * cover, cover) * k;
 }
 )";
 
@@ -601,7 +631,8 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(count) * kDabStride * sizeof(GLfloat), dabs, GL_STREAM_DRAW);
     glEnable(GL_BLEND);
     // 0.3.0: акварель и разброс цвета копятся «поверх» (GL_MAX по каналам смешал бы оттенки в чужой цвет)
-    if (mode == 1 || (mode != 2 && (x.type == 1 || x.hsv == 1))) {
+    // 0.8.17: обводка - всегда максимум (поле расстояния), даже если у кисти выбран режим накопления
+    if (!brushext::outlineUsesMax(x.type, mode) && (mode == 1 || (mode != 2 && (x.type == 1 || x.hsv == 1)))) {
         glBlendEquation(GL_FUNC_ADD);                  // ACCUMULATE: краска копится (аэрограф)
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     } else {
@@ -624,11 +655,46 @@ bool Renderer::clipProgram() {
     return true;
 }
 
+// 0.8.17: программа запекания обводки (одна на контекст)
+bool Renderer::outlineProgram() {
+    if (progOutline_) return true;
+    progOutline_ = buildProgram(kClipVert, kOutlineFrag);
+    if (!progOutline_) return false;
+    uOlStroke_ = glGetUniformLocation(progOutline_, "uStroke");
+    uOlClip_ = glGetUniformLocation(progOutline_, "uClip");
+    uOlClipOn_ = glGetUniformLocation(progOutline_, "uClipOn");
+    uOlOpacity_ = glGetUniformLocation(progOutline_, "uOpacity");
+    uOlFill_ = glGetUniformLocation(progOutline_, "uFill");
+    uOlRingCol_ = glGetUniformLocation(progOutline_, "uRingCol");
+    uOlRing_ = glGetUniformLocation(progOutline_, "uRing");
+    return true;
+}
+
+// Ставит программу обводки: буфер мазка - блок 0, маска выделения (0 - нет) - блок 1. Смешивание задаёт вызывающий.
+void Renderer::useOutline(GLuint strokeTex, const float fill[3], const brushext::Ext& x, float opacity, GLuint clipTex) {
+    glUseProgram(progOutline_);
+    float ring[3];
+    brushext::outlineRingColor(fill, x.outlineDark, ring);
+    glUniform3f(uOlFill_, fill[0], fill[1], fill[2]);
+    glUniform3f(uOlRingCol_, ring[0], ring[1], ring[2]);
+    glUniform1f(uOlRing_, x.outlineRing);
+    glUniform1f(uOlOpacity_, opacity);
+    glUniform1i(uOlClipOn_, clipTex ? 1 : 0);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, clipTex);
+    glUniform1i(uOlClip_, 1);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, strokeTex);
+    glUniform1i(uOlStroke_, 0);
+}
+
 void Renderer::freeClip(bool deleteGl) {
     if (deleteGl) {
         if (clipTex_) glDeleteTextures(1, &clipTex_);
         if (progClip_) glDeleteProgram(progClip_);
+        if (progOutline_) glDeleteProgram(progOutline_);
     }
+    progOutline_ = 0;
     clipTex_ = progClip_ = 0;
     clipTexKey_ = 0; clipTexW_ = clipTexH_ = 0;
     clip_ = paintclip::Clip();
@@ -784,7 +850,11 @@ void Renderer::paintBake(int x, int y, int w, int h) {
         glBlendEquation(GL_FUNC_ADD);
         glBlendFuncSeparate(gf(fn.srcRgb), gf(fn.dstRgb), gf(fn.srcA), gf(fn.dstA));
     }
-    if (paintClipOn_ && progClip_ && clipTex_) {
+    const bool outline = brushext::outlineUsesMax(paintPreset_.ext.type, paintMode_) && outlineProgram();
+    if (outline) {
+        // 0.8.17: «Обводка» - поле расстояния -> цвет кисти и тёмная кайма (и через маску выделения, если она есть)
+        useOutline(strokeTex_, paintColor_, paintPreset_.ext, paintOpacity_, (paintClipOn_ && clipTex_) ? clipTex_ : 0);
+    } else if (paintClipOn_ && progClip_ && clipTex_) {
         // 0.4.4: маска выделения - за выделением штрих не ложится (мягкий край лассо/овала - частично)
         glUseProgram(progClip_);
         glActiveTexture(GL_TEXTURE1);
@@ -814,7 +884,7 @@ void Renderer::paintBake(int x, int y, int w, int h) {
     glBindVertexArray(vao_);
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glDisable(GL_SCISSOR_TEST);
-    if (paintClipOn_) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0); }
+    if (paintClipOn_ || outline) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, 0); glActiveTexture(GL_TEXTURE0); }
 
     // 0.6.1: безопасный путь (Mali, Immortalis, неизвестный GPU) - слой показан уровнем 0, уровни соберёт конец штриха
     if (!strokemip::mipsAfterBatch(strokeLod0_)) return;
@@ -1126,6 +1196,14 @@ bool Renderer::brushPreview(int mode, float r, float g, float b, const BrushPres
         out.assign(static_cast<size_t>(w) * h * 4, 0);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+        // 0.8.17: превью «Обводки» - поле расстояния переводится в цвета на CPU (та же формула, что в шейдере)
+        if (outlineOf(preset, mode)) {
+            for (size_t i = 0; i + 3 < out.size(); i += 4) {
+                float px[4];
+                brushext::outlinePixel(out[i + 3] / 255.f, col, preset.ext.outlineRing, preset.ext.outlineDark, 0.08f, px);
+                for (int c = 0; c < 4; ++c) out[i + c] = static_cast<uint8_t>(std::lround(std::min(1.f, std::max(0.f, px[c])) * 255.f));
+            }
+        }
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDeleteFramebuffers(1, &fbo);
@@ -1170,7 +1248,8 @@ void Renderer::sandFree(SandTargets& t) {
 }
 
 // Буфер мазка [strokeTex] ложится в текущий FBO (w x h) с непрозрачностью и режимом смешивания; scissor - если задан.
-void Renderer::sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor) {
+void Renderer::sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor,
+                              const brushext::Ext* outlineExt, const float* fill) {
     const brushext::BlendFn fn = brushext::bakeBlend(blend, false, false);
     auto gf = [](brushext::Factor f) -> GLenum {
         switch (f) {
@@ -1190,6 +1269,14 @@ void Renderer::sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w,
     glEnable(GL_BLEND);
     glBlendEquation(GL_FUNC_ADD);
     glBlendFuncSeparate(gf(fn.srcRgb), gf(fn.dstRgb), gf(fn.srcA), gf(fn.dstA));
+    // 0.8.17: песочница и превью «Обводки» - то же запекание, что на холсте
+    if (outlineExt && fill && outlineProgram()) {
+        useOutline(strokeTex, fill, *outlineExt, opacity, 0);
+        glBindVertexArray(vao_);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glDisable(GL_SCISSOR_TEST);
+        return;
+    }
     glUseProgram(progTex_);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, strokeTex);
@@ -1240,7 +1327,7 @@ bool Renderer::brushSandbox(int mode, float r, float g, float b, const BrushPres
         BrushPreset p = preset;
         paintDrawDabs(pm, col, p, dabs + static_cast<size_t>(a) * kDabStride, e - a, w, h);
         glBindFramebuffer(GL_FRAMEBUFFER, t.canvasFbo);
-        sandBakeStroke(t.strokeTex, preset.ext.blend, op, w, h, nullptr);
+        sandBakeStroke(t.strokeTex, preset.ext.blend, op, w, h, nullptr, outlineOf(preset, mode), col);
     }
     out.assign(static_cast<size_t>(w) * h * 4, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, t.canvasFbo);
@@ -1304,7 +1391,7 @@ bool Renderer::brushSandboxLive(int mode, float r, float g, float b, const Brush
             glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             glBindFramebuffer(GL_FRAMEBUFFER, sand_.outFbo);
             const int sc[4] = {x0, y0, rw, rh};
-            sandBakeStroke(sand_.strokeTex, preset.ext.blend, op, w, h, sc);
+            sandBakeStroke(sand_.strokeTex, preset.ext.blend, op, w, h, sc, outlineOf(preset, mode), col);
             out.assign(static_cast<size_t>(rw) * rh * 4, 0);
             glPixelStorei(GL_PACK_ALIGNMENT, 1);
             glReadPixels(x0, y0, rw, rh, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
@@ -1312,8 +1399,9 @@ bool Renderer::brushSandboxLive(int mode, float r, float g, float b, const Brush
         }
     }
     if (flags & kLiveEnd) {
+        const float colEnd[3] = {mode == 2 ? 0.f : r, mode == 2 ? 0.f : g, mode == 2 ? 0.f : b};
         glBindFramebuffer(GL_FRAMEBUFFER, sand_.canvasFbo);
-        sandBakeStroke(sand_.strokeTex, preset.ext.blend, op, w, h, nullptr);
+        sandBakeStroke(sand_.strokeTex, preset.ext.blend, op, w, h, nullptr, outlineOf(preset, mode), colEnd);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     return checkGl("brushSandboxLive");

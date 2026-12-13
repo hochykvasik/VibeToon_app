@@ -439,7 +439,16 @@ private:
     SandTargets sand_, prev_;
     bool sandEnsure(SandTargets& t, int w, int h, bool& created);
     void sandFree(SandTargets& t);
-    void sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor);
+    void sandBakeStroke(GLuint strokeTex, int blend, float opacity, int w, int h, const int* scissor,
+                        const brushext::Ext* outlineExt = nullptr, const float* fill = nullptr);
+    // 0.8.17: кисть «Обводка» - программа запекания поля расстояния в два цвета
+    GLuint progOutline_ = 0;
+    GLint uOlStroke_ = -1, uOlClip_ = -1, uOlClipOn_ = -1, uOlOpacity_ = -1, uOlFill_ = -1, uOlRingCol_ = -1, uOlRing_ = -1;
+    bool outlineProgram();
+    void useOutline(GLuint strokeTex, const float fill[3], const brushext::Ext& x, float opacity, GLuint clipTex);
+    static const brushext::Ext* outlineOf(const BrushPreset& p, int mode) {
+        return brushext::outlineUsesMax(p.ext.type, mode) ? &p.ext : nullptr;
+    }
     GLuint progFx_ = 0;
     GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1, uFxP2_ = -1, uFxP3_ = -1;
     std::unordered_map<int, std::vector<std::array<float, pack::kFxStride>>> effects_;

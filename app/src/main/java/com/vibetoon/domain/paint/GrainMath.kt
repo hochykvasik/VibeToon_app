@@ -13,7 +13,9 @@ enum class GrainKind(val gl: Int, val title: String) {
     PAPER(3, "Бумага"),
     SCREENTONE_COARSE(4, "Скринтон крупный"),
     HLINES(5, "Горизонтальные линии"),
-    VLINES(6, "Вертикальные линии")
+    VLINES(6, "Вертикальные линии"),
+    /** 0.8.17: перекрёстная штриховка - диагонали в обе стороны (кисть «Перекрёстная штриховка»). */
+    CROSSHATCH(7, "Перекрёстная штриховка")
 }
 
 /**
@@ -81,6 +83,10 @@ object GrainMath {
                 // штриховка: линии толщиной 3 px через 8 px (горизонтальные / вертикальные)
                 GrainKind.HLINES -> (1.5f + 0.5f - kotlin.math.abs((y % 8) - 3.5f)).coerceIn(0f, 1f)
                 GrainKind.VLINES -> (1.5f + 0.5f - kotlin.math.abs((x % 8) - 3.5f)).coerceIn(0f, 1f)
+                // 0.8.17: перекрёстная штриховка - диагонали под 45 и -45 градусов, линия 2 px через 8 px (бесшовно: 256 / 8)
+                GrainKind.CROSSHATCH -> maxOf(
+                    (1f + 0.5f - kotlin.math.abs(((x + y) % 8) - 3.5f)).coerceIn(0f, 1f),
+                    (1f + 0.5f - kotlin.math.abs(((x - y + size * 8) % 8) - 3.5f)).coerceIn(0f, 1f))
                 // скринтон: решётка точек под 45 градусов с периодом 32 px по осям (векторы решётки (16,16) и (16,-16))
                 GrainKind.SCREENTONE -> {
                     val s = (x + y) / 32f; val t = (x - y) / 32f

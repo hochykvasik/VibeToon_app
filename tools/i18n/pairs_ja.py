@@ -3744,6 +3744,64 @@ Transition: Graph…|遷移：グラフ…
 Centred slider: −1..0..1|中央付きスライダー：−1..0..1
 Centred slider|中央付きスライダー
 Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中央がニュートラル、形は左（−1）と右（+1）へ - Live2D の HEART_EYES や眉のように
+Splatter|スプラッター
+Select 2 or more keys on the timeline|タイムラインでキーを2つ以上選択してください
+There are already 60 brush groups: delete the ones you don't need|ブラシグループはすでに60個です。不要なものを削除してください
+Gouache|ガッシュ
+Ribbon|リボン
+Chalk|チョーク
+Soft Glow|ソフトグロー
+Outline: brush colour inside, a darker rim of the same hue along the edge; a stroke that overlaps itself keeps a single contour|アウトライン：内側はブラシの色、縁は同じ色相の濃いフチ。自分と重なったストロークも輪郭は1本のままです
+Cross-Hatching|クロスハッチング
+Dry Marker|ドライマーカー
+Tempo of selected keys|選択したキーのテンポ
+Charcoal|木炭
+Hold still in Transform mode or with the brush and eraser (also in full-screen drawing): the dot under your finger is undone and the Color Picker appears. Disabled while selecting or deforming|変形モード、またはブラシ・消しゴム使用中（全画面描画でも）に静止して長押し：指の下の点は取り消され、スポイトが表示されます。選択中や変形中は無効です
+No brushes in this group yet: tap the folder icon on a brush → choose a group|このグループにはまだブラシがありません：ブラシのフォルダアイコン → グループを選択
+All brushes|すべてのブラシ
+Brush group|ブラシのグループ
+Group name|グループ名
+For example: Lineart, Textures, Backgrounds|例：線画、テクスチャ、背景
+Recently used|最近使ったもの
+New brush group|新しいブラシグループ
+New group…|新しいグループ…
+Rename group|グループ名を変更
+Remove from group|グループから外す
+Delete group (brushes are kept)|グループを削除（ブラシは残ります）
+2D controller: a living eye|2D コントローラー：生きた目
+2D pad|2D パッド
+“Box-select keys”: draw around the key diamonds and an action row appears. “Copy” remembers the keys, “Cut” remembers and removes them, “Paste” places them starting at the playhead frame, “Duplicate” (two sheets) right after the selected ones. “Curves (Easing)” opens the smoothness graph: drag a node and its handles. Details are in the lesson on keys and graphs.|「範囲選択でキーを選択」：キーのひし形を囲むと操作行が表示されます。「コピー」はキーを記憶、「切り取り」は記憶して削除、「貼り付け」は再生ヘッドのフレームから配置、「複製」（2枚の紙のアイコン）は選択したキーの直後に置きます。「カーブ（イージング）」でイージンググラフが開き、ノードとハンドルをドラッグできます。詳しくはキーとグラフのレッスンへ。
+“Duplicate” (the two-sheets icon) places a copy of the selected keys right after the last selected frame, handy for repeating a motion. Whatever you copied before stays: “Paste” still inserts the earlier keys. “Reverse” (circular arrow) flips the order of the selected keys, “Delete keys” (trash can) removes them.|「複製」（2枚の紙のアイコン）は選択したキーのコピーを最後に選んだフレームの直後に置きます。動きを繰り返すのに便利です。前にコピーした内容は残ります：「貼り付け」は以前のキーを挿入します。「反転」（円形の矢印）は選択したキーの順序を逆にし、「キーを削除」（ゴミ箱）は削除します。
+“Properties” → “Clip” → “Tempo of selected keys”|「プロパティ」→「クリップ」→「選択したキーのテンポ」
+Animate on the timeline|タイムラインでアニメーション
+Gaze and blink from four mesh layers|メッシュ付き4レイヤーで視線とまばたき
+Turn on the 2D controller|2D コントローラーをオンにする
+Select 2 or more keys on the timeline and open “Properties” → “Clip”: in “Tempo of selected keys”, “Stretch ×2” slows the motion down (keys spread twice as far apart) and “Compress ÷2” speeds it up. The speed of the whole clip is right next to it.|タイムラインでキーを2つ以上選択し、「プロパティ」→「クリップ」を開きます。「選択したキーのテンポ」で「×2 に伸ばす」は動きを遅く（キーの間隔が2倍）、「÷2 に縮める」は速くします。すぐ隣にクリップ全体の速度があります。
+Select the eyelid and eye-white layers, then “New controller…” → “Slider: one axis 0..1” and rename it “Blink”. Set the slider to 1, move the upper-eyelid vertices down to the lower lid (squeeze the eye white under the lids) and tap “ADD KEY”. Position 0 is the open eye.|まぶたと白目のレイヤーを選び、「新しいコントローラー…」→「スライダー: 1 軸 0..1」で「まばたき」に名前を変えます。スライダーを 1 にし、上まぶたの頂点を下まぶたまで下げ（白目はまぶたの下に縮め）、「ADD KEY」を押します。0 の位置は開いた目です。
+Select the iris layer and both eyelid layers and tap “2D controller β”. In the controller window open the menu and choose “New controller…” → “Eye: Eyeball X × Eyeball Y”. The selected mesh layers are bound right away; you can change them later via “Mesh layers…”.|虹彩レイヤーと両まぶたのレイヤーを選び、「2D コントローラー β」を押します。コントローラーのウィンドウでメニューを開き「新しいコントローラー…」→「目: Eyeball X × Eyeball Y」を選びます。選択したメッシュレイヤーはすぐに結び付けられ、後から「メッシュレイヤー…」で変更できます。
+Each part of the eye goes on its own layer, otherwise it can't move separately. Tap “Add layer” four times and draw from bottom to top: the eye white, the iris with the pupil, the lower lid with lashes, the upper lid with lashes. Naming the layers keeps things clear.|目の各パーツはそれぞれ別のレイヤーに描きます。そうしないと個別に動かせません。「レイヤーを追加」を4回押し、下から順に白目、瞳孔付きの虹彩、まつ毛付きの下まぶた、まつ毛付きの上まぶたを描きます。レイヤーに名前を付けると迷いません。
+A shape key is set for all bound layers at once; “ADD KEY only for layer” in the menu sets it for one.|形状キーは結び付いたすべてのレイヤーに一度に設定されます。メニューの「レイヤーだけに ADD KEY」は1枚だけです。
+Gaze keys: ADD KEY|視線のキー：ADD KEY
+The “Gaze” controller|「視線」コントローラー
+The “Blink” controller|「まばたき」コントローラー
+Tap “Box-select keys” next to “◆ Add Key”, draw a box around keys and drag - they move together. An action row appears: “Copy”, “Paste” and the icons “Shared curve” (graph), “Reverse” (circular arrow), “Duplicate” (two sheets) and “Delete keys” (trash can). Tempo (“Stretch ×2”, “Compress ÷2”) is in “Properties” → “Clip”.|「◆ Add Key」の隣の「範囲選択でキーを選択」を押し、キーを囲んでドラッグすると一緒に動きます。操作行が表示されます：「コピー」「貼り付け」とアイコン「共通のカーブ」（グラフ）、「反転」（円形の矢印）、「複製」（2枚の紙）、「キーを削除」（ゴミ箱）。テンポ（「×2 に伸ばす」「÷2 に縮める」）は「プロパティ」→「クリップ」にあります。
+Switch to “Mesh” mode, select a layer and tap “Auto mesh”. Repeat for all four layers: “Standard” is enough for the iris, the lashed eyelids are better with “High” - the lid bends more smoothly.|「メッシュ」モードに切り替え、レイヤーを選んで「自動メッシュ」を押します。4枚すべてで繰り返します。虹彩は「標準」で十分、まつ毛付きのまぶたは「高」がおすすめです（まぶたが滑らかに曲がります）。
+Drag the point on the 2D pad to the right edge, move the iris mesh vertices to the right (you can nudge the lids along) and tap “ADD KEY”. Do the same for left, up and down. Between nodes the shapes blend on their own: a point in between gives a diagonal glance.|2D パッドの点を右端までドラッグし、虹彩メッシュの頂点を右へ動かして（まぶたも少し合わせて）「ADD KEY」を押します。左・上・下も同様に。ノード間では形が自動で混ざり、途中の点では斜めの視線になります。
+While the window is open, mesh edits wait for ADD KEY and don't write timeline keys.|ウィンドウが開いている間、メッシュの編集は ADD KEY を待ち、タイムラインのキーは書き込みません。
+Try it right here in the app: draw an eye on four layers (upper lashes, iris with pupil, eye white, lower lashes), put a Mesh on each layer and experiment with the 2D controller keys: glancing sideways, blinking, squinting.|このアプリで今すぐ試してみましょう：4枚のレイヤーに目を描き（上まつ毛、瞳孔付きの虹彩、白目、下まつ毛）、各レイヤーにメッシュを付けて、2D コントローラーのキーで横目、まばたき、細目を試してください。
+Try it yourself|やってみよう
+Workflow: layers → a mesh on each layer → controller and keys. That way the key shapes sit on a finished mesh.|作業の順序：レイヤー → 各レイヤーのメッシュ → コントローラーとキー。こうするとキーの形が完成したメッシュに乗ります。
+Put the playhead on a frame, move the controller point and tap “◆ Frame” - a key in the controller's colour appears in the “2D” group on the timeline. “Blink” keyed 0 → 1 → 0 over 3-4 frames makes a lively blink; the gaze follows a curve between keys.|再生ヘッドをフレームに置き、コントローラーの点を動かして「◆ フレーム」を押すと、タイムラインの「2D」グループにコントローラーの色のキーが表示されます。「まばたき」を 3〜4 フレームで 0 → 1 → 0 にすると生き生きしたまばたきに。視線はキーの間をカーブに沿って動きます。
+A mesh on every layer|各レイヤーにメッシュ
+Key tempo|キーのテンポ
+Four eye layers|目の4つのレイヤー
+This is a beta feature: “Settings” → “2D Parameter Controller (Beta)”. After that the “2D controller β” button appears in “Mesh” mode.|ベータ機能です：「設定」→「2D パラメーターコントローラー（ベータ）」。その後「メッシュ」モードに「2D コントローラー β」ボタンが表示されます。
+“Properties” tabs|「プロパティ」のタブ
+2D controller window|2D コントローラーのウィンドウ
+2D controller window, at the bottom|2D コントローラーのウィンドウ、下部
+key action row (graph icon)|キーの操作行（グラフのアイコン）
+key action row (icon)|キーの操作行（アイコン）
+2D controller window header|2D コントローラーのウィンドウのヘッダー
 """
 
 JA_BY_RU = r"""

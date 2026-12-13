@@ -436,8 +436,9 @@ fun TimelinePanel(
             val keyBtn = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
             // спринт 44: один ромб - «Кривая ключа» (меняется только он), несколько - «Общая кривая» для всех выделенных;
             // кнопка первой в ряду, чтобы её не приходилось искать прокруткой
-            OutlinedButton(onClick = vm::openSelectedCurveEditor, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:curve")) {
-                Text(if (keySel.size == 1) "Кривая ключа" else "Общая кривая", fontSize = 12.sp, maxLines = 1, softWrap = false)
+            // 0.8.17: значок графика (оси X/Y и волнистая кривая) вместо текста - подпись по долгому нажатию
+            Box(Modifier.coachTarget("keys:curve")) {
+                TlIcon(com.vibetoon.ui.VtIcons.SharedCurve, if (keySel.size == 1) "Кривая ключа" else "Общая кривая", enabled = keySel.isNotEmpty() && !playing, onClick = vm::openSelectedCurveEditor)
             }
             // спринт 49: кривая выделенного ключа - в буфер; скопированная кривая - всем выделенным ключам (одна запись Undo)
             val curveClip by vm.curveClipboard.collectAsStateWithLifecycle()
@@ -448,11 +449,13 @@ fun TimelinePanel(
             OutlinedButton(onClick = vm::copySelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:copy")) { Text("Копировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::cutSelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:cut")) { Text("Вырезать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::pasteKeys, enabled = hasKeyClip && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:paste")) { Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = { vm.stretchSelectedKeys(2f) }, enabled = keySel.size >= 2 && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Растянуть ×2", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = { vm.stretchSelectedKeys(0.5f) }, enabled = keySel.size >= 2 && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Сжать ÷2", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::reverseSelectedKeys, enabled = keySel.size >= 2 && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Реверс", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::duplicateSelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp).coachTarget("keys:duplicate")) { Text("Дублировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::deleteSelectedKeys, enabled = keySel.isNotEmpty() && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            // 0.8.17: «Растянуть ×2» и «Сжать ÷2» переехали в «Свойства» → «Клип» (рядом со скоростью клипа);
+            // «Реверс», «Дублировать», «Удалить» - значки (подпись по долгому нажатию)
+            TlIcon(com.vibetoon.ui.VtIcons.Reverse, "Реверс", enabled = keySel.size >= 2 && !playing, onClick = vm::reverseSelectedKeys)
+            Box(Modifier.coachTarget("keys:duplicate")) {
+                TlIcon(com.vibetoon.ui.VtIcons.Duplicate, "Дублировать", enabled = keySel.isNotEmpty() && !playing, onClick = vm::duplicateSelectedKeys)
+            }
+            TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить ключи", enabled = keySel.isNotEmpty() && !playing, onClick = vm::deleteSelectedKeys)
             // переход ключей времени символа (если они есть в выделении): резкая смена формы или плавное проигрывание кадров
             val tkInst = keySel.firstOrNull { (id, f) -> timeKeyMap[id]?.any { it.frame == f } == true }?.first
             if (tkInst != null) {
@@ -473,7 +476,7 @@ fun TimelinePanel(
                 Text("✕ Снять выделение", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
             Text(L("Ключи 2D") + ": " + padKeySel.size, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            OutlinedButton(onClick = vm::padDeleteSelectedKeys, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить ключи", enabled = !playing, onClick = vm::padDeleteSelectedKeys)
             // 0.8.16: переход - через «График…» (быстрые кнопки пресетов убраны, панель не перегружена); Hold и пресеты,
             // которые нельзя нарисовать кривой, - в маленьком меню ▾ рядом
             val curEase = remember(padList, padKeySel) { vm.padSelectedEase() }
@@ -537,7 +540,7 @@ fun TimelinePanel(
             // 0.4.8: выделено 2+ рисунка - «Дубль», «−/+» и перенос пальцем работают со всей группой
             val group = picked >= 2
             OutlinedButton(onClick = vm::duplicateFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Дубль кадра")) { Text(if (group) "Дубль группы" else "Дубль кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            TlIcon(Icons.Default.DeleteSweep, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
+            TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
             TlIcon(Icons.Default.ContentCopy, "Копировать рисунки", enabled = !playing) { vm.copyFrames() }
             TlIcon(Icons.Default.ContentCut, "Вырезать рисунки", enabled = !playing) { vm.cutFrames() }
             TlIcon(Icons.Default.ContentPaste, "Вставить рисунки", enabled = !playing && hasClip) { vm.pasteFrames() }

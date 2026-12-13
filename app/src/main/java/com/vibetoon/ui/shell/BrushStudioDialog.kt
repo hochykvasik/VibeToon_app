@@ -284,6 +284,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
                     BrushType.MONO -> "Обычный штамп одним цветом"
                     BrushType.WATERCOLOR -> "Края темнее середины, мазки накапливаются, как акварель"
                     BrushType.DUAL -> "Вторая кисть: текстура узора проступает внутри каждого штампа (нужен узор)"
+                    BrushType.OUTLINE -> "Обводка: внутри цвет кисти, по краю кайма темнее того же оттенка; мазок, перекрывший сам себя, остаётся одним контуром"
                 })
                 Why(com.vibetoon.domain.paint.BrushParamLinks.Key.DUAL)
             }
@@ -525,7 +526,7 @@ private val CHIP_PAD = androidx.compose.foundation.layout.PaddingValues(horizont
 
 private fun pct(v: Float) = "${(v * 100).roundToInt()}%"
 
-private fun typeTitle(t: BrushType) = when (t) { BrushType.MONO -> "Моно"; BrushType.WATERCOLOR -> "Акварель"; BrushType.DUAL -> "Двойная" }
+private fun typeTitle(t: BrushType) = when (t) { BrushType.MONO -> "Моно"; BrushType.WATERCOLOR -> "Акварель"; BrushType.DUAL -> "Двойная"; BrushType.OUTLINE -> "Обводка" }
 
 private fun blendTitle(b: BrushBlend) = when (b) { BrushBlend.NORMAL -> "Обычный"; BrushBlend.ADD -> "Сложение"; BrushBlend.SCREEN -> "Экран (смешивание)"; BrushBlend.BEHIND -> "Позади" }
 

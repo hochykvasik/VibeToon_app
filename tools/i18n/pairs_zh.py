@@ -3747,6 +3747,64 @@ Transition: Graph…|过渡：曲线图…
 Centred slider: −1..0..1|居中滑块：−1..0..1
 Centred slider|居中滑块
 Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中间为中性，形态向左（−1）和向右（+1）- 如 Live2D 中的 HEART_EYES 或眉毛
+Splatter|飞溅
+Select 2 or more keys on the timeline|在时间轴上选择 2 个或更多关键帧
+There are already 60 brush groups: delete the ones you don't need|画笔分组已达 60 个：请删除不需要的分组
+Gouache|水粉
+Ribbon|丝带
+Chalk|粉笔
+Soft Glow|柔光
+Outline: brush colour inside, a darker rim of the same hue along the edge; a stroke that overlaps itself keeps a single contour|描边：内部为画笔颜色，边缘为同色相的较深轮廓；自身重叠的笔画仍只有一条外轮廓
+Cross-Hatching|交叉排线
+Dry Marker|干马克笔
+Tempo of selected keys|所选关键帧的节奏
+Charcoal|炭笔
+Hold still in Transform mode or with the brush and eraser (also in full-screen drawing): the dot under your finger is undone and the Color Picker appears. Disabled while selecting or deforming|在变换模式下或使用画笔和橡皮擦时（包括全屏绘画）保持不动：手指下的点会被撤销并出现取色器。选择和变形时禁用
+No brushes in this group yet: tap the folder icon on a brush → choose a group|此分组中还没有画笔：点击画笔旁的文件夹图标 → 选择分组
+All brushes|全部画笔
+Brush group|画笔分组
+Group name|分组名称
+For example: Lineart, Textures, Backgrounds|例如：线稿、纹理、背景
+Recently used|最近使用
+New brush group|新建画笔分组
+New group…|新建分组…
+Rename group|重命名分组
+Remove from group|移出分组
+Delete group (brushes are kept)|删除分组（画笔保留）
+2D controller: a living eye|2D 控制器：灵动的眼睛
+2D pad|2D 面板
+“Box-select keys”: draw around the key diamonds and an action row appears. “Copy” remembers the keys, “Cut” remembers and removes them, “Paste” places them starting at the playhead frame, “Duplicate” (two sheets) right after the selected ones. “Curves (Easing)” opens the smoothness graph: drag a node and its handles. Details are in the lesson on keys and graphs.|“框选关键帧”：圈住关键帧菱形，会出现操作栏。“复制”记住关键帧，“剪切”记住并移除，“粘贴”从播放头所在帧开始放置，“复制一份”（两张纸图标）放在所选关键帧之后。“曲线（缓动）”打开缓动图：拖动节点及其手柄。详见关键帧与图表课程。
+“Duplicate” (the two-sheets icon) places a copy of the selected keys right after the last selected frame, handy for repeating a motion. Whatever you copied before stays: “Paste” still inserts the earlier keys. “Reverse” (circular arrow) flips the order of the selected keys, “Delete keys” (trash can) removes them.|“复制一份”（两张纸图标）把所选关键帧的副本放在最后一个所选帧之后，便于重复动作。之前复制的内容仍保留：“粘贴”仍会插入原来的关键帧。“倒放”（环形箭头）反转所选关键帧的顺序，“删除关键帧”（垃圾桶）将其删除。
+“Properties” → “Clip” → “Tempo of selected keys”|“属性” → “片段” → “所选关键帧的节奏”
+Animate on the timeline|在时间轴上制作动画
+Gaze and blink from four mesh layers|用四个网格图层制作视线与眨眼
+Turn on the 2D controller|开启 2D 控制器
+Select 2 or more keys on the timeline and open “Properties” → “Clip”: in “Tempo of selected keys”, “Stretch ×2” slows the motion down (keys spread twice as far apart) and “Compress ÷2” speeds it up. The speed of the whole clip is right next to it.|在时间轴上选择 2 个或更多关键帧，打开“属性” → “片段”：在“所选关键帧的节奏”中，“拉伸 ×2”让动作变慢（关键帧间距加倍），“压缩 ÷2”让动作变快。旁边是整个片段的速度。
+Select the eyelid and eye-white layers, then “New controller…” → “Slider: one axis 0..1” and rename it “Blink”. Set the slider to 1, move the upper-eyelid vertices down to the lower lid (squeeze the eye white under the lids) and tap “ADD KEY”. Position 0 is the open eye.|选择眼睑和眼白图层，“新建控制器…” → “滑块：单轴 0..1”，重命名为“眨眼”。把滑块设为 1，将上眼睑的顶点拉到下眼睑处（把眼白压到眼睑下），然后点“ADD KEY”。位置 0 为睁眼。
+Select the iris layer and both eyelid layers and tap “2D controller β”. In the controller window open the menu and choose “New controller…” → “Eye: Eyeball X × Eyeball Y”. The selected mesh layers are bound right away; you can change them later via “Mesh layers…”.|选择虹膜图层和两个眼睑图层，点“2D 控制器 β”。在控制器窗口中打开菜单，选择“新建控制器…” → “眼睛：Eyeball X × Eyeball Y”。所选的网格图层会立即绑定，之后可通过“网格图层…”更改。
+Each part of the eye goes on its own layer, otherwise it can't move separately. Tap “Add layer” four times and draw from bottom to top: the eye white, the iris with the pupil, the lower lid with lashes, the upper lid with lashes. Naming the layers keeps things clear.|眼睛的每个部分都放在单独的图层上，否则无法单独移动。点四次“添加图层”，从下到上依次绘制：眼白、带瞳孔的虹膜、带睫毛的下眼睑、带睫毛的上眼睑。给图层命名可以避免混淆。
+A shape key is set for all bound layers at once; “ADD KEY only for layer” in the menu sets it for one.|形状关键帧会同时设置给所有绑定的图层；菜单中的“仅为图层 ADD KEY”只设置一个图层。
+Gaze keys: ADD KEY|视线关键帧：ADD KEY
+The “Gaze” controller|“视线”控制器
+The “Blink” controller|“眨眼”控制器
+Tap “Box-select keys” next to “◆ Add Key”, draw a box around keys and drag - they move together. An action row appears: “Copy”, “Paste” and the icons “Shared curve” (graph), “Reverse” (circular arrow), “Duplicate” (two sheets) and “Delete keys” (trash can). Tempo (“Stretch ×2”, “Compress ÷2”) is in “Properties” → “Clip”.|点“◆ Add Key”旁的“框选关键帧”，圈住关键帧并拖动，它们会一起移动。会出现操作栏：“复制”、“粘贴”以及图标“共享曲线”（图表）、“倒放”（环形箭头）、“复制一份”（两张纸）和“删除关键帧”（垃圾桶）。节奏（“拉伸 ×2”、“压缩 ÷2”）在“属性” → “片段”中。
+Switch to “Mesh” mode, select a layer and tap “Auto mesh”. Repeat for all four layers: “Standard” is enough for the iris, the lashed eyelids are better with “High” - the lid bends more smoothly.|切换到“网格”模式，选择图层并点“自动网格”。对四个图层都重复一遍：虹膜用“标准”就够了，带睫毛的眼睑最好用“高”——眼睑弯曲更平滑。
+Drag the point on the 2D pad to the right edge, move the iris mesh vertices to the right (you can nudge the lids along) and tap “ADD KEY”. Do the same for left, up and down. Between nodes the shapes blend on their own: a point in between gives a diagonal glance.|把 2D 面板上的点拖到右边缘，将虹膜网格的顶点向右移动（眼睑也可以稍微跟着拉），然后点“ADD KEY”。左、上、下也同样操作。节点之间的形状会自动混合：中间的点就是斜视。
+While the window is open, mesh edits wait for ADD KEY and don't write timeline keys.|窗口打开时，网格编辑会等待 ADD KEY，不会写入时间轴关键帧。
+Try it right here in the app: draw an eye on four layers (upper lashes, iris with pupil, eye white, lower lashes), put a Mesh on each layer and experiment with the 2D controller keys: glancing sideways, blinking, squinting.|现在就在应用里试试：在四个图层上画一只眼睛（上睫毛、带瞳孔的虹膜、眼白、下睫毛），给每个图层加上网格，然后尝试 2D 控制器的关键帧：左右看、眨眼、眯眼。
+Try it yourself|自己试试
+Workflow: layers → a mesh on each layer → controller and keys. That way the key shapes sit on a finished mesh.|工作顺序：图层 → 每个图层的网格 → 控制器和关键帧。这样关键帧形状会建立在完成的网格上。
+Put the playhead on a frame, move the controller point and tap “◆ Frame” - a key in the controller's colour appears in the “2D” group on the timeline. “Blink” keyed 0 → 1 → 0 over 3-4 frames makes a lively blink; the gaze follows a curve between keys.|把播放头放在某一帧，移动控制器的点并点“◆ 帧”——时间轴的“2D”组中会出现控制器颜色的关键帧。“眨眼”在 3-4 帧内设为 0 → 1 → 0 就是生动的眨眼；视线在关键帧之间沿曲线变化。
+A mesh on every layer|每个图层一个网格
+Key tempo|关键帧节奏
+Four eye layers|眼睛的四个图层
+This is a beta feature: “Settings” → “2D Parameter Controller (Beta)”. After that the “2D controller β” button appears in “Mesh” mode.|这是测试版功能：“设置” → “2D 参数控制器（测试版）”。之后在“网格”模式中会出现“2D 控制器 β”按钮。
+“Properties” tabs|“属性”选项卡
+2D controller window|2D 控制器窗口
+2D controller window, at the bottom|2D 控制器窗口底部
+key action row (graph icon)|关键帧操作栏（图表图标）
+key action row (icon)|关键帧操作栏（图标）
+2D controller window header|2D 控制器窗口标题栏
 """
 
 ZH_BY_RU = r"""

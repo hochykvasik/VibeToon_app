@@ -326,7 +326,12 @@ object BrushExchange {
 
     fun suggestName(params: BrushParams, current: List<BrushPreset>): String {
         val base = if (params.mode == StrokeMode.ERASE) "Свой ластик" else "Своя кисть"
-        val n = current.count { (it.params.mode == StrokeMode.ERASE) == (params.mode == StrokeMode.ERASE) } + 1
+        var n = current.count { (it.params.mode == StrokeMode.ERASE) == (params.mode == StrokeMode.ERASE) } + 1
+        // 0.8.17: имя не повторяется - после удаления кисти «Своя кисть 1» больше не появлялась дважды (считалось по
+        // количеству кистей, а не по занятым именам); английский вид имени тоже считается занятым
+        val taken = current.map { it.title.trim().lowercase() }.toSet()
+        fun busy(k: Int) = "$base $k".lowercase() in taken || "${if (base == "Свой ластик") "custom eraser" else "custom brush"} $k" in taken
+        while (busy(n) && n < 100_000) n++
         return "$base $n"
     }
 

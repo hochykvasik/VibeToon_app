@@ -1161,6 +1161,11 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
     val own by vm.customBrushes.collectAsStateWithLifecycle()
     val current = if (tool == MainViewModel.PaintTool.ERASER) eraser.presetId else brush.presetId
     val items = remember(tool, own) { vm.presetsForTool() }
+    // 0.8.17: «Недавние» сверху и группы кистей (фильтр - только вид меню, не настройка кисти)
+    val recent by vm.brushRecent.collectAsStateWithLifecycle()
+    val groups by vm.brushGroups.collectAsStateWithLifecycle()
+    var groupFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.vibetoon.domain.paint.BrushLibrary.ALL) }
+    val rows = remember(items, recent, groups, groupFilter) { com.vibetoon.domain.paint.BrushLibrary.menu(items, recent, groups, groupFilter) }
     var more by remember { mutableStateOf(false) }
     // 0.3.2: урок «Своя кисть» раскрывает «⋮» на шаге с пунктом «Конструктор кистей…»
     val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
@@ -1187,9 +1192,12 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
             }
             if (own.isEmpty()) Text("Свои кисти: «⋮» → «Сохранить текущую как свою» или «Импорт кистей…»", fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            BrushGroupChips(vm, groupFilter, { groupFilter = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             androidx.compose.foundation.lazy.LazyColumn {
-                items(items.size) { i ->
-                    val pr = items[i]
+                items(rows.size, key = { rows[it].key }) { i ->
+                    val row = rows[i]
+                    val pr = row.preset
+                    if (pr == null) { BrushSectionHeader(row.header ?: ""); return@items }
                     Row(
                         Modifier.fillMaxWidth()
                             .background(if (pr.id == current) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
@@ -1207,6 +1215,7 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                             else BrushStrokeSketch(pr.params, Modifier.fillMaxSize())
                         }
                         Text(pr.title, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                        BrushGroupButton(vm, pr.id)
                         if (vm.isCustomBrush(pr.id)) Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить кисть"), modifier = Modifier.clickable { vm.deleteCustomBrush(pr.id) }.padding(4.dp).size(20.dp),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
@@ -1791,7 +1800,8 @@ private fun MeshToolRow(vm: MainViewModel) {
         val padBeta by vm.padBeta.collectAsStateWithLifecycle()
         if (padBeta) {
             val padOpen by vm.padPanel.collectAsStateWithLifecycle()
-            androidx.compose.material3.FilterChip(selected = padOpen, onClick = { vm.setPadPanel(!padOpen) }, label = { Text("2D-контроллер β", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+            androidx.compose.material3.FilterChip(selected = padOpen, onClick = { vm.setPadPanel(!padOpen) }, label = { Text("2D-контроллер β", fontSize = 12.sp, maxLines = 1, softWrap = false) },
+                modifier = Modifier.coachTarget("pad:open"))
         }
         val high by vm.meshHigh.collectAsStateWithLifecycle()
         androidx.compose.material3.FilterChip(selected = !high, onClick = { vm.setMeshHigh(false) }, label = { Text("Стандарт", fontSize = 12.sp) })
