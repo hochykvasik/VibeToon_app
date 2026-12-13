@@ -3851,4 +3851,24 @@
     <string name="ui_key_action_row_icon">key action row (icon)</string>
     <string name="ui_2d_controller_window_header">2D controller window header</string>
     <string name="ui_g_pen">G-Pen</string>
+    <string name="ui_fibers">Fibers</string>
+    <string name="ui_pastel">Pastel</string>
+    <string name="ui_highlighter">Highlighter</string>
+    <string name="ui_not_a_single_cycle_repeat_fits_befor">Not a single cycle repeat fits before the end of the project</string>
+    <string name="ui_what_works_with_the_2d_controller">What works with the 2D controller</string>
+    <string name="ui_2d_controller_keys_record_only_the_d">2D controller keys record only the deformation of layers with a mesh. These work: in “Mesh” mode the deforming “Brush” (pushes mesh vertices), dragging vertices and “Pin”, a mesh built with “Points and lines”, plus “Warp”, “Perspective” and “Transform”. “Deform” in drawing mode is a different tool: it changes the pixels of the drawing and cannot create 2D controller keys.</string>
+    <string name="ui_left_panel_in_mesh_mode_mesh_deform_">left panel in “Mesh” mode (mesh deform brush)</string>
+    <string name="ui_left_tool_panel_not_for_the_2d_contr">left tool panel (not for the 2D controller)</string>
+    <string name="ui_the_deform_brush_edits_the_drawing_i">The “Deform” brush edits the drawing itself - for the 2D controller use the “Brush” in “Mesh” mode.</string>
+    <string name="ui_custom_cycle_length">Custom cycle length…</string>
+    <string name="ui_to_the_end_of_the_project">To the end of the project</string>
+    <string name="ui_cycle_frames">Cycle: {} frames ×{}</string>
+    <string name="ui_custom_cycle_length_2">Custom cycle length</string>
+    <string name="ui_select_the_cycle_drawings_on_a_frame">Select the cycle drawings on a frame-by-frame layer or put the playhead on a drawing</string>
+    <string name="ui_one_cycle_frames_s">One cycle: {} frames ({} s)</string>
+    <string name="ui_cycle_length_seconds">Cycle length, seconds</string>
+    <string name="ui_cycle_length_frames">Cycle length, frames</string>
+    <string name="ui_repeats_total_frames_s">Repeats: {} · total {} frames ({} s)</string>
+    <string name="ui_the_length_is_rounded_to_whole_cycle">The length is rounded to whole cycles: the end meets the start seamlessly</string>
+    <string name="ui_enter_a_length_greater_than_zero_at_">Enter a length greater than zero (at most {} cycles)</string>
 </resources>

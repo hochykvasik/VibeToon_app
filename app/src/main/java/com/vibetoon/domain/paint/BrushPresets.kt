@@ -86,29 +86,38 @@ object BrushPresets {
     val added0817: List<BrushPreset> = listOf(
         BrushPreset("outline", "Обводка", BrushParams(size = 28f, spacing = 0.06f, minSizePercent = 0.45f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
             presetId = "outline", ext = BrushExtras(type = BrushType.OUTLINE))),
-        BrushPreset("watercolor", "Акварель", BrushParams(size = 70f, spacing = 0.08f, minSizePercent = 0.5f, flow = 0.3f, opacity = 0.85f, hardness = 0.35f,
-            mode = StrokeMode.ACCUMULATE, grain = GrainKind.PAPER, grainMode = GrainMode.CANVAS, grainScale = 1.3f, grainContrast = 1.4f, presetId = "watercolor",
-            ext = BrushExtras(type = BrushType.WATERCOLOR, jitterSize = 0.12f, jitterOpacity = 0.25f))),
-        BrushPreset("dry_marker", "Сухой маркер", BrushParams(size = 30f, spacing = 0.1f, minSizePercent = 0.8f, flow = 0.9f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
-            shape = BrushShape.SQUARE, roundness = 0.35f, rotation = DabRotation.TRAJECTORY, grain = GrainKind.PENCIL, grainMode = GrainMode.CANVAS,
-            grainScale = 1.5f, grainContrast = 1.8f, presetId = "dry_marker")),
+        // 0.8.18: мягкие полупрозрачные наплывы - малый flow копится к середине, мокрая кайма у края, зерно бумаги на холсте
+        BrushPreset("watercolor", "Акварель", BrushParams(size = 70f, spacing = 0.12f, minSizePercent = 0.55f, flow = 0.3f, opacity = 0.9f, hardness = 0.5f,
+            mode = StrokeMode.ACCUMULATE, grain = GrainKind.PAPER, grainMode = GrainMode.CANVAS, grainScale = 1.4f, grainContrast = 1.1f, presetId = "watercolor",
+            ext = BrushExtras(type = BrushType.WATERCOLOR, jitterSize = 0.08f, jitterOpacity = 0.15f))),
+        // 0.8.18: плотный скошенный штрих с волокнами подсохшего маркера вдоль движения (GrainGl.GL_ALONG), край без дыр
+        BrushPreset("dry_marker", "Сухой маркер", BrushParams(size = 40f, spacing = 0.06f, minSizePercent = 0.85f, flow = 1f, hardness = 0.92f, mode = StrokeMode.CAP_OPACITY,
+            roundness = 0.58f, rotation = DabRotation.TRAJECTORY, grain = GrainKind.STREAKS, grainMode = GrainMode.MOVING,
+            grainScale = 1f, grainContrast = 1.3f, presetId = "dry_marker",
+            ext = BrushExtras(endOpacity = 0.35f, endLengthPx = 70f))),
         BrushPreset("gpen", "G-перо", BrushParams(size = 12f, spacing = 0.05f, minSizePercent = 0.02f, hardness = 1f, mode = StrokeMode.CAP_OPACITY, taperPx = 24f,
             presetId = "gpen", ext = BrushExtras(startThickness = 0.1f, startLengthPx = 30f, endThickness = 0.05f, endLengthPx = 60f, pressureGamma = 1.3f))),
-        BrushPreset("chalk", "Мел", BrushParams(size = 32f, spacing = 0.12f, minSizePercent = 0.6f, flow = 0.9f, hardness = 0.8f, mode = StrokeMode.CAP_OPACITY,
-            rotation = DabRotation.RANDOM, grain = GrainKind.PAPER, grainMode = GrainMode.CANVAS, grainScale = 1.6f, grainContrast = 2.6f, presetId = "chalk")),
-        BrushPreset("gouache", "Гуашь", BrushParams(size = 46f, spacing = 0.07f, minSizePercent = 0.7f, flow = 0.95f, opacity = 0.95f, hardness = 0.75f,
-            mode = StrokeMode.CAP_OPACITY, roundness = 0.8f, rotation = DabRotation.TRAJECTORY, grain = GrainKind.PAPER, grainMode = GrainMode.CANVAS,
-            grainScale = 1.2f, grainContrast = 0.7f, presetId = "gouache")),
-        BrushPreset("charcoal", "Уголь", BrushParams(size = 24f, spacing = 0.1f, minSizePercent = 0.4f, flow = 0.55f, hardness = 0.5f, mode = StrokeMode.ACCUMULATE,
-            rotation = DabRotation.RANDOM, grain = GrainKind.PENCIL, grainMode = GrainMode.CANVAS, grainScale = 1.7f, grainContrast = 1.9f, presetId = "charcoal",
-            ext = BrushExtras(jitterSize = 0.15f))),
+        // 0.8.18: пастель (мел) - белые крапинки по всему мазку, зерно неподвижно на холсте (без дыр кусками)
+        BrushPreset("chalk", "Пастель", BrushParams(size = 34f, spacing = 0.08f, minSizePercent = 0.6f, flow = 0.95f, hardness = 0.7f, mode = StrokeMode.CAP_OPACITY,
+            grain = GrainKind.CHALK, grainMode = GrainMode.CANVAS, grainScale = 1f, grainContrast = 1.1f, presetId = "chalk",
+            ext = BrushExtras(jitterSize = 0.06f))),
+        // 0.8.18: гуашь - плотный укрывистый мазок, волокна щетины и рваный фактурный край (встроенный кончик)
+        BrushPreset("gouache", "Гуашь", BrushParams(size = 46f, spacing = 0.05f, minSizePercent = 0.75f, flow = 1f, opacity = 1f, hardness = 0.9f,
+            mode = StrokeMode.CAP_OPACITY, rotation = DabRotation.TRAJECTORY, presetId = "gouache",
+            ext = BrushExtras(tipId = BuiltinBrushTextures.BRISTLE.id, tipStrength = 1f))),
+        // 0.8.18: уголь - плотная середина, крошащийся зернистый край, мягкие начало и конец
+        BrushPreset("charcoal", "Уголь", BrushParams(size = 28f, spacing = 0.06f, minSizePercent = 0.45f, flow = 0.6f, hardness = 0.6f, mode = StrokeMode.ACCUMULATE,
+            grain = GrainKind.PENCIL, grainMode = GrainMode.CANVAS, grainScale = 0.8f, grainContrast = 1.35f, presetId = "charcoal",
+            ext = BrushExtras(tipId = BuiltinBrushTextures.CHARCOAL.id, tipStrength = 1f, jitterSize = 0.1f,
+                startThickness = 0.5f, startLengthPx = 30f, endThickness = 0.4f, endOpacity = 0.5f, endLengthPx = 60f))),
         BrushPreset("splatter", "Брызги", BrushParams(size = 60f, spacing = 0.6f, minSizePercent = 0.3f, hardness = 0.9f, mode = StrokeMode.CAP_OPACITY, presetId = "splatter",
             ext = BrushExtras(jitterVertical = 1.5f, jitterSize = 0.8f, jitterSpacing = 0.6f, jitterOpacity = 0.3f))),
-        BrushPreset("crosshatch", "Перекрёстная штриховка", BrushParams(size = 70f, spacing = 0.2f, minSizePercent = 1f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
-            grain = GrainKind.CROSSHATCH, grainMode = GrainMode.CANVAS, presetId = "crosshatch")),
+        // 0.8.18: чёткие линии без полупрозрачных промежутков - наложение штрихов не темнеет пятнами
+        BrushPreset("crosshatch", "Перекрёстная штриховка", BrushParams(size = 70f, spacing = 0.12f, minSizePercent = 1f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
+            grain = GrainKind.CROSSHATCH, grainMode = GrainMode.CANVAS, grainContrast = 1.6f, presetId = "crosshatch")),
         BrushPreset("soft_glow", "Мягкое свечение", BrushParams(size = 90f, spacing = 0.1f, minSizePercent = 0.5f, flow = 0.22f, opacity = 0.85f, hardness = 0f,
             mode = StrokeMode.ACCUMULATE, presetId = "soft_glow", ext = BrushExtras(blend = BrushBlend.ADD))),
-        BrushPreset("ribbon", "Лента", BrushParams(size = 32f, spacing = 0.03f, minSizePercent = 0.6f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
+        BrushPreset("ribbon", "Лента", BrushParams(size = 32f, spacing = 0.04f, minSizePercent = 0.6f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
             roundness = 0.15f, presetId = "ribbon", ext = BrushExtras(initialAngleDeg = 45f)))
     )
 
@@ -119,9 +128,17 @@ object BrushPresets {
         BrushPreset("e_square", "Квадратный ластик", BrushParams(size = 40f, spacing = 0.2f, minSizePercent = 0.5f, hardness = 1f, mode = StrokeMode.ERASE, shape = BrushShape.SQUARE, presetId = "e_square"))
     )
 
-    /** Все встроенные кисти (без ластиков): базовые и 0.8.17. */
-    fun allBrushes(): List<BrushPreset> = brushes + added0817
-    fun all(): List<BrushPreset> = brushes + added0817 + erasers
+    /** 0.8.18: новые кисти релиза (в меню - после кистей 0.8.17). */
+    val added0818: List<BrushPreset> = listOf(
+        // 0.8.18: хайлайтер - плотный верх, мягкий полупрозрачный низ и бока (встроенный кончик)
+        BrushPreset("highlighter", "Хайлайтер", BrushParams(size = 42f, spacing = 0.06f, minSizePercent = 0.9f, flow = 1f, opacity = 0.85f, hardness = 1f,
+            mode = StrokeMode.CAP_OPACITY, presetId = "highlighter",
+            ext = BrushExtras(tipId = BuiltinBrushTextures.HIGHLIGHTER.id, tipStrength = 1f)))
+    )
+
+    /** Все встроенные кисти (без ластиков): базовые, 0.8.17 и 0.8.18. */
+    fun allBrushes(): List<BrushPreset> = brushes + added0817 + added0818
+    fun all(): List<BrushPreset> = brushes + added0817 + added0818 + erasers
     fun byId(id: String): BrushPreset? = all().firstOrNull { it.id == id }
 
     /**

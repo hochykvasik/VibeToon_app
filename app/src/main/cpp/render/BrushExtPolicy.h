@@ -27,6 +27,7 @@ enum Field : int {
     kHsv,                // 1 - у штампов есть разброс цвета (HSV в шейдере)
     kOutlineRing,        // 0.8.17: «Обводка» - доля радиуса под тёмную кайму (0.05..0.9)
     kOutlineDark,        // 0.8.17: насколько кайма темнее цвета кисти (0..1)
+    kGrainSlab,          // 0.8.18: зерно «вдоль штриха» - полуширина полосы ближайших штампов (доля радиуса; 0 - нет)
     kCount = 16
 };
 
@@ -43,6 +44,7 @@ struct Ext {
     float patStrength = 1.f, patLower = 0.f, patScale = 1.f, patAngle = 0.f, patOffX = 0.f, patOffY = 0.f, patSmoothing = 1.f;
     int hsv = 0;
     float outlineRing = 0.32f, outlineDark = 0.5f;
+    float grainSlab = 0.f;
 };
 
 constexpr int kTypeOutline = 3;
@@ -76,6 +78,7 @@ inline Ext unpack(const float* v, int n) {
     e.hsv = clampi(v[kHsv], 0, 1);
     e.outlineRing = clampf(v[kOutlineRing], 0.05f, 0.9f, 0.32f);
     e.outlineDark = clampf(v[kOutlineDark], 0.f, 1.f, 0.5f);
+    e.grainSlab = clampf(v[kGrainSlab], 0.f, 2.f, 0.f);
     return e;
 }
 
@@ -93,13 +96,32 @@ inline void outlineRingColor(const float fill[3], float dark, float out[3]) {
     for (int c = 0; c < 3; ++c) out[c] = fill[c] * k;
 }
 
-// Пиксель запекания (модель шейдера на CPU, для превью кистей и теста): [field] - значение поля 0..1, [feather] -
-// ширина сглаживания в долях поля. Результат - premultiplied RGBA 0..1.
-inline void outlinePixel(float field, const float fill[3], float ring, float dark, float feather, float out[4]) {
-    const float f = field < 0.f ? 0.f : (field > 1.f ? 1.f : field);
-    const float fw = feather > 1e-4f ? feather : 1e-4f;
-    float cover = f / fw; cover = cover > 1.f ? 1.f : cover;
-    float inner = (f - ring) / fw + 0.5f; inner = inner < 0.f ? 0.f : (inner > 1.f ? 1.f : inner);
+// 0.8.18: поле обводки - в трёх каналах буфера мазка (все копятся GL_MAX, объединение штампов точное):
+//   R - крутой спад у внешнего края: (r + 2 - d) / kOutlineRampPx, G - то же у границы заливки (радиус r*(1-ring)),
+//   B и A - прежний «конус» 1 - d/r (ластик и совместимость).
+// 0.8.17 брал край из конуса через fwidth: на 8 битах у широкой кисти край шёл лесенкой в 2 px (производные по
+// четвёркам пикселей), кайма «пикселила». Крутой спад даёт 64 уровня на пиксель - край сглажен на любом радиусе.
+constexpr float kOutlineRampPx = 4.f;
+
+inline float clamp01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
+
+// Значения штампа в пикселе на расстоянии [dist] от центра (радиус [radius], доля каймы [ring]); out - RGBA.
+inline void outlineDabField(float dist, float radius, float ring, float out[4]) {
+    const float r = radius > 0.5f ? radius : 0.5f;
+    const float rg = clampf(ring, 0.05f, 0.9f, 0.32f);
+    out[0] = clamp01((r + 2.f - dist) / kOutlineRampPx);
+    out[1] = clamp01((r * (1.f - rg) + 2.f - dist) / kOutlineRampPx);
+    out[2] = out[3] = clamp01(1.f - dist / r);
+}
+
+// Покрытие (сглаживание ±0.5 px вокруг края) по значению крутого спада.
+inline float outlineCover(float ramp) { return clamp01(ramp * kOutlineRampPx - 1.5f); }
+
+// Пиксель запекания (модель kOutlineFrag на CPU - превью кистей и тест): [field] - RGBA буфера мазка 0..1.
+// Результат - premultiplied RGBA 0..1: внутри цвет кисти, у края кайма темнее того же оттенка.
+inline void outlinePixel(const float field[4], const float fill[3], float dark, float out[4]) {
+    const float cover = outlineCover(field[0]);
+    const float inner = outlineCover(field[1]);
     float rc[3];
     outlineRingColor(fill, dark, rc);
     for (int c = 0; c < 3; ++c) out[c] = (rc[c] + (fill[c] - rc[c]) * inner) * cover;

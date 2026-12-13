@@ -86,12 +86,21 @@ object BrushPreviewPlan {
     }
 
     /**
+     * 0.8.18: цвет мини-мазка в меню кистей (RGB 0..1). Все кисти - чёрные, «Обводка» - светло-голубая: чёрная заливка
+     * с «тёмной» каймой сливалась в сплошное пятно, и по значку было не понять, что это обводка.
+     */
+    fun previewRgb(p: BrushParams): FloatArray =
+        if (p.ext.type == BrushType.OUTLINE && p.mode != StrokeMode.ERASE) OUTLINE_PREVIEW.copyOf() else floatArrayOf(0f, 0f, 0f)
+
+    private val OUTLINE_PREVIEW = floatArrayOf(0.49f, 0.78f, 1f)
+
+    /**
      * Ключ превью: меняется, когда меняется что-то видимое в мини-мазке (не цвет кисти - превью чёрное). По нему
      * список кистей понимает, что картинку пора перестроить (после правки в конструкторе, импорта, восстановления).
      */
     fun key(p: BrushParams, textures: Map<String, BrushTexture>): String {
-        val tip = p.ext.tipId?.let { if (textures.containsKey(it)) it else "$it?" } ?: "-"
-        val pat = p.ext.patternId?.let { if (textures.containsKey(it)) it else "$it?" } ?: "-"
+        val tip = p.ext.tipId?.let { if (textures.containsKey(it) || BuiltinBrushTextures.isBuiltin(it)) it else "$it?" } ?: "-"
+        val pat = p.ext.patternId?.let { if (textures.containsKey(it) || BuiltinBrushTextures.isBuiltin(it)) it else "$it?" } ?: "-"
         return "${p.copy(color = 0).hashCode()}:$tip:$pat"
     }
 }

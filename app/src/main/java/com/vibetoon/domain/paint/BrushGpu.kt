@@ -21,6 +21,8 @@ object BrushGpu {
     /** 0.8.17: «Обводка» - доля радиуса под кайму и насколько она темнее (brushext::kOutlineRing/kOutlineDark). */
     const val OUTLINE_RING = 13
     const val OUTLINE_DARK = 14
+    /** 0.8.18: полуширина полосы ближайших штампов (доля радиуса) у зерна «вдоль штриха» (GrainGl.slab; 0 - нет). */
+    const val GRAIN_SLAB = 15
     const val COUNT = 16
     const val DEFAULT_OUTLINE_RING = 0.32f
     const val DEFAULT_OUTLINE_DARK = 0.5f
@@ -41,13 +43,15 @@ object BrushGpu {
      */
     fun pack(p: BrushParams, textures: Map<String, BrushTexture>): Gpu? {
         val e = p.ext
-        val tip = e.tipId?.let { textures[it] }
-        val pattern = e.patternId?.let { textures[it] }
+        // 0.8.18: встроенные кончики (хайлайтер, гуашь, уголь) - по id, если своей текстуры с таким id нет
+        val tip = e.tipId?.let { textures[it] ?: BuiltinBrushTextures.byId(it) }
+        val pattern = e.patternId?.let { textures[it] ?: BuiltinBrushTextures.byId(it) }
         val erase = p.mode == StrokeMode.ERASE
         val hsv = !erase && (e.jitterHue > 0f || e.jitterSaturation > 0f || e.jitterBrightness > 0f)
         val blend = if (erase) BrushBlend.NORMAL else e.blend
         val type = if ((e.type == BrushType.DUAL && pattern == null) || (e.type == BrushType.OUTLINE && erase)) BrushType.MONO else e.type
-        if (tip == null && pattern == null && !hsv && blend == BrushBlend.NORMAL && type == BrushType.MONO) return null
+        val slab = GrainGl.slab(p)
+        if (tip == null && pattern == null && !hsv && blend == BrushBlend.NORMAL && type == BrushType.MONO && slab == 0f) return null
         val v = FloatArray(COUNT)
         v[TIP_STRENGTH] = if (tip != null) e.tipStrength.coerceIn(0f, 1f) else 0f
         v[SHAPE_SMOOTHING] = e.shapeSmoothing
@@ -64,6 +68,7 @@ object BrushGpu {
         v[HSV] = if (hsv) 1f else 0f
         v[OUTLINE_RING] = DEFAULT_OUTLINE_RING
         v[OUTLINE_DARK] = DEFAULT_OUTLINE_DARK
+        v[GRAIN_SLAB] = slab
         return Gpu(v, tip, pattern)
     }
 }

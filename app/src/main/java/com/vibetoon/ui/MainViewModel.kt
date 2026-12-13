@@ -27,6 +27,7 @@ import com.vibetoon.domain.paint.BrushParams
 import com.vibetoon.domain.paint.BrushPreset
 import com.vibetoon.domain.paint.BrushPresets
 import com.vibetoon.domain.paint.GrainMath
+import com.vibetoon.domain.paint.GrainGl
 import com.vibetoon.domain.paint.DabStroker
 import com.vibetoon.domain.paint.PaintOp
 import com.vibetoon.domain.paint.StrokeMode
@@ -928,7 +929,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // попадали в таблицу псевдонимов нового до первого обновления кальки)
         ghosts = emptyList(); heldCellIds = emptySet()
         tweenGhosts = emptyList(); tweenGhostNodes = emptyMap(); tweenKeyMemo = null; tweenUnitMemo = null; tweenUnitUsed = null; _cellPick.value = null; frameClip = null; _hasFrameClip.value = false; tweenStamp = null; tweenSilent = emptySet()
-        _cellMap.value = emptyMap(); _cellSpans.value = emptyMap(); _duplicateAsk.value = null
+        _cellMap.value = emptyMap(); _cellSpans.value = emptyMap(); _cycleZones.value = emptyMap(); _duplicateAsk.value = null
         _mergeGuard.value = null   // 0.5.6: окно «Слияние с символом» прошлого проекта не всплывает в следующем (id слоёв там другие)
         _perspTool.value = false
         _perspOverlay.value = FloatArray(0)
@@ -1389,6 +1390,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshSymbolState()
         _cellMap.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells.map { c -> c.start } }
         _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, duration()) }
+        _cycleZones.value = cycleZonesNow(duration())
         cellFileIndex = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { m -> m.id to m.cells.associate { it.start to it.file } }
         heldCellIds = media.filter { m -> m.cells.any { it.hold > 0 } }.mapTo(HashSet()) { it.id }   // спринт 52
         val parentOf = regroup.toMap()
@@ -8168,6 +8170,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Спринт 51: отрезки экспозиций рисунков [start, end) - каждый рисунок отдельной полоской (с учётом своей длины). */
     val cellSpans: StateFlow<Map<Int, List<IntArray>>> = _cellSpans.asStateFlow()
 
+    /**
+     * 0.8.18: зоны циклов покадровых слоёв (FrameCycle.zones) - подсветка на таймлайне: границы циклов и длина одного
+     * цикла. Считаются по рисункам слоя, в проект не пишутся: Undo/Redo и открытие .tsproj показывают их сами.
+     */
+    private val _cycleZones = MutableStateFlow<Map<Int, List<com.vibetoon.domain.project.FrameCycle.Zone>>>(emptyMap())
+    val cycleZones: StateFlow<Map<Int, List<com.vibetoon.domain.project.FrameCycle.Zone>>> = _cycleZones.asStateFlow()
+
+    private fun cycleZonesNow(d: Int): Map<Int, List<com.vibetoon.domain.project.FrameCycle.Zone>> =
+        media.filter { it.kind == MediaKind.IMAGE && it.cells.size >= 2 }
+            .associate { it.id to com.vibetoon.domain.project.FrameCycle.zones(it.cells, d) }.filterValues { it.isNotEmpty() }
+
     private val cellShown = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private val cellBusy = HashSet<Int>()
     private val ghostShown = java.util.concurrent.ConcurrentHashMap<Int, String>()
@@ -9328,6 +9341,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         commitGroup(m, r, "Цикл: повторов ${repeats}, рисунки связаны с исходными", undoKey = null, allowShrink = false)
     }
 
+    /**
+     * 0.8.18: окно «Своя длина цикла»: [длина одного цикла, начало цикла, длительность проекта, fps] для выделенных
+     * рисунков (или рисунка на плейхеде) выбранного покадрового слоя; null - зацикливать нечего.
+     */
+    fun frameCycleInfo(): IntArray? {
+        val m = media.firstOrNull { it.id == _selected.value && it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() } ?: return null
+        if (drawingLayerMode(m)) return null
+        val c = com.vibetoon.domain.project.FrameCycle.cycleOf(m.cells, pickedStarts(m), duration(), MAX_FRAME_HOLD) ?: return null
+        return intArrayOf(c[0], c[1], duration(), _animation.value.settings.fps)
+    }
+
+    /** 0.8.18: зациклить на свою длину [totalFrames] кадров (исходник + повторы; кадры или секунды из окна). */
+    fun makeFrameCycleLength(totalFrames: Int) {
+        val info = frameCycleInfo() ?: run { makeFrameCycle(1); return }
+        makeFrameCycle(com.vibetoon.domain.project.FrameCycle.repeatsForLength(info[0], totalFrames))
+    }
+
+    /** 0.8.18: «До конца проекта» - целые повторы до конца проекта: последний цикл кончается ровно на стыке. */
+    fun fillFrameCycleToEnd() {
+        val info = frameCycleInfo() ?: run { makeFrameCycle(1); return }
+        val n = com.vibetoon.domain.project.FrameCycle.repeatsToFill(info[0], info[1], info[2])
+        if (n < 1) { _state.value = UiState.Message("До конца проекта не помещается ни одного повтора цикла"); return }
+        makeFrameCycle(n)
+    }
+
     /** «Копировать»: выделенные рисунки (или рисунок на плейхеде) - в буфер. */
     fun copyFrames(): Boolean {
         val m = frameLayerOrNotice() ?: return false
@@ -10427,6 +10465,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _scenes.value = com.vibetoon.domain.anim.SceneMath.normalize(_scenes.value, d)
         }
         _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, d) }
+        _cycleZones.value = cycleZonesNow(d)
         override.clear()
         if (_frame.value >= d) setFrame(d - 1)
     }
@@ -10451,6 +10490,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _scenes.value = if (autoLengthOn()) com.vibetoon.domain.anim.TimelineAutoLength.followScenes(_scenes.value, old, d)
             else com.vibetoon.domain.anim.SceneMath.normalize(_scenes.value, d)
         _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, d) }
+        _cycleZones.value = cycleZonesNow(d)
         override.clear()
         if (_frame.value >= d) _frame.value = d - 1
     }
@@ -11765,7 +11805,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         sendPaintClip(view, layer)
         view.paintBegin(layer, params.mode.gl, params.opacity, layerProps[layer]?.alphaLock == true,
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
-            params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain), gpu = gpuFor(params)) { }
+            params.grain.gl, GrainGl.mode(params), params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain), gpu = gpuFor(params)) { }
         val st = DabStroker(params)
         sendDabs(st.begin(ends[0].first, ends[0].second, ends[0].third))
         for (point in ends.drop(1)) sendDabs(st.add(point.first, point.second, point.third))
@@ -12029,7 +12069,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tex = textures.filterKeys { it in used }
         _customTextures.value = tex
         _customBrushes.value = list
-        val json = com.vibetoon.domain.paint.BrushExchange.encode(list, tex)
+        val json = com.vibetoon.domain.paint.BrushExchange.encode(list, tex, embedBuiltins = false)
         ownBrushesJson = json
         appPrefs().edit().putString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, json).apply()
     }
@@ -12612,7 +12652,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = p.color
         view.brushSandboxLive(
             p.mode.gl, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, p.shape.gl, p.hardness,
-            p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
+            p.grain.gl, GrainGl.mode(p), p.grainScale, p.grainContrast, p.roundness, p.curve,
             GrainMath.texture(p.grain), req.dabs, req.count, req.flags, p.opacity, w, h, gpu = liveGpu
         ) { rect, px ->
             viewModelScope.launch {
@@ -12668,7 +12708,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = p.color
         view.brushSandbox(
             p.mode.gl, ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, p.shape.gl, p.hardness,
-            p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
+            p.grain.gl, GrainGl.mode(p), p.grainScale, p.grainContrast, p.roundness, p.curve,
             GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, starts, p.opacity, w, h, gpu = com.vibetoon.domain.paint.BrushGpu.pack(p, sandboxTextures)
         ) { bytes ->
             viewModelScope.launch {
@@ -12703,8 +12743,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val p = pr.params
             val dabs = BrushPresets.previewDabs(p, w, h)
             // 0.3.2: превью тоже запекается с непрозрачностью штриха (кисть 30 % в списке - бледная, как на холсте)
+            val pc = com.vibetoon.domain.paint.BrushPreviewPlan.previewRgb(p)   // 0.8.18: «Обводка» - голубая с тёмной каймой
             view.brushSandbox(
-                p.mode.gl, 0f, 0f, 0f, p.shape.gl, p.hardness, p.grain.gl, p.grainMode.gl, p.grainScale, p.grainContrast, p.roundness, p.curve,
+                p.mode.gl, pc[0], pc[1], pc[2], p.shape.gl, p.hardness, p.grain.gl, GrainGl.mode(p), p.grainScale, p.grainContrast, p.roundness, p.curve,
                 GrainMath.texture(p.grain), dabs, dabs.size / DabStroker.STRIDE, null, p.opacity, w, h, gpu = gpuFor(p)
             ) { bytes ->
                 val bmp = rgbaBitmap(bytes, w, h)
@@ -13361,7 +13402,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (_gradientMode.value) com.vibetoon.domain.paint.GradientGeometry.alphaLock(layerProps[id]?.alphaLock == true, _gradientAlpha.value, _gradientErase.value)
             else layerProps[id]?.alphaLock == true,
             ((c shr 16) and 0xFF) / 255f, ((c shr 8) and 0xFF) / 255f, (c and 0xFF) / 255f, params.shape.gl, params.hardness,
-            params.grain.gl, params.grainMode.gl, params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain),
+            params.grain.gl, GrainGl.mode(params), params.grainScale, params.grainContrast, params.roundness, params.curve, GrainMath.texture(params.grain),
             gpu = gpuFor(params)
         ) { begun ->
             // 0.5.1: GL не открыл штрих (копия слоя «до штриха» не сделана, текстура слоя не готова) - в слой ничего не

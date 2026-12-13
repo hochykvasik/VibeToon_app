@@ -3851,4 +3851,24 @@
     <string name="ui_key_action_row_icon">строка действий с ключами (значок)</string>
     <string name="ui_2d_controller_window_header">шапка окна 2D-контроллера</string>
     <string name="ui_g_pen">G-перо</string>
+    <string name="ui_fibers">Волокна</string>
+    <string name="ui_pastel">Пастель</string>
+    <string name="ui_highlighter">Хайлайтер</string>
+    <string name="ui_not_a_single_cycle_repeat_fits_befor">До конца проекта не помещается ни одного повтора цикла</string>
+    <string name="ui_what_works_with_the_2d_controller">Что работает с 2D-контроллером</string>
+    <string name="ui_2d_controller_keys_record_only_the_d">Ключи 2D-контроллера запоминают только деформацию слоёв с сеткой. Работают: в режиме «Сетка» - деформирующая «Кисть» (толкает вершины сетки), перетаскивание вершин и «Пин», сетка из «Точки и линии», а также «Warp», «Перспектива» и «Трансформ». «Деформация» в режиме рисования - другой инструмент: она меняет пиксели рисунка, и ключи 2D-контроллера ею не создать.</string>
+    <string name="ui_left_panel_in_mesh_mode_mesh_deform_">левая панель в режиме «Сетка» (кисть деформации сетки)</string>
+    <string name="ui_left_tool_panel_not_for_the_2d_contr">левая панель инструментов (не для 2D-контроллера)</string>
+    <string name="ui_the_deform_brush_edits_the_drawing_i">Кисть «Деформация» правит сам рисунок - для 2D-контроллера берите «Кисть» в режиме «Сетка».</string>
+    <string name="ui_custom_cycle_length">Своя длина цикла…</string>
+    <string name="ui_to_the_end_of_the_project">До конца проекта</string>
+    <string name="ui_cycle_frames">Цикл: {} кадров ×{}</string>
+    <string name="ui_custom_cycle_length_2">Своя длина цикла</string>
+    <string name="ui_select_the_cycle_drawings_on_a_frame">Выделите рисунки цикла на покадровом слое или поставьте плейхед на рисунок</string>
+    <string name="ui_one_cycle_frames_s">Один цикл: {} кадров ({} с)</string>
+    <string name="ui_cycle_length_seconds">Длина цикла, секунд</string>
+    <string name="ui_cycle_length_frames">Длина цикла, кадров</string>
+    <string name="ui_repeats_total_frames_s">Повторов: {} · итого {} кадров ({} с)</string>
+    <string name="ui_the_length_is_rounded_to_whole_cycle">Длина округляется до целых циклов: стык конца и начала совпадает</string>
+    <string name="ui_enter_a_length_greater_than_zero_at_">Введите длину больше нуля (не больше {} циклов)</string>
 </resources>

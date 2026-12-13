@@ -50,7 +50,7 @@ class Release0817Test {
             assertTrue(p.id, p.params.mode != StrokeMode.ERASE)
         }
         // меню кистей и восстановление активной кисти видят новые пресеты, прежний список встроенных не меняется
-        assertEquals(BrushPresets.brushes + added, BrushPresets.allBrushes())
+        assertEquals(BrushPresets.brushes + added + BrushPresets.added0818, BrushPresets.allBrushes())   // 0.8.18: + хайлайтер
         val vm = kt("ui/MainViewModel.kt")
         assertTrue(vm.contains("BrushPresets.allBrushes()"))
     }
@@ -117,7 +117,7 @@ class Release0817Test {
         val cov = GrainMath.coverage(t)
         assertTrue("штриховка, а не заливка: $cov", cov in 0.2f..0.8f)
         assertEquals(255, GrainMath.max(t))
-        assertEquals(GrainKind.CROSSHATCH, GrainKind.values().last())
+        assertEquals(7, GrainKind.CROSSHATCH.ordinal)   // 0.8.18: после неё - волокна и мел; номер для GPU не сдвигается
     }
 
     // ================================================================ 5. «Недавние» и группы кистей
@@ -376,7 +376,7 @@ class Release0817Test {
         for (d in listOf("CHANGELOG_RU.md", "RELEASE_NOTES_RU.md", "SPRINT_SETTINGS_RU.md")) assertTrue(d, doc(d).contains("0.8.17"))
         assertTrue(doc("testing/TESTING_GUIDE_RU.md").contains("## 152. 0.8.17"))
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionName = \"0.8.17\""))
+        assertTrue(Regex("versionName = \"0\\.8\\.(1[7-9]|[2-9]\\d)\"").containsMatchIn(gradle))   // 0.8.17 и новее
         assertTrue(Regex("versionCode\\s*=\\s*(9[7-9]|1\\d\\d)").containsMatchIn(gradle))
     }
 }

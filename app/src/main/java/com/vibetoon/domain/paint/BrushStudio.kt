@@ -53,8 +53,9 @@ object BrushStudio {
         if (!exists && list.size >= BrushExchange.MAX_BRUSHES) return Result(list, textures, ERR_FULL)
         val all = textures + draftTextures
         var e = BrushExtras.sanitize(draft.params.ext, SpeedThickness.maxFor(draft.params))
-        if (e.tipId != null && all[e.tipId] == null) e = e.copy(tipId = null)
-        if (e.patternId != null && all[e.patternId] == null) e = e.copy(patternId = null)
+        // 0.8.18: встроенный кончик (хайлайтер, гуашь, уголь) всегда доступен - не выключается и не хранится в настройках
+        if (e.tipId != null && all[e.tipId] == null && !BuiltinBrushTextures.isBuiltin(e.tipId)) e = e.copy(tipId = null)
+        if (e.patternId != null && all[e.patternId] == null && !BuiltinBrushTextures.isBuiltin(e.patternId)) e = e.copy(patternId = null)
         val id = if (BrushExchange.isCustom(draft.id) && draft.id != BrushExchange.ID_PREFIX) draft.id else BrushExchange.freshId(list.map { it.id }.toSet() + BrushPresets.all().map { it.id })
         val fixed = BrushPreset(id, BrushExchange.cleanTitle(draft.title, BrushExchange.suggestName(draft.params, list)),
             draft.params.copy(presetId = id, color = BrushParams().color, ext = e))
