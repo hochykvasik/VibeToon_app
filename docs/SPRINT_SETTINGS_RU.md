@@ -233,6 +233,21 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.18 (Бета): качество кистей, сглаженная «Обводка», «Хайлайтер», своя длина цикла и зона цикла, урок 2D-контроллера
+
+Новых полей `.tsproj` и ключей настроек нет (зоны циклов считаются по рисункам слоя; встроенные кончики — по id в `BrushExtras.tipId`).
+
+- **Зерно — `domain/paint/GrainMath.kt`:** `GrainKind.STREAKS` (8, «Волокна»), `GrainKind.CHALK` (9, «Мел»); кэш текстур — `ConcurrentHashMap`. `GrainGl.mode(p)` — режим для GPU: `GL_FIXED` (3, на холсте без поворота: CANVAS + RANDOM, MOVING + TRAJECTORY у VLINES/CROSSHATCH), `GL_ALONG` (4, вдоль штриха: MOVING + TRAJECTORY у HLINES/STREAKS); поле `grainMode` пресетов не меняется. `GrainGl.slab(p)` = 1,7 × `effectiveSpacing` (доля радиуса, 0,08..2).
+- **Кончики — `domain/paint/BuiltinBrushTextures.kt`:** `HIGHLIGHTER`, `BRISTLE`, `CHARCOAL` (128², id — хэш содержимого), `byId`, `isBuiltin`, `withBuiltins`. `BrushGpu.pack` находит их по id, `GRAIN_SLAB` = ext[15]. `BrushStudio.save` их не выключает, `BrushExchange.encode(..., embedBuiltins)` (настройки — без картинок, файл/QR/.vtbrush — с картинками), `decodeParsed` принимает id встроенного кончика без картинки.
+- **Пресеты — `BrushPresets`:** `added0818` (хайлайтер), `allBrushes()` = `brushes` (13) + `added0817` (11) + `added0818`; переработаны «Акварель», «Сухой маркер», «Пастель» (id `chalk`), «Гуашь», «Уголь», «Перекрёстная штриховка», «Лента».
+- **Нативно:** `BrushExtPolicy.h` — `kGrainSlab`, `outlineDabField`/`outlineCover`/`outlinePixel` (каналы R/G — спады по 4 px, B/A — конус), `kOutlineRampPx`; `Paint.cpp` — `uGrainMode` 3/4, `uGrainSlab`, `uOutlineRing`, `kOutlineFrag` без `fwidth`, квадрат со сглаживанием 1 px; `Renderer.h` — `kGrainKinds` 12.
+- **Превью меню — `BrushPreviewPlan.previewRgb`:** «Обводка» голубая (0.49, 0.78, 1), остальные чёрные.
+- **Цикл — `domain/project/FrameCycle.kt`:** `cycleOf`, `repeatsForLength`, `repeatsToFill`, `totalLength`, `parseLength`, `secondsText`, `Zone`/`zones` (`MAX_ZONE_DRAWINGS` 48). VM: `cycleZones`, `frameCycleInfo`, `makeFrameCycleLength`, `fillFrameCycleToEnd`. UI: `FrameCycleDialog`, `CYCLE_ZONE_COLOR` в `TimelinePanel`.
+- **Урок:** шаг «Что работает с 2D-контроллером»; цель `mesh:deform` у кисти деформации сетки (`RailItem.coach`).
+- **Версия:** `versionCode` 98, `versionName` "0.8.18".
+- **Переводы:** +20 строк, 3870 строк RU/EN/zh-CN/ja.
+- **Тесты:** `Release0818Test` (15), нативный `BrushExtPolicyTest` (8-битное поле, восьмёрка, сглаженный край); обновлён `Release0817Test`.
+
 #### 0.8.17 (Бета): рисование за краем холста, 11 кистей, «Недавние» и группы кистей, иконки ключей, пипетка удержанием, урок про глаз
 
 Новых полей `.tsproj` нет (расширенный слой сохраняется как обычный растровый). Новые ключи настроек приложения: `brush_recent`, `brush_groups` (входят в резервную копию настроек).

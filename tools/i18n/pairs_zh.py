@@ -3806,6 +3806,26 @@ key action row (graph icon)|关键帧操作栏（图表图标）
 key action row (icon)|关键帧操作栏（图标）
 2D controller window header|2D 控制器窗口标题栏
 G-Pen|G笔
+Fibers|纤维
+Pastel|粉彩
+Highlighter|荧光笔
+Not a single cycle repeat fits before the end of the project|到项目结尾放不下任何一次循环重复
+What works with the 2D controller|哪些工具适用于 2D 控制器
+2D controller keys record only the deformation of layers with a mesh. These work: in “Mesh” mode the deforming “Brush” (pushes mesh vertices), dragging vertices and “Pin”, a mesh built with “Points and lines”, plus “Warp”, “Perspective” and “Transform”. “Deform” in drawing mode is a different tool: it changes the pixels of the drawing and cannot create 2D controller keys.|2D 控制器的关键帧只记录带网格图层的变形。可用的有：“网格”模式中的变形“画笔”（推动网格顶点）、拖动顶点和“图钉”、用“点和线”构建的网格，以及“网格变形”、“透视”和“变换”。绘画模式中的“变形”是另一种工具：它修改绘画的像素，无法创建 2D 控制器关键帧。
+left panel in “Mesh” mode (mesh deform brush)|“网格”模式下的左侧面板（网格变形画笔）
+left tool panel (not for the 2D controller)|左侧工具面板（不用于 2D 控制器）
+The “Deform” brush edits the drawing itself - for the 2D controller use the “Brush” in “Mesh” mode.|“变形”画笔修改的是绘画本身——2D 控制器请使用“网格”模式中的“画笔”。
+Custom cycle length…|自定义循环长度…
+To the end of the project|直到项目结尾
+Cycle: {} frames ×{}|循环：{} 帧 ×{}
+Custom cycle length|自定义循环长度
+Select the cycle drawings on a frame-by-frame layer or put the playhead on a drawing|在逐帧图层上选中循环的绘画，或将播放头放在一幅绘画上
+One cycle: {} frames ({} s)|一个循环：{} 帧（{} 秒）
+Cycle length, seconds|循环长度（秒）
+Cycle length, frames|循环长度（帧）
+Repeats: {} · total {} frames ({} s)|重复：{} · 共 {} 帧（{} 秒）
+The length is rounded to whole cycles: the end meets the start seamlessly|长度取整到完整循环：结尾与开头无缝衔接
+Enter a length greater than zero (at most {} cycles)|请输入大于零的长度（不超过 {} 个循环）
 """
 
 ZH_BY_RU = r"""

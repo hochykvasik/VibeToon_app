@@ -87,7 +87,7 @@ public:
     // Настройки формы и зерна кисти (остальное - режим, цвет, непрозрачность - передаётся отдельно).
     // shape: 0 - круг, 1 - квадрат. grainKind: 0 - нет, 1 - карандаш, 2 - скринтон, 3 - бумага.
     // grainMode: 0 - нет, 1 - зерно едет со штампом, 2 - зерно неподвижно в координатах холста (слоя):
-    //   grainUV = worldPos / (grainTextureSize * grainScale).
+    //   grainUV = worldPos / (grainTextureSize * grainScale); 0.8.18: 3 - на холсте без поворота, 4 - вдоль штриха (GrainGl).
     struct BrushPreset {
         int shape = 0;
         float hardness = 0.85f;
@@ -110,7 +110,7 @@ public:
     void stageBrushExt(const float* v, int n, uint64_t tipKey, const uint8_t* tip, int tw, int th,
                        uint64_t patKey, const uint8_t* pat, int pw, int ph);
     void applyStagedExt(BrushPreset& p);
-    static constexpr int kGrainKinds = 8;    // 0 - нет, 1..6 - виды зерна
+    static constexpr int kGrainKinds = 12;   // 0 - нет, 1..9 - виды зерна (0.8.18: волокна, мел), запас до 11
     static constexpr int kGrainSize = 256;   // текстуры зерна: 256 x 256, один байт на пиксель
 
     // Превью кисти: те же штампы рисуются в Offscreen FBO w x h; out - RGBA premultiplied, строка 0 - верх. Только из GL-потока.
@@ -132,7 +132,7 @@ public:
     // Штрих копится в Stroke FBO (тот же размер, что и текстура слоя); на каждый пакет штампов превью запекается в текстуру слоя
     // из копии "до штриха" (backup), поэтому на экране видно сразу, а отмена штриха и Undo берут "до" из backup.
     // mode: 0 - CAP_OPACITY (GL_MAX по 4 каналам, маркер), 1 - ACCUMULATE (premultiplied ADD, аэрограф), 2 - ластик.
-    // shape: 0 - круг (мягкий край по hardness), 1 - квадрат (бинарная отсечка).
+    // shape: 0 - круг (мягкий край по hardness), 1 - квадрат (жёсткий край, сглаженный на 1 px).
     bool paintBegin(int layerId, int mode, float opacity, bool alphaLock, float r, float g, float b, const BrushPreset& preset, const uint8_t* grain);
     // count штампов по kDabStride float: x, y (пиксели слоя), радиус (пиксели), непрозрачность 0..1, поворот (радианы),
     // размытие края 0..1, сдвиги тона/насыщенности/яркости (разброс цвета своей кисти).
@@ -382,7 +382,7 @@ private:
     GLuint progDab_ = 0;
     GLint uDabSize_ = -1, uDabColor_ = -1, uDabHard_ = -1, uDabShape_ = -1, uDabErase_ = -1;
     GLint uDabRound_ = -1, uDabCurve_ = -1, uDabGrainMode_ = -1, uDabGrain_ = -1, uDabGrainScale_ = -1, uDabGrainContrast_ = -1, uDabGrainSize_ = -1;
-    GLuint grainTex_[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+    GLuint grainTex_[kGrainKinds] = {};
     // 0.3.0: текстуры кончиков/узоров (ключ - хэш*2 + повтор), вытесняются по давности (brushext::pickEvict)
     struct BrushTex { GLuint id = 0; int w = 0, h = 0; uint64_t lastUse = 0; };
     std::unordered_map<uint64_t, BrushTex> brushTex_;
@@ -394,6 +394,7 @@ private:
     struct DabExtUniforms {
         GLint tip = -1, tipStrength = -1, tipAspect = -1, shapeSmooth = -1, pat = -1, patMode = -1, patStrength = -1, patLower = -1;
         GLint patScale = -1, patAngle = -1, patSmooth = -1, patOff = -1, patSize = -1, type = -1, hsv = -1;
+        GLint outlineRing = -1, grainSlab = -1;   // 0.8.18
     } uDabX_;
     BrushPreset paintPreset_;
     bool paintInit();
@@ -443,7 +444,7 @@ private:
                         const brushext::Ext* outlineExt = nullptr, const float* fill = nullptr);
     // 0.8.17: кисть «Обводка» - программа запекания поля расстояния в два цвета
     GLuint progOutline_ = 0;
-    GLint uOlStroke_ = -1, uOlClip_ = -1, uOlClipOn_ = -1, uOlOpacity_ = -1, uOlFill_ = -1, uOlRingCol_ = -1, uOlRing_ = -1;
+    GLint uOlStroke_ = -1, uOlClip_ = -1, uOlClipOn_ = -1, uOlOpacity_ = -1, uOlFill_ = -1, uOlRingCol_ = -1;
     bool outlineProgram();
     void useOutline(GLuint strokeTex, const float fill[3], const brushext::Ext& x, float opacity, GLuint clipTex);
     static const brushext::Ext* outlineOf(const BrushPreset& p, int mode) {

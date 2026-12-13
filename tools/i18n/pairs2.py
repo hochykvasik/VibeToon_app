@@ -3528,4 +3528,24 @@ ADD KEY добавит узел|ADD KEY adds a node
 строка действий с ключами (значок)|key action row (icon)
 шапка окна 2D-контроллера|2D controller window header
 G-перо|G-Pen
+Волокна|Fibers
+Пастель|Pastel
+Хайлайтер|Highlighter
+До конца проекта не помещается ни одного повтора цикла|Not a single cycle repeat fits before the end of the project
+Что работает с 2D-контроллером|What works with the 2D controller
+Ключи 2D-контроллера запоминают только деформацию слоёв с сеткой. Работают: в режиме «Сетка» - деформирующая «Кисть» (толкает вершины сетки), перетаскивание вершин и «Пин», сетка из «Точки и линии», а также «Warp», «Перспектива» и «Трансформ». «Деформация» в режиме рисования - другой инструмент: она меняет пиксели рисунка, и ключи 2D-контроллера ею не создать.|2D controller keys record only the deformation of layers with a mesh. These work: in “Mesh” mode the deforming “Brush” (pushes mesh vertices), dragging vertices and “Pin”, a mesh built with “Points and lines”, plus “Warp”, “Perspective” and “Transform”. “Deform” in drawing mode is a different tool: it changes the pixels of the drawing and cannot create 2D controller keys.
+левая панель в режиме «Сетка» (кисть деформации сетки)|left panel in “Mesh” mode (mesh deform brush)
+левая панель инструментов (не для 2D-контроллера)|left tool panel (not for the 2D controller)
+Кисть «Деформация» правит сам рисунок - для 2D-контроллера берите «Кисть» в режиме «Сетка».|The “Deform” brush edits the drawing itself - for the 2D controller use the “Brush” in “Mesh” mode.
+Своя длина цикла…|Custom cycle length…
+До конца проекта|To the end of the project
+Цикл: {} кадров ×{}|Cycle: {} frames ×{}
+Своя длина цикла|Custom cycle length
+Выделите рисунки цикла на покадровом слое или поставьте плейхед на рисунок|Select the cycle drawings on a frame-by-frame layer or put the playhead on a drawing
+Один цикл: {} кадров ({} с)|One cycle: {} frames ({} s)
+Длина цикла, секунд|Cycle length, seconds
+Длина цикла, кадров|Cycle length, frames
+Повторов: {} · итого {} кадров ({} с)|Repeats: {} · total {} frames ({} s)
+Длина округляется до целых циклов: стык конца и начала совпадает|The length is rounded to whole cycles: the end meets the start seamlessly
+Введите длину больше нуля (не больше {} циклов)|Enter a length greater than zero (at most {} cycles)
 """

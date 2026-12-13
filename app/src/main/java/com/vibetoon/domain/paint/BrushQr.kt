@@ -103,7 +103,9 @@ object BrushQr {
      * Раньше крупная текстура сразу уходила ссылкой: на другом устройстве (телефон -> планшет) её не было, и кисть
      * рисовала простым круглым штампом. null - не помещается даже без текстур (не бывает у обычных кистей).
      */
-    fun encode(preset: BrushPreset, textures: Map<String, BrushTexture>, capacity: Int = CAPACITY): Encoded? {
+    fun encode(preset: BrushPreset, userTextures: Map<String, BrushTexture>, capacity: Int = CAPACITY): Encoded? {
+        // 0.8.18: встроенный кончик идёт картинкой, как свой (на устройстве со старой версией его нет)
+        val textures = BuiltinBrushTextures.withBuiltins(userTextures, listOf(preset.params.ext.tipId, preset.params.ext.patternId))
         val refs = refs(preset.params, textures)
         val known = refs.mapNotNull { r -> textures[r.id]?.let { r.id to it } }.sortedBy { it.second.gray.size }
         if (known.isNotEmpty()) {

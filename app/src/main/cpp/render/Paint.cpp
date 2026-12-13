@@ -47,7 +47,7 @@ void main() {
 )";
 
 // Круг: мягкий край от radius*hardness до radius (smoothstep), у hardness = 1 - сглаживание в 1 px.
-// Квадрат: бинарная отсечка step() без smoothstep (пиксель-арт, маркер).
+// Квадрат: жёсткий край со сглаживанием в 1 px (0.8.18; раньше step() - лесенка на поворотах).
 // Итоговая альфа = shapeAlpha * grainAlpha * flow (давление меняет радиус штампа).
 // Зерно: MOVING - по UV штампа; CANVAS - grainUV = worldPos / (grainTextureSize * grainScale), текстура GL_REPEAT.
 // Вывод premultiplied: цвет * alpha; ластик пишет только маску alpha.
@@ -86,6 +86,8 @@ uniform vec2 uPatOff;
 uniform vec2 uPatSize;
 uniform int uType;                    // 0 - моно, 1 - акварель (мокрые края), 2 - двойная (узор как вторая форма)
 uniform int uHsv;                     // 1 - разброс цвета штампов
+uniform float uOutlineRing;           // 0.8.18: «Обводка» - доля радиуса под кайму (граница заливки в канале G)
+uniform float uGrainSlab;             // 0.8.18: зерно «вдоль штриха» - полуширина полосы ближайших штампов (доля радиуса)
 out vec4 outColor;
 vec3 rgb2hsv(vec3 c) {
     vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -106,7 +108,7 @@ void main() {
     float a;
     if (uShape == 1) {
         float m = max(abs(q.x), abs(q.y));
-        a = blur > 0.0 ? clamp((vRadius + 0.5 - m) / max(vRadius * blur, 1.0), 0.0, 1.0) : step(m, vRadius);
+        a = blur > 0.0 ? clamp((vRadius + 0.5 - m) / max(vRadius * blur, 1.0), 0.0, 1.0) : clamp(vRadius + 0.5 - m, 0.0, 1.0);   // 0.8.18: край в 1 px вместо step() - без лесенки
     } else {
         float soft = max(vRadius * (1.0 - uHardness * (1.0 - blur)), 1.0);
         float t = clamp((vRadius + 0.5 - length(q)) / soft, 0.0, 1.0);
@@ -114,9 +116,17 @@ void main() {
         if (uCurve == 1) a = a * a * (3.0 - 2.0 * a);
     }
     if (uType == 3) {
-        // 0.8.17: обводка - «конус» (1 в центре -> 0 у края); буфер мазка копит максимум - поле расстояния объединения
+        // 0.8.17: обводка - поле расстояния объединения штампов (буфер мазка копит максимум). 0.8.18: R - крутой спад у
+        // внешнего края, G - у границы заливки (brushext::outlineDabField), B/A - конус; край сглажен без лесенки
         float dist = uShape == 1 ? max(abs(q.x), abs(q.y)) : length(q);
-        a = clamp(1.0 - dist / max(vRadius, 0.5), 0.0, 1.0);
+        float rr = max(vRadius, 0.5);
+        a = clamp(1.0 - dist / rr, 0.0, 1.0);
+        if (uErase == 0) {
+            float er = clamp((rr + 2.0 - dist) * 0.25, 0.0, 1.0);
+            if (er <= 0.0) discard;
+            outColor = vec4(er, clamp((rr * (1.0 - clamp(uOutlineRing, 0.05, 0.9)) + 2.0 - dist) * 0.25, 0.0, 1.0), a, a);
+            return;
+        }
     }
     if (uTipStrength > 0.0) {
         vec2 tuv = q / max(vRadius, 0.5) / (2.0 * uTipAspect) + 0.5;
@@ -145,19 +155,21 @@ void main() {
     if (uGrainMode != 0) {
         // MOVING: зерно в пикселях штампа (едет и поворачивается вместе с ним);
         // CANVAS: зерно на холсте, но штрихи идут вдоль направления (поворот UV на угол штампа).
+        // 0.8.18: 3 - на холсте без поворота (случайный поворот штампа больше не рвёт зерно кусками);
+        // 4 - вдоль штриха: в осях штампа, повёрнутого по движению, пиксель берёт зерно только у ближайших штампов
         vec2 guv = vWorld;
+        if (uGrainMode == 4 && uGrainSlab > 0.0) a *= clamp(uGrainSlab * vRadius - abs(q.x) + 0.5, 0.0, 1.0);
         if (uGrainMode == 2) {
             float cs = cos(vAngle), sn = sin(vAngle);
             guv = vec2(cs * vWorld.x - sn * vWorld.y, sn * vWorld.x + cs * vWorld.y);
         }
-        vec2 uv = uGrainMode == 1 ? vLocal * (vRadius + 1.5) / (uGrainSize * uGrainScale) + 0.5 : guv / (uGrainSize * uGrainScale);
+        vec2 uv = (uGrainMode == 1 || uGrainMode == 4) ? vLocal * (vRadius + 1.5) / (uGrainSize * uGrainScale) + 0.5 : guv / (uGrainSize * uGrainScale);
         float g = texture(uGrain, uv).r;
         g = clamp((g - 0.5) * uGrainContrast + 0.5, 0.0, 1.0);
         a *= g;
     }
     if (uType != 3) a *= vOpacity;   // 0.8.17: у обводки поле не масштабируется (иначе кайма «плавает»)
     if (a <= 0.0) discard;
-    if (uType == 3 && uErase == 0) { outColor = vec4(a); return; }   // цвета - при запекании (kOutlineFrag)
     vec3 col = uColor;
     if (uHsv == 1 && uErase == 0) {
         vec3 hsv = rgb2hsv(col);
@@ -211,8 +223,8 @@ void main() {
 }
 )";
 
-// 0.8.17: запекание кисти «Обводка»: поле расстояния из буфера мазка (альфа) -> внутри цвет кисти, у края - кайма
-// темнее того же оттенка (brushext::outlinePixel - та же формула на CPU). Сглаживание - fwidth (1 px при любом радиусе).
+// 0.8.17: запекание кисти «Обводка»: внутри цвет кисти, у края - кайма темнее того же оттенка (brushext::outlinePixel -
+// та же формула на CPU). 0.8.18: поле - крутые спады в каналах R/G буфера мазка, без fwidth (край без лесенки).
 const char* kOutlineFrag = R"(#version 300 es
 precision highp float;
 uniform sampler2D uStroke;
@@ -221,14 +233,13 @@ uniform int uClipOn;
 uniform float uOpacity;
 uniform vec3 uFill;
 uniform vec3 uRingCol;
-uniform float uRing;
 out vec4 outColor;
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy);
-    float f = texelFetch(uStroke, p, 0).a;
-    float fw = max(fwidth(f), 1.0 / 255.0);
-    float cover = clamp(f / fw, 0.0, 1.0);
-    float inner = clamp((f - uRing) / fw + 0.5, 0.0, 1.0);
+    vec4 f = texelFetch(uStroke, p, 0);
+    // 0.8.18: крутые спады R/G (4 px на 0..1) - покрытие и граница заливки сглажены на ±0.5 px (brushext::outlinePixel)
+    float cover = clamp(f.r * 4.0 - 1.5, 0.0, 1.0);
+    float inner = clamp(f.g * 4.0 - 1.5, 0.0, 1.0);
     vec3 col = mix(uRingCol, uFill, inner);
     float k = uOpacity * (uClipOn == 1 ? texelFetch(uClip, p, 0).r : 1.0);
     outColor = vec4(col * cover, cover) * k;
@@ -307,6 +318,8 @@ bool Renderer::paintInit() {
     uDabX_.patSize = glGetUniformLocation(progDab_, "uPatSize");
     uDabX_.type = glGetUniformLocation(progDab_, "uType");
     uDabX_.hsv = glGetUniformLocation(progDab_, "uHsv");
+    uDabX_.outlineRing = glGetUniformLocation(progDab_, "uOutlineRing");
+    uDabX_.grainSlab = glGetUniformLocation(progDab_, "uGrainSlab");
     glGenVertexArrays(1, &dabVao_);
     glBindVertexArray(dabVao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);   // единичный квадрат
@@ -617,6 +630,8 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     glUniform2f(uDabX_.patSize, std::max(1.f, pr.patW), std::max(1.f, pr.patH));
     glUniform1i(uDabX_.type, (x.type == 2 && !patOn) ? 0 : x.type);
     glUniform1i(uDabX_.hsv, x.hsv);
+    glUniform1f(uDabX_.outlineRing, x.outlineRing);
+    glUniform1f(uDabX_.grainSlab, pr.grainMode == 4 ? x.grainSlab : 0.f);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, tipOn ? pr.tipTex : 0);
     glUniform1i(uDabX_.tip, 1);
@@ -666,7 +681,6 @@ bool Renderer::outlineProgram() {
     uOlOpacity_ = glGetUniformLocation(progOutline_, "uOpacity");
     uOlFill_ = glGetUniformLocation(progOutline_, "uFill");
     uOlRingCol_ = glGetUniformLocation(progOutline_, "uRingCol");
-    uOlRing_ = glGetUniformLocation(progOutline_, "uRing");
     return true;
 }
 
@@ -677,7 +691,6 @@ void Renderer::useOutline(GLuint strokeTex, const float fill[3], const brushext:
     brushext::outlineRingColor(fill, x.outlineDark, ring);
     glUniform3f(uOlFill_, fill[0], fill[1], fill[2]);
     glUniform3f(uOlRingCol_, ring[0], ring[1], ring[2]);
-    glUniform1f(uOlRing_, x.outlineRing);
     glUniform1f(uOlOpacity_, opacity);
     glUniform1i(uOlClipOn_, clipTex ? 1 : 0);
     glActiveTexture(GL_TEXTURE1);
@@ -1200,7 +1213,8 @@ bool Renderer::brushPreview(int mode, float r, float g, float b, const BrushPres
         if (outlineOf(preset, mode)) {
             for (size_t i = 0; i + 3 < out.size(); i += 4) {
                 float px[4];
-                brushext::outlinePixel(out[i + 3] / 255.f, col, preset.ext.outlineRing, preset.ext.outlineDark, 0.08f, px);
+                const float fld[4] = {out[i] / 255.f, out[i + 1] / 255.f, out[i + 2] / 255.f, out[i + 3] / 255.f};
+                brushext::outlinePixel(fld, col, preset.ext.outlineDark, px);
                 for (int c = 0; c < 4; ++c) out[i + c] = static_cast<uint8_t>(std::lround(std::min(1.f, std::max(0.f, px[c])) * 255.f));
             }
         }

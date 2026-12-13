@@ -211,13 +211,18 @@ object BrushExchange {
     /** Текстуры, на которые ссылаются кисти (кончик и узор). */
     fun referencedTextures(list: List<BrushPreset>): Set<String> = list.flatMap { listOfNotNull(it.params.ext.tipId, it.params.ext.patternId) }.toSet()
 
-    /** Файл/строка настроек: кисти и только используемые ими текстуры (PNG в base64). */
-    fun encode(list: List<BrushPreset>, textures: Map<String, BrushTexture> = emptyMap()): String {
+    /**
+     * Файл/строка настроек: кисти и только используемые ими текстуры (PNG в base64). 0.8.18: [embedBuiltins] - класть
+     * и встроенные кончики (файл для другого устройства); строка настроек их не хранит - они есть в приложении.
+     */
+    fun encode(list: List<BrushPreset>, textures: Map<String, BrushTexture> = emptyMap(), embedBuiltins: Boolean = true): String {
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT, "version" to VERSION,
             "brushes" to list.map { linkedMapOf("id" to it.id, "title" to it.title, "params" to paramsToMap(it.params)) }
         )
-        val used = referencedTextures(list).mapNotNull { id -> textures[id]?.let { id to BrushTextures.toBase64(it) } }
+        val refs = referencedTextures(list)
+        val withBuiltin = if (embedBuiltins) BuiltinBrushTextures.withBuiltins(textures, refs) else textures
+        val used = refs.mapNotNull { id -> withBuiltin[id]?.let { id to BrushTextures.toBase64(it) } }
         if (used.isNotEmpty()) root["textures"] = linkedMapOf<String, Any?>().also { m -> used.sortedBy { it.first }.forEach { m[it.first] = it.second } }
         return MiniJson.stringify(root)
     }
@@ -290,8 +295,9 @@ object BrushExchange {
             // текстура, которой нет в файле (или она повреждена), - кисть пропускается: рисовала бы не тем
             val tipSrc = params.ext.tipId
             val patSrc = params.ext.patternId
-            val tip = if (tipSrc != null) remap[tipSrc] else null
-            val pat = if (patSrc != null) remap[patSrc] else null
+            // 0.8.18: встроенный кончик без картинки в файле - по id (он есть в каждой версии с 0.8.18)
+            val tip = if (tipSrc != null) remap[tipSrc] ?: tipSrc.takeIf { BuiltinBrushTextures.isBuiltin(it) } else null
+            val pat = if (patSrc != null) remap[patSrc] ?: patSrc.takeIf { BuiltinBrushTextures.isBuiltin(it) } else null
             if ((tipSrc != null && tip == null) || (patSrc != null && pat == null)) { skipped++; badTex++; continue }
             if (tip != params.ext.tipId || pat != params.ext.patternId) params = params.copy(ext = params.ext.copy(tipId = tip, patternId = pat))
             taken += id

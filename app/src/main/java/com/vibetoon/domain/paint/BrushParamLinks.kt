@@ -54,8 +54,8 @@ object BrushParamLinks {
      */
     fun inactive(key: Key, p: BrushParams, textures: Set<String>, pen: Boolean): String? {
         val e = p.ext
-        val tip = e.tipId != null && e.tipId in textures
-        val pattern = e.patternId != null && e.patternId in textures
+        val tip = e.tipId != null && (e.tipId in textures || BuiltinBrushTextures.isBuiltin(e.tipId))
+        val pattern = e.patternId != null && (e.patternId in textures || BuiltinBrushTextures.isBuiltin(e.patternId))
         return when (key) {
             Key.TIP_STRENGTH, Key.SHAPE_SMOOTHING -> if (tip) null else NEED_TIP
             Key.ANGLE -> if (tip || p.shape == BrushShape.SQUARE || p.roundness < 0.999f || (pattern && e.type == BrushType.DUAL)) null else NEED_ASYMMETRY

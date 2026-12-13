@@ -137,7 +137,9 @@ private val PAD_KEYS_H = 22.dp
 private val NAME_W = 156.dp
 /** 0.3.1: рамка рисунка под плейхедом у выбранного покадрового слоя. */
 /** 0.3.6: выделенный для буфера рисунок. */
-internal val PICKED_CELL_COLOR = Color(0xFF29B6F6)   // 0.5.9 (дополнение): и в инспекторе эффектов (эффект на кадрах)
+internal val PICKED_CELL_COLOR = Color(0xFF29B6F6)
+/** 0.8.18: зона цикла покадрового слоя (FrameCycle.zones) - янтарная, не путается с выделением (голубое) и плейхедом. */
+internal val CYCLE_ZONE_COLOR = Color(0xFFFFB300)   // 0.5.9 (дополнение): и в инспекторе эффектов (эффект на кадрах)
 private val SELECTED_CELL_COLOR = Color(0xFFE53935)
 /** 0.3.7: значок зацикленной кривой у ключа (тот же цвет, что линия цикла в окне графика). */
 private val LOOP_KEY_COLOR = Color(0xFF26C6DA)
@@ -171,6 +173,11 @@ fun TimelinePanel(
     val clips by vm.clips.collectAsStateWithLifecycle()
     val cellMap by vm.cellMap.collectAsStateWithLifecycle()
     val cellSpans by vm.cellSpans.collectAsStateWithLifecycle()
+    // 0.8.18: зоны циклов покадровых слоёв - подсветка: границы, длина одного цикла и число циклов
+    val cycleZones by vm.cycleZones.collectAsStateWithLifecycle()
+    val zoneMeasurer = rememberTextMeasurer()
+    val zoneCtx = androidx.compose.ui.platform.LocalContext.current
+    val zoneLang = com.vibetoon.ui.theme.LocalAppSettings.current?.effectiveLang
     // спринт 66: перетаскивание рисунка: [слой, откуда, куда] или null
     var cellDrag by remember { mutableStateOf<IntArray?>(null) }
     // 0.3.3: ручки красной рамки: слой, начало рисунка, новое начало, новый конец (призрак до отпускания)
@@ -550,9 +557,16 @@ fun TimelinePanel(
                 OutlinedButton(onClick = { cycleMenu = true }, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Зациклить")) {
                     Text("Зациклить", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
+                // 0.8.18: своя длина цикла (кадры или секунды) и «До конца проекта» - не только 1/2/3 повтора
+                var cycleDialog by remember { mutableStateOf(false) }
                 DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
                     for ((n, title) in CYCLE_REPEATS) DropdownMenuItem(text = { Text(title) }, onClick = { cycleMenu = false; vm.makeFrameCycle(n) })
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Своя длина цикла…") }, onClick = { cycleMenu = false; cycleDialog = true },
+                        modifier = Modifier.coachTarget("Своя длина цикла…"))
+                    DropdownMenuItem(text = { Text("До конца проекта") }, onClick = { cycleMenu = false; vm.fillFrameCycleToEnd() })
                 }
+                if (cycleDialog) FrameCycleDialog(vm) { cycleDialog = false }
             }
             if (picked > 0) TextButton(onClick = vm::clearCellPick, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
                 Text("Выделено: $picked ✕", fontSize = 12.sp, maxLines = 1, softWrap = false)
@@ -1498,6 +1512,29 @@ fun TimelinePanel(
                                         if (cellDragOn) {
                                             drawCellHandle(x0, tileTop + tileH / 2f, tileH, left = true)
                                             drawCellHandle(xe, tileTop + tileH / 2f, tileH, left = false)
+                                        }
+                                    }
+                                }
+                                // 0.8.18: зона цикла - янтарная полоса под рисунками на всю длину зацикленного куска, первый цикл
+                                // ярче (длина одного цикла), засечки на стыках циклов, края зоны - на всю высоту, подпись «N к. ×K»
+                                cycleZones[l.id]?.forEach { z ->
+                                    val zx0 = z.start * frameWPx; val zx1 = z.end * frameWPx
+                                    if (zx1 >= vis0 && zx0 <= vis1) {
+                                        val by = tileTop + tileH + 1.dp.toPx()
+                                        val bh = (size.height - by - 1.dp.toPx()).coerceAtLeast(3.dp.toPx())
+                                        drawRect(CYCLE_ZONE_COLOR.copy(alpha = 0.35f), Offset(zx0, by), androidx.compose.ui.geometry.Size(zx1 - zx0, bh))
+                                        drawRect(CYCLE_ZONE_COLOR.copy(alpha = 0.85f), Offset(zx0, by), androidx.compose.ui.geometry.Size(minOf(z.period * frameWPx, zx1 - zx0), bh))
+                                        drawRect(CYCLE_ZONE_COLOR.copy(alpha = 0.08f), Offset(zx0, tileTop), androidx.compose.ui.geometry.Size(zx1 - zx0, tileH))
+                                        val ew = 2.dp.toPx()
+                                        drawLine(CYCLE_ZONE_COLOR, Offset(zx0 + ew / 2f, tileTop - 2.dp.toPx()), Offset(zx0 + ew / 2f, by + bh), strokeWidth = ew)
+                                        drawLine(CYCLE_ZONE_COLOR, Offset(zx1 - ew / 2f, tileTop - 2.dp.toPx()), Offset(zx1 - ew / 2f, by + bh), strokeWidth = ew)
+                                        for (b in z.boundaries()) drawLine(CYCLE_ZONE_COLOR, Offset(b * frameWPx, tileTop), Offset(b * frameWPx, by + bh), strokeWidth = 1.dp.toPx(),
+                                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5f, 4f)))
+                                        val label = com.vibetoon.ui.i18n.translate(zoneCtx, zoneLang, "Цикл: ${z.period} кадров ×${z.cycles}")
+                                        val room = zx1 - zx0 - 6.dp.toPx()
+                                        if (room > 28.dp.toPx() && bh >= 8.dp.toPx()) {
+                                            val lay = zoneMeasurer.measure(label, TextStyle(fontSize = 8.sp, color = Color.Black), maxLines = 1, softWrap = false)
+                                            if (lay.size.width <= room) drawText(lay, topLeft = Offset(zx0 + 4.dp.toPx(), by + (bh - lay.size.height) / 2f))
                                         }
                                     }
                                 }
@@ -2464,6 +2501,57 @@ private fun RepeatIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, de
         Icon(icon, com.vibetoon.ui.i18n.L(desc), modifier = Modifier.size(20.dp),
             tint = LocalContentColor.current.copy(alpha = if (enabled) 1f else 0.38f))
     }
+}
+
+/**
+ * 0.8.18: «Своя длина цикла»: длина зацикленного куска в кадрах или секундах; показаны длина одного цикла, число
+ * повторов и итог (до целых циклов - последний цикл не обрывается). Одна запись Undo, как у «Повторить N раз».
+ */
+@Composable
+private fun FrameCycleDialog(vm: MainViewModel, onClose: () -> Unit) {
+    val info = remember { vm.frameCycleInfo() }
+    if (info == null) {
+        AlertDialog(onDismissRequest = onClose, title = { Text("Своя длина цикла") },
+            text = { Text("Выделите рисунки цикла на покадровом слое или поставьте плейхед на рисунок") },
+            confirmButton = { TextButton(onClick = onClose) { Text("Готово") } })
+        return
+    }
+    val span = info[0]; val fps = info[3]
+    val fc = com.vibetoon.domain.project.FrameCycle
+    var seconds by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf((span * 2).toString()) }
+    val frames = fc.parseLength(text, seconds, fps, span * (fc.MAX_REPEATS + 1))
+    val repeats = frames?.let { fc.repeatsForLength(span, it) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Своя длина цикла") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Один цикл: $span кадров (${fc.secondsText(span, fps)} с)", fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = !seconds, onClick = {
+                        if (seconds) { seconds = false; text = (fc.parseLength(text, true, fps) ?: span * 2).toString() }
+                    }, label = { Text("Кадры") })
+                    FilterChip(selected = seconds, onClick = {
+                        if (!seconds) { seconds = true; text = fc.secondsText(fc.parseLength(text, false, fps) ?: span * 2, fps) }
+                    }, label = { Text("Секунды") })
+                }
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it.take(8) }, singleLine = true,
+                    label = { Text(if (seconds) "Длина цикла, секунд" else "Длина цикла, кадров") },
+                    keyboardOptions = KeyboardOptions(keyboardType = if (seconds) KeyboardType.Decimal else KeyboardType.Number)
+                )
+                if (repeats != null) {
+                    val total = fc.totalLength(span, repeats)
+                    Text("Повторов: $repeats · итого $total кадров (${fc.secondsText(total, fps)} с)", fontSize = 13.sp)
+                    if (total != frames) Text("Длина округляется до целых циклов: стык конца и начала совпадает", fontSize = 12.sp,
+                        color = LocalContentColor.current.copy(alpha = 0.7f))
+                } else Text("Введите длину больше нуля (не больше ${fc.MAX_REPEATS + 1} циклов)", fontSize = 12.sp, color = Color(0xFFE57373))
+            }
+        },
+        confirmButton = { TextButton(onClick = { frames?.let { vm.makeFrameCycleLength(it) }; onClose() }, enabled = repeats != null) { Text("Зациклить") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Отмена") } }
+    )
 }
 
 /** 0.8.6: пункты «Зациклить» (число повторов - подпись меню). */

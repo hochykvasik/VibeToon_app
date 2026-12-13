@@ -3851,4 +3851,24 @@
     <string name="ui_key_action_row_icon">关键帧操作栏（图标）</string>
     <string name="ui_2d_controller_window_header">2D 控制器窗口标题栏</string>
     <string name="ui_g_pen">G笔</string>
+    <string name="ui_fibers">纤维</string>
+    <string name="ui_pastel">粉彩</string>
+    <string name="ui_highlighter">荧光笔</string>
+    <string name="ui_not_a_single_cycle_repeat_fits_befor">到项目结尾放不下任何一次循环重复</string>
+    <string name="ui_what_works_with_the_2d_controller">哪些工具适用于 2D 控制器</string>
+    <string name="ui_2d_controller_keys_record_only_the_d">2D 控制器的关键帧只记录带网格图层的变形。可用的有：“网格”模式中的变形“画笔”（推动网格顶点）、拖动顶点和“图钉”、用“点和线”构建的网格，以及“网格变形”、“透视”和“变换”。绘画模式中的“变形”是另一种工具：它修改绘画的像素，无法创建 2D 控制器关键帧。</string>
+    <string name="ui_left_panel_in_mesh_mode_mesh_deform_">“网格”模式下的左侧面板（网格变形画笔）</string>
+    <string name="ui_left_tool_panel_not_for_the_2d_contr">左侧工具面板（不用于 2D 控制器）</string>
+    <string name="ui_the_deform_brush_edits_the_drawing_i">“变形”画笔修改的是绘画本身——2D 控制器请使用“网格”模式中的“画笔”。</string>
+    <string name="ui_custom_cycle_length">自定义循环长度…</string>
+    <string name="ui_to_the_end_of_the_project">直到项目结尾</string>
+    <string name="ui_cycle_frames">循环：{} 帧 ×{}</string>
+    <string name="ui_custom_cycle_length_2">自定义循环长度</string>
+    <string name="ui_select_the_cycle_drawings_on_a_frame">在逐帧图层上选中循环的绘画，或将播放头放在一幅绘画上</string>
+    <string name="ui_one_cycle_frames_s">一个循环：{} 帧（{} 秒）</string>
+    <string name="ui_cycle_length_seconds">循环长度（秒）</string>
+    <string name="ui_cycle_length_frames">循环长度（帧）</string>
+    <string name="ui_repeats_total_frames_s">重复：{} · 共 {} 帧（{} 秒）</string>
+    <string name="ui_the_length_is_rounded_to_whole_cycle">长度取整到完整循环：结尾与开头无缝衔接</string>
+    <string name="ui_enter_a_length_greater_than_zero_at_">请输入大于零的长度（不超过 {} 个循环）</string>
 </resources>

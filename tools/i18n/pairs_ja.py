@@ -3512,7 +3512,7 @@ A curve for each property|プロパティごとのカーブ
 For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります - X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
 graph window, above the overshoot line|グラフウィンドウ、オーバーシュート行の上
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。
-Deform|変形
+Deform|デフォーム
 Push|押し出し
 Twirl|渦巻き
 Pen pressure|筆圧
@@ -3803,6 +3803,26 @@ key action row (graph icon)|キーの操作行（グラフのアイコン）
 key action row (icon)|キーの操作行（アイコン）
 2D controller window header|2D コントローラーのウィンドウのヘッダー
 G-Pen|Gペン
+Fibers|繊維
+Pastel|パステル
+Highlighter|蛍光ペン
+Not a single cycle repeat fits before the end of the project|プロジェクトの終わりまでにサイクルの繰り返しが1回も入りません
+What works with the 2D controller|2D コントローラーで使えるツール
+2D controller keys record only the deformation of layers with a mesh. These work: in “Mesh” mode the deforming “Brush” (pushes mesh vertices), dragging vertices and “Pin”, a mesh built with “Points and lines”, plus “Warp”, “Perspective” and “Transform”. “Deform” in drawing mode is a different tool: it changes the pixels of the drawing and cannot create 2D controller keys.|2D コントローラーのキーが記録するのはメッシュ付きレイヤーの変形だけです。使えるのは「メッシュ」モードの変形「ブラシ」（メッシュの頂点を押す）、頂点のドラッグと「ピン」、「点と線」で作ったメッシュ、そして「ワープ」「パース」「変形」です。描画モードの「デフォーム」は別のツールで、絵のピクセルを変えるため 2D コントローラーのキーは作れません。
+left panel in “Mesh” mode (mesh deform brush)|「メッシュ」モードの左パネル（メッシュ変形ブラシ）
+left tool panel (not for the 2D controller)|左のツールパネル（2D コントローラー用ではありません）
+The “Deform” brush edits the drawing itself - for the 2D controller use the “Brush” in “Mesh” mode.|「デフォーム」ブラシは絵そのものを編集します。2D コントローラーには「メッシュ」モードの「ブラシ」を使ってください。
+Custom cycle length…|サイクルの長さを指定…
+To the end of the project|プロジェクトの終わりまで
+Cycle: {} frames ×{}|サイクル: {} フレーム ×{}
+Custom cycle length|サイクルの長さ
+Select the cycle drawings on a frame-by-frame layer or put the playhead on a drawing|コマ撮りレイヤーでサイクルの絵を選択するか、再生ヘッドを絵に合わせてください
+One cycle: {} frames ({} s)|1 サイクル: {} フレーム（{} 秒）
+Cycle length, seconds|サイクルの長さ（秒）
+Cycle length, frames|サイクルの長さ（フレーム）
+Repeats: {} · total {} frames ({} s)|繰り返し: {} · 合計 {} フレーム（{} 秒）
+The length is rounded to whole cycles: the end meets the start seamlessly|長さはサイクル単位に丸められます: 終わりと始まりが継ぎ目なくつながります
+Enter a length greater than zero (at most {} cycles)|0 より大きい長さを入力してください（最大 {} サイクル）
 """
 
 JA_BY_RU = r"""

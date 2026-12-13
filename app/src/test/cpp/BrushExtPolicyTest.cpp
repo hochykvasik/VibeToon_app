@@ -116,23 +116,25 @@ int main() {
         outlineRingColor(fill, 0.5f, ring);
         assert(near(ring[0], 0.1f) && near(ring[1], 0.3f) && near(ring[2], 0.5f));   // тот же оттенок, темнее
         const int N = 140; const float cx = 70.f, cy = 70.f, R = 40.f, r = 16.f;
-        static float field[N][N];
-        for (auto& row : field) for (float& f : row) f = 0.f;
-        // штрих по кругу 0..400 градусов: 40 градусов перекрытия начала и конца
+        static float field[N][N][4];
+        for (auto& row : field) for (auto& f : row) for (float& c : f) c = 0.f;
+        // штрих по кругу 0..400 градусов: 40 градусов перекрытия начала и конца; каналы копятся GL_MAX
         for (float deg = 0.f; deg <= 400.f; deg += 1.f) {
             const float a = deg * 3.14159265f / 180.f;
             const float dx = cx + R * std::cos(a), dy = cy + R * std::sin(a);
             for (int y = 0; y < N; ++y) for (int x = 0; x < N; ++x) {
-                const float d = std::hypot(x - dx, y - dy);
-                const float cone = std::max(0.f, 1.f - d / r);
-                field[y][x] = std::max(field[y][x], cone);   // GL_MAX
+                float dab[4];
+                outlineDabField(std::hypot(x - dx, y - dy), r, e.outlineRing, dab);
+                for (int c = 0; c < 4; ++c) field[y][x][c] = std::max(field[y][x][c], dab[c]);
             }
         }
-        int ringPx = 0, innerPx = 0;
+        // 0.8.18: буфер мазка 8-битный - квантуем, как GPU
+        for (auto& row : field) for (auto& f : row) for (float& c : f) c = std::round(c * 255.f) / 255.f;
+        int ringPx = 0, innerPx = 0, edgePx = 0;
         for (int y = 0; y < N; ++y) for (int x = 0; x < N; ++x) {
             const float dc = std::fabs(std::hypot(x - cx, y - cy) - R);   // расстояние до осевой круга
             float px[4];
-            outlinePixel(field[y][x], fill, e.outlineRing, e.outlineDark, 0.08f, px);
+            outlinePixel(field[y][x], fill, e.outlineDark, px);
             if (dc < r * (1.f - e.outlineRing) - 1.5f) {
                 // внутри мазка - чистый цвет кисти, в том числе на перекрытии начала и конца
                 assert(near(px[3], 1.f) && near(px[0], fill[0]) && near(px[1], fill[1]) && near(px[2], fill[2]));
@@ -141,16 +143,46 @@ int main() {
                 // полоса у внешнего края - кайма
                 assert(px[3] > 0.99f && near(px[0], ring[0]) && near(px[2], ring[2]));
                 ++ringPx;
-            } else if (dc > r + 0.5f) {
+            } else if (dc > r + 1.f) {
                 assert(px[3] == 0.f);   // снаружи пусто
+            } else if (dc > r - 0.5f && dc < r + 0.5f) {
+                assert(px[3] > 0.f);    // на самом краю - есть покрытие
+            }
+            // сглаживание: покрытие края плавно следует расстоянию (не лесенка из 0/1 и не шире ~1.5 px)
+            if (dc > r - 1.f && dc < r + 1.f) {
+                const float want = std::min(1.f, std::max(0.f, r + 0.5f - dc));
+                assert(std::fabs(px[3] - want) < 0.2f);
+                if (px[3] > 0.05f && px[3] < 0.95f) ++edgePx;
             }
         }
         assert(innerPx > 500 && ringPx > 300);
+        assert(edgePx > 200);   // полупрозрачные пиксели по всему контуру - край сглажен
         // точка на перекрытии и точка вне его - один и тот же цвет (перекрытие не темнее и без линий)
         float a0[4], a1[4];
-        outlinePixel(field[70][110], fill, e.outlineRing, e.outlineDark, 0.08f, a0);        // угол 0 (перекрытие)
-        outlinePixel(field[110][70], fill, e.outlineRing, e.outlineDark, 0.08f, a1);        // угол 90 (без перекрытия)
+        outlinePixel(field[70][110], fill, e.outlineDark, a0);        // угол 0 (перекрытие)
+        outlinePixel(field[110][70], fill, e.outlineDark, a1);        // угол 90 (без перекрытия)
         for (int c = 0; c < 4; ++c) assert(near(a0[c], a1[c]));
+        // восьмёрка: самопересечение в центре не даёт ни каймы, ни швов внутри заливки
+        static float f8[N][N][4];
+        for (auto& row : f8) for (auto& f : row) for (float& c : f) c = 0.f;
+        for (float t = 0.f; t <= 6.2832f; t += 0.01f) {
+            const float dx = cx + 45.f * std::sin(t), dy = cy + 25.f * std::sin(2.f * t);
+            for (int y = 40; y < 100; ++y) for (int x = 20; x < 120; ++x) {
+                float dab[4];
+                outlineDabField(std::hypot(x - dx, y - dy), 10.f, e.outlineRing, dab);
+                for (int c = 0; c < 4; ++c) f8[y][x][c] = std::max(f8[y][x][c], dab[c]);
+            }
+        }
+        for (int y = 64; y <= 76; ++y) for (int x = 64; x <= 76; ++x) {
+            float px[4];
+            outlinePixel(f8[y][x], fill, e.outlineDark, px);
+            assert(near(px[3], 1.f) && near(px[0], fill[0]) && near(px[2], fill[2]));
+        }
+        float g[kCount] = {};
+        g[kGrainSlab] = 0.4f;
+        assert(near(unpack(g, kCount).grainSlab, 0.4f));
+        g[kGrainSlab] = 9.f;
+        assert(near(unpack(g, kCount).grainSlab, 2.f));
     }
     std::puts("BrushExtPolicyTest OK");
     return 0;

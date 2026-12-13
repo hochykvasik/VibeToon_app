@@ -3557,7 +3557,7 @@
     <string name="ui_for_a_transform_key_chips_at_the_top">変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります - X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。</string>
     <string name="ui_graph_window_above_the_overshoot_lin">グラフウィンドウ、オーバーシュート行の上</string>
     <string name="ui_in_key_properties_properties_tab_sep">「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。</string>
-    <string name="ui_deform">変形</string>
+    <string name="ui_deform">デフォーム</string>
     <string name="ui_pinch_2">収縮</string>
     <string name="ui_expand_2">拡張</string>
     <string name="ui_push">押し出し</string>
@@ -3851,4 +3851,24 @@
     <string name="ui_key_action_row_icon">キーの操作行（アイコン）</string>
     <string name="ui_2d_controller_window_header">2D コントローラーのウィンドウのヘッダー</string>
     <string name="ui_g_pen">Gペン</string>
+    <string name="ui_fibers">繊維</string>
+    <string name="ui_pastel">パステル</string>
+    <string name="ui_highlighter">蛍光ペン</string>
+    <string name="ui_not_a_single_cycle_repeat_fits_befor">プロジェクトの終わりまでにサイクルの繰り返しが1回も入りません</string>
+    <string name="ui_what_works_with_the_2d_controller">2D コントローラーで使えるツール</string>
+    <string name="ui_2d_controller_keys_record_only_the_d">2D コントローラーのキーが記録するのはメッシュ付きレイヤーの変形だけです。使えるのは「メッシュ」モードの変形「ブラシ」（メッシュの頂点を押す）、頂点のドラッグと「ピン」、「点と線」で作ったメッシュ、そして「ワープ」「パース」「変形」です。描画モードの「デフォーム」は別のツールで、絵のピクセルを変えるため 2D コントローラーのキーは作れません。</string>
+    <string name="ui_left_panel_in_mesh_mode_mesh_deform_">「メッシュ」モードの左パネル（メッシュ変形ブラシ）</string>
+    <string name="ui_left_tool_panel_not_for_the_2d_contr">左のツールパネル（2D コントローラー用ではありません）</string>
+    <string name="ui_the_deform_brush_edits_the_drawing_i">「デフォーム」ブラシは絵そのものを編集します。2D コントローラーには「メッシュ」モードの「ブラシ」を使ってください。</string>
+    <string name="ui_custom_cycle_length">サイクルの長さを指定…</string>
+    <string name="ui_to_the_end_of_the_project">プロジェクトの終わりまで</string>
+    <string name="ui_cycle_frames">サイクル: {} フレーム ×{}</string>
+    <string name="ui_custom_cycle_length_2">サイクルの長さ</string>
+    <string name="ui_select_the_cycle_drawings_on_a_frame">コマ撮りレイヤーでサイクルの絵を選択するか、再生ヘッドを絵に合わせてください</string>
+    <string name="ui_one_cycle_frames_s">1 サイクル: {} フレーム（{} 秒）</string>
+    <string name="ui_cycle_length_seconds">サイクルの長さ（秒）</string>
+    <string name="ui_cycle_length_frames">サイクルの長さ（フレーム）</string>
+    <string name="ui_repeats_total_frames_s">繰り返し: {} · 合計 {} フレーム（{} 秒）</string>
+    <string name="ui_the_length_is_rounded_to_whole_cycle">長さはサイクル単位に丸められます: 終わりと始まりが継ぎ目なくつながります</string>
+    <string name="ui_enter_a_length_greater_than_zero_at_">0 より大きい長さを入力してください（最大 {} サイクル）</string>
 </resources>

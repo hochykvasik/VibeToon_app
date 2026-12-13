@@ -15,7 +15,46 @@ enum class GrainKind(val gl: Int, val title: String) {
     HLINES(5, "Горизонтальные линии"),
     VLINES(6, "Вертикальные линии"),
     /** 0.8.17: перекрёстная штриховка - диагонали в обе стороны (кисть «Перекрёстная штриховка»). */
-    CROSSHATCH(7, "Перекрёстная штриховка")
+    CROSSHATCH(7, "Перекрёстная штриховка"),
+    /** 0.8.18: волокна - тонкие продольные полосы (сухой маркер, гуашь): вдоль штриха при повороте по траектории. */
+    STREAKS(8, "Волокна"),
+    /** 0.8.18: мел/пастель - зерно бумаги с белыми крапинками по всему мазку. */
+    CHALK(9, "Мел")
+}
+
+/**
+ * 0.8.18: режим зерна для GPU (`uGrainMode` в шейдере штампа). Сверх [GrainMode.gl]:
+ * - [GL_FIXED] (3) - зерно на холсте без поворота. Для CANVAS у кисти со случайным поворотом штампа: раньше UV холста
+ *   поворачивались на угол каждого штампа вокруг начала координат, и соседние штампы брали зерно из разных мест -
+ *   у быстрого штриха крупные дыры кусками, у медленного «каша» из наложений;
+ * - [GL_ALONG] (4) - зерно в осях штампа, повёрнутого по траектории, и каждый пиксель берёт его только у ближайших
+ *   штампов (полоса шириной [slab] радиуса поперёк движения): линии штриховки и волокна идут ровно вдоль штриха,
+ *   соседние штампы не накладывают сдвинутые копии (муар). Для MOVING-зерна линий/волокон с поворотом по траектории.
+ * Вертикальная штриховка (линии поперёк движения) с поворотом по траектории - на холсте без поворота: ровные
+ * читаемые штрихи при любой скорости пера.
+ */
+object GrainGl {
+    const val GL_FIXED = 3
+    const val GL_ALONG = 4
+
+    fun mode(p: BrushParams): Int {
+        if (p.grain == GrainKind.NONE || p.grainMode == GrainMode.NONE) return p.grainMode.gl
+        val traj = p.rotation == DabRotation.TRAJECTORY
+        return when {
+            p.grainMode == GrainMode.CANVAS && p.rotation == DabRotation.RANDOM -> GL_FIXED
+            p.grainMode == GrainMode.MOVING && traj && (p.grain == GrainKind.HLINES || p.grain == GrainKind.STREAKS) -> GL_ALONG
+            p.grainMode == GrainMode.MOVING && traj && (p.grain == GrainKind.VLINES || p.grain == GrainKind.CROSSHATCH) -> GL_FIXED
+            else -> p.grainMode.gl
+        }
+    }
+
+    /**
+     * Полуширина полосы ближайших штампов в долях радиуса (0 - без полосы): 0.85 шага кисти - соседние полосы
+     * перекрываются на 70 % (без щелей и светлых швов на изгибах), но пиксель почти всегда берёт зерно одного штампа: тонкие
+     * волокна не «заливаются» максимумом из чуть повёрнутых копий.
+     */
+    fun slab(p: BrushParams): Float =
+        if (mode(p) != GL_ALONG) 0f else (1.7f * BrushMath.effectiveSpacing(p.spacing, p.size / 2f)).coerceIn(0.08f, 2f)
 }
 
 /**
@@ -31,7 +70,7 @@ enum class GrainMode(val gl: Int) { NONE(0), MOVING(1), CANVAS(2) }
  */
 object GrainMath {
     const val SIZE = 256
-    private val cache = HashMap<GrainKind, ByteArray>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<GrainKind, ByteArray>()   // 0.8.18: превью кистей и холст - из разных потоков
 
     @Synchronized
     fun texture(kind: GrainKind): ByteArray? = if (kind == GrainKind.NONE) null else cache.getOrPut(kind) { generate(kind) }
@@ -50,6 +89,18 @@ object GrainMath {
         val fx = x - x0; val fy = y - y0
         val sx = fx * fx * (3f - 2f * fx); val sy = fy * fy * (3f - 2f * fy)
         fun h(i: Int, j: Int) = hash(Math.floorMod(i, cells), Math.floorMod(j, cells), seed)
+        val a = h(x0, y0) + (h(x0 + 1, y0) - h(x0, y0)) * sx
+        val b = h(x0, y0 + 1) + (h(x0 + 1, y0 + 1) - h(x0, y0 + 1)) * sx
+        return a + (b - a) * sy
+    }
+
+    /** 0.8.18: value-noise с разным числом ячеек по X и Y (вытянутые волокна), тоже бесшовный. */
+    private fun noise2(u: Float, v: Float, cx: Int, cy: Int, seed: Int): Float {
+        val x = u * cx; val y = v * cy
+        val x0 = floor(x).toInt(); val y0 = floor(y).toInt()
+        val fx = x - x0; val fy = y - y0
+        val sx = fx * fx * (3f - 2f * fx); val sy = fy * fy * (3f - 2f * fy)
+        fun h(i: Int, j: Int) = hash(Math.floorMod(i, cx), Math.floorMod(j, cy), seed)
         val a = h(x0, y0) + (h(x0 + 1, y0) - h(x0, y0)) * sx
         val b = h(x0, y0 + 1) + (h(x0 + 1, y0 + 1) - h(x0, y0 + 1)) * sx
         return a + (b - a) * sy
@@ -87,6 +138,19 @@ object GrainMath {
                 GrainKind.CROSSHATCH -> maxOf(
                     (1f + 0.5f - kotlin.math.abs(((x + y) % 8) - 3.5f)).coerceIn(0f, 1f),
                     (1f + 0.5f - kotlin.math.abs(((x - y + size * 8) % 8) - 3.5f)).coerceIn(0f, 1f))
+                // 0.8.18: волокна - полосы вдоль X (ширина 1-3 px, разная плотность), почти не меняются вдоль полосы
+                GrainKind.STREAKS -> {
+                    val fine = noise2(u, v, 3, 128, 31)
+                    val coarse = noise2(u, v, 2, 24, 37)
+                    // плотная основа 0.5..1, светлые волокна и редкие сухие просветы там, где оба шума низкие
+                    (0.5f + 0.5f * smooth(0.1f, 0.62f, fine) - 0.35f * (1f - smooth(0.08f, 0.36f, fine * 0.7f + coarse * 0.5f))).coerceIn(0f, 1f)
+                }
+                // 0.8.18: мел - крупная фактура бумаги и частые белые крапинки (пастель на шершавой бумаге)
+                GrainKind.CHALK -> {
+                    val g = fbm(u, v, 53)
+                    val speck = noise(u, v, 128, 59)
+                    (smooth(0.28f, 0.6f, g) * 0.25f + 0.75f) * smooth(0.1f, 0.3f, speck)
+                }
                 // скринтон: решётка точек под 45 градусов с периодом 32 px по осям (векторы решётки (16,16) и (16,-16))
                 GrainKind.SCREENTONE -> {
                     val s = (x + y) / 32f; val t = (x - y) / 32f

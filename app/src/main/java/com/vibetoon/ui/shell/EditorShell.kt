@@ -1940,12 +1940,12 @@ private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.DEFOR
 
 /** Один значок на левой панели; обычные инструменты и контекстные (кости, сетка) рисуются одинаково. */
 @Composable
-private fun RailButton(icon: ImageVector, title: String, on: Boolean, onClick: () -> Unit) {
+private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Modifier? = null, onClick: () -> Unit) {
     Column(
         Modifier
             .padding(horizontal = 3.dp)
             .fillMaxWidth()
-            .coachTarget(title)
+            .then(coach ?: Modifier.coachTarget(title))
             .clip(RoundedCornerShape(8.dp))
             .background(if (on) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick)
@@ -1958,7 +1958,8 @@ private fun RailButton(icon: ImageVector, title: String, on: Boolean, onClick: (
 }
 
 /** Спринт 60: кнопка панели инструментов - одна для колонки у края и для строки под холстом. */
-private class RailItem(val icon: ImageVector, val title: String, val on: Boolean, val dividerAfter: Boolean = false, val onClick: () -> Unit)
+/** [coach] - своя цель подсветки уроков, если подпись совпадает с другой кнопкой панели (0.8.18: «Кисть» сетки и рисования). */
+private class RailItem(val icon: ImageVector, val title: String, val on: Boolean, val dividerAfter: Boolean = false, val coach: Modifier? = null, val onClick: () -> Unit)
 
 /** Инструменты текущего режима: контекстные (Кости / Сетка), затем общие. */
 private fun railItems(
@@ -1975,7 +1976,8 @@ private fun railItems(
         out += RailItem(Icons.Default.PinDrop, "+Пин", meshTool == MeshTool.PIN_ADD) { vm.setMeshTool(MeshTool.PIN_ADD) }
         out += RailItem(Icons.Default.OpenWith, "Пин", meshTool == MeshTool.PIN_MOVE, dividerAfter = true) { vm.setMeshTool(MeshTool.PIN_MOVE) }
         out += RailItem(Icons.Default.ContentCut, "Разрез", meshTool == MeshTool.CUT) { vm.setMeshTool(MeshTool.CUT) }
-        out += RailItem(Icons.Default.Gesture, "Кисть", meshTool == MeshTool.SMUDGE) { vm.setMeshTool(MeshTool.SMUDGE) }
+        // 0.8.18: деформирующая кисть сетки - своя цель подсветки (подпись «Кисть» совпадает с кистью рисования)
+        out += RailItem(Icons.Default.Gesture, "Кисть", meshTool == MeshTool.SMUDGE, coach = Modifier.coachTarget("mesh:deform")) { vm.setMeshTool(MeshTool.SMUDGE) }
         // 0.6.0: ручная кисть и ластик сетки
         out += RailItem(Icons.Default.Brush, "Кисть сетки", meshTool == MeshTool.PAINT) { vm.setMeshTool(MeshTool.PAINT) }
         // 0.6.1: ручная сетка по точкам и линиям (как в Live2D) + «Автозаполнение»
@@ -1997,7 +1999,7 @@ private fun LeftToolbar(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             for (it in railItems(selected, boneMode, mesh, boneTool, meshTool, vm, onPick)) {
-                RailButton(it.icon, it.title, it.on, it.onClick)
+                RailButton(it.icon, it.title, it.on, it.coach, it.onClick)
                 if (it.dividerAfter) HorizontalDivider(Modifier.padding(vertical = 2.dp))
             }
         }
@@ -2021,7 +2023,7 @@ private fun BottomToolStrip(items: List<RailItem>, spec: com.vibetoon.domain.ui.
                     // разделитель групп остаётся между теми же кнопками и в зеркальном порядке
                     val divBefore = spec.toolsAtEnd && it.dividerAfter && i > 0
                     if (divBefore) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
-                    Box(Modifier.width(56.dp)) { RailButton(it.icon, it.title, it.on, it.onClick) }
+                    Box(Modifier.width(56.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick) }
                     if (!spec.toolsAtEnd && it.dividerAfter) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
                 }
             }
