@@ -233,6 +233,29 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.20 (Бета): лента связанных штампов (штриховки, сухой маркер), капсулы «Обводки», «Нажим → прозрачность»
+
+Новых полей `.tsproj` нет. Новый ключ настроек `pressure_opacity` (Int 0..100, по умолчанию 40) — попадает в «Резервную копию вручную». В `BrushExtras` полей не добавлено.
+
+- **`PressureOpacity` (новый, `domain/paint`):** `PREF`, `DEFAULT` 40, `sanitize`, `exempt` (маркер, `BrushType.OUTLINE`, ластик), `strength(p, global, stylus)` = max(своё `pressureOpacity`, global/100) только у пера, `apply` (без изменений — тот же объект), `factor`.
+  - Проводка: `AppSettings.pressureOpacity` (`saveStylus`/`resetStylus`/загрузка, ключ всегда в настройках); `MainViewModel.pressureOpacitySetting()`, начало штриха после `ForcedTaper.apply`, песочница — `sandForced`; `StylusQuick.Item.PRESSURE_OPACITY`; `StylusSettings` — ползунок во вкладке «Стилус» и в `StylusQuickSettings`.
+- **`GrainGl`:** `GL_RIBBON` 9 (STREAKS + SQUARE + MOVING + TRAJECTORY без разброса цвета); `linked(p)` — штриховки 6–8 и лента 9, «Обводка» (не ластик); `usesAux` — и у «Обводки» (разброс цвета у неё не действует, `BrushGpu.HSV` = 0).
+- **`BrushGpu`:** `BRUSH_RADIUS` 20 (size/2 — число линий «═» постоянно при любом нажиме), `COUNT` 21.
+- **`DabStroker`:** `pressureOf` — NaN → 1.
+- **`HatchMath` (переписан):** модель ленты на CPU — `pairs` (= `chainPairs`), `continues`, `piece` (вершинный шейдер), `fragment`, `pattern` (= `ribbonPattern`), `vnoise`, `halfWidth`, `lineCount`, `acrossStep`, `raster`.
+- **Нативно:**
+  - `BrushExtPolicy.h` — `kBrushRadius` 20, `kCount` 21, `kRibbon` 9 (без пути → 4); `linkMode` (`kLinkRibbon`/`kLinkCapsule`), `dabContinues`, `DabChain` (до 8 концов — зеркала симметрии), `chainPairs` (18 float на инстанс: предыдущий штамп + текущий), `pairBounds`.
+  - `Paint.cpp`:
+    - `dabLinkVao_` — тот же буфер, атрибуты 4/5 (`aPrev`, `aPrevExt`) — предыдущий штамп;
+    - вершинный шейдер — `uLink` 1: кусок ленты между сечениями по нормалям штампов (полуширина r·roundness + 1,5; общее сечение — выбор `end1 ? c1 : c0`, а не `mix`), первый штамп — полшага назад; `uLink` 2: капсула отрезка;
+    - фрагментный — `uLink`/`uLinkCap`/`uBrushR`, `vnoise`, `ribbonPattern` (6 — N линий, 7 — прямоугольники с шагом 1,7P, 8 — диагонали), ветка ленты (концы куска, режим 9 — плоский край и мягкие волокна), капсула «Обводки»; блок `uGrainMode >= 6` и `uHatchQuad` удалены; `uniform highp int uLink` в обоих шейдерах;
+    - акварель — `a *= (0.82 + 0.18·rim)·(0.35 + 0.65·a)` вместо каймы `0.45 + 0.55·rim`;
+    - цепочки `strokeChain_`/`sandChain_` сбрасываются в начале штриха; запекание и область Undo расширяются на `linkBox_`.
+- **Пресеты:** `HATCH_SPACING` 0,06 у «═» (minSize 0,55, `pressureOpacity` 0,5), «║» (0,6 / 0,6), перекрёстной (`pressureOpacity` 0,5); «Сухой маркер» — SQUARE, size 52, spacing 0,08, `pressureOpacity` 0,55; «Акварель» — flow 0,24, hardness 0,3, контраст 0,7, `pressureOpacity` 0,5; «Уголь» — CAP_OPACITY, flow 0,9, контраст 1,5, `pressureOpacity` 0,55; «Пастель» — `pressureGrain` 1, `pressureOpacity` 0,4; «Гуашь» — контраст 1,25, `grainShade` 0,85; `OUTLINE_SPACING` 0,3.
+- **Переводы:** +3 строки, 3876 RU/EN/zh-CN/ja.
+- **Версия:** `versionCode` 100, `versionName` "0.8.20".
+- **Тесты:** `Release0820Test`, нативный `BrushExtPolicyTest` (блок 0.8.20); обновлён `Release0819Test` (геометрия штриховок, уголь, шаг «Обводки»).
+
 #### 0.8.19 (Бета): динамика штриха как в Krita, штриховки по пути штриха, нажим → зерно, объём текстуры, «Обводка»
 
 Новых полей `.tsproj` и ключей настроек нет. В `BrushExtras` два поля (в JSON кистей пишутся, только если не 0; старые файлы читаются как раньше).

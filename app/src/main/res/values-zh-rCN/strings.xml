@@ -3874,4 +3874,7 @@
     <string name="ui_texture_volume">纹理体积</string>
     <string name="ui_pressure_grain">压力 → 颗粒</string>
     <string name="ui_works_with_grainy_brushes_pencil_cha">仅对带颗粒的画笔有效：铅笔、炭笔、粉彩、干马克笔、水粉</string>
+    <string name="ui_pressure_transparency">压力 → 透明度：{}%</string>
+    <string name="ui_pressure_transparency_2">压力 → 透明度</string>
+    <string name="ui_pen_only_the_lighter_the_pressure_th">仅限手写笔：压力越轻，笔触越透明。0 为关闭（保留「画笔工作室」中各画笔自己的数值），100 时最轻的触碰几乎看不见。粗细由画笔按压力决定，此设置只控制透明度。马克笔、「描边」和橡皮擦不受影响</string>
 </resources>

@@ -3826,6 +3826,9 @@ Enter a length greater than zero (at most {} cycles)|0 より大きい長さを�
 Texture volume|テクスチャの厚み
 Pressure → grain|筆圧 → 粒子
 Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache|粒子のあるブラシで有効：鉛筆、木炭、パステル、ドライマーカー、ガッシュ
+Pressure → transparency: {}%|筆圧 → 透明度：{}%
+Pressure → transparency|筆圧 → 透明度
+Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected|ペンのみ：筆圧が弱いほどストロークが透明になります。0 はオフ（「ブラシスタジオ」の各ブラシの値はそのまま）、100 では最も軽いタッチがほとんど見えません。太さは筆圧に応じてブラシが決め、この設定は透明度だけを変えます。マーカー、「フチ」、消しゴムは変わりません
 """
 
 JA_BY_RU = r"""

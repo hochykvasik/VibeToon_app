@@ -11,6 +11,7 @@ object StylusQuick {
         PRESSURE_CURVE("Чувствительность стилуса", "pressure_curve"),
         INTERPOLATION("Интерполяция штриха", com.vibetoon.domain.paint.StrokeCurve.PREF),
         SPEED("Скорость → толщина", com.vibetoon.domain.paint.SpeedThickness.PREF),
+        PRESSURE_OPACITY("Нажим → прозрачность", com.vibetoon.domain.paint.PressureOpacity.PREF),   // 0.8.20
         FORCED_TAPER("Принудительное ослабление", com.vibetoon.domain.paint.ForcedTaper.PREF),   // 0.4.8
         TILT("Наклон пера", "stylus_tilt"),
         ERASER_TIP("Ластик на обратном конце пера", "stylus_eraser_tip"),

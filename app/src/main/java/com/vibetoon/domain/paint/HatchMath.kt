@@ -2,19 +2,25 @@ package com.vibetoon.domain.paint
 
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * 0.8.19: процедурная штриховка в координатах штриха - эталон на CPU для блока `uGrainMode >= 6` шейдера штампа
- * (render/Paint.cpp, kDabFrag; формулы совпадают строка в строку). Нужна тестам: штрих из [DabStroker] растрируется
- * здесь так же, как на GPU, и проверяется, что линии «═» не рвутся на поворотах, штрихи «║» рисуются ровно по одному,
- * а перекрёстная сетка изгибается вместе со штрихом.
+ * 0.8.20: модель на CPU «ленты» связанных штампов - штриховок «═», «║», перекрёстной и сухого маркера (render/Paint.cpp:
+ * kDabVert при uLink = 1, ribbonPattern и ветка uLink == 1 в kDabFrag; render/BrushExtPolicy.h: chainPairs). Формулы
+ * совпадают строка в строку - менять вместе.
  *
- * Координаты пикселя - в осях штампа без сплющивания: [qx] - вдоль движения, [qy] - поперёк (px); [arc] - путь от
- * начала штриха до центра штампа (px, поле [DabStroker.ARC]); [prs] - нажим 0..1 ([DabStroker.PRESSURE]).
+ * Как рисуется: соседние штампы одного штриха соединяются куском ленты - четырёхугольником между сечениями штампов по
+ * их нормали (полуширина r * roundness + 1.5). Соседние куски делят сечение, поэтому лента цельная: без отдельных
+ * «картинок», наложений и разрывов, и изгибается вместе с траекторией. Узор задаётся в координатах штриха: u - путь от
+ * начала штриха (поле [DabStroker.ARC]), v - смещение поперёк. Шаг узора идёт по длине пути, а не по штампам.
+ *
+ * 0.8.19 рисовал каждый штамп отдельным квадом со своим кусочком узора (отрезок «от середины до середины соседей») -
+ * на изгибах и при быстром пере это читалось как повторяющиеся штампы.
  */
 object HatchMath {
     /** Шаг штампов радиуса [r] при базовом интервале [base] - как [BrushMath.effectiveSpacing] у штриховщика. */
@@ -23,94 +29,231 @@ object HatchMath {
         return max(2f * rr * (base * (1f + rr / 300f)).coerceIn(base, max(base, 0.4f)), 1f)
     }
 
-    /** Период линий (px) при масштабе зерна [grainScale]. */
+    /** Период линий (px) при масштабе зерна [grainScale] (P шейдера). */
     fun period(grainScale: Float): Float = max(GrainGl.HATCH_PERIOD * grainScale, 2f)
 
-    /** Полуширина квада штампа штриховки по оси движения (px) - вершинный шейдер (uHatchQuad). */
-    fun quadHalf(r: Float, base: Float, grainScale: Float): Float {
-        val rr = max(r, 0.5f)
-        return min(0.5f * step(rr, base) + 0.3f * period(grainScale) + 0.15f * rr + 2.5f, rr + 1.5f)
+    /** Шаг прямоугольных штрихов «║» по длине пути (px). */
+    fun acrossStep(grainScale: Float): Float = max(period(grainScale) * 1.7f, 3f)
+
+    /** Полуширина ленты (px) у штампа радиуса [r] при сплющенности [roundness] - вершинный шейдер. */
+    fun halfWidth(r: Float, roundness: Float): Float = max(r, 0.5f) * max(roundness, 0.05f) + 1.5f
+
+    /** Полуширина узора (px) - vStrip.z шейдера: без запаса 1.5 px на сглаживание края ленты. */
+    fun patternHalf(r: Float, roundness: Float): Float = max(r, 0.5f) * max(roundness, 0.05f)
+
+    /** Число линий «═» при полном радиусе кисти [fullR] (px): постоянно вдоль штриха, при слабом нажиме линии сходятся. */
+    fun lineCount(fullR: Float, roundness: Float, grainScale: Float): Int {
+        val full = max(patternHalf(fullR, roundness), 0.5f)
+        return max(2f, floor(2f * full / period(grainScale) + 0.5f)).toInt()
     }
 
     private fun fract(v: Float) = v - floor(v)
     private fun c01(v: Float) = v.coerceIn(0f, 1f)
     private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
+    private fun smoothstep(e0: Float, e1: Float, x: Float): Float { val t = c01((x - e0) / (e1 - e0)); return t * t * (3f - 2f * t) }
 
     /** hash11 шейдера. */
-    fun hash11(n: Float): Float = fract((sin(n * 127.1f + 311.7f) * 43758.5453f))
+    fun hash11(n: Float): Float = fract(sin(n * 127.1f + 311.7f) * 43758.5453f)
+    private fun hash21(x: Float, y: Float): Float = fract(sin(x * 127.1f + y * 311.7f) * 43758.5453f)
 
-    /**
-     * Покрытие 0..1 пикселя ([qx], [qy]) штампом штриховки режима [mode] ([GrainGl.GL_HATCH_ALONG]..[GrainGl.GL_HATCH_CROSS]).
-     * Вне квада штампа ([quadHalf]) - 0, как на GPU.
-     */
-    fun alpha(mode: Int, qx: Float, qy: Float, r: Float, arc: Float, prs: Float, grainScale: Float, base: Float): Float {
-        val rr = max(r, 0.5f)
-        if (abs(qx) > quadHalf(rr, base, grainScale) || abs(qy) > rr + 1.5f) return 0f
-        val p = period(grainScale)
-        val stp = step(rr, base)
-        val hs = 0.5f * stp
-        val mg = 0.15f * abs(qy) + 1f
-        val own = c01(qx + hs + mg + 0.5f) * c01(hs + mg + 0.5f - qx)
-        val edge = c01(rr + 0.5f - abs(qy))
-        val pr = prs.coerceIn(0f, 1f)
-        return when (mode) {
-            GrainGl.GL_HATCH_ALONG -> {
-                val t = qy / p
-                val k = floor(t)
-                val d = abs(fract(t) - 0.5f) * p
-                val hw = max(p * 0.19f * mix(0.5f, 1f, pr) * (0.85f + 0.3f * hash11(k + 7f)), 0.45f)
-                val start = hash11(k + 3f) * min(rr * 0.5f, 2f * p)
-                c01(hw + 0.5f - d) * (0.8f + 0.2f * hash11(k)) * c01(arc + qx - start + 0.5f) * own * edge
-            }
-            GrainGl.GL_HATCH_ACROSS -> {
-                var h = 0f
-                val m0 = ceil((arc - hs) / p - 0.5f)
-                for (i in 0 until 16) {
-                    val m = m0 + i
-                    val c = (m + 0.5f) * p - arc
-                    if (c >= hs) break
-                    val len = rr * (0.8f + 0.2f * hash11(m))
-                    val tv = c01(abs(qy) / len)
-                    val hw = max(p * 0.18f * mix(0.55f, 1f, pr) * (1f - 0.6f * tv * tv), 0.45f)
-                    h = max(h, c01(hw + 0.5f - abs(qx - c)) * c01(len + 0.5f - abs(qy)))
-                }
-                h
-            }
-            GrainGl.GL_HATCH_CROSS -> {
-                val u = arc + qx
-                val p2 = p * 1.41421356f
-                val d1 = abs(fract((u + qy) / p2) - 0.5f) * p
-                val d2 = abs(fract((u - qy) / p2) - 0.5f) * p
-                val hw = max(p * 0.14f * mix(0.55f, 1f, pr), 0.45f)
-                max(c01(hw + 0.5f - d1), c01(hw + 0.5f - d2)) * own * edge
-            }
-            else -> 0f
-        }
+    /** vnoise шейдера: значения 0..1, ячейки - целые координаты. */
+    fun vnoise(x: Float, y: Float): Float {
+        val ix = floor(x); val iy = floor(y)
+        var fx = x - ix; var fy = y - iy
+        fx = fx * fx * (3f - 2f * fx); fy = fy * fy * (3f - 2f * fy)
+        val a = hash21(ix, iy); val b = hash21(ix + 1f, iy); val c = hash21(ix, iy + 1f); val d = hash21(ix + 1f, iy + 1f)
+        return mix(mix(a, b, fx), mix(c, d, fx), fy)
     }
 
     /**
-     * Растр штриха [dabs] (штампы [DabStroker], поля ARC/PRESSURE заполнены) в сетку [w] x [h]: смешивание - максимум,
-     * как у штриховок на GPU (в буфере мазка). Возвращает покрытие 0..1 построчно.
+     * ribbonPattern шейдера: покрытие узора в точке ([u], [v]) ленты полуширины [hw]; [prs] - нажим, [p] - период,
+     * [brushR] - радиус кисти без нажима (0 - неизвестен), [radius] - радиус штампа в этой точке.
      */
-    fun raster(mode: Int, dabs: FloatArray, w: Int, h: Int, grainScale: Float, base: Float): FloatArray {
-        val out = FloatArray(w * h)
-        val n = dabs.size / DabStroker.STRIDE
+    fun pattern(mode: Int, u: Float, v: Float, hw: Float, prs: Float, p: Float, brushR: Float, radius: Float): Float {
+        when (mode) {
+            GrainGl.GL_HATCH_ALONG -> {
+                val full = if (brushR > 0f) brushR * hw / max(radius, 0.5f) else hw
+                val n = max(2f, floor(2f * full / p + 0.5f))
+                val gap = 2f * hw / n
+                val k = floor((v + hw) / gap).coerceIn(0f, n - 1f)
+                val c = (k + 0.5f) * gap - hw
+                val d = abs(v - c)
+                val lw = (gap * 0.2f).coerceIn(0.45f, 2.2f) * mix(0.6f, 1f, prs) * (0.8f + 0.4f * vnoise(u / 9f, k * 7.3f))
+                val line = c01(lw + 0.5f - d)
+                val dens = (0.72f + 0.28f * hash11(k)) * (0.62f + 0.38f * vnoise(u / 5f + k * 13.1f, k * 3.7f))
+                val start = hash11(k + 3f) * min(hw * 0.6f, 2f * p)
+                return line * dens * c01(u - start + 0.5f)
+            }
+            GrainGl.GL_HATCH_ACROSS -> {
+                val pu = max(p * 1.7f, 3f)
+                val m = floor(u / pu)
+                val du = u - (m + 0.5f) * pu
+                val bw = pu * 0.2f * mix(0.75f, 1f, prs)
+                val len = hw * (0.86f + 0.14f * hash11(m))
+                val cov = c01(bw + 0.5f - abs(du)) * c01(len + 0.5f - abs(v))
+                val g1 = vnoise((du + m * 3.7f) * 0.9f, v / 4.5f + m * 1.3f)
+                val g2 = vnoise(du * 1.7f + 11f, v * 0.6f + m * 7f)
+                val tex = smoothstep(0.18f, 0.62f, 0.65f * g1 + 0.35f * g2)
+                return cov * mix(0.3f, 1f, tex) * (0.8f + 0.2f * hash11(m + 5f))
+            }
+            GrainGl.GL_HATCH_CROSS -> {
+                val p2 = p * 1.41421356f
+                val s1 = (u + v) / p2; val s2 = (u - v) / p2
+                val d1 = abs(fract(s1) - 0.5f) * p; val d2 = abs(fract(s2) - 0.5f) * p
+                val lw = max(p * 0.12f * mix(0.6f, 1f, prs), 0.45f)
+                val l1 = c01(lw + 0.5f - d1) * (0.65f + 0.35f * vnoise((u - v) / 6f, floor(s1) * 3.1f))
+                val l2 = c01(lw + 0.5f - d2) * (0.65f + 0.35f * vnoise((u + v) / 6f, floor(s2) * 3.1f + 17f))
+                return max(l1, l2)
+            }
+        }
+        return 1f
+    }
+
+    /** dabContinues из BrushExtPolicy.h: [b] продолжает штрих штампа [a]. */
+    fun continues(a: FloatArray, ao: Int, b: FloatArray, bo: Int): Boolean {
+        val da = b[bo + DabStroker.ARC] - a[ao + DabStroker.ARC]
+        if (!da.isFinite() || da <= 1e-3f) return false
+        val rr = max(a[ao + 2], b[bo + 2])
+        if (!rr.isFinite() || da > 4f * rr + 16f) return false
+        val dx = b[bo] - a[ao]; val dy = b[bo + 1] - a[ao + 1]
+        val d = sqrt(dx * dx + dy * dy)
+        return d.isFinite() && abs(d - da) <= 0.25f * da + 0.75f
+    }
+
+    /**
+     * chainPairs из BrushExtPolicy.h (до 8 концов штрихов - зеркала симметрии): на штамп 18 чисел - предыдущий штамп
+     * его штриха и сам штамп; у первого штампа штриха предыдущий - он сам.
+     */
+    fun pairs(dabs: FloatArray): FloatArray {
+        val s = DabStroker.STRIDE
+        val n = dabs.size / s
+        val out = FloatArray(n * 2 * s)
+        val tails = Array(8) { FloatArray(s) }
+        val use = IntArray(8)
+        var count = 0; var clock = 0
         for (i in 0 until n) {
-            val o = i * DabStroker.STRIDE
-            val x = dabs[o]; val y = dabs[o + 1]; val r = max(dabs[o + 2], 0.5f)
-            val rot = dabs[o + DabStroker.ROT]
-            val arc = dabs[o + DabStroker.ARC]; val prs = dabs[o + DabStroker.PRESSURE]
-            val cs = kotlin.math.cos(rot); val sn = sin(rot)
-            val ext = r + 2f
-            val x0 = max(0, floor(x - ext).toInt()); val x1 = min(w - 1, ceil(x + ext).toInt())
-            val y0 = max(0, floor(y - ext).toInt()); val y1 = min(h - 1, ceil(y + ext).toInt())
-            for (py in y0..y1) for (px in x0..x1) {
-                val dx = px + 0.5f - x; val dy = py + 0.5f - y
-                val qx = cs * dx + sn * dy
-                val qy = -sn * dx + cs * dy
-                val a = alpha(mode, qx, qy, r, arc, prs, grainScale, base) * dabs[o + DabStroker.FLOW]
-                val k = py * w + px
-                if (a > out[k]) out[k] = a
+            val o = i * s
+            var best = -1; var bestErr = 0f
+            for (t in 0 until count) {
+                if (!continues(tails[t], 0, dabs, o)) continue
+                val dx = dabs[o] - tails[t][0]; val dy = dabs[o + 1] - tails[t][1]
+                val err = abs(sqrt(dx * dx + dy * dy) - (dabs[o + DabStroker.ARC] - tails[t][DabStroker.ARC]))
+                if (best < 0 || err < bestErr) { best = t; bestErr = err }
+            }
+            for (f in 0 until s) {
+                out[i * 2 * s + f] = if (best >= 0) tails[best][f] else dabs[o + f]
+                out[i * 2 * s + s + f] = dabs[o + f]
+            }
+            var slot = best
+            if (slot < 0) {
+                if (count < 8) slot = count++ else { slot = 0; for (t in 1 until 8) if (use[t] < use[slot]) slot = t }
+            }
+            for (f in 0 until s) tails[slot][f] = dabs[o + f]
+            use[slot] = ++clock
+        }
+        return out
+    }
+
+    /** Кусок ленты: 4 вершины (t, s): x, y и интерполируемые u, v, hw, flow, radius, prs. */
+    class Piece(val x: FloatArray, val y: FloatArray, val attr: Array<FloatArray>, val arc0: Float, val arc1: Float, val solo: Boolean)
+
+    /** Вершинный шейдер (uLink = 1) для пары [pr] (18 чисел с [o]); [maxBlend] - буфер копит максимум (uLinkCap). */
+    fun piece(pr: FloatArray, o: Int, base: Float, roundness: Float, maxBlend: Boolean = true): Piece {
+        val s = DabStroker.STRIDE
+        val c = o + s
+        val p1x = pr[c]; val p1y = pr[c + 1]; val r1 = max(pr[c + 2], 0.5f)
+        var p0x = pr[o]; var p0y = pr[o + 1]; var r0 = max(pr[o + 2], 0.5f)
+        val rot1 = pr[c + DabStroker.ROT]
+        var a0 = pr[o + DabStroker.ROT]
+        var arc0 = pr[o + DabStroker.ARC]
+        var pr0 = pr[o + DabStroker.PRESSURE]
+        var f0 = pr[o + DabStroker.FLOW]
+        val arc1 = pr[c + DabStroker.ARC]
+        val t1x = cos(rot1); val t1y = sin(rot1)
+        val dpx = p0x - p1x; val dpy = p0y - p1y
+        val solo = abs(arc1 - arc0) < 1e-4f && sqrt(dpx * dpx + dpy * dpy) < 1e-3f
+        if (solo) {
+            val hs = 0.5f * max(2f * r1 * max(base, 0.02f), 1f)
+            p0x = p1x - t1x * hs; p0y = p1y - t1y * hs; r0 = r1; a0 = rot1; arc0 = arc1 - hs
+            pr0 = pr[c + DabStroker.PRESSURE]; f0 = pr[c + DabStroker.FLOW]
+        }
+        val k = max(roundness, 0.05f)
+        val e0 = r0 * k + 1.5f; val e1 = r1 * k + 1.5f
+        val n0x = -sin(a0); val n0y = cos(a0)
+        val n1x = -sin(rot1); val n1y = cos(rot1)
+        val t0x = cos(a0); val t0y = sin(a0)
+        val back = if (solo) 1.5f else 0f
+        val fwd = if (maxBlend) 1.5f else 0f
+        val xs = FloatArray(4); val ys = FloatArray(4)
+        val at = Array(4) { FloatArray(6) }
+        // вершины: 0 = (t0, s-), 1 = (t1, s-), 2 = (t0, s+), 3 = (t1, s+)
+        for (vtx in 0 until 4) {
+            val end1 = vtx == 1 || vtx == 3
+            val sg = if (vtx >= 2) 1f else -1f
+            if (end1) {
+                xs[vtx] = p1x + n1x * (sg * e1) + t1x * fwd; ys[vtx] = p1y + n1y * (sg * e1) + t1y * fwd
+                at[vtx][0] = arc1 + fwd; at[vtx][1] = sg * e1; at[vtx][2] = r1 * k
+                at[vtx][3] = pr[c + DabStroker.FLOW]; at[vtx][4] = r1; at[vtx][5] = pr[c + DabStroker.PRESSURE]
+            } else {
+                xs[vtx] = p0x + n0x * (sg * e0) - t0x * back; ys[vtx] = p0y + n0y * (sg * e0) - t0y * back
+                at[vtx][0] = arc0 - back; at[vtx][1] = sg * e0; at[vtx][2] = r0 * k
+                at[vtx][3] = f0; at[vtx][4] = r0; at[vtx][5] = pr0
+            }
+        }
+        return Piece(xs, ys, at, arc0, arc1, solo)
+    }
+
+    /** Фрагментный шейдер ленты: покрытие по интерполированным атрибутам [a] (u, v, hw, flow, radius, prs). */
+    fun fragment(mode: Int, a: FloatArray, pc: Piece, grainScale: Float, grainContrast: Float, brushR: Float, maxBlend: Boolean): Float {
+        val u = a[0]; val v = a[1]; val hw = max(a[2], 0.5f)
+        val prs = c01(a[5])
+        var ends = 1f
+        if (pc.solo) ends *= c01(u - (pc.arc0 - 1f) + 0.5f)
+        if (maxBlend) ends *= c01(pc.arc1 + 1f - u + 0.5f)
+        val la = if (mode == GrainGl.GL_RIBBON) {
+            val s = max(grainScale, 0.05f)
+            val e = c01((hw + 0.6f - abs(v)) / 1.2f)
+            val st = 0.7f * vnoise(u / (34f * s), v / (2.6f * s)) + 0.3f * vnoise(u / (11f * s) + 5f, v / (2f * s))
+            val depth = grainContrast.coerceIn(0f, 2f) * 0.3f
+            e * (1f - depth * (1f - st))
+        } else {
+            c01(hw + 1f - abs(v)) * pattern(mode, u, v, hw, prs, max(8f * grainScale, 2f), brushR, a[4])
+        }
+        return la * ends * a[3]
+    }
+
+    /**
+     * Растр штриха [dabs] (штампы [DabStroker], поля ARC/PRESSURE заполнены) лентой в сетку [w] x [h]: куски между
+     * соседними штампами, смешивание - максимум (буфер мазка штриховок). Возвращает покрытие 0..1 построчно.
+     */
+    fun raster(
+        mode: Int, dabs: FloatArray, w: Int, h: Int, grainScale: Float, base: Float,
+        brushR: Float = 0f, roundness: Float = 1f, grainContrast: Float = 1f
+    ): FloatArray {
+        val out = FloatArray(w * h)
+        val pr = pairs(dabs)
+        val n = dabs.size / DabStroker.STRIDE
+        val tri = arrayOf(intArrayOf(0, 1, 2), intArrayOf(1, 3, 2))
+        val att = FloatArray(6)
+        for (i in 0 until n) {
+            val pc = piece(pr, i * 2 * DabStroker.STRIDE, base, roundness)
+            for (t in tri) {
+                val ax = pc.x[t[0]]; val ay = pc.y[t[0]]; val bx = pc.x[t[1]]; val by = pc.y[t[1]]; val cx = pc.x[t[2]]; val cy = pc.y[t[2]]
+                val area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+                if (abs(area) < 1e-6f || !area.isFinite()) continue
+                val x0 = max(0, floor(min(ax, min(bx, cx))).toInt()); val x1 = min(w - 1, ceil(max(ax, max(bx, cx))).toInt())
+                val y0 = max(0, floor(min(ay, min(by, cy))).toInt()); val y1 = min(h - 1, ceil(max(ay, max(by, cy))).toInt())
+                for (py in y0..y1) for (px in x0..x1) {
+                    val qx = px + 0.5f; val qy = py + 0.5f
+                    val w0 = ((bx - qx) * (cy - qy) - (by - qy) * (cx - qx)) / area
+                    val w1 = ((cx - qx) * (ay - qy) - (cy - qy) * (ax - qx)) / area
+                    val w2 = 1f - w0 - w1
+                    if (w0 < -1e-5f || w1 < -1e-5f || w2 < -1e-5f) continue
+                    for (f in 0 until 6) att[f] = w0 * pc.attr[t[0]][f] + w1 * pc.attr[t[1]][f] + w2 * pc.attr[t[2]][f]
+                    val a = fragment(mode, att, pc, grainScale, grainContrast, brushR, true)
+                    val k = py * w + px
+                    if (a > out[k]) out[k] = a
+                }
             }
         }
         return out

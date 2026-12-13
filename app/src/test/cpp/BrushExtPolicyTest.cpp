@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <vector>
 
 using namespace vt::brushext;
 
@@ -186,7 +187,7 @@ int main() {
     }
     {
         // 0.8.19: путь штриха и нажим в штампах, нажим -> зерно, объём текстуры, процедурные штриховки
-        static_assert(kCount == 20, "brushext: 20 полей (0.8.19)");
+        static_assert(kCount >= 20, "brushext: 20 полей (0.8.19), 21 - 0.8.20");
         float v[kCount] = {};
         v[kAux] = 1.f; v[kPressureGrain] = 0.7f; v[kGrainShade] = 0.5f; v[kHatchSpacing] = 0.2f;
         Ext e = unpack(v, kCount);
@@ -220,6 +221,62 @@ int main() {
         assert(near(grainAlpha(0.3f, 0.f), 0.3f) && near(grainTone(0.3f, 0.f), 1.f));
         assert(near(grainAlpha(0.f, 1.f), 1.f) && near(grainTone(0.f, 1.f), 0.5f) && near(grainTone(1.f, 1.f), 1.f));
         assert(grainAlpha(0.2f, 0.75f) > 0.75f);
+    }
+    {
+        // 0.8.20: радиус кисти, сухой маркер-лента, связанные штампы (лента штриховок, капсулы «Обводки»)
+        static_assert(kCount == 21, "brushext: 21 поле (0.8.20)");
+        float v[kCount] = {};
+        v[kAux] = 1.f; v[kBrushRadius] = 35.f;
+        assert(near(unpack(v, kCount).brushRadius, 35.f));
+        v[kBrushRadius] = std::nanf("");
+        assert(near(unpack(v, kCount).brushRadius, 0.f));
+        v[kBrushRadius] = 1e9f;
+        assert(unpack(v, kCount).brushRadius <= 750.f);
+        float old20[20] = {};
+        assert(near(unpack(old20, 20).brushRadius, 0.f));
+        // лента сухого маркера без пути в штампах - волокна по движению (режим 4)
+        assert(effectiveGrainMode(kRibbon, 1) == kRibbon && effectiveGrainMode(kRibbon, 0) == 4);
+        // какие кисти связываются: штриховки и маркер - лентой, «Обводка» (не ластик) - капсулами, остальные - штампы
+        for (int m = kHatchAlong; m <= kRibbon; ++m) assert(linkMode(m, 0, 0) == kLinkRibbon);
+        for (int m = 0; m < kHatchAlong; ++m) assert(linkMode(m, 0, 0) == kLinkNone);
+        assert(linkMode(0, kTypeOutline, 0) == kLinkCapsule && linkMode(0, kTypeOutline, 2) == kLinkNone);
+        // цепочка: штрих по прямой - каждый штамп получает предыдущий, первый - себя
+        auto dab = [](float x, float y, float r, float arc) {
+            std::vector<float> d(kDabFields, 0.f);
+            d[0] = x; d[1] = y; d[2] = r; d[3] = 1.f; d[kFieldArc] = arc; d[kFieldArc + 1] = 1.f;
+            return d;
+        };
+        std::vector<float> dabs;
+        for (int i = 0; i < 6; ++i) { auto d = dab(10.f + 4.f * i, 50.f, 20.f, 4.f * i); dabs.insert(dabs.end(), d.begin(), d.end()); }
+        DabChain ch;
+        std::vector<float> pairs;
+        chainPairs(ch, dabs.data(), 3, pairs);   // штрих приходит пачками - цепочка продолжается между пачками
+        assert(pairs.size() == 3u * 2 * kDabFields);
+        assert(near(pairs[0], 10.f) && near(pairs[kDabFields], 10.f));   // первый - сам с собой
+        assert(near(pairs[2 * kDabFields], 10.f) && near(pairs[3 * kDabFields], 14.f));
+        chainPairs(ch, dabs.data() + 3 * kDabFields, 3, pairs);
+        assert(near(pairs[0], 18.f) && near(pairs[kDabFields], 22.f));   // продолжение из прошлой пачки
+        // новый штрих (путь с нуля) и зеркало симметрии не соединяются с чужим концом
+        auto fresh = dab(300.f, 300.f, 20.f, 0.f);
+        chainPairs(ch, fresh.data(), 1, pairs);
+        assert(near(pairs[0], 300.f) && near(pairs[kDabFields], 300.f));
+        std::vector<float> two;
+        for (int i = 0; i < 3; ++i) {
+            auto a = dab(100.f + 4.f * i, 100.f, 10.f, 4.f * i); auto b = dab(500.f - 4.f * i, 100.f, 10.f, 4.f * i);
+            two.insert(two.end(), a.begin(), a.end()); two.insert(two.end(), b.begin(), b.end());
+        }
+        DabChain sym;
+        chainPairs(sym, two.data(), 6, pairs);
+        for (int i = 2; i < 6; ++i) assert(std::fabs(pairs[i * 2 * kDabFields] - pairs[i * 2 * kDabFields + kDabFields]) <= 4.01f);
+        // скачок пути (NaN, назад, слишком далеко) - не продолжение
+        auto a = dab(0.f, 0.f, 10.f, 10.f), b = dab(4.f, 0.f, 10.f, 14.f);
+        assert(dabContinues(a.data(), b.data()) && !dabContinues(b.data(), a.data()));
+        b[kFieldArc] = std::nanf(""); assert(!dabContinues(a.data(), b.data()));
+        b[kFieldArc] = 500.f; b[0] = 490.f; assert(!dabContinues(a.data(), b.data()));
+        // рамка кусков для запекания охватывает оба штампа пары с запасом
+        float box[4];
+        pairBounds(pairs.data(), 6, 2.f, box);
+        assert(box[0] <= 100.f - 12.f && box[2] >= 500.f + 12.f);
     }
     std::puts("BrushExtPolicyTest OK");
     return 0;

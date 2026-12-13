@@ -18,40 +18,107 @@ namespace {
 
 // Штамп: единичный квадрат (aQuad 0..1) растягивается до диаметра + 1.5 px запаса на сглаживание края.
 // vWorld - позиция пикселя в координатах слоя (пиксели): по ней зерно привязывается к холсту, а не к штампу.
+// 0.8.20: связанные штампы (brushext::linkMode): инстанс - кусок штриха от предыдущего штампа (aPrev*) до этого.
+//   uLink 1 - лента: поперечные сечения в обоих штампах (ось Y штампа, повёрнутого по касательной), vStrip - путь
+//   штриха (px), поперёк (px), полуширина; соседние куски делят сечение - линии штриховки непрерывны.
+//   uLink 2 - капсула «Обводки»: отрезок между штампами и круг на конце (начало закрыл прошлый кусок).
 const char* kDabVert = R"(#version 300 es
 layout(location = 0) in vec2 aQuad;
 layout(location = 1) in vec4 aDab;      // x, y (пиксели слоя), радиус (пиксели), непрозрачность штампа
 layout(location = 2) in float aRot;     // a_DabRotation: поворот штампа (радианы)
 layout(location = 3) in vec4 aExt;      // 0.3.0: размытие края, сдвиг тона, насыщенности, яркости
+layout(location = 4) in vec4 aPrev;     // 0.8.20: предыдущий штамп штриха - x, y, радиус, непрозрачность
+layout(location = 5) in vec4 aPrevExt;  // 0.8.20: его поворот, размытие, путь, нажим
 uniform vec2 uSize;                      // размер цели в пикселях
-uniform vec3 uHatchQuad;                 // 0.8.19: x - 1 у процедурной штриховки, y - период линий (px), z - базовый интервал кисти
+uniform highp int uLink;                 // 0.8.20: 0 - штампы, 1 - лента, 2 - капсула (highp - как во фрагментном)
+uniform float uLinkStep;                 // 0.8.20: базовый интервал кисти - полшага назад у первого штампа ленты
+uniform float uLinkRound;                // 0.8.20: сплющивание ленты (полуширина = радиус * uLinkRound)
+uniform int uLinkCap;                    // 0.8.20: 1 - край на конце куска (смешивание максимумом)
 out vec4 vExt;
 out vec2 vLocal;
 out vec2 vWorld;
 out float vOpacity;
 out float vRadius;
 out float vAngle;
+out vec4 vStrip;
+flat out vec4 vSeg;
 void main() {
-    vec2 local = aQuad * 2.0 - 1.0;
-    if (uHatchQuad.x > 0.5) {
-        // 0.8.19: штамп штриховки рисует только свой отрезок пути [-шаг/2, шаг/2) (+ запас на изгиб, сглаживание и
-        // ширину штриха): квад сужается по оси движения - в несколько раз меньше фрагментов на штамп
-        float r = max(aDab.z, 0.5);
-        float base = uHatchQuad.z;
-        float stp = max(2.0 * r * clamp(base * (1.0 + r / 300.0), base, max(base, 0.4)), 1.0);
-        float ext = min(0.5 * stp + 0.3 * uHatchQuad.y + 0.15 * r + 2.5, r + 1.5);
-        local.x = mix(-ext, ext, aQuad.x) / (r + 1.5);
+    if (uLink == 0) {
+        vec2 local = aQuad * 2.0 - 1.0;
+        vLocal = local;
+        vOpacity = aDab.w;
+        vRadius = aDab.z;
+        vAngle = aRot;
+        vExt = aExt;
+        vStrip = vec4(0.0);
+        vSeg = vec4(0.0);
+        float cs = cos(aRot), sn = sin(aRot);
+        vec2 off = local * (aDab.z + 1.5);
+        vec2 p = aDab.xy + vec2(cs * off.x - sn * off.y, sn * off.x + cs * off.y);   // квад поворачивается, vLocal остаётся в осях штампа
+        vWorld = p;
+        // строка 0 текстуры = верх слоя: y не переворачивается, как и у остальных слоёв
+        gl_Position = vec4(p / uSize * 2.0 - 1.0, 0.0, 1.0);
+        return;
     }
-    vLocal = local;
-    vOpacity = aDab.w;
-    vRadius = aDab.z;
-    vAngle = aRot;
-    vExt = aExt;
-    float cs = cos(aRot), sn = sin(aRot);
-    vec2 off = local * (aDab.z + 1.5);
-    vec2 p = aDab.xy + vec2(cs * off.x - sn * off.y, sn * off.x + cs * off.y);   // квад поворачивается, vLocal остаётся в осях штампа
+    vec2 p1 = aDab.xy;
+    float r1 = max(aDab.z, 0.5);
+    vec2 p0 = aPrev.xy;
+    float r0 = max(aPrev.z, 0.5);
+    float a0 = aPrevExt.x;
+    float arc0 = aPrevExt.z;
+    float pr0 = aPrevExt.w;
+    float f0 = aPrev.w;
+    float bl0 = aPrevExt.y;
+    vec2 t1 = vec2(cos(aRot), sin(aRot));
+    float solo = (abs(aExt.y - arc0) < 1e-4 && distance(p0, p1) < 1e-3) ? 1.0 : 0.0;   // первый штамп штриха
+    float t = aQuad.x;
+    float s = aQuad.y * 2.0 - 1.0;
+    vec2 p;
+    if (uLink == 1) {
+        if (solo > 0.5) {
+            float hs = 0.5 * max(2.0 * r1 * max(uLinkStep, 0.02), 1.0);
+            p0 = p1 - t1 * hs; r0 = r1; a0 = aRot; arc0 = aExt.y - hs; pr0 = aExt.z; f0 = aDab.w; bl0 = aExt.x;
+        }
+        float k = max(uLinkRound, 0.05);
+        float e0 = r0 * k + 1.5, e1 = r1 * k + 1.5;
+        vec2 n0 = vec2(-sin(a0), cos(a0));
+        vec2 n1 = vec2(-sin(aRot), cos(aRot));
+        vec2 t0 = vec2(cos(a0), sin(a0));
+        float back = solo * 1.5;                      // открытое начало штриха - запас на сглаживание
+        float fwd = uLinkCap == 1 ? 1.5 : 0.0;        // конец куска - запас на сглаживание (под следующим куском не виден)
+        vec2 c0 = p0 + n0 * (s * e0) - t0 * back;
+        vec2 c1 = p1 + n1 * (s * e1) + t1 * fwd;
+        // выбор, а не mix: общее сечение соседних кусков должно совпасть до бита (mix(a, b, 1.0) на GPU не всегда b)
+        bool end1 = t > 0.5;
+        p = end1 ? c1 : c0;
+        vStrip = vec4(end1 ? aExt.y + fwd : arc0 - back, s * (end1 ? e1 : e0), (end1 ? r1 : r0) * k, 0.0);
+        vSeg = vec4(arc0, aExt.y, solo, float(uLinkCap));
+        vLocal = vec2(0.0, s);
+        vRadius = end1 ? r1 : r0;
+        vOpacity = end1 ? aDab.w : f0;
+        vExt = vec4(end1 ? aExt.x : bl0, vStrip.x, end1 ? aExt.z : pr0, aExt.w);
+        vAngle = aRot;
+    } else {
+        // капсула: ось - от предыдущего штампа к этому; начало закрыл круг прошлого куска, у первого - круг целиком
+        vec2 d = p1 - p0;
+        float len = length(d);
+        vec2 ax = len > 1e-3 ? d / len : t1;
+        vec2 nx = vec2(-ax.y, ax.x);
+        float rm = max(r0, r1) + 2.5;
+        float u0 = solo > 0.5 ? -(r0 + 2.5) : 0.0;
+        float u1 = len + r1 + 2.5;
+        float u = mix(u0, u1, t);
+        float v = s * rm;
+        p = p0 + ax * u + nx * v;
+        vStrip = vec4(u, v, len, 0.0);
+        vSeg = vec4(len, r0, r1, 0.0);
+        vLocal = vec2(0.0);
+        vRadius = r1;
+        vOpacity = aDab.w;
+        vExt = aExt;
+        vAngle = aRot;
+    }
     vWorld = p;
-    // строка 0 текстуры = верх слоя: y не переворачивается, как и у остальных слоёв
     gl_Position = vec4(p / uSize * 2.0 - 1.0, 0.0, 1.0);
 }
 )";
@@ -102,8 +169,65 @@ uniform int uAux;                     // 0.8.19: 1 - vExt.y - путь штри�
 uniform float uPressureGrain;         // 0.8.19: «Нажим → зерно» (brushext::grainPressure)
 uniform float uGrainShade;            // 0.8.19: «Объём текстуры» - впадины зерна темнее цвета кисти
 uniform float uHatchSpacing;          // 0.8.19: базовый интервал кисти (шаг штампов штриховки «║»)
+uniform highp int uLink;              // 0.8.20: 0 - штампы, 1 - лента, 2 - капсула (см. kDabVert); highp - как в вершинном (иначе не линкуется)
+uniform float uBrushR;                // 0.8.20: радиус кисти без нажима (px; 0 - неизвестен) - число линий «═»
+in vec4 vStrip;
+flat in vec4 vSeg;
 out vec4 outColor;
 float hash11(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+// 0.8.20: шум для карандашной фактуры штриховок (ячейки - целые координаты, значения 0..1)
+float hash21(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+// 0.8.20: узор ленты (brushext::linkMode = 1) в координатах штриха: u - путь (px), v - поперёк (px), hw - полуширина,
+// prs - нажим, P - период линий. Модель на CPU - HatchMath.kt (менять вместе).
+float ribbonPattern(int mode, float u, float v, float hw, float prs, float P) {
+    if (mode == 6) {
+        // «═»: N линий вдоль штриха (как грабли), N - от полной ширины кисти: при слабом нажиме лента уже и линии
+        // сходятся, а не пропадают; у каждой линии своя плотность, карандашная неровность и рваное начало
+        float full = uBrushR > 0.0 ? uBrushR * hw / max(vRadius, 0.5) : hw;
+        float N = max(2.0, floor(2.0 * full / P + 0.5));
+        float gap = 2.0 * hw / N;
+        float k = clamp(floor((v + hw) / gap), 0.0, N - 1.0);
+        float c = (k + 0.5) * gap - hw;
+        float d = abs(v - c);
+        float lw = clamp(gap * 0.2, 0.45, 2.2) * mix(0.6, 1.0, prs) * (0.8 + 0.4 * vnoise(vec2(u / 9.0, k * 7.3)));
+        float line = clamp(lw + 0.5 - d, 0.0, 1.0);
+        float dens = (0.72 + 0.28 * hash11(k)) * (0.62 + 0.38 * vnoise(vec2(u / 5.0 + k * 13.1, k * 3.7)));
+        float start = hash11(k + 3.0) * min(hw * 0.6, 2.0 * P);
+        return line * dens * clamp(u - start + 0.5, 0.0, 1.0);
+    }
+    if (mode == 7) {
+        // «║»: ряд прямоугольных штрихов с карандашной фактурой поперёк пути, шаг по длине пути; сечения ленты идут
+        // по нормали штриха - на изгибе штрихи поворачиваются вместе с ним, не накладываются и не рвутся
+        float Pu = max(P * 1.7, 3.0);
+        float m = floor(u / Pu);
+        float du = u - (m + 0.5) * Pu;
+        float bw = Pu * 0.2 * mix(0.75, 1.0, prs);
+        float len = hw * (0.86 + 0.14 * hash11(m));
+        float cov = clamp(bw + 0.5 - abs(du), 0.0, 1.0) * clamp(len + 0.5 - abs(v), 0.0, 1.0);
+        float g1 = vnoise(vec2((du + m * 3.7) * 0.9, v / 4.5 + m * 1.3));
+        float g2 = vnoise(vec2(du * 1.7 + 11.0, v * 0.6 + m * 7.0));
+        float tex = smoothstep(0.18, 0.62, 0.65 * g1 + 0.35 * g2);
+        return cov * mix(0.3, 1.0, tex) * (0.8 + 0.2 * hash11(m + 5.0));
+    }
+    if (mode == 8) {
+        // перекрёстная: диагонали ±45° в координатах штриха (сетка изгибается вместе со штрихом), карандашная неровность
+        float P2 = P * 1.41421356;
+        float s1 = (u + v) / P2, s2 = (u - v) / P2;
+        float d1 = abs(fract(s1) - 0.5) * P, d2 = abs(fract(s2) - 0.5) * P;
+        float lw = max(P * 0.12 * mix(0.6, 1.0, prs), 0.45);
+        float l1 = clamp(lw + 0.5 - d1, 0.0, 1.0) * (0.65 + 0.35 * vnoise(vec2((u - v) / 6.0, floor(s1) * 3.1)));
+        float l2 = clamp(lw + 0.5 - d2, 0.0, 1.0) * (0.65 + 0.35 * vnoise(vec2((u + v) / 6.0, floor(s2) * 3.1 + 17.0)));
+        return max(l1, l2);
+    }
+    return 1.0;
+}
 vec3 rgb2hsv(vec3 c) {
     vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
     vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -124,6 +248,53 @@ void main() {
     float prs = uAux == 1 ? clamp(vExt.z, 0.0, 1.0) : 1.0;
     float tone = 1.0;
     float blur = clamp(vExt.x, 0.0, 1.0);
+    if (uLink == 1) {
+        // 0.8.20: лента (штриховки, сухой маркер): край - по полуширине со сглаживанием, концы куска - по пути
+        float u = vStrip.x, v = vStrip.y, hw = max(vStrip.z, 0.5);
+        float ends = 1.0;
+        if (vSeg.z > 0.5) ends *= clamp(u - (vSeg.x - 1.0) + 0.5, 0.0, 1.0);   // открытое начало штриха
+        // конец куска: сглаживание только в запасе за концом (он лежит под следующим куском, максимум прячет перекрытие).
+        // Сглаживание до конца куска давало просвет-точку на каждом стыке - следующий кусок начинается ровно с конца
+        if (vSeg.w > 0.5) ends *= clamp(vSeg.y + 1.0 - u + 0.5, 0.0, 1.0);
+        float la;
+        if (uGrainMode == 9) {
+            // сухой маркер: плоская прямоугольная лента, мягкий край без лесенки, мягкие размытые волокна вдоль штриха
+            float S = max(uGrainScale, 0.05);
+            float e = clamp((hw + 0.6 - abs(v)) / 1.2, 0.0, 1.0);
+            float st = 0.7 * vnoise(vec2(u / (34.0 * S), v / (2.6 * S))) + 0.3 * vnoise(vec2(u / (11.0 * S) + 5.0, v / (2.0 * S)));
+            float depth = clamp(uGrainContrast, 0.0, 2.0) * 0.3;
+            la = e * (1.0 - depth * (1.0 - st));
+            tone = 1.0 - uGrainShade * 0.35 * (1.0 - st);
+        } else {
+            float edge = clamp(hw + 1.0 - abs(v), 0.0, 1.0);
+            la = edge * ribbonPattern(uGrainMode, u, v, hw, prs, max(8.0 * uGrainScale, 2.0));
+        }
+        float a = la * ends * vOpacity;
+        if (uPatMode == 1) {
+            float ca = cos(uPatAngle), sa = sin(uPatAngle);
+            vec2 pq = vWorld - uPatOff;
+            pq = vec2(ca * pq.x - sa * pq.y, sa * pq.x + ca * pq.y);
+            float pv = texture(uPat, pq / (uPatSize * uPatScale)).r;
+            pv = mix(step(0.5, pv), pv, uPatSmooth);
+            a *= mix(1.0, uPatLower + (1.0 - uPatLower) * pv, uPatStrength);
+        }
+        if (a <= 0.0) discard;
+        outColor = uErase == 1 ? vec4(a) : vec4(uColor * tone * a, a);
+        return;
+    }
+    if (uLink == 2 && uErase == 0) {
+        // 0.8.20: капсула «Обводки» - расстояние до отрезка между штампами, радиус - по месту на отрезке. Объединение
+        // капсул (буфер копит максимум) - край без волн от шага штампов при втрое реже штампах
+        float len = vSeg.x;
+        float tt = len > 1e-3 ? clamp(vStrip.x / len, 0.0, 1.0) : 0.0;
+        float dist = length(vec2(vStrip.x - tt * len, vStrip.y));
+        float rr = max(mix(vSeg.y, vSeg.z, tt), 0.5);
+        float er = clamp((rr + 2.0 - dist) * 0.25, 0.0, 1.0);
+        if (er <= 0.0) discard;
+        float cone = clamp(1.0 - dist / rr, 0.0, 1.0);
+        outColor = vec4(er, clamp((rr * (1.0 - clamp(uOutlineRing, 0.05, 0.9)) + 2.0 - dist) * 0.25, 0.0, 1.0), cone, cone);
+        return;
+    }
     float a;
     if (uShape == 1) {
         float m = max(abs(q.x), abs(q.y));
@@ -133,54 +304,6 @@ void main() {
         float t = clamp((vRadius + 0.5 - length(q)) / soft, 0.0, 1.0);
         a = t * t * (3.0 - 2.0 * t);
         if (uCurve == 1) a = a * a * (3.0 - 2.0 * a);
-    }
-    if (uGrainMode >= 6) {
-        // 0.8.19: процедурная штриховка в координатах штриха (GrainGl.kt): u = путь + X штампа, v = поперёк.
-        // Каждый штамп рисует только свой отрезок пути [0, шаг) - линии на изгибах не расходятся веером и не
-        // накладываются копиями; нажим меняет толщину линий, у «║» - и длину штрихов (через радиус).
-        float r = max(vRadius, 0.5);
-        float P = max(8.0 * uGrainScale, 2.0);
-        float base = uHatchSpacing;
-        float stp = max(2.0 * r * clamp(base * (1.0 + r / 300.0), base, max(base, 0.4)), 1.0);
-        // свой отрезок - от середины до середины соседних штампов; запас растёт к краю штриха: на изгибе соседние
-        // штампы повёрнуты, и у внешнего края их отрезки расходятся (раньше - щели в линиях на поворотах). Перекрытие
-        // невидно: в нём те же линии, смешивание - максимум
-        float hs = 0.5 * stp;   // полшага
-        float mg = 0.15 * abs(qq.y) + 1.0;
-        float own = clamp(qq.x + hs + mg + 0.5, 0.0, 1.0) * clamp(hs + mg + 0.5 - qq.x, 0.0, 1.0);
-        float edge = clamp(r + 0.5 - abs(qq.y), 0.0, 1.0);
-        float h = 0.0;
-        if (uGrainMode == 6) {
-            // «═»: параллельные линии вдоль пути (как грабли) с периодом P, у каждой своя плотность и рваное начало
-            float t = qq.y / P;
-            float k = floor(t);
-            float d = abs(fract(t) - 0.5) * P;
-            float hw = max(P * 0.19 * mix(0.5, 1.0, prs) * (0.85 + 0.3 * hash11(k + 7.0)), 0.45);
-            float start = hash11(k + 3.0) * min(r * 0.5, 2.0 * P);
-            h = clamp(hw + 0.5 - d, 0.0, 1.0) * (0.8 + 0.2 * hash11(k)) * clamp(arc + qq.x - start + 0.5, 0.0, 1.0) * own * edge;
-        } else if (uGrainMode == 7) {
-            // «║»: штрихи поперёк пути через P по длине пути; штрих с центром в [путь - шаг/2, путь + шаг/2) рисует
-            // этот штамп целиком (каждый штрих - ровно один штамп, без наложения копий)
-            float m0 = ceil((arc - hs) / P - 0.5);
-            for (int i = 0; i < 16; i++) {
-                float m = m0 + float(i);
-                float c = (m + 0.5) * P - arc;
-                if (c >= hs) break;
-                float len = r * (0.8 + 0.2 * hash11(m));
-                float tv = clamp(abs(qq.y) / len, 0.0, 1.0);
-                float hw = max(P * 0.18 * mix(0.55, 1.0, prs) * (1.0 - 0.6 * tv * tv), 0.45);
-                h = max(h, clamp(hw + 0.5 - abs(qq.x - c), 0.0, 1.0) * clamp(len + 0.5 - abs(qq.y), 0.0, 1.0));
-            }
-        } else {
-            // перекрёстная: диагонали ±45° в координатах штриха, период P между линиями
-            float u = arc + qq.x;
-            float P2 = P * 1.41421356;
-            float d1 = abs(fract((u + qq.y) / P2) - 0.5) * P;
-            float d2 = abs(fract((u - qq.y) / P2) - 0.5) * P;
-            float hw = max(P * 0.14 * mix(0.55, 1.0, prs), 0.45);
-            h = max(clamp(hw + 0.5 - d1, 0.0, 1.0), clamp(hw + 0.5 - d2, 0.0, 1.0)) * own * edge;
-        }
-        a = h;
     }
     if (uType == 3) {
         // 0.8.17: обводка - поле расстояния объединения штампов (буфер мазка копит максимум). 0.8.18: R - крутой спад у
@@ -215,9 +338,10 @@ void main() {
         a *= mix(1.0, pv, uPatStrength);
     }
     if (uType == 1) {
-        // акварель: середина штампа светлее, у края - «мокрая» кайма; перекрытия копятся (смешивание «поверх»)
+        // акварель: перекрытия копятся (смешивание «поверх»). 0.8.20: без резкой «мокрой» каймы (было 0.45 + 0.55 * rim -
+        // светлая середина и тёмное кольцо у края штампа): край плавно сходит на нет, середина чуть светлее - мягкие наплывы
         float rim = 4.0 * a * (1.0 - a);
-        a *= 0.45 + 0.55 * rim;
+        a *= (0.82 + 0.18 * rim) * (0.35 + 0.65 * a);
     }
     if (uGrainMode != 0 && uGrainMode < 6) {
         // MOVING: зерно в пикселях штампа (едет и поворачивается вместе с ним);
@@ -402,7 +526,11 @@ bool Renderer::paintInit() {
     uDabX_.pressureGrain = glGetUniformLocation(progDab_, "uPressureGrain");
     uDabX_.grainShade = glGetUniformLocation(progDab_, "uGrainShade");
     uDabX_.hatchSpacing = glGetUniformLocation(progDab_, "uHatchSpacing");
-    uDabX_.hatchQuad = glGetUniformLocation(progDab_, "uHatchQuad");
+    uDabX_.link = glGetUniformLocation(progDab_, "uLink");                     // 0.8.20
+    uDabX_.linkStep = glGetUniformLocation(progDab_, "uLinkStep");
+    uDabX_.linkRound = glGetUniformLocation(progDab_, "uLinkRound");
+    uDabX_.linkCap = glGetUniformLocation(progDab_, "uLinkCap");
+    uDabX_.brushR = glGetUniformLocation(progDab_, "uBrushR");
     glGenVertexArrays(1, &dabVao_);
     glBindVertexArray(dabVao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);   // единичный квадрат
@@ -419,6 +547,20 @@ bool Renderer::paintInit() {
     glEnableVertexAttribArray(3);   // 0.3.0: размытие и сдвиги HSV - float 6..9 штампа
     glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, kDabStride * sizeof(GLfloat), reinterpret_cast<const void*>(5 * sizeof(GLfloat)));
     glVertexAttribDivisor(3, 1);
+    // 0.8.20: связанные штампы - тот же буфер, инстанс = пара штампов: 1-3 - сам штамп (вторые 9 float), 4-5 - предыдущий
+    glGenVertexArrays(1, &dabLinkVao_);
+    glBindVertexArray(dabLinkVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glBindBuffer(GL_ARRAY_BUFFER, dabVbo_);
+    const GLsizei pairStride = 2 * kDabStride * sizeof(GLfloat);
+    const auto at = [](int f) { return reinterpret_cast<const void*>(static_cast<size_t>(f) * sizeof(GLfloat)); };
+    glEnableVertexAttribArray(1); glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, pairStride, at(kDabStride)); glVertexAttribDivisor(1, 1);
+    glEnableVertexAttribArray(2); glVertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, pairStride, at(kDabStride + 4)); glVertexAttribDivisor(2, 1);
+    glEnableVertexAttribArray(3); glVertexAttribPointer(3, 4, GL_FLOAT, GL_FALSE, pairStride, at(kDabStride + 5)); glVertexAttribDivisor(3, 1);
+    glEnableVertexAttribArray(4); glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, pairStride, at(0)); glVertexAttribDivisor(4, 1);
+    glEnableVertexAttribArray(5); glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, pairStride, at(4)); glVertexAttribDivisor(5, 1);
     glBindVertexArray(0);
     return true;
 }
@@ -681,7 +823,8 @@ void Renderer::paintFreeTargets() {
 
 // Рисует пакет штампов в текущий кадровый буфер (привязан вызывающим) размера w x h.
 // mode 1 - накопление (premultiplied ADD), иначе GL_MAX по 4 каналам; ластик (mode 2) пишет маску alpha.
-void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& pr, const float* dabs, int count, int w, int h) {
+void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& pr, const float* dabs, int count, int w, int h,
+                             brushext::DabChain* chain) {
     glViewport(0, 0, w, h);
     glDisable(GL_SCISSOR_TEST);
     glUseProgram(progDab_);
@@ -722,7 +865,15 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     // объём - только у краски: ластик с зерном стирает по зерну (иначе «густая краска» стирала бы сплошь)
     glUniform1f(uDabX_.grainShade, gm != 0 && gm < brushext::kHatchAlong && mode != 2 ? x.grainShade : 0.f);
     glUniform1f(uDabX_.hatchSpacing, x.hatchSpacing);
-    glUniform3f(uDabX_.hatchQuad, gm >= brushext::kHatchAlong ? 1.f : 0.f, std::max(2.f, 8.f * std::max(0.05f, pr.grainScale)), x.hatchSpacing);
+    // 0.8.20: штриховки и сухой маркер - лентой, «Обводка» - капсулами между соседними штампами штриха
+    const int uType = (x.type == 2 && !patOn) ? 0 : x.type;
+    const int link = x.aux ? brushext::linkMode(gm, uType, mode) : brushext::kLinkNone;
+    const bool maxBlend = !(!brushext::outlineUsesMax(x.type, mode) && (mode == 1 || (mode != 2 && (x.type == 1 || x.hsv == 1))));
+    glUniform1i(uDabX_.link, link);
+    glUniform1f(uDabX_.linkStep, x.hatchSpacing);
+    glUniform1f(uDabX_.linkRound, pr.roundness);
+    glUniform1i(uDabX_.linkCap, maxBlend ? 1 : 0);
+    glUniform1f(uDabX_.brushR, x.brushRadius);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, tipOn ? pr.tipTex : 0);
     glUniform1i(uDabX_.tip, 1);
@@ -732,13 +883,23 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, gt);
     glUniform1i(uDabGrain_, 0);
-    glBindVertexArray(dabVao_);
-    glBindBuffer(GL_ARRAY_BUFFER, dabVbo_);
-    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(count) * kDabStride * sizeof(GLfloat), dabs, GL_STREAM_DRAW);
+    linkDrawn_ = link != brushext::kLinkNone;
+    if (linkDrawn_) {
+        brushext::DabChain local;
+        brushext::chainPairs(chain ? *chain : local, dabs, count, linkPairs_);
+        brushext::pairBounds(linkPairs_.data(), count, 4.f, linkBox_);
+        glBindVertexArray(dabLinkVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, dabVbo_);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(linkPairs_.size() * sizeof(GLfloat)), linkPairs_.data(), GL_STREAM_DRAW);
+    } else {
+        glBindVertexArray(dabVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, dabVbo_);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(count) * kDabStride * sizeof(GLfloat), dabs, GL_STREAM_DRAW);
+    }
     glEnable(GL_BLEND);
     // 0.3.0: акварель и разброс цвета копятся «поверх» (GL_MAX по каналам смешал бы оттенки в чужой цвет)
     // 0.8.17: обводка - всегда максимум (поле расстояния), даже если у кисти выбран режим накопления
-    if (!brushext::outlineUsesMax(x.type, mode) && (mode == 1 || (mode != 2 && (x.type == 1 || x.hsv == 1)))) {
+    if (!maxBlend) {
         glBlendEquation(GL_FUNC_ADD);                  // ACCUMULATE: краска копится (аэрограф)
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     } else {
@@ -908,6 +1069,7 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
     paintLayer_ = layerId;
     paintMode_ = mode;
     paintPreset_ = preset;
+    strokeChain_.reset();   // 0.8.20: новый штрих - концов прошлых штрихов нет
     paintOpacity_ = std::min(1.f, std::max(0.f, opacity));
     paintAlphaLock_ = alphaLock;
     paintPreset_.hardness = std::min(1.f, std::max(0.f, preset.hardness));
@@ -1006,7 +1168,7 @@ void Renderer::paintDabs(const float* dabs, int count) {
     if (!paintTargetValid()) { paintAbort("layer texture replaced"); return; }   // 0.5.1
     GlSave save;
     glBindFramebuffer(GL_FRAMEBUFFER, strokeFbo_);
-    paintDrawDabs(paintMode_, paintColor_, paintPreset_, dabs, count, paintW_, paintH_);
+    paintDrawDabs(paintMode_, paintColor_, paintPreset_, dabs, count, paintW_, paintH_, &strokeChain_);
 
     int x0 = paintW_, y0 = paintH_, x1 = 0, y1 = 0;
     for (int i = 0; i < count; ++i) {
@@ -1015,6 +1177,11 @@ void Renderer::paintDabs(const float* dabs, int count) {
         y0 = std::min(y0, static_cast<int>(std::floor(cy - r)));
         x1 = std::max(x1, static_cast<int>(std::ceil(cx + r)));
         y1 = std::max(y1, static_cast<int>(std::ceil(cy + r)));
+    }
+    // 0.8.20: связанный кусок тянется от предыдущего штампа (он мог прийти прошлым пакетом) - запекается и там
+    if (linkDrawn_ && linkBox_[2] >= linkBox_[0]) {
+        x0 = std::min(x0, static_cast<int>(std::floor(linkBox_[0]))); y0 = std::min(y0, static_cast<int>(std::floor(linkBox_[1])));
+        x1 = std::max(x1, static_cast<int>(std::ceil(linkBox_[2]))); y1 = std::max(y1, static_cast<int>(std::ceil(linkBox_[3])));
     }
     x0 = std::max(0, x0); y0 = std::max(0, y0);
     x1 = std::min(paintW_, x1); y1 = std::min(paintH_, y1);
@@ -1468,6 +1635,7 @@ bool Renderer::brushSandboxLive(int mode, float r, float g, float b, const Brush
     if (created || (flags & kLiveBegin)) {
         glBindFramebuffer(GL_FRAMEBUFFER, sand_.strokeFbo);
         glClear(GL_COLOR_BUFFER_BIT);
+        sandChain_.reset();   // 0.8.20
     }
     const float op = std::isfinite(opacity) ? std::min(1.f, std::max(0.f, opacity)) : 1.f;
     if (dabs && count > 0) {
@@ -1475,8 +1643,12 @@ bool Renderer::brushSandboxLive(int mode, float r, float g, float b, const Brush
         const float col[3] = {mode == 2 ? 0.f : r, mode == 2 ? 0.f : g, mode == 2 ? 0.f : b};
         glBindFramebuffer(GL_FRAMEBUFFER, sand_.strokeFbo);
         BrushPreset p = preset;
-        paintDrawDabs(pm, col, p, dabs, count, w, h);
+        paintDrawDabs(pm, col, p, dabs, count, w, h, &sandChain_);
         int x0 = w, y0 = h, x1 = 0, y1 = 0;
+        if (linkDrawn_ && linkBox_[2] >= linkBox_[0]) {   // 0.8.20: кусок от предыдущего штампа
+            x0 = static_cast<int>(std::floor(linkBox_[0])); y0 = static_cast<int>(std::floor(linkBox_[1]));
+            x1 = static_cast<int>(std::ceil(linkBox_[2])); y1 = static_cast<int>(std::ceil(linkBox_[3]));
+        }
         for (int i = 0; i < count; ++i) {
             const float cx = dabs[i * kDabStride], cy = dabs[i * kDabStride + 1];
             // размытие и разброс увеличивают пятно штампа: запас как у paintDabs (+2 px) и на размытие

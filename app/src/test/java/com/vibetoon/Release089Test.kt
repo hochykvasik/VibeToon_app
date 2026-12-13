@@ -294,7 +294,7 @@ class Release089Test {
         assertTrue(doc("testing/TESTING_GUIDE_RU.md").contains("## 144. 0.8.9"))
         assertTrue(Regex("0\\.6\\.1–0\\.8\\.(9|1\\d)").containsMatchIn(doc("OPTIMIZATION_SUMMARY_RU.md")))   // 0.8.10: и следующие выпуски
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(Regex("versionName = \"0\\.(8\\.(9|1\\d)|9\\.\\d+)\"").containsMatchIn(gradle))   // 0.8.9 или новее
+        assertTrue(Regex("versionName = \"0\\.(8\\.(9|[12]\\d)|9\\.\\d+)\"").containsMatchIn(gradle))   // 0.8.9 или новее
         assertTrue(Regex("versionCode = (89|9\\d|\\d{3,})\\b").containsMatchIn(gradle))
     }
 }

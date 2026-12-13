@@ -915,7 +915,7 @@ int Renderer::initGL() {
     fboCreated_ = 0;
     backdropTex_ = backdropFbo_ = 0;
     // рисование: id объектов прошлого контекста недействительны
-    progDab_ = dabVao_ = dabVbo_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
+    progDab_ = dabVao_ = dabVbo_ = dabLinkVao_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
     verifyFbo_ = 0; uploadPbo_[0] = uploadPbo_[1] = 0; uploadPboBroken_ = false;   // 0.5.6
     mipFbo_[0] = mipFbo_[1] = 0; paintRefusal_ = 0;   // 0.6.0
@@ -3151,9 +3151,10 @@ void Renderer::release() {
     mipFbo_[0] = mipFbo_[1] = 0;
     if (dabVbo_) glDeleteBuffers(1, &dabVbo_);
     if (dabVao_) glDeleteVertexArrays(1, &dabVao_);
+    if (dabLinkVao_) glDeleteVertexArrays(1, &dabLinkVao_);   // 0.8.20
     if (progDab_) glDeleteProgram(progDab_);
     if (progCopy_) glDeleteProgram(progCopy_);   // 0.5.1
-    layerFbo_ = dabVbo_ = dabVao_ = progDab_ = progCopy_ = 0;
+    layerFbo_ = dabVbo_ = dabVao_ = dabLinkVao_ = progDab_ = progCopy_ = 0;
     paintTexId_ = 0;
     if (vbo_) glDeleteBuffers(1, &vbo_);
     if (vao_) glDeleteVertexArrays(1, &vao_);

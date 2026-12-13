@@ -396,13 +396,22 @@ private:
         GLint tip = -1, tipStrength = -1, tipAspect = -1, shapeSmooth = -1, pat = -1, patMode = -1, patStrength = -1, patLower = -1;
         GLint patScale = -1, patAngle = -1, patSmooth = -1, patOff = -1, patSize = -1, type = -1, hsv = -1;
         GLint outlineRing = -1, grainSlab = -1;   // 0.8.18
-        GLint aux = -1, pressureGrain = -1, grainShade = -1, hatchSpacing = -1, hatchQuad = -1;   // 0.8.19
+        GLint aux = -1, pressureGrain = -1, grainShade = -1, hatchSpacing = -1;   // 0.8.19
+        GLint link = -1, linkStep = -1, linkRound = -1, linkCap = -1, brushR = -1;   // 0.8.20: связанные штампы
     } uDabX_;
     BrushPreset paintPreset_;
     bool paintInit();
     GLuint grainTexture(int kind, const uint8_t* bytes);
-    void paintDrawDabs(int mode, const float color[3], const BrushPreset& preset, const float* dabs, int count, int w, int h);
+    // 0.8.20: chain - концы штрихов для связанных штампов (лента/капсула, brushext::linkMode); null - каждый вызов отдельно
+    void paintDrawDabs(int mode, const float color[3], const BrushPreset& preset, const float* dabs, int count, int w, int h,
+                       brushext::DabChain* chain = nullptr);
     GLuint dabVao_ = 0, dabVbo_ = 0;
+    // 0.8.20: связанные штампы - инстанс из пары «предыдущий штамп + штамп» (2 x kDabStride float), свой VAO
+    GLuint dabLinkVao_ = 0;
+    std::vector<float> linkPairs_;
+    brushext::DabChain strokeChain_, sandChain_;
+    bool linkDrawn_ = false;     // последний paintDrawDabs рисовал связанными кусками - linkBox_ задевает и предыдущие штампы
+    float linkBox_[4] = {0.f, 0.f, 0.f, 0.f};
     GLuint strokeTex_ = 0, strokeFbo_ = 0, backupTex_ = 0, backupFbo_ = 0, layerFbo_ = 0;
     int paintW_ = 0, paintH_ = 0, paintLayer_ = -1, paintMode_ = 0;
     // 0.5.1: текстура слоя на начало штриха (PaintBackupPolicy::targetValid) и шейдер копии 1:1 слоя <-> «до»

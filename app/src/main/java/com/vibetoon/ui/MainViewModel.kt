@@ -11721,6 +11721,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         stylusPrefs().getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL) }.getOrDefault(com.vibetoon.domain.paint.SpeedThickness.NEUTRAL))
 
     /** 0.4.8: «Принудительное ослабление» (ForcedTaper) из настроек приложения; повреждённое значение - выкл. */
+    /** 0.8.20: общая настройка «Нажим → прозрачность» (0..100 %). */
+    private fun pressureOpacitySetting(): Int = com.vibetoon.domain.paint.PressureOpacity.sanitize(runCatching {
+        stylusPrefs().getInt(com.vibetoon.domain.paint.PressureOpacity.PREF, com.vibetoon.domain.paint.PressureOpacity.DEFAULT) }.getOrDefault(com.vibetoon.domain.paint.PressureOpacity.DEFAULT))
+
     private fun forcedTaperSetting(): com.vibetoon.domain.paint.ForcedTaper.Settings = runCatching {
         val pr = stylusPrefs()
         com.vibetoon.domain.paint.ForcedTaper.Settings(
@@ -12627,7 +12631,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 0.4.8: принудительное ослабление для мазка песочницы (скорость уже в [p]). */
     private fun sandForced(p: BrushParams, stylus: Boolean, unit: Float): BrushParams =
-        com.vibetoon.domain.paint.ForcedTaper.apply(p, forcedTaperSetting(), stylus, unit, speedSetting())
+        com.vibetoon.domain.paint.PressureOpacity.apply(com.vibetoon.domain.paint.ForcedTaper.apply(p, forcedTaperSetting(), stylus, unit, speedSetting()), pressureOpacitySetting(), stylus)   // 0.8.20
 
     /** Единица скорости последнего мазка песочницы (для пересчёта). */
     private var sandboxUnit = 1f
@@ -13369,8 +13373,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 40: плоское перо сплющивает штамп по наклону; 0.3.0: «Скорость → толщина» (своя у кисти или общая настройка);
         // 0.4.8: «Принудительное ослабление» - концы штриха без нажима сужаются (длины в dp -> пиксели слоя по зуму)
         strokeSpeedUnit = speedUnitFor(q, size)
+        // 0.8.20: «Нажим → прозрачность» пера - слабый нажим прозрачнее (у маркера, «Обводки» и ластика - только своё значение)
         val params = com.vibetoon.domain.paint.SpeedThickness.apply(tiltParams(paintParams()), speedSetting())
             .let { if (_gradientMode.value) it else com.vibetoon.domain.paint.ForcedTaper.apply(it, forcedTaperSetting(), strokeStylus, strokeSpeedUnit, speedSetting()) }
+            .let { if (_gradientMode.value) it else com.vibetoon.domain.paint.PressureOpacity.apply(it, pressureOpacitySetting(), strokeStylus) }
         strokeLayer = id
         strokeSize = size
         clearShapeAssist()

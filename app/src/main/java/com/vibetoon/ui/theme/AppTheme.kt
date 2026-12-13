@@ -121,6 +121,8 @@ class AppSettings(context: Context) {
     var strokeInterpolation by mutableStateOf(com.vibetoon.domain.paint.StrokeCurve.sanitize(p.getInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.DEFAULT)))
     /** 0.3.0: «Скорость → толщина» -100..1000 (100 - выкл; предел кисти 500, аэрограф/скринтон 1000), см. SpeedThickness. */
     var speedThickness by mutableStateOf(com.vibetoon.domain.paint.SpeedThickness.sanitizePref(p.getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL)))
+    /** 0.8.20: «Нажим → прозрачность» 0..100 % (только перо; маркер, «Обводка» и ластик - без неё), см. PressureOpacity. */
+    var pressureOpacity by mutableStateOf(com.vibetoon.domain.paint.PressureOpacity.sanitize(p.getInt("pressure_opacity", com.vibetoon.domain.paint.PressureOpacity.DEFAULT)))   // ключ = PressureOpacity.PREF
     var stylusEraserTip by mutableStateOf(p.getBoolean("stylus_eraser_tip", true))
     var pressureHud by mutableStateOf(p.getBoolean("pressure_hud", false))
     /** 0.8.1: круг курсора кисти по нажиму пера (PressureCursor); выключено - круг фиксированного размера. */
@@ -130,13 +132,14 @@ class AppSettings(context: Context) {
     var stylusTiltStrength by mutableStateOf(p.getInt("stylus_tilt_strength", com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH).coerceIn(0, 100))
     /** Спринт 44: кнопка на корпусе пера (StylusButtons.Action: 0 - не использовать, 1 - ластик, пока зажата, 2 - пипетка). */
     var stylusButton by mutableStateOf(com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id)
-    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putBoolean(com.vibetoon.domain.input.PressureCursor.PREF, pressureCursor).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).putInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.sanitizePref(speedThickness)).apply() }
+    fun saveStylus() { p.edit().putString("pressure_curve", pressureCurve).putInt("stabilization", stabilization.coerceIn(1, 10)).putBoolean("stylus_eraser_tip", stylusEraserTip).putBoolean("pressure_hud", pressureHud).putBoolean(com.vibetoon.domain.input.PressureCursor.PREF, pressureCursor).putInt("stylus_tilt", stylusTilt).putInt("stylus_tilt_strength", stylusTiltStrength.coerceIn(0, 100)).putInt(com.vibetoon.domain.input.StylusButtons.PREF, stylusButton).putInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.sanitize(strokeInterpolation)).putInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.sanitizePref(speedThickness)).putInt(com.vibetoon.domain.paint.PressureOpacity.PREF, com.vibetoon.domain.paint.PressureOpacity.sanitize(pressureOpacity)).apply() }
     fun resetStylus() {
         pressureCurve = com.vibetoon.domain.input.PressureCurve.DEFAULT_ENCODED; stabilization = com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
         stylusEraserTip = true; pressureHud = false; pressureCursor = com.vibetoon.domain.input.PressureCursor.DEFAULT
         stylusTilt = 0; stylusTiltStrength = com.vibetoon.domain.input.TiltMath.DEFAULT_STRENGTH
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.DEFAULT
         speedThickness = com.vibetoon.domain.paint.SpeedThickness.NEUTRAL
+        pressureOpacity = com.vibetoon.domain.paint.PressureOpacity.DEFAULT
         stylusButton = com.vibetoon.domain.input.StylusButtons.DEFAULT.id; saveStylus()
         forcedTaperMode = 0; forcedTaperStart = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_START_DP; forcedTaperEnd = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_END_DP
         forcedTaperTip = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_TIP; forcedTaperFade = com.vibetoon.domain.paint.ForcedTaper.DEFAULT_FADE
@@ -148,6 +151,7 @@ class AppSettings(context: Context) {
     init { if (!p.contains(com.vibetoon.domain.input.StylusButtons.PREF)) saveStylus() }   // спринт 44: и кнопка пера
     init { if (!p.contains(com.vibetoon.domain.paint.StrokeCurve.PREF)) saveStylus() }   // спринт 66: и интерполяция штриха (Manual Backup)
     init { if (!p.contains(com.vibetoon.domain.paint.SpeedThickness.PREF)) saveStylus() }   // 0.3.0: и «Скорость → толщина»
+    init { if (!p.contains(com.vibetoon.domain.paint.PressureOpacity.PREF)) saveStylus() }   // 0.8.20: и «Нажим → прозрачность» (Manual Backup)
     /** 0.4.8: «Принудительное ослабление» (ForcedTaper, ключи "forced_taper", "forced_taper_start"...): режим, длины начала/конца (dp), толщина и непрозрачность концов (%), скорость. */
     var forcedTaperMode by mutableStateOf(com.vibetoon.domain.paint.ForcedTaper.Mode.of(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF, 0)).id)
     var forcedTaperStart by mutableStateOf(p.getInt(com.vibetoon.domain.paint.ForcedTaper.PREF_START, com.vibetoon.domain.paint.ForcedTaper.DEFAULT_START_DP).coerceIn(0, com.vibetoon.domain.paint.ForcedTaper.MAX_DP))
@@ -328,6 +332,7 @@ class AppSettings(context: Context) {
         stylusButton = com.vibetoon.domain.input.StylusButtons.Action.of(p.getInt(com.vibetoon.domain.input.StylusButtons.PREF, com.vibetoon.domain.input.StylusButtons.DEFAULT.id)).id
         strokeInterpolation = com.vibetoon.domain.paint.StrokeCurve.sanitize(p.getInt(com.vibetoon.domain.paint.StrokeCurve.PREF, com.vibetoon.domain.paint.StrokeCurve.DEFAULT))
         speedThickness = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(p.getInt(com.vibetoon.domain.paint.SpeedThickness.PREF, com.vibetoon.domain.paint.SpeedThickness.NEUTRAL))
+        pressureOpacity = com.vibetoon.domain.paint.PressureOpacity.sanitize(p.getInt(com.vibetoon.domain.paint.PressureOpacity.PREF, com.vibetoon.domain.paint.PressureOpacity.DEFAULT))
         loadForcedTaper()
         cursorEnabled = p.getBoolean("cursor_enabled", true)
         cursorHoverPreview = p.getBoolean("cursor_hover_preview", false)

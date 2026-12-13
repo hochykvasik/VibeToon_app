@@ -76,7 +76,7 @@ class Release0819Test {
         assertEquals(GrainGl.GL_HATCH_ALONG, GrainGl.mode(p("hline")))
         assertEquals(GrainGl.GL_HATCH_ACROSS, GrainGl.mode(p("vline")))
         assertEquals(GrainGl.GL_HATCH_CROSS, GrainGl.mode(p("crosshatch")))
-        assertEquals(GrainGl.GL_STROKE, GrainGl.mode(p("dry_marker")))
+        assertEquals(GrainGl.GL_RIBBON, GrainGl.mode(p("dry_marker")))   // 0.8.20: квадратный маркер - лента
         assertEquals(GrainGl.GL_STROKE, GrainGl.mode(p("gouache")))
         for (id in listOf("hline", "vline", "crosshatch")) {
             assertTrue(id, GrainGl.isHatch(p(id)))
@@ -146,107 +146,8 @@ class Release0819Test {
         assertTrue("скачок поворота $worst при ${step / r}", worst <= 1.6f * step / r + 0.02f)
     }
 
-    @Test fun horizontalHatchLinesStayContinuousOnTurns() {
-        val q = p("hline")
-        val c = 150f; val rr = 95f
-        val d = strokeOf(q, arc(c, rr, 4.6f))
-        val w = 300
-        val img = HatchMath.raster(GrainGl.GL_HATCH_ALONG, d, w, w, q.grainScale, q.spacing)
-        val period = HatchMath.period(q.grainScale)
-        val r = q.size / 2f
-        fun at(rho: Float, t: Float): Float {
-            val x = (c + (rr + rho) * cos(t)).toInt(); val y = (c + (rr + rho) * sin(t)).toInt()
-            return img[y * w + x]
-        }
-        // линии - в координатах штриха: qy = -rho (rho - от окружности наружу). Вдоль каждой линии - без разрывов, и у
-        // внешнего края поворота тоже (там отрезки соседних штампов расходятся сильнее всего)
-        var k = -10
-        var lines = 0
-        while (k < 10) {
-            val qy = (k + 0.5f) * period
-            if (abs(qy) <= r - 3f) {
-                lines++
-                var min = 1f
-                var t = 0.6f
-                while (t < 4.2f) { min = minOf(min, at(-qy, t)); t += 0.004f }
-                assertTrue("линия qy=$qy рвётся на повороте: $min", min > 0.6f)
-            }
-            k++
-        }
-        assertTrue(lines >= 6)
-        // между линиями - просвет (не «каша» из повёрнутых копий)
-        k = -3
-        while (k <= 3) {
-            var max = 0f
-            var t = 0.6f
-            while (t < 4.2f) { max = maxOf(max, at(-k * period, t)); t += 0.004f }
-            assertTrue("просвет между линиями (qy=${k * period}): $max", max < 0.35f)
-            k++
-        }
-    }
-
-    @Test fun verticalHatchDrawsEveryStrokeExactlyOnce() {
-        val q = p("vline")
-        val period = HatchMath.period(q.grainScale)
-        val d = strokeOf(q, line(20f, 200f, 5f, 0f, 160))
-        val n = d.size / S
-        val total = d[(n - 1) * S + DabStroker.ARC]
-        // каждый поперечный штрих с центром на пути рисует ровно один штамп - без наложения копий и без пропусков
-        var m = 2
-        while ((m + 0.5f) * period < total - 20f) {
-            val centre = (m + 0.5f) * period
-            var owners = 0
-            for (i in 0 until n) {
-                val a = d[i * S + DabStroker.ARC]
-                val hs = 0.5f * HatchMath.step(d[i * S + 2], q.spacing)
-                val cc = centre - a
-                if (cc >= -hs && cc < hs) owners++
-            }
-            assertEquals("штрих $m", 1, owners)
-            m++
-        }
-        // на повороте штрихи идут через равный шаг по длине пути (поперёк пути, как в Krita)
-        val c = 150f; val rr = 90f
-        val ad = strokeOf(q, arc(c, rr, 4.4f))
-        val img = HatchMath.raster(GrainGl.GL_HATCH_ACROSS, ad, 300, 300, q.grainScale, q.spacing)
-        var peaks = 0; var prev = 0f
-        var t = 0.8f
-        while (t < 4.0f) {
-            val v = img[(c + rr * sin(t)).toInt() * 300 + (c + rr * cos(t)).toInt()]
-            if (v >= 0.5f && prev < 0.5f) peaks++
-            prev = v; t += 0.5f / rr
-        }
-        val expected = (4.0f - 0.8f) * rr / period
-        assertTrue("штрихов $peaks, ожидалось ~$expected", abs(peaks - expected) <= expected * 0.12f + 2f)
-    }
-
-    @Test fun crossHatchGridBendsWithTheStroke() {
-        val q = p("crosshatch")
-        val period = HatchMath.period(q.grainScale)
-        val c = 150f; val rr = 90f
-        val d = strokeOf(q, arc(c, rr, 4.4f))
-        val img = HatchMath.raster(GrainGl.GL_HATCH_CROSS, d, 300, 300, q.grainScale, q.spacing)
-        // по оси штриха диагонали пересекаются через P*sqrt(2) пути - и на дуге тоже (сетка изгибается, а не стоит на холсте)
-        var peaks = 0; var prev = 0f
-        var t = 0.8f
-        while (t < 4.0f) {
-            val v = img[(c + rr * sin(t)).toInt() * 300 + (c + rr * cos(t)).toInt()]
-            if (v >= 0.5f && prev < 0.5f) peaks++
-            prev = v; t += 0.4f / rr
-        }
-        val expected = (4.0f - 0.8f) * rr / (period * 1.41421356f)
-        assertTrue("пересечений $peaks, ожидалось ~$expected", abs(peaks - expected) <= expected * 0.12f + 2f)
-    }
-
-    @Test fun lightPressureThinsHatchLines() {
-        val q = p("hline")
-        fun ink(pr: Float): Float {
-            val d = strokeOf(q, line(20f, 100f, 5f, 0f, 70) { pr }, pen = true)
-            return HatchMath.raster(GrainGl.GL_HATCH_ALONG, d, 400, 200, q.grainScale, q.spacing).sum()
-        }
-        val light = ink(0.15f); val firm = ink(1f)
-        assertTrue("нажим меняет толщину линий: $light / $firm", light < firm * 0.8f && light > firm * 0.3f)
-    }
+    // 0.8.20: геометрия штриховок 0.8.19 (свой кусок узора на каждый штамп) заменена лентой связанных штампов -
+    // непрерывность «═» на поворотах, «║» ровно по разу, изгиб сетки и нажим проверяет Release0820Test (HatchMath 0.8.20)
 
     // ================================================================ 2. Нажим и объём: уголь, пастель, гуашь, сухой маркер
 
@@ -263,9 +164,8 @@ class Release0819Test {
             // ластик той же кисти: нажим -> зерно выключен
             assertEquals(0f, BrushGpu.pack(q.copy(mode = StrokeMode.ERASE), emptyMap())!!.ext[BrushGpu.PRESSURE_GRAIN], 0f)
         }
-        // уголь копит краску (не плоская заливка сразу): flow ниже, чем у маркера
-        assertTrue(p("charcoal").flow <= 0.5f)
-        assertEquals(StrokeMode.ACCUMULATE, p("charcoal").mode)
+        // 0.8.20: уголь больше не копит краску «поверх» (повторные штампы закрашивали просветы зерна - «акрил»): максимум,
+        // плотность - от нажима; см. Release0820Test.charcoalIsCrumblyNotFlat
     }
 
     @Test fun gouacheAndDryMarkerHaveTextureVolume() {
@@ -291,20 +191,19 @@ class Release0819Test {
         val paint = cpp("render/Paint.cpp")
         val frag = paint.substringAfter("const char* kDabFrag").substringBefore(")\";")
         val vert = paint.substringAfter("const char* kDabVert").substringBefore(")\";")
-        assertTrue(frag.contains("uGrainMode >= 6"))
+        assertTrue(frag.contains("ribbonPattern"))   // 0.8.20: штриховки - лента (было uGrainMode >= 6 на штамп)
         assertTrue(frag.contains("uGrainMode == 5"))
         assertTrue(frag.contains("mix(g, 1.0, uGrainShade)"))
         assertTrue(frag.contains("uPressureGrain"))
-        assertTrue("квад штриховки сужен по своему отрезку", vert.contains("uHatchQuad"))
-        // отрезок штампа - от середины до середины соседей, с запасом к краю (иначе щели на поворотах)
-        assertTrue(frag.contains("0.15 * abs(qq.y)"))
+        // 0.8.20: квад штриховки по своему отрезку (uHatchQuad) заменён куском ленты между соседними штампами
+        assertTrue(vert.contains("uLink") && !vert.contains("uHatchQuad"))
         // зарезервированные слова GLSL ES не используются как имена (шейдер не собрался бы на устройстве)
         val reserved = Regex("\\b(?:float|int|vec2|vec3|vec4|bool)\\s+(half|fixed|input|output|filter|sample|common|partition|active|long|short|double|unsigned|cast|namespace|using|external|interface|public|static|extern|inline|class|union|enum|typedef|template|this|goto|sizeof|packed|superp)\\b")
         for (src in listOf(frag, vert)) assertNull(reserved.find(src)?.value, reserved.find(src))
         val policy = cpp("render/BrushExtPolicy.h")
-        for (s in listOf("kAux", "kPressureGrain", "kGrainShade", "kHatchSpacing", "kCount = 20", "effectiveGrainMode", "grainAlpha", "grainTone"))
+        for (s in listOf("kAux", "kPressureGrain", "kGrainShade", "kHatchSpacing", "effectiveGrainMode", "grainAlpha", "grainTone"))
             assertTrue(s, policy.contains(s))
-        assertEquals(20, BrushGpu.COUNT)
+        assertTrue(BrushGpu.COUNT >= 20)   // 0.8.20: + BRUSH_RADIUS
     }
 
     // ================================================================ 3. «Обводка»: чёрно-белый значок, легче штрих
@@ -334,14 +233,9 @@ class Release0819Test {
         val now = strokeOf(o, fast).size / S
         val before = strokeOf(o.copy(spacing = 0.06f), fast).size / S
         assertTrue("штампов $now против $before (0.8.18)", now <= before * 0.65f)
-        // волна края объединения кругов s^2/(8r) - меньше 0.15 px и снаружи, и у границы каймы, на любом нажиме
-        for (pr in listOf(0f, 0.5f, 1f)) {
-            val r = BrushMath.radiusAt(o, pr)
-            val s = 2f * r * BrushMath.effectiveSpacing(o.spacing, r)
-            assertTrue("снаружи r=$r", s * s / (8f * r) < 0.15f)
-            val ri = r * (1f - BrushGpu.DEFAULT_OUTLINE_RING)
-            assertTrue("кайма r=$r", s * s / (8f * ri) < 0.2f)
-        }
+        // 0.8.20: край гладкий при любом шаге - штампы соединены капсулами (поле расстояния до отрезка, без волн
+        // объединения кругов); проверка волны s^2/(8r) больше не нужна, шаг 0.3 - Release0820Test
+        assertTrue(GrainGl.linked(o))
     }
 
     // ================================================================ 4. Обмен кистями: QR, файл, конструктор
@@ -534,7 +428,7 @@ class Release0819Test {
         val vm = kt("ui/MainViewModel.kt")
         assertEquals(5, Regex("GrainGl\\.mode\\(").findAll(vm).count())
         // процедурная штриховка не берёт текстуру зерна и рисует только свой отрезок пути (меньше фрагментов)
-        assertTrue(HatchMath.quadHalf(35f, 0.2f, 1f) < 35f + 1.5f)
+        assertTrue(HatchMath.halfWidth(35f, 1f) < 35f + 2f)   // 0.8.20: полуширина ленты вместо квада штампа
     }
 
     // ================================================================ 7. Сборка

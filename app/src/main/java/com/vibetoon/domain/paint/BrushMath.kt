@@ -180,8 +180,11 @@ class DabStroker(private val params: BrushParams) {
         tiltAngle = angle
     }
 
-    private fun pressureOf(p: Float): Float =
-        if (ext.pressureGamma == 1f) p else p.coerceIn(0f, 1f).pow(ext.pressureGamma)
+    // 0.8.20: нажим не число (сбой датчика, NaN из расчёта кривой) - полный нажим, а не штампы с NaN-радиусом до конца штриха
+    private fun pressureOf(p: Float): Float {
+        val v = if (p.isNaN()) 1f else p
+        return if (ext.pressureGamma == 1f) v else v.coerceIn(0f, 1f).pow(ext.pressureGamma)
+    }
 
     private fun pt(x: Float, y: Float, p: Float) = Pt(x, y, pressureOf(p), tiltSize * speedK, tiltFlow * speedFk, tiltAngle)
 
