@@ -79,7 +79,7 @@ fun ColorWindowOverlay(
                 }
             }
         } else Surface(
-            modifier = Modifier.offset(f.x.dp, f.y.dp).width(ColorWindow.W.dp).heightIn(max = (areaH - f.y).coerceAtLeast(ColorWindow.BAR).dp)
+            modifier = Modifier.offset(f.x.dp, f.y.dp).width(ColorWindow.width(areaW).dp).heightIn(max = (areaH - f.y).coerceAtLeast(ColorWindow.BAR).dp)
                 // касания по пустому месту окна не проваливаются на холст
                 .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume() } },
             shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface
@@ -105,7 +105,7 @@ fun ColorWindowOverlay(
                     Icon(Icons.Default.DragIndicator, L("Перетащите, чтобы передвинуть окно"), modifier = Modifier.padding(start = 4.dp).size(18.dp))
                     Text("Цвет", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
                     IconButton({ onFrame(ColorWindow.hide(current, areaW, areaH)) }, Modifier.size(28.dp)) {
-                        val toLeft = f.x + ColorWindow.W / 2f < areaW / 2f
+                        val toLeft = f.x + ColorWindow.width(areaW) / 2f < areaW / 2f
                         Icon(if (toLeft) Icons.Default.ChevronLeft else Icons.Default.ChevronRight, L("Задвинуть к краю"), Modifier.size(18.dp))
                     }
                     IconButton(onClose, Modifier.size(28.dp)) { Icon(Icons.Default.Close, L("Закрыть окно цвета"), Modifier.size(18.dp)) }

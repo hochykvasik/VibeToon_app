@@ -18,6 +18,12 @@ object ColorPickerLayout {
     /** 0.8.22: плавающее окно цвета ([com.vibetoon.domain.ui.ColorWindow.W] 300 dp): круг и поле числа у ползунка. */
     const val WINDOW_WHEEL_DP = 140f
     const val WINDOW_FIELD_DP = 56f
+
+    /** 0.8.23: круг окна цвета шириной [widthDp] (содержимое): правой колонке - не меньше [RIGHT_MIN_DP]. */
+    fun windowWheelDp(widthDp: Float): Float {
+        val w = if (widthDp.isFinite() && widthDp > 0f) widthDp else 284f
+        return (w - 8f - RIGHT_MIN_DP).coerceIn(88f, WINDOW_WHEEL_DP)
+    }
     /** Подпись канала, его суффикс, зазоры строки ползунка (Row spacedBy 8 × 3). */
     const val LABEL_DP = 16f
     const val SUFFIX_DP = 14f

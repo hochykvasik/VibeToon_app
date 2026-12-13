@@ -359,9 +359,12 @@ fun ColorPickerDialog(
     if (asWindow) {
         // 0.8.22: плавающее окно - компактно: круг | образцы, пипетка и цвет; ниже три ползунка. Палитры, HEX и
         // вкладки - в полном окне (кнопка цвета на панели, пока окно закрыто)
+        // 0.8.23: круг по ширине окна (узкий экран - окно уже, круг меньше, правая колонка не обрезается)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wheelDp = ColorPickerLayout.windowWheelDp(maxWidth.value - 16f)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding8(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                Wheel(ColorPickerLayout.WINDOW_WHEEL_DP)
+                Wheel(wheelDp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         EyedropperIcon()
@@ -371,6 +374,7 @@ fun ColorPickerDialog(
                 }
             }
             Sliders(ColorPickerLayout.WINDOW_FIELD_DP)
+        }
         }
         return
     }

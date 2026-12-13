@@ -20,6 +20,8 @@ object ColorWindow {
     /** Отпущенное ближе этого к левому/правому краю окно задвигается к краю (dp). */
     const val EDGE_SNAP = 12f
     const val MARGIN = 8f
+    /** 0.8.23: самое узкое окно (dp) - на узком экране (телефон в портрете, разделённый экран) окно сужается до него. */
+    const val MIN_W = 220f
 
     const val PREF_DETACHED = "win_detached"
     const val PREF_FRAME = "win_frame"
@@ -32,18 +34,24 @@ object ColorWindow {
     private fun safe(v: Float, def: Float) = if (v.isFinite()) v else def
     private fun area(v: Float) = if (v.isFinite()) max(0f, v) else 0f
 
+    /**
+     * 0.8.23: ширина окна в области [areaW]: [W], а на узком экране - не шире области с полями (но не уже [MIN_W]).
+     * Раньше окно всегда было 300 dp и на узком экране уходило за правый край.
+     */
+    fun width(areaW: Float): Float = minOf(W, max(MIN_W, area(areaW) - 2 * MARGIN))
+
     /** Начальное место: у правого края (у левши - у левого), под верхней панелью. */
     fun initial(areaW: Float, areaH: Float, leftHanded: Boolean = false): Frame {
         val aw = area(areaW)
         val side = if (leftHanded) Side.LEFT else Side.RIGHT
-        return clamp(Frame(if (leftHanded) MARGIN else aw - W - MARGIN, 72f, false, side), aw, area(areaH))
+        return clamp(Frame(if (leftHanded) MARGIN else aw - width(aw) - MARGIN, 72f, false, side), aw, area(areaH))
     }
 
     /** Окно целиком внутри области (если область меньше - прижато к левому верхнему углу); NaN - угол области. */
     fun clamp(f: Frame, areaW: Float, areaH: Float): Frame {
         val aw = area(areaW)
         val ah = area(areaH)
-        val x = safe(f.x, 0f).coerceIn(0f, max(0f, aw - W))
+        val x = safe(f.x, 0f).coerceIn(0f, max(0f, aw - width(aw)))
         val y = safe(f.y, 0f).coerceIn(0f, max(0f, ah - if (f.hidden) TAB_H else BAR))
         return f.copy(x = x, y = y)
     }
@@ -52,13 +60,18 @@ object ColorWindow {
     fun moveBy(f: Frame, dx: Float, dy: Float, areaW: Float, areaH: Float): Frame =
         clamp(f.copy(x = safe(f.x, 0f) + safe(dx, 0f), y = safe(f.y, 0f) + safe(dy, 0f), hidden = false), areaW, areaH)
 
-    /** Отпустили шапку: прижатое к левому или правому краю окно задвигается к этому краю. */
+    /**
+     * Отпустили шапку: прижатое к левому или правому краю окно задвигается к этому краю. 0.8.23: если окну некуда
+     * двигаться по ширине (узкий экран - окно почти во всю ширину), оно не задвигается само при каждом отпускании -
+     * только кнопкой «Задвинуть к краю».
+     */
     fun release(f: Frame, areaW: Float, areaH: Float): Frame {
         val c = clamp(f, areaW, areaH)
         val aw = area(areaW)
+        if (aw - width(aw) < 4 * EDGE_SNAP) return c
         return when {
             c.x <= EDGE_SNAP -> c.copy(hidden = true, side = Side.LEFT)
-            c.x + W >= aw - EDGE_SNAP -> c.copy(hidden = true, side = Side.RIGHT)
+            c.x + width(aw) >= aw - EDGE_SNAP -> c.copy(hidden = true, side = Side.RIGHT)
             else -> c
         }
     }
@@ -66,14 +79,14 @@ object ColorWindow {
     /** Кнопка «Задвинуть к краю»: к ближайшему краю. */
     fun hide(f: Frame, areaW: Float, areaH: Float): Frame {
         val c = clamp(f, areaW, areaH)
-        val side = if (c.x + W / 2f < area(areaW) / 2f) Side.LEFT else Side.RIGHT
+        val side = if (c.x + width(areaW) / 2f < area(areaW) / 2f) Side.LEFT else Side.RIGHT
         return c.copy(hidden = true, side = side)
     }
 
     /** Касание язычка: окно выдвигается у своего края, на той же высоте. */
     fun show(f: Frame, areaW: Float, areaH: Float): Frame {
         val aw = area(areaW)
-        val x = if (f.side == Side.LEFT) MARGIN else aw - W - MARGIN
+        val x = if (f.side == Side.LEFT) MARGIN else aw - width(aw) - MARGIN
         return clamp(f.copy(x = x, hidden = false), aw, areaH)
     }
 

@@ -413,4 +413,30 @@ object PadWin {
         val c = if (v < MIN) MIN else if (v > MAX) MAX else v
         return kotlin.math.round(c * 20f) / 20f
     }
+
+    /** Ширина окна 2D-контроллера при масштабе 1 (dp). */
+    const val BASE_W = 252f
+    const val MARGIN = 8f
+
+    /**
+     * 0.8.23: масштаб, при котором окно помещается в область шириной [areaW] (узкий телефон, разделённый экран):
+     * выбранный масштаб, но не шире области с полями. Сохранённый масштаб не меняется - на широком экране окно снова
+     * станет прежним. Совсем узкая область - окно не меньше [MIN] (содержимое не мельчает до нечитаемого).
+     */
+    fun fit(scale: Float, areaW: Float): Float {
+        val s = scale(scale)
+        if (!areaW.isFinite() || areaW <= 0f) return s
+        return minOf(s, maxOf(MIN, (areaW - 2 * MARGIN) / BASE_W))
+    }
+
+    /**
+     * 0.8.23: место окна после поворота экрана или смены области: левый край - так, чтобы окно шириной [w] было
+     * целиком видно, верх - чтобы шапка оставалась на экране. Раньше окно оставалось на старых координатах и после
+     * поворота в портрет уходило за правый край.
+     */
+    fun refit(x: Float, y: Float, w: Float, areaW: Float, areaH: Float): Pair<Float, Float> {
+        val sx = if (x.isFinite()) x else MARGIN
+        val sy = if (y.isFinite()) y else 0f
+        return sx.coerceIn(0f, (areaW - w).coerceAtLeast(0f)) to sy.coerceIn(0f, (areaH - 40f).coerceAtLeast(0f))
+    }
 }

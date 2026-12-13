@@ -200,8 +200,9 @@ class Release0816Test {
     @Test fun rowTapTogglesAndWindowScales() {
         val ov = kt("ui/ParamPadOverlay.kt")
         assertTrue(ov.contains(".combinedClickable(onClick = { vm.padToggleFold(q.id) }, onDoubleClick = onEdit, onLongClick = onEdit)"))
-        assertTrue(ov.contains("val w = 252f * winScale"))
-        assertTrue(ov.contains("androidx.compose.ui.unit.Density(outerDensity.density * winScale, outerDensity.fontScale)"))
+        // 0.8.23: ширина 252 dp x масштаб, ограниченный шириной экрана (PadWin.fit) - Release0823Test
+        assertTrue(ov.contains("val w = com.vibetoon.domain.anim.PadWin.BASE_W * fitScale"))
+        assertTrue(ov.contains("androidx.compose.ui.unit.Density(outerDensity.density * fitScale, outerDensity.fontScale)"))
         assertTrue(ov.contains("CompositionLocalProvider(LocalDensity provides scaled)"))
         assertTrue(ov.contains("vm.padSetWinScale(winScale - 0.1f)") && ov.contains("vm.padSetWinScale(winScale + 0.1f)"))
         val vm = kt("ui/MainViewModel.kt")
