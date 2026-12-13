@@ -49,11 +49,18 @@ object GrainGl {
     /** 0.8.19: перекрёстная штриховка - диагонали ±45° в координатах штриха (сетка изгибается вместе со штрихом). */
     const val GL_HATCH_CROSS = 8
 
+    /**
+     * 0.8.20: сухой маркер - плоская прямоугольная лента вдоль штриха (кисть квадратной формы с волокнами по траектории):
+     * мягкий край без лесенки, квадратные концы, мягкие размытые волокна. Рисуется связанными штампами, как штриховки.
+     */
+    const val GL_RIBBON = 9
+
     /** Период линий штриховки (px) при масштабе зерна 1 - как у текстуры линий (8 px). */
     const val HATCH_PERIOD = 8f
 
     /** Поля HUE/SAT штампа свободны (нет разброса цвета) - в них можно передать путь штриха и нажим. */
-    fun auxFree(p: BrushParams): Boolean = p.ext.jitterHue <= 0f && p.ext.jitterSaturation <= 0f && p.ext.jitterBrightness <= 0f
+    fun auxFree(p: BrushParams): Boolean = p.ext.type == BrushType.OUTLINE ||
+        (p.ext.jitterHue <= 0f && p.ext.jitterSaturation <= 0f && p.ext.jitterBrightness <= 0f)
 
     private fun grainOn(p: BrushParams) = p.grain != GrainKind.NONE && p.grainMode != GrainMode.NONE
 
@@ -68,6 +75,7 @@ object GrainGl {
             moving && aux && p.grain == GrainKind.HLINES -> GL_HATCH_ALONG
             moving && aux && p.grain == GrainKind.VLINES -> GL_HATCH_ACROSS
             moving && aux && p.grain == GrainKind.CROSSHATCH -> GL_HATCH_CROSS
+            moving && aux && p.grain == GrainKind.STREAKS && p.shape == BrushShape.SQUARE -> GL_RIBBON
             moving && aux && p.grain == GrainKind.STREAKS -> GL_STROKE
             // с разбросом цвета - как в 0.8.18
             moving && (p.grain == GrainKind.HLINES || p.grain == GrainKind.STREAKS) -> GL_ALONG
@@ -79,12 +87,23 @@ object GrainGl {
     /** Процедурная штриховка (линии считает шейдер, а не текстура). */
     fun isHatch(p: BrushParams): Boolean = mode(p) in GL_HATCH_ALONG..GL_HATCH_CROSS
 
-    /** Штампы несут путь штриха и нажим ([DabStroker.ARC]/[DabStroker.PRESSURE]): штриховки, зерно по штриху, «Нажим → зерно». */
+    /**
+     * Штампы несут путь штриха и нажим ([DabStroker.ARC]/[DabStroker.PRESSURE]): штриховки, зерно по штриху, «Нажим → зерно».
+     * 0.8.20: и «Обводка» (не ластик) - её капсулы связывают соседние штампы по пути.
+     */
     fun usesAux(p: BrushParams): Boolean {
+        if (p.ext.type == BrushType.OUTLINE && p.mode != StrokeMode.ERASE) return true
         if (!auxFree(p) || !grainOn(p)) return false
         val m = mode(p)
-        return m in GL_STROKE..GL_HATCH_CROSS || p.ext.pressureGrain > 0f
+        return m in GL_STROKE..GL_RIBBON || p.ext.pressureGrain > 0f
     }
+
+    /**
+     * 0.8.20: кисть рисуется связанными кусками между соседними штампами штриха (brushext::linkMode): штриховки и сухой
+     * маркер - лентой, «Обводка» - капсулами. Нужен путь в штампах ([usesAux]).
+     */
+    fun linked(p: BrushParams): Boolean = usesAux(p) &&
+        ((p.ext.type == BrushType.OUTLINE && p.mode != StrokeMode.ERASE) || mode(p) in GL_HATCH_ALONG..GL_RIBBON)
 
     /**
      * Полуширина полосы ближайших штампов в долях радиуса (0 - без полосы): 0.85 шага кисти - соседние полосы

@@ -30,7 +30,9 @@ object BrushGpu {
     const val GRAIN_SHADE = 18
     /** 0.8.19: базовый интервал кисти - шейдер штриховки «║» знает шаг до следующего штампа (каждый штрих рисует один штамп). */
     const val HATCH_SPACING = 19
-    const val COUNT = 20
+    /** 0.8.20: радиус кисти без нажима (px) - у «═» число линий постоянно, при слабом нажиме линии сходятся. */
+    const val BRUSH_RADIUS = 20
+    const val COUNT = 21
     const val DEFAULT_OUTLINE_RING = 0.32f
     const val DEFAULT_OUTLINE_DARK = 0.5f
 
@@ -54,7 +56,8 @@ object BrushGpu {
         val tip = e.tipId?.let { textures[it] ?: BuiltinBrushTextures.byId(it) }
         val pattern = e.patternId?.let { textures[it] ?: BuiltinBrushTextures.byId(it) }
         val erase = p.mode == StrokeMode.ERASE
-        val hsv = !erase && (e.jitterHue > 0f || e.jitterSaturation > 0f || e.jitterBrightness > 0f)
+        // 0.8.20: у «Обводки» цвет - заливка и кайма, разброс цвета не действует; поля штампа заняты путём штриха
+        val hsv = !erase && e.type != BrushType.OUTLINE && (e.jitterHue > 0f || e.jitterSaturation > 0f || e.jitterBrightness > 0f)
         val blend = if (erase) BrushBlend.NORMAL else e.blend
         val type = if ((e.type == BrushType.DUAL && pattern == null) || (e.type == BrushType.OUTLINE && erase)) BrushType.MONO else e.type
         val slab = GrainGl.slab(p)
@@ -86,6 +89,7 @@ object BrushGpu {
         v[PRESSURE_GRAIN] = pressureGrain
         v[GRAIN_SHADE] = shade
         v[HATCH_SPACING] = p.spacing
+        v[BRUSH_RADIUS] = (p.size / 2f).coerceIn(0f, BrushMath.MAX_SIZE / 2f)
         return Gpu(v, tip, pattern)
     }
 }

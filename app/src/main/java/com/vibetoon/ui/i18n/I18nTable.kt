@@ -3482,6 +3482,8 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Объём текстуры" to R.string.ui_texture_volume,
     "Нажим → зерно" to R.string.ui_pressure_grain,
     "Действует у кисти с зерном: карандаш, уголь, пастель, сухой маркер, гуашь" to R.string.ui_works_with_grainy_brushes_pencil_cha,
+    "Нажим → прозрачность" to R.string.ui_pressure_transparency_2,
+    "Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются" to R.string.ui_pen_only_the_lighter_the_pressure_th,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3730,6 +3732,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Ключи\\ костей\\ на\\ кадре:\\ (.+?)\$" to R.string.ui_bone_keys_on_frame,
     "^(.+?)\\ ·\\ плашка\\ слоя:\\ кадры\\ (.+?)–(.+?)\$" to R.string.ui_layer_clip_frames,
     "^Один\\ цикл:\\ (.+?)\\ кадров\\ \\((.+?)\\ с\\)\$" to R.string.ui_one_cycle_frames_s,
+    "^Нажим\\ →\\ прозрачность:\\ (.+?)%\$" to R.string.ui_pressure_transparency,
     "^Текст\\ не\\ отрисовался:\\ (.+?)\$" to R.string.ui_the_text_was_not_drawn,
     "^Пустой\\ кадр\\ добавлен:\\ (.+?)\$" to R.string.ui_empty_frame_added,
     "^Группа\\ создана:\\ слоёв\\ (.+?)\$" to R.string.ui_group_created_layers,
@@ -3884,10 +3887,10 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Узлов:\\ (.+?)\$" to R.string.ui_nodes,
     "^Сборка\\ (.+?)\$" to R.string.ui_build,
     "^(.+?)\\ \\(звук\\)\$" to R.string.ui_audio_2,
-    "^Задач:\\ (.+?)\$" to R.string.ui_tasks,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Задач:\\ (.+?)\$" to R.string.ui_tasks,
     "^Флажок\\ (.+?)\$" to R.string.ui_flag,
     "^Кость\\ (.+?)\$" to R.string.ui_bone_2,
     "^Слой:\\ (.+?)\$" to R.string.ui_layer,
@@ -3909,7 +3912,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(6910).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(6914).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
 }
 

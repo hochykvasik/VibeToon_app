@@ -253,6 +253,16 @@ fun StylusSettingsSection(st: AppSettings) {
             modifier = Modifier.semantics { contentDescription = speedDesc }
         )
         Text("100 - выключено. Меньше 100 - быстрый штрих тоньше, больше 100 - толще. Ползунок до 200; в панели кисти («Скор.») можно задать до 500, для аэрографа и скринтона - до 1000. Скорость считается в dp экрана и не зависит от зума; нажим, наклон, стабилизация и интерполяция работают вместе с ней", fontSize = 11.sp, color = muted)
+        // 0.8.20: «Нажим → прозрачность» - отдельно от толщины: слабый нажим пера делает кисть прозрачнее, как в Krita
+        Text("Нажим → прозрачность: ${st.pressureOpacity}%", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        val opDesc = L("Нажим → прозрачность")
+        Slider(
+            value = st.pressureOpacity.toFloat(), valueRange = 0f..100f, steps = 19,
+            onValueChange = { st.pressureOpacity = com.vibetoon.domain.paint.PressureOpacity.sanitize(Math.round(it)) },
+            onValueChangeFinished = { st.saveStylus() },
+            modifier = Modifier.semantics { contentDescription = opDesc }
+        )
+        Text("Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются", fontSize = 11.sp, color = muted)
         // 0.4.8: принудительное ослабление концов штриха без нажима (палец, мышь, перо без датчика)
         Box(Modifier.padding(top = 6.dp)) { ForcedTaperSettings(st, compact = false) }
 
@@ -340,6 +350,15 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
             onValueChange = { st.speedThickness = com.vibetoon.domain.paint.SpeedThickness.sanitizePref(Math.round(it)) },
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = speedDesc }
+        )
+        // 0.8.20: «Нажим → прозрачность» (только перо)
+        Text("Нажим → прозрачность: ${st.pressureOpacity}%", fontSize = 13.sp)
+        val opDesc = L("Нажим → прозрачность")
+        Slider(
+            value = st.pressureOpacity.toFloat(), valueRange = 0f..100f, steps = 19,
+            onValueChange = { st.pressureOpacity = com.vibetoon.domain.paint.PressureOpacity.sanitize(Math.round(it)) },
+            onValueChangeFinished = { st.saveStylus() },
+            modifier = Modifier.semantics { contentDescription = opDesc }
         )
         ForcedTaperSettings(st, compact = true)   // 0.4.8
         Text("Наклон пера", fontSize = 13.sp)

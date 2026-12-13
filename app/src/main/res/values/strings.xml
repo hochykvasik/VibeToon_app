@@ -3874,4 +3874,7 @@
     <string name="ui_texture_volume">Объём текстуры</string>
     <string name="ui_pressure_grain">Нажим → зерно</string>
     <string name="ui_works_with_grainy_brushes_pencil_cha">Действует у кисти с зерном: карандаш, уголь, пастель, сухой маркер, гуашь</string>
+    <string name="ui_pressure_transparency">Нажим → прозрачность: {}%</string>
+    <string name="ui_pressure_transparency_2">Нажим → прозрачность</string>
+    <string name="ui_pen_only_the_lighter_the_pressure_th">Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются</string>
 </resources>

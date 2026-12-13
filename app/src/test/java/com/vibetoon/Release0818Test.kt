@@ -83,7 +83,7 @@ class Release0818Test {
     @Test fun grainGpuModeFollowsTheStroke() {
         // 0.8.19: без разброса цвета - процедурные штриховки и волокна по пути штриха (Release0819Test)
         assertEquals(GrainGl.GL_HATCH_ALONG, GrainGl.mode(p("hline")))
-        assertEquals(GrainGl.GL_STROKE, GrainGl.mode(p("dry_marker")))
+        assertEquals(GrainGl.GL_RIBBON, GrainGl.mode(p("dry_marker")))   // 0.8.20: квадратный маркер - лента (Release0820Test)
         assertEquals(GrainGl.GL_HATCH_ACROSS, GrainGl.mode(p("vline")))
         // с разбросом цвета - режимы 0.8.18: «═» и волокна вдоль штриха с полосой ближайших штампов, «║» на холсте
         assertEquals(GrainGl.GL_ALONG, GrainGl.mode(jit("hline")))

@@ -31,8 +31,9 @@ enum Field : int {
     kAux,                // 0.8.19: 1 - штампы несут путь штриха (поле 6) и нажим (поле 7) вместо сдвигов цвета
     kPressureGrain,      // 0.8.19: «Нажим → зерно» 0..1 - слабый нажим рассыпает зерно, сильный насыщает
     kGrainShade,         // 0.8.19: «Объём текстуры» 0..1 - впадины зерна темнее цвета кисти
-    kHatchSpacing,       // 0.8.19: базовый интервал кисти (шаг штампов для штриховки «║»)
-    kCount = 20
+    kHatchSpacing,       // 0.8.19: базовый интервал кисти (шаг штампов для штриховки «║»; 0.8.20 - полшага у первого штампа ленты)
+    kBrushRadius,        // 0.8.20: радиус кисти без нажима (px) - число линий «═» не меняется по штриху, при слабом нажиме они сходятся
+    kCount = 21
 };
 
 constexpr int kMaxSide = 256;   // как BrushTextures.MAX_SIDE
@@ -51,6 +52,7 @@ struct Ext {
     float grainSlab = 0.f;
     int aux = 0;
     float pressureGrain = 0.f, grainShade = 0.f, hatchSpacing = 0.f;
+    float brushRadius = 0.f;
 };
 
 constexpr int kTypeOutline = 3;
@@ -90,19 +92,97 @@ inline Ext unpack(const float* v, int n) {
     e.pressureGrain = clampf(v[kPressureGrain], 0.f, 1.f, 0.f);
     e.grainShade = clampf(v[kGrainShade], 0.f, 1.f, 0.f);
     e.hatchSpacing = clampf(v[kHatchSpacing], 0.f, 3.f, 0.f);
+    e.brushRadius = clampf(v[kBrushRadius], 0.f, 750.f, 0.f);
     if (e.hsv == 1) e.aux = 0;   // поля 6-8 заняты сдвигами цвета
     return e;
 }
 
 // ---- 0.8.19: зерно по пути штриха и процедурные штриховки (GrainGl.kt) ----
-constexpr int kGrainStroke = 5, kHatchAlong = 6, kHatchAcross = 7, kHatchCross = 8;
+// 0.8.20: kRibbon - плоская лента сухого маркера (квадратная форма, мягкие волокна вдоль штриха)
+constexpr int kGrainStroke = 5, kHatchAlong = 6, kHatchAcross = 7, kHatchCross = 8, kRibbon = 9;
 
 // Режим зерна для шейдера: режимам по пути штриха нужны путь и нажим в штампах; без них (старый Kotlin, разброс
 // цвета) - режимы 0.8.18: волокна и «═» - полосой вдоль штриха (4), «║» и перекрёстная - на холсте (3).
 inline int effectiveGrainMode(int mode, int aux) {
-    if (mode < kGrainStroke || mode > kHatchCross) return mode < 0 ? 0 : mode;
+    if (mode < kGrainStroke || mode > kRibbon) return mode < 0 ? 0 : mode;
     if (aux) return mode;
-    return (mode == kGrainStroke || mode == kHatchAlong) ? 4 : 3;
+    return (mode == kGrainStroke || mode == kHatchAlong || mode == kRibbon) ? 4 : 3;
+}
+
+// ---- 0.8.20: связанные штампы ----
+// Штриховки, сухой маркер и «Обводка» рисуются не отдельными штампами, а кусками между соседними штампами штриха:
+// лента (поперечные сечения в штампах, повёрнутых по касательной) или капсула (отрезок со скруглёнными концами).
+// Каждый инстанс получает предыдущий штамп того же штриха: соседние куски делят одно сечение - линии непрерывны,
+// без разрывов и наложенных копий на поворотах; у «Обводки» край - объединение капсул, без волн от шага.
+constexpr int kLinkNone = 0, kLinkRibbon = 1, kLinkCapsule = 2;
+constexpr int kDabFields = 9;   // DabStroker.STRIDE
+constexpr int kFieldArc = 6;    // путь от начала штриха (px) - DabStroker.ARC
+
+inline int linkMode(int grainMode, int type, int mode) {
+    if (type == kTypeOutline && mode != 2) return kLinkCapsule;
+    if (grainMode >= kHatchAlong && grainMode <= kRibbon) return kLinkRibbon;
+    return kLinkNone;
+}
+
+// b - следующий штамп после a в том же штрихе: путь вырос примерно на расстояние между ними (у зеркальных штрихов
+// симметрии и у нового штриха - нет). Слишком большой скачок пути - не продолжение.
+inline bool dabContinues(const float* a, const float* b) {
+    const float da = b[kFieldArc] - a[kFieldArc];
+    if (!std::isfinite(da) || !(da > 1e-3f)) return false;
+    const float rr = a[2] > b[2] ? a[2] : b[2];
+    if (!std::isfinite(rr) || da > 4.f * rr + 16.f) return false;
+    const float dx = b[0] - a[0], dy = b[1] - a[1];
+    const float d = std::sqrt(dx * dx + dy * dy);
+    return std::isfinite(d) && std::fabs(d - da) <= 0.25f * da + 0.75f;
+}
+
+// Концы штрихов, которые ещё могут продолжиться (по одному на штрих: зеркала симметрии - до 8 сразу).
+struct DabChain {
+    static constexpr int kTails = 8;
+    float tail[kTails][kDabFields] = {};
+    uint32_t use[kTails] = {};
+    int count = 0;
+    uint32_t clock = 0;
+    void reset() { count = 0; clock = 0; }
+};
+
+// Пары для инстансов: на штамп 18 чисел - предыдущий штамп его штриха (9) и сам штамп (9). Первый штамп штриха
+// (продолжения нет) получает себя же: шейдер достраивает полшага назад по касательной (лента) или круг (капсула).
+inline void chainPairs(DabChain& c, const float* dabs, int n, std::vector<float>& out) {
+    out.resize(static_cast<size_t>(n > 0 ? n : 0) * 2 * kDabFields);
+    for (int i = 0; i < n; ++i) {
+        const float* cur = dabs + static_cast<size_t>(i) * kDabFields;
+        int best = -1;
+        float bestErr = 0.f;
+        for (int t = 0; t < c.count; ++t) {
+            if (!dabContinues(c.tail[t], cur)) continue;
+            const float dx = cur[0] - c.tail[t][0], dy = cur[1] - c.tail[t][1];
+            const float err = std::fabs(std::sqrt(dx * dx + dy * dy) - (cur[kFieldArc] - c.tail[t][kFieldArc]));
+            if (best < 0 || err < bestErr) { best = t; bestErr = err; }
+        }
+        float* o = out.data() + static_cast<size_t>(i) * 2 * kDabFields;
+        const float* prev = best >= 0 ? c.tail[best] : cur;
+        for (int f = 0; f < kDabFields; ++f) { o[f] = prev[f]; o[kDabFields + f] = cur[f]; }
+        int slot = best;
+        if (slot < 0) {
+            if (c.count < DabChain::kTails) slot = c.count++;
+            else { slot = 0; for (int t = 1; t < DabChain::kTails; ++t) if (c.use[t] < c.use[slot]) slot = t; }
+        }
+        for (int f = 0; f < kDabFields; ++f) c.tail[slot][f] = cur[f];
+        c.use[slot] = ++c.clock;
+    }
+}
+
+// Прямоугольник, который задевают куски (x0, y0, x1, y1; запас на сглаживание и концы ленты): запекание слоя.
+inline void pairBounds(const float* pairs, int n, float pad, float box[4]) {
+    box[0] = box[1] = 1e30f; box[2] = box[3] = -1e30f;
+    for (int i = 0; i < n * 2; ++i) {
+        const float* d = pairs + static_cast<size_t>(i) * kDabFields;
+        const float r = std::fabs(d[2]) + pad;
+        if (!std::isfinite(d[0]) || !std::isfinite(d[1]) || !std::isfinite(r)) continue;
+        box[0] = std::fmin(box[0], d[0] - r); box[1] = std::fmin(box[1], d[1] - r);
+        box[2] = std::fmax(box[2], d[0] + r); box[3] = std::fmax(box[3], d[1] + r);
+    }
 }
 
 // Модель «Нажим → зерно» (та же формула в kDabFrag): g - зерно 0..1 после контраста, pressure - нажим, k - сила,
