@@ -185,18 +185,29 @@ inline void pairBounds(const float* pairs, int n, float pad, float box[4]) {
     }
 }
 
-// Модель «Нажим → зерно» (та же формула в kDabFrag): g - зерно 0..1 после контраста, pressure - нажим, k - сила,
-// shape - форма штампа 0..1 (к краю штампа зерно рассыпается сильнее). Слабый нажим: краска только на «вершинах»
-// зерна; сильный: впадины частично заполняются (насыщеннее).
-inline float grainPressure(float g, float pressure, float k, float shape) {
+// Модель «Нажим → зерно» (та же формула в kDabFrag). 0.8.21 - как «вычитание» текстуры в Krita: возвращает покрытие
+// пикселя (а не множитель зерна). g - зерно 0..1 после контраста, pressure - нажим, k - сила, shape - форма штампа 0..1,
+// shade - «Объём» кисти: у кистей с нажимом на зерно это доля фактуры, которая остаётся при сильном нажиме.
+// Покрытие = (форма - глубина впадин (1 - g) * depth) * gain. Слабый нажим - впадины глубокие: рассыпчато и прозрачно.
+// Сильный: shade = 0 (уголь) - середина плотная, рассыпается только мягкий край штампа («пылинки»); shade > 0 (пастель) -
+// насыщеннее, но фактура остаётся. k = 0, shape = 1 - покрытие равно зерну (как без настройки).
+inline float grainPressure(float g, float pressure, float k, float shape, float shade = 0.f) {
     const float pr = clamp01(pressure);
     const float kk = clamp01(k);
-    const float crumb = kk * clamp01((1.f - pr) + (1.f - clamp01(shape)) * 0.6f);
-    const float lo = 0.6f * crumb;
-    const float hi = lo + (1.f - 0.7f * crumb);
-    float v = clamp01((g - lo) / (hi - lo));
-    v = v + (1.f - v) * (0.4f * kk * pr);
-    return v;
+    const float sh = clamp01(shade);
+    const float depth = 1.f + 0.2f * kk - kk * pr * (0.95f - 0.35f * sh);
+    const float gain = 1.f + kk * pr * (0.6f - 0.45f * sh);
+    return clamp01((clamp01(shape) - (1.f - clamp01(g)) * depth) * gain);
+}
+
+// 0.8.21: сдвиг зерна холста (px) для штриха номер serial у кистей «Нажим → зерно»: повторный проход углём или пастелью
+// ложится в другие впадины бумаги и наслаивается, а не повторяет те же дыры. Детерминирован (песочница пересчитывается так же).
+inline void grainOffset(uint32_t serial, float out[2]) {
+    if (serial == 0) { out[0] = out[1] = 0.f; return; }
+    uint32_t h = serial * 2654435761u;
+    h ^= h >> 16; h *= 2246822519u; h ^= h >> 13;
+    out[0] = static_cast<float>(h & 1023u) * 0.5f;
+    out[1] = static_cast<float>((h >> 10) & 1023u) * 0.5f;
 }
 
 // 0.8.19: «Объём текстуры» (shade 0..1): зерно становится рельефом, а не дырами - покрытие тянется к 1

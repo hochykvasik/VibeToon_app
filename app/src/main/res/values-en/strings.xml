@@ -3876,5 +3876,6 @@
     <string name="ui_works_with_grainy_brushes_pencil_cha">Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache</string>
     <string name="ui_pressure_transparency">Pressure → transparency: {}%</string>
     <string name="ui_pressure_transparency_2">Pressure → transparency</string>
+    <string name="ui_with_pressure_grain_how_much_texture">With «Pressure → grain»: how much texture stays at firm pressure («Pastel»). Without it: texture valleys are darker than the brush color («Gouache»)</string>
     <string name="ui_pen_only_the_lighter_the_pressure_th">Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected</string>
 </resources>

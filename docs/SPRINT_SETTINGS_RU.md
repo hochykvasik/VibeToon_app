@@ -233,6 +233,26 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.21 (Бета): «Нажим → зерно» как вычитание текстуры, сдвиг зерна на штрих, узор штриховок от размера кисти
+
+Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (`BrushGpu.COUNT` 21, формат штампа 9 чисел).
+
+- **Нативно, `BrushExtPolicy.h`:**
+  - `grainPressure(g, pressure, k, shape, shade = 0)` возвращает покрытие: `(shape − (1 − g)·depth)·gain`, `depth = 1 + 0,2k − k·pr·(0,95 − 0,35·shade)`, `gain = 1 + k·pr·(0,6 − 0,45·shade)`; k = 0, shape = 1 → g;
+  - `grainOffset(serial, out[2])` — детерминированный сдвиг зерна холста 0..511,5 px (0 → без сдвига).
+- **`Paint.cpp`, фрагментный шейдер:**
+  - `uGrainOff` прибавляется к UV зерна в режимах 2/3 только при `uPressureGrain > 0`; ветка «Нажим → зерно» — формула выше, `tone = 1` (впадины не светлеют), `uGrainShade` = доля фактуры при сильном нажиме; без «Нажим → зерно» — прежние `grainAlpha`/`grainTone`;
+  - `ribbonPattern`: P = max(2·uBrushR·uRoundness·uGrainScale/5, 2) (без радиуса — от hw); 6 — N = round(6/uGrainScale) линий, полутолщина 0,28·gap·mix(0,45, 1, prs), без vnoise; 7 — шаг 2,1P, полуширина 0,36P·mix(0,75, 1, prs), длина — вся лента, пятна `1 − 0,7·smoothstep(0,5, 0,95, vnoise(m·7,31 + 2, v/(0,45·hw)))`, путь пересчитан по радиусу поворота; 8 — диагонали с периодом P, полутолщина 0,12P·mix(0,5, 1, prs), без vnoise;
+  - отрезка складки: `if (uGrainMode != 9 && vTurn.y·v > vTurn.x) discard`.
+- **`Paint.cpp`, вершинный шейдер:** `flat out vec2 vTurn` — радиус поворота куска (путь / угол между штампами) и сторона центра.
+- **`Renderer`:** `strokeSerial_` (+1 в `paintBegin`), `sandSerial_` (+1 на `kLiveBegin` песочницы), `grainOff_`; превью меню кистей — без сдвига, пробный мазок песочницы `s` — `grainOffset(s + 1)`; `uDabX_.grainOff`.
+- **`HatchMath`:** `period(brushR, roundness, grainScale, hw)`, `acrossStep(brushR, roundness, grainScale)`, `lineCount(grainScale)`, `alongLine`, `pattern(..., grainScale, turnR, turnSide)`, `Piece.turnR/turnSide`, `fragment(..., roundness)` — строка в строку с шейдером.
+- **Пресеты:** «═», «║», перекрёстная — `speedSize` = `HATCH_SPEED_SIZE` 60; «Уголь» — `grainScale` 0,45, контраст 1,3; «Пастель» — `grainShade` 0,7. «Сухой маркер» без изменений.
+- **UI:** «Студия кистей» → «Текстура узора»: подсказка под «Объём текстуры».
+- **Переводы:** +1 строка, 3877 RU/EN/zh-CN/ja.
+- **Версия:** `versionCode` 101, `versionName` "0.8.21".
+- **Тесты:** `Release0821Test`, нативный `BrushExtPolicyTest` (блок 0.8.21); обновлён `Release0820Test` (API `HatchMath`).
+
 #### 0.8.20 (Бета): лента связанных штампов (штриховки, сухой маркер), капсулы «Обводки», «Нажим → прозрачность»
 
 Новых полей `.tsproj` нет. Новый ключ настроек `pressure_opacity` (Int 0..100, по умолчанию 40) — попадает в «Резервную копию вручную». В `BrushExtras` полей не добавлено.

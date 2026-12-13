@@ -1,11 +1,13 @@
 package com.vibetoon.domain.paint
 
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -21,6 +23,10 @@ import kotlin.math.sqrt
  *
  * 0.8.19 рисовал каждый штамп отдельным квадом со своим кусочком узора (отрезок «от середины до середины соседей») -
  * на изгибах и при быстром пере это читалось как повторяющиеся штампы.
+ *
+ * 0.8.21 (по образцу Krita): размер узора - от радиуса кисти (на большой кисти не тонкие «волоски» через 8 px), на
+ * линиях и сетке нет фактуры; «═» - 6 плотных линий; «║» - плотные прямоугольники с мягкими светлыми пятнами; внутри
+ * крутого поворота часть ленты за центром поворота не рисуется (линии сходятся, а не перекрещиваются в кашу).
  */
 object HatchMath {
     /** Шаг штампов радиуса [r] при базовом интервале [base] - как [BrushMath.effectiveSpacing] у штриховщика. */
@@ -29,23 +35,26 @@ object HatchMath {
         return max(2f * rr * (base * (1f + rr / 300f)).coerceIn(base, max(base, 0.4f)), 1f)
     }
 
-    /** Период линий (px) при масштабе зерна [grainScale] (P шейдера). */
-    fun period(grainScale: Float): Float = max(GrainGl.HATCH_PERIOD * grainScale, 2f)
-
-    /** Шаг прямоугольных штрихов «║» по длине пути (px). */
-    fun acrossStep(grainScale: Float): Float = max(period(grainScale) * 1.7f, 3f)
-
     /** Полуширина ленты (px) у штампа радиуса [r] при сплющенности [roundness] - вершинный шейдер. */
     fun halfWidth(r: Float, roundness: Float): Float = max(r, 0.5f) * max(roundness, 0.05f) + 1.5f
 
     /** Полуширина узора (px) - vStrip.z шейдера: без запаса 1.5 px на сглаживание края ленты. */
     fun patternHalf(r: Float, roundness: Float): Float = max(r, 0.5f) * max(roundness, 0.05f)
 
-    /** Число линий «═» при полном радиусе кисти [fullR] (px): постоянно вдоль штриха, при слабом нажиме линии сходятся. */
-    fun lineCount(fullR: Float, roundness: Float, grainScale: Float): Int {
-        val full = max(patternHalf(fullR, roundness), 0.5f)
-        return max(2f, floor(2f * full / period(grainScale) + 0.5f)).toInt()
+    /**
+     * 0.8.21: период узора P (px) - от радиуса кисти без нажима [brushR] (постоянный по штриху), при неизвестном радиусе
+     * ([brushR] = 0) - от полуширины [hw] в точке. P = 2/5 полуширины при масштабе зерна 1.
+     */
+    fun period(brushR: Float, roundness: Float, grainScale: Float, hw: Float = 0f): Float {
+        val base = if (brushR > 0f) brushR * max(roundness, 0.05f) else hw
+        return max(2f * base * grainScale / 5f, 2f)
     }
+
+    /** Шаг прямоугольников «║» по длине пути (px). */
+    fun acrossStep(brushR: Float, roundness: Float, grainScale: Float): Float = max(period(brushR, roundness, grainScale) * 2.1f, 3f)
+
+    /** Число линий «═»: 6 при масштабе зерна 1 (как в Krita), постоянно вдоль штриха - при слабом нажиме линии сходятся. */
+    fun lineCount(grainScale: Float): Int = max(2f, floor(6f / max(grainScale, 0.05f) + 0.5f)).toInt()
 
     private fun fract(v: Float) = v - floor(v)
     private fun c01(v: Float) = v.coerceIn(0f, 1f)
@@ -66,47 +75,47 @@ object HatchMath {
     }
 
     /**
-     * ribbonPattern шейдера: покрытие узора в точке ([u], [v]) ленты полуширины [hw]; [prs] - нажим, [p] - период,
-     * [brushR] - радиус кисти без нажима (0 - неизвестен), [radius] - радиус штампа в этой точке.
+     * ribbonPattern шейдера: покрытие узора в точке ([u], [v]) ленты полуширины [hw]; [prs] - нажим, [p] - период ([period]),
+     * [grainScale] - uGrainScale (число линий «═»), [turnR]/[turnSide] - радиус поворота куска и сторона его центра
+     * (vTurn шейдера; 1e6/0 - прямо).
      */
-    fun pattern(mode: Int, u: Float, v: Float, hw: Float, prs: Float, p: Float, brushR: Float, radius: Float): Float {
+    fun pattern(
+        mode: Int, u: Float, v: Float, hw: Float, prs: Float, p: Float,
+        grainScale: Float = 1f, turnR: Float = 1e6f, turnSide: Float = 0f
+    ): Float {
         when (mode) {
             GrainGl.GL_HATCH_ALONG -> {
-                val full = if (brushR > 0f) brushR * hw / max(radius, 0.5f) else hw
-                val n = max(2f, floor(2f * full / p + 0.5f))
-                val gap = 2f * hw / n
-                val k = floor((v + hw) / gap).coerceIn(0f, n - 1f)
-                val c = (k + 0.5f) * gap - hw
-                val d = abs(v - c)
-                val lw = (gap * 0.2f).coerceIn(0.45f, 2.2f) * mix(0.6f, 1f, prs) * (0.8f + 0.4f * vnoise(u / 9f, k * 7.3f))
-                val line = c01(lw + 0.5f - d)
-                val dens = (0.72f + 0.28f * hash11(k)) * (0.62f + 0.38f * vnoise(u / 5f + k * 13.1f, k * 3.7f))
-                val start = hash11(k + 3f) * min(hw * 0.6f, 2f * p)
-                return line * dens * c01(u - start + 0.5f)
+                // 6 плотных ровных линий без фактуры; толщина - от ширины ленты и нажима
+                return alongLine(u, v, hw, prs, lineCount(grainScale))
             }
             GrainGl.GL_HATCH_ACROSS -> {
-                val pu = max(p * 1.7f, 3f)
+                val pu = max(p * 2.1f, 3f)
                 val m = floor(u / pu)
-                val du = u - (m + 0.5f) * pu
-                val bw = pu * 0.2f * mix(0.75f, 1f, prs)
-                val len = hw * (0.86f + 0.14f * hash11(m))
-                val cov = c01(bw + 0.5f - abs(du)) * c01(len + 0.5f - abs(v))
-                val g1 = vnoise((du + m * 3.7f) * 0.9f, v / 4.5f + m * 1.3f)
-                val g2 = vnoise(du * 1.7f + 11f, v * 0.6f + m * 7f)
-                val tex = smoothstep(0.18f, 0.62f, 0.65f * g1 + 0.35f * g2)
-                return cov * mix(0.3f, 1f, tex) * (0.8f + 0.2f * hash11(m + 5f))
+                val du = (u - (m + 0.5f) * pu) * max(1f - turnSide * v / max(turnR, 1f), 0f)
+                val bw = max(p * 0.36f * mix(0.75f, 1f, prs), 0.6f)
+                val cov = c01(bw + 0.5f - abs(du)) * c01(hw - 0.5f - abs(v) + 0.5f)
+                val blot = smoothstep(0.5f, 0.95f, vnoise(m * 7.31f + 2f, v / max(hw * 0.45f, 1f)))
+                return cov * (1f - 0.7f * blot)
             }
             GrainGl.GL_HATCH_CROSS -> {
                 val p2 = p * 1.41421356f
-                val s1 = (u + v) / p2; val s2 = (u - v) / p2
-                val d1 = abs(fract(s1) - 0.5f) * p; val d2 = abs(fract(s2) - 0.5f) * p
-                val lw = max(p * 0.12f * mix(0.6f, 1f, prs), 0.45f)
-                val l1 = c01(lw + 0.5f - d1) * (0.65f + 0.35f * vnoise((u - v) / 6f, floor(s1) * 3.1f))
-                val l2 = c01(lw + 0.5f - d2) * (0.65f + 0.35f * vnoise((u + v) / 6f, floor(s2) * 3.1f + 17f))
-                return max(l1, l2)
+                val d1 = abs(fract((u + v) / p2) - 0.5f) * p; val d2 = abs(fract((u - v) / p2) - 0.5f) * p
+                val lw = max(p * 0.12f * mix(0.5f, 1f, prs), 0.45f)
+                return max(c01(lw + 0.5f - d1), c01(lw + 0.5f - d2))
             }
         }
         return 1f
+    }
+
+    /** Линия «═» номер по [v]: [n] линий на ширину ленты 2·[hw]. */
+    fun alongLine(u: Float, v: Float, hw: Float, prs: Float, n: Int): Float {
+        val nn = max(n, 2).toFloat()
+        val gap = 2f * hw / nn
+        val k = floor((v + hw) / gap).coerceIn(0f, nn - 1f)
+        val d = abs(v - ((k + 0.5f) * gap - hw))
+        val lw = max(gap * 0.28f * mix(0.45f, 1f, prs), 0.45f)
+        val start = hash11(k + 3f) * min(hw * 0.3f, gap * 1.5f)
+        return c01(lw + 0.5f - d) * c01(u - start + 0.5f)
     }
 
     /** dabContinues из BrushExtPolicy.h: [b] продолжает штрих штампа [a]. */
@@ -155,7 +164,11 @@ object HatchMath {
     }
 
     /** Кусок ленты: 4 вершины (t, s): x, y и интерполируемые u, v, hw, flow, radius, prs. */
-    class Piece(val x: FloatArray, val y: FloatArray, val attr: Array<FloatArray>, val arc0: Float, val arc1: Float, val solo: Boolean)
+    class Piece(
+        val x: FloatArray, val y: FloatArray, val attr: Array<FloatArray>, val arc0: Float, val arc1: Float, val solo: Boolean,
+        /** 0.8.21: радиус поворота куска (px) и сторона центра поворота (+1/-1; 0 - прямо) - vTurn шейдера. */
+        val turnR: Float = 1e6f, val turnSide: Float = 0f
+    )
 
     /** Вершинный шейдер (uLink = 1) для пары [pr] (18 чисел с [o]); [maxBlend] - буфер копит максимум (uLinkCap). */
     fun piece(pr: FloatArray, o: Int, base: Float, roundness: Float, maxBlend: Boolean = true): Piece {
@@ -200,12 +213,20 @@ object HatchMath {
                 at[vtx][3] = f0; at[vtx][4] = r0; at[vtx][5] = pr0
             }
         }
-        return Piece(xs, ys, at, arc0, arc1, solo)
+        val dth = atan2(sin(rot1 - a0), cos(rot1 - a0))
+        val turnR = if (abs(dth) > 1e-4f) max(arc1 - arc0, 0f) / abs(dth) else 1e6f
+        val turnSide = if (abs(dth) > 1e-4f) sign(dth) else 0f
+        return Piece(xs, ys, at, arc0, arc1, solo, turnR, turnSide)
     }
 
     /** Фрагментный шейдер ленты: покрытие по интерполированным атрибутам [a] (u, v, hw, flow, radius, prs). */
-    fun fragment(mode: Int, a: FloatArray, pc: Piece, grainScale: Float, grainContrast: Float, brushR: Float, maxBlend: Boolean): Float {
+    fun fragment(
+        mode: Int, a: FloatArray, pc: Piece, grainScale: Float, grainContrast: Float, brushR: Float, maxBlend: Boolean,
+        roundness: Float = 1f
+    ): Float {
         val u = a[0]; val v = a[1]; val hw = max(a[2], 0.5f)
+        // 0.8.21: внутри крутого поворота - не дальше центра поворота (сухой маркер - как раньше)
+        if (mode != GrainGl.GL_RIBBON && pc.turnSide * v > pc.turnR) return 0f
         val prs = c01(a[5])
         var ends = 1f
         if (pc.solo) ends *= c01(u - (pc.arc0 - 1f) + 0.5f)
@@ -217,7 +238,7 @@ object HatchMath {
             val depth = grainContrast.coerceIn(0f, 2f) * 0.3f
             e * (1f - depth * (1f - st))
         } else {
-            c01(hw + 1f - abs(v)) * pattern(mode, u, v, hw, prs, max(8f * grainScale, 2f), brushR, a[4])
+            c01(hw + 1f - abs(v)) * pattern(mode, u, v, hw, prs, period(brushR, roundness, grainScale, hw), grainScale, pc.turnR, pc.turnSide)
         }
         return la * ends * a[3]
     }
@@ -250,7 +271,7 @@ object HatchMath {
                     val w2 = 1f - w0 - w1
                     if (w0 < -1e-5f || w1 < -1e-5f || w2 < -1e-5f) continue
                     for (f in 0 until 6) att[f] = w0 * pc.attr[t[0]][f] + w1 * pc.attr[t[1]][f] + w2 * pc.attr[t[2]][f]
-                    val a = fragment(mode, att, pc, grainScale, grainContrast, brushR, true)
+                    val a = fragment(mode, att, pc, grainScale, grainContrast, brushR, true, roundness)
                     val k = py * w + px
                     if (a > out[k]) out[k] = a
                 }

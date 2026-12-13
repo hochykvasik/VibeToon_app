@@ -42,6 +42,7 @@ out float vRadius;
 out float vAngle;
 out vec4 vStrip;
 flat out vec4 vSeg;
+flat out vec2 vTurn;   // 0.8.21: лента - радиус поворота куска (px) и сторона центра поворота (+1/-1)
 void main() {
     if (uLink == 0) {
         vec2 local = aQuad * 2.0 - 1.0;
@@ -52,6 +53,7 @@ void main() {
         vExt = aExt;
         vStrip = vec4(0.0);
         vSeg = vec4(0.0);
+        vTurn = vec2(1.0e6, 0.0);
         float cs = cos(aRot), sn = sin(aRot);
         vec2 off = local * (aDab.z + 1.5);
         vec2 p = aDab.xy + vec2(cs * off.x - sn * off.y, sn * off.x + cs * off.y);   // квад поворачивается, vLocal остаётся в осях штампа
@@ -93,6 +95,10 @@ void main() {
         p = end1 ? c1 : c0;
         vStrip = vec4(end1 ? aExt.y + fwd : arc0 - back, s * (end1 ? e1 : e0), (end1 ? r1 : r0) * k, 0.0);
         vSeg = vec4(arc0, aExt.y, solo, float(uLinkCap));
+        // 0.8.21: радиус поворота куска = путь / угол поворота; сечения по нормалям внутри поворота дальше этого радиуса
+        // заходят за центр поворота и перекрещиваются («загибание» в кашу) - фрагментный шейдер их отрезает
+        float dth = atan(sin(aRot - a0), cos(aRot - a0));
+        vTurn = abs(dth) > 1e-4 ? vec2(max(aExt.y - arc0, 0.0) / abs(dth), sign(dth)) : vec2(1.0e6, 0.0);
         vLocal = vec2(0.0, s);
         vRadius = end1 ? r1 : r0;
         vOpacity = end1 ? aDab.w : f0;
@@ -112,6 +118,7 @@ void main() {
         p = p0 + ax * u + nx * v;
         vStrip = vec4(u, v, len, 0.0);
         vSeg = vec4(len, r0, r1, 0.0);
+        vTurn = vec2(1.0e6, 0.0);
         vLocal = vec2(0.0);
         vRadius = r1;
         vOpacity = aDab.w;
@@ -169,10 +176,12 @@ uniform int uAux;                     // 0.8.19: 1 - vExt.y - путь штри�
 uniform float uPressureGrain;         // 0.8.19: «Нажим → зерно» (brushext::grainPressure)
 uniform float uGrainShade;            // 0.8.19: «Объём текстуры» - впадины зерна темнее цвета кисти
 uniform float uHatchSpacing;          // 0.8.19: базовый интервал кисти (шаг штампов штриховки «║»)
+uniform vec2 uGrainOff;               // 0.8.21: сдвиг зерна холста на штрих («Нажим → зерно»: слои угля и пастели копятся)
 uniform highp int uLink;              // 0.8.20: 0 - штампы, 1 - лента, 2 - капсула (см. kDabVert); highp - как в вершинном (иначе не линкуется)
 uniform float uBrushR;                // 0.8.20: радиус кисти без нажима (px; 0 - неизвестен) - число линий «═»
 in vec4 vStrip;
 flat in vec4 vSeg;
+flat in vec2 vTurn;
 out vec4 outColor;
 float hash11(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
 // 0.8.20: шум для карандашной фактуры штриховок (ячейки - целые координаты, значения 0..1)
@@ -188,43 +197,37 @@ float vnoise(vec2 p) {
 // prs - нажим, P - период линий. Модель на CPU - HatchMath.kt (менять вместе).
 float ribbonPattern(int mode, float u, float v, float hw, float prs, float P) {
     if (mode == 6) {
-        // «═»: N линий вдоль штриха (как грабли), N - от полной ширины кисти: при слабом нажиме лента уже и линии
-        // сходятся, а не пропадают; у каждой линии своя плотность, карандашная неровность и рваное начало
-        float full = uBrushR > 0.0 ? uBrushR * hw / max(vRadius, 0.5) : hw;
-        float N = max(2.0, floor(2.0 * full / P + 0.5));
+        // 0.8.21 (как «═» в Krita): 6 плотных ровных линий вдоль штриха, без фактуры на самих линиях. Толщина линий - от
+        // ширины ленты (размер кисти, нажим, скорость) и от нажима; при слабом нажиме/быстром штрихе - тоньше
+        float N = max(2.0, floor(6.0 / max(uGrainScale, 0.05) + 0.5));
         float gap = 2.0 * hw / N;
         float k = clamp(floor((v + hw) / gap), 0.0, N - 1.0);
-        float c = (k + 0.5) * gap - hw;
-        float d = abs(v - c);
-        float lw = clamp(gap * 0.2, 0.45, 2.2) * mix(0.6, 1.0, prs) * (0.8 + 0.4 * vnoise(vec2(u / 9.0, k * 7.3)));
-        float line = clamp(lw + 0.5 - d, 0.0, 1.0);
-        float dens = (0.72 + 0.28 * hash11(k)) * (0.62 + 0.38 * vnoise(vec2(u / 5.0 + k * 13.1, k * 3.7)));
-        float start = hash11(k + 3.0) * min(hw * 0.6, 2.0 * P);
-        return line * dens * clamp(u - start + 0.5, 0.0, 1.0);
+        float d = abs(v - ((k + 0.5) * gap - hw));
+        float lw = max(gap * 0.28 * mix(0.45, 1.0, prs), 0.45);
+        float start = hash11(k + 3.0) * min(hw * 0.3, gap * 1.5);
+        return clamp(lw + 0.5 - d, 0.0, 1.0) * clamp(u - start + 0.5, 0.0, 1.0);
     }
     if (mode == 7) {
-        // «║»: ряд прямоугольных штрихов с карандашной фактурой поперёк пути, шаг по длине пути; сечения ленты идут
-        // по нормали штриха - на изгибе штрихи поворачиваются вместе с ним, не накладываются и не рвутся
-        float Pu = max(P * 1.7, 3.0);
+        // 0.8.21 (как «║» в Krita): ряд плотных прямоугольников поперёк пути с мягкими светлыми пятнами внутри. Сечения
+        // ленты идут по нормали штриха - прямоугольники поворачиваются вместе с ним (и при ведении вверх). Шаг и ширина -
+        // от размера кисти; нажим - прозрачность (pressureOpacity) и длина (ширина ленты)
+        float Pu = max(P * 2.1, 3.0);
         float m = floor(u / Pu);
-        float du = u - (m + 0.5) * Pu;
-        float bw = Pu * 0.2 * mix(0.75, 1.0, prs);
-        float len = hw * (0.86 + 0.14 * hash11(m));
-        float cov = clamp(bw + 0.5 - abs(du), 0.0, 1.0) * clamp(len + 0.5 - abs(v), 0.0, 1.0);
-        float g1 = vnoise(vec2((du + m * 3.7) * 0.9, v / 4.5 + m * 1.3));
-        float g2 = vnoise(vec2(du * 1.7 + 11.0, v * 0.6 + m * 7.0));
-        float tex = smoothstep(0.18, 0.62, 0.65 * g1 + 0.35 * g2);
-        return cov * mix(0.3, 1.0, tex) * (0.8 + 0.2 * hash11(m + 5.0));
+        // путь u на расстоянии v от середины сжат/растянут поворотом - пересчёт в настоящее расстояние: прямоугольник
+        // остаётся прямоугольником на изгибе, а не клином
+        float du = (u - (m + 0.5) * Pu) * max(1.0 - vTurn.y * v / max(vTurn.x, 1.0), 0.0);
+        float bw = max(P * 0.36 * mix(0.75, 1.0, prs), 0.6);
+        float cov = clamp(bw + 0.5 - abs(du), 0.0, 1.0) * clamp(hw - 0.5 - abs(v) + 0.5, 0.0, 1.0);
+        float blot = smoothstep(0.5, 0.95, vnoise(vec2(m * 7.31 + 2.0, v / max(hw * 0.45, 1.0))));
+        return cov * (1.0 - 0.7 * blot);
     }
     if (mode == 8) {
-        // перекрёстная: диагонали ±45° в координатах штриха (сетка изгибается вместе со штрихом), карандашная неровность
+        // 0.8.21: диагонали ±45° в координатах штриха, период - от размера кисти (на большой кисти не «волоски»),
+        // ровные линии без шума - пересечения чистые; нажим - толщина
         float P2 = P * 1.41421356;
-        float s1 = (u + v) / P2, s2 = (u - v) / P2;
-        float d1 = abs(fract(s1) - 0.5) * P, d2 = abs(fract(s2) - 0.5) * P;
-        float lw = max(P * 0.12 * mix(0.6, 1.0, prs), 0.45);
-        float l1 = clamp(lw + 0.5 - d1, 0.0, 1.0) * (0.65 + 0.35 * vnoise(vec2((u - v) / 6.0, floor(s1) * 3.1)));
-        float l2 = clamp(lw + 0.5 - d2, 0.0, 1.0) * (0.65 + 0.35 * vnoise(vec2((u + v) / 6.0, floor(s2) * 3.1 + 17.0)));
-        return max(l1, l2);
+        float d1 = abs(fract((u + v) / P2) - 0.5) * P, d2 = abs(fract((u - v) / P2) - 0.5) * P;
+        float lw = max(P * 0.12 * mix(0.5, 1.0, prs), 0.45);
+        return max(clamp(lw + 0.5 - d1, 0.0, 1.0), clamp(lw + 0.5 - d2, 0.0, 1.0));
     }
     return 1.0;
 }
@@ -251,6 +254,9 @@ void main() {
     if (uLink == 1) {
         // 0.8.20: лента (штриховки, сухой маркер): край - по полуширине со сглаживанием, концы куска - по пути
         float u = vStrip.x, v = vStrip.y, hw = max(vStrip.z, 0.5);
+        // 0.8.21: внутри крутого поворота часть ленты за центром поворота не рисуется - линии сходятся, а не перекрещиваются
+        // (у сухого маркера - как в 0.8.20)
+        if (uGrainMode != 9 && vTurn.y * v > vTurn.x) discard;
         float ends = 1.0;
         if (vSeg.z > 0.5) ends *= clamp(u - (vSeg.x - 1.0) + 0.5, 0.0, 1.0);   // открытое начало штриха
         // конец куска: сглаживание только в запасе за концом (он лежит под следующим куском, максимум прячет перекрытие).
@@ -267,7 +273,9 @@ void main() {
             tone = 1.0 - uGrainShade * 0.35 * (1.0 - st);
         } else {
             float edge = clamp(hw + 1.0 - abs(v), 0.0, 1.0);
-            la = edge * ribbonPattern(uGrainMode, u, v, hw, prs, max(8.0 * uGrainScale, 2.0));
+            // 0.8.21: период узора - от радиуса кисти без нажима (постоянный по штриху: узор не «плывёт» от нажима)
+            float base = uBrushR > 0.0 ? uBrushR * max(uRoundness, 0.05) : hw;
+            la = edge * ribbonPattern(uGrainMode, u, v, hw, prs, max(2.0 * base * uGrainScale / 5.0, 2.0));
         }
         float a = la * ends * vOpacity;
         if (uPatMode == 1) {
@@ -354,6 +362,9 @@ void main() {
             float cs = cos(vAngle), sn = sin(vAngle);
             guv = vec2(cs * vWorld.x - sn * vWorld.y, sn * vWorld.x + cs * vWorld.y);
         }
+        // 0.8.21: у кистей «Нажим → зерно» (уголь, пастель) зерно холста сдвигается на каждый штрих: повторный проход
+        // ложится в другие впадины и наслаивается, а не повторяет те же дыры (эффект «стирания»/штампа)
+        if (uPressureGrain > 0.0 && (uGrainMode == 2 || uGrainMode == 3)) guv += uGrainOff;
         vec2 uv = (uGrainMode == 1 || uGrainMode == 4) ? vLocal * (vRadius + 1.5) / (uGrainSize * uGrainScale) + 0.5 : guv / (uGrainSize * uGrainScale);
         // 0.8.19: 5 - в координатах штриха (путь + X штампа, поперёк): соседние штампы берут то же зерно
         if (uGrainMode == 5) uv = vec2(arc + qq.x, qq.y) / (uGrainSize * uGrainScale);
@@ -361,14 +372,18 @@ void main() {
         g = clamp((g - 0.5) * uGrainContrast + 0.5, 0.0, 1.0);
         tone = 1.0 - uGrainShade * 0.5 * (1.0 - g);   // 0.8.19: объём - впадины темнее (brushext::grainTone)
         if (uPressureGrain > 0.0) {
-            // 0.8.19: нажим -> зерно (brushext::grainPressure): слабый - рассыпчато, к краю штампа ещё реже; сильный - насыщенно
-            float crumb = uPressureGrain * clamp((1.0 - prs) + (1.0 - clamp(a, 0.0, 1.0)) * 0.6, 0.0, 1.0);
-            float lo = 0.6 * crumb;
-            float hi = lo + (1.0 - 0.7 * crumb);
-            g = clamp((g - lo) / (hi - lo), 0.0, 1.0);
-            g = g + (1.0 - g) * (0.4 * uPressureGrain * prs);
+            // 0.8.21: нажим -> зерно как «вычитание» текстуры в Krita (brushext::grainPressure): покрытие = форма штампа минус
+            // глубина впадин. Слабый нажим - рассыпчато и прозрачно; сильный - у угля (объём 0) середина плотная, мягкий
+            // край рассыпается на «пылинки»; у пастели («Объём» - доля фактуры при сильном нажиме) фактура остаётся
+            tone = 1.0;
+            float kg = clamp(uPressureGrain, 0.0, 1.0);
+            float sh = clamp(uGrainShade, 0.0, 1.0);
+            float depth = 1.0 + 0.2 * kg - kg * prs * (0.95 - 0.35 * sh);
+            float gain = 1.0 + kg * prs * (0.6 - 0.45 * sh);
+            a = clamp((clamp(a, 0.0, 1.0) - (1.0 - g) * depth) * gain, 0.0, 1.0);
+        } else {
+            a *= mix(g, 1.0, uGrainShade);   // 0.8.19: с объёмом густая краска закрывает впадины (brushext::grainAlpha)
         }
-        a *= mix(g, 1.0, uGrainShade);   // 0.8.19: с объёмом густая краска закрывает впадины (brushext::grainAlpha)
     }
     if (uType != 3) a *= vOpacity;   // 0.8.17: у обводки поле не масштабируется (иначе кайма «плавает»)
     if (a <= 0.0) discard;
@@ -531,6 +546,7 @@ bool Renderer::paintInit() {
     uDabX_.linkRound = glGetUniformLocation(progDab_, "uLinkRound");
     uDabX_.linkCap = glGetUniformLocation(progDab_, "uLinkCap");
     uDabX_.brushR = glGetUniformLocation(progDab_, "uBrushR");
+    uDabX_.grainOff = glGetUniformLocation(progDab_, "uGrainOff");   // 0.8.21
     glGenVertexArrays(1, &dabVao_);
     glBindVertexArray(dabVao_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);   // единичный квадрат
@@ -874,6 +890,7 @@ void Renderer::paintDrawDabs(int mode, const float color[3], const BrushPreset& 
     glUniform1f(uDabX_.linkRound, pr.roundness);
     glUniform1i(uDabX_.linkCap, maxBlend ? 1 : 0);
     glUniform1f(uDabX_.brushR, x.brushRadius);
+    glUniform2f(uDabX_.grainOff, grainOff_[0], grainOff_[1]);   // 0.8.21: сдвиг зерна холста этого штриха
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, tipOn ? pr.tipTex : 0);
     glUniform1i(uDabX_.tip, 1);
@@ -1070,6 +1087,7 @@ bool Renderer::paintBegin(int layerId, int mode, float opacity, bool alphaLock, 
     paintMode_ = mode;
     paintPreset_ = preset;
     strokeChain_.reset();   // 0.8.20: новый штрих - концов прошлых штрихов нет
+    brushext::grainOffset(++strokeSerial_, grainOff_);   // 0.8.21: свой сдвиг зерна холста на каждый штрих
     paintOpacity_ = std::min(1.f, std::max(0.f, opacity));
     paintAlphaLock_ = alphaLock;
     paintPreset_.hardness = std::min(1.f, std::max(0.f, preset.hardness));
@@ -1463,7 +1481,10 @@ bool Renderer::brushPreview(int mode, float r, float g, float b, const BrushPres
         const int pm = mode == 2 ? 0 : mode;
         const float col[3] = {mode == 2 ? 0.f : r, mode == 2 ? 0.f : g, mode == 2 ? 0.f : b};
         BrushPreset p = preset;
+        const float keepOff[2] = {grainOff_[0], grainOff_[1]};   // 0.8.21: превью - без сдвига зерна, штрих холста не меняется
+        grainOff_[0] = grainOff_[1] = 0.f;
         paintDrawDabs(pm, col, p, dabs, count, w, h);
+        grainOff_[0] = keepOff[0]; grainOff_[1] = keepOff[1];
         out.assign(static_cast<size_t>(w) * h * 4, 0);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
@@ -1597,7 +1618,10 @@ bool Renderer::brushSandbox(int mode, float r, float g, float b, const BrushPres
         glClearColor(0.f, 0.f, 0.f, 0.f);
         glClear(GL_COLOR_BUFFER_BIT);
         BrushPreset p = preset;
+        const float keepOff[2] = {grainOff_[0], grainOff_[1]};   // 0.8.21: у каждого пробного мазка свой сдвиг зерна (как на холсте)
+        brushext::grainOffset(static_cast<uint32_t>(s + 1), grainOff_);
         paintDrawDabs(pm, col, p, dabs + static_cast<size_t>(a) * kDabStride, e - a, w, h);
+        grainOff_[0] = keepOff[0]; grainOff_[1] = keepOff[1];
         glBindFramebuffer(GL_FRAMEBUFFER, t.canvasFbo);
         sandBakeStroke(t.strokeTex, preset.ext.blend, op, w, h, nullptr, outlineOf(preset, mode), col);
     }
@@ -1636,6 +1660,7 @@ bool Renderer::brushSandboxLive(int mode, float r, float g, float b, const Brush
         glBindFramebuffer(GL_FRAMEBUFFER, sand_.strokeFbo);
         glClear(GL_COLOR_BUFFER_BIT);
         sandChain_.reset();   // 0.8.20
+        ++sandSerial_;        // 0.8.21: новый пробный мазок - свой сдвиг зерна
     }
     const float op = std::isfinite(opacity) ? std::min(1.f, std::max(0.f, opacity)) : 1.f;
     if (dabs && count > 0) {
@@ -1643,7 +1668,10 @@ bool Renderer::brushSandboxLive(int mode, float r, float g, float b, const Brush
         const float col[3] = {mode == 2 ? 0.f : r, mode == 2 ? 0.f : g, mode == 2 ? 0.f : b};
         glBindFramebuffer(GL_FRAMEBUFFER, sand_.strokeFbo);
         BrushPreset p = preset;
+        const float keepOff[2] = {grainOff_[0], grainOff_[1]};
+        brushext::grainOffset(sandSerial_, grainOff_);
         paintDrawDabs(pm, col, p, dabs, count, w, h, &sandChain_);
+        grainOff_[0] = keepOff[0]; grainOff_[1] = keepOff[1];
         int x0 = w, y0 = h, x1 = 0, y1 = 0;
         if (linkDrawn_ && linkBox_[2] >= linkBox_[0]) {   // 0.8.20: кусок от предыдущего штампа
             x0 = static_cast<int>(std::floor(linkBox_[0])); y0 = static_cast<int>(std::floor(linkBox_[1]));

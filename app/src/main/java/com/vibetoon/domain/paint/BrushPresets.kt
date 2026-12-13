@@ -64,13 +64,15 @@ object BrushPresets {
         ),
         // 0.8.20: штриховки - лента между соседними штампами (GrainGl.linked): «═» - цельные линии вдоль штриха, при слабом
         // нажиме лента уже (линии сходятся) и прозрачнее; «║» - ряд прямоугольных карандашных штрихов поперёк пути,
-        // которые поворачиваются вместе со штрихом. Шаг 0.06 - куски ленты короткие, изгиб плавный
+        // которые поворачиваются вместе со штрихом. Шаг 0.06 - куски ленты короткие, изгиб плавный.
+        // 0.8.21 (как в Krita): узор - от размера кисти, без фактуры на линиях; «═» - 6 плотных линий, «║» - плотные
+        // прямоугольники с мягкими светлыми пятнами; слабый нажим или быстрый штрих - лента уже (speedSize 60)
         BrushPreset(
             "hline", "Штриховка ═",
             BrushParams(
                 size = 70f, spacing = HATCH_SPACING, minSizePercent = 0.55f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
                 grain = GrainKind.HLINES, grainMode = GrainMode.MOVING, rotation = DabRotation.TRAJECTORY, presetId = "hline",
-                ext = BrushExtras(pressureOpacity = 0.5f)
+                ext = BrushExtras(pressureOpacity = 0.5f, speedSize = HATCH_SPEED_SIZE)
             )
         ),
         BrushPreset(
@@ -78,7 +80,7 @@ object BrushPresets {
             BrushParams(
                 size = 70f, spacing = HATCH_SPACING, minSizePercent = 0.6f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
                 grain = GrainKind.VLINES, grainMode = GrainMode.MOVING, rotation = DabRotation.TRAJECTORY, presetId = "vline",
-                ext = BrushExtras(pressureOpacity = 0.6f)
+                ext = BrushExtras(pressureOpacity = 0.6f, speedSize = HATCH_SPEED_SIZE)
             )
         )
     )
@@ -94,6 +96,9 @@ object BrushPresets {
 
     /** 0.8.20: шаг штампов штриховок-лент: кусок ленты около 5 px у кисти 70 px - изгиб без изломов линий. */
     const val HATCH_SPACING = 0.06f
+
+    /** 0.8.21: «Скорость → толщина» штриховок: быстрый штрих - лента до 0.6 ширины (линии тоньше), как в Krita. */
+    const val HATCH_SPEED_SIZE = 60
 
     val added0817: List<BrushPreset> = listOf(
         // 0.8.19: шаг 0.1 вместо 0.06 - на 40 % меньше штампов у быстрого штриха пером; край поля - объединение кругов,
@@ -119,9 +124,10 @@ object BrushPresets {
             presetId = "gpen", ext = BrushExtras(startThickness = 0.1f, startLengthPx = 30f, endThickness = 0.05f, endLengthPx = 60f, pressureGamma = 1.3f))),
         // 0.8.18: пастель (мел) - белые крапинки по всему мазку, зерно неподвижно на холсте (без дыр кусками).
         // 0.8.19: слабый нажим - рассыпчато и зернисто, сильный - насыщенно («Нажим → зерно», «Нажим → непрозрачность»)
+        // 0.8.21: «Объём» 0.7 - при сильном нажиме мелкое зерно остаётся (насыщеннее, но не плоско), слабый - прозрачнее
         BrushPreset("chalk", "Пастель", BrushParams(size = 34f, spacing = 0.08f, minSizePercent = 0.6f, flow = 0.95f, hardness = 0.7f, mode = StrokeMode.CAP_OPACITY,
             grain = GrainKind.CHALK, grainMode = GrainMode.CANVAS, grainScale = 1f, grainContrast = 1.1f, presetId = "chalk",
-            ext = BrushExtras(jitterSize = 0.06f, pressureGrain = 1f, pressureOpacity = 0.4f))),
+            ext = BrushExtras(jitterSize = 0.06f, pressureGrain = 1f, grainShade = 0.7f, pressureOpacity = 0.4f))),
         // 0.8.18: гуашь - плотный укрывистый мазок, волокна щетины и рваный фактурный край (встроенный кончик).
         // 0.8.19: объём - следы щетины по пути штриха как рельеф (впадины темнее), краска остаётся плотной
         BrushPreset("gouache", "Гуашь", BrushParams(size = 46f, spacing = 0.05f, minSizePercent = 0.75f, flow = 1f, opacity = 1f, hardness = 0.9f,
@@ -133,8 +139,11 @@ object BrushPresets {
         // закрашиваются повторными штампами; сильный - плотнее и темнее (нажим меняет зерно и непрозрачность)
         // 0.8.20: накопление «поверх» закрашивало просветы зерна повторными штампами - ровный «акриловый» слой. Теперь
         // максимум: просветы зерна остаются просветами при любом числе штампов, рассыпчатость и плотность - от нажима
+        // 0.8.21 (как в Krita): зерно «вычитается» из формы штампа - сильный нажим даёт плотную середину, мягкий край
+        // рассыпается на «пылинки»; у каждого штриха зерно бумаги сдвинуто - повторный штрих наслаивается, а не «стирает»
+        // и не повторяет те же дыры. Зерно мельче (0.45) - крошка, а не пятна
         BrushPreset("charcoal", "Уголь", BrushParams(size = 28f, spacing = 0.06f, minSizePercent = 0.45f, flow = 0.9f, hardness = 0.6f, mode = StrokeMode.CAP_OPACITY,
-            grain = GrainKind.PENCIL, grainMode = GrainMode.CANVAS, grainScale = 0.8f, grainContrast = 1.5f, presetId = "charcoal",
+            grain = GrainKind.PENCIL, grainMode = GrainMode.CANVAS, grainScale = 0.45f, grainContrast = 1.3f, presetId = "charcoal",
             ext = BrushExtras(tipId = BuiltinBrushTextures.CHARCOAL.id, tipStrength = 1f, jitterSize = 0.1f, pressureGrain = 1f, pressureOpacity = 0.55f,
                 startThickness = 0.5f, startLengthPx = 30f, endThickness = 0.4f, endOpacity = 0.5f, endLengthPx = 60f))),
         BrushPreset("splatter", "Брызги", BrushParams(size = 60f, spacing = 0.6f, minSizePercent = 0.3f, hardness = 0.9f, mode = StrokeMode.CAP_OPACITY, presetId = "splatter",
@@ -144,7 +153,7 @@ object BrushPresets {
         // 0.8.20: лента между штампами - сетка цельная, без наложенных копий; слабый нажим - прозрачнее и тоньше
         BrushPreset("crosshatch", "Перекрёстная штриховка", BrushParams(size = 70f, spacing = HATCH_SPACING, minSizePercent = 1f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
             grain = GrainKind.CROSSHATCH, grainMode = GrainMode.MOVING, rotation = DabRotation.TRAJECTORY, grainContrast = 1.6f, presetId = "crosshatch",
-            ext = BrushExtras(pressureOpacity = 0.5f))),
+            ext = BrushExtras(pressureOpacity = 0.5f, speedSize = HATCH_SPEED_SIZE))),
         BrushPreset("soft_glow", "Мягкое свечение", BrushParams(size = 90f, spacing = 0.1f, minSizePercent = 0.5f, flow = 0.22f, opacity = 0.85f, hardness = 0f,
             mode = StrokeMode.ACCUMULATE, presetId = "soft_glow", ext = BrushExtras(blend = BrushBlend.ADD))),
         BrushPreset("ribbon", "Лента", BrushParams(size = 32f, spacing = 0.04f, minSizePercent = 0.6f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,

@@ -114,7 +114,7 @@ class Release0820Test {
             var worst = 0f
             for (y in (y0 - hw + 2f).toInt()..(y0 + hw - 2f).toInt()) for (x in 80..300) {
                 val u = x + 0.5f - x0; val v = y + 0.5f - y0
-                val ref = HatchMath.pattern(GrainGl.mode(q), u, v, hw, 1f, HatchMath.period(q.grainScale), q.size / 2f, q.size / 2f)
+                val ref = HatchMath.pattern(GrainGl.mode(q), u, v, hw, 1f, HatchMath.period(q.size / 2f, q.roundness, q.grainScale), q.grainScale)
                 worst = max(worst, abs(img[y * 420 + x] - ref * q.flow.coerceAtMost(1f)))
             }
             assertTrue("$id: отличие от цельного узора $worst", worst < 0.03f)
@@ -128,7 +128,7 @@ class Release0820Test {
         val w = 300
         val img = raster(q, d, w, w)
         val hw = HatchMath.patternHalf(q.size / 2f, q.roundness)
-        val n = HatchMath.lineCount(q.size / 2f, q.roundness, q.grainScale)
+        val n = HatchMath.lineCount(q.grainScale)
         val gap = 2f * hw / n
         assertTrue("линий $n", n in 6..12)   // как в Krita: несколько тонких параллельных линий
         fun at(rho: Float, t: Float): Float {
@@ -157,7 +157,7 @@ class Release0820Test {
         val d = strokeOf(q, line(200f, 380f, 0f, -5f, 66), pen = true)
         val img = raster(q, d, 400, 400)
         val hw = HatchMath.patternHalf(q.size / 2f, q.roundness)
-        val n = HatchMath.lineCount(q.size / 2f, q.roundness, q.grainScale)
+        val n = HatchMath.lineCount(q.grainScale)
         val gap = 2f * hw / n
         for (k in 0 until n) {
             val x = (200f + (k + 0.5f) * gap - hw).toInt()
@@ -174,7 +174,7 @@ class Release0820Test {
             if (c >= 0.15f && prev < 0.05f) peaks++
             if (c >= 0.15f || c < 0.05f) prev = c
         }
-        val expected = 260f / HatchMath.acrossStep(v.grainScale)
+        val expected = 260f / HatchMath.acrossStep(v.size / 2f, v.roundness, v.grainScale)
         assertTrue("вверх: штрихов $peaks, ожидалось ~$expected", abs(peaks - expected) <= 2f)
         // прямоугольник, а не овал: на оси и у края ленты штрих одной ширины
         for (y in 120..300) {
@@ -187,7 +187,7 @@ class Release0820Test {
 
     @Test fun verticalHatchRectanglesEachDrawnOnceAndBendWithTheArc() {
         val q = p("vline")
-        val pu = HatchMath.acrossStep(q.grainScale)
+        val pu = HatchMath.acrossStep(q.size / 2f, q.roundness, q.grainScale)
         val d = strokeOf(q, line(20f, 200f, 5f, 0f, 160))
         val pr = HatchMath.pairs(d)
         val n = d.size / S
@@ -220,16 +220,16 @@ class Release0820Test {
         assertTrue("штрихов $peaks, ожидалось ~$expected", abs(peaks - expected) <= expected * 0.1f + 2f)
         // прямоугольник с карандашной фактурой: ширина одна по всей длине, внутри - неровный тон, но без дыр
         val hw = HatchMath.patternHalf(q.size / 2f, q.roundness)
-        fun width(v: Float): Int = (0 until (pu * 10).toInt()).count { HatchMath.pattern(GrainGl.GL_HATCH_ACROSS, 3 * pu + it / 10f, v, hw, 1f, HatchMath.period(q.grainScale), 0f, 0f) > 0.05f }
+        fun width(v: Float): Int = (0 until (pu * 10).toInt()).count { HatchMath.pattern(GrainGl.GL_HATCH_ACROSS, 3 * pu + it / 10f, v, hw, 1f, HatchMath.period(q.size / 2f, q.roundness, q.grainScale)) > 0.05f }
         assertEquals(width(0f).toFloat(), width(0.6f * hw).toFloat(), 2f)
-        val inside = (0 until 40).map { HatchMath.pattern(GrainGl.GL_HATCH_ACROSS, 3.5f * pu, -0.7f * hw + it * 0.035f * hw, hw, 1f, HatchMath.period(q.grainScale), 0f, 0f) }
+        val inside = (0 until 40).map { HatchMath.pattern(GrainGl.GL_HATCH_ACROSS, 3.5f * pu, -0.7f * hw + it * 0.035f * hw, hw, 1f, HatchMath.period(q.size / 2f, q.roundness, q.grainScale)) }
         assertTrue("без дыр", inside.min() > 0.2f)
-        assertTrue("фактура карандаша", inside.max() - inside.min() > 0.1f)
+        // 0.8.21: вместо карандашной фактуры - мягкие светлые пятна (Release0821Test), здесь только «без дыр»
     }
 
     @Test fun crossHatchGridBendsWithTheStrokeWithoutMush() {
         val q = p("crosshatch")
-        val period = HatchMath.period(q.grainScale)
+        val period = HatchMath.period(q.size / 2f, q.roundness, q.grainScale)
         val c = 150f; val rr = 90f
         val d = strokeOf(q, arc(c, rr, 4.4f))
         val img = raster(q, d, 300, 300)
@@ -274,7 +274,7 @@ class Release0820Test {
         val img = raster(q, d, 400, 200)
         var lines = 0; var prev = 0f
         for (y in 40..160) { val c = img[y * 400 + 200]; if (c > 0.2f && prev <= 0.2f) lines++; prev = c }
-        assertEquals(HatchMath.lineCount(q.size / 2f, q.roundness, q.grainScale), lines)
+        assertEquals(HatchMath.lineCount(q.grainScale), lines)
     }
 
     // ================================================================ 2. «Нажим → прозрачность»
@@ -369,7 +369,7 @@ class Release0820Test {
     @Test fun charcoalIsCrumblyNotFlatAndPastelSaturatesWithPressure() {
         val ch = p("charcoal")
         assertEquals("максимум: просветы зерна не закрашиваются повторными штампами", StrokeMode.CAP_OPACITY, ch.mode)
-        assertTrue(ch.ext.pressureGrain >= 1f && ch.ext.pressureOpacity >= 0.5f && ch.grainContrast >= 1.4f)
+        assertTrue(ch.ext.pressureGrain >= 1f && ch.ext.pressureOpacity >= 0.5f && ch.grainContrast >= 1.25f)   // 0.8.21: 1.3, мельче зерно
         val chalk = p("chalk")
         assertTrue(chalk.ext.pressureGrain >= 1f && chalk.ext.pressureOpacity >= 0.4f)
         for (q in listOf(ch, chalk)) {
