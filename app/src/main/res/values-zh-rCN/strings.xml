@@ -3850,4 +3850,5 @@
     <string name="ui_key_action_row_graph_icon">关键帧操作栏（图表图标）</string>
     <string name="ui_key_action_row_icon">关键帧操作栏（图标）</string>
     <string name="ui_2d_controller_window_header">2D 控制器窗口标题栏</string>
+    <string name="ui_g_pen">G笔</string>
 </resources>

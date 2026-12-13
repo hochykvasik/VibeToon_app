@@ -3802,6 +3802,7 @@ This is a beta feature: “Settings” → “2D Parameter Controller (Beta)”.
 key action row (graph icon)|キーの操作行（グラフのアイコン）
 key action row (icon)|キーの操作行（アイコン）
 2D controller window header|2D コントローラーのウィンドウのヘッダー
+G-Pen|Gペン
 """
 
 JA_BY_RU = r"""

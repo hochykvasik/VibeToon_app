@@ -92,7 +92,7 @@ object BrushPresets {
         BrushPreset("dry_marker", "Сухой маркер", BrushParams(size = 30f, spacing = 0.1f, minSizePercent = 0.8f, flow = 0.9f, hardness = 1f, mode = StrokeMode.CAP_OPACITY,
             shape = BrushShape.SQUARE, roundness = 0.35f, rotation = DabRotation.TRAJECTORY, grain = GrainKind.PENCIL, grainMode = GrainMode.CANVAS,
             grainScale = 1.5f, grainContrast = 1.8f, presetId = "dry_marker")),
-        BrushPreset("gpen", "G-Pen", BrushParams(size = 12f, spacing = 0.05f, minSizePercent = 0.02f, hardness = 1f, mode = StrokeMode.CAP_OPACITY, taperPx = 24f,
+        BrushPreset("gpen", "G-перо", BrushParams(size = 12f, spacing = 0.05f, minSizePercent = 0.02f, hardness = 1f, mode = StrokeMode.CAP_OPACITY, taperPx = 24f,
             presetId = "gpen", ext = BrushExtras(startThickness = 0.1f, startLengthPx = 30f, endThickness = 0.05f, endLengthPx = 60f, pressureGamma = 1.3f))),
         BrushPreset("chalk", "Мел", BrushParams(size = 32f, spacing = 0.12f, minSizePercent = 0.6f, flow = 0.9f, hardness = 0.8f, mode = StrokeMode.CAP_OPACITY,
             rotation = DabRotation.RANDOM, grain = GrainKind.PAPER, grainMode = GrainMode.CANVAS, grainScale = 1.6f, grainContrast = 2.6f, presetId = "chalk")),

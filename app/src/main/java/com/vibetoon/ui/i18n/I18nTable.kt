@@ -3439,6 +3439,7 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "строка действий с ключами (значок графика)" to R.string.ui_key_action_row_graph_icon,
     "строка действий с ключами (значок)" to R.string.ui_key_action_row_icon,
     "шапка окна 2D-контроллера" to R.string.ui_2d_controller_window_header,
+    "G-перо" to R.string.ui_g_pen,
 )
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
