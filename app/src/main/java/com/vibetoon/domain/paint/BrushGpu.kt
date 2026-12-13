@@ -18,7 +18,12 @@ object BrushGpu {
     const val PAT_OFF_Y = 10
     const val PAT_SMOOTHING = 11
     const val HSV = 12
+    /** 0.8.17: «Обводка» - доля радиуса под кайму и насколько она темнее (brushext::kOutlineRing/kOutlineDark). */
+    const val OUTLINE_RING = 13
+    const val OUTLINE_DARK = 14
     const val COUNT = 16
+    const val DEFAULT_OUTLINE_RING = 0.32f
+    const val DEFAULT_OUTLINE_DARK = 0.5f
 
     /** Что уходит в нативный код перед paintBegin/brushPreview. */
     class Gpu(val ext: FloatArray, val tip: BrushTexture?, val pattern: BrushTexture?) {
@@ -41,7 +46,7 @@ object BrushGpu {
         val erase = p.mode == StrokeMode.ERASE
         val hsv = !erase && (e.jitterHue > 0f || e.jitterSaturation > 0f || e.jitterBrightness > 0f)
         val blend = if (erase) BrushBlend.NORMAL else e.blend
-        val type = if (e.type == BrushType.DUAL && pattern == null) BrushType.MONO else e.type
+        val type = if ((e.type == BrushType.DUAL && pattern == null) || (e.type == BrushType.OUTLINE && erase)) BrushType.MONO else e.type
         if (tip == null && pattern == null && !hsv && blend == BrushBlend.NORMAL && type == BrushType.MONO) return null
         val v = FloatArray(COUNT)
         v[TIP_STRENGTH] = if (tip != null) e.tipStrength.coerceIn(0f, 1f) else 0f
@@ -57,6 +62,8 @@ object BrushGpu {
         v[PAT_OFF_Y] = e.patternOffsetY
         v[PAT_SMOOTHING] = e.patternSmoothing
         v[HSV] = if (hsv) 1f else 0f
+        v[OUTLINE_RING] = DEFAULT_OUTLINE_RING
+        v[OUTLINE_DARK] = DEFAULT_OUTLINE_DARK
         return Gpu(v, tip, pattern)
     }
 }

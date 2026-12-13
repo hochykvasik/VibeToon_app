@@ -35,7 +35,7 @@ int main() {
         const Ext x = unpack(b, kCount);
         assert(x.tipStrength == 0.f);            // NaN -> нет кончика
         assert(x.shapeSmoothing == 1.f);         // бесконечность -> по умолчанию
-        assert(x.type == 2 && x.blend == 0);     // за пределами - к краю диапазона
+        assert(x.type == 3 && x.blend == 0);     // за пределами - к краю диапазона (0.8.17: 3 - обводка)
         assert(x.patMode == 0);                  // NaN -> узора нет
         assert(x.patStrength == 1.f && x.patLower == 0.f && near(x.patScale, 0.1f) && x.patAngle == 0.f);
         assert(x.patOffX == 4096.f && x.patOffY == -4096.f && x.patSmoothing == 1.f && x.hsv == 1);
@@ -96,6 +96,61 @@ int main() {
         assert(pickEvict(e, 100, 200, 4) == 2);
         std::vector<CacheEntry> busy = {{7, 1}, {8, 2}};
         assert(pickEvict(busy, 7, 8, 2) == -1);
+    }
+    // 6. 0.8.17: «Обводка». Поле - максимум «конусов» штампов (GL_MAX); круг одним штрихом с перекрытием начала и конца:
+    //    внутри мазка (ближе r*(1-ring) к осевой) - только цвет кисти, кайма - лишь у внешнего контура объединения,
+    //    без внутренних линий и завитков на перекрытии; кайма темнее того же оттенка.
+    {
+        assert(outlineUsesMax(kTypeOutline, 0) && outlineUsesMax(kTypeOutline, 1) && !outlineUsesMax(kTypeOutline, 2));
+        assert(!outlineUsesMax(0, 0) && !outlineUsesMax(1, 1));
+        float v[kCount] = {};
+        v[kType] = 3.f; v[kOutlineRing] = 0.3f; v[kOutlineDark] = 0.5f;
+        const Ext e = unpack(v, kCount);
+        assert(e.type == kTypeOutline && near(e.outlineRing, 0.3f) && near(e.outlineDark, 0.5f));
+        float bad[kCount] = {};
+        bad[kOutlineRing] = 5.f; bad[kOutlineDark] = -1.f;
+        const Ext b2 = unpack(bad, kCount);
+        assert(near(b2.outlineRing, 0.9f) && near(b2.outlineDark, 0.f));
+        const float fill[3] = {0.2f, 0.6f, 1.0f};
+        float ring[3];
+        outlineRingColor(fill, 0.5f, ring);
+        assert(near(ring[0], 0.1f) && near(ring[1], 0.3f) && near(ring[2], 0.5f));   // тот же оттенок, темнее
+        const int N = 140; const float cx = 70.f, cy = 70.f, R = 40.f, r = 16.f;
+        static float field[N][N];
+        for (auto& row : field) for (float& f : row) f = 0.f;
+        // штрих по кругу 0..400 градусов: 40 градусов перекрытия начала и конца
+        for (float deg = 0.f; deg <= 400.f; deg += 1.f) {
+            const float a = deg * 3.14159265f / 180.f;
+            const float dx = cx + R * std::cos(a), dy = cy + R * std::sin(a);
+            for (int y = 0; y < N; ++y) for (int x = 0; x < N; ++x) {
+                const float d = std::hypot(x - dx, y - dy);
+                const float cone = std::max(0.f, 1.f - d / r);
+                field[y][x] = std::max(field[y][x], cone);   // GL_MAX
+            }
+        }
+        int ringPx = 0, innerPx = 0;
+        for (int y = 0; y < N; ++y) for (int x = 0; x < N; ++x) {
+            const float dc = std::fabs(std::hypot(x - cx, y - cy) - R);   // расстояние до осевой круга
+            float px[4];
+            outlinePixel(field[y][x], fill, e.outlineRing, e.outlineDark, 0.08f, px);
+            if (dc < r * (1.f - e.outlineRing) - 1.5f) {
+                // внутри мазка - чистый цвет кисти, в том числе на перекрытии начала и конца
+                assert(near(px[3], 1.f) && near(px[0], fill[0]) && near(px[1], fill[1]) && near(px[2], fill[2]));
+                ++innerPx;
+            } else if (dc > r * (1.f - e.outlineRing) + 1.5f && dc < r - 1.5f) {
+                // полоса у внешнего края - кайма
+                assert(px[3] > 0.99f && near(px[0], ring[0]) && near(px[2], ring[2]));
+                ++ringPx;
+            } else if (dc > r + 0.5f) {
+                assert(px[3] == 0.f);   // снаружи пусто
+            }
+        }
+        assert(innerPx > 500 && ringPx > 300);
+        // точка на перекрытии и точка вне его - один и тот же цвет (перекрытие не темнее и без линий)
+        float a0[4], a1[4];
+        outlinePixel(field[70][110], fill, e.outlineRing, e.outlineDark, 0.08f, a0);        // угол 0 (перекрытие)
+        outlinePixel(field[110][70], fill, e.outlineRing, e.outlineDark, 0.08f, a1);        // угол 90 (без перекрытия)
+        for (int c = 0; c < 4; ++c) assert(near(a0[c], a1[c]));
     }
     std::puts("BrushExtPolicyTest OK");
     return 0;

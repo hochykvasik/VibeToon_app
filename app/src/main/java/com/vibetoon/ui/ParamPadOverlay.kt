@@ -2,6 +2,7 @@
 
 package com.vibetoon.ui
 
+import com.vibetoon.ui.shell.coachTarget
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -211,7 +212,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     }
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        IconButton({ menu = true }, Modifier.size(30.dp)) { Icon(Icons.Default.Menu, L("Меню контроллера"), Modifier.size(18.dp)) }
+                        IconButton({ menu = true }, Modifier.size(30.dp).coachTarget("pad:menu")) { Icon(Icons.Default.Menu, L("Меню контроллера"), Modifier.size(18.dp)) }
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 5 })
                             DropdownMenuItem(text = { Text("Новая папка…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 10 })
@@ -347,13 +348,13 @@ private fun PadBody(vm: MainViewModel, p: ParamPad, frame: Int, dur: Int, selLay
         if (p.linked && p.y.divisions > 0) {
             val keyed = p.x.keyAt(frame) != null && p.y.keyAt(frame) != null
             // 0.8.15: «◆ Кадр» ставит или обновляет ключ с текущим положением точки (не снимает); ✕ - снять ключ кадра
-            OutlinedButton(onClick = { vm.padKeyFrame(2) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+            OutlinedButton(onClick = { vm.padKeyFrame(2) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("pad:keyframe")) {
                 Text(if (keyed) "◆ Кадр" else "◇ Кадр", fontSize = 12.sp, maxLines = 1)
             }
             if (keyed) IconButton({ vm.padUnkeyFrame(2) }, Modifier.size(30.dp)) { Icon(Icons.Default.Close, L("Снять ключ кадра"), Modifier.size(16.dp)) }
         }
         Spacer(Modifier.weight(1f))
-        Button(onClick = { vm.padAddKey() }, enabled = ready, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
+        Button(onClick = { vm.padAddKey() }, enabled = ready, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("pad:addkey")) {
             Text("ADD KEY", fontSize = 12.sp, maxLines = 1)
         }
     }
@@ -504,7 +505,7 @@ private fun PadArea(vm: MainViewModel, p: ParamPad, u: Float, v: Float, node: In
     val nx = p.x.divisions; val ny = p.y.divisions
     val desc = L("2D-площадка контроллера")
     Canvas(
-        Modifier.padding(horizontal = 10.dp, vertical = 2.dp).fillMaxWidth().height(180.dp)
+        Modifier.padding(horizontal = 10.dp, vertical = 2.dp).fillMaxWidth().height(180.dp).coachTarget("pad:area")
             .pointerInput(p.id, nx, ny) {
                 val pad = 14.dp.toPx()
                 fun uv(o: Offset): Pair<Float, Float> {

@@ -14,7 +14,7 @@ namespace brushext {
 enum Field : int {
     kTipStrength = 0,    // 0 - кончика нет (круг/квадрат как раньше)
     kShapeSmoothing,     // 0 - жёсткий порог маски кончика, 1 - плавная маска
-    kType,               // 0 - моно, 1 - акварель, 2 - двойная
+    kType,               // 0 - моно, 1 - акварель, 2 - двойная, 3 - обводка (0.8.17)
     kBlend,              // 0 - обычный, 1 - сложение, 2 - экран, 3 - позади
     kPatMode,            // 0 - узора нет, 1 - на холсте, 2 - в штампе
     kPatStrength,
@@ -25,6 +25,8 @@ enum Field : int {
     kPatOffY,
     kPatSmoothing,
     kHsv,                // 1 - у штампов есть разброс цвета (HSV в шейдере)
+    kOutlineRing,        // 0.8.17: «Обводка» - доля радиуса под тёмную кайму (0.05..0.9)
+    kOutlineDark,        // 0.8.17: насколько кайма темнее цвета кисти (0..1)
     kCount = 16
 };
 
@@ -40,7 +42,10 @@ struct Ext {
     int patMode = 0;
     float patStrength = 1.f, patLower = 0.f, patScale = 1.f, patAngle = 0.f, patOffX = 0.f, patOffY = 0.f, patSmoothing = 1.f;
     int hsv = 0;
+    float outlineRing = 0.32f, outlineDark = 0.5f;
 };
+
+constexpr int kTypeOutline = 3;
 
 inline float clampf(float v, float lo, float hi, float def) {
     if (!std::isfinite(v)) return def;
@@ -58,7 +63,7 @@ inline Ext unpack(const float* v, int n) {
     if (!v || n < kCount) return e;
     e.tipStrength = clampf(v[kTipStrength], 0.f, 1.f, 0.f);
     e.shapeSmoothing = clampf(v[kShapeSmoothing], 0.f, 1.f, 1.f);
-    e.type = clampi(v[kType], 0, 2);
+    e.type = clampi(v[kType], 0, kTypeOutline);
     e.blend = clampi(v[kBlend], 0, 3);
     e.patMode = clampi(v[kPatMode], 0, 2);
     e.patStrength = clampf(v[kPatStrength], 0.f, 1.f, 1.f);
@@ -69,7 +74,36 @@ inline Ext unpack(const float* v, int n) {
     e.patOffY = clampf(v[kPatOffY], -4096.f, 4096.f, 0.f);
     e.patSmoothing = clampf(v[kPatSmoothing], 0.f, 1.f, 1.f);
     e.hsv = clampi(v[kHsv], 0, 1);
+    e.outlineRing = clampf(v[kOutlineRing], 0.05f, 0.9f, 0.32f);
+    e.outlineDark = clampf(v[kOutlineDark], 0.f, 1.f, 0.5f);
     return e;
+}
+
+// ---- 0.8.17: кисть «Обводка» (как в ToonSquid): внутри - цвет кисти, снаружи - кайма темнее того же оттенка ----
+// Штамп пишет в буфер мазка «конус» (1 в центре -> 0 у края), буфер копит GL_MAX: максимум конусов - поле расстояния
+// до объединения штампов. Запекание переводит поле в два цвета по порогу [outlineRing]. Перекрытие мазка самим собой
+// (круг одним штрихом) не даёт внутренних линий и завитков: кайма - только по внешнему контуру объединения.
+
+// Буфер мазка обводки копится только максимумом (накопление «поверх» сломало бы поле расстояния).
+inline bool outlineUsesMax(int type, int mode) { return type == kTypeOutline && mode != 2; }
+
+// Цвет каймы: тот же оттенок, темнее на [dark] (0 - как кисть, 1 - чёрный).
+inline void outlineRingColor(const float fill[3], float dark, float out[3]) {
+    const float k = 1.f - clampf(dark, 0.f, 1.f, 0.5f);
+    for (int c = 0; c < 3; ++c) out[c] = fill[c] * k;
+}
+
+// Пиксель запекания (модель шейдера на CPU, для превью кистей и теста): [field] - значение поля 0..1, [feather] -
+// ширина сглаживания в долях поля. Результат - premultiplied RGBA 0..1.
+inline void outlinePixel(float field, const float fill[3], float ring, float dark, float feather, float out[4]) {
+    const float f = field < 0.f ? 0.f : (field > 1.f ? 1.f : field);
+    const float fw = feather > 1e-4f ? feather : 1e-4f;
+    float cover = f / fw; cover = cover > 1.f ? 1.f : cover;
+    float inner = (f - ring) / fw + 0.5f; inner = inner < 0.f ? 0.f : (inner > 1.f ? 1.f : inner);
+    float rc[3];
+    outlineRingColor(fill, dark, rc);
+    for (int c = 0; c < 3; ++c) out[c] = (rc[c] + (fill[c] - rc[c]) * inner) * cover;
+    out[3] = cover;
 }
 
 // Текстура маски из Kotlin: стороны в пределах и байт хватает (w * h, по байту на пиксель).

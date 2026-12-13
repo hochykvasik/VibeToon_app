@@ -662,6 +662,7 @@ private fun ClipTab(vm: MainViewModel, id: Int?, clips: Map<Int, Clip>, duration
             NumberField("Конец (кадр)", clip.end.toFloat(), "fr", enabled, { vm.setClip(id, clip.start, it.toInt()) }, Modifier.weight(1f), perPx = 0.2f, min = 1f, max = duration.toFloat())
         }
         ClipSpeedControl(vm, id, vm.clipSpeedOf(id), enabled)
+        KeyTempoControl(vm, enabled)
         // 0.6.9: векторные значки в одном стиле вместо эмодзи; перенос строки - подписи не обрезаются на узкой панели
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -675,6 +676,24 @@ private fun ClipTab(vm: MainViewModel, id: Int?, clips: Map<Int, Clip>, duration
                 "Реверс работает для звука и видео; Цикл повторяет клип до конца проекта или сцены.",
             fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
         )
+    }
+}
+
+/**
+ * 0.8.17: «Растянуть ×2» и «Сжать ÷2» для выделенных ключей - здесь, рядом со скоростью клипа (раньше - в строке
+ * действий с ключами на таймлайне, где они перегружали панель). Нужно 2 и больше выделенных ключей.
+ */
+@Composable
+private fun KeyTempoControl(vm: MainViewModel, enabled: Boolean) {
+    val keySel by vm.keySelection.collectAsStateWithLifecycle()
+    val ok = enabled && com.vibetoon.domain.anim.KeyTempo.canStretch(keySel.size)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Темп выделенных ключей", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.coachTarget("props:tempo")) {
+            OutlinedButton(onClick = { vm.stretchSelectedKeys(com.vibetoon.domain.anim.KeyTempo.STRETCH) }, enabled = ok) { Text("Растянуть ×2", fontSize = 12.sp, maxLines = 1) }
+            OutlinedButton(onClick = { vm.stretchSelectedKeys(com.vibetoon.domain.anim.KeyTempo.COMPRESS) }, enabled = ok) { Text("Сжать ÷2", fontSize = 12.sp, maxLines = 1) }
+        }
+        if (!com.vibetoon.domain.anim.KeyTempo.canStretch(keySel.size)) Text("Выделите на таймлайне 2 и больше ключей", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
     }
 }
 

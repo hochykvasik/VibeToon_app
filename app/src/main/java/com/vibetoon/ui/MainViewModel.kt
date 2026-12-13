@@ -3251,7 +3251,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun canPickOnLongPress(x: Float, y: Float): Boolean = projectId != null && !_playing.value &&
         _state.value != UiState.Loading && _state.value !is UiState.Rendering &&
-        _audioReadiness.value !is com.vibetoon.domain.project.AudioReadiness.Preparing && !_eyedropper.value && _paintTool.value == null && _rasterTool.value == null && !_boneMode.value &&
+        _audioReadiness.value !is com.vibetoon.domain.project.AudioReadiness.Preparing && !_eyedropper.value && com.vibetoon.domain.input.LongPressPicker.toolAllows(_paintTool.value != null, guideDrag != null, _rasterTool.value != null) && !_boneMode.value &&
         !_meshMode.value && !_warpTool.value && !_perspTool.value && !_liquifyTool.value &&
         viewW > 0f && viewH > 0f && x in 0f..viewW && y in 0f..viewH &&
         toCanvas(x, y).let { it.first in 0f..canvasW.toFloat() && it.second in 0f..canvasH.toFloat() }
@@ -3260,6 +3260,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!canPickOnLongPress(x, y)) return
         if (RenderHost.view == null) return
         canvasLongPressClaimed = true
+        // 0.8.17: кисть или ластик уже поставили точку под неподвижным пальцем - она отменяется, удержание берёт пипетку
+        // (так пипетка работает и в режиме полного рисования, где инструмент рисования включён всегда)
+        if (_paintTool.value != null) paintCancel()
         // 0.5.2: удержание - капля над пальцем; цвет обновляется, пока палец двигается, и берётся при отпускании
         canvasPickBegin(x, y)
     }
@@ -11948,7 +11951,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun presetsForTool(): List<BrushPreset> {
         val eraser = _paintTool.value == PaintTool.ERASER
         val own = _customBrushes.value.filter { (it.params.mode == StrokeMode.ERASE) == eraser }
-        return (if (eraser) BrushPresets.erasers else BrushPresets.brushes) + own
+        return (if (eraser) BrushPresets.erasers else BrushPresets.allBrushes()) + own
     }
 
     // ---- спринт 39: свои кисти (сохранить текущую, импорт/экспорт файлом); хранятся в «vt_app» и попадают в резервную копию ----
@@ -11967,7 +11970,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         customBrushesLoaded = true
         _customTextures.value = r.textures
         _customBrushes.value = list
+        // 0.8.17: две «Своя кисть 1» (удаление кисти до 0.8.17) - второй даётся свободный номер, один раз и в настройках
+        val unique = com.vibetoon.domain.paint.BrushLibrary.uniqueTitles(list)
+        if (unique != list) storeCustomBrushes(unique, r.textures)
+        loadBrushLibrary()
     }
+
+    // ---- 0.8.17: «Недавние» и группы кистей в меню (BrushLibrary; настройки «vt_app», не проект и не Undo) ----
+    private val _brushRecent = MutableStateFlow<List<String>>(emptyList())
+    val brushRecent: StateFlow<List<String>> = _brushRecent.asStateFlow()
+    private val _brushGroups = MutableStateFlow(com.vibetoon.domain.paint.BrushLibrary.Groups())
+    val brushGroups: StateFlow<com.vibetoon.domain.paint.BrushLibrary.Groups> = _brushGroups.asStateFlow()
+
+    private fun loadBrushLibrary() {
+        val lib = com.vibetoon.domain.paint.BrushLibrary
+        val prefs = appPrefs()
+        _brushRecent.value = lib.decodeRecent(prefs.getString(lib.PREF_RECENT, null))
+        _brushGroups.value = lib.decodeGroups(prefs.getString(lib.PREF_GROUPS, null))
+    }
+
+    private fun storeBrushGroups(g: com.vibetoon.domain.paint.BrushLibrary.Groups) {
+        _brushGroups.value = g
+        appPrefs().edit().putString(com.vibetoon.domain.paint.BrushLibrary.PREF_GROUPS, com.vibetoon.domain.paint.BrushLibrary.encodeGroups(g)).apply()
+    }
+
+    /** Кисть выбрана в меню - она первая в «Недавних». */
+    private fun noteBrushUsed(id: String) {
+        val lib = com.vibetoon.domain.paint.BrushLibrary
+        val next = lib.pushRecent(_brushRecent.value, id)
+        if (next == _brushRecent.value) return
+        _brushRecent.value = next
+        appPrefs().edit().putString(lib.PREF_RECENT, lib.encodeRecent(next)).apply()
+    }
+
+    /** Новая группа кистей; [brushId] - сразу положить в неё эту кисть. Возвращает id группы (null - предел групп). */
+    fun addBrushGroup(name: String? = null, brushId: String? = null): String? {
+        val lib = com.vibetoon.domain.paint.BrushLibrary
+        val (g, group) = lib.addGroup(_brushGroups.value, name) ?: run { _state.value = UiState.Message("Групп кистей уже 60: удалите ненужные"); return null }
+        storeBrushGroups(if (brushId != null) lib.assign(g, brushId, group.id) else g)
+        return group.id
+    }
+    fun renameBrushGroup(id: String, name: String) = storeBrushGroups(com.vibetoon.domain.paint.BrushLibrary.rename(_brushGroups.value, id, name))
+    fun deleteBrushGroup(id: String) = storeBrushGroups(com.vibetoon.domain.paint.BrushLibrary.removeGroup(_brushGroups.value, id))
+    fun assignBrushGroup(brushId: String, groupId: String?) = storeBrushGroups(com.vibetoon.domain.paint.BrushLibrary.assign(_brushGroups.value, brushId, groupId))
 
     /** Параметры своей кисти для GPU (кончик, узор, тип, режим смешивания); обычная кисть - null. */
     private fun gpuFor(p: BrushParams): com.vibetoon.domain.paint.BrushGpu.Gpu? {
@@ -11999,7 +12044,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!customBrushesLoaded) reloadCustomBrushes()
             val custom = _customBrushes.value
             val b = com.vibetoon.domain.paint.ActiveBrush.decode(prefs.getString(com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH, null), eraser = false)
-            if (b != null) _brush.value = com.vibetoon.domain.paint.ActiveBrush.resolve(b, custom, BrushPresets.brushes, BrushParams())
+            if (b != null) _brush.value = com.vibetoon.domain.paint.ActiveBrush.resolve(b, custom, BrushPresets.allBrushes(), BrushParams())
             val e = com.vibetoon.domain.paint.ActiveBrush.decode(prefs.getString(com.vibetoon.domain.paint.ActiveBrush.PREF_ERASER, null), eraser = true)
             if (e != null) _eraser.value = com.vibetoon.domain.paint.ActiveBrush.resolve(e, custom, BrushPresets.erasers, _eraser.value.copy(presetId = "e_hard"))
         }.onFailure { Log.w("VT/Brush", "active brush not restored: ${it.message}") }
@@ -12050,6 +12095,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val b = cur.firstOrNull { it.id == id } ?: return
         storeCustomBrushes(cur - b)
         brushPreviews.remove(id)
+        if (_brushGroups.value.assign.containsKey(id)) assignBrushGroup(id, null)   // 0.8.17: и из группы
         _state.value = UiState.Message("Кисть удалена: ${b.title}")
     }
 
@@ -12639,6 +12685,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Выбор пресета: размер, форма, жёсткость, режим, зерно берутся из него; цвет остаётся текущим. */
     fun selectPreset(p: BrushPreset) {
+        noteBrushUsed(p.id)   // 0.8.17: «Недавние»
         if (p.params.mode == StrokeMode.ERASE) _eraser.value = p.params
         else { _paintTool.value = PaintTool.BRUSH; _brush.value = p.params.copy(color = _brush.value.color) }
         _brushMenu.value = false
@@ -12978,13 +13025,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val deformed = id in warpLayers || id in meshLayers || id in perspLayers || id in pinLayers || denseWarps.containsKey(id) || layerDeforms(id)
         if (com.vibetoon.domain.raster.LayerCanvasCover.rejection(m, deformed, cropTable().containsKey(id)) != null) return false
         if (sel?.id == id || selClipFor(id) != null) return false   // маска выделения привязана к размеру текстуры: при активном выделении - прежние границы (0.4.4: кисть всё равно не выйдет за выделение)
-        val pad = com.vibetoon.domain.raster.LayerCanvasCover.plan(q, size[0], size[1], canvasW, canvasH) ?: return false
+        // 0.8.17: мазок начат за краем текстуры (за краем холста, как в ToonSquid) - текстура расширяется до холста с
+        // полем за краем; холст не покрыт (слой повёрнут/уменьшен/сдвинут) - до холста, как в 0.3.9
+        val cover = com.vibetoon.domain.raster.LayerCanvasCover
+        val pad = com.vibetoon.domain.raster.LayerCanvasCover.plan(q, size[0], size[1], canvasW, canvasH) ?: run {
+            // мазок начат за текстурой или у края холста (оттуда легко уйти за край) - поле за краем; середина холста
+            // у слоя без поля - без расширения (лишняя память и шаг истории не нужны)
+            if (paintParams().mode == StrokeMode.ERASE) return false   // ластику за краем стирать нечего
+            val c = toCanvas(sx, sy)
+            val inside = cover.covers(q, size[0], size[1], c.first, c.second, outsideReachRadius())
+            if (inside && !cover.nearEdge(c.first, c.second, canvasW, canvasH)) return false
+            val o = cover.overscanRegion(canvasW, canvasH)
+            cover.planRegion(q, size[0], size[1], minOf(o[0], c.first.toDouble()), minOf(o[1], c.second.toDouble()),
+                maxOf(o[2], c.first.toDouble()), maxOf(o[3], c.second.toDouble()))
+                ?.takeIf { !inside || cover.worthGrowing(it) }
+        } ?: return false
         val grown = com.vibetoon.domain.raster.LayerCanvasCover.grownMedia(m, size[0], size[1], pad) ?: return false
         val replay = GrowReplay(id, floatArrayOf(sx, sy, pressure))
         growReplay = replay
         Log.i("VT/Paint", "grow layer $id ${size[0]}x${size[1]} by $pad for canvas ${canvasW}x$canvasH")
         if (m.cells.isEmpty()) growPlainLayer(m, size.copyOf(), pad, grown, replay) else growCellLayer(m, size.copyOf(), pad, grown, replay)
         return true
+    }
+
+    /** 0.8.17: запас вокруг точки касания за краем текстуры (единицы холста): половина кисти, не меньше 8 dp. */
+    private fun outsideReachRadius(): Float {
+        val dp = canvasPerDp()
+        return maxOf(8f * dp, (paintParams().size / 2f).takeIf { it.isFinite() } ?: 0f)
     }
 
     /** Опорные точки слоя и групп-предков фиксируются: расширенная рамка не сдвигает поворот/масштаб (и ключи). */
@@ -13814,8 +13881,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                               clip: Clip? = null, above: Int? = null, goto: Int? = null) {
         val pid = projectId ?: return
         val scale = minOf(1f, (if (vector) 1536f else 2048f) / maxOf(canvasW, canvasH))
-        val bw = (canvasW * scale).toInt().coerceAtLeast(1)
-        val bh = (canvasH * scale).toInt().coerceAtLeast(1)
+        val cw = (canvasW * scale).toInt().coerceAtLeast(1)
+        val ch = (canvasH * scale).toInt().coerceAtLeast(1)
+        // 0.8.17: новый слой-рисунок - с полем за краем холста (рисовать можно за краем, как в ToonSquid); та же
+        // плотность пикселей, поле симметрично (центр слоя - центр холста). Фон, заливка и вектор - точно по холсту.
+        val overscan = if (vector || atBottom || fillArgb != 0) com.vibetoon.domain.raster.LayerCanvasCover.Pad(0, 0, 0, 0)
+            else com.vibetoon.domain.raster.LayerCanvasCover.blankPad(cw, ch)
+        val bw = overscan.width(cw)
+        val bh = overscan.height(ch)
         val id = nextMediaId()
         val shown = dn(prefix)   // спринт 30: «Слой 2» / «Layer 2» на языке приложения; счёт учитывает оба варианта
         val count = media.count { it.name.startsWith(prefix) || it.name.startsWith(shown) } + 1
@@ -13834,8 +13907,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val ok = RenderNative.uploadBitmapIfCurrent(id, bmp, ticket)
                     bmp.recycle()
                     if (!ok) error("Не удалось создать слой в графике")
-                    MediaItem(id, MediaKind.IMAGE, "$shown $count", "assets/$fileName", bw, bh, 0f, 0f, canvasW.toFloat(), canvasH.toFloat(),
+                    MediaItem(id, MediaKind.IMAGE, "$shown $count", "assets/$fileName", cw, ch, 0f, 0f, canvasW.toFloat(), canvasH.toFloat(),
                         cells = if (animated) listOf(FrameCell(0, "assets/$fileName")) else emptyList(), vector = vector, background = atBottom)
+                        .let { base -> if (overscan.isZero) base else com.vibetoon.domain.raster.LayerCanvasCover.grownMedia(base, cw, ch, overscan) ?: base }
                 }
                 if (projectId != pid || closing) return@launch
                 checkpoint("add", force = true)
@@ -13954,6 +14028,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (key == null || key == com.vibetoon.domain.vector.VectorBrush.PREF) {
             val vb = com.vibetoon.domain.vector.VectorBrush.Style.of(p.getString(com.vibetoon.domain.vector.VectorBrush.PREF, null))
             if (_vecBrush.value != vb) _vecBrush.value = vb
+        }
+        // 0.8.17: «Недавние» и группы кистей из восстановленной резервной копии
+        if (key == null || key == com.vibetoon.domain.paint.BrushLibrary.PREF_GROUPS || key == com.vibetoon.domain.paint.BrushLibrary.PREF_RECENT) {
+            val lib = com.vibetoon.domain.paint.BrushLibrary
+            val g = lib.decodeGroups(p.getString(lib.PREF_GROUPS, null)); if (g != _brushGroups.value) _brushGroups.value = g
+            val r = lib.decodeRecent(p.getString(lib.PREF_RECENT, null)); if (r != _brushRecent.value) _brushRecent.value = r
         }
         var brushesChanged = false
         if ((key == null || key == com.vibetoon.domain.paint.BrushExchange.PREF_KEY) && customBrushesLoaded &&

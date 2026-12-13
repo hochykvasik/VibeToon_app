@@ -3469,4 +3469,62 @@ ADD KEY добавит узел|ADD KEY adds a node
 Ползунок с центром: −1..0..1|Centred slider: −1..0..1
 Ползунок с центром|Centred slider
 Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D|Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D
+Брызги|Splatter
+Выделите на таймлайне 2 и больше ключей|Select 2 or more keys on the timeline
+Групп кистей уже 60: удалите ненужные|There are already 60 brush groups: delete the ones you don't need
+Гуашь|Gouache
+Лента|Ribbon
+Мел|Chalk
+Мягкое свечение|Soft Glow
+Обводка: внутри цвет кисти, по краю кайма темнее того же оттенка; мазок, перекрывший сам себя, остаётся одним контуром|Outline: brush colour inside, a darker rim of the same hue along the edge; a stroke that overlaps itself keeps a single contour
+Перекрёстная штриховка|Cross-Hatching
+Сухой маркер|Dry Marker
+Темп выделенных ключей|Tempo of selected keys
+Уголь|Charcoal
+Удерживайте неподвижно в режиме Transform или с кистью и ластиком (и в полном рисовании): точка под пальцем отменяется, появляется капля. При выделении и деформации жест отключён|Hold still in Transform mode or with the brush and eraser (also in full-screen drawing): the dot under your finger is undone and the Color Picker appears. Disabled while selecting or deforming
+В группе пока нет кистей: «папка» у кисти → выберите группу|No brushes in this group yet: tap the folder icon on a brush → choose a group
+Все кисти|All brushes
+Группа кисти|Brush group
+Имя группы|Group name
+Например: Лайн, Текстуры, Фоны|For example: Lineart, Textures, Backgrounds
+Недавние|Recently used
+Новая группа кистей|New brush group
+Новая группа…|New group…
+Переименовать группу|Rename group
+Убрать из группы|Remove from group
+Удалить группу (кисти останутся)|Delete group (brushes are kept)
+2D-контроллер: живой глаз|2D controller: a living eye
+2D-площадка|2D pad
+«Выделение ключей рамкой»: обведите ромбы ключей - появится строка действий. «Копировать» запоминает ключи, «Вырезать» запоминает и убирает, «Вставить» ставит их с кадра плейхеда, «Дублировать» (две страницы) - сразу после выделенных. «Кривые (Easing)» открывает график плавности: тяните узел и его усики. Подробно - урок про ключи и графики.|“Box-select keys”: draw around the key diamonds and an action row appears. “Copy” remembers the keys, “Cut” remembers and removes them, “Paste” places them starting at the playhead frame, “Duplicate” (two sheets) right after the selected ones. “Curves (Easing)” opens the smoothness graph: drag a node and its handles. Details are in the lesson on keys and graphs.
+«Дублировать» (значок с двумя страницами) ставит копию выделенных ключей сразу после последнего выделенного кадра - удобно повторить движение. Скопированное раньше при этом остаётся: «Вставить» вставит прежние ключи. «Реверс» (круговая стрелка) разворачивает порядок выделенных ключей, «Удалить ключи» (корзина) убирает их.|“Duplicate” (the two-sheets icon) places a copy of the selected keys right after the last selected frame, handy for repeating a motion. Whatever you copied before stays: “Paste” still inserts the earlier keys. “Reverse” (circular arrow) flips the order of the selected keys, “Delete keys” (trash can) removes them.
+«Свойства» → «Клип» → «Темп выделенных ключей»|“Properties” → “Clip” → “Tempo of selected keys”
+Анимация на таймлайне|Animate on the timeline
+Взгляд и моргание из четырёх слоёв с сеткой|Gaze and blink from four mesh layers
+Включите 2D-контроллер|Turn on the 2D controller
+Выделите на таймлайне 2 и больше ключей и откройте «Свойства» → «Клип»: в блоке «Темп выделенных ключей» «Растянуть ×2» замедляет движение (ключи расходятся вдвое), «Сжать ÷2» ускоряет. Рядом - скорость всего клипа.|Select 2 or more keys on the timeline and open “Properties” → “Clip”: in “Tempo of selected keys”, “Stretch ×2” slows the motion down (keys spread twice as far apart) and “Compress ÷2” speeds it up. The speed of the whole clip is right next to it.
+Выделите слои век и белка, «Новый контроллер…» → «Ползунок: одна ось 0..1», переименуйте, например, в Моргание. Поставьте ползунок на 1, опустите вершины верхнего века к нижнему (белок сожмите под веки) и нажмите «ADD KEY». Положение 0 - открытый глаз.|Select the eyelid and eye-white layers, then “New controller…” → “Slider: one axis 0..1” and rename it “Blink”. Set the slider to 1, move the upper-eyelid vertices down to the lower lid (squeeze the eye white under the lids) and tap “ADD KEY”. Position 0 is the open eye.
+Выделите слои радужки и обоих век и нажмите «2D-контроллер β». В окне контроллера откройте меню и выберите «Новый контроллер…» → «Глаз: Eyeball X × Eyeball Y». Выделенные слои с сеткой сразу привяжутся; позже их меняют через «Слои с сеткой…».|Select the iris layer and both eyelid layers and tap “2D controller β”. In the controller window open the menu and choose “New controller…” → “Eye: Eyeball X × Eyeball Y”. The selected mesh layers are bound right away; you can change them later via “Mesh layers…”.
+Каждая часть глаза - на своём слое, иначе её не сдвинуть отдельно. Нажмите «Добавить слой» четыре раза и нарисуйте снизу вверх: белок глаза, радужку со зрачком, нижнее веко с ресницами, верхнее веко с ресницами. Имена слоёв помогут не запутаться.|Each part of the eye goes on its own layer, otherwise it can't move separately. Tap “Add layer” four times and draw from bottom to top: the eye white, the iris with the pupil, the lower lid with lashes, the upper lid with lashes. Naming the layers keeps things clear.
+Ключ формы ставится для всех привязанных слоёв сразу; «ADD KEY только для слоя» в меню - для одного.|A shape key is set for all bound layers at once; “ADD KEY only for layer” in the menu sets it for one.
+Ключи взгляда: ADD KEY|Gaze keys: ADD KEY
+Контроллер взгляда|The “Gaze” controller
+Контроллер моргания|The “Blink” controller
+Нажмите «Выделение ключей рамкой» рядом с «◆ Add Key», обведите ключи и потяните - они сдвинутся вместе. Появится строка действий: «Копировать», «Вставить», значки «Общая кривая» (график), «Реверс» (круговая стрелка), «Дублировать» (две страницы) и «Удалить ключи» (корзина). Темп («Растянуть ×2», «Сжать ÷2») - в «Свойства» → «Клип».|Tap “Box-select keys” next to “◆ Add Key”, draw a box around keys and drag - they move together. An action row appears: “Copy”, “Paste” and the icons “Shared curve” (graph), “Reverse” (circular arrow), “Duplicate” (two sheets) and “Delete keys” (trash can). Tempo (“Stretch ×2”, “Compress ÷2”) is in “Properties” → “Clip”.
+Переключитесь в режим «Сетка», выберите слой и нажмите «Авто-сетка». Повторите для всех четырёх слоёв: радужке хватит «Стандарт», векам с ресницами лучше «Высокая» - веко гнётся плавнее.|Switch to “Mesh” mode, select a layer and tap “Auto mesh”. Repeat for all four layers: “Standard” is enough for the iris, the lashed eyelids are better with “High” - the lid bends more smoothly.
+Перетащите точку на 2D-площадке в правый край, сдвиньте вершины сетки радужки вправо (веки можно чуть подтянуть следом) и нажмите «ADD KEY». Так же сделайте влево, вверх и вниз. Между узлами формы смешиваются сами: точка посередине - взгляд наискосок.|Drag the point on the 2D pad to the right edge, move the iris mesh vertices to the right (you can nudge the lids along) and tap “ADD KEY”. Do the same for left, up and down. Between nodes the shapes blend on their own: a point in between gives a diagonal glance.
+Пока окно открыто, правка сетки ждёт ADD KEY и не пишет ключи таймлайна.|While the window is open, mesh edits wait for ADD KEY and don't write timeline keys.
+Попробуйте прямо здесь в приложении: нарисуйте глаз на четырёх слоях (ресницы сверху, радужка со зрачком, белок, ресницы снизу), наложите на каждый слой Mesh и поэкспериментируйте с ключами 2D-контроллера: взгляд в стороны, моргание, прищур.|Try it right here in the app: draw an eye on four layers (upper lashes, iris with pupil, eye white, lower lashes), put a Mesh on each layer and experiment with the 2D controller keys: glancing sideways, blinking, squinting.
+Попробуйте сами|Try it yourself
+Порядок работы: слои → сетка на каждом слое → контроллер и ключи. Так формы ключей ложатся на готовую сетку.|Workflow: layers → a mesh on each layer → controller and keys. That way the key shapes sit on a finished mesh.
+Поставьте плейхед на кадр, сдвиньте точку контроллера и нажмите «◆ Кадр» - на таймлайне в группе «2D» появится ключ в цвете контроллера. Ключи моргания 0 → 1 → 0 за 3-4 кадра - живое моргание; взгляд между ключами идёт по кривой.|Put the playhead on a frame, move the controller point and tap “◆ Frame” - a key in the controller's colour appears in the “2D” group on the timeline. “Blink” keyed 0 → 1 → 0 over 3-4 frames makes a lively blink; the gaze follows a curve between keys.
+Сетка на каждый слой|A mesh on every layer
+Темп ключей|Key tempo
+Четыре слоя глаза|Four eye layers
+Это бета-функция: «Настройки» → «2D-контроллер параметров (Бета)». После этого в режиме «Сетка» появится кнопка «2D-контроллер β».|This is a beta feature: “Settings” → “2D Parameter Controller (Beta)”. After that the “2D controller β” button appears in “Mesh” mode.
+вкладки «Свойства»|“Properties” tabs
+окно 2D-контроллера|2D controller window
+окно 2D-контроллера, внизу|2D controller window, at the bottom
+строка действий с ключами (значок графика)|key action row (graph icon)
+строка действий с ключами (значок)|key action row (icon)
+шапка окна 2D-контроллера|2D controller window header
 """

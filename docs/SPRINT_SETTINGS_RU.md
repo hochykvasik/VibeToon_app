@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.17 (Бета): рисование за краем холста, 11 кистей, «Недавние» и группы кистей, иконки ключей, пипетка удержанием, урок про глаз
+
+Новых полей `.tsproj` нет (расширенный слой сохраняется как обычный растровый). Новые ключи настроек приложения: `brush_recent`, `brush_groups` (входят в резервную копию настроек).
+
+- **За краем — `domain/raster/LayerCanvasCover.kt`:** `planRegion(..., maxSide)`, `OVERSCAN` 0.25, `overscanRegion`, `blankPad`, `covers`, `EDGE_ZONE` 0.2, `nearEdge`, `MIN_GROW_PX` 16, `worthGrowing`, лимиты `MAX_SIDE` 2048 / `MAX_PIXELS` 4 Мп. VM `startLayerGrow`: ластик не растит, середина холста не растит, рост через `ExpandedLayerHistory` (Undo/Redo); `addBlankLayer` — с запасом.
+- **Пипетка — `domain/input/LongPressPicker.toolAllows`:** кисть/ластик разрешены (кроме протяжки направляющей), растровые инструменты — нет. `pickBrushOnLongPress` отменяет точку штриха (`paintCancel`), цикл рисования при `isCanvasLongPressClaimed()` ведёт каплю.
+- **Иконки — `ui/VtIcons.kt`:** `Reverse`, `Duplicate`, `Trash`, `SharedCurve`. Таймлайн: «Реверс», «Дублировать», «Удалить ключи», «Общая кривая»; «Растянуть/Сжать» убраны с панели. `domain/anim/KeyTempo.kt` + `KeyTempoControl` во вкладке «Клип» (`props:tempo`).
+- **Кисти:** `BrushType.OUTLINE` (3) — нативно поле расстояний (конусы, GL_MAX) и запекание в `kOutlineFrag`, кольцо 0.32, затемнение 0.5 (`BrushExtPolicy.h`, `Paint.cpp`, `Renderer.h`); `GrainKind.CROSSHATCH` (7); `BrushPresets.added0817` (11), `allBrushes()`; `BrushPresets.brushes` — по-прежнему 13.
+- **Библиотека — `domain/paint/BrushLibrary.kt`:** недавние (`MAX_RECENT` 8), группы (`MAX_GROUPS` 60, имя до 40), меню с заголовками, `uniqueTitles`; UI — `ui/shell/BrushLibraryUi.kt` (чипы групп, заголовки, кнопка группы у кисти, диалог имени). `BrushExchange.suggestName` пропускает занятые имена.
+- **Уроки — `ui/projects/TutorialsScreen.kt`:** урок «2D-контроллер: живой глаз» (8 шагов, `DiagramKind.MESH`); цели `pad:open/menu/area/addkey/keyframe`, `keys:duplicate`, `keys:curve`, `props:clip`, `props:tempo`, `studio:actions`.
+- **Версия:** `versionCode` 97, `versionName` "0.8.17".
+- **Переводы:** +58 строк, 3849 строк RU/EN/zh-CN/ja.
+- **Тесты:** `Release0817Test` (21), нативный `BrushExtPolicyTest` (случай «Обводка»); обновлены `LongPressPickerTest`, `LayerCanvasCoverTest`.
+
 #### 0.8.16 (Бета): переходы через «График…», «Снять выделение», цвета полосы «2D», тап по ползунку, размер окна 2D, защита заливки
 
 Новых полей `.tsproj` и ключей `vt_app` нет.

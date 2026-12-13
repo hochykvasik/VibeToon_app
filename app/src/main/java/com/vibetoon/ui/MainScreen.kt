@@ -933,6 +933,18 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                     vm.paintCancel(); vm.paintStylus(false); vm.stylusTipEnd(); throw e
                                 }
                                 val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                // 0.8.17: удержание кистью взяло пипетку (точка штриха уже отменена) - капля идёт за пальцем,
+                                // второй палец отменяет выбор цвета, отпускание берёт цвет
+                                if (vm.isCanvasLongPressClaimed()) {
+                                    if (ev.changes.count { it.pressed } >= 2) vm.canvasPickEnd(commit = false)
+                                    else if (c.pressed) vm.canvasPickMove(c.position.x, c.position.y)
+                                    ev.changes.forEach { it.consume() }
+                                    if (ev.changes.none { it.pressed }) {
+                                        if (stylus) vm.paintStylus(false)
+                                        vm.stylusTipEnd(); vm.finishCanvasGesture(); return@awaitEachGesture
+                                    }
+                                    continue
+                                }
                                 // спринт 58: перо коснулось во время штриха пальцем (это была ладонь) - след ладони отменяется, рисует перо
                                 val takeover = if (stylus) null else penTakeover(vm, ev, gestureByTouch = true)
                                 if (takeover != null) {
