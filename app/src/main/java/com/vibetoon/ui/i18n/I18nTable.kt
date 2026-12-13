@@ -2,8 +2,7 @@ package com.vibetoon.ui.i18n
 
 import com.vibetoon.R
 
-/** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = mapOf(
+private fun ids0(): Array<Pair<String, Int>> = arrayOf(
     "Видео MOV" to R.string.ui_video_mov,
     "Изображение" to R.string.ui_image,
     "Последовательность изображений" to R.string.ui_image_sequence,
@@ -404,6 +403,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Подготовить область" to R.string.ui_prepare_bounds,
     "Включить для группы" to R.string.ui_enable_for_group,
     "Кадр не обновлён: ошибка построения сцены" to R.string.ui_frame_not_updated_scene_build_error,
+)
+
+private fun ids1(): Array<Pair<String, Int>> = arrayOf(
     "Раздел X" to R.string.ui_x_divisions,
     "Плотный Warp: статический, FX выкл" to R.string.ui_dense_warp_static_fx_off,
     "Плотный Warp: только обычный слой и FX выкл" to R.string.ui_dense_warp_requires_a_regular_layer_,
@@ -804,6 +806,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Стирать/размазывать только выбранные слои-контуры" to R.string.ui_only_erase_smudge_selected_path_laye,
     "Импортировать картинки как символы" to R.string.ui_import_images_as_symbols,
     "Вставлять картинки в существующий рисунок" to R.string.ui_insert_images_into_existing_drawing,
+)
+
+private fun ids2(): Array<Pair<String, Int>> = arrayOf(
     "Импорт PSD: слои как в файле" to R.string.ui_psd_import_mode_layers_as_in_the_fil,
     "Ограничение разрешения" to R.string.ui_resolution_limit,
     "Переносить замки слоёв при импорте" to R.string.ui_import_layer_locked_states,
@@ -1204,6 +1209,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "PSD проекта уже разложен на слои; вставка другого PSD из библиотеки - в разработке" to R.string.ui_the_project_psd_is_already_split_int,
     "Не удалось вставить ассет" to R.string.ui_could_not_insert_the_asset,
     "Файл ассета не найден" to R.string.ui_asset_file_not_found,
+)
+
+private fun ids3(): Array<Pair<String, Int>> = arrayOf(
     "Пока пусто: импортированные картинки, видео, аудио и рисунки слоёв появятся здесь" to R.string.ui_empty_for_now_imported_images_videos,
     "Картинки" to R.string.ui_images,
     "Без звука" to R.string.ui_mute,
@@ -1604,6 +1612,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Выпрямить" to R.string.ui_straighten,
     "Наклон слоя" to R.string.ui_layer_skew,
     "Наклон хранится в углах перспективы: искажение углов и ключи анимации сохраняются" to R.string.ui_skew_is_stored_in_the_perspective_co,
+)
+
+private fun ids4(): Array<Pair<String, Int>> = arrayOf(
     "Наклон от −75° до 75°" to R.string.ui_skew_from_75_to_75,
     "Импорт SVG: что не перенесено" to R.string.ui_svg_import_what_wasn_t_imported,
     "Понятно" to R.string.ui_got_it,
@@ -2004,6 +2015,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "«Плашка: флажки и плейхед» (значок линейки): начало или конец к плейхеду или флажку, обрезка, «Вписать между флажками» и «Точное время…» в секундах или кадрах." to R.string.ui_clip_flags_and_playhead_ruler_icon_s,
     "панель инструментов таймлайна" to R.string.ui_timeline_toolbar,
     "Маркеры кадров" to R.string.ui_frame_markers,
+)
+
+private fun ids5(): Array<Pair<String, Int>> = arrayOf(
     "«Маркер кадра» (флажок) ставит или убирает флажок на плейхеде, соседние кнопки прыгают к предыдущему и следующему флажку." to R.string.ui_frame_marker_flag_adds_or_removes_a_,
     "Потяните серый хват на верхней границе таймлайна вверх или вниз. «Свернуть таймлайн» (⏏) прячет его до одной строки." to R.string.ui_drag_the_gray_grip_on_the_top_edge_o,
     "первая строка таймлайна, справа" to R.string.ui_first_timeline_row_on_the_right,
@@ -2404,6 +2418,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Размер, непрозрачность и жёсткость меняются протяжкой по полю на панели кисти; на телефоне сначала задержите палец на поле." to R.string.ui_size_opacity_and_hardness_change_by_,
     "Симметрия остаётся включённой, пока её не выключить: пункт Без симметрии в меню направляющих." to R.string.ui_symmetry_stays_on_until_you_turn_it_,
     "Твиннинг (анимация по ключам)" to R.string.ui_tweening_key_animation,
+)
+
+private fun ids6(): Array<Pair<String, Int>> = arrayOf(
     "Калька для анимации по ключам" to R.string.ui_onion_skin_for_key_animation,
     "Призраки:" to R.string.ui_ghosts,
     "Через N кадров" to R.string.ui_every_n_frames,
@@ -2804,6 +2821,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Слияние с символом" to R.string.ui_merging_with_a_symbol,
     "Слияние покадрового слоя" to R.string.ui_merging_a_frame_by_frame_layer,
     "У символа своя внутренняя анимация. Плоское слияние оставит только текущий кадр: остальные формы символа пропадут." to R.string.ui_the_symbol_has_its_own_inner_animati,
+)
+
+private fun ids7(): Array<Pair<String, Int>> = arrayOf(
     "В покадровом слое несколько рисунков. Плоское слияние оставит только рисунок текущего кадра." to R.string.ui_the_frame_by_frame_layer_has_several,
     "Для объединения частей с символами без потери анимации используйте Группу слоёв или Иерархию привязок, а не плоское слияние слоёв" to R.string.ui_to_combine_parts_with_symbols_withou,
     "Для объединения частей с символами без потери анимации используйте Группу слоёв или Иерархию привязок, а не плоское слияние слоёв." to R.string.ui_to_combine_parts_with_symbols_withou_2,
@@ -3204,6 +3224,9 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Поставьте флажки «Маркер кадра» на долях музыки и ставьте ключи камеры на флажках. Нажмите «Играть»: кадр в рамке - ровно то, что будет в экспорте." to R.string.ui_place_frame_marker_flags_on_the_musi,
     "Камера не меняет размер кадра: размер экспорта задаётся размером проекта." to R.string.ui_the_camera_does_not_change_the_frame,
     "Флажки, ножницы и плашки" to R.string.ui_flags_scissors_and_clips,
+)
+
+private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Разметка под музыку и правка нескольких слоёв сразу" to R.string.ui_marking_up_to_music_and_editing_seve,
     "Поставьте флажки" to R.string.ui_place_flags,
     "Нажмите «Маркер кадра» - на плейхеде появится оранжевый флажок; ещё раз - флажок убран. «Предыдущий маркер» и «Следующий маркер» переводят плейхед к соседнему флажку." to R.string.ui_tap_frame_marker_an_orange_flag_appe,
@@ -3461,8 +3484,7 @@ val I18N_IDS: Map<String, Int> = mapOf(
     "Действует у кисти с зерном: карандаш, уголь, пастель, сухой маркер, гуашь" to R.string.ui_works_with_grainy_brushes_pencil_cha,
 )
 
-/** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
-val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
+private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Ключей:\\ (.+?)\\.\\ Громкость\\ меняется\\ линейно\\ между\\ ключами;\\ до\\ первого\\ и\\ после\\ последнего\\ держится\\.\\ Работает\\ при\\ воспроизведении,\\ прослушивании\\ линейки\\ и\\ в\\ WAV\\ \\(у\\ видео\\ \\-\\ его\\ звуковая\\ дорожка\\)\\.\\ В\\ MP4\\ звука\\ пока\\ нет\\.\$" to R.string.ui_keys_volume_changes_linearly_between_2,
     "^Ключей:\\ (.+?)\\.\\ Громкость\\ меняется\\ линейно\\ между\\ ключами;\\ до\\ первого\\ и\\ после\\ последнего\\ держится\\.\\ Работает\\ при\\ воспроизведении,\\ прослушивании\\ линейки,\\ в\\ WAV\\ и\\ в\\ звуке\\ MP4\\ \\(у\\ видео\\ \\-\\ его\\ звуковая\\ дорожка\\)\\.\$" to R.string.ui_keys_volume_changes_linearly_between_3,
     "^Ключей:\\ (.+?)\\.\\ Громкость\\ меняется\\ линейно\\ между\\ ключами;\\ до\\ первого\\ и\\ после\\ последнего\\ держится\\.\\ Работает\\ при\\ воспроизведении,\\ прослушивании\\ линейки\\ и\\ в\\ WAV\\.\\ В\\ MP4\\ звука\\ пока\\ нет\\.\$" to R.string.ui_keys_volume_changes_linearly_between,
@@ -3863,6 +3885,9 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^Сборка\\ (.+?)\$" to R.string.ui_build,
     "^(.+?)\\ \\(звук\\)\$" to R.string.ui_audio_2,
     "^Задач:\\ (.+?)\$" to R.string.ui_tasks,
+)
+
+private fun templates1(): Array<Pair<String, Int>> = arrayOf(
     "^Флажок\\ (.+?)\$" to R.string.ui_flag,
     "^Кость\\ (.+?)\$" to R.string.ui_bone_2,
     "^Слой:\\ (.+?)\$" to R.string.ui_layer,
@@ -3882,3 +3907,11 @@ val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(
     "^(.+?)\\ Гц\$" to R.string.ui_hz,
     "^(.+?)\\ с\$" to R.string.ui_s,
 )
+
+/** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(6910).apply {
+    for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
+}
+
+/** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */
+val I18N_TEMPLATES: List<Pair<String, Int>> = listOf(*templates0(), *templates1())
