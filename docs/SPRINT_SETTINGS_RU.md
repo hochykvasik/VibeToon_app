@@ -265,6 +265,7 @@
   - «Обводка» — шаг `BrushPresets.OUTLINE_SPACING` = 0,1.
 - **Превью меню — `BrushPreviewPlan`:** `previewRgb` «Обводки» — серый `OUTLINE_FILL` 0,9; `previewGpu(p, gpu)` — `OUTLINE_DARK` = 1 (чёрный контур), используется в `MainViewModel.requestBrushPreviews`.
 - **Студия — `BrushStudioDialog`:** «Объём текстуры» (вкладка 4), «Нажим → зерно» (вкладка 5); `BrushParamLinks.Key.GRAIN`, `NEED_GRAIN`.
+- **Таблица переводов — `tools/i18n/gen.py`:** `I18nTable.kt` генерируется кусками (`CHUNK` = 400 пар в функциях `ids0…`, `templates0…`), `I18N_IDS` — `LinkedHashMap` из кусков. Один `mapOf(...)` на 3873 строки превышал предел JVM 64 КБ на метод (`MethodTooLargeException` в `<clinit>`).
 - **Переводы:** `tools/i18n/pairs_zh.py`/`pairs_ja.py` — пробелы у полноширинных знаков, ` - ` → «——»/«――»; +3 строки, 3873 строки RU/EN/zh-CN/ja.
 - **Версия:** `versionCode` 99, `versionName` "0.8.19".
 - **Тесты:** `Release0819Test`, нативный `BrushExtPolicyTest` (блок 0.8.19); обновлён `Release0818Test` (режимы с разбросом цвета, проверка версии «не ниже»).

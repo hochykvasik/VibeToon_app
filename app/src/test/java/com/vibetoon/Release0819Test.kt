@@ -506,6 +506,20 @@ class Release0819Test {
         assertTrue(bad.take(30).joinToString("\n"), bad.isEmpty())
     }
 
+    @Test fun i18nTableIsSplitBelowTheJvmMethodLimit() {
+        // один mapOf(...) на 3873 строки не собирался: предел JVM 64 КБ на метод (MethodTooLargeException в <clinit>)
+        val table = kt("ui/i18n/I18nTable.kt")
+        val blocks = Regex("arrayOf\\(\\n((?:    .*\\n)*?)\\)").findAll(table).map { it.groupValues[1].lines().count { l -> l.contains(" to R.string.") } }.toList()
+        assertTrue("кусков: ${blocks.size}", blocks.size >= 2)
+        assertTrue("самый большой кусок: ${blocks.max()}", blocks.max() <= 500)
+        assertFalse("нет одного огромного mapOf", table.contains("= mapOf(\n"))
+        val rows = Regex("\" to R\\.string\\.").findAll(table).count()
+        assertEquals("все строки и шаблоны в кусках", rows, blocks.sum())
+        assertTrue(rows > 3800)
+        val gen = file("../tools/i18n/gen.py").takeIf { it.exists() } ?: File("tools/i18n/gen.py")
+        assertTrue(gen.readText().contains("CHUNK = 400"))
+    }
+
     // ================================================================ 6. Оптимизации прежних версий на месте
 
     @Test fun earlierOptimizationsAreKept() {
