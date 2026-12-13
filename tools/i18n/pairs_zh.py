@@ -3805,6 +3805,7 @@ This is a beta feature: “Settings” → “2D Parameter Controller (Beta)”.
 key action row (graph icon)|关键帧操作栏（图表图标）
 key action row (icon)|关键帧操作栏（图标）
 2D controller window header|2D 控制器窗口标题栏
+G-Pen|G笔
 """
 
 ZH_BY_RU = r"""

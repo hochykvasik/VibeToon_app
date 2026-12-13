@@ -244,7 +244,7 @@
 - **Библиотека — `domain/paint/BrushLibrary.kt`:** недавние (`MAX_RECENT` 8), группы (`MAX_GROUPS` 60, имя до 40), меню с заголовками, `uniqueTitles`; UI — `ui/shell/BrushLibraryUi.kt` (чипы групп, заголовки, кнопка группы у кисти, диалог имени). `BrushExchange.suggestName` пропускает занятые имена.
 - **Уроки — `ui/projects/TutorialsScreen.kt`:** урок «2D-контроллер: живой глаз» (8 шагов, `DiagramKind.MESH`); цели `pad:open/menu/area/addkey/keyframe`, `keys:duplicate`, `keys:curve`, `props:clip`, `props:tempo`, `studio:actions`.
 - **Версия:** `versionCode` 97, `versionName` "0.8.17".
-- **Переводы:** +58 строк, 3849 строк RU/EN/zh-CN/ja.
+- **Переводы:** +59 строк, 3850 строк RU/EN/zh-CN/ja.
 - **Тесты:** `Release0817Test` (21), нативный `BrushExtPolicyTest` (случай «Обводка»); обновлены `LongPressPickerTest`, `LayerCanvasCoverTest`.
 
 #### 0.8.16 (Бета): переходы через «График…», «Снять выделение», цвета полосы «2D», тап по ползунку, размер окна 2D, защита заливки

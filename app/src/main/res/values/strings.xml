@@ -3850,4 +3850,5 @@
     <string name="ui_key_action_row_graph_icon">строка действий с ключами (значок графика)</string>
     <string name="ui_key_action_row_icon">строка действий с ключами (значок)</string>
     <string name="ui_2d_controller_window_header">шапка окна 2D-контроллера</string>
+    <string name="ui_g_pen">G-перо</string>
 </resources>

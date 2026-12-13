@@ -3527,4 +3527,5 @@ ADD KEY добавит узел|ADD KEY adds a node
 строка действий с ключами (значок графика)|key action row (graph icon)
 строка действий с ключами (значок)|key action row (icon)
 шапка окна 2D-контроллера|2D controller window header
+G-перо|G-Pen
 """
