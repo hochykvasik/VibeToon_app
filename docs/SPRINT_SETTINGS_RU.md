@@ -233,6 +233,16 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.24 (Бета): проверка экспорта, слоёв, сеток и GL без изменений кода
+
+Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21, штамп 9 чисел). Изменены только `versionCode` 104 / `versionName` "0.8.24".
+
+- **Экспорт = холст (`buildSceneAt`):** `PadXf.withPads(..., qf)` — тот же ступенчатый кадр, что `padXfNow(id, ..., fr)` в `currentTransforms`; формы — `ParamPadRig.sumOf(..., mf)` с `mf = TimeQuant.deformFrame`; пины — `PadPins.compose` (V = PIN(V0) + ΔV); Бета выкл. — `padsExp` пуст. Текстуры кадра — `ExportTextures` (`plan`/`commit`/`discard`).
+- **Расширение слоя:** `LayerCanvasCover.rejection` — DEFORMED (сетка, пины, деформеры, плотная сетка, `layerDeforms`) и CROPPED; `growCellLayer` — `(cells + file).distinct()`, `renamedCells`, `growPivots`.
+- **GL:** `freeClip(false)` в `initGL` сбрасывает `progClip_`/`progOutline_`, `freeClip(true)` в `release` удаляет; программа градиента удаляется в `paintGradient`.
+- **Известное:** PSD/PNG/видео — в рамке холста (`captureNow(scene, true, w, h)`), `.tsproj` — все файлы проекта (`BackupMath.included`). Копии «Отголосков» (`withEchoMeshes`) — без ΔV контроллеров, как в экспорте.
+- **Переводы:** новых строк нет, всего 3894. **Тесты:** `Release0824Test` (11).
+
 #### 0.8.23 (Бета): ColorWindow.width, PadWin.fit/refit, BrushExtras.flatPressure
 
 Новых полей `.tsproj` и ключей настроек нет. Новое поле `BrushExtras.flatPressure` (bool, false; JSON `ext.flatPressure`, пишется только `true`) — не уходит в GPU (`BrushGpu.COUNT` 21, формат штампа 9 чисел без изменений), полей `BrushExtras` теперь 44.
