@@ -3326,4 +3326,250 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Длительность каждого кадра|Length of each frame
 Нажмите «Длительность кадров» в строке рисунков: откроется список рисунков слоя, у каждого свои «−» и «+». Следующие рисунки сдвигаются, их длины и содержимое не меняются; кнопки «Всем кадрам» задают одну длину всем. Красную ручку на краю рисунка под плейхедом можно тянуть пальцем - край плашки слоя едет следом.|Tap “Frame durations” in the drawings row: a list of the layer's drawings opens, each with its own “−” and “+”. The following drawings shift, their lengths and content stay the same; the “All frames” buttons set one length for all of them. You can drag the red handle on the edge of the drawing under the playhead with your finger - the layer clip edge follows.
 Каждое изменение отменяется одним «Отменить», длины сохраняются в .tsproj.|Each change is undone with a single “Undo”; the lengths are saved in .tsproj.
+Контроллеров уже максимум|Maximum number of controllers reached
+Контроллер удалён|Controller deleted
+Два ключа формы попадут в один узел: удалите лишний ключ или выберите другое число делений|Two shape keys would land on the same node: delete the extra key or choose a different number of divisions
+У слоя нет сетки: создайте её в режиме Mesh («Авто-сетка»)|The layer has no mesh: create one in Mesh mode (“Auto mesh”)
+Слой сменён: формы прежней сетки сброшены (Undo вернёт)|Layer changed: shapes of the previous mesh were reset (Undo restores them)
+Сетка слоя - на другом рисунке: перейдите к нему|The layer mesh is on another drawing: go to it
+Поставьте точку на узел контроллера|Place the point on a controller node
+Сетка изменилась: старые формы сброшены, ключ формы добавлен|The mesh changed: old shapes were reset, shape key added
+Форма узла обновлена|Node shape updated
+Ключ формы добавлен|Shape key added
+На этом узле нет ключа формы|This node has no shape key
+Ключ формы удалён|Shape key deleted
+Нет контроллеров: ≡ → «Новый контроллер»|No controllers: ≡ → “New controller”
+Выберите контроллер|Choose a controller
+Выберите слой с сеткой: ≡ → «Слой с сеткой»|Choose a mesh layer: ≡ → “Mesh layer”
+Слой контроллера удалён: контроллер не действует. ≡ → «Слой с сеткой»|The controller layer was deleted: the controller is inactive. ≡ → “Mesh layer”
+Сетка слоя изменилась: формы не подходят и не действуют. ADD KEY запишет новые|The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones
+Точку - на узел, правьте сетку инструментами Mesh, затем ADD KEY|Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY
+2D-контроллер параметров (Бета)|2D Parameter Controller (Beta)
+Экспериментально: панель с 2D-площадкой (как в Live2D) двигает сетку Mesh по ключам форм. Открывается в режиме Mesh кнопкой «2D-контроллер β». Выключено - всё как раньше, контроллеры проекта сохраняются|Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept
+2D-контроллер β|2D controller β
+Закрыть 2D-контроллер|Close the 2D controller
+2D-контроллер|2D controller
+Новый контроллер|New controller
+Оси связаны: 2D-площадка|Axes linked: 2D pad
+Оси развязаны: два ползунка|Axes unlinked: two sliders
+Меню контроллера|Controller menu
+Переименовать…|Rename…
+Оси и деления…|Axes and divisions…
+Слой с сеткой…|Mesh layer…
+Удалить контроллер|Delete controller
+между узлами|between nodes
+◆ Кадр|◆ Frame
+◇ Кадр|◇ Frame
+Удалить контроллер?|Delete the controller?
+Ключи форм и ключи таймлайна контроллера будут удалены. Отменить можно через Undo.|The controller's shape keys and timeline keys will be deleted. You can revert this with Undo.
+2D-площадка контроллера|Controller 2D pad
+Имя контроллера|Controller name
+Оси и деления|Axes and divisions
+Ось X (по горизонтали)|X axis (horizontal)
+Ось Y (по вертикали)|Y axis (vertical)
+Ключи форм остаются в узлах с тем же положением. Подписи узлов - например «закрыт», «полуоткрыт», «открыт».|Shape keys stay at nodes with the same position. Node labels are, for example, “closed”, “half open”, “open”.
+Имя оси|Axis name
+Деления|Divisions
+одна ось|single axis
+Узел|Node
+Слой с сеткой|Mesh layer
+В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).|The project has no mesh layers: select a layer, turn on Mesh mode and tap “Auto mesh” (or “Mesh brush”, “Points and lines”).
+Смена слоя сбрасывает формы: они записаны под вершины прежней сетки (Undo вернёт).|Changing the layer resets the shapes: they were recorded for the vertices of the previous mesh (Undo restores them).
+Слои с сеткой…|Mesh layers…
+Слои с сеткой|Mesh layers
+Отметьте слои, которые меняет этот контроллер: один ключ узла записывает формы всех отмеченных слоёв.|Check the layers this controller changes: one node key records the shapes of all checked layers.
+Слой удалён|Layer deleted
+не действует|inactive
+Снятие отметки удаляет формы этого слоя (Undo вернёт). Новый слой получает формы при следующем ADD KEY.|Unchecking removes this layer’s shapes (Undo restores them). A new layer gets shapes on the next ADD KEY.
+Привязать выделенные|Bind selected
+Слоёв на контроллере уже максимум|The controller already has the maximum number of layers
+Слой отвязан: его формы удалены (Undo вернёт)|Layer unbound: its shapes were removed (Undo restores them)
+Среди выделенных нет новых слоёв с сеткой|No new mesh layers among the selected ones
+Привязано слоёв с сеткой: {}|Mesh layers bound: {}
+Сетка изменилась у слоёв: {} - их старые формы сброшены, ключ записан|Mesh changed on layers: {} - their old shapes were reset, key recorded
+Ключ узла обновлён: слоёв {}|Node key updated: {} layers
+Ключ формы добавлен: слоёв {}|Shape key added: {} layers
+Привяжите слои с сеткой: ≡ → «Слои с сеткой»|Bind mesh layers: ≡ → “Mesh layers”
+Слои контроллера удалены: контроллер не действует. ≡ → «Слои с сеткой»|The controller’s layers were deleted: the controller is inactive. ≡ → “Mesh layers”
+У привязанных слоёв нет сетки: создайте её в режиме Mesh («Авто-сетка»)|The bound layers have no mesh: create one in Mesh mode (“Auto mesh”)
+Сетка изменилась у слоёв: {} - их старые формы не действуют. ADD KEY запишет новые|Mesh changed on layers: {} - their old shapes are inactive. ADD KEY records new ones
+Слоёв с сеткой: {} из {}. Точку - на узел, правьте сетки инструментами Mesh, затем ADD KEY|Mesh layers: {} of {}. Put the point on a node, edit the meshes with Mesh tools, then ADD KEY
+Правка сетки не записана: ADD KEY запишет её в этот узел (или Undo)|Mesh edit not recorded: ADD KEY will record it into this node (or Undo)
+Есть незаписанная правка сетки или пинов: ADD KEY запишет её в узел точки|There is an unrecorded mesh or pin edit: ADD KEY records it into the point’s node
+Ключ узла записан только для слоя «{}»|Node key recorded only for layer “{}”
+Новый контроллер…|New controller…
+Подпись узла…|Node label…
+Подпись узла|Node label
+ADD KEY только для слоя|ADD KEY only for layer
+Править слой:|Edit layer:
+Выделенные слои с сеткой привяжутся к контроллеру. Имена осей и узлов можно поменять позже.|Selected mesh layers will be bound to the controller. Axis and node names can be changed later.
+Свой 2D (X × Y)|Custom 2D (X × Y)
+Рот: Mouth Form × Mouth Open|Mouth: Mouth Form × Mouth Open
+Гласные: MOUTH A I U E O|Vowels: MOUTH A I U E O
+Глаз: Eyeball X × Eyeball Y|Eye: Eyeball X × Eyeball Y
+Ползунок: одна ось 0..1|Slider: one axis 0..1
+Рот|Mouth
+Гласные|Vowels
+Глаз|Eye
+Ползунок|Slider
+Свой 2D|Custom 2D
+Ключ записан в новый узел между узлами: {}|Key recorded into a new node between nodes: {}
+Ключ записан в ближайший узел: {}|Key recorded into the nearest node: {}
+Слои с правкой привязаны к контроллеру: {}|Edited layers bound to the controller: {}
+Правка у слоёв без привязки: {}. ADD KEY привяжет их и запишет форму|Edits on unbound layers: {}. ADD KEY binds them and records the shape
+ADD KEY добавит узел|ADD KEY adds a node
+Предыдущий ключ 2D-контроллера|Previous 2D controller key
+Следующий ключ 2D-контроллера|Next 2D controller key
+Свернуть контроллер|Collapse controller
+Развернуть контроллер|Expand controller
+Свернуть остальные|Collapse others
+2D-контроллер: правка ждёт ADD KEY, ключи таймлайна не пишутся|2D controller: edits wait for ADD KEY, no timeline keys are written
+только трансформация|transform only
+Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна).|Moving, scaling and rotating a layer with the Transform tool while the controller is open is also recorded into the key (the layer binds itself, no mesh needed).
+Трансформация записана в ключ узла: слоёв {}|Transform recorded into the node key: layers {}
+Незаписанная трансформация слоёв: {}. ADD KEY запишет её в узел точки|Unrecorded layer transform: {}. ADD KEY records it into the point's node
+Плавно в начале и в конце|Ease in and out
+Удалено ключей 2D: {}|2D keys deleted: {}
+Переход ключей 2D|2D key transition
+Выберите ключи 2D на таймлайне|Select 2D keys on the timeline
+Кривая ключей 2D|2D key curve
+Переход значения оси к следующему ключу. Значение не выходит за пределы оси 0..1.|How the axis value moves to the next key. The value stays within the axis range 0..1.
+Ключ на этом кадре уже стоит|There is already a key on this frame
+Папок уже максимум|Maximum number of folders reached
+Папка {}|Folder {}
+Ключи 2D|2D keys
+Все ключи контроллера|All controller keys
+Показать строки осей|Show axis rows
+Скрыть строки осей|Hide axis rows
+Ключ контроллера на текущем кадре|Controller key on the current frame
+Ключ оси на текущем кадре|Axis key on the current frame
+Показать окно 2D-контроллера|Show the 2D controller window
+Развернуть окно 2D-контроллера|Expand the 2D controller window
+Свернуть окно 2D-контроллера в шапку|Collapse the 2D controller window to its title bar
+Новая папка…|New folder…
+Спрятать у края|Hide at the edge
+Цвет и папка…|Color and folder…
+Снять ключ кадра|Remove the frame key
+Развернуть папку|Expand folder
+Свернуть папку|Collapse folder
+Цвет метки|Label color
+Контроллер|Controller
+Цвет метки: ключи контроллера на таймлайне|Label color: the controller's keys on the timeline
+Имя папки|Folder name
+Цветная метка|Color label
+Удалить папку (контроллеры останутся)|Delete folder (controllers are kept)
+Ползунок оси|Axis slider
+Ключ оси на кадре: тап - обновить, долгое нажатие - снять|Axis key on this frame: tap to update, long press to remove
+Поставить ключ оси на кадре|Set an axis key on this frame
+Переход ключей 2D: {}|2D key transition: {}
+Кривая ключей 2D: {}|2D key curve: {}
+Размер окна|Window size
+Пресеты перехода|Transition presets
+Переход: График…|Transition: Graph…
+Ползунок с центром: −1..0..1|Centred slider: −1..0..1
+Ползунок с центром|Centred slider
+Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D|Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D
+Брызги|Splatter
+Выделите на таймлайне 2 и больше ключей|Select 2 or more keys on the timeline
+Групп кистей уже 60: удалите ненужные|There are already 60 brush groups: delete the ones you don't need
+Гуашь|Gouache
+Лента|Ribbon
+Мел|Chalk
+Мягкое свечение|Soft Glow
+Обводка: внутри цвет кисти, по краю кайма темнее того же оттенка; мазок, перекрывший сам себя, остаётся одним контуром|Outline: brush colour inside, a darker rim of the same hue along the edge; a stroke that overlaps itself keeps a single contour
+Перекрёстная штриховка|Cross-Hatching
+Сухой маркер|Dry Marker
+Темп выделенных ключей|Tempo of selected keys
+Уголь|Charcoal
+Удерживайте неподвижно в режиме Transform или с кистью и ластиком (и в полном рисовании): точка под пальцем отменяется, появляется капля. При выделении и деформации жест отключён|Hold still in Transform mode or with the brush and eraser (also in full-screen drawing): the dot under your finger is undone and the Color Picker appears. Disabled while selecting or deforming
+В группе пока нет кистей: «папка» у кисти → выберите группу|No brushes in this group yet: tap the folder icon on a brush → choose a group
+Все кисти|All brushes
+Группа кисти|Brush group
+Имя группы|Group name
+Например: Лайн, Текстуры, Фоны|For example: Lineart, Textures, Backgrounds
+Недавние|Recently used
+Новая группа кистей|New brush group
+Новая группа…|New group…
+Переименовать группу|Rename group
+Убрать из группы|Remove from group
+Удалить группу (кисти останутся)|Delete group (brushes are kept)
+2D-контроллер: живой глаз|2D controller: a living eye
+2D-площадка|2D pad
+«Выделение ключей рамкой»: обведите ромбы ключей - появится строка действий. «Копировать» запоминает ключи, «Вырезать» запоминает и убирает, «Вставить» ставит их с кадра плейхеда, «Дублировать» (две страницы) - сразу после выделенных. «Кривые (Easing)» открывает график плавности: тяните узел и его усики. Подробно - урок про ключи и графики.|“Box-select keys”: draw around the key diamonds and an action row appears. “Copy” remembers the keys, “Cut” remembers and removes them, “Paste” places them starting at the playhead frame, “Duplicate” (two sheets) right after the selected ones. “Curves (Easing)” opens the smoothness graph: drag a node and its handles. Details are in the lesson on keys and graphs.
+«Дублировать» (значок с двумя страницами) ставит копию выделенных ключей сразу после последнего выделенного кадра - удобно повторить движение. Скопированное раньше при этом остаётся: «Вставить» вставит прежние ключи. «Реверс» (круговая стрелка) разворачивает порядок выделенных ключей, «Удалить ключи» (корзина) убирает их.|“Duplicate” (the two-sheets icon) places a copy of the selected keys right after the last selected frame, handy for repeating a motion. Whatever you copied before stays: “Paste” still inserts the earlier keys. “Reverse” (circular arrow) flips the order of the selected keys, “Delete keys” (trash can) removes them.
+«Свойства» → «Клип» → «Темп выделенных ключей»|“Properties” → “Clip” → “Tempo of selected keys”
+Анимация на таймлайне|Animate on the timeline
+Взгляд и моргание из четырёх слоёв с сеткой|Gaze and blink from four mesh layers
+Включите 2D-контроллер|Turn on the 2D controller
+Выделите на таймлайне 2 и больше ключей и откройте «Свойства» → «Клип»: в блоке «Темп выделенных ключей» «Растянуть ×2» замедляет движение (ключи расходятся вдвое), «Сжать ÷2» ускоряет. Рядом - скорость всего клипа.|Select 2 or more keys on the timeline and open “Properties” → “Clip”: in “Tempo of selected keys”, “Stretch ×2” slows the motion down (keys spread twice as far apart) and “Compress ÷2” speeds it up. The speed of the whole clip is right next to it.
+Выделите слои век и белка, «Новый контроллер…» → «Ползунок: одна ось 0..1», переименуйте, например, в Моргание. Поставьте ползунок на 1, опустите вершины верхнего века к нижнему (белок сожмите под веки) и нажмите «ADD KEY». Положение 0 - открытый глаз.|Select the eyelid and eye-white layers, then “New controller…” → “Slider: one axis 0..1” and rename it “Blink”. Set the slider to 1, move the upper-eyelid vertices down to the lower lid (squeeze the eye white under the lids) and tap “ADD KEY”. Position 0 is the open eye.
+Выделите слои радужки и обоих век и нажмите «2D-контроллер β». В окне контроллера откройте меню и выберите «Новый контроллер…» → «Глаз: Eyeball X × Eyeball Y». Выделенные слои с сеткой сразу привяжутся; позже их меняют через «Слои с сеткой…».|Select the iris layer and both eyelid layers and tap “2D controller β”. In the controller window open the menu and choose “New controller…” → “Eye: Eyeball X × Eyeball Y”. The selected mesh layers are bound right away; you can change them later via “Mesh layers…”.
+Каждая часть глаза - на своём слое, иначе её не сдвинуть отдельно. Нажмите «Добавить слой» четыре раза и нарисуйте снизу вверх: белок глаза, радужку со зрачком, нижнее веко с ресницами, верхнее веко с ресницами. Имена слоёв помогут не запутаться.|Each part of the eye goes on its own layer, otherwise it can't move separately. Tap “Add layer” four times and draw from bottom to top: the eye white, the iris with the pupil, the lower lid with lashes, the upper lid with lashes. Naming the layers keeps things clear.
+Ключ формы ставится для всех привязанных слоёв сразу; «ADD KEY только для слоя» в меню - для одного.|A shape key is set for all bound layers at once; “ADD KEY only for layer” in the menu sets it for one.
+Ключи взгляда: ADD KEY|Gaze keys: ADD KEY
+Контроллер взгляда|The “Gaze” controller
+Контроллер моргания|The “Blink” controller
+Нажмите «Выделение ключей рамкой» рядом с «◆ Add Key», обведите ключи и потяните - они сдвинутся вместе. Появится строка действий: «Копировать», «Вставить», значки «Общая кривая» (график), «Реверс» (круговая стрелка), «Дублировать» (две страницы) и «Удалить ключи» (корзина). Темп («Растянуть ×2», «Сжать ÷2») - в «Свойства» → «Клип».|Tap “Box-select keys” next to “◆ Add Key”, draw a box around keys and drag - they move together. An action row appears: “Copy”, “Paste” and the icons “Shared curve” (graph), “Reverse” (circular arrow), “Duplicate” (two sheets) and “Delete keys” (trash can). Tempo (“Stretch ×2”, “Compress ÷2”) is in “Properties” → “Clip”.
+Переключитесь в режим «Сетка», выберите слой и нажмите «Авто-сетка». Повторите для всех четырёх слоёв: радужке хватит «Стандарт», векам с ресницами лучше «Высокая» - веко гнётся плавнее.|Switch to “Mesh” mode, select a layer and tap “Auto mesh”. Repeat for all four layers: “Standard” is enough for the iris, the lashed eyelids are better with “High” - the lid bends more smoothly.
+Перетащите точку на 2D-площадке в правый край, сдвиньте вершины сетки радужки вправо (веки можно чуть подтянуть следом) и нажмите «ADD KEY». Так же сделайте влево, вверх и вниз. Между узлами формы смешиваются сами: точка посередине - взгляд наискосок.|Drag the point on the 2D pad to the right edge, move the iris mesh vertices to the right (you can nudge the lids along) and tap “ADD KEY”. Do the same for left, up and down. Between nodes the shapes blend on their own: a point in between gives a diagonal glance.
+Пока окно открыто, правка сетки ждёт ADD KEY и не пишет ключи таймлайна.|While the window is open, mesh edits wait for ADD KEY and don't write timeline keys.
+Попробуйте прямо здесь в приложении: нарисуйте глаз на четырёх слоях (ресницы сверху, радужка со зрачком, белок, ресницы снизу), наложите на каждый слой Mesh и поэкспериментируйте с ключами 2D-контроллера: взгляд в стороны, моргание, прищур.|Try it right here in the app: draw an eye on four layers (upper lashes, iris with pupil, eye white, lower lashes), put a Mesh on each layer and experiment with the 2D controller keys: glancing sideways, blinking, squinting.
+Попробуйте сами|Try it yourself
+Порядок работы: слои → сетка на каждом слое → контроллер и ключи. Так формы ключей ложатся на готовую сетку.|Workflow: layers → a mesh on each layer → controller and keys. That way the key shapes sit on a finished mesh.
+Поставьте плейхед на кадр, сдвиньте точку контроллера и нажмите «◆ Кадр» - на таймлайне в группе «2D» появится ключ в цвете контроллера. Ключи моргания 0 → 1 → 0 за 3-4 кадра - живое моргание; взгляд между ключами идёт по кривой.|Put the playhead on a frame, move the controller point and tap “◆ Frame” - a key in the controller's colour appears in the “2D” group on the timeline. “Blink” keyed 0 → 1 → 0 over 3-4 frames makes a lively blink; the gaze follows a curve between keys.
+Сетка на каждый слой|A mesh on every layer
+Темп ключей|Key tempo
+Четыре слоя глаза|Four eye layers
+Это бета-функция: «Настройки» → «2D-контроллер параметров (Бета)». После этого в режиме «Сетка» появится кнопка «2D-контроллер β».|This is a beta feature: “Settings” → “2D Parameter Controller (Beta)”. After that the “2D controller β” button appears in “Mesh” mode.
+вкладки «Свойства»|“Properties” tabs
+окно 2D-контроллера|2D controller window
+окно 2D-контроллера, внизу|2D controller window, at the bottom
+строка действий с ключами (значок графика)|key action row (graph icon)
+строка действий с ключами (значок)|key action row (icon)
+шапка окна 2D-контроллера|2D controller window header
+G-перо|G-Pen
+Волокна|Fibers
+Пастель|Pastel
+Хайлайтер|Highlighter
+До конца проекта не помещается ни одного повтора цикла|Not a single cycle repeat fits before the end of the project
+Что работает с 2D-контроллером|What works with the 2D controller
+Ключи 2D-контроллера запоминают только деформацию слоёв с сеткой. Работают: в режиме «Сетка» - деформирующая «Кисть» (толкает вершины сетки), перетаскивание вершин и «Пин», сетка из «Точки и линии», а также «Warp», «Перспектива» и «Трансформ». «Деформация» в режиме рисования - другой инструмент: она меняет пиксели рисунка, и ключи 2D-контроллера ею не создать.|2D controller keys record only the deformation of layers with a mesh. These work: in “Mesh” mode the deforming “Brush” (pushes mesh vertices), dragging vertices and “Pin”, a mesh built with “Points and lines”, plus “Warp”, “Perspective” and “Transform”. “Deform” in drawing mode is a different tool: it changes the pixels of the drawing and cannot create 2D controller keys.
+левая панель в режиме «Сетка» (кисть деформации сетки)|left panel in “Mesh” mode (mesh deform brush)
+левая панель инструментов (не для 2D-контроллера)|left tool panel (not for the 2D controller)
+Кисть «Деформация» правит сам рисунок - для 2D-контроллера берите «Кисть» в режиме «Сетка».|The “Deform” brush edits the drawing itself - for the 2D controller use the “Brush” in “Mesh” mode.
+Своя длина цикла…|Custom cycle length…
+До конца проекта|To the end of the project
+Цикл: {} кадров ×{}|Cycle: {} frames ×{}
+Своя длина цикла|Custom cycle length
+Выделите рисунки цикла на покадровом слое или поставьте плейхед на рисунок|Select the cycle drawings on a frame-by-frame layer or put the playhead on a drawing
+Один цикл: {} кадров ({} с)|One cycle: {} frames ({} s)
+Длина цикла, секунд|Cycle length, seconds
+Длина цикла, кадров|Cycle length, frames
+Повторов: {} · итого {} кадров ({} с)|Repeats: {} · total {} frames ({} s)
+Длина округляется до целых циклов: стык конца и начала совпадает|The length is rounded to whole cycles: the end meets the start seamlessly
+Введите длину больше нуля (не больше {} циклов)|Enter a length greater than zero (at most {} cycles)
+Объём текстуры|Texture volume
+Нажим → зерно|Pressure → grain
+Действует у кисти с зерном: карандаш, уголь, пастель, сухой маркер, гуашь|Works with grainy brushes: pencil, charcoal, pastel, dry marker, gouache
+Нажим → прозрачность: {}%|Pressure → transparency: {}%
+Нажим → прозрачность|Pressure → transparency
+С «Нажим → зерно»: сколько фактуры остаётся при сильном нажиме («Пастель»). Без него: впадины текстуры темнее цвета кисти («Гуашь»)|With «Pressure → grain»: how much texture stays at firm pressure («Pastel»). Without it: texture valleys are darker than the brush color («Gouache»)
+Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются|Pen only: the lighter the pressure, the more transparent the stroke. 0 is off (the brushes keep their own values from the Brush Studio), 100 makes the lightest touch almost invisible. The brush sets thickness by pressure; this setting controls only transparency. The marker, Outline and eraser are not affected
+В окно|To window
+Долгое удержание|Long hold
+Задвинуть к краю|Slide to edge
+Закрыть окно цвета|Close color window
+Защита от ладони|Palm rejection
+Как «Рисование касанием: авто» в Krita: после первого касания пером палец и ладонь больше не рисуют - пальцы только двигают, масштабируют и поворачивают холст, касание двумя пальцами - «Отменить». Выключите, если рисуете и пальцем, и пером|Like Krita's «Touch painting: auto»: after the first pen touch, fingers and the palm no longer draw - fingers only pan, zoom and rotate the canvas, a two-finger tap is «Undo». Turn off if you draw with both a finger and a pen
+Как перо ведёт себя на полях «Размер», «Непр.» и ползунках панелей. «После удержания» (по умолчанию) - свайп пером листает строку, значение меняется, только если подержать перо на поле и повести. «Долгое удержание» - ещё надёжнее. «Сразу» - как раньше. Строку кисти можно листать и за полоску-хват слева|How the pen behaves on the «Size» and «Opac.» fields and panel sliders. «After hold» (default): a pen swipe scrolls the row; the value changes only if you hold the pen on the field and then drag. «Long hold» is even safer. «Immediately» works as before. The brush row can also be scrolled by the grip strip on the left
+Крупное пятно касания считается ладонью: начатый ею штрих отменяется, касание не делает «Отменить». Работает на экранах, которые сообщают размер касания|A large touch area counts as a palm: the stroke it started is canceled and the touch does not trigger «Undo». Works on screens that report touch size
+Ладонь по размеру касания|Palm by touch size
+Мазок у края холста: слой получает поле за краем, пожалуйста, подождите|Stroke at the canvas edge: the layer is getting a margin beyond the edge, please wait
+Отклик пера на панелях|Pen response on panels
+Пальцем не рисовать после пера|No finger drawing after pen
+Показать окно цвета|Show color window
+После удержания|After hold
+Потяните, чтобы прокрутить панель|Drag to scroll the panel
+Расширяем слой|Expanding layer
+Сразу|Immediately
 """

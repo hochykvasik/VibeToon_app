@@ -94,4 +94,50 @@ object VtIcons {
             }
         }.build()
     }
+
+    // ---- 0.8.17: значки строки действий с ключами (как в ToonSquid): обводка 1.7, сетка 24×24 ----
+
+    private fun stroked(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+        ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).apply {
+            path(fill = null, stroke = SolidColor(Color.White), strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
+        }.build()
+
+    /** «Реверс»: круговая стрелка против часовой стрелки (направление ключей разворачивается). */
+    val Reverse: ImageVector by lazy {
+        stroked("VtReverse") {
+            moveTo(18.06f, 15.5f)
+            arcTo(7f, 7f, 0f, isMoreThanHalf = true, isPositiveArc = false, x1 = 10.78f, y1 = 18.89f)
+            moveTo(8.28f, 15.81f); lineTo(10.78f, 18.89f); lineTo(7.38f, 20.93f)
+        }
+    }
+
+    /** «Дублировать»: два листа стопкой - задний выглядывает из-за переднего. */
+    val Duplicate: ImageVector by lazy {
+        stroked("VtDuplicate") {
+            moveTo(8.5f, 7f); lineTo(8.5f, 4.5f); quadTo(8.5f, 3f, 10f, 3f); lineTo(18.5f, 3f); quadTo(20f, 3f, 20f, 4.5f)
+            lineTo(20f, 13.5f); quadTo(20f, 15f, 18.5f, 15f); lineTo(16f, 15f)
+            moveTo(5.5f, 8f); lineTo(14.5f, 8f); quadTo(16f, 8f, 16f, 9.5f); lineTo(16f, 19.5f); quadTo(16f, 21f, 14.5f, 21f)
+            lineTo(5.5f, 21f); quadTo(4f, 21f, 4f, 19.5f); lineTo(4f, 9.5f); quadTo(4f, 8f, 5.5f, 8f); close()
+        }
+    }
+
+    /** «Удалить»: простая корзина - крышка с ручкой и гладкий корпус без полосок. */
+    val Trash: ImageVector by lazy {
+        stroked("VtTrash") {
+            moveTo(4f, 6.5f); lineTo(20f, 6.5f)
+            moveTo(9.5f, 6.5f); lineTo(9.5f, 4.5f); quadTo(9.5f, 3.5f, 10.5f, 3.5f); lineTo(13.5f, 3.5f); quadTo(14.5f, 3.5f, 14.5f, 4.5f); lineTo(14.5f, 6.5f)
+            moveTo(6f, 6.5f); lineTo(7f, 19.5f); quadTo(7.1f, 21f, 8.6f, 21f); lineTo(15.4f, 21f); quadTo(16.9f, 21f, 17f, 19.5f); lineTo(18f, 6.5f)
+        }
+    }
+
+    /** «Общая кривая»: график - оси X и Y и волнистая кривая между ними. */
+    val SharedCurve: ImageVector by lazy {
+        stroked("VtSharedCurve") {
+            moveTo(4f, 3f); lineTo(4f, 20f); lineTo(21f, 20f)
+            moveTo(6f, 16.5f)
+            curveTo(8.5f, 16.5f, 8.5f, 7f, 11.5f, 7f)
+            curveTo(14.5f, 7f, 13.5f, 14f, 16.5f, 14f)
+            curveTo(18.5f, 14f, 18.5f, 6f, 20f, 5f)
+        }
+    }
 }

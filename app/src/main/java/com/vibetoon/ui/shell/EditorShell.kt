@@ -2,6 +2,7 @@ package com.vibetoon.ui.shell
 
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Check
@@ -175,6 +176,21 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     var showExportChooser by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(0xFFE53935L) }
     var showColor by remember { mutableStateOf(false) }
+    // 0.8.22: круг цвета можно открепить в плавающее окно (ColorWindowOverlay); пока оно открыто, кружка цвета на
+    // верхней панели нет. Открепление и место окна помнятся между запусками (vt_colors)
+    val colorPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vt_colors", android.content.Context.MODE_PRIVATE)
+    var colorDetached by remember { mutableStateOf(colorPrefs.getBoolean(com.vibetoon.domain.ui.ColorWindow.PREF_DETACHED, false)) }
+    var colorFrame by remember { mutableStateOf(com.vibetoon.domain.ui.ColorWindow.decode(colorPrefs.getString(com.vibetoon.domain.ui.ColorWindow.PREF_FRAME, null))) }
+    androidx.compose.runtime.LaunchedEffect(colorDetached) { colorPrefs.edit().putBoolean(com.vibetoon.domain.ui.ColorWindow.PREF_DETACHED, colorDetached).apply() }
+    androidx.compose.runtime.LaunchedEffect(colorFrame) {
+        val f = colorFrame ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(400)   // пока окно тянут, запись не идёт на каждый кадр
+        colorPrefs.edit().putString(com.vibetoon.domain.ui.ColorWindow.PREF_FRAME, com.vibetoon.domain.ui.ColorWindow.encode(f)).apply()
+    }
+    /** Кнопка цвета: открытое окно выдвигается из-за края, иначе - полный выбор цвета (с кнопкой «В окно»). */
+    fun openColor() {
+        if (colorDetached) colorFrame = colorFrame?.copy(hidden = false) else showColor = true
+    }
     val boneMode by vm.boneMode.collectAsStateWithLifecycle()
     val symEdit by vm.editingSymbol.collectAsStateWithLifecycle()
     var markerEdit by remember { mutableStateOf(false) }
@@ -485,12 +501,12 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     vm, tool, color, drawSimple, onSimplified = { drawSimple = it },
                                     onTool = { t -> toolRowHidden = false; tool = t.name },
                                     onText = { add.text() },
-                                    onColor = { showColor = true },
+                                    onColor = { openColor() },
                                     onExit = ::exitDraw,
                                     toolSettings = {
                                         when {
-                                            paintOn != null -> PaintToolRow(vm) { showColor = true }
-                                            rasterOn != null -> RasterToolRow(vm, rasterOn, color) { showColor = true }
+                                            paintOn != null -> PaintToolRow(vm, com.vibetoon.domain.ui.ColorWindow.showOnTopBar(colorDetached)) { openColor() }
+                                            rasterOn != null -> RasterToolRow(vm, rasterOn, color) { openColor() }
                                             else -> Text("У этого инструмента нет настроек: жесты - прямо на холсте", fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                                         }
                                     },
@@ -625,7 +641,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     enter = com.vibetoon.ui.motion.Motions.toolbarEnter(),
                                     exit = com.vibetoon.ui.motion.Motions.toolbarExit()
                                 ) {
-                                    Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp).canvasTopBand("toolrow3")) { PaintToolRow(vm) { showColor = true } }
+                                    Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp).canvasTopBand("toolrow3")) { PaintToolRow(vm, com.vibetoon.domain.ui.ColorWindow.showOnTopBar(colorDetached)) { openColor() } }
                                 }
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = perspOn && !full && !toolRowHidden, modifier = Modifier.align(Alignment.TopStart),
@@ -656,7 +672,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     val shown = remember { mutableStateOf(rasterOn) }
                                     if (rasterOn != null) shown.value = rasterOn
                                     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(6.dp).canvasTopBand("toolrow7")) {
-                                        RasterToolRow(vm, shown.value, color) { showColor = true }   // 0.7.4: кружок цвета у «Заливки» и «Лассо-заливки»
+                                        RasterToolRow(vm, shown.value, color) { openColor() }   // 0.7.4: кружок цвета у «Заливки» и «Лассо-заливки»
                                     }
                                 }
                                 symEdit?.let { sid ->
@@ -678,6 +694,14 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = statusBottom.dp)) {
                                     StatusLine(vm)
                                 }
+                                // 0.8.22: открепленный круг цвета - плавающее окно поверх холста (выше панелей инструментов)
+                                if (colorDetached) com.vibetoon.ui.ColorWindowOverlay(
+                                    frame = colorFrame, color = color,
+                                    onFrame = { colorFrame = it },
+                                    onColor = { color = it },
+                                    onEyedropper = { tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") },
+                                    onClose = { colorDetached = false }
+                                )
                             }
                             // спринт 60: телефон в портрете - инструменты строкой под холстом (холст получает всю ширину)
                             if (spec.toolbarBottom) androidx.compose.animation.AnimatedVisibility(
@@ -742,7 +766,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     ) {
                         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                             Box(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.background).opaqueToCanvas().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) { RightPanel(
-                                vm, add, color, { showColor = true }, { rightOpen = false },
+                                vm, add, color, { openColor() }, { rightOpen = false },
                                 Modifier.width(if (wide) 320.dp else 236.dp).fillMaxHeight()
                             ) }
                         }
@@ -764,7 +788,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     Surface(shadowElevation = 12.dp, tonalElevation = 3.dp,
                         shape = if (leftHanded) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)) {
                         RightPanel(
-                            vm, add, color, { showColor = true }, { rightOpen = false },
+                            vm, add, color, { openColor() }, { rightOpen = false },
                             Modifier.width(spec.sidePanelDp.dp).fillMaxHeight()   // спринт 60: ширина по классу окна (в ландшафте телефона - не больше 42 %)
                         )
                     }
@@ -791,7 +815,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     if (brushStudioOpen) BrushStudioDialog(vm)
     com.vibetoon.ui.timeline.DuplicateAnimationDialog(vm)   // спринт 51: дубль слоя с ключами - с анимацией или без
     if (showColor) com.vibetoon.ui.inspector.ColorPickerDialog(
-        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") }, onDismiss = { showColor = false }
+        initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") }, onDismiss = { showColor = false },
+        onDetach = { showColor = false; colorDetached = true; colorFrame = colorFrame?.copy(hidden = false) }
     )
 }
 
@@ -1161,6 +1186,11 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
     val own by vm.customBrushes.collectAsStateWithLifecycle()
     val current = if (tool == MainViewModel.PaintTool.ERASER) eraser.presetId else brush.presetId
     val items = remember(tool, own) { vm.presetsForTool() }
+    // 0.8.17: «Недавние» сверху и группы кистей (фильтр - только вид меню, не настройка кисти)
+    val recent by vm.brushRecent.collectAsStateWithLifecycle()
+    val groups by vm.brushGroups.collectAsStateWithLifecycle()
+    var groupFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.vibetoon.domain.paint.BrushLibrary.ALL) }
+    val rows = remember(items, recent, groups, groupFilter) { com.vibetoon.domain.paint.BrushLibrary.menu(items, recent, groups, groupFilter) }
     var more by remember { mutableStateOf(false) }
     // 0.3.2: урок «Своя кисть» раскрывает «⋮» на шаге с пунктом «Конструктор кистей…»
     val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
@@ -1187,9 +1217,12 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
             }
             if (own.isEmpty()) Text("Свои кисти: «⋮» → «Сохранить текущую как свою» или «Импорт кистей…»", fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            BrushGroupChips(vm, groupFilter, { groupFilter = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             androidx.compose.foundation.lazy.LazyColumn {
-                items(items.size) { i ->
-                    val pr = items[i]
+                items(rows.size, key = { rows[it].key }) { i ->
+                    val row = rows[i]
+                    val pr = row.preset
+                    if (pr == null) { BrushSectionHeader(row.header ?: ""); return@items }
                     Row(
                         Modifier.fillMaxWidth()
                             .background(if (pr.id == current) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
@@ -1207,6 +1240,7 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                             else BrushStrokeSketch(pr.params, Modifier.fillMaxSize())
                         }
                         Text(pr.title, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                        BrushGroupButton(vm, pr.id)
                         if (vm.isCustomBrush(pr.id)) Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить кисть"), modifier = Modifier.clickable { vm.deleteCustomBrush(pr.id) }.padding(4.dp).size(20.dp),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
@@ -1250,8 +1284,11 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0x
     val vecBox by vm.vecTransform.collectAsStateWithLifecycle()
     var vecNumericOpen by remember { mutableStateOf(false) }
     if (vecNumericOpen) SelectionTransformDialog(onDismiss = { vecNumericOpen = false }, onApply = { n -> vecNumericOpen = false; vm.applyVecTransformNumeric(n) })
+    val rasterScroll = rememberScrollState()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+    ToolRowGrip(rasterScroll)   // 0.8.22: хват прокрутки (как у панели кисти)
     Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.horizontalScroll(rasterScroll).padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         when (tool) {
@@ -1400,11 +1437,12 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0x
             null -> {}
         }
     }
+    }
 }
 
 /** Панель рисования: режим, размер (логарифмический регулятор «потяни»), непрозрачность, жёсткость, форма, новый слой. */
 @Composable
-private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
+private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor: () -> Unit) {
     val tool by vm.paintTool.collectAsStateWithLifecycle()
     val brush by vm.brush.collectAsStateWithLifecycle()
     val eraser by vm.eraser.collectAsStateWithLifecycle()
@@ -1426,6 +1464,9 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         guideMenu = com.vibetoon.domain.tutorial.CoachMenuTargets.needsGuidesMenu(coachTargets)
     }
     val rowDesc = L("Панель кисти")
+    // 0.8.22: слева - полоска-хват: протяжка по ней (пальцем или пером) прокручивает строку и никогда не двигает поля
+    Row(verticalAlignment = Alignment.CenterVertically) {
+    ToolRowGrip(rowScroll)
     Row(
         Modifier.coachTarget("paint:row").semantics { contentDescription = rowDesc }.horizontalScroll(rowScroll).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -1561,6 +1602,13 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
             if (prev != null) androidx.compose.foundation.Image(prev, null, modifier = Modifier.height(24.dp).width(64.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             com.vibetoon.ui.DropText(cur?.title ?: "Кисти", 12.sp, Modifier.padding(start = 6.dp))
         }
+        // 0.8.22: цвет - сразу рядом с выбором кисти (раньше в конце прокручиваемой строки); пока круг цвета откреплён
+        // в окно, кружка здесь нет
+        if (!isEraser && colorOnBar) Box(
+            Modifier.size(32.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(brush.color))
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                .clickable(onClick = onColor)
+        )
         // спринт 62: пока размер меняется (удержание поля или шаг ‹ ›), на холсте виден кружок этого размера
         Box(Modifier.coachTarget("paint:size")) {   // 0.4.4: цель урока «Размер кисти и стилус»
         com.vibetoon.ui.inspector.ScrubBox("Размер", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,
@@ -1597,12 +1645,31 @@ private fun PaintToolRow(vm: MainViewModel, onColor: () -> Unit) {
         }
         if (!isEraser && p.mode == com.vibetoon.domain.paint.StrokeMode.ACCUMULATE)
             com.vibetoon.ui.inspector.ScrubBox("Поток", p.flow * 100f, 1f, 100f, { v -> vm.updatePaint { it.copy(flow = v / 100f) } }, perPx = 0.35f)
-        if (!isEraser) Box(
-            Modifier.size(32.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(brush.color))
-                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                .clickable(onClick = onColor)
-        )
     }
+    }
+    }
+}
+
+/**
+ * 0.8.22: полоска-хват слева от прокручиваемой панели инструментов. Протяжка по ней прокручивает строку (перо на
+ * самой строке сначала решает «прокрутка или ползунок» - см. PenPanelResponse); видна, только когда строка не
+ * помещается.
+ */
+@Composable
+internal fun ToolRowGrip(scroll: androidx.compose.foundation.ScrollState) {
+    if (scroll.maxValue <= 0) return
+    val desc = L("Потяните, чтобы прокрутить панель")
+    Box(
+        Modifier.padding(start = 4.dp).width(com.vibetoon.domain.input.PenPanelResponse.GRIP_DP.dp).height(34.dp).clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            .semantics { contentDescription = desc }
+            .pointerInput(scroll) {
+                detectHorizontalDragGestures { change, dx -> change.consume(); scroll.dispatchRawDelta(-dx) }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.DragIndicator, null, Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
     }
 }
 
@@ -1707,6 +1774,10 @@ private fun MeshToolRow(vm: MainViewModel) {
     val build by vm.meshBuild.collectAsStateWithLifecycle()
     val selectedLayer by vm.selected.collectAsStateWithLifecycle()   // 0.6.2
     val inGroup by vm.meshInGroup.collectAsStateWithLifecycle()   // 0.6.5: выбрана группа со слоем с сеткой внутри
+    // 0.8.12 (Бета): 2D-контроллер открыт - правка сетки и пинов ждёт ADD KEY, ключи таймлайна не пишутся
+    val padBetaOn by vm.padBeta.collectAsStateWithLifecycle()
+    val padOpenNow by vm.padPanel.collectAsStateWithLifecycle()
+    val padHold = padBetaOn && padOpenNow
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
@@ -1724,6 +1795,7 @@ private fun MeshToolRow(vm: MainViewModel) {
                     else -> "Сетки нет: «Авто-сетка», «Кисть сетки» или «Точки и линии» → «Автозаполнение»"
                 }
                 overlay.points.isEmpty() -> "Сетка: выберите слой"
+                padHold && (tool == MeshTool.PIN_MOVE || tool == MeshTool.MOVE || tool == MeshTool.SMUDGE) -> "2D-контроллер: правка ждёт ADD KEY, ключи таймлайна не пишутся"
                 tool == MeshTool.PIN_ADD -> "Тап по рисунку ставит пин"
                 tool == MeshTool.PIN_MOVE -> if (fx) "FX вкл: пин пишется в ключи" else "FX выкл: тяните пин (форма привязки)"
                 tool == MeshTool.ADD -> "Тап добавляет вершину"
@@ -1781,6 +1853,13 @@ private fun MeshToolRow(vm: MainViewModel) {
             OutlinedButton(onClick = vm::pinDuplicate, enabled = pin.selected >= 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Дубль", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::pinResetAll, enabled = pin.count > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Сброс", fontSize = 12.sp, maxLines = 1, softWrap = false) }
             OutlinedButton(onClick = vm::pinDeleteSelected, enabled = pin.selected >= 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Удалить пин", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        }
+        // 0.8.8 (Бета): 2D-контроллер параметров - кнопка есть, только когда «Бета» включена в настройках
+        val padBeta by vm.padBeta.collectAsStateWithLifecycle()
+        if (padBeta) {
+            val padOpen by vm.padPanel.collectAsStateWithLifecycle()
+            androidx.compose.material3.FilterChip(selected = padOpen, onClick = { vm.setPadPanel(!padOpen) }, label = { Text("2D-контроллер β", fontSize = 12.sp, maxLines = 1, softWrap = false) },
+                modifier = Modifier.coachTarget("pad:open"))
         }
         val high by vm.meshHigh.collectAsStateWithLifecycle()
         androidx.compose.material3.FilterChip(selected = !high, onClick = { vm.setMeshHigh(false) }, label = { Text("Стандарт", fontSize = 12.sp) })
@@ -1919,12 +1998,12 @@ private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.DEFOR
 
 /** Один значок на левой панели; обычные инструменты и контекстные (кости, сетка) рисуются одинаково. */
 @Composable
-private fun RailButton(icon: ImageVector, title: String, on: Boolean, onClick: () -> Unit) {
+private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Modifier? = null, onClick: () -> Unit) {
     Column(
         Modifier
             .padding(horizontal = 3.dp)
             .fillMaxWidth()
-            .coachTarget(title)
+            .then(coach ?: Modifier.coachTarget(title))
             .clip(RoundedCornerShape(8.dp))
             .background(if (on) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick)
@@ -1937,7 +2016,8 @@ private fun RailButton(icon: ImageVector, title: String, on: Boolean, onClick: (
 }
 
 /** Спринт 60: кнопка панели инструментов - одна для колонки у края и для строки под холстом. */
-private class RailItem(val icon: ImageVector, val title: String, val on: Boolean, val dividerAfter: Boolean = false, val onClick: () -> Unit)
+/** [coach] - своя цель подсветки уроков, если подпись совпадает с другой кнопкой панели (0.8.18: «Кисть» сетки и рисования). */
+private class RailItem(val icon: ImageVector, val title: String, val on: Boolean, val dividerAfter: Boolean = false, val coach: Modifier? = null, val onClick: () -> Unit)
 
 /** Инструменты текущего режима: контекстные (Кости / Сетка), затем общие. */
 private fun railItems(
@@ -1954,7 +2034,8 @@ private fun railItems(
         out += RailItem(Icons.Default.PinDrop, "+Пин", meshTool == MeshTool.PIN_ADD) { vm.setMeshTool(MeshTool.PIN_ADD) }
         out += RailItem(Icons.Default.OpenWith, "Пин", meshTool == MeshTool.PIN_MOVE, dividerAfter = true) { vm.setMeshTool(MeshTool.PIN_MOVE) }
         out += RailItem(Icons.Default.ContentCut, "Разрез", meshTool == MeshTool.CUT) { vm.setMeshTool(MeshTool.CUT) }
-        out += RailItem(Icons.Default.Gesture, "Кисть", meshTool == MeshTool.SMUDGE) { vm.setMeshTool(MeshTool.SMUDGE) }
+        // 0.8.18: деформирующая кисть сетки - своя цель подсветки (подпись «Кисть» совпадает с кистью рисования)
+        out += RailItem(Icons.Default.Gesture, "Кисть", meshTool == MeshTool.SMUDGE, coach = Modifier.coachTarget("mesh:deform")) { vm.setMeshTool(MeshTool.SMUDGE) }
         // 0.6.0: ручная кисть и ластик сетки
         out += RailItem(Icons.Default.Brush, "Кисть сетки", meshTool == MeshTool.PAINT) { vm.setMeshTool(MeshTool.PAINT) }
         // 0.6.1: ручная сетка по точкам и линиям (как в Live2D) + «Автозаполнение»
@@ -1976,7 +2057,7 @@ private fun LeftToolbar(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             for (it in railItems(selected, boneMode, mesh, boneTool, meshTool, vm, onPick)) {
-                RailButton(it.icon, it.title, it.on, it.onClick)
+                RailButton(it.icon, it.title, it.on, it.coach, it.onClick)
                 if (it.dividerAfter) HorizontalDivider(Modifier.padding(vertical = 2.dp))
             }
         }
@@ -2000,7 +2081,7 @@ private fun BottomToolStrip(items: List<RailItem>, spec: com.vibetoon.domain.ui.
                     // разделитель групп остаётся между теми же кнопками и в зеркальном порядке
                     val divBefore = spec.toolsAtEnd && it.dividerAfter && i > 0
                     if (divBefore) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
-                    Box(Modifier.width(56.dp)) { RailButton(it.icon, it.title, it.on, it.onClick) }
+                    Box(Modifier.width(56.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick) }
                     if (!spec.toolsAtEnd && it.dividerAfter) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
                 }
             }

@@ -405,6 +405,8 @@ object SceneBuilder {
         // Спринт 46: прямоугольник слоя на холсте с учётом обрезки (единичный квадрат -> видимая часть картинки).
         // Опорная точка по умолчанию остаётся центром всей картинки - обрезка ничего не сдвигает на холсте.
         val texQuads = HashMap<Int, FloatArray>()
+        // 0.8.14: отношение сторон слоёв с сеткой - предел смещения вершин в пикселях от большей стороны (DeformLimit)
+        val meshAspect = HashMap<Int, Float>()
         fun rectOf(n: LeafNode): Affine2D {
             val c = if (crops.isEmpty()) null else crops[n.id]
             return if (c == null) Affine2D.translate(n.x.toFloat(), n.y.toFloat()) * Affine2D.scale(n.w.toFloat(), n.h.toFloat())
@@ -709,6 +711,7 @@ object SceneBuilder {
                         // единичный квадрат -> прямоугольник слоя -> мир
                         val m = world * rectOf(n)   // спринт 46: у обрезанного слоя - видимая рамка
                         rememberTex(n, world)
+                        if (n.id in meshes) meshAspect[n.id] = n.w.toFloat() / kotlin.math.max(n.h, 1).toFloat()
                         if (skinned) skinRest[n.id] = m
                         leafWorlds[n.id] = m
                         // Спринт 43: слой под групповыми деформерами запоминает их стек (от внутреннего к внешнему); своя
@@ -816,10 +819,13 @@ object SceneBuilder {
             mIds[mi] = id
             mCounts[mi * 2] = rm.count
             mCounts[mi * 2 + 1] = rm.tris.size / 3
+            // NaN/Inf и «улетевшие» смещения рисуют артефакты на весь экран: обрезаем. 0.8.14: предел - в пикселях от
+            // большей стороны слоя (DeformLimit), а не ±3 доли каждой стороны: тонкая губа больше не упирается в рамку
+            val asp = meshAspect[id] ?: 1f
+            val limU = com.vibetoon.domain.anim.DeformLimit.fracU(asp); val limV = com.vibetoon.domain.anim.DeformLimit.fracV(asp)
             for (k in 0 until rm.count) {
-                // NaN/Inf и «улетевшие» смещения рисуют артефакты на весь экран: обрезаем
-                fun safe(x: Float) = if (x.isFinite()) (if (clampOwn) x.coerceIn(-3f, 3f) else x) else 0f
-                mVerts.add(rm.u(k)); mVerts.add(rm.v(k)); mVerts.add(safe(ro.getOrElse(k * 2) { 0f })); mVerts.add(safe(ro.getOrElse(k * 2 + 1) { 0f }))
+                fun safe(x: Float, lim: Float) = if (x.isFinite()) (if (clampOwn) x.coerceIn(-lim, lim) else x) else 0f
+                mVerts.add(rm.u(k)); mVerts.add(rm.v(k)); mVerts.add(safe(ro.getOrElse(k * 2) { 0f }, limU)); mVerts.add(safe(ro.getOrElse(k * 2 + 1) { 0f }, limV))
             }
             mTris.addAll(rm.tris)
             mi++
