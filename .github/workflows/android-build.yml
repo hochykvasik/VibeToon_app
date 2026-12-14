@@ -96,7 +96,8 @@ jobs:
         # спринт 66: APK включает armeabi-v7a - политики памяти/упаковки/очереди проверяются и с 32-битным size_t.
         # -msse2 -mfpmath=sse: числа с плавающей точкой по IEEE, как VFP/NEON у ARMv7 (без 80-битного x87 у i386)
         run: |
-          sudo apt-get install -y --no-install-recommends g++-multilib > /dev/null
+          # 0.8.8: индекс apt на образе раннера бывает устаревшим (404 -> exit 100): сначала update, при сбое - повтор
+          for i in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends g++-multilib > /dev/null && break; sleep 10; done
           F32="-m32 -msse2 -mfpmath=sse -std=c++17 -Wall -Wextra -I app/src/main/cpp"
           fail=0
           for t in SamplingPolicyTest TextureBudgetPolicyTest PlaybackScalePolicyTest PaintBackupPolicyTest UploadBufferPolicyTest LivePatchPolicyTest PackPolicyTest MeshPackPolicyTest UploadVerifyPolicyTest CropPolicyTest MeshUploadPolicyTest LayerBoundsTest PaintClipPolicyTest BrushExtPolicyTest UploadBudgetPolicyTest; do
