@@ -295,7 +295,8 @@ class Release0825Test {
 
     // ---------------------------------------------------------------- без выделений памяти в кадре
 
-    private val allocBean: Any? = runCatching { java.lang.management.ManagementFactory.getThreadMXBean() }.getOrNull()
+    // через отражение: в classpath модульных тестов Android (android.jar) нет java.lang.management, а JVM тестов его даёт
+    private val allocBean: Any? = runCatching { Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null) }.getOrNull()
     private val allocMethod = runCatching { Class.forName("com.sun.management.ThreadMXBean").getMethod("getCurrentThreadAllocatedBytes") }.getOrNull()
     private fun allocated(): Long = runCatching { allocMethod!!.invoke(allocBean) as Long }.getOrDefault(-1L)
 
