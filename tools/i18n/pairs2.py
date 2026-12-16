@@ -3607,4 +3607,22 @@ G-перо|G-Pen
 Физика: не больше {} групп|Physics: no more than {} groups
 Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение|Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror
 Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются|A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing
+Warp/Perspective записаны в ключ узла: слоёв и групп {}|Warp/Perspective recorded into the node key: layers and groups {}
+Незаписанные Warp/Perspective: {}. ADD KEY запишет их в узел точки|Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node
+Warp/Perspective и трансформация|Warp/Perspective and transform
+Звеньев|Segments
+Выберите контроллер входа на вкладке «Вход»|Choose the input controller on the “Input” tab
+Добавьте выход на вкладке «Выход»: без выхода физика ничего не двигает|Add an output on the “Output” tab: without an output the physics moves nothing
+У входа нулевое влияние по всем осям: цепочка не раскачивается|The input has zero effect on every axis: the chain does not swing
+Выход пишет в контроллер входа: лучше выбрать другой контроллер (например волосы)|An output writes to the input controller: better choose another controller (for example hair)
+Что раскачивает цепочку: контроллер и его оси|What swings the chain: the controller and its axes
+Отражение|Reflect
+У контроллера одна ось|The controller has one axis
+Что двигает цепочка: ось контроллера (например волосы)|What the chain moves: a controller axis (for example hair)
+Выходов нет|No outputs
+Маятник|Pendulum
+Набор|Preset set
+Убрать звено|Remove segment
+Снять выделение ({})|Deselect ({})
+Тип|Type of motion
 """

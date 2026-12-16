@@ -61,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -592,35 +593,65 @@ private fun LayerChips(vm: MainViewModel, p: ParamPad, sel: Int?, node: Int) {
                 contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clickable { vm.padEditLayer(t.layer) }
             ) {
-                Text((if (keyedHere) "● " else "") + (if (t.xfCount > 0) "⤢ " else "") + name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text((if (keyedHere) "● " else "") + (if (t.xfCount > 0) "⤢ " else "") + (if (t.defCount > 0) "▦ " else "") + name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 120.dp).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
     }
 }
 
-/** 0.8.9: новый контроллер - готовый набор параметров (как в Live2D) или свой 2D. Имена потом свободно меняются. */
+/**
+ * 0.8.9: новый контроллер - готовый набор параметров (как в Live2D) или свой 2D. Имена потом свободно меняются.
+ * 0.8.26: варианты - карточки-кнопки создания со схемой (площадка X × Y или ползунок), по две в ряд; без подписей под
+ * названиями.
+ */
 @Composable
 private fun PresetDialog(onDismiss: () -> Unit, onPick: (PadPreset) -> Unit) {
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новый контроллер") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Выделенные слои с сеткой привяжутся к контроллеру. Имена осей и узлов можно поменять позже.", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                for (pr in PadPreset.values()) {
-                    Column(Modifier.fillMaxWidth().clickable { onPick(pr) }.padding(vertical = 10.dp)) {
-                        Text(pr.title, fontSize = 14.sp)
-                        // 0.8.16: ползунок с центром - пояснение, чем он отличается от обычного (как параметры Live2D)
-                        if (pr == PadPreset.SLIDER_CENTER) Text("Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D",
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                for (row in com.vibetoon.domain.anim.PadPresetCards.grid()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (pr in row) PresetCard(pr, Modifier.weight(1f)) { onPick(pr) }
+                    repeat(com.vibetoon.domain.anim.PadPresetCards.COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text("Отмена") } }
     )
+}
+
+/** 0.8.26: карточка набора: схема узлов и название; касание создаёт контроллер. */
+@Composable
+private fun PresetCard(pr: PadPreset, modifier: Modifier, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val (nx, ny) = com.vibetoon.domain.anim.PadPresetCards.nodes(pr)
+            val (sx, sy) = com.vibetoon.domain.anim.PadPresetCards.start(pr)
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(if (ny > 1) 56.dp else 28.dp)) {
+                val h = size.height; val w = size.width
+                val side = if (ny > 1) h else w * 0.8f
+                val x0 = (w - side) / 2f
+                fun px(i: Int) = x0 + if (nx <= 1) side / 2f else side * i / (nx - 1)
+                fun py(j: Int) = if (ny <= 1) h / 2f else h - h * j / (ny - 1)
+                for (j in 0 until ny) drawLine(line.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(px(0), py(j)), androidx.compose.ui.geometry.Offset(px(nx - 1), py(j)), 2f)
+                if (ny > 1) for (i in 0 until nx) drawLine(line.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(px(i), py(0)), androidx.compose.ui.geometry.Offset(px(i), py(ny - 1)), 2f)
+                for (j in 0 until ny) for (i in 0 until nx) drawCircle(line, 3.5f, androidx.compose.ui.geometry.Offset(px(i), py(j)))
+                drawCircle(accent, 7f, androidx.compose.ui.geometry.Offset(px(sx), py(sy)))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(pr.title, fontSize = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
 }
 
 /** 0.8.9: подпись узла под точкой (имя формы): по X и по Y, например «0» и «open». Пусто - номер узла. */
@@ -869,9 +900,11 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
                 for ((id, name, _) in bound) if (id !in meshIds) {
                     // 0.8.12: слой без сетки с трансформациями в ключах действует (сдвиг, масштаб, поворот)
                     val xfOnly = name != null && (p.target(id)?.xfCount ?: 0) > 0
+                    // 0.8.26: группа (или слой без сетки) с Warp/Perspective в ключах
+                    val defOnly = name != null && (p.target(id)?.defCount ?: 0) > 0
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text((name ?: L("Слой удалён")) + " — " + (if (xfOnly) L("только трансформация") else L("не действует")), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (xfOnly) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                        Text((name ?: L("Слой удалён")) + " — " + (if (defOnly) L("Warp/Perspective и трансформация") else if (xfOnly) L("только трансформация") else L("не действует")), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (xfOnly || defOnly) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                         TextButton({ vm.padToggleLayer(p.id, id) }) { Text("Отвязать") }
                     }
                 }

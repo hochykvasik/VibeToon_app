@@ -45,7 +45,11 @@ class PadBake(
     /** 0.8.12: слои, у которых в узел записана трансформация. */
     val xfKeyed: List<Int> = emptyList(),
     /** 0.8.12: слои, чья незаписанная трансформация перенесена в ключ (убирается из `base` в [PadStudio.restore]). */
-    val xfCleared: List<Int> = emptyList()
+    val xfCleared: List<Int> = emptyList(),
+    /** 0.8.26: слои и группы, у которых в узел записана деформация Warp/Perspective. */
+    val defKeyed: List<Int> = emptyList(),
+    /** 0.8.26: слои и группы, чья незаписанная деформация перенесена в ключ (убирается из `base` в [PadStudio.restore]). */
+    val defCleared: List<Int> = emptyList()
 )
 
 object PadStudio {
@@ -124,18 +128,23 @@ object PadStudio {
      * (нет ни одного привязанного слоя с сеткой и нет правки).
      */
     fun bake(p: ParamPad, set: PadEditSet?, ctx: List<PadLayerCtx>, base: Map<Int, LayerTransform>, anim: Animation,
-             frame: Int, fx: Boolean, only: Int? = null, autoBind: Boolean = true, xfPending: Map<Int, FloatArray> = emptyMap()): PadBake? {
+             frame: Int, fx: Boolean, only: Int? = null, autoBind: Boolean = true, xfPending: Map<Int, FloatArray> = emptyMap(),
+             defPending: Map<Int, FloatArray> = emptyMap(), extraBind: Map<Int, Boolean> = emptyMap()): PadBake? {
         val spot = keySpot(p, frame) ?: return null
         val ff = frame.toFloat()
         val u0 = p.x.valueAt(ff); val v0 = p.y.valueAt(ff)
         // какие слои получают форму: привязанные + (автоматически) слои с правкой без привязки
         val extra = ArrayList<Int>()
         if (only != null) {
-            if (p.target(only) == null && (ctx.any { it.layer == only } || xfPending.containsKey(only))) extra += only
+            if (p.target(only) == null && (ctx.any { it.layer == only } || xfPending.containsKey(only) || defPending.containsKey(only) ||
+                    extraBind.containsKey(only))) extra += only
         } else if (autoBind) {
             for (l in pendingLayers(set, ctx, base, anim, frame, fx)) if (p.target(l) == null) extra += l
             // 0.8.12: слой, сдвинутый/повёрнутый «Трансформацией» при открытом контроллере, тоже привязывается сам
             for (l in xfPending.keys) if (p.target(l) == null && l !in extra) extra += l
+            // 0.8.26: слой или группа с незаписанной Warp/Perspective-правкой и выделенные группы - тоже
+            for (l in defPending.keys) if (p.target(l) == null && l !in extra) extra += l
+            for (l in extraBind.keys) if (p.target(l) == null && l !in extra) extra += l
         }
         var n = spot.pad
         val bound = ArrayList<Int>()
@@ -181,8 +190,28 @@ object PadStudio {
             xfKeyed += l
             if (pend != null) xfCleared += l
         }
-        if (keyed.isEmpty() && xfKeyed.isEmpty()) return null
-        return PadBake(n, spot.node, keyed, bound, reset, restore, spot.refined, spot.snapped, xfKeyed, xfCleared)
+        // 0.8.26: деформации Warp/Perspective узла (слои и группы): видимое сейчас + незаписанная правка; правка уходит
+        // из `base` (restore). Выделенная группа без правки ([extraBind]) получает ключ «как сейчас» (нейтраль), чтобы
+        // следующий ключ в другом узле возвращался к этому виду
+        val defKeyed = ArrayList<Int>(); val defCleared = ArrayList<Int>()
+        for (t in n.targets) {
+            val l = t.layer
+            if (only != null && l != only) continue
+            val pend = defPending[l]?.takeIf { !PadDef.isZero(it) }
+            val rest = extraBind[l] == true
+            if (pend == null && t.defCount == 0 && !rest) continue
+            n = n.withDef(l, spot.node, PadDef.add(PadDef.of(p, l, u0, v0), pend))
+            defKeyed += l
+            if (pend != null) defCleared += l
+        }
+        for (l in extraBind.keys) {
+            if (only != null && l != only) continue
+            if (n.target(l) == null || l in keyed || l in xfKeyed || l in defKeyed) continue
+            n = n.withXform(l, spot.node, PadXf.add(ParamPadRig.xformOf(p, l, u0, v0), null))
+            xfKeyed += l
+        }
+        if (keyed.isEmpty() && xfKeyed.isEmpty() && defKeyed.isEmpty()) return null
+        return PadBake(n, spot.node, keyed, bound, reset, restore, spot.refined, spot.snapped, xfKeyed, xfCleared, defKeyed, defCleared)
     }
 
     /** Вернуть вершины и пины слоёв итога [b] к началу правки: [base] меняется на месте, возвращается анимация. */
@@ -190,6 +219,7 @@ object PadStudio {
         var a = anim
         for (r in b.restore) a = r.restore(base, a)
         for (l in b.xfCleared) base.remove(PadXf.id(l))   // 0.8.12: трансформация теперь в ключе - слой к нейтрали
+        for (l in b.defCleared) PadDef.clearPending(base, l)   // 0.8.26: деформация Warp/Perspective - тоже
         return a
     }
 

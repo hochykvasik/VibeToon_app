@@ -3930,4 +3930,22 @@
     <string name="ui_physics_no_more_than_groups">物理演算: グループは {} 個まで</string>
     <string name="ui_top_of_the_pad_up_y_a_corner_sum_of_">パッドの上 = 上 (+Y)、角 = 両軸の和、マイナス = 反転</string>
     <string name="ui_a_physics_group_links_an_input_contr">物理グループは入力コントローラー（例:「頭」）と出力（例:「髪 X/Y」）をつなぎます。入力が動くと節が遅れて揺れます</string>
+    <string name="ui_warp_perspective_recorded_into_the_n">ワープ/パースをノードキーに記録しました：レイヤーとグループ {}</string>
+    <string name="ui_unrecorded_warp_perspective_add_key_">未記録のワープ/パース：{}。ADD KEY でポイントのノードに記録します</string>
+    <string name="ui_warp_perspective_and_transform">ワープ/パースと変形</string>
+    <string name="ui_segments_2">節の一覧</string>
+    <string name="ui_choose_the_input_controller_on_the_i">「入力」タブで入力コントローラーを選んでください</string>
+    <string name="ui_add_an_output_on_the_output_tab_with">「出力」タブで出力を追加してください：出力がないと物理は何も動かしません</string>
+    <string name="ui_the_input_has_zero_effect_on_every_a">入力の影響がすべての軸でゼロです：チェーンは揺れません</string>
+    <string name="ui_an_output_writes_to_the_input_contro">出力が入力コントローラーに書き込んでいます：別のコントローラー（例：髪）を選ぶのがおすすめです</string>
+    <string name="ui_what_swings_the_chain_the_controller">チェーンを揺らすもの：コントローラーとその軸</string>
+    <string name="ui_reflect">反転</string>
+    <string name="ui_the_controller_has_one_axis">このコントローラーは軸が1つです</string>
+    <string name="ui_what_the_chain_moves_a_controller_ax">チェーンが動かすもの：コントローラーの軸（例：髪）</string>
+    <string name="ui_no_outputs">出力がありません</string>
+    <string name="ui_pendulum">振り子</string>
+    <string name="ui_preset_set">プリセット</string>
+    <string name="ui_remove_segment">節を削除</string>
+    <string name="ui_deselect_4">選択解除 ({})</string>
+    <string name="ui_type_of_motion">動きの種類</string>
 </resources>

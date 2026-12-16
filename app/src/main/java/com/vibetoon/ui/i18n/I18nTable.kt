@@ -3535,6 +3535,21 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Физика: нет входного контроллера" to R.string.ui_physics_no_input_controller,
     "Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение" to R.string.ui_top_of_the_pad_up_y_a_corner_sum_of_,
     "Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются" to R.string.ui_a_physics_group_links_an_input_contr,
+    "Warp/Perspective и трансформация" to R.string.ui_warp_perspective_and_transform,
+    "Звеньев" to R.string.ui_segments_2,
+    "Выберите контроллер входа на вкладке «Вход»" to R.string.ui_choose_the_input_controller_on_the_i,
+    "Добавьте выход на вкладке «Выход»: без выхода физика ничего не двигает" to R.string.ui_add_an_output_on_the_output_tab_with,
+    "У входа нулевое влияние по всем осям: цепочка не раскачивается" to R.string.ui_the_input_has_zero_effect_on_every_a,
+    "Выход пишет в контроллер входа: лучше выбрать другой контроллер (например волосы)" to R.string.ui_an_output_writes_to_the_input_contro,
+    "Что раскачивает цепочку: контроллер и его оси" to R.string.ui_what_swings_the_chain_the_controller,
+    "Отражение" to R.string.ui_reflect,
+    "У контроллера одна ось" to R.string.ui_the_controller_has_one_axis,
+    "Что двигает цепочка: ось контроллера (например волосы)" to R.string.ui_what_the_chain_moves_a_controller_ax,
+    "Выходов нет" to R.string.ui_no_outputs,
+    "Маятник" to R.string.ui_pendulum,
+    "Набор" to R.string.ui_preset_set,
+    "Убрать звено" to R.string.ui_remove_segment,
+    "Тип" to R.string.ui_type_of_motion,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3602,6 +3617,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^«(.+?)»\\ и\\ все\\ его\\ файлы\\ будут\\ удалены\\ без\\ возможности\\ восстановления\\.\$" to R.string.ui_and_all_its_files_will_be_deleted_pe,
     "^Выделение\\ вынесено\\ в\\ слой\\ «(.+?)»:\\ теперь\\ его\\ можно\\ привязать\\ к\\ кости\$" to R.string.ui_selection_moved_to_layer_you_can_now,
     "^Анимационный\\ слой\\ «(.+?)»:\\ рисуйте,\\ «\\+\\ Кадр»\\ ставит\\ следующий\\ рисунок\$" to R.string.ui_animation_layer_draw_frame_creates_t,
+    "^Незаписанные\\ Warp/Perspective:\\ (.+?)\\.\\ ADD\\ KEY\\ запишет\\ их\\ в\\ узел\\ точки\$" to R.string.ui_unrecorded_warp_perspective_add_key_,
     "^Скорость\\ (.+?):\\ плашка\\ (.+?)\\ →\\ (.+?)\\ кадров,\\ проект\\ продлён\\ до\\ предела\\ (.+?)\\ кадров\$" to R.string.ui_speed_clip_frames_the_project_was_ex,
     "^Секвенция\\ обрезана\\ до\\ (.+?)\\ кадров\\ \\(больше\\ за\\ раз\\ не\\ импортируется\\)\$" to R.string.ui_sequence_trimmed_to_frames_more_cann,
     "^Скорость\\ (.+?):\\ ключи\\ и\\ рисунки\\ слоя\\ пересчитаны,\\ плашка\\ (.+?)\\ →\\ (.+?)\\ кадров\$" to R.string.ui_speed_the_layer_s_keys_and_drawings__2,
@@ -3636,6 +3652,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Пин\\ (.+?),\\ цепочка\\ (.+?)/(.+?):\\ тяните\\ его,\\ рисунок\\ следует\\ за\\ точкой\$" to R.string.ui_pin_chain_drag_it_the_drawing_follow,
     "^Слой\\ ещё\\ и\\ прикреплён\\ к\\ пути\\ «(.+?)»:\\ смещения\\ складываются\$" to R.string.ui_the_layer_is_also_attached_to_path_t,
     "^Пустой\\ кадр:\\ создан\\ новый\\ рисунок\\ на\\ кадре\\ (.+?)\\ \\-\\ рисуйте\$" to R.string.ui_empty_frame_a_new_drawing_was_create,
+    "^Warp/Perspective\\ записаны\\ в\\ ключ\\ узла:\\ слоёв\\ и\\ групп\\ (.+?)\$" to R.string.ui_warp_perspective_recorded_into_the_n,
     "^Нет\\ шрифтов:\\ (.+?)\\ \\-\\ текст\\ покажется\\ шрифтом\\ по\\ умолчанию\$" to R.string.ui_missing_fonts_the_text_will_use_the_,
     "^Редактирование\\ «(.+?)»:\\ правки\\ видны\\ во\\ всех\\ экземплярах\$" to R.string.ui_editing_changes_show_in_all_instance,
     "^Слой\\ «(.+?)»\\ стал\\ маской:\\ видно\\ там,\\ где\\ он\\ непрозрачный\$" to R.string.ui_layer_became_a_mask_visible_where_it,
@@ -3847,6 +3864,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Плашка:\\ кадры\\ (.+?)–(.+?)\\ \\((.+?)\\)\$" to R.string.ui_clip_frames,
     "^Код\\ (.+?)\\ ·\\ не\\ прочитан\$" to R.string.ui_code_not_read,
     "^Кривая\\ ключей\\ 2D:\\ (.+?)\$" to R.string.ui_2d_key_curve_2,
+    "^Снять\\ выделение\\ \\((.+?)\\)\$" to R.string.ui_deselect_4,
     "^Загрузка\\ слоёв:\\ (.+?)/(.+?)\$" to R.string.ui_loading_layers,
     "^Привязано\\ слоёв:\\ (.+?)\$" to R.string.ui_layers_bound,
     "^Слоёв\\ с\\ ключами:\\ (.+?)\$" to R.string.ui_layers_with_keys,
@@ -3935,12 +3953,12 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Символ\\ (.+?)\$" to R.string.ui_symbol,
     "^Группа\\ (.+?)\$" to R.string.ui_group_3,
     "^Слоёв:\\ (.+?)\$" to R.string.ui_layers_2,
-    "^Кость:\\ (.+?)\$" to R.string.ui_bone_3,
-    "^Узлов:\\ (.+?)\$" to R.string.ui_nodes,
-    "^Сборка\\ (.+?)\$" to R.string.ui_build,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Кость:\\ (.+?)\$" to R.string.ui_bone_3,
+    "^Узлов:\\ (.+?)\$" to R.string.ui_nodes,
+    "^Сборка\\ (.+?)\$" to R.string.ui_build,
     "^(.+?)\\ \\(звук\\)\$" to R.string.ui_audio_2,
     "^Задач:\\ (.+?)\$" to R.string.ui_tasks,
     "^Флажок\\ (.+?)\$" to R.string.ui_flag,
@@ -3965,7 +3983,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7016).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7046).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
 }
 

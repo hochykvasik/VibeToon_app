@@ -3930,4 +3930,22 @@
     <string name="ui_physics_no_more_than_groups">Физика: не больше {} групп</string>
     <string name="ui_top_of_the_pad_up_y_a_corner_sum_of_">Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение</string>
     <string name="ui_a_physics_group_links_an_input_contr">Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются</string>
+    <string name="ui_warp_perspective_recorded_into_the_n">Warp/Perspective записаны в ключ узла: слоёв и групп {}</string>
+    <string name="ui_unrecorded_warp_perspective_add_key_">Незаписанные Warp/Perspective: {}. ADD KEY запишет их в узел точки</string>
+    <string name="ui_warp_perspective_and_transform">Warp/Perspective и трансформация</string>
+    <string name="ui_segments_2">Звеньев</string>
+    <string name="ui_choose_the_input_controller_on_the_i">Выберите контроллер входа на вкладке «Вход»</string>
+    <string name="ui_add_an_output_on_the_output_tab_with">Добавьте выход на вкладке «Выход»: без выхода физика ничего не двигает</string>
+    <string name="ui_the_input_has_zero_effect_on_every_a">У входа нулевое влияние по всем осям: цепочка не раскачивается</string>
+    <string name="ui_an_output_writes_to_the_input_contro">Выход пишет в контроллер входа: лучше выбрать другой контроллер (например волосы)</string>
+    <string name="ui_what_swings_the_chain_the_controller">Что раскачивает цепочку: контроллер и его оси</string>
+    <string name="ui_reflect">Отражение</string>
+    <string name="ui_the_controller_has_one_axis">У контроллера одна ось</string>
+    <string name="ui_what_the_chain_moves_a_controller_ax">Что двигает цепочка: ось контроллера (например волосы)</string>
+    <string name="ui_no_outputs">Выходов нет</string>
+    <string name="ui_pendulum">Маятник</string>
+    <string name="ui_preset_set">Набор</string>
+    <string name="ui_remove_segment">Убрать звено</string>
+    <string name="ui_deselect_4">Снять выделение ({})</string>
+    <string name="ui_type_of_motion">Тип</string>
 </resources>

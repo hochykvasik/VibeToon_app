@@ -597,3 +597,71 @@ object PhysEdit {
         else -> g.copy(segs = listOf(PhysSeg(0.20f, 0.35f, 1f, 0.6f), PhysSeg(0.18f, 0.35f, 1f, 0.6f), PhysSeg(0.16f, 0.35f, 1.1f, 0.6f)))
     }.clean()
 }
+
+/**
+ * 0.8.26 (Бета): окно «Физика» в виде Live2D Physics Settings - явные вкладки «Вход» и «Выход». Вес оси входа и
+ * множитель выхода показываются как «Влияние» (модуль) + «Отражение» (знак), как столбцы Effect / Reflect в Live2D;
+ * модель группы не меняется (те же inX/inY и scale), поэтому старые проекты открываются как есть.
+ */
+object PhysIo {
+    const val TAB_IN = 0
+    const val TAB_OUT = 1
+
+    /** Состояние связки «вход → выход» для подсказки окна (не мёртвые настройки, а что мешает физике работать). */
+    const val OK = 0
+    const val NO_INPUT = 1
+    const val NO_OUTPUT = 2
+    const val NO_EFFECT = 3
+    const val SAME_AXIS = 4
+
+    private fun w(g: PhysGroup, axis: Int): Float = if (axis == 1) g.inY else g.inX
+
+    /** Влияние оси входа [axis] (0 - X, 1 - Y): 0..[PhysMath.MAX_IN]. */
+    fun inEffect(g: PhysGroup, axis: Int): Float = kotlin.math.abs(w(g, axis))
+
+    /** Отражение оси входа (вес со знаком минус). */
+    fun inReflect(g: PhysGroup, axis: Int): Boolean = w(g, axis) < 0f
+
+    /** Новое влияние/отражение оси входа; остальное без изменений. */
+    fun withIn(g: PhysGroup, axis: Int, effect: Float, reflect: Boolean): PhysGroup {
+        val e = PhysMath.clampF(effect, 0f, PhysMath.MAX_IN, 0f)
+        val v = if (reflect) -e else e
+        return (if (axis == 1) g.copy(inY = v) else g.copy(inX = v)).clean()
+    }
+
+    /** Число осей контроллера входа (0 - контроллера нет; ползунок - одна ось X). */
+    fun inputAxes(pad: ParamPad?): Int = when { pad == null -> 0; pad.y.divisions > 0 -> 2; else -> 1 }
+
+    /** Влияние выхода 0..[PhysMath.MAX_SCALE] (модуль множителя). */
+    fun outEffect(o: PhysOut): Float = kotlin.math.abs(o.scale)
+
+    /** Отражение выхода (множитель со знаком минус). */
+    fun outReflect(o: PhysOut): Boolean = o.scale < 0f
+
+    fun withOut(o: PhysOut, effect: Float, reflect: Boolean): PhysOut {
+        val e = PhysMath.clampF(effect, 0f, PhysMath.MAX_SCALE, 1f)
+        return o.copy(scale = if (reflect) -e else e).clean()
+    }
+
+    /** Число осей контроллера выхода: ось Y выхода у ползунка не действует - выход переводится на X. */
+    fun fixOut(o: PhysOut, pads: List<ParamPad>): PhysOut {
+        val p = pads.firstOrNull { it.id == o.pad } ?: return o
+        return if (o.axis == 1 && p.y.divisions == 0) o.copy(axis = 0) else o
+    }
+
+    /**
+     * Что мешает группе работать: нет контроллера входа, нет выходов, у входа нулевое влияние по всем его осям, выход
+     * пишет в ту же ось, что и вход (вход берётся по ключам - такой выход только сдвигает вход, путает).
+     */
+    fun issue(g: PhysGroup, pads: List<ParamPad>): Int {
+        val inp = pads.firstOrNull { it.id == g.input } ?: return NO_INPUT
+        if (g.outs.none { o -> pads.any { it.id == o.pad } }) return NO_OUTPUT
+        val axes = inputAxes(inp)
+        if (inEffect(g, 0) == 0f && (axes < 2 || inEffect(g, 1) == 0f)) return NO_EFFECT
+        if (g.outs.any { it.pad == g.input }) return SAME_AXIS
+        return OK
+    }
+
+    /** Звено выхода по номеру для показа (1..n). */
+    fun segNumber(o: PhysOut, n: Int): Int = PhysMath.segOf(o, n.coerceAtLeast(1)) + 1
+}

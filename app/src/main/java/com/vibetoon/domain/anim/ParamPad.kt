@@ -140,20 +140,31 @@ class PadTarget(
      * Δx, Δy (пиксели), ln sx, ln sy (логарифм масштаба), Δθ (радианы) от нейтрали. null - у слоя нет трансформации в
      * узле (берётся от соседних узлов с трансформацией). Слой без сетки может иметь только трансформации.
      */
-    val xforms: List<FloatArray?> = emptyList()
+    val xforms: List<FloatArray?> = emptyList(),
+    /**
+     * 0.8.26: деформация Warp/Perspective слоя или группы в узлах ([PadDef.SIZE] чисел: Δ точек Warp и углов
+     * Perspective). null - у слоя нет деформации в узле (берётся от соседних узлов с деформацией).
+     */
+    val defs: List<FloatArray?> = emptyList()
 ) {
     fun shape(n: Int): FloatArray? = shapes.getOrNull(n)
 
     /** 0.8.12: трансформация слоя в узле [n] или null. */
     fun xform(n: Int): FloatArray? = xforms.getOrNull(n)?.takeIf { it.size >= PadXf.SIZE }
 
-    fun isKeyed(n: Int): Boolean = shapes.getOrNull(n) != null || xform(n) != null
+    /** 0.8.26: деформация Warp/Perspective в узле [n] или null. */
+    fun def(n: Int): FloatArray? = defs.getOrNull(n)?.takeIf { it.size >= PadDef.SIZE }
+
+    fun isKeyed(n: Int): Boolean = shapes.getOrNull(n) != null || xform(n) != null || def(n) != null
 
     /** Число узлов с формой сетки этого слоя (считается один раз). */
     val keyedCount: Int = shapes.count { it != null }
 
     /** 0.8.12: число узлов с трансформацией этого слоя. */
     val xfCount: Int = xforms.count { it != null && it.size >= PadXf.SIZE }
+
+    /** 0.8.26: число узлов с деформацией Warp/Perspective этого слоя. */
+    val defCount: Int = defs.count { it != null && it.size >= PadDef.SIZE }
 
     /** Формы подходят к сетке из [count] вершин. */
     fun fits(count: Int): Boolean = count > 0 && vertexCount == count
@@ -165,7 +176,7 @@ class PadTarget(
         for (i in 0 until nodeCount) list += shapes.getOrNull(i)
         if (delta != null && vertexCount != count) for (i in list.indices) list[i] = null
         list[n] = delta
-        return PadTarget(layer, if (delta != null) count else vertexCount, list, xforms)
+        return PadTarget(layer, if (delta != null) count else vertexCount, list, xforms, defs)
     }
 
     /**
@@ -179,18 +190,34 @@ class PadTarget(
         for (i in 0 until nodeCount) list += xform(i)
         if (xf != null && xfCount == 0) for (i in 0 until nodeCount) if (i != n && restAt(i)) list[i] = FloatArray(PadXf.SIZE)
         list[n] = xf?.let { PadXf.clean(it) }
-        return PadTarget(layer, vertexCount, shapes, list)
+        return PadTarget(layer, vertexCount, shapes, list, defs)
     }
 
-    fun withShapes(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, list, xforms)
+    /**
+     * 0.8.26: деформация Warp/Perspective узла [n] (как [withXform]: у слоя без прежних деформаций в узлах [restAt] -
+     * нейтраль). null - убрать деформацию узла.
+     */
+    fun withDef(n: Int, nodeCount: Int, d: FloatArray?, restAt: (Int) -> Boolean = { false }): PadTarget {
+        if (n !in 0 until nodeCount) return this
+        val list = ArrayList<FloatArray?>(nodeCount)
+        for (i in 0 until nodeCount) list += def(i)
+        if (d != null && defCount == 0) for (i in 0 until nodeCount) if (i != n && restAt(i)) list[i] = FloatArray(PadDef.SIZE)
+        list[n] = d?.let { PadDef.clean(it) }
+        return PadTarget(layer, vertexCount, shapes, xforms, list)
+    }
+
+    fun withShapes(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, list, xforms, defs)
 
     /** 0.8.12: те же формы, другие трансформации узлов. */
-    fun withXforms(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, shapes, list)
+    fun withXforms(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, shapes, list, defs)
+
+    /** 0.8.26: те же формы и трансформации, другие деформации узлов. */
+    fun withDefs(list: List<FloatArray?>): PadTarget = PadTarget(layer, vertexCount, shapes, xforms, list)
 
     override fun equals(other: Any?): Boolean {
         if (other !is PadTarget) return false
         if (layer != other.layer || vertexCount != other.vertexCount) return false
-        return same(shapes, other.shapes) && same(xforms, other.xforms)
+        return same(shapes, other.shapes) && same(xforms, other.xforms) && same(defs, other.defs)
     }
 
     private fun same(x: List<FloatArray?>, y: List<FloatArray?>): Boolean {
@@ -289,6 +316,7 @@ class ParamPad(
             var r = t
             if (r.shape(n) != null) r = r.withShape(n, nodeCount, null, r.vertexCount)
             if (r.xform(n) != null) r = r.withXform(n, nodeCount, null)
+            if (r.def(n) != null) r = r.withDef(n, nodeCount, null)   // 0.8.26: и деформации Warp/Perspective
             r
         })
     }
@@ -302,6 +330,24 @@ class ParamPad(
         var hit = false
         val out = targets.map { if (it.layer == layer) { hit = true; it.withXform(n, nodeCount, xf) { i -> isKeyed(i) } } else it }
         return if (hit) copy(targets = out) else this
+    }
+
+    /**
+     * 0.8.26: деформация Warp/Perspective слоя или группы [layer] в узле [n]. У слоя без прежних деформаций в других
+     * узлах с ключами - нейтраль. Слоя нет среди привязанных - без изменений.
+     */
+    fun withDef(layer: Int, n: Int, d: FloatArray?): ParamPad {
+        if (n !in 0 until nodeCount) return this
+        var hit = false
+        val out = targets.map { if (it.layer == layer) { hit = true; it.withDef(n, nodeCount, d) { i -> isKeyed(i) } } else it }
+        return if (hit) copy(targets = out) else this
+    }
+
+    /** 0.8.26: деформации узла [n] как карта «слой -> Δ точек» (вне горячего пути). */
+    fun keyDefs(n: Int): Map<Int, FloatArray> {
+        val m = LinkedHashMap<Int, FloatArray>()
+        for (t in targets) t.def(n)?.let { m[t.layer] = it }
+        return m
     }
 
     /** 0.8.12: трансформации узла [n] как карта «слой -> (Δx, Δy, ln sx, ln sy, Δθ)» (вне горячего пути). */
@@ -327,7 +373,7 @@ class ParamPad(
         val zero = FloatArray(count * 2)
         val nc = nodeCount
         return a.copy(targets = a.targets.map { t ->
-            if (t.layer != layer) t else PadTarget(layer, count, List(nc) { n -> if (isKeyed(n)) zero else null }, t.xforms)
+            if (t.layer != layer) t else PadTarget(layer, count, List(nc) { n -> if (isKeyed(n)) zero else null }, t.xforms, t.defs)
         })
     }
 
@@ -627,9 +673,10 @@ object ParamPadMath {
         val targets = pad.targets.map { t ->
             val out = arrayOfNulls<FloatArray>(nxN * nyN)
             val xo = arrayOfNulls<FloatArray>(nxN * nyN)
-            for (n in map.indices) { val k = map[n]; if (k >= 0) { t.shape(n)?.let { out[k] = it }; t.xform(n)?.let { xo[k] = it } } }
-            // 0.8.12: трансформации узлов переезжают вместе с формами
-            PadTarget(t.layer, t.vertexCount, out.toList(), if (t.xfCount == 0) t.xforms else xo.toList())
+            val dfo = arrayOfNulls<FloatArray>(nxN * nyN)
+            for (n in map.indices) { val k = map[n]; if (k >= 0) { t.shape(n)?.let { out[k] = it }; t.xform(n)?.let { xo[k] = it }; t.def(n)?.let { dfo[k] = it } } }
+            // 0.8.12: трансформации узлов переезжают вместе с формами (0.8.26: и деформации Warp/Perspective)
+            PadTarget(t.layer, t.vertexCount, out.toList(), if (t.xfCount == 0) t.xforms else xo.toList(), if (t.defCount == 0) t.defs else dfo.toList())
         }
         fun labels(a: PadAxis, d: Int): List<String> = if (a.labels.isEmpty()) emptyList() else List(d + 1) { i ->
             // подпись остаётся у узла с тем же положением на оси
@@ -997,4 +1044,22 @@ class PadEditSet(val refs: List<PadEditRef>) {
         fun capture(meshes: List<Pair<Int, Mesh>>, base: Map<Int, com.vibetoon.domain.render.LayerTransform>, anim: Animation): PadEditSet =
             PadEditSet(meshes.map { (l, m) -> PadEditRef.capture(l, m, base, anim) })
     }
+}
+
+/**
+ * 0.8.26: карточки окна «Новый контроллер» - каждая готовая настройка видна как кнопка создания со схемой: площадка
+ * X × Y (сетка узлов) или ползунок (узлы на одной оси, у «с центром» выделен средний узел). Без поясняющих подписей
+ * под названиями - схема показывает, что будет создано.
+ */
+object PadPresetCards {
+    const val COLUMNS = 2
+
+    /** Карточки по рядам ([cols] в ряду), в порядке [PadPreset]. */
+    fun grid(cols: Int = COLUMNS): List<List<PadPreset>> = PadPreset.values().toList().chunked(cols.coerceAtLeast(1))
+
+    /** Узлов по X и по Y для схемы карточки (у ползунка по Y - 1). */
+    fun nodes(p: PadPreset): Pair<Int, Int> = (p.xDiv + 1) to (if (p.yDiv > 0) p.yDiv + 1 else 1)
+
+    /** Узел схемы, отмеченный как исходное положение точки (номер по X; у площадки - строка по Y снизу). */
+    fun start(p: PadPreset): Pair<Int, Int> = Math.round(p.startU * p.xDiv) to (if (p.yDiv > 0) Math.round(p.startV * p.yDiv) else 0)
 }

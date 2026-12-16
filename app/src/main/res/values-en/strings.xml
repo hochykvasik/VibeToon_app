@@ -3930,4 +3930,22 @@
     <string name="ui_physics_no_more_than_groups">Physics: no more than {} groups</string>
     <string name="ui_top_of_the_pad_up_y_a_corner_sum_of_">Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror</string>
     <string name="ui_a_physics_group_links_an_input_contr">A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing</string>
+    <string name="ui_warp_perspective_recorded_into_the_n">Warp/Perspective recorded into the node key: layers and groups {}</string>
+    <string name="ui_unrecorded_warp_perspective_add_key_">Unrecorded Warp/Perspective: {}. ADD KEY records them into the point\'s node</string>
+    <string name="ui_warp_perspective_and_transform">Warp/Perspective and transform</string>
+    <string name="ui_segments_2">Segments</string>
+    <string name="ui_choose_the_input_controller_on_the_i">Choose the input controller on the “Input” tab</string>
+    <string name="ui_add_an_output_on_the_output_tab_with">Add an output on the “Output” tab: without an output the physics moves nothing</string>
+    <string name="ui_the_input_has_zero_effect_on_every_a">The input has zero effect on every axis: the chain does not swing</string>
+    <string name="ui_an_output_writes_to_the_input_contro">An output writes to the input controller: better choose another controller (for example hair)</string>
+    <string name="ui_what_swings_the_chain_the_controller">What swings the chain: the controller and its axes</string>
+    <string name="ui_reflect">Reflect</string>
+    <string name="ui_the_controller_has_one_axis">The controller has one axis</string>
+    <string name="ui_what_the_chain_moves_a_controller_ax">What the chain moves: a controller axis (for example hair)</string>
+    <string name="ui_no_outputs">No outputs</string>
+    <string name="ui_pendulum">Pendulum</string>
+    <string name="ui_preset_set">Preset set</string>
+    <string name="ui_remove_segment">Remove segment</string>
+    <string name="ui_deselect_4">Deselect ({})</string>
+    <string name="ui_type_of_motion">Type of motion</string>
 </resources>

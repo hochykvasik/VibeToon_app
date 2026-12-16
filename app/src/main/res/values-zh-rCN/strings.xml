@@ -3930,4 +3930,22 @@
     <string name="ui_physics_no_more_than_groups">物理：最多 {} 个组</string>
     <string name="ui_top_of_the_pad_up_y_a_corner_sum_of_">控制区顶部 = 向上 (+Y)，角 = 两轴之和；负值 = 镜像</string>
     <string name="ui_a_physics_group_links_an_input_contr">物理组把输入控制器（例如“头部”）与输出（例如“头发 X/Y”）相连：输入移动时，链节会滞后并摆动</string>
+    <string name="ui_warp_perspective_recorded_into_the_n">网格变形/透视已写入节点关键帧：图层和组 {}</string>
+    <string name="ui_unrecorded_warp_perspective_add_key_">未记录的网格变形/透视：{}。ADD KEY 会把它们写入该点的节点</string>
+    <string name="ui_warp_perspective_and_transform">网格变形/透视和变换</string>
+    <string name="ui_segments_2">链节组</string>
+    <string name="ui_choose_the_input_controller_on_the_i">请在“输入”页选择输入控制器</string>
+    <string name="ui_add_an_output_on_the_output_tab_with">请在“输出”页添加输出：没有输出，物理不会移动任何东西</string>
+    <string name="ui_the_input_has_zero_effect_on_every_a">输入在所有轴上的影响为零：链条不会摆动</string>
+    <string name="ui_an_output_writes_to_the_input_contro">输出写入了输入控制器：最好选择其他控制器（例如头发）</string>
+    <string name="ui_what_swings_the_chain_the_controller">驱动链条摆动的：控制器及其轴</string>
+    <string name="ui_reflect">反转</string>
+    <string name="ui_the_controller_has_one_axis">该控制器只有一个轴</string>
+    <string name="ui_what_the_chain_moves_a_controller_ax">链条驱动的：控制器的轴（例如头发）</string>
+    <string name="ui_no_outputs">没有输出</string>
+    <string name="ui_pendulum">摆锤</string>
+    <string name="ui_preset_set">预设组</string>
+    <string name="ui_remove_segment">移除节</string>
+    <string name="ui_deselect_4">取消选择 ({})</string>
+    <string name="ui_type_of_motion">运动类型</string>
 </resources>

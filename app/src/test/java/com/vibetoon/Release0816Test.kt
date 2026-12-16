@@ -105,7 +105,9 @@ class Release0816Test {
         assertEquals(PadColors.ORANGE, PadColors.forPreset(PadPreset.SLIDER_CENTER))
         // есть в окне «Новый контроллер» (диалог перебирает все наборы)
         assertTrue(PadPreset.values().contains(PadPreset.SLIDER_CENTER))
-        assertTrue(kt("ui/ParamPadOverlay.kt").contains("for (pr in PadPreset.values())"))
+        // 0.8.26: карточки окна идут по PadPresetCards.grid() - это тоже все наборы по порядку
+        assertTrue(kt("ui/ParamPadOverlay.kt").let { it.contains("for (pr in PadPreset.values())") || it.contains("PadPresetCards.grid()") })
+        assertEquals(PadPreset.values().toList(), com.vibetoon.domain.anim.PadPresetCards.grid().flatten())
     }
 
     @Test fun sliderTapJumpsToTheTappedPosition() {
