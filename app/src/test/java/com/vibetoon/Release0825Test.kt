@@ -426,7 +426,7 @@ class Release0825Test {
     @Test fun undoRedoAndSaveWiring() {
         // снимок Undo несёт физику; старые записи (null) физику не трогают
         assertTrue(vm.contains("val physics: List<com.vibetoon.domain.anim.PhysGroup>? = null"))
-        assertTrue(vm.contains("drafts = meshDrafts, physics = _padPhys.value)"))
+        assertTrue(vm.contains("background = meta?.background, physics = _padPhys.value, padFolders = _padFolders.value"))
         assertTrue(vm.contains("snap.physics?.let { _padPhys.value = it }"))
         assertTrue(vm.contains(".withFolders(padFolders).withPhysics(physics)"))
         assertTrue(vm.contains("pads = p, padFolders = padFolders, physics = physics)"))
