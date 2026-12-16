@@ -3881,6 +3881,23 @@ Physics: no input controller|物理：没有输入控制器
 Physics: no more than {} groups|物理：最多 {} 个组
 Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror|控制区顶部 = 向上 (+Y)，角 = 两轴之和；负值 = 镜像
 A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing|物理组把输入控制器（例如“头部”）与输出（例如“头发 X/Y”）相连：输入移动时，链节会滞后并摆动
+Warp/Perspective recorded into the node key: layers and groups {}|网格变形/透视已写入节点关键帧：图层和组 {}
+Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node|未记录的网格变形/透视：{}。ADD KEY 会把它们写入该点的节点
+Warp/Perspective and transform|网格变形/透视和变换
+Choose the input controller on the “Input” tab|请在“输入”页选择输入控制器
+Add an output on the “Output” tab: without an output the physics moves nothing|请在“输出”页添加输出：没有输出，物理不会移动任何东西
+The input has zero effect on every axis: the chain does not swing|输入在所有轴上的影响为零：链条不会摆动
+An output writes to the input controller: better choose another controller (for example hair)|输出写入了输入控制器：最好选择其他控制器（例如头发）
+What swings the chain: the controller and its axes|驱动链条摆动的：控制器及其轴
+Reflect|反转
+The controller has one axis|该控制器只有一个轴
+What the chain moves: a controller axis (for example hair)|链条驱动的：控制器的轴（例如头发）
+No outputs|没有输出
+Pendulum|摆锤
+Preset set|预设组
+Remove segment|移除节
+Deselect ({})|取消选择 ({})
+Type of motion|运动类型
 """
 
 ZH_BY_RU = r"""

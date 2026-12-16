@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.26 (Бета): PadDef — Warp/Perspective групп в ключах 2D-контроллера, вкладки окна «Физика»
+
+Новое поле `.tsproj` — `df` у привязанного слоя в `paramPads` (пишется только при деформациях; старые версии пропускают). Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 106 / `versionName` "0.8.26".
+
+- **Модель (`domain/anim/PadDeform.kt`, `PadDef`):**
+  - деформация узла — 40 чисел: Δ 16 точек Warp (`WarpMath.pointId`) и 4 углов Perspective (`PerspectiveMath.pointId`);
+  - `PadTarget.defs` / `def(n)` / `defCount` / `withDef`, `ParamPad.withDef` / `keyDefs`; `withoutNode`, `regrid`, `withRestLayer`, `equals` учитывают деформации;
+  - незаписанная правка — в `base` под `PadDef.pendingId(layer, slot)` = 1 000 000 000 + layer·20 + slot (свободный диапазон: `PadXf` 820–900 млн, текстуры Play с 1 400 млн);
+  - `PadDef.overlay` — таблица только для чтения поверх `base` (без копирования); нечего прибавлять — тот же объект `base`.
+- **ADD KEY (`PadStudio.bake`):** параметры `defPending`, `extraBind` (выделенные группы → ключ «как сейчас»); `PadBake.defKeyed` / `defCleared`; `restore` убирает незаписанную деформацию.
+- **VM:** `padKindOk` (слой и группы) в `padHoldXf` и `padXfPendingMap`; `padDefPendingMap`, `padSelectedGroups`, `deformBase` (сцена редактора, ручки, наклон), `deformPlace` (перетаскивание точек Warp, углов и сторон Perspective, наклон); экспорт — `PadDef.overlay` на своём потоке; сброс Warp/Perspective убирает незаписанную правку.
+- **Физика (`PhysIo`):** вкладки `TAB_IN` / `TAB_OUT`; «Влияние» = модуль веса/множителя, «Отражение» = знак (модель `PhysGroup` не менялась); `fixOut` (ось Y у ползунка), `issue` (NO_INPUT, NO_OUTPUT, NO_EFFECT, SAME_AXIS).
+- **UI:** `LayerDeselect.show`, `vm.deselectLayers()`; `PadPresetCards` (2 в ряд, схема узлов, начальная точка).
+
 #### 0.8.25 (Бета): PadPhysics — физика 2D-контроллеров, окно «Физика»
 
 Новый ключ `.tsproj` — `padPhysics` (`PadPhysicsJson.KEY`, пишется только если групп больше 0; старые версии пропускают). Новое поле `ProjectData.padPhysics`. Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 105 / `versionName` "0.8.25".

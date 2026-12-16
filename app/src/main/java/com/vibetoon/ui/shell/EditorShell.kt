@@ -2257,7 +2257,16 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                 }
             }
         }
+        // 0.8.26: «Снять выделение» - видна при нескольких выделенных слоях и без режима «Мультивыбор»
+        if (!multi && com.vibetoon.domain.ui.LayerDeselect.show(false, selection.size)) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { vm.deselectLayers() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+                com.vibetoon.ui.IconText(Icons.Default.Close, "Снять выделение (${selection.size})", 11.sp)
+            }
+        }
         if (multi && selection.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (com.vibetoon.domain.ui.LayerDeselect.show(true, selection.size)) OutlinedButton(onClick = { vm.deselectLayers() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+                com.vibetoon.ui.IconText(Icons.Default.Close, "Снять выделение (${selection.size})", 11.sp)
+            }
             OutlinedButton(onClick = { vm.deleteSelected() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
                 com.vibetoon.ui.IconText(Icons.Default.Delete, "Удалить выбранные (${selection.size})", 11.sp)
             }

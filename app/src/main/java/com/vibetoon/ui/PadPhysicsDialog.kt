@@ -2,6 +2,7 @@ package com.vibetoon.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -65,6 +66,7 @@ import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadRig
 import com.vibetoon.domain.anim.PhysEdit
 import com.vibetoon.domain.anim.PhysGroup
+import com.vibetoon.domain.anim.PhysIo
 import com.vibetoon.domain.anim.PhysLive
 import com.vibetoon.domain.anim.PhysMath
 import com.vibetoon.domain.anim.PhysOut
@@ -389,75 +391,135 @@ private fun PadPick(label: String, pads: List<ParamPad>, selected: Int, onPick: 
     }
 }
 
+/** Вкладка-кнопка («Вход» / «Выход»), как вкладки Input settings / Output settings в Live2D. */
+@Composable
+private fun PhysTab(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(10.dp), modifier = modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    ) { Text(label, fontSize = 13.sp, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+}
+
+/** Строка таблицы: «Влияние» (ползунок, %) и «Отражение» (флажок) - как столбцы Effect / Reflect в Live2D. */
+@Composable
+private fun EffectRow(label: String, effect: Float, max: Float, reflect: Boolean, onEffect: (Float) -> Unit, onReflect: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, modifier = Modifier.width(88.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Slider(effect.coerceIn(0f, max), onEffect, Modifier.weight(1f).height(32.dp), valueRange = 0f..max)
+        Text("${Math.round(effect * 100)}%", fontSize = 11.sp, modifier = Modifier.width(44.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.Checkbox(reflect, onReflect)
+    }
+}
+
+/** Группа выбора (несколько вариантов в ряд), выбранный - цветом. */
+@Composable
+private fun ChoiceRow(label: String, items: List<String>, selected: Int, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 12.sp, modifier = Modifier.width(88.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        for ((k, it) in items.withIndex()) TextButton({ onPick(k) }) {
+            Text(it, fontSize = 12.sp, maxLines = 1, color = if (k == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * 0.8.26: настройки группы как Live2D Physics Settings - явные вкладки «Вход» (какой контроллер и какие его оси
+ * раскачивают цепочку: влияние и отражение по осям) и «Выход» (какую ось какого контроллера двигает звено), ниже -
+ * «Маятник» (звенья). Сверху - связка «вход → звенья → выходы» и подсказка, если физике что-то мешает.
+ */
 @Composable
 private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>) {
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     fun edit(key: String, merge: Boolean, f: (PhysGroup) -> PhysGroup) = vm.padPhysEdit(g.id, key, merge, f)
+    var tab by remember { mutableIntStateOf(PhysIo.TAB_IN) }
+    var segSel by remember(g.id) { mutableIntStateOf(0) }
+    val inp = pads.firstOrNull { it.id == g.input }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(g.name, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("Вкл.", fontSize = 12.sp)
         Switch(g.enabled, { on -> edit("on", false) { it.copy(enabled = on) } }, Modifier.padding(horizontal = 4.dp))
         IconButton({ vm.padPhysDelete(g.id) }) { Icon(Icons.Default.Delete, L("Удалить группу физики")) }
     }
-    HorizontalDivider()
-    Text("Вход", fontSize = 13.sp)
-    PadPick("Контроллер", pads, g.input) { id -> edit("in", false) { it.copy(input = id) } }
-    PhysSlider(L("Вес X") + " ↔", g.inX, -PhysMath.MAX_IN..PhysMath.MAX_IN) { v -> edit("ix", true) { it.copy(inX = v) } }
-    PhysSlider(L("Вес Y") + " ↕", g.inY, -PhysMath.MAX_IN..PhysMath.MAX_IN) { v -> edit("iy", true) { it.copy(inY = v) } }
-    Text("Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение", fontSize = 11.sp, color = dim)
-    HorizontalDivider()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Звенья", fontSize = 13.sp, modifier = Modifier.weight(1f))
-        TextButton({ edit("seg+", false) { PhysEdit.addSeg(it) } }, enabled = g.segs.size < PhysMath.MAX_SEGS) { Text("+ звено", fontSize = 12.sp) }
+    // связка: Вход (оси) → N звеньев → выходы (контроллер: ось)
+    val inAxes = buildList {
+        if (inp != null && PhysIo.inEffect(g, 0) > 0f) add(inp.x.name)
+        if (inp != null && PhysIo.inputAxes(inp) == 2 && PhysIo.inEffect(g, 1) > 0f) add(inp.y.name)
     }
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        TextButton({ edit("pre", false) { PhysEdit.preset(it, 0) } }) { Text("Мягко", fontSize = 12.sp) }
-        TextButton({ edit("pre", false) { PhysEdit.preset(it, 1) } }) { Text("Упруго", fontSize = 12.sp) }
-        TextButton({ edit("pre", false) { PhysEdit.preset(it, 2) } }) { Text("Тяжело", fontSize = 12.sp) }
+    val outText = g.outs.mapNotNull { o -> pads.firstOrNull { it.id == o.pad }?.let { p -> p.name + ": " + (if (o.axis == 1) p.y.name else p.x.name) } }
+    Text((inp?.name ?: L("(нет)")) + (if (inAxes.isEmpty()) "" else " (" + inAxes.joinToString(", ") + ")") + "  →  " + L("Звеньев") + ": ${g.segs.size}  →  " +
+        (if (outText.isEmpty()) L("(нет)") else outText.joinToString(", ")), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+    when (PhysIo.issue(g, pads)) {
+        PhysIo.NO_INPUT -> Text("Выберите контроллер входа на вкладке «Вход»", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        PhysIo.NO_OUTPUT -> Text("Добавьте выход на вкладке «Выход»: без выхода физика ничего не двигает", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        PhysIo.NO_EFFECT -> Text("У входа нулевое влияние по всем осям: цепочка не раскачивается", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        PhysIo.SAME_AXIS -> Text("Выход пишет в контроллер входа: лучше выбрать другой контроллер (например волосы)", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+        else -> {}
     }
-    for ((i, s) in g.segs.withIndex()) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PhysTab(L("Вход"), tab == PhysIo.TAB_IN, Modifier.weight(1f).coachTarget("phys:in")) { tab = PhysIo.TAB_IN }
+        PhysTab(L("Выход") + " (${g.outs.size})", tab == PhysIo.TAB_OUT, Modifier.weight(1f).coachTarget("phys:out")) { tab = PhysIo.TAB_OUT }
+    }
+    if (tab == PhysIo.TAB_IN) {
+        Text("Что раскачивает цепочку: контроллер и его оси", fontSize = 11.sp, color = dim)
+        PadPick("Контроллер", pads, g.input) { id -> edit("in", false) { it.copy(input = id) } }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Ось", fontSize = 11.sp, color = dim, modifier = Modifier.width(88.dp))
+            Text("Влияние", fontSize = 11.sp, color = dim, modifier = Modifier.weight(1f))
+            Text("Отражение", fontSize = 11.sp, color = dim)
+        }
+        if (inp != null) {
+            EffectRow(inp.x.name + " ↔", PhysIo.inEffect(g, 0), PhysMath.MAX_IN, PhysIo.inReflect(g, 0),
+                { v -> edit("ix", true) { PhysIo.withIn(it, 0, v, PhysIo.inReflect(it, 0)) } }, { r -> edit("ixr", false) { PhysIo.withIn(it, 0, PhysIo.inEffect(it, 0), r) } })
+            if (PhysIo.inputAxes(inp) == 2) EffectRow(inp.y.name + " ↕", PhysIo.inEffect(g, 1), PhysMath.MAX_IN, PhysIo.inReflect(g, 1),
+                { v -> edit("iy", true) { PhysIo.withIn(it, 1, v, PhysIo.inReflect(it, 1)) } }, { r -> edit("iyr", false) { PhysIo.withIn(it, 1, PhysIo.inEffect(it, 1), r) } })
+            else Text("У контроллера одна ось", fontSize = 11.sp, color = dim)
+        }
+    } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L("Звено") + " ${i + 1}", fontSize = 12.sp, modifier = Modifier.weight(1f), color = dim)
-            if (g.segs.size > 1) TextButton({ edit("seg-", false) { PhysEdit.removeSeg(it, i) } }) { Text("Убрать", fontSize = 12.sp) }
+            Text("Что двигает цепочка: ось контроллера (например волосы)", fontSize = 11.sp, color = dim, modifier = Modifier.weight(1f))
+            TextButton({
+                val t = pads.firstOrNull { it.id != g.input } ?: pads.first()
+                edit("out+", false) { PhysEdit.addOut(it, PhysOut(t.id, 0, 0)) }
+            }, enabled = g.outs.size < PhysMath.MAX_OUTS && pads.isNotEmpty()) { Text("+ выход", fontSize = 12.sp) }
         }
-        fun set(k: String, f: (PhysSeg) -> PhysSeg) = edit("s$i$k", true) { PhysEdit.setSeg(it, i, f(it.segs[i])) }
-        PhysSlider(L("Жёсткость"), s.stiffness, 0f..1f) { v -> set("k") { it.copy(stiffness = v) } }
-        PhysSlider(L("Затухание"), s.damping, 0f..1f) { v -> set("d") { it.copy(damping = v) } }
-        PhysSlider(L("Влияние"), s.influence, 0f..PhysMath.MAX_INFLUENCE) { v -> set("g") { it.copy(influence = v) } }
-        PhysSlider(L("Отклик"), s.response, 0f..1f) { v -> set("r") { it.copy(response = v) } }
-    }
-    HorizontalDivider()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Выходы", fontSize = 13.sp, modifier = Modifier.weight(1f))
-        TextButton({
-            val t = pads.firstOrNull { it.id != g.input } ?: pads.first()
-            edit("out+", false) { PhysEdit.addOut(it, PhysOut(t.id, 0, 0)) }
-        }, enabled = g.outs.size < PhysMath.MAX_OUTS && pads.isNotEmpty()) { Text("+ выход", fontSize = 12.sp) }
-    }
-    for ((i, o) in g.outs.withIndex()) {
-        val tp = pads.firstOrNull { it.id == o.pad }
-        fun set(merge: Boolean, k: String, f: (PhysOut) -> PhysOut) = edit("o$i$k", merge) { PhysEdit.setOut(it, i, f(it.outs[i])) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(L("Выход") + " ${i + 1}", fontSize = 12.sp, modifier = Modifier.weight(1f), color = dim)
-            IconButton({ edit("out-", false) { PhysEdit.removeOut(it, i) } }) { Icon(Icons.Default.Delete, L("Удалить выход")) }
-        }
-        PadPick("Контроллер", pads, o.pad) { id -> set(false, "p") { it.copy(pad = id) } }
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            Text("Ось", fontSize = 12.sp, modifier = Modifier.width(40.dp))
-            TextButton({ set(false, "a") { it.copy(axis = 0) } }) { Text(tp?.x?.name ?: "X", fontSize = 12.sp, color = if (o.axis == 0) MaterialTheme.colorScheme.primary else dim) }
-            if (tp != null && tp.y.divisions > 0) TextButton({ set(false, "a") { it.copy(axis = 1) } }) { Text(tp.y.name, fontSize = 12.sp, color = if (o.axis == 1) MaterialTheme.colorScheme.primary else dim) }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            Text("От", fontSize = 12.sp, modifier = Modifier.width(40.dp))
-            TextButton({ set(false, "c") { it.copy(comp = 0) } }) { Text("влево-вправо", fontSize = 12.sp, color = if (o.comp == 0) MaterialTheme.colorScheme.primary else dim) }
-            TextButton({ set(false, "c") { it.copy(comp = 1) } }) { Text("вверх-вниз", fontSize = 12.sp, color = if (o.comp == 1) MaterialTheme.colorScheme.primary else dim) }
-        }
-        if (g.segs.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            Text("Звено", fontSize = 12.sp, modifier = Modifier.width(40.dp))
-            for (k in g.segs.indices) TextButton({ set(false, "s") { it.copy(seg = if (k == g.segs.size - 1) -1 else k) } }) {
-                Text("${k + 1}", fontSize = 12.sp, color = if (PhysMath.segOf(o, g.segs.size) == k) MaterialTheme.colorScheme.primary else dim)
+        if (g.outs.isEmpty()) Text("Выходов нет", fontSize = 12.sp, color = dim)
+        for ((i, o) in g.outs.withIndex()) {
+            val tp = pads.firstOrNull { it.id == o.pad }
+            fun set(merge: Boolean, k: String, f: (PhysOut) -> PhysOut) = edit("o$i$k", merge) { PhysEdit.setOut(it, i, PhysIo.fixOut(f(it.outs[i]), pads)) }
+            androidx.compose.material3.Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+                Column(Modifier.padding(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(L("Выход") + " ${i + 1}", fontSize = 12.sp, modifier = Modifier.weight(1f), color = dim)
+                        IconButton({ edit("out-", false) { PhysEdit.removeOut(it, i) } }) { Icon(Icons.Default.Delete, L("Удалить выход")) }
+                    }
+                    PadPick("Контроллер", pads, o.pad) { id -> set(false, "p") { it.copy(pad = id) } }
+                    ChoiceRow(L("Ось"), listOfNotNull(tp?.x?.name ?: "X", tp?.y?.takeIf { it.divisions > 0 }?.name), o.axis) { a -> set(false, "a") { it.copy(axis = a) } }
+                    ChoiceRow(L("Тип"), listOf(L("влево-вправо"), L("вверх-вниз")), o.comp) { c -> set(false, "c") { it.copy(comp = c) } }
+                    if (g.segs.size > 1) ChoiceRow(L("Звено"), g.segs.indices.map { "${it + 1}" }, PhysMath.segOf(o, g.segs.size)) { k ->
+                        set(false, "s") { it.copy(seg = if (k == g.segs.size - 1) -1 else k) }
+                    }
+                    EffectRow(L("Влияние"), PhysIo.outEffect(o), PhysMath.MAX_SCALE, PhysIo.outReflect(o),
+                        { v -> set(true, "m") { PhysIo.withOut(it, v, PhysIo.outReflect(it)) } }, { r -> set(false, "mr") { PhysIo.withOut(it, PhysIo.outEffect(it), r) } })
+                }
             }
         }
-        PhysSlider(L("Множитель"), o.scale, -PhysMath.MAX_SCALE..PhysMath.MAX_SCALE) { v -> set(true, "m") { it.copy(scale = v) } }
     }
+    HorizontalDivider()
+    // Маятник (Pendulum settings): звенья цепочки - выбор звена и его настройки, готовые наборы
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Маятник", fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButton({ edit("seg+", false) { PhysEdit.addSeg(it) }; segSel = (g.segs.size).coerceAtMost(PhysMath.MAX_SEGS - 1) },
+            enabled = g.segs.size < PhysMath.MAX_SEGS) { Text("+ звено", fontSize = 12.sp) }
+    }
+    ChoiceRow(L("Набор"), listOf(L("Мягко"), L("Упруго"), L("Тяжело")), -1) { k -> edit("pre", false) { PhysEdit.preset(it, k) }; segSel = 0 }
+    val si = segSel.coerceIn(0, g.segs.size - 1)
+    ChoiceRow(L("Звено"), g.segs.indices.map { "${it + 1}" }, si) { segSel = it }
+    if (g.segs.size > 1) TextButton({ edit("seg-", false) { PhysEdit.removeSeg(it, si) }; segSel = 0 }) { Text(L("Убрать звено") + " ${si + 1}", fontSize = 12.sp) }
+    val s = g.segs[si]
+    fun setSeg(k: String, f: (PhysSeg) -> PhysSeg) = edit("s$si$k", true) { gg -> PhysEdit.setSeg(gg, si, f(gg.segs[si.coerceIn(0, gg.segs.size - 1)])) }
+    PhysSlider(L("Жёсткость"), s.stiffness, 0f..1f) { v -> setSeg("k") { it.copy(stiffness = v) } }
+    PhysSlider(L("Затухание"), s.damping, 0f..1f) { v -> setSeg("d") { it.copy(damping = v) } }
+    PhysSlider(L("Влияние"), s.influence, 0f..PhysMath.MAX_INFLUENCE) { v -> setSeg("g") { it.copy(influence = v) } }
+    PhysSlider(L("Отклик"), s.response, 0f..1f) { v -> setSeg("r") { it.copy(response = v) } }
 }

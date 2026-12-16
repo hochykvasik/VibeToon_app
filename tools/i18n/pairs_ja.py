@@ -3878,6 +3878,23 @@ Physics: no input controller|物理演算: 入力コントローラーがあり�
 Physics: no more than {} groups|物理演算: グループは {} 個まで
 Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror|パッドの上 = 上 (+Y)、角 = 両軸の和、マイナス = 反転
 A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing|物理グループは入力コントローラー（例:「頭」）と出力（例:「髪 X/Y」）をつなぎます。入力が動くと節が遅れて揺れます
+Warp/Perspective recorded into the node key: layers and groups {}|ワープ/パースをノードキーに記録しました：レイヤーとグループ {}
+Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node|未記録のワープ/パース：{}。ADD KEY でポイントのノードに記録します
+Warp/Perspective and transform|ワープ/パースと変形
+Choose the input controller on the “Input” tab|「入力」タブで入力コントローラーを選んでください
+Add an output on the “Output” tab: without an output the physics moves nothing|「出力」タブで出力を追加してください：出力がないと物理は何も動かしません
+The input has zero effect on every axis: the chain does not swing|入力の影響がすべての軸でゼロです：チェーンは揺れません
+An output writes to the input controller: better choose another controller (for example hair)|出力が入力コントローラーに書き込んでいます：別のコントローラー（例：髪）を選ぶのがおすすめです
+What swings the chain: the controller and its axes|チェーンを揺らすもの：コントローラーとその軸
+Reflect|反転
+The controller has one axis|このコントローラーは軸が1つです
+What the chain moves: a controller axis (for example hair)|チェーンが動かすもの：コントローラーの軸（例：髪）
+No outputs|出力がありません
+Pendulum|振り子
+Preset set|プリセット
+Remove segment|節を削除
+Deselect ({})|選択解除 ({})
+Type of motion|動きの種類
 """
 
 JA_BY_RU = r"""
