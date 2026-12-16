@@ -314,7 +314,9 @@ data class ProjectData(
     /** 0.8.8 (Бета): 2D-контроллеры параметров (оси, связь, слой с сеткой, ключи и формы); в файле - «paramPads». */
     val paramPads: List<com.vibetoon.domain.anim.ParamPad> = emptyList(),
     /** 0.8.15 (Бета): папки 2D-контроллеров (имя, цветная метка); в файле - «paramFolders». */
-    val paramFolders: List<com.vibetoon.domain.anim.ParamFolder> = emptyList()
+    val paramFolders: List<com.vibetoon.domain.anim.ParamFolder> = emptyList(),
+    /** 0.8.25 (Бета): группы физики 2D-контроллеров (вход, звенья, выходы); в файле - «padPhysics». */
+    val padPhysics: List<com.vibetoon.domain.anim.PhysGroup> = emptyList()
 ) {
     fun animation() = Animation(ProjectSettings(meta.fps, meta.durationFrames), tracks)
 }

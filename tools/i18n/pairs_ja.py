@@ -3847,6 +3847,37 @@ After hold|長押し後
 Drag to scroll the panel|ドラッグでパネルをスクロール
 Expanding layer|レイヤーを拡張中
 Immediately|すぐに
+(none)|（なし）
++ output|+ 出力
++ segment|+ 節
+X weight|X の重み
+Y weight|Y の重み
+Influence|影響
+Input|入力
+Output|出力
+Outputs|出力先
+Physics group deleted|物理グループを削除しました
+Segment|節
+Segments|節の一覧
+Multiplier|倍率
+Axis|軸
+Response|反応
+Finger test|指でテスト
+Heavy|重い
+Delete output|出力を削除
+Springy|弾む
+Physics…|物理演算…
+Physics {}|物理 {}
+up-down|上下
+left-right|左右
+Delete physics group|物理グループを削除
+Create a physics group on the right|右側で物理グループを作成してください
+The group's controllers have no mesh layers|グループのコントローラーにメッシュレイヤーがありません
+Physics: create a 2D controller first|物理演算: 先に 2D コントローラーを作成してください
+Physics: no input controller|物理演算: 入力コントローラーがありません
+Physics: no more than {} groups|物理演算: グループは {} 個まで
+Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror|パッドの上 = 上 (+Y)、角 = 両軸の和、マイナス = 反転
+A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing|物理グループは入力コントローラー（例:「頭」）と出力（例:「髪 X/Y」）をつなぎます。入力が動くと節が遅れて揺れます
 """
 
 JA_BY_RU = r"""

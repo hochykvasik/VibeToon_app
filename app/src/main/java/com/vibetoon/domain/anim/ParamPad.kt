@@ -691,7 +691,7 @@ class ParamPadRig {
      * ΔV слоя [layer] (сетка из [count] вершин) на кадре [frame] или null, если ни один контроллер не действует
      * (нет привязанных, нет ключей форм, формы записаны под другую сетку).
      */
-    fun delta(pads: List<ParamPad>, layer: Int, count: Int, frame: Float): FloatArray? {
+    fun delta(pads: List<ParamPad>, layer: Int, count: Int, frame: Float, drive: PadDrive? = null): FloatArray? {
         if (count <= 0 || pads.isEmpty()) return null
         // сколько контроллеров действуют на этот слой
         var n = 0
@@ -705,7 +705,7 @@ class ParamPadRig {
         for (i in pads.indices) {
             val p = pads[i]
             if (activeTarget(p, layer, count) == null) continue
-            val u = p.x.valueAt(frame); val v = p.y.valueAt(frame)
+            val u = PadDrive.u(drive, p, frame); val v = PadDrive.v(drive, p, frame)   // 0.8.25: с добавкой физики
             if (same && (s.memoPads[j] !== p || s.memoU[j] != u || s.memoV[j] != v)) same = false
             s.memoPads[j] = p; s.memoU[j] = u; s.memoV[j] = v
             j++
@@ -750,14 +750,14 @@ class ParamPadRig {
      * буфер (без выделений памяти: вызывается на каждый узел сцены каждого кадра) или null, если трансформаций нет.
      * Буфер меняется следующим вызовом. Веса - те же w_k(u, v), что у форм сетки (по узлам с трансформацией слоя).
      */
-    fun xform(pads: List<ParamPad>, layer: Int, frame: Float): FloatArray? {
+    fun xform(pads: List<ParamPad>, layer: Int, frame: Float, drive: PadDrive? = null): FloatArray? {
         if (pads.isEmpty()) return null
         var has = false
         for (i in pads.indices) {
             val p = pads[i]
             val t = xfTarget(p, layer) ?: continue
             if (!has) java.util.Arrays.fill(xfBuf, 0f)
-            if (addXf(p, t, p.x.valueAt(frame), p.y.valueAt(frame), xfKeyed, xfW, xfBuf)) has = true
+            if (addXf(p, t, PadDrive.u(drive, p, frame), PadDrive.v(drive, p, frame), xfKeyed, xfW, xfBuf)) has = true
         }
         return if (has) xfBuf else null
     }
@@ -811,11 +811,11 @@ class ParamPadRig {
         }
 
         /** 0.8.12: сумма трансформаций контроллеров слоя на кадре в новый массив или null (экспорт - свой поток). */
-        fun xformSum(pads: List<ParamPad>, layer: Int, frame: Float): FloatArray? {
+        fun xformSum(pads: List<ParamPad>, layer: Int, frame: Float, drive: PadDrive? = null): FloatArray? {
             var out: FloatArray? = null
             for (p in pads) {
                 if (xfTarget(p, layer) == null) continue
-                val d = xformOf(p, layer, p.x.valueAt(frame), p.y.valueAt(frame))
+                val d = xformOf(p, layer, PadDrive.u(drive, p, frame), PadDrive.v(drive, p, frame))
                 val o = out ?: FloatArray(PadXf.SIZE).also { out = it }
                 for (c in 0 until PadXf.SIZE) o[c] += d[c]
             }
@@ -826,11 +826,11 @@ class ParamPadRig {
         fun deltaOf(p: ParamPad, u: Float, v: Float, count: Int): FloatArray = deltaOf(p, p.layer, u, v, count)
 
         /** Сумма ΔV всех контроллеров слоя на кадре в новый массив или null (экспорт - свой поток, без общих буферов). */
-        fun sumOf(pads: List<ParamPad>, layer: Int, count: Int, frame: Float): FloatArray? {
+        fun sumOf(pads: List<ParamPad>, layer: Int, count: Int, frame: Float, drive: PadDrive? = null): FloatArray? {
             var out: FloatArray? = null
             for (p in pads) {
                 if (activeTarget(p, layer, count) == null) continue
-                val d = deltaOf(p, layer, p.x.valueAt(frame), p.y.valueAt(frame), count)
+                val d = deltaOf(p, layer, PadDrive.u(drive, p, frame), PadDrive.v(drive, p, frame), count)
                 val o = out ?: FloatArray(count * 2).also { out = it }
                 for (k in d.indices) o[k] += d[k]
             }

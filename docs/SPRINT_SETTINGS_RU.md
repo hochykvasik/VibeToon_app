@@ -233,6 +233,33 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.25 (Бета): PadPhysics — физика 2D-контроллеров, окно «Физика»
+
+Новый ключ `.tsproj` — `padPhysics` (`PadPhysicsJson.KEY`, пишется только если групп больше 0; старые версии пропускают). Новое поле `ProjectData.padPhysics`. Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 105 / `versionName` "0.8.25".
+
+- **Модель (`domain/anim/PadPhysics.kt`):**
+  - `PhysGroup` (id, name, input, segs, outs, inX, inY, enabled), `PhysSeg` (stiffness, damping, influence, response), `PhysOut` (pad, axis, comp, seg, scale);
+  - `clean()` зажимает значения, лимиты `PhysMath.MAX_GROUPS` 16, `MAX_SEGS` 3, `MAX_OUTS` 8.
+- **Расчёт (`PhysCore`):**
+  - корень `root = (axis − 0.5)·2·weight`, +Y — вверх (v = 1 — верх, как `PadArea`);
+  - звено: фильтр «Отклик» (τ = (1 − response)·0.25 с), затем пружина x'' = −ω²x − 2ζωx' − g·A'' (ω = 2π·(0.4..4 Гц), ζ = 0.02..1); полунеявный Эйлер, предел отставания ±`LAG_MAX`, NaN обнуляется;
+  - выход: `axis + 0.5·scale·lag` в 0..1.
+- **Таймлайн (`PhysEval`):**
+  - кадр N — расчёт с кадра 0, `DT` 1/60, `substeps(fps)` ≤ 8, вход на дробном кадре;
+  - кэш отставаний всех кадров (≤ `MAX_CACHE_FLOATS` 2 000 000); сброс — только при смене движения (`sameDynamics`, ссылки осей входа, fps); выходы, имя и формы кэш не сбрасывают;
+  - входы берутся без физики — петель между группами нет.
+- **Холст (`PhysFrames`, `PadDrive`):**
+  - одна запись осей на кадр; `skip` — активный контроллер панели при `padHoldMesh()`, если окно «Физика» закрыто;
+  - `ParamPadRig.delta/xform/xformSum/sumOf` и `PadXf.withPads` принимают `drive: PadDrive?` (null — как раньше);
+  - VM: `padDrive(frame)` в `withPadDelta`, `padXfNow`, `padShiftAt`, `padTouches`; экспорт — `physFramesExp.fresh(..., qf/mf)`.
+- **Живой предпросмотр (`PhysLive`):** dt ≤ `LIVE_MAX_DT` 1/15 с; пауза дольше `LIVE_GAP` 0.25 с или неверный dt — `PhysCore.reseat` (цепочка к новому корню без толчка).
+- **Мини-холст (`domain/anim/PhysPreview.kt`):**
+  - `PhysPreviewLayer` — сетка, рамка `texQuad`, V0 на кадре открытия, координаты миниатюры с учётом вписывания `layerThumb`;
+  - `PhysPreview.update` — вершины в заранее выделенные массивы.
+- **UI (`ui/PadPhysicsDialog.kt`):** `AdaptiveDialog(maxWidth = 1040.dp, scrollable = false)` + `CurveEditorLayout.plan`; `drawVertices` с `BitmapShader` (миниатюры 256 px через `padPhysThumb`); свой кадр окна (основной холст не перестраивается при Play окна); вход — пункт «Физика…» в меню ≡ (`ParamPadOverlay`), флаг `padPhysOpen` в `MainScreen`.
+- **Undo:** `Snapshot.physics` (null — старая запись), `withPhysics`; `padPhysEdit(id, key, merge)` → `checkpoint("pad-phys-$id-$key", force = !merge)`; `padPhysAdd`/`padPhysDelete` — `force = true`; `padDelete` → `PhysEdit.prune`.
+- **Переводы:** +35 строк, всего 3929. **Тесты:** `Release0825Test` (24); в `Release0812/0813/0824Test`, `Release088ParamPadTest` строки вызова экспорта дополнены новым аргументом (кадр тот же).
+
 #### 0.8.24 (Бета): проверка экспорта, слоёв, сеток и GL без изменений кода
 
 Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21, штамп 9 чисел). Изменены только `versionCode` 104 / `versionName` "0.8.24".

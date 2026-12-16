@@ -3502,6 +3502,39 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Потяните, чтобы прокрутить панель" to R.string.ui_drag_to_scroll_the_panel,
     "Расширяем слой" to R.string.ui_expanding_layer,
     "Сразу" to R.string.ui_immediately,
+    "(нет)" to R.string.ui_none_2,
+    "+ выход" to R.string.ui_output,
+    "+ звено" to R.string.ui_segment,
+    "Вес X" to R.string.ui_x_weight,
+    "Вес Y" to R.string.ui_y_weight,
+    "Вкл." to R.string.ui_on_2,
+    "Влияние" to R.string.ui_influence,
+    "Вход" to R.string.ui_input,
+    "Выход" to R.string.ui_output_2,
+    "Выходы" to R.string.ui_outputs,
+    "Группа физики удалена" to R.string.ui_physics_group_deleted,
+    "Звено" to R.string.ui_segment_2,
+    "Звенья" to R.string.ui_segments,
+    "К началу" to R.string.ui_to_start_2,
+    "Множитель" to R.string.ui_multiplier,
+    "Мягко" to R.string.ui_soft_2,
+    "Ось" to R.string.ui_axis,
+    "Отклик" to R.string.ui_response,
+    "Проба пальцем" to R.string.ui_finger_test,
+    "Проиграть" to R.string.ui_play_2,
+    "Тяжело" to R.string.ui_heavy,
+    "Удалить выход" to R.string.ui_delete_output,
+    "Упруго" to R.string.ui_springy,
+    "Физика…" to R.string.ui_physics_2,
+    "вверх-вниз" to R.string.ui_up_down,
+    "влево-вправо" to R.string.ui_left_right,
+    "Удалить группу физики" to R.string.ui_delete_physics_group,
+    "Создайте группу физики справа" to R.string.ui_create_a_physics_group_on_the_right,
+    "Нет слоёв с сеткой у контроллеров группы" to R.string.ui_the_group_s_controllers_have_no_mesh,
+    "Физика: сначала создайте 2D-контроллер" to R.string.ui_physics_create_a_2d_controller_first,
+    "Физика: нет входного контроллера" to R.string.ui_physics_no_input_controller,
+    "Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение" to R.string.ui_top_of_the_pad_up_y_a_corner_sum_of_,
+    "Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются" to R.string.ui_a_physics_group_links_an_input_contr,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3744,6 +3777,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Кривая\\ ключей\\ времени\\ \\((.+?)\\)\$" to R.string.ui_time_key_curve_2,
     "^Снят\\ слой\\ «(.+?)»\\ \\(выбрано:\\ (.+?)\\)\$" to R.string.ui_removed_layer_selected,
     "^Импортировано\\ картинок:\\ (.+?)\$" to R.string.ui_images_imported,
+    "^Физика:\\ не\\ больше\\ (.+?)\\ групп\$" to R.string.ui_physics_no_more_than_groups,
     "^Клип\\ разрезан\\ на\\ кадре\\ (.+?)\$" to R.string.ui_clip_split_at_frame,
     "^(.+?):\\ теперь\\ корневая\\ кость\$" to R.string.ui_now_a_root_bone,
     "^PSD\\ «(.+?)»\\ вставлен:\\ слоёв\\ (.+?)\$" to R.string.ui_psd_inserted_layers,
@@ -3904,12 +3938,13 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Кость:\\ (.+?)\$" to R.string.ui_bone_3,
     "^Узлов:\\ (.+?)\$" to R.string.ui_nodes,
     "^Сборка\\ (.+?)\$" to R.string.ui_build,
-    "^(.+?)\\ \\(звук\\)\$" to R.string.ui_audio_2,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^(.+?)\\ \\(звук\\)\$" to R.string.ui_audio_2,
     "^Задач:\\ (.+?)\$" to R.string.ui_tasks,
     "^Флажок\\ (.+?)\$" to R.string.ui_flag,
+    "^Физика\\ (.+?)\$" to R.string.ui_physics_3,
     "^Кость\\ (.+?)\$" to R.string.ui_bone_2,
     "^Слой:\\ (.+?)\$" to R.string.ui_layer,
     "^(.+?)\\ копия\$" to R.string.ui_copy_3,
@@ -3930,7 +3965,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(6950).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7016).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
 }
 
