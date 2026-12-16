@@ -3850,6 +3850,37 @@ After hold|按住后
 Drag to scroll the panel|拖动以滚动面板
 Expanding layer|正在扩展图层
 Immediately|立即
+(none)|（无）
++ output|+ 输出
++ segment|+ 链节
+X weight|X 权重
+Y weight|Y 权重
+Influence|影响
+Input|输入
+Output|输出
+Outputs|输出项
+Physics group deleted|物理组已删除
+Segment|链节
+Segments|链节组
+Multiplier|倍数
+Axis|轴
+Response|响应
+Finger test|手指试动
+Heavy|沉重
+Delete output|删除输出
+Springy|弹性
+Physics…|物理…
+Physics {}|物理 {}
+up-down|上下
+left-right|左右
+Delete physics group|删除物理组
+Create a physics group on the right|请在右侧创建物理组
+The group's controllers have no mesh layers|该组的控制器没有网格图层
+Physics: create a 2D controller first|物理：请先创建 2D 控制器
+Physics: no input controller|物理：没有输入控制器
+Physics: no more than {} groups|物理：最多 {} 个组
+Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror|控制区顶部 = 向上 (+Y)，角 = 两轴之和；负值 = 镜像
+A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing|物理组把输入控制器（例如“头部”）与输出（例如“头发 X/Y”）相连：输入移动时，链节会滞后并摆动
 """
 
 ZH_BY_RU = r"""

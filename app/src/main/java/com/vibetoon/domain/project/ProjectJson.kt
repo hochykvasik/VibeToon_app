@@ -135,6 +135,7 @@ object ProjectJson {
         // 0.8.8 (Бета): 2D-контроллеры параметров - отдельным ключом, старые версии его пропускают
         if (d.paramPads.isNotEmpty()) root[ParamPadJson.KEY] = ParamPadJson.toJson(d.paramPads)
         if (d.paramFolders.isNotEmpty()) root[ParamPadJson.FOLDERS_KEY] = ParamPadJson.foldersToJson(d.paramFolders)   // 0.8.15
+        if (d.padPhysics.isNotEmpty()) root[PadPhysicsJson.KEY] = PadPhysicsJson.toJson(d.padPhysics)   // 0.8.25 (Бета): физика
         root["base"] = LazyValues(d.base) { MiniJson.Compact(transformToMap(it)) }
         root["tracks"] = LazyValues(d.tracks) { track -> LazyList(track.keys) { MiniJson.Compact(keyToMap(it)) } }
         return root
@@ -466,9 +467,11 @@ object ProjectJson {
                 val list = (v as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt()?.takeIf { id -> id >= 0 } }.distinct()
                 if (list.isNotEmpty()) stackOrder[parent] = list
             }
+            val padsRead = ParamPadJson.fromJson(root[ParamPadJson.KEY])
             Result.success(ProjectData(meta, psd, base, tracks, media, deleted, clips, markers, links, bones, regroup, warps, meshes,
                 (root["persps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet(), skins, turbs, fx, pins, lprops, groupAnchors, warpSizes, dense, pivots, scenes, stackOrder, meshCells, meshDrafts, markerNames,
-                ParamPadJson.fromJson(root[ParamPadJson.KEY]), ParamPadJson.foldersFromJson(root[ParamPadJson.FOLDERS_KEY])))
+                padsRead, ParamPadJson.foldersFromJson(root[ParamPadJson.FOLDERS_KEY]),
+                PadPhysicsJson.fromJson(root[PadPhysicsJson.KEY], padsRead.mapTo(HashSet()) { it.id })))
         }
     } catch (e: JsonException) {
         Result.failure(IllegalStateException("Повреждённый файл проекта: ${e.message}"))

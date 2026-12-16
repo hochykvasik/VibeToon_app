@@ -1,0 +1,599 @@
+package com.vibetoon.domain.anim
+
+/**
+ * 0.8.25 (Бета): упрощённая физика в стиле Live2D поверх 2D-контроллеров.
+ *
+ * Группа физики ([PhysGroup]) связывает ВХОДНОЙ контроллер (например «Голова»: X - поворот, Y - наклон) с цепочкой из
+ * 1-3 звеньев-маятников ([PhysSeg]) и ВЫХОДАМИ ([PhysOut]) на оси других контроллеров (например «Волосы X», «Волосы Y»).
+ * Когда точка входного контроллера движется (по ключам таймлайна), звенья отстают, раскачиваются и успокаиваются; их
+ * отставание добавляется к значению выходных осей - и уже эти контроллеры двигают свои сетки и трансформации.
+ *
+ * Модель (одна на обе оси, вектор (x, y); +Y - ВВЕРХ, как на площадке контроллера, где v = 1 - верх):
+ *  - вход R = ((u − 0.5)·2·[PhysGroup.inX], (v − 0.5)·2·[PhysGroup.inY]) - положение «корня» (головы);
+ *  - звено i следует за родителем A (корень или предыдущее звено): сначала через запаздывание «Отклик» (фильтр первого
+ *    порядка с τ = (1 − response)·[PhysMath.TAU_MAX]), затем пружина с затуханием в системе родителя:
+ *    x'' = −ω²·x − 2ζω·x' − g·A''  (x - отставание звена от родителя, ω - «Жёсткость», ζ - «Затухание», g - «Влияние»);
+ *  - выход звена k - его отставание от корня L = (A_k + x_k) − R, в покое ноль; к оси цели прибавляется 0.5·scale·L.
+ * Система линейна и одинакова по осям, поэтому диагональ (X + Y) - точно сумма движений по осям, знак Y не меняется.
+ *
+ * Шаг интегрирования фиксированный - [PhysMath.DT] (60 Гц, как «Calculate FPS: 60» в Live2D): кадр проекта делится на
+ * равные подшаги (не больше [PhysMath.MAX_SUB]), вход берётся на дробном кадре. На таймлайне расчёт детерминирован:
+ * кадр N всегда = последовательный расчёт с кадра 0 ([PhysEval] хранит отставания всех посчитанных кадров - перемотка
+ * назад читает готовое, вперёд досчитывает; большого dt при скачке плейхеда не бывает). Живой предпросмотр
+ * ([PhysLive]) ограничивает dt и пропускает паузы. Всё в этом файле - чистый Kotlin без Android.
+ */
+data class PhysSeg(
+    /** 0..1 - собственная частота качания [PhysMath.F_MIN]..[PhysMath.F_MAX] Гц (мягкая длинная прядь - низкая). */
+    val stiffness: Float = 0.45f,
+    /** 0..1 - доля критического затухания (0 - качается долго, 1 - без перелёта). */
+    val damping: Float = 0.3f,
+    /** 0..[PhysMath.MAX_INFLUENCE] - насколько движение родителя раскачивает звено (размах). */
+    val influence: Float = 1f,
+    /** 0..1 - как быстро звено замечает движение (1 - сразу, 0 - запаздывание [PhysMath.TAU_MAX] с). */
+    val response: Float = 1f
+) {
+    fun clean(): PhysSeg = PhysSeg(PhysMath.c01(stiffness, 0.45f), PhysMath.c01(damping, 0.3f),
+        PhysMath.clampF(influence, 0f, PhysMath.MAX_INFLUENCE, 1f), PhysMath.c01(response, 1f))
+}
+
+/**
+ * Выход: отставание звена [seg] (−1 - последнего) по компоненте [comp] (0 - X, 1 - Y) прибавляется к оси [axis]
+ * (0 - X, 1 - Y) контроллера [pad] с множителем [scale] (минус - отражение).
+ */
+data class PhysOut(val pad: Int, val axis: Int, val comp: Int, val seg: Int = -1, val scale: Float = 1f) {
+    fun clean(): PhysOut = PhysOut(pad, if (axis == 1) 1 else 0, if (comp == 1) 1 else 0, seg.coerceIn(-1, PhysMath.MAX_SEGS - 1),
+        PhysMath.clampF(scale, -PhysMath.MAX_SCALE, PhysMath.MAX_SCALE, 1f))
+}
+
+/** Группа физики: вход (контроллер [input] с весами осей), цепочка [segs] и выходы [outs]. */
+data class PhysGroup(
+    val id: Int,
+    val name: String,
+    val input: Int,
+    val segs: List<PhysSeg> = listOf(PhysSeg()),
+    val outs: List<PhysOut> = emptyList(),
+    /** Вес входа по X и по Y (−2..2; 0 - ось не раскачивает). */
+    val inX: Float = 1f,
+    val inY: Float = 1f,
+    val enabled: Boolean = true
+) {
+    /** Расчёт движения тот же (вход, веса, звенья, вкл.) - отличаются только выходы или имя: кэш расчёта годен. */
+    fun sameDynamics(o: PhysGroup): Boolean = input == o.input && inX == o.inX && inY == o.inY && enabled == o.enabled && segs == o.segs
+
+    fun clean(): PhysGroup = PhysGroup(id, name.take(PhysMath.MAX_NAME), input,
+        segs.take(PhysMath.MAX_SEGS).map { it.clean() }.ifEmpty { listOf(PhysSeg()) },
+        outs.take(PhysMath.MAX_OUTS).map { it.clean() },
+        PhysMath.clampF(inX, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), PhysMath.clampF(inY, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), enabled)
+}
+
+object PhysMath {
+    const val DT = 1f / 60f
+    const val MAX_SUB = 8
+    const val F_MIN = 0.4f
+    const val F_MAX = 4f
+    const val TAU_MAX = 0.25f
+    const val ZETA_MIN = 0.02f
+    /** Предел отставания (доли полуоси входа): защита от «улёта» при сбое; обычное движение до него не доходит. */
+    const val LAG_MAX = 4f
+    const val MAX_INFLUENCE = 2f
+    const val MAX_SCALE = 3f
+    const val MAX_IN = 2f
+    const val MAX_GROUPS = 16
+    const val MAX_SEGS = 3
+    const val MAX_OUTS = 8
+    const val MAX_NAME = 40
+    /** Кадров в кэше расчёта не больше (дальше - последний посчитанный кадр). */
+    const val MAX_FRAMES = 100_000
+    /** Чисел в кэше отставаний не больше (~8 МБ): много групп - меньше кадров в кэше (см. [maxFrames]). */
+    const val MAX_CACHE_FLOATS = 2_000_000
+
+    /** Предел кадров кэша для [stride] чисел на кадр. */
+    fun maxFrames(stride: Int): Int = if (stride <= 0) MAX_FRAMES else minOf(MAX_FRAMES, MAX_CACHE_FLOATS / stride - 1).coerceAtLeast(1)
+    /** Живой предпросмотр: шаг больше - укорачивается; пауза дольше [LIVE_GAP] - пропускается (без рывка). */
+    const val LIVE_MAX_DT = 1f / 15f
+    const val LIVE_GAP = 0.25f
+
+    /** Чисел состояния на звено: Af(2), Aprev(2), скорость родителя(2), x(2), v(2). */
+    const val SEG_STRIDE = 10
+    /** Чисел состояния на группу: прошлый корень (2) + звенья. */
+    const val GROUP_STRIDE = 2 + SEG_STRIDE * MAX_SEGS
+    /** Коэффициентов на звено: ω, ζ, g, τ. */
+    const val COEF = 4
+
+    fun c01(v: Float, def: Float): Float = clampF(v, 0f, 1f, def)
+    fun clampF(v: Float, lo: Float, hi: Float, def: Float): Float = if (!v.isFinite()) def else if (v < lo) lo else if (v > hi) hi else v
+
+    /** Собственная частота звена, рад/с. */
+    fun omega(s: PhysSeg): Float = (2.0 * Math.PI).toFloat() * (F_MIN + c01(s.stiffness, 0.45f) * (F_MAX - F_MIN))
+    fun zeta(s: PhysSeg): Float = ZETA_MIN + c01(s.damping, 0.3f) * (1f - ZETA_MIN)
+    fun tau(s: PhysSeg): Float = (1f - c01(s.response, 1f)) * TAU_MAX
+
+    /** Вход на оси (значение оси 0..1) -> положение корня: центр оси - 0, края - ±вес. +Y (v -> 1) - вверх. */
+    fun root(axisValue: Float, weight: Float): Float = (ParamPadMath.clamp01(axisValue) - 0.5f) * 2f * weight
+
+    /** Подшагов на кадр при [fps]: шаг не больше [DT], не больше [MAX_SUB]. */
+    fun substeps(fps: Int): Int {
+        val f = fps.coerceIn(1, 240)
+        val n = kotlin.math.ceil((1f / f) / DT - 1e-4f).toInt()
+        return n.coerceIn(1, MAX_SUB)
+    }
+
+    /** Выходная ось: значение оси + добавка физики, в 0..1. */
+    fun output(base: Float, lag: Float, scale: Float): Float = ParamPadMath.clamp01(base + 0.5f * scale * (if (lag.isFinite()) lag else 0f))
+
+    /** Номер звена выхода: −1 или за краем - последнее. */
+    fun segOf(o: PhysOut, n: Int): Int = if (o.seg < 0 || o.seg >= n) n - 1 else o.seg
+
+    /** Группа может действовать: включена, есть вход, звенья и выходы. */
+    fun active(g: PhysGroup, pads: List<ParamPad>): Boolean = g.enabled && g.segs.isNotEmpty() && g.outs.isNotEmpty() && pads.any { it.id == g.input }
+
+    /** Новая группа: вход [input], одно звено, выходы X и Y на [target] (если у цели одна ось - только X). */
+    fun create(id: Int, name: String, input: Int, target: ParamPad?): PhysGroup {
+        val outs = if (target == null) emptyList() else listOfNotNull(PhysOut(target.id, 0, 0), if (target.y.divisions > 0) PhysOut(target.id, 1, 1) else null)
+        return PhysGroup(id, name, input, listOf(PhysSeg()), outs)
+    }
+}
+
+/**
+ * Ядро шага без выделений памяти: состояние группы в [st] с [base], коэффициенты звеньев в [cf] с [cbase].
+ * Используется таймлайном ([PhysEval]), живым предпросмотром ([PhysLive]) и тестами.
+ */
+object PhysCore {
+    fun coef(segs: List<PhysSeg>, cf: FloatArray, cbase: Int) {
+        for (i in 0 until minOf(segs.size, PhysMath.MAX_SEGS)) {
+            val s = segs[i]; val o = cbase + i * PhysMath.COEF
+            cf[o] = PhysMath.omega(s); cf[o + 1] = PhysMath.zeta(s); cf[o + 2] = PhysMath.clampF(s.influence, 0f, PhysMath.MAX_INFLUENCE, 1f); cf[o + 3] = PhysMath.tau(s)
+        }
+    }
+
+    /** Покой: все звенья на корне ([rx], [ry]), скорости и отставания - ноль. */
+    fun reset(st: FloatArray, base: Int, n: Int, rx: Float, ry: Float) {
+        st[base] = rx; st[base + 1] = ry
+        for (i in 0 until n) {
+            val o = base + 2 + i * PhysMath.SEG_STRIDE
+            st[o] = rx; st[o + 1] = ry; st[o + 2] = rx; st[o + 3] = ry
+            for (k in 4 until PhysMath.SEG_STRIDE) st[o + k] = 0f
+        }
+    }
+
+    /** Один подшаг длиной [dt] с корнем в ([rx], [ry]) на конце шага. */
+    fun step(st: FloatArray, base: Int, cf: FloatArray, cbase: Int, n: Int, rx: Float, ry: Float, dt: Float) {
+        if (!(dt > 0f)) return
+        var ax = if (rx.isFinite()) rx else 0f; var ay = if (ry.isFinite()) ry else 0f
+        for (i in 0 until n) {
+            val o = base + 2 + i * PhysMath.SEG_STRIDE
+            val c = cbase + i * PhysMath.COEF
+            val w = cf[c]; val z = cf[c + 1]; val g = cf[c + 2]; val tau = cf[c + 3]
+            // «Отклик»: запаздывание родителя (точный фильтр первого порядка, не зависит от длины шага)
+            var fx = st[o]; var fy = st[o + 1]
+            if (tau > 1e-5f) {
+                val a = 1f - kotlin.math.exp(-dt / tau)
+                fx += a * (ax - fx); fy += a * (ay - fy)
+            } else { fx = ax; fy = ay }
+            st[o] = fx; st[o + 1] = fy
+            // скорость родителя и её изменение (ускорение): толчок звену в системе родителя
+            val pvx = (fx - st[o + 2]) / dt; val pvy = (fy - st[o + 3]) / dt
+            var vx = st[o + 8] - g * (pvx - st[o + 4]); var vy = st[o + 9] - g * (pvy - st[o + 5])
+            var x = st[o + 6]; var y = st[o + 7]
+            // пружина с затуханием (полунеявный Эйлер: устойчив при ω·dt < 2; ω ≤ 25 рад/с, dt ≤ 1/60)
+            vx += (-w * w * x - 2f * z * w * vx) * dt
+            vy += (-w * w * y - 2f * z * w * vy) * dt
+            x += vx * dt; y += vy * dt
+            if (!(x.isFinite() && y.isFinite() && vx.isFinite() && vy.isFinite())) { x = 0f; y = 0f; vx = 0f; vy = 0f }
+            val lim = PhysMath.LAG_MAX
+            if (x > lim) { x = lim; if (vx > 0f) vx = 0f } else if (x < -lim) { x = -lim; if (vx < 0f) vx = 0f }
+            if (y > lim) { y = lim; if (vy > 0f) vy = 0f } else if (y < -lim) { y = -lim; if (vy < 0f) vy = 0f }
+            st[o + 2] = fx; st[o + 3] = fy; st[o + 4] = pvx; st[o + 5] = pvy
+            st[o + 6] = x; st[o + 7] = y; st[o + 8] = vx; st[o + 9] = vy
+            // видимое положение звена - родитель следующего
+            ax = fx + x; ay = fy + y
+        }
+    }
+
+    /**
+     * Пауза или скачок без расчёта: цепочка переносится к новому корню ([rx], [ry]) целиком - качание звеньев
+     * относительно родителя (x, v) сохраняется, скорость родителя - ноль. Иначе следующий шаг увидел бы скачок корня
+     * как огромную скорость и дёрнул бы звенья.
+     */
+    fun reseat(st: FloatArray, base: Int, n: Int, rx: Float, ry: Float) {
+        st[base] = rx; st[base + 1] = ry
+        var ax = rx; var ay = ry
+        for (i in 0 until n) {
+            val o = base + 2 + i * PhysMath.SEG_STRIDE
+            st[o] = ax; st[o + 1] = ay; st[o + 2] = ax; st[o + 3] = ay; st[o + 4] = 0f; st[o + 5] = 0f
+            ax += st[o + 6]; ay += st[o + 7]
+        }
+    }
+
+    /** Отставание звена [seg] от корня ([rx], [ry]) по компоненте [comp]. */
+    fun lag(st: FloatArray, base: Int, seg: Int, comp: Int, rx: Float, ry: Float): Float {
+        val o = base + 2 + seg * PhysMath.SEG_STRIDE
+        return if (comp == 0) st[o] + st[o + 6] - rx else st[o + 1] + st[o + 7] - ry
+    }
+
+    /** Видимое положение звена [seg] (для схемы цепочки): x или y. */
+    fun pos(st: FloatArray, base: Int, seg: Int, comp: Int): Float {
+        val o = base + 2 + seg * PhysMath.SEG_STRIDE
+        return if (comp == 0) st[o] + st[o + 6] else st[o + 1] + st[o + 7]
+    }
+}
+
+/**
+ * Значения осей контроллеров на кадре с добавкой физики. Контроллер без записи - как есть ([ParamPad.x] valueAt).
+ * Буферы растут один раз и переиспользуются: [clear] + [put]/[add] без выделений памяти.
+ */
+class PadDrive {
+    private var ids = IntArray(8)
+    private var us = FloatArray(8)
+    private var vs = FloatArray(8)
+    var size = 0
+        private set
+
+    fun clear() { size = 0 }
+
+    private fun slot(id: Int): Int { for (i in 0 until size) if (ids[i] == id) return i; return -1 }
+
+    /** Записать значения осей контроллера [id] (перекрывают ключи). */
+    fun put(id: Int, u: Float, v: Float) {
+        var i = slot(id)
+        if (i < 0) {
+            if (size == ids.size) { ids = ids.copyOf(size * 2); us = us.copyOf(size * 2); vs = vs.copyOf(size * 2) }
+            i = size++; ids[i] = id
+        }
+        us[i] = u; vs[i] = v
+    }
+
+    /** Прибавить [d] к оси [axis] контроллера [p] (первое касание - от его значения на кадре [frame]). */
+    fun add(p: ParamPad, axis: Int, d: Float, frame: Float) {
+        var i = slot(p.id)
+        if (i < 0) { put(p.id, p.x.valueAt(frame), p.y.valueAt(frame)); i = size - 1 }
+        if (axis == 0) us[i] += d else vs[i] += d
+    }
+
+    /** Все оси - в 0..1. */
+    fun clamp() { for (i in 0 until size) { us[i] = ParamPadMath.clamp01(us[i]); vs[i] = ParamPadMath.clamp01(vs[i]) } }
+
+    fun has(id: Int): Boolean = slot(id) >= 0
+
+    /** Убрать запись контроллера [id] (его оси - снова по ключам). */
+    fun remove(id: Int) {
+        val i = slot(id); if (i < 0) return
+        val last = size - 1
+        ids[i] = ids[last]; us[i] = us[last]; vs[i] = vs[last]; size = last
+    }
+
+    /** Скопировать записи из [o] (без выделений, если ёмкости хватает). */
+    fun copyFrom(o: PadDrive) { clear(); for (i in 0 until o.size) put(o.ids[i], o.us[i], o.vs[i]) }
+    fun u(p: ParamPad, frame: Float): Float { val i = slot(p.id); return if (i >= 0) us[i] else p.x.valueAt(frame) }
+    fun v(p: ParamPad, frame: Float): Float { val i = slot(p.id); return if (i >= 0) vs[i] else p.y.valueAt(frame) }
+
+    companion object {
+        fun u(d: PadDrive?, p: ParamPad, frame: Float): Float = d?.u(p, frame) ?: p.x.valueAt(frame)
+        fun v(d: PadDrive?, p: ParamPad, frame: Float): Float = d?.v(p, frame) ?: p.y.valueAt(frame)
+    }
+}
+
+/**
+ * Физика на таймлайне: кадр N - всегда последовательный расчёт с кадра 0 по ключам входных контроллеров, поэтому холст,
+ * Play и экспорт дают одно и то же. Отставания звеньев всех посчитанных кадров хранятся: перемотка назад и повтор кадра
+ * читают готовое, шаг вперёд досчитывает только новые кадры. Кэш сбрасывается, только если изменилось движение:
+ * группы (вход, веса, звенья, вкл.), ОСИ входных контроллеров (ключи, значение) или fps. Правка форм, выходов и
+ * имени кэш не сбрасывает. Экземпляр - на один поток (холст и экспорт держат свои); методы синхронизированы.
+ */
+class PhysEval {
+    private var groups: List<PhysGroup>? = null
+    private var dyn: Array<PhysGroup?> = arrayOfNulls(0)
+    private var axes: Array<Any?> = arrayOfNulls(0)
+    private var fps = -1
+    private var active = IntArray(0)          // номера активных групп в [groups]
+    private var nAct = 0
+    private val cf = FloatArray(PhysMath.MAX_GROUPS * PhysMath.MAX_SEGS * PhysMath.COEF)
+    private val st = FloatArray(PhysMath.MAX_GROUPS * PhysMath.GROUP_STRIDE)
+    private var stride = 0                    // чисел на кадр в [lags]
+    private var lags = FloatArray(0)
+    private var cur = -1                      // последний посчитанный кадр
+    private val inPads = arrayOfNulls<ParamPad>(PhysMath.MAX_GROUPS)
+    /** Посчитано кадров с последнего сброса (для тестов «повтор и перемотка назад не считают заново»). */
+    var framesComputed = 0L
+        private set
+    /** Сбросов кэша (для тестов). */
+    var resets = 0L
+        private set
+
+    private fun padOf(pads: List<ParamPad>, id: Int): ParamPad? { for (i in pads.indices) if (pads[i].id == id) return pads[i]; return null }
+
+    /** Совпадает ли движение с кэшем; при несовпадении - сброс. Возвращает число активных групп. */
+    private fun prepare(pads: List<ParamPad>, list: List<PhysGroup>, fps: Int): Int {
+        val n = minOf(list.size, PhysMath.MAX_GROUPS)
+        var same = fps == this.fps && dyn.size == n
+        if (same && list !== groups) for (i in 0 until n) { val d = dyn[i]; if (d == null || !d.sameDynamics(list[i])) { same = false; break } }
+        if (same) for (i in 0 until n) {
+            val g = list[i]
+            val p = padOf(pads, g.input)
+            if (p == null) { if (axes[i * 2] != null) { same = false; break }; continue }
+            if (axes[i * 2] !== p.x || axes[i * 2 + 1] !== p.y) { same = false; break }
+        }
+        groups = list
+        if (same) {
+            for (k in 0 until nAct) inPads[k] = padOf(pads, list[active[k]].input)
+            return nAct
+        }
+        resets++
+        this.fps = fps
+        dyn = Array(n) { list[it] }
+        axes = arrayOfNulls(n * 2)
+        if (active.size < n) active = IntArray(n)
+        nAct = 0
+        for (i in 0 until n) {
+            val g = list[i]
+            val p = padOf(pads, g.input)
+            axes[i * 2] = p?.x; axes[i * 2 + 1] = p?.y
+            if (p == null || !g.enabled || g.segs.isEmpty() || g.outs.isEmpty()) continue
+            active[nAct] = i; inPads[nAct] = p
+            PhysCore.coef(g.segs, cf, nAct * PhysMath.MAX_SEGS * PhysMath.COEF)
+            nAct++
+        }
+        stride = nAct * PhysMath.MAX_SEGS * 2
+        cur = -1
+        framesComputed = 0
+        return nAct
+    }
+
+    private fun rootX(k: Int, f: Float): Float = PhysMath.root(inPads[k]!!.x.valueAt(f), dyn[active[k]]!!.inX)
+    private fun rootY(k: Int, f: Float): Float = PhysMath.root(inPads[k]!!.y.valueAt(f), dyn[active[k]]!!.inY)
+
+    private fun store(frame: Int) {
+        val need = (frame + 1) * stride
+        // ёмкость растёт вдвое (не меньше 64 кадров): амортизированно без копирования на каждом кадре
+        if (lags.size < need) lags = lags.copyOf(maxOf(need, minOf(maxOf(lags.size * 2, 64 * stride), (PhysMath.maxFrames(stride) + 1) * stride)))
+        val f = frame.toFloat()
+        for (k in 0 until nAct) {
+            val rx = rootX(k, f); val ry = rootY(k, f)
+            val n = dyn[active[k]]!!.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
+            val base = k * PhysMath.GROUP_STRIDE
+            val o = frame * stride + k * PhysMath.MAX_SEGS * 2
+            for (s in 0 until n) { lags[o + s * 2] = PhysCore.lag(st, base, s, 0, rx, ry); lags[o + s * 2 + 1] = PhysCore.lag(st, base, s, 1, rx, ry) }
+        }
+    }
+
+    /** Досчитать до кадра [frame] (не дальше [PhysMath.MAX_FRAMES]). */
+    private fun ensure(frame: Int) {
+        if (frame <= cur) return
+        val sub = PhysMath.substeps(fps)
+        val dt = 1f / fps.coerceIn(1, 240) / sub
+        if (cur < 0) {
+            for (k in 0 until nAct) PhysCore.reset(st, k * PhysMath.GROUP_STRIDE, dyn[active[k]]!!.segs.size.coerceAtMost(PhysMath.MAX_SEGS), rootX(k, 0f), rootY(k, 0f))
+            cur = 0; framesComputed++; store(0)
+        }
+        while (cur < frame) {
+            val f0 = cur
+            for (s in 1..sub) {
+                val t = f0 + s.toFloat() / sub
+                for (k in 0 until nAct) {
+                    val n = dyn[active[k]]!!.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
+                    PhysCore.step(st, k * PhysMath.GROUP_STRIDE, cf, k * PhysMath.MAX_SEGS * PhysMath.COEF, n, rootX(k, t), rootY(k, t), dt)
+                }
+            }
+            cur = f0 + 1
+            framesComputed++
+            store(cur)
+        }
+    }
+
+    /**
+     * Заполнить [out] значениями осей с добавкой физики на кадре [frame]; false - физика ни на что не действует
+     * ([out] пуст). Входы берутся БЕЗ физики (ключи и значения осей): выход одной группы не раскачивает другую,
+     * петель нет.
+     */
+    @Synchronized
+    fun drive(pads: List<ParamPad>, list: List<PhysGroup>, fps: Int, frame: Int, out: PadDrive): Boolean {
+        out.clear()
+        if (list.isEmpty() || pads.isEmpty()) return false
+        if (prepare(pads, list, fps) == 0) return false
+        val f = frame.coerceIn(0, PhysMath.maxFrames(stride))
+        ensure(f)
+        val ff = f.toFloat()
+        for (k in 0 until nAct) {
+            val g = dyn[active[k]]!!
+            val outs = list[active[k]].outs
+            val n = g.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
+            val o = f * stride + k * PhysMath.MAX_SEGS * 2
+            for (j in outs.indices) {
+                val po = outs[j]
+                val p = padOf(pads, po.pad) ?: continue
+                if (po.axis == 1 && p.y.divisions <= 0) continue
+                val lag = lags[o + PhysMath.segOf(po, n) * 2 + (if (po.comp == 1) 1 else 0)]
+                out.add(p, po.axis, 0.5f * po.scale * lag, ff)
+            }
+        }
+        out.clamp()
+        return out.size > 0
+    }
+
+    /** Отставание звена [seg] группы [groupIndex] (номер в списке) на кадре (схема цепочки); 0 - нет расчёта. */
+    @Synchronized
+    fun lagAt(pads: List<ParamPad>, list: List<PhysGroup>, fps: Int, frame: Int, groupIndex: Int, seg: Int, comp: Int): Float {
+        if (prepare(pads, list, fps) == 0) return 0f
+        var k = -1
+        for (i in 0 until nAct) if (active[i] == groupIndex) { k = i; break }
+        if (k < 0) return 0f
+        val f = frame.coerceIn(0, PhysMath.maxFrames(stride))
+        ensure(f)
+        val n = dyn[active[k]]!!.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
+        return lags[f * stride + k * PhysMath.MAX_SEGS * 2 + seg.coerceIn(0, n - 1) * 2 + (if (comp == 1) 1 else 0)]
+    }
+
+    /** Забыть кэш (закрыт проект). */
+    @Synchronized
+    fun clear() { groups = null; dyn = arrayOfNulls(0); axes = arrayOfNulls(0); fps = -1; nAct = 0; cur = -1; lags = FloatArray(0) }
+}
+
+/**
+ * Живой предпросмотр одной группы в окне физики: точку входа тянут пальцем, звенья качаются в реальном времени.
+ * dt ограничен [PhysMath.LIVE_MAX_DT]; пауза дольше [PhysMath.LIVE_GAP] (окно свернули, кадр не рисовался) пропускается
+ * без рывка. Без выделений памяти в [tick].
+ */
+class PhysLive {
+    private val st = FloatArray(PhysMath.GROUP_STRIDE)
+    private val cf = FloatArray(PhysMath.MAX_SEGS * PhysMath.COEF)
+    private var group: PhysGroup? = null
+    private var n = 0
+    private var rx = 0f
+    private var ry = 0f
+    /** Подшагов с начала (тесты). */
+    var steps = 0L
+        private set
+
+    /** Начать с покоя: группа [g], вход в точке (u, v). */
+    fun reset(g: PhysGroup, u: Float, v: Float) {
+        group = g; n = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS)
+        PhysCore.coef(g.segs, cf, 0)
+        rx = PhysMath.root(u, g.inX); ry = PhysMath.root(v, g.inY)
+        PhysCore.reset(st, 0, n, rx, ry)
+    }
+
+    /** Те же звенья с новыми настройками - без сброса качания (ползунки в окне). */
+    fun retune(g: PhysGroup) {
+        if (group == null || g.segs.size != group!!.segs.size) { reset(g, rx / (2f * nz(g.inX)) + 0.5f, ry / (2f * nz(g.inY)) + 0.5f); return }
+        group = g; PhysCore.coef(g.segs, cf, 0)
+    }
+
+    private fun nz(v: Float) = if (kotlin.math.abs(v) < 1e-4f) 1f else v
+
+    /** Прошло [dtSec] секунд, вход сейчас в точке (u, v). Возвращает число подшагов. */
+    fun tick(u: Float, v: Float, dtSec: Float): Int {
+        val g = group ?: return 0
+        val nx = PhysMath.root(u, g.inX); val ny = PhysMath.root(v, g.inY)
+        if (!(dtSec > 0f) || dtSec > PhysMath.LIVE_GAP || !dtSec.isFinite()) {
+            // пауза (окно свёрнуто, кадр не рисовался) или неверный dt: цепочка - к новому корню без толчка
+            PhysCore.reseat(st, 0, n, nx, ny); rx = nx; ry = ny
+            return 0
+        }
+        val dt = minOf(dtSec, PhysMath.LIVE_MAX_DT)
+        val sub = kotlin.math.ceil(dt / PhysMath.DT - 1e-4f).toInt().coerceIn(1, PhysMath.MAX_SUB)
+        val h = dt / sub
+        val x0 = rx; val y0 = ry
+        for (s in 1..sub) {
+            val t = s.toFloat() / sub
+            PhysCore.step(st, 0, cf, 0, n, x0 + (nx - x0) * t, y0 + (ny - y0) * t, h)
+        }
+        rx = nx; ry = ny
+        steps += sub
+        return sub
+    }
+
+    fun lag(seg: Int, comp: Int): Float = if (group == null) 0f else PhysCore.lag(st, 0, seg.coerceIn(0, n - 1), comp, rx, ry)
+    fun pos(seg: Int, comp: Int): Float = if (group == null) 0f else PhysCore.pos(st, 0, seg.coerceIn(0, n - 1), comp)
+    val rootX: Float get() = rx
+    val rootY: Float get() = ry
+    val segments: Int get() = n
+
+    /** Выходы группы на текущем шаге -> [out] (значения целей на кадре [frame] + добавка). */
+    fun drive(pads: List<ParamPad>, frame: Float, out: PadDrive) {
+        val g = group ?: return
+        val outs = g.outs
+        for (j in outs.indices) {
+            val po = outs[j]
+            var p: ParamPad? = null
+            for (i in pads.indices) if (pads[i].id == po.pad) { p = pads[i]; break }
+            if (p == null || (po.axis == 1 && p.y.divisions <= 0)) continue
+            out.add(p, po.axis, 0.5f * po.scale * lag(PhysMath.segOf(po, n), po.comp), frame)
+        }
+        out.clamp()
+    }
+}
+
+/**
+ * Физика для холста: одна запись [PadDrive] на кадр. Повторный запрос того же кадра с теми же контроллерами и группами
+ * (каждый слой сцены спрашивает отдельно) отдаёт готовый буфер без пересчёта. [skip] - контроллер, на который физика
+ * сейчас не действует (форма открытого в панели контроллера правится в точных значениях осей).
+ */
+class PhysFrames(val eval: PhysEval = PhysEval()) {
+    private val buf = PadDrive()
+    private var frame = Int.MIN_VALUE
+    private var pads: List<ParamPad>? = null
+    private var groups: List<PhysGroup>? = null
+    private var fps = -1
+    private var skip = Int.MIN_VALUE
+    private var has = false
+    /** Пересчётов записи (тесты «повтор кадра - без пересчёта»). */
+    var builds = 0L
+        private set
+
+    @Synchronized
+    fun at(pads: List<ParamPad>, groups: List<PhysGroup>, fps: Int, frame: Int, skip: Int = Int.MIN_VALUE): PadDrive? {
+        if (groups.isEmpty() || pads.isEmpty()) return null
+        if (frame != this.frame || pads !== this.pads || groups !== this.groups || fps != this.fps || skip != this.skip) {
+            this.frame = frame; this.pads = pads; this.groups = groups; this.fps = fps; this.skip = skip
+            builds++
+            has = eval.drive(pads, groups, fps, frame, buf)
+            if (has && skip != Int.MIN_VALUE) { buf.remove(skip); has = buf.size > 0 }
+        }
+        return if (has) buf else null
+    }
+
+    /** Новая запись (экспорт и другие потоки: буфер не делится). */
+    fun fresh(pads: List<ParamPad>, groups: List<PhysGroup>, fps: Int, frame: Int): PadDrive? {
+        if (groups.isEmpty() || pads.isEmpty()) return null
+        val d = PadDrive()
+        return if (eval.drive(pads, groups, fps, frame, d)) d else null
+    }
+
+    @Synchronized
+    fun clear() { eval.clear(); frame = Int.MIN_VALUE; pads = null; groups = null; has = false; buf.clear() }
+}
+
+/** 0.8.25: правки списка групп физики (чистые функции; VM оборачивает их в Undo). */
+object PhysEdit {
+    fun nextId(groups: List<PhysGroup>): Int = (groups.maxOfOrNull { it.id } ?: 0) + 1
+
+    /** Новая группа (null - лимит групп или нет входа). */
+    fun add(groups: List<PhysGroup>, pads: List<ParamPad>, input: Int, target: Int, name: String): List<PhysGroup>? {
+        if (groups.size >= PhysMath.MAX_GROUPS || pads.none { it.id == input }) return null
+        return groups + PhysMath.create(nextId(groups), name, input, pads.firstOrNull { it.id == target && it.id != input })
+    }
+
+    fun update(groups: List<PhysGroup>, id: Int, f: (PhysGroup) -> PhysGroup): List<PhysGroup> {
+        var changed = false
+        val out = groups.map { g -> if (g.id != id) g else f(g).clean().copy(id = id).also { n -> if (n != g) changed = true } }
+        return if (changed) out else groups
+    }
+
+    fun remove(groups: List<PhysGroup>, id: Int): List<PhysGroup> = if (groups.none { it.id == id }) groups else groups.filter { it.id != id }
+
+    /** Контроллеры удалены: группы без входа уходят, выходы на удалённые контроллеры - тоже. Без изменений - тот же список. */
+    fun prune(groups: List<PhysGroup>, padIds: Set<Int>): List<PhysGroup> {
+        if (groups.isEmpty()) return groups
+        var changed = false
+        val out = ArrayList<PhysGroup>(groups.size)
+        for (g in groups) {
+            if (g.input !in padIds) { changed = true; continue }
+            val outs = g.outs.filter { it.pad in padIds }
+            if (outs.size != g.outs.size) { changed = true; out += g.copy(outs = outs) } else out += g
+        }
+        return if (changed) out else groups
+    }
+
+    fun setSeg(g: PhysGroup, i: Int, s: PhysSeg): PhysGroup = if (i !in g.segs.indices) g else g.copy(segs = g.segs.toMutableList().also { it[i] = s.clean() })
+    /** Ещё звено (копия последнего, до [PhysMath.MAX_SEGS]). */
+    fun addSeg(g: PhysGroup): PhysGroup = if (g.segs.size >= PhysMath.MAX_SEGS) g else g.copy(segs = g.segs + (g.segs.lastOrNull() ?: PhysSeg()))
+    /** Убрать звено (одно остаётся всегда); выходы на него переходят на последнее. */
+    fun removeSeg(g: PhysGroup, i: Int): PhysGroup {
+        if (g.segs.size <= 1 || i !in g.segs.indices) return g
+        val segs = g.segs.filterIndexed { k, _ -> k != i }
+        return g.copy(segs = segs, outs = g.outs.map { o -> when { o.seg == i -> o.copy(seg = -1); o.seg > i -> o.copy(seg = o.seg - 1); else -> o } })
+    }
+    fun addOut(g: PhysGroup, o: PhysOut): PhysGroup = if (g.outs.size >= PhysMath.MAX_OUTS) g else g.copy(outs = g.outs + o.clean())
+    fun setOut(g: PhysGroup, i: Int, o: PhysOut): PhysGroup = if (i !in g.outs.indices) g else g.copy(outs = g.outs.toMutableList().also { it[i] = o.clean() })
+    fun removeOut(g: PhysGroup, i: Int): PhysGroup = if (i !in g.outs.indices) g else g.copy(outs = g.outs.filterIndexed { k, _ -> k != i })
+
+    /**
+     * Готовые настройки (как пресеты Live2D): 0 - мягкая длинная прядь (2 звена), 1 - упругая короткая (1 звено),
+     * 2 - тяжёлая (медленный отклик, 3 звена). Выходы и вход не меняются.
+     */
+    fun preset(g: PhysGroup, kind: Int): PhysGroup = when (kind) {
+        0 -> g.copy(segs = listOf(PhysSeg(0.30f, 0.25f, 1f, 1f), PhysSeg(0.22f, 0.25f, 1.2f, 0.85f)))
+        1 -> g.copy(segs = listOf(PhysSeg(0.70f, 0.45f, 0.8f, 1f)))
+        else -> g.copy(segs = listOf(PhysSeg(0.20f, 0.35f, 1f, 0.6f), PhysSeg(0.18f, 0.35f, 1f, 0.6f), PhysSeg(0.16f, 0.35f, 1.1f, 0.6f)))
+    }.clean()
+}

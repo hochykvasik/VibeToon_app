@@ -223,6 +223,9 @@ fun ParamPadOverlay(vm: MainViewModel) {
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 5 })
                             DropdownMenuItem(text = { Text("Новая папка…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 10 })
+                            // 0.8.25 (Бета): физика контроллеров - полноэкранное окно (как редактор графиков)
+                            DropdownMenuItem(text = { Text("Физика…", fontSize = 13.sp) }, onClick = { menu = false; vm.setPadPhysOpen(true) },
+                                modifier = Modifier.coachTarget("pad:physics"))
                             // 0.8.11: порядок в длинном списке (рот, глаза, гласные): свернуть остальные / развернуть все
                             if (pads.size > 1) {
                                 DropdownMenuItem(text = { Text("Свернуть остальные", fontSize = 13.sp) }, onClick = { menu = false; vm.padFoldOthers() })

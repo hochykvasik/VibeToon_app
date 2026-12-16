@@ -200,6 +200,9 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     // спринт 56: плавающее окно референса - над редактором, под окнами и подсказками
     ReferenceWindowOverlay(vm, onReplace = addActions.reference)
     ParamPadOverlay(vm)   // 0.8.8 (Бета): 2D-контроллер параметров - только при включённой «Бета» и открытой панели
+    // 0.8.25 (Бета): окно «Физика» 2D-контроллеров - на весь экран, как редактор графиков
+    val padPhysOpen by vm.padPhysOpen.collectAsStateWithLifecycle()
+    if (padPhysOpen) PadPhysicsDialog(vm) { vm.setPadPhysOpen(false) }
     com.vibetoon.ui.shell.CoachOverlay()
     // спринт 36: итог вставки SVG - что не перенесено
     val svgNotes by vm.svgNotes.collectAsStateWithLifecycle()

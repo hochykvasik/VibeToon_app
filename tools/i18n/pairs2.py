@@ -3572,4 +3572,39 @@ G-перо|G-Pen
 Потяните, чтобы прокрутить панель|Drag to scroll the panel
 Расширяем слой|Expanding layer
 Сразу|Immediately
+(нет)|(none)
++ выход|+ output
++ звено|+ segment
+Вес X|X weight
+Вес Y|Y weight
+Вкл.|On
+Влияние|Influence
+Вход|Input
+Выход|Output
+Выходы|Outputs
+Группа физики удалена|Physics group deleted
+Звено|Segment
+Звенья|Segments
+К началу|To start
+Множитель|Multiplier
+Мягко|Soft
+Ось|Axis
+Отклик|Response
+Проба пальцем|Finger test
+Проиграть|Play
+Тяжело|Heavy
+Удалить выход|Delete output
+Упруго|Springy
+Физика…|Physics…
+Физика {}|Physics {}
+вверх-вниз|up-down
+влево-вправо|left-right
+Удалить группу физики|Delete physics group
+Создайте группу физики справа|Create a physics group on the right
+Нет слоёв с сеткой у контроллеров группы|The group's controllers have no mesh layers
+Физика: сначала создайте 2D-контроллер|Physics: create a 2D controller first
+Физика: нет входного контроллера|Physics: no input controller
+Физика: не больше {} групп|Physics: no more than {} groups
+Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение|Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror
+Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются|A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing
 """
