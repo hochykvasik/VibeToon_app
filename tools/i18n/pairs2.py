@@ -3225,13 +3225,13 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 Правка ставит ключ только изменённому свойству; «f(x)» - у свойства своя кривая (выберите его в окне «График…»)|An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)
 Тап по свойству добавляет его в ключ или убирает; «Раздельные ключи» - правка ставит ключ только изменённому свойству|Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property
 Связанные усики и форма узла|Linked handles and node shape
-Вкладка «Безье», под полями X и Y. Когда включены «Связанные усики», второй усик гладкого узла поворачивается вслед за первым, как в Alight Motion: S-кривая без излома. «Сгладить» ставит усики узла на одну прямую, «Острый угол» убирает их - в узле резкий излом, «Ровно» кладёт их горизонтально - значение на миг замирает (пик волны).|“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).
+Вкладка «Безье», под полями X и Y. Когда включены «Связанные усики», второй усик гладкого узла поворачивается вслед за первым: S-кривая без излома. «Сгладить» ставит усики узла на одну прямую, «Острый угол» убирает их - в узле резкий излом, «Ровно» кладёт их горизонтально - значение на миг замирает (пик волны).|“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).
 «Сгладить» есть у внутренних узлов; у крайних узлов тянутся только усики.|“Smooth” is available for inner nodes; the end nodes only move their handles.
 Настройка цикла|Cycle settings
 Под режимом цикла - тонкая настройка. «Сдвиг фазы» начинает цикл с другого места волны - одинаковые движения разных слоёв не совпадают. «Баланс» 50 % - симметричная волна; меньше - быстрый подъём и медленный спад, больше - наоборот. «Обратный ход» проигрывает цикл назад, «Отразить форму» переворачивает волну. «Сбросить настройки цикла» вернёт как было.|Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.
 Если движение начнётся или закончится не на значении ключа, окно предупредит о скачке.|If the motion starts or ends off the key value, the window warns about the jump.
 Кривая каждого свойства|A curve for each property
-У ключа трансформации вверху окна - чипы «Все свойства», «Положение X», «Положение Y», «Поворот», «Масштаб», «Прозрачность». Выберите свойство: кривая меняется только у него - X плавно, Y с отскоком, как отдельные графики в Alight Motion. Отметка f(x) - у свойства своя кривая. «Все свойства» правят общую кривую ключа.|For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.
+У ключа трансформации вверху окна - чипы «Все свойства», «Положение X», «Положение Y», «Поворот», «Масштаб», «Прозрачность». Выберите свойство: кривая меняется только у него - X плавно, Y с отскоком, у каждого свой график. Отметка f(x) - у свойства своя кривая. «Все свойства» правят общую кривую ключа.|For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, each with its own graph. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.
 окно графика, над строкой перелёта|graph window, above the overshoot line
 В «Свойства ключа» (вкладка «Свойства») «Раздельные ключи» ставят ключ только изменённому свойству; «Сбросить кривые свойств» вернёт общую кривую.|In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.
 Деформация|Deform
@@ -3345,7 +3345,7 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Сетка слоя изменилась: формы не подходят и не действуют. ADD KEY запишет новые|The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones
 Точку - на узел, правьте сетку инструментами Mesh, затем ADD KEY|Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY
 2D-контроллер параметров (Бета)|2D Parameter Controller (Beta)
-Экспериментально: панель с 2D-площадкой (как в Live2D) двигает сетку Mesh по ключам форм. Открывается в режиме Mesh кнопкой «2D-контроллер β». Выключено - всё как раньше, контроллеры проекта сохраняются|Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept
+Экспериментально: панель с 2D-площадкой двигает сетку Mesh по ключам форм. Открывается в режиме Mesh кнопкой «2D-контроллер β». Выключено - всё как раньше, контроллеры проекта сохраняются|Experimental: a panel with a 2D pad moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept
 2D-контроллер β|2D controller β
 Закрыть 2D-контроллер|Close the 2D controller
 2D-контроллер|2D controller
@@ -3468,7 +3468,7 @@ ADD KEY добавит узел|ADD KEY adds a node
 Переход: График…|Transition: Graph…
 Ползунок с центром: −1..0..1|Centred slider: −1..0..1
 Ползунок с центром|Centred slider
-Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D|Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D
+Нейтраль в центре, формы влево (−1) и вправо (+1) - например, брови или наклон|Neutral in the centre, shapes to the left (−1) and right (+1) - for example, brows or a tilt
 Брызги|Splatter
 Выделите на таймлайне 2 и больше ключей|Select 2 or more keys on the timeline
 Групп кистей уже 60: удалите ненужные|There are already 60 brush groups: delete the ones you don't need
@@ -3636,10 +3636,50 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 Звенья цепочки: каждое следующее отстаёт от предыдущего|Chain segments: each next one lags behind the previous
 Эту сторону цепочки ничто не качает: смените «Тип»|Nothing swings this side of the chain: change the “Type”
 Отражение - выход в обратную сторону|Reflect - the output moves the opposite way
-Плавный цикл вдох-выдох сам по себе, без ключей - как Breath в Live2D|A smooth inhale-exhale cycle on its own, without keys - like Breath in Live2D
+Плавный цикл вдох-выдох сам по себе, без ключей|A smooth inhale-exhale cycle on its own, without keys
 с|s
 Темп|Pace
 Медленно|Slowly
 Обычно|Normal pace
 Быстро|Quickly
+Во время воспроизведения 2D-контроллеры и физику менять нельзя: поставьте на паузу|2D controllers and physics can't be changed during playback: pause first
+Ширина окна: потяните за край|Window width: drag the edge
+Высота окна: потяните вниз или вверх|Window height: drag down or up
+Размер окна: потяните за угол|Window size: drag the corner
+Пробное качание с новыми настройками|Test swing with the new settings
+Дальше: физика|Next: physics
+Когда глаз или голова двигаются по ключам, волосы, серьги и одежда могут качаться сами, без ключей. Это делает физика контроллеров - смотрите следующий урок «Физика 2D-контроллера».|When the eye or the head moves by keys, hair, earrings and clothes can sway on their own, without keys. Controller physics does this - see the next lesson “2D controller physics”.
+меню окна 2D-контроллера|2D controller window menu
+Физика 2D-контроллера|2D controller physics
+Волосы и серьги качаются сами: вход, маятник, выход, дыхание|Hair and earrings sway on their own: input, pendulum, output, breath
+Что делает физика|What physics does
+Физика добавляет движение, которое не нужно ставить ключами. Голова повернулась - волосы догоняют её с опозданием и покачиваются, пока не успокоятся. Один контроллер ведёт (вход), другой качается вслед (выход).|Physics adds motion you don't have to key. The head turns - the hair catches up with a delay and sways until it settles. One controller leads (input), another sways after it (output).
+Два контроллера|Two controllers
+Нужны два готовых 2D-контроллера с ключами форм (как в уроке «2D-контроллер: живой глаз»). Первый вы двигаете ключами, например голову. Второй - то, что качается, например волосы: ползунок, у которого ключи форм - пряди влево и вправо.|You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.
+Включите физику|Turn physics on
+Сделайте ведущий контроллер активным, откройте меню окна 2D-контроллера → «Физика…» и нажмите «Группа». Группа сразу связывает активный контроллер (вход) с другим контроллером (выход). Переключатель «Вкл.» включает и выключает группу, не удаляя настройки.|Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings.
+Маятник: звенья|Pendulum: segments
+Раздел «Маятник» открыт первым. Цепочка - это 1-3 звена: первое догоняет вход, каждое следующее догоняет предыдущее, поэтому конец пряди гнётся волной. «+ звено» добавляет звено, «Убрать» удаляет выбранное, «Набор» сразу задаёт «Мягко», «Упруго» или «Тяжело». После каждой правки схема цепочки показывает пробное качание.|The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.
+Жёсткость и затухание|Stiffness and damping
+Влияние и отклик|Influence and response
+окно «Физика»|“Physics” window
+«Жёсткость» - как часто звено качается: мало - медленно и широко, как длинная прядь, много - быстро и мелко, как короткая чёлка. «Затухание» - как скоро качание успокаивается: 0 - качается долго, 1 - останавливается без перелёта.|“Stiffness” - how often the segment swings: low - slow and wide, like a long strand; high - fast and small, like short bangs. “Damping” - how soon the swing settles: 0 - swings for a long time, 1 - stops without overshoot.
+«Влияние» - насколько сильно движение входа раскачивает звено: 0 - не качается, 2 - вдвое сильнее. «Отклик» - как быстро звено замечает движение: 1 - сразу, меньше - с запаздыванием.|“Influence” - how strongly the input's motion swings the segment: 0 - no swing, 2 - twice as strong. “Response” - how fast the segment notices motion: 1 - at once, less - with a delay.
+На схеме мягкое звено длиннее.|On the diagram a soft segment is longer.
+На схеме звено с большим влиянием толще.|On the diagram a segment with more influence is thicker.
+Вход: что раскачивает|Input: what swings the chain
+Раздел «Вход»: какой контроллер раскачивает цепочку и какими осями. «Тип» - в какую сторону толкает ось (влево-вправо или вверх-вниз), «Влияние» - насколько сильно, «Отражение» - в обратную сторону.|The “Input” section: which controller swings the chain and with which axes. “Type” - which way the axis pushes (left-right or up-down), “Influence” - how strongly, “Reflect” - the opposite way.
+Выход: что качается|Output: what sways
+Раздел «Выход»: «+ выход» и контроллер, который качается (например волосы), его ось и «Тип». «Звено» - с какого звена брать качание: последнее качается сильнее всех. «Влияние» и «Отражение» - размах и сторона движения выхода.|The “Output” section: “+ output” and the controller that sways (e.g. the hair), its axis and “Type”. “Segment” - which segment the swing is taken from: the last one swings the most. “Influence” and “Reflect” - the range and direction of the output's motion.
+«Дыхание» - плавный цикл вдох-выдох сам по себе, без ключей и без входа. Включите переключатель, задайте «Влияние», «Тип» и «Скорость» (или «Темп»: «Медленно», «Обычно», «Быстро»). Подходит для плеч, груди, лёгкого покачивания чёлки.|“Breath” is a smooth inhale-exhale cycle on its own, with no keys and no input. Turn the switch on and set “Influence”, “Type” and “Speed” (or “Pace”: “Slowly”, “Normal pace”, “Quickly”). Good for shoulders, the chest, a light sway of bangs.
+Проверка и Play|Checking and Play
+«Проиграть» в окне показывает физику по ключам, «Проба пальцем» - ведите точку по схеме, звенья отстают. В Play проекта физика работает на холсте, а точка выходного контроллера качается вместе с картинкой. Во время воспроизведения контроллеры и физику менять нельзя - поставьте на паузу.|“Play” in the window shows physics by keys; in “Finger test” drag the point on the diagram and the segments lag behind. In project Play, physics works on the canvas and the output controller's point sways along with the picture. Controllers and physics can't be changed during playback - pause first.
+Физика считается от ключей входа: на паузе без движения цепочка висит спокойно - проверяйте кнопкой «Проиграть» или в режиме «Проба пальцем».|Physics is computed from the input's keys: on pause with no motion the chain hangs still - check it with “Play” or the “Finger test”.
+Мини-холст окна показывает только видимые слои: скрытые в панели слоёв туда не попадают.|The window's mini canvas shows only visible layers: layers hidden in the layers panel don't appear there.
+окно «Физика», над разделами|“Physics” window, above the sections
+окно «Физика», первая вкладка|“Physics” window, first tab
+окно «Физика», вкладка рядом с «Выход»|“Physics” window, tab next to “Output”
+окно «Физика», вкладка рядом с «Вход»|“Physics” window, tab next to “Input”
+окно «Физика», последняя вкладка|“Physics” window, last tab
+окно «Физика», под мини-холстом|“Physics” window, under the mini canvas
 """

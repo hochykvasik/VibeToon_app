@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -125,6 +126,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
     val winCollapsed by vm.padWinCollapsed.collectAsStateWithLifecycle()
     val dock by vm.padDock.collectAsStateWithLifecycle()
     val winScale by vm.padWinScale.collectAsStateWithLifecycle()   // 0.8.16: размер окна (только вид)
+    val winH by vm.padWinH.collectAsStateWithLifecycle()   // 0.8.28: высота окна нижней ручкой (только вид)
     // 0.8.15: лимит открытых контроллеров по экрану (поворот экрана пересчитывает)
     val sw = LocalConfiguration.current.smallestScreenWidthDp
     LaunchedEffect(sw) { vm.padSetOpenLimit(PadOpen.limit(sw)) }
@@ -172,8 +174,17 @@ fun ParamPadOverlay(vm: MainViewModel) {
         // окно можно утянуть за край (до 60 % ширины) - отпущенное за краем прячется во вкладку
         val x = pos.x.coerceIn(-w * 0.6f, (areaW - w * 0.4f).coerceAtLeast(0f)); val y = pos.y.coerceIn(0f, (areaH - 40f).coerceAtLeast(0f))
         val cur by rememberUpdatedState(Offset(x, y))
+        // 0.8.28: высота во время протяжки нижней ручки (-1 - не тянут); измеренная высота - начало протяжки «по содержимому»
+        var dragH by remember { mutableStateOf(-1f) }
+        var measuredH by remember { mutableStateOf(0f) }
+        val hShown = if (winCollapsed) null else com.vibetoon.domain.anim.PadWin.shown(if (dragH >= 0f) dragH else winH, areaH, y)
+        // окно и белые ручки размера: поле [GRIP] справа и снизу - ручки наполовину снаружи окна, пальцу удобно
+        val grip = com.vibetoon.domain.anim.PadWin.GRIP_DP / 2
+        Box(Modifier.offset(x.dp, y.dp).width((w + grip).dp)) {
         Surface(
-            modifier = Modifier.offset(x.dp, y.dp).width(w.dp).heightIn(max = (areaH - y).coerceAtLeast(60f).dp),
+            modifier = Modifier.padding(end = grip.dp, bottom = grip.dp).width(w.dp)
+                .then(if (hShown != null) Modifier.height(hShown.dp) else Modifier.heightIn(max = (areaH - y).coerceAtLeast(60f).dp))
+                .onSizeChanged { measuredH = it.height / density },
             shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface
         ) {
             val scaled = remember(outerDensity, fitScale) { androidx.compose.ui.unit.Density(outerDensity.density * fitScale, outerDensity.fontScale) }
@@ -232,19 +243,10 @@ fun ParamPadOverlay(vm: MainViewModel) {
                                 DropdownMenuItem(text = { Text("Свернуть остальные", fontSize = 13.sp) }, onClick = { menu = false; vm.padFoldOthers() })
                                 DropdownMenuItem(text = { Text("Развернуть все", fontSize = 13.sp) }, onClick = { menu = false; vm.padUnfoldAll() })
                             }
-                            // 0.8.16: размер окна - шаг 10 %, 80..130 %
-                            DropdownMenuItem(text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Размер окна", fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    TextButton({ vm.padSetWinScale(winScale - 0.1f) }, enabled = winScale > 0.85f) { Text("−", fontSize = 16.sp) }
-                                    Text("${kotlin.math.round(winScale * 100f).toInt()} %", fontSize = 12.sp)
-                                    TextButton({ vm.padSetWinScale(winScale + 0.1f) }, enabled = winScale < 1.25f) { Text("+", fontSize = 16.sp) }
-                                }
-                            }, onClick = { })
+                            // 0.8.28: размер окна - белыми ручками на углу и краях окна (строка «Размер окна» убрана из меню)
                             DropdownMenuItem(text = { Text("Спрятать у края", fontSize = 13.sp) }, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
+                            // 0.8.28: имя, цвет и папка - двойным тапом или долгим нажатием на имя (в шапке и в списке), не в меню
                             if (p != null) {
-                                DropdownMenuItem(text = { Text("Переименовать…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 1 })
-                                DropdownMenuItem(text = { Text("Цвет и папка…", fontSize = 13.sp) }, onClick = { menu = false; onDialog(7, p.id, 0) })
                                 DropdownMenuItem(text = { Text("Оси и деления…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 2 })
                                 val node = vm.padNodeNow(p)
                                 DropdownMenuItem(text = { Text("Подпись узла…", fontSize = 13.sp) }, enabled = node >= 0, onClick = { menu = false; dialog = 6 })
@@ -276,6 +278,23 @@ fun ParamPadOverlay(vm: MainViewModel) {
                 }
             }
             }
+        }
+        // 0.8.28: правый край - ширина (содержимое масштабируется), низ - высота (до одного контроллера; ниже - в шапку),
+        // угол - то и другое. У свёрнутого в шапку окна ручек нет (стрелка в шапке разворачивает его).
+        // начало протяжки запоминается при касании: размер окна меняется на ходу, а сдвиг считается от начала
+        var s0 by remember { mutableStateOf(1f) }
+        var w0 by remember { mutableStateOf(0f) }
+        var h0 by remember { mutableStateOf(0f) }
+        val maxH = (areaH - y).coerceAtLeast(com.vibetoon.domain.anim.PadWin.MIN_H)
+        val onStart: () -> Unit = { s0 = fitScale; w0 = w; h0 = hShown ?: measuredH }
+        val onWidth: (Float) -> Unit = { dx -> vm.padSetWinScale(com.vibetoon.domain.anim.PadWin.dragScale(s0, w0, dx)) }
+        val onHeight: (Float) -> Unit = { dy -> dragH = com.vibetoon.domain.anim.PadWin.dragHeight(h0, dy, maxH) }
+        val onEnd: () -> Unit = { if (dragH >= 0f) { vm.padSetWinH(dragH); dragH = -1f } }
+        if (!winCollapsed) {
+            PadGrip(Modifier.align(Alignment.CenterEnd).padding(bottom = grip.dp), GripKind.RIGHT, density, onStart, { onWidth(it.x) }, onEnd)
+            PadGrip(Modifier.align(Alignment.BottomCenter).padding(end = grip.dp), GripKind.BOTTOM, density, onStart, { onHeight(it.y) }, onEnd)
+            PadGrip(Modifier.align(Alignment.BottomEnd), GripKind.CORNER, density, onStart, { onWidth(it.x); onHeight(it.y) }, onEnd)
+        }
         }
         }
     }
@@ -325,7 +344,11 @@ private fun PadBody(vm: MainViewModel, p: ParamPad, frame: Int, dur: Int, selLay
     val meshOv by vm.meshOverlay.collectAsStateWithLifecycle()
     val ready = remember(p, rev, meshOv, selLayer) { vm.padReady(p) }
     val ff = frame.toFloat()
-    val u = p.x.valueAt(ff); val v = p.y.valueAt(ff)
+    // 0.8.28: во время Play точка и ползунок показывают значения с физикой (выход качается вместе с картинкой)
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    val drv = remember { com.vibetoon.domain.anim.PadDrive() }
+    val withPhys = playing && vm.padPlayDrive(frame, drv)
+    val u = if (withPhys) drv.u(p, ff) else p.x.valueAt(ff); val v = if (withPhys) drv.v(p, ff) else p.y.valueAt(ff)
     val node = ParamPadMath.nodeAt(p, u, v)
     val color = Color(PadColors.of(p))
     if (p.linked && p.y.divisions > 0) {
@@ -915,4 +938,58 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
         confirmButton = { TextButton(onDismiss) { Text("Готово") } },
         dismissButton = { TextButton({ vm.padBindSelection(p.id) }) { Text("Привязать выделенные") } }
     )
+}
+
+/**
+ * 0.8.28: белая ручка размера окна 2D-контроллера (как у окон на планшете): [kind] - правый край, низ или угол.
+ * [onDrag] получает сдвиг от начала протяжки в dp (x, y), [onEnd] - палец отпущен. Ручка рисуется белой с тёмной
+ * обводкой - видна и на светлом, и на тёмном окне.
+ */
+@Composable
+private fun PadGrip(modifier: Modifier, kind: Int, density: Float, onStart: () -> Unit, onDrag: (Offset) -> Unit, onEnd: () -> Unit) {
+    val desc = L(when (kind) { GripKind.RIGHT -> "Ширина окна: потяните за край"; GripKind.BOTTOM -> "Высота окна: потяните вниз или вверх"; else -> "Размер окна: потяните за угол" })
+    val g = com.vibetoon.domain.anim.PadWin.GRIP_DP
+    val box = when (kind) { GripKind.RIGHT -> Modifier.width(g.dp).height(64.dp); GripKind.BOTTOM -> Modifier.width(72.dp).height(g.dp); else -> Modifier.size((g + 10f).dp) }
+    val start by rememberUpdatedState(onStart)
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
+    Canvas(modifier.then(box).semantics { contentDescription = desc }.pointerInput(kind) {
+        var acc = Offset.Zero
+        detectDragGestures(onDragStart = { acc = Offset.Zero; start() }, onDragEnd = { end() }, onDragCancel = { end() }) { ch, d ->
+            ch.consume()
+            acc += Offset(d.x / density, d.y / density)
+            drag(acc)
+        }
+    }) {
+        val white = Color.White
+        val edge = Color(0x99000000)
+        val t = 5.dp.toPx()
+        when (kind) {
+            GripKind.RIGHT -> {
+                val h = size.height * 0.62f; val top = (size.height - h) / 2; val cx = size.width / 2
+                drawLine(edge, Offset(cx, top), Offset(cx, top + h), t + 2.dp.toPx(), StrokeCap.Round)
+                drawLine(white, Offset(cx, top), Offset(cx, top + h), t, StrokeCap.Round)
+            }
+            GripKind.BOTTOM -> {
+                val l = size.width * 0.62f; val left = (size.width - l) / 2; val cy = size.height / 2
+                drawLine(edge, Offset(left, cy), Offset(left + l, cy), t + 2.dp.toPx(), StrokeCap.Round)
+                drawLine(white, Offset(left, cy), Offset(left + l, cy), t, StrokeCap.Round)
+            }
+            else -> {
+                // уголок «⌟»: две белые полоски по краям угла окна
+                val r = size.width * 0.62f; val cx = size.width - g.dp.toPx() / 2; val cy = size.height - g.dp.toPx() / 2
+                for (pass in 0..1) {
+                    val c = if (pass == 0) edge else white; val wd = if (pass == 0) t + 2.dp.toPx() else t
+                    drawLine(c, Offset(cx, cy - r), Offset(cx, cy), wd, StrokeCap.Round)
+                    drawLine(c, Offset(cx - r, cy), Offset(cx, cy), wd, StrokeCap.Round)
+                }
+            }
+        }
+    }
+}
+
+private object GripKind {
+    const val RIGHT = 0
+    const val BOTTOM = 1
+    const val CORNER = 2
 }

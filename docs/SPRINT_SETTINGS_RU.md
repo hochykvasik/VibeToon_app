@@ -233,6 +233,20 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.28 (Бета): меню и ручки окна 2D, порядок вкладок «Физики», SceneVisible, PhysDemo, PadPlayGuard, урок физики
+
+Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Размер окна 2D — только вид. `versionCode` 108 / `versionName` "0.8.28".
+
+- **Окно 2D (`ParamPadOverlay.kt`):** из меню ≡ убраны «Переименовать…», «Цвет и папка…», строка «Размер окна»; окно 7 (имя, цвет, папка) — двойной тап/долгое нажатие на имя. Ручки `PadGrip` (`GripKind.RIGHT/BOTTOM/CORNER`), белые с тёмной обводкой, зона касания `PadWin.GRIP_DP` = 18 dp.
+- **`PadWin` (`PadKeys.kt`):** `AUTO_H` 0 (по содержимому), `MIN_H` 110 dp (компактно), `COLLAPSE_H` 70 dp (ниже — в шапку), `dragScale(start, startW, dxDp)`, `dragHeight(startH, dyDp, maxH)`, `collapses`, `settle`, `shown`. VM: `padWinH`, `padSetWinH(h)` (без Undo/`markDirty`).
+- **Окно «Физика» (`PadPhysicsDialog.kt`):** `PhysIo.TAB_ORDER` = [SEG, IN, OUT, BREATH], `TAB_FIRST` = SEG; `PhysIo.outTitle(word, index, count, padName)`; цели подсказок `phys:seg`, `phys:breath`; `overlay` с `CoachOverlay(dialog = true)`.
+- **Мини-холст:** `domain/render/SceneVisible` — `opacities(ops, params)` (итоговая прозрачность с группами; слои-маски `FLAG_MASK_SRC` и прозрачность 0 исключены), `clipped(ops)`, `shown(id, visibleOf, parents)`. `padPhysPreview` фильтрует по ним; `PhysPreviewLayer.alpha`, `clipped` — рисование `SRC_ATOP` в `saveLayer` основы.
+- **`PhysDemo`:** `SECONDS` 2.6, `AMP` 0.3, `DEBOUNCE_MS` 140, `offset(t)`, `dir(at)`, `segGap(stiffness)`, `segWidth(influence)`; толчок — через `PhysLive` окна (как «Проба пальцем»), проект не меняется.
+- **Play:** `domain/ui/PadPlayGuard` (`MESSAGE`, `shouldNotify` = `EffectPlayGuard`, 1500 мс); VM `padPlayBlocked()` во всех правках 2D и физики вместо тихого `if (_playing.value) return` (+ `padUnkeyFrame`, `padDeleteShape`, `padPhysAdd`, `padPhysDelete`, `padCreate`, `padDelete`, `padToggleLink`); `padPlayDrive(frame, out)` — значения осей с физикой в `PadBody` на Play.
+- **Обучение:** шаг «Дальше: физика» в уроке «2D-контроллер: живой глаз», урок «Физика 2D-контроллера» сразу после него (10 шагов, цели `pad:physics`, `phys:*`).
+- **Тексты:** сравнения «как в Live2D/Alight Motion» убраны из строк интерфейса (RU/EN/zh/ja).
+- **Переводы:** +40 строк, всего 4004. **Тесты:** `Release0828Test` (13); обновлены `Release0816Test` (ручка вместо ±10 %), `Release0827Test` (строка «Дыхания»).
+
 #### 0.8.27 (Бета): стабильная физика, PhysPreview — полный мини-холст, вход «Дыхание»
 
 Новые поля `.tsproj` у группы физики (`padPhysics`): `ixd`, `iyd` (тип осей входа), `b` (влияние «Дыхания», знак — отражение), `bd` (тип), `br` (циклов в минуту) — пишутся только не по умолчанию; `in` = −1 — группа только от «Дыхания». Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 107 / `versionName` "0.8.27".

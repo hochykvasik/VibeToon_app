@@ -3506,13 +3506,13 @@ Reset property curves|重置属性曲线
 An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|编辑只为改动的属性设置关键帧；“f(x)” 表示该属性有自己的曲线（在“图表…”窗口中选择它）
 Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|点按属性可将其加入或移出关键帧；“分离关键帧”使编辑只为改动的属性设置关键帧
 Linked handles and node shape|联动手柄与节点形状
-“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|“贝塞尔”标签页，X 和 Y 输入框下方。开启“联动手柄”后，平滑节点的第二个手柄会跟随第一个转动，与 Alight Motion 相同：S 形曲线没有折角。“平滑”让节点的两个手柄处于一条直线上，“角点”去掉手柄——节点处出现急转折，“水平”把手柄放平——数值在这一刻短暂停住（波峰）。
+“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|“贝塞尔”标签页，X 和 Y 输入框下方。开启“联动手柄”后，平滑节点的第二个手柄会跟随第一个转动：S 形曲线没有折角。“平滑”让节点的两个手柄处于一条直线上，“角点”去掉手柄——节点处出现急转折，“水平”把手柄放平——数值在这一刻短暂停住（波峰）。
 “Smooth” is available for inner nodes; the end nodes only move their handles.|“平滑”仅用于中间节点；两端节点只能拖动手柄。
 Cycle settings|循环设置
 Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|循环模式下方是细调。“相位偏移”让循环从波形的另一处开始——不同图层上相同的运动不再同步。“平衡” 50 % 是对称波形；更小——快速上升、缓慢下降，更大——相反。“倒放”让循环倒着播放，“镜像形状”翻转波形。“重置循环设置”恢复原样。
 If the motion starts or ends off the key value, the window warns about the jump.|如果运动不在关键帧的数值上开始或结束，窗口会提示跳变。
 A curve for each property|每个属性的曲线
-For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线——X 平滑、Y 带回弹，就像 Alight Motion 中的独立曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, each with its own graph. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线——X 平滑、Y 带回弹，每个属性有自己的曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。
 graph window, above the overshoot line|曲线图窗口，过冲行上方
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|在“关键帧属性”（“属性”标签页）中，“分离关键帧”只为改动的属性设置关键帧；“重置属性曲线”恢复共用曲线。
 Deform|变形
@@ -3623,7 +3623,7 @@ The controller layer was deleted: the controller is inactive. ≡ → “Mesh la
 The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones|图层网格已改变：形状不匹配且不起作用。ADD KEY 会记录新的形状
 Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY|将点放在节点上，用 Mesh 工具编辑网格，然后点 ADD KEY
 2D Parameter Controller (Beta)|2D 参数控制器（测试版）
-Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|实验功能：带 2D 面板的控制器（类似 Live2D）按形状关键帧移动 Mesh 网格。在 Mesh 模式中用“2D 控制器 β”按钮打开。关闭时一切照旧，项目中的控制器会保留
+Experimental: a panel with a 2D pad moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|实验功能：带 2D 面板的控制器按形状关键帧移动 Mesh 网格。在 Mesh 模式中用“2D 控制器 β”按钮打开。关闭时一切照旧，项目中的控制器会保留
 2D controller β|2D 控制器 β
 Close the 2D controller|关闭 2D 控制器
 2D controller|2D 控制器
@@ -3746,7 +3746,7 @@ Transition presets|过渡预设
 Transition: Graph…|过渡：曲线图…
 Centred slider: −1..0..1|居中滑块：−1..0..1
 Centred slider|居中滑块
-Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中间为中性，形态向左（−1）和向右（+1）——如 Live2D 中的 HEART_EYES 或眉毛
+Neutral in the centre, shapes to the left (−1) and right (+1) - for example, brows or a tilt|中间为中性，形态向左（−1）和向右（+1）——例如眉毛或倾斜
 Splatter|飞溅
 Select 2 or more keys on the timeline|在时间轴上选择 2 个或更多关键帧
 There are already 60 brush groups: delete the ones you don't need|画笔分组已达 60 个：请删除不需要的分组
@@ -3909,12 +3909,52 @@ off|关
 Chain segments: each next one lags behind the previous|链条的节：每一节都滞后于前一节
 Nothing swings this side of the chain: change the “Type”|没有任何输入摆动链条的这一方向：请更改“类型”
 Reflect - the output moves the opposite way|反转 - 输出向相反方向移动
-A smooth inhale-exhale cycle on its own, without keys - like Breath in Live2D|平滑的吸气-呼气循环，自动运行，无需关键帧 - 类似 Live2D 的 Breath
+A smooth inhale-exhale cycle on its own, without keys|平滑的吸气-呼气循环，自动运行，无需关键帧
 s|秒
 Pace|节奏
 Slowly|慢
 Normal pace|正常
 Quickly|快
+2D controllers and physics can't be changed during playback: pause first|播放时不能更改 2D 控制器和物理：请先暂停
+Window width: drag the edge|窗口宽度：拖动边缘
+Window height: drag down or up|窗口高度：向下或向上拖动
+Window size: drag the corner|窗口大小：拖动角落
+Test swing with the new settings|用新设置试摆
+Next: physics|下一步：物理
+When the eye or the head moves by keys, hair, earrings and clothes can sway on their own, without keys. Controller physics does this - see the next lesson “2D controller physics”.|当眼睛或头部按关键帧运动时，头发、耳环和衣服可以自己摆动，无需关键帧。这由控制器物理完成——请看下一课“2D 控制器物理”。
+2D controller window menu|2D 控制器窗口菜单
+2D controller physics|2D 控制器物理
+Hair and earrings sway on their own: input, pendulum, output, breath|头发和耳环自己摆动：输入、摆锤、输出、呼吸
+What physics does|物理的作用
+Physics adds motion you don't have to key. The head turns - the hair catches up with a delay and sways until it settles. One controller leads (input), another sways after it (output).|物理会添加无需关键帧的运动。头一转，头发会延迟跟上并摆动，直到停下。一个控制器带动（输入），另一个跟着摆动（输出）。
+Two controllers|两个控制器
+You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.|需要两个已有形状关键帧的 2D 控制器（见“2D 控制器：生动的眼睛”一课）。第一个用关键帧驱动，例如“头部”。第二个是要摆动的部分，例如“头发”：一个滑块，形状关键帧是向左和向右的发束。
+Turn physics on|开启物理
+Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings.|让带动的控制器处于活动状态，打开 2D 控制器窗口菜单 →“物理…”，点“组”。组会立即把活动控制器（输入）与另一个控制器（输出）连接起来。“开”开关可开启或关闭该组，设置不会删除。
+Pendulum: segments|摆锤：链节
+The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.|“摆锤”部分最先打开。链条由 1-3 个链节组成：第一个追随输入，后面的每一个追随前一个，所以发梢会像波浪一样弯曲。“+ 链节”添加链节，“移除”删除所选链节，“预设组”一键设为“柔和”“弹性”或“沉重”。每次修改后，链条示意图会显示一次试摆。
+Stiffness and damping|硬度与阻尼
+Influence and response|影响与响应
+“Physics” window|“物理”窗口
+“Stiffness” - how often the segment swings: low - slow and wide, like a long strand; high - fast and small, like short bangs. “Damping” - how soon the swing settles: 0 - swings for a long time, 1 - stops without overshoot.|“硬度”——链节摆动的快慢：小——慢而幅度大，像长发束；大——快而幅度小，像短刘海。“阻尼”——摆动多快停下：0——长时间摆动，1——停下时不越过。
+“Influence” - how strongly the input's motion swings the segment: 0 - no swing, 2 - twice as strong. “Response” - how fast the segment notices motion: 1 - at once, less - with a delay.|“影响”——输入的运动让链节摆动多强：0——不摆动，2——强一倍。“响应”——链节多快察觉运动：1——立即，更小——有延迟。
+On the diagram a soft segment is longer.|示意图中，柔软的链节更长。
+On the diagram a segment with more influence is thicker.|示意图中，影响大的链节更粗。
+Input: what swings the chain|输入：带动摆动的部分
+The “Input” section: which controller swings the chain and with which axes. “Type” - which way the axis pushes (left-right or up-down), “Influence” - how strongly, “Reflect” - the opposite way.|“输入”部分：哪个控制器、用哪些轴带动链条。“运动类型”——轴向哪个方向推（左右或上下），“影响”——推得多强，“反转”——反方向。
+Output: what sways|输出：摆动的部分
+The “Output” section: “+ output” and the controller that sways (e.g. the hair), its axis and “Type”. “Segment” - which segment the swing is taken from: the last one swings the most. “Influence” and “Reflect” - the range and direction of the output's motion.|“输出”部分：“+ 输出”以及要摆动的控制器（例如“头发”）、它的轴和“运动类型”。“链节”——从哪个链节取摆动：最后一个摆得最厉害。“影响”和“反转”——输出运动的幅度和方向。
+“Breath” is a smooth inhale-exhale cycle on its own, with no keys and no input. Turn the switch on and set “Influence”, “Type” and “Speed” (or “Pace”: “Slowly”, “Normal pace”, “Quickly”). Good for shoulders, the chest, a light sway of bangs.|“呼吸”是自动运行的平滑吸气-呼气循环，无需关键帧和输入。打开开关，设置“影响”“运动类型”和“速度”（或“节奏”：“慢”“正常”“快”）。适合肩膀、胸部和刘海的轻微摆动。
+Checking and Play|检查与播放
+“Play” in the window shows physics by keys; in “Finger test” drag the point on the diagram and the segments lag behind. In project Play, physics works on the canvas and the output controller's point sways along with the picture. Controllers and physics can't be changed during playback - pause first.|窗口中的“播放”按关键帧展示物理；在“手指试动”中沿示意图拖动点，链节会滞后。项目播放时，物理在画布上生效，输出控制器的点会随画面一起摆动。播放时不能更改控制器和物理——请先暂停。
+Physics is computed from the input's keys: on pause with no motion the chain hangs still - check it with “Play” or the “Finger test”.|物理根据输入的关键帧计算：暂停且没有运动时链条静止——请用“播放”或“手指试动”检查。
+The window's mini canvas shows only visible layers: layers hidden in the layers panel don't appear there.|窗口的迷你画布只显示可见图层：在图层面板中隐藏的图层不会出现。
+“Physics” window, above the sections|“物理”窗口，各部分上方
+“Physics” window, first tab|“物理”窗口，第一个标签页
+“Physics” window, tab next to “Output”|“物理”窗口，“输出”旁边的标签页
+“Physics” window, tab next to “Input”|“物理”窗口，“输入”旁边的标签页
+“Physics” window, last tab|“物理”窗口，最后一个标签页
+“Physics” window, under the mini canvas|“物理”窗口，迷你画布下方
 """
 
 ZH_BY_RU = r"""

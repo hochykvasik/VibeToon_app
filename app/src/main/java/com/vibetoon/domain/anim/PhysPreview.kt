@@ -29,7 +29,11 @@ class PhysPreviewLayer(
     /** 0.8.27: Warp/Perspective самого слоя (в осях слоя) или null. */
     val def: PhysPreviewDef? = null,
     /** 0.8.27: узлы на пути к холсту от слоя к корню: трансформации контроллеров и деформации групп. */
-    val chain: List<PhysPreviewLevel> = emptyList()
+    val chain: List<PhysPreviewLevel> = emptyList(),
+    /** 0.8.28: итоговая прозрачность слоя на холсте (с группами над ним), 0..1. */
+    val alpha: Float = 1f,
+    /** 0.8.28: обтравочный слой (рисуется только поверх своей основы, как на холсте). */
+    val clipped: Boolean = false
 ) {
     /** Сетка рисования: своя или (слой без сетки под деформацией) равномерная [GRID_CELLS]×[GRID_CELLS]. */
     val shape: Mesh? = mesh ?: if (def != null || chain.any { it.def != null }) DeformStack.sharedGrid(GRID_CELLS) else null
