@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibetoon.domain.anim.PadDrive
+import com.vibetoon.domain.anim.PhysDemo
 import com.vibetoon.domain.anim.PadTimeline
 import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadRig
@@ -137,6 +138,10 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
             thumbs[preview!!.layers[i].id]?.let { b ->
                 android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
                     shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP)
+                    // 0.8.28: прозрачность слоя и обтравка по основе - как на холсте
+                    val l = preview!!.layers[i]
+                    alpha = (l.alpha.coerceIn(0f, 1f) * 255f).toInt()
+                    if (l.clipped) xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP)
                 }
             }
         }
@@ -150,6 +155,39 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         }
     }
     LaunchedEffect(g) { if (g != null && live) phys.retune(g) }
+    // 0.8.28: пробный толчок после правки звеньев (PhysDemo): на паузе цепочка в покое - без толчка правку не видно
+    var demo by remember { mutableStateOf(false) }
+    val segsKey = g?.segs
+    var segsSeen by remember(g?.id) { mutableStateOf(segsKey) }
+    LaunchedEffect(segsKey) {
+        val gg = g
+        if (gg == null || live || segsKey == segsSeen) return@LaunchedEffect
+        segsSeen = segsKey
+        kotlinx.coroutines.delay(PhysDemo.DEBOUNCE_MS)
+        val u0 = input?.x?.valueAt(frame.toFloat()) ?: 0.5f
+        val v0 = if (inputHasY) input?.y?.valueAt(frame.toFloat()) ?: 0.5f else 0.5f
+        val useY = inputHasY && PhysIo.inEffect(gg, 0) <= 0f
+        val dir = PhysDemo.dir(if (useY) v0 else u0)
+        playing = false
+        phys.reset(gg, u0, v0, inputHasY)
+        liveU = u0; liveV = v0; demo = true
+        try {
+            var t0 = -1L; var last = -1L
+            while (true) {
+                val done = withFrameNanos { t ->
+                    if (t0 < 0) { t0 = t; last = t }
+                    val ts = ((t - t0) / 1_000_000_000.0).toFloat(); val dt = ((t - last) / 1_000_000_000.0).toFloat()
+                    last = t
+                    val off = dir * PhysDemo.offset(ts)
+                    if (useY) liveV = v0 + off else liveU = u0 + off
+                    phys.tick(liveU, liveV, dt)
+                    tick++
+                    ts >= PhysDemo.SECONDS
+                }
+                if (done || live) break
+            }
+        } finally { demo = false }
+    }
     // Play окна: кадр по часам (fps проекта), по кругу; физика - из кэша расчёта (скачок кадра не даёт большого dt)
     LaunchedEffect(playing, live) {
         if (!playing || live) return@LaunchedEffect
@@ -182,7 +220,9 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     AdaptiveDialog(
         onDismissRequest = onDismiss, title = "Физика", maxWidth = 1040.dp, scrollable = false,
         // 0.8.27: «Готово» - в заголовке: на низком экране (ландшафт телефона) строка кнопок съедала мини-холст
-        headerActions = { TextButton(onClick = onDismiss) { Text("Готово") } }
+        headerActions = { TextButton(onClick = onDismiss) { Text("Готово") } },
+        // 0.8.28: подсказки урока «Физика 2D-контроллера» видны поверх окна
+        overlay = { if (com.vibetoon.ui.shell.Coach.session != null) com.vibetoon.ui.shell.CoachOverlay(dialog = true) }
     ) {
         val canvasView = @Composable { m: Modifier ->
             BoxWithConstraints(m.clip(RoundedCornerShape(14.dp)).background(surface.copy(alpha = 0.35f))) {
@@ -193,19 +233,28 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     val p = preview
                     val ff = frame.toFloat()
                     // запись осей: таймлайн - кэш расчёта (все группы); проба - вход под пальцем + качание группы
-                    if (live && g != null) {
+                    if ((live || demo) && g != null) {
                         drive.clear(); if (input != null) drive.put(input.id, liveU, liveV); phys.drive(pads, ff, drive)
                     } else if (!vm.padPhysDriveAt(frame, drive)) drive.clear()
                     if (p != null) {
                         p.layout(size.width, size.height)
                         p.update(pads, rig, ff, if (drive.size > 0) drive else null)
                         drawIntoCanvas { c ->
+                            // 0.8.28: основа с обтравочными слоями - в отдельном слое холста, обтравка рисуется только поверх
+                            // основы (SRC_ATOP); обтравочный слой без основы на мини-холсте не рисуется
+                            val nc = c.nativeCanvas
+                            var clipOpen = false
                             for (li in p.layers.indices) {
                                 val l = p.layers[li]
+                                if (!l.clipped) {
+                                    if (clipOpen) { nc.restore(); clipOpen = false }
+                                    if (p.layers.getOrNull(li + 1)?.clipped == true) { nc.saveLayer(null as android.graphics.RectF?, null); clipOpen = true }
+                                } else if (!clipOpen) continue
                                 val paint = paints.getOrNull(li) ?: continue
-                                c.nativeCanvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, l.count * 2, l.pos, 0, l.tex, 0,
+                                nc.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, l.count * 2, l.pos, 0, l.tex, 0,
                                     null, 0, l.idx, 0, l.idx.size, paint)
                             }
+                            if (clipOpen) nc.restore()
                         }
                         if (wire || !anyPaint) for (li in p.layers.indices) {
                             val l = p.layers[li]
@@ -225,8 +274,10 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     fontSize = 12.sp, color = dimInk, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                 if (live) Text("Ведите пальцем по схеме", fontSize = 11.sp, color = accent,
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
+                else if (demo) Text("Пробное качание с новыми настройками", fontSize = 11.sp, color = accent,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
                 // схема цепочки (как маятники Live2D): площадка входа, звенья висят ниже; в «Пробе» точку входа ведут пальцем
-                if (g != null) ChainView(g, input, frame, fps, live, phys, vm, tick, accent, ink, dimInk,
+                if (g != null) ChainView(g, input, frame, fps, live, demo, liveU, liveV, phys, vm, tick, accent, ink, dimInk,
                     Modifier.align(Alignment.BottomStart).padding(8.dp).size(chainDp.dp)) { u, v -> liveU = u; liveV = v }
             }
         }
@@ -294,7 +345,7 @@ private fun ModeChip(label: String, on: Boolean, onClick: () -> Unit) {
  */
 @Composable
 private fun ChainView(
-    g: PhysGroup, input: ParamPad?, frame: Int, fps: Int, live: Boolean, phys: PhysLive, vm: MainViewModel, tick: Int,
+    g: PhysGroup, input: ParamPad?, frame: Int, fps: Int, live: Boolean, demo: Boolean, demoU: Float, demoV: Float, phys: PhysLive, vm: MainViewModel, tick: Int,
     accent: Color, ink: Color, dim: Color, modifier: Modifier, onMove: (Float, Float) -> Unit
 ) {
     val n = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS)
@@ -326,20 +377,24 @@ private fun ChainView(
         drawLine(dim.copy(alpha = 0.3f), Offset(0f, h / 2), Offset(w, h / 2), 1f)
         val ff = frame.toFloat()
         // точка входа на площадке (0..1 по осям); без контроллера - центр
-        val u = if (live && fingerU >= 0f) fingerU else input?.x?.valueAt(ff) ?: 0.5f
-        val v = if (live && fingerV >= 0f) fingerV else (if (input != null && input.y.divisions > 0) input.y.valueAt(ff) else 0.5f)
+        val u = if (live && fingerU >= 0f) fingerU else if (demo) demoU else input?.x?.valueAt(ff) ?: 0.5f
+        val v = if (live && fingerV >= 0f) fingerV else if (demo) demoV else (if (input != null && input.y.divisions > 0) input.y.valueAt(ff) else 0.5f)
+        val sim = live || demo
         var px = u * w; var py = (1f - v) * h
         drawCircle(ink, 6f, Offset(px, py))
         // отставание звеньев (доли полуоси) -> пиксели площадки; звенья висят ниже точки на постоянный шаг (вид)
         val ext = maxOf(1f, kotlin.math.abs(g.inX), kotlin.math.abs(g.inY), kotlin.math.abs(g.breath)) * 1.25f
         val kx = w / 2 / ext; val ky = h / 2 / ext
-        val gap = h * 0.12f
+        // 0.8.28: длина звена - от «Жёсткости» (мягкое длиннее), толщина - от «Влияния» (PhysDemo)
         val x0 = px; val y0 = py
+        var hang = 0f
         for (s in 0 until n) {
-            val lx = if (live) phys.lag(s, 0) else vm.padPhysLagAt(frame, g.id, s, 0)
-            val ly = if (live) phys.lag(s, 1) else vm.padPhysLagAt(frame, g.id, s, 1)
-            val qx = x0 + lx * kx; val qy = y0 - ly * ky + gap * (s + 1)
-            drawLine(accent, Offset(px, py), Offset(qx, qy), 2f)
+            val sg = g.segs[s.coerceAtMost(g.segs.size - 1)]
+            hang += h * PhysDemo.segGap(sg.stiffness)
+            val lx = if (sim) phys.lag(s, 0) else vm.padPhysLagAt(frame, g.id, s, 0)
+            val ly = if (sim) phys.lag(s, 1) else vm.padPhysLagAt(frame, g.id, s, 1)
+            val qx = x0 + lx * kx; val qy = y0 - ly * ky + hang
+            drawLine(accent, Offset(px, py), Offset(qx, qy), 2f * PhysDemo.segWidth(sg.influence))
             drawCircle(accent, 4.5f, Offset(qx, qy))
             px = qx; py = qy
         }
@@ -515,7 +570,7 @@ private fun TypeToggle(type: Int, modifier: Modifier, onPick: (Int) -> Unit) {
 private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>) {
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     fun edit(key: String, merge: Boolean, f: (PhysGroup) -> PhysGroup) = vm.padPhysEdit(g.id, key, merge, f)
-    var tab by remember { mutableIntStateOf(PhysIo.TAB_IN) }
+    var tab by remember { mutableIntStateOf(PhysIo.TAB_FIRST) }   // 0.8.28: «Маятник» - первым
     var segSel by remember(g.id) { mutableIntStateOf(0) }
     val inp = pads.firstOrNull { it.id == g.input }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -544,11 +599,12 @@ private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>)
         PhysIo.SAME_AXIS -> Text("Выход пишет в контроллер входа: лучше выбрать другой контроллер (например волосы)", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
         else -> {}
     }
+    // 0.8.28: порядок PhysIo.TAB_ORDER - «Маятник», затем «Вход» и «Выход» рядом, «Дыхание»; у «Выход» без счётчика
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        PhysTab(L("Маятник"), tab == PhysIo.TAB_SEG, Modifier.weight(1f).coachTarget("phys:seg")) { tab = PhysIo.TAB_SEG }
         PhysTab(L("Вход"), tab == PhysIo.TAB_IN, Modifier.weight(1f).coachTarget("phys:in")) { tab = PhysIo.TAB_IN }
-        PhysTab(L("Маятник"), tab == PhysIo.TAB_SEG, Modifier.weight(1f)) { tab = PhysIo.TAB_SEG }
-        PhysTab(L("Выход") + " ${g.outs.size}", tab == PhysIo.TAB_OUT, Modifier.weight(1f).coachTarget("phys:out")) { tab = PhysIo.TAB_OUT }
-        PhysTab(L("Дыхание"), tab == PhysIo.TAB_BREATH, Modifier.weight(1f)) { tab = PhysIo.TAB_BREATH }
+        PhysTab(L("Выход"), tab == PhysIo.TAB_OUT, Modifier.weight(1f).coachTarget("phys:out")) { tab = PhysIo.TAB_OUT }
+        PhysTab(L("Дыхание"), tab == PhysIo.TAB_BREATH, Modifier.weight(1f).coachTarget("phys:breath")) { tab = PhysIo.TAB_BREATH }
     }
     when (tab) {
         PhysIo.TAB_IN -> PhysTable("Вход", "Что раскачивает цепочку: контроллер и его оси",
@@ -620,7 +676,7 @@ private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>)
             for ((i, o) in g.outs.withIndex()) {
                 val tp = pads.firstOrNull { it.id == o.pad }
                 fun set(merge: Boolean, k: String, f: (PhysOut) -> PhysOut) = edit("o$i$k", merge) { gg -> gg.outs.getOrNull(i)?.let { PhysEdit.setOut(gg, i, PhysIo.fixOut(f(it), pads)) } ?: gg }
-                PhysTable(L("Выход") + " ${i + 1}" + (tp?.let { " · " + it.name } ?: ""),
+                PhysTable(PhysIo.outTitle(L("Выход"), i, g.outs.size, tp?.name),
                     action = { IconButton({ edit("out-", false) { PhysEdit.removeOut(it, i) } }) { Icon(Icons.Default.Delete, L("Удалить выход")) } }) {
                     TRow {
                         Text("Контроллер", fontSize = 12.sp, modifier = Modifier.width(92.dp))
@@ -641,7 +697,7 @@ private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>)
             }
             Text("Отражение - выход в обратную сторону", fontSize = 11.sp, color = dim)
         }
-        else -> PhysTable("Дыхание", "Плавный цикл вдох-выдох сам по себе, без ключей - как Breath в Live2D",
+        else -> PhysTable("Дыхание", "Плавный цикл вдох-выдох сам по себе, без ключей",
             action = { Switch(g.breathing, { on -> edit("b", false) { PhysIo.fixDead(PhysIo.withBreath(it, if (on) PhysIo.BREATH_ON else 0f, false), pads) } },
                 Modifier.padding(end = 6.dp)) }) {
             TRow {

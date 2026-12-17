@@ -389,6 +389,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _padWinScale = MutableStateFlow(1f)
     /** 0.8.16: масштаб окна 2D-контроллера. */
     val padWinScale: StateFlow<Float> = _padWinScale.asStateFlow()
+    /** 0.8.28: высота окна 2D (dp), заданная нижней ручкой; [com.vibetoon.domain.anim.PadWin.AUTO_H] - по содержимому. Только вид. */
+    private val _padWinH = MutableStateFlow(com.vibetoon.domain.anim.PadWin.AUTO_H)
+    val padWinH: StateFlow<Float> = _padWinH.asStateFlow()
     private val _padDock = MutableStateFlow(com.vibetoon.domain.anim.PadDock.NONE)
     val padDock: StateFlow<Int> = _padDock.asStateFlow()
     private val _padBeta = MutableStateFlow(runCatching {
@@ -19693,6 +19696,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun padMsg(text: String) { _state.value = UiState.Message(text) }
 
+    private var padPlayNoticeAt = -1L
+
+    /**
+     * 0.8.28: во время Play 2D-контроллеры и физика не меняются - вместо тихого отказа одно сообщение
+     * ([com.vibetoon.domain.ui.PadPlayGuard.MESSAGE], не чаще раза в 1,5 с: ползунок присылает десятки событий).
+     */
+    private fun padPlayBlocked(): Boolean {
+        if (!_playing.value) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (com.vibetoon.domain.ui.PadPlayGuard.shouldNotify(now, padPlayNoticeAt)) {
+            padPlayNoticeAt = now
+            padMsg(com.vibetoon.domain.ui.PadPlayGuard.MESSAGE)
+        }
+        return true
+    }
+
+    /** 0.8.28: идёт Play - окно 2D показывает значения осей с физикой (ползунок выхода качается вместе с картинкой). */
+    fun padPlayDrive(frame: Int, out: com.vibetoon.domain.anim.PadDrive): Boolean =
+        _playing.value && padPhysDriveAt(frame, out)
+
     // ---------------------------------------------------------------- 0.8.25 (Бета): физика 2D-контроллеров
 
     /** Окно «Физика» (полноэкранное, как редактор графиков). */
@@ -19705,6 +19728,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Новая группа физики: вход [input], выходы X/Y на [target]. Возвращает id группы или -1. */
     fun padPhysAdd(input: Int, target: Int): Int {
+        if (padPlayBlocked()) return -1
         val list = _padPhys.value
         val name = "Физика ${com.vibetoon.domain.anim.PhysEdit.nextId(list)}"
         val next = com.vibetoon.domain.anim.PhysEdit.add(list, _pads.value, input, target, name)
@@ -19720,7 +19744,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * (как перетаскивание); иначе - отдельная запись.
      */
     fun padPhysEdit(id: Int, key: String, merge: Boolean, f: (com.vibetoon.domain.anim.PhysGroup) -> com.vibetoon.domain.anim.PhysGroup) {
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         val list = _padPhys.value
         val next = com.vibetoon.domain.anim.PhysEdit.update(list, id, f)
         if (next === list) return
@@ -19730,6 +19754,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun padPhysDelete(id: Int) {
+        if (padPlayBlocked()) return
         val list = _padPhys.value
         val next = com.vibetoon.domain.anim.PhysEdit.remove(list, id)
         if (next === list) return
@@ -19755,16 +19780,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (direct.isEmpty()) return null
         // предки (группы) каждого слоя: от ближней к дальней
         val ancestors = HashMap<Int, List<Int>>()
+        val vis = HashMap<Int, Boolean>()
         fun visit(nodes: List<com.vibetoon.domain.model.Node>, path: List<Int>) {
             for (n in nodes) when (n) {
-                is GroupNode -> visit(n.children, listOf(n.id) + path)
-                is LeafNode -> ancestors[n.id] = path
+                is GroupNode -> { vis[n.id] = n.visible; visit(n.children, listOf(n.id) + path) }
+                is LeafNode -> { vis[n.id] = n.visible; ancestors[n.id] = path }
             }
         }
         visit(roots, emptyList())
+        // 0.8.28: только то, что видно на холсте: скрытые глазом слои и группы, слои-маски, прозрачность 0 (в том числе
+        // по ключам) на мини-холст не попадают; прозрачность и обтравка - как на холсте
+        val alphas = com.vibetoon.domain.render.SceneVisible.opacities(sc)
+        val clips = com.vibetoon.domain.render.SceneVisible.clipped(sc.ops)
         val order = ArrayList<Int>()
         for (id in sc.textureIds) {
             if (id in order) continue
+            if (id !in alphas || !com.vibetoon.domain.render.SceneVisible.shown(id, { vis[it] != false }, ancestors[id].orEmpty())) continue
             if (id in direct || ancestors[id].orEmpty().any { it in direct }) order += id
         }
         if (order.isEmpty()) return null
@@ -19804,7 +19835,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (lv != null) chain += lv
             }
-            com.vibetoon.domain.anim.PhysPreviewLayer(id, m, q, m?.let { fullMeshOffsets(id, it, f, fx, withPads = false) }, defOf(id, false), chain)
+            com.vibetoon.domain.anim.PhysPreviewLayer(id, m, q, m?.let { fullMeshOffsets(id, it, f, fx, withPads = false) }, defOf(id, false), chain,
+                alpha = alphas[id] ?: 1f, clipped = id in clips)
         }
         return if (out.isEmpty()) null else com.vibetoon.domain.anim.PhysPreview(out)
     }
@@ -19991,6 +20023,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (n != _padWinScale.value) _padWinScale.value = n
     }
 
+    /**
+     * 0.8.28: нижняя ручка окна 2D отпущена на высоте [h] (dp): компактное окно (до одного контроллера) или по
+     * содержимому; ниже [com.vibetoon.domain.anim.PadWin.COLLAPSE_H] - окно сворачивается в шапку, высота остаётся прежней.
+     */
+    fun padSetWinH(h: Float) {
+        val n = com.vibetoon.domain.anim.PadWin.settle(h, _padWinH.value)
+        if (com.vibetoon.domain.anim.PadWin.collapses(h)) _padWinCollapsed.value = true
+        if (n != _padWinH.value) _padWinH.value = n
+    }
+
     /** 0.8.15: окно 2D - свернуть в шапку и обратно. */
     fun padToggleWinCollapsed() { _padWinCollapsed.value = !_padWinCollapsed.value }
 
@@ -20032,7 +20074,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «Удалить» выделенные ключи 2D (одна запись Undo); точка на плейхеде остаётся на месте. */
     fun padDeleteSelectedKeys() {
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         val sel = _padKeySel.value
         val next = com.vibetoon.domain.anim.PadKeyEdit.delete(_pads.value, sel, _frame.value)
         if (next === _pads.value) { _padKeySel.value = emptySet(); return }
@@ -20045,7 +20087,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Перенос выделенных ключей 2D на [dx] кадров (жест по таймлайну - одна запись Undo). */
     fun padMoveSelectedKeys(dx: Int) {
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         val r = com.vibetoon.domain.anim.PadKeyEdit.move(_pads.value, _padKeySel.value, dx, (_animation.value.settings.durationFrames - 1).coerceAtLeast(0)) ?: return
         checkpoint("pad-tkey-move", force = true)
         _pads.value = r.first
@@ -20055,7 +20097,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Переход выделенных ключей 2D к следующему ключу (Плавно, Линейно, Hold...). */
     fun padSetSelectedEase(ease: Int) {
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         val next = com.vibetoon.domain.anim.PadKeyEdit.setEase(_pads.value, _padKeySel.value, ease)
         if (next === _pads.value) return
         checkpoint("pad-tkey-ease", force = true)
@@ -20068,7 +20110,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «График…» выделенных ключей 2D: тот же редактор кривой f(x), что у обычных ключей. */
     fun padOpenCurveEditor() {
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         if (com.vibetoon.domain.anim.PadKeyEdit.prune(_pads.value, _padKeySel.value).isEmpty()) { padMsg("Выберите ключи 2D на таймлайне"); return }
         selectedCurveTargets = emptyList()
         selectedTimeTargets = null
@@ -20083,7 +20125,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «+◆» строки таймлайна: ключ контроллера [id] (оси [axis]: -1 обе) на текущем кадре с текущими значениями. */
     fun padKeyNow(id: Int, axis: Int = -1) {
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         val p = padById(id) ?: return
         val n = com.vibetoon.domain.anim.PadKeyEdit.keyNow(p, _frame.value, axis)
         if (n == p) { padMsg("Ключ на этом кадре уже стоит"); return }
@@ -20191,6 +20233,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Новый контроллер: слой - выбранный слой с сеткой (если есть), оси X/Y по 2 деления (3×3 узла). */
     fun padCreate(preset: com.vibetoon.domain.anim.PadPreset = com.vibetoon.domain.anim.PadPreset.CUSTOM) {
+        if (padPlayBlocked()) return   // 0.8.28
         val list = _pads.value
         if (list.size >= com.vibetoon.domain.anim.ParamPad.MAX_PADS) { padMsg("Контроллеров уже максимум"); return }
         val id = (list.maxOfOrNull { it.id } ?: -1) + 1
@@ -20211,6 +20254,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun padDelete(id: Int) {
         val list = _pads.value
         if (list.none { it.id == id }) return
+        if (padPlayBlocked()) return   // 0.8.28
         checkpoint("pad-del", force = true)
         _pads.value = list.filter { it.id != id }
         _padPhys.value = com.vibetoon.domain.anim.PhysEdit.prune(_padPhys.value, _pads.value.mapTo(HashSet()) { it.id })   // 0.8.25
@@ -20298,6 +20342,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Связать/развязать оси (цепочка): меняется только вид панели, ключи и формы не трогаются; одна запись Undo. */
     fun padToggleLink(id: Int) {
         val p = padById(id) ?: return
+        if (padPlayBlocked()) return   // 0.8.28
         checkpoint("pad-link", force = true)
         replacePad(p.withLinked(!p.linked))
         markDirty()
@@ -20310,7 +20355,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun padDrag(u: Float?, v: Float?, end: Boolean) {
         val p = padActiveNow() ?: return
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         val f = _frame.value
         fun axis(a: com.vibetoon.domain.anim.PadAxis, nv: Float?): com.vibetoon.domain.anim.PadAxis {
             if (nv == null) return a
@@ -20341,6 +20386,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.8.15: снять ключ оси (осей) активного контроллера на текущем кадре; точка на кадре остаётся на месте. */
     fun padUnkeyFrame(axis: Int) {
         val p = padActiveNow() ?: return
+        if (padPlayBlocked()) return
         val refs = com.vibetoon.domain.anim.PadKeyEdit.refsAt(_pads.value, p.id, _frame.value, if (axis == 2) -1 else axis)
         if (refs.isEmpty()) return
         val next = com.vibetoon.domain.anim.PadKeyEdit.delete(_pads.value, refs, _frame.value)
@@ -20367,7 +20413,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun padAddKey(only: Int? = null) {
         val p0 = padActiveNow() ?: return
-        if (_playing.value) return
+        if (padPlayBlocked()) return
         closeMeshGesture()
         val ctx = padCtx()
         // 0.8.15: первый ключ - сразу, без правки сетки: нет привязанных слоёв с сеткой - привязываются выделенные
@@ -20435,6 +20481,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** «Удалить ключ»: форма узла, на котором стоит точка. */
     fun padDeleteShape() {
         val p = padActiveNow() ?: return
+        if (padPlayBlocked()) return
         val node = padNodeNow(p)
         if (node < 0 || !p.isKeyed(node)) { padMsg("На этом узле нет ключа формы"); return }
         checkpoint("pad-unkey", force = true)

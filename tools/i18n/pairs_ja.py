@@ -3503,13 +3503,13 @@ Reset property curves|プロパティのカーブをリセット
 An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|編集すると変更したプロパティだけにキーが付きます。「f(x)」はそのプロパティ専用のカーブがあることを示します（「グラフ…」ウィンドウで選択）
 Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|プロパティをタップするとキーに追加・削除できます。「個別キー」では編集したプロパティだけにキーが付きます
 Linked handles and node shape|連動ハンドルと節点の形
-“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|「ベジェ」タブの X・Y 欄の下。「連動ハンドル」がオンのとき、なめらかな節点のもう一方のハンドルが Alight Motion と同じく一緒に回ります：折れのない S 字カーブになります。「なめらか」は節点のハンドルを一直線に、「コーナー」はハンドルを消して節点で鋭く折れ、「フラット」はハンドルを水平にして値が一瞬止まります（波の頂点）。
+“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|「ベジェ」タブの X・Y 欄の下。「連動ハンドル」がオンのとき、なめらかな節点のもう一方のハンドルが一緒に回ります：折れのない S 字カーブになります。「なめらか」は節点のハンドルを一直線に、「コーナー」はハンドルを消して節点で鋭く折れ、「フラット」はハンドルを水平にして値が一瞬止まります（波の頂点）。
 “Smooth” is available for inner nodes; the end nodes only move their handles.|「なめらか」は内側の節点にあります。両端の節点はハンドルだけ動かせます。
 Cycle settings|サイクルの設定
 Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|ループモードの下に細かな設定があります。「位相のずれ」は波の別の位置からサイクルを始めます――別レイヤーの同じ動きがそろわなくなります。「バランス」50 % は対称な波、小さいと速く上がってゆっくり下がり、大きいとその逆です。「反転」はサイクルを逆再生し、「形を反転」は波を裏返します。「サイクル設定をリセット」で元に戻ります。
 If the motion starts or ends off the key value, the window warns about the jump.|動きがキーの値から始まらない・終わらない場合、ウィンドウがジャンプを警告します。
 A curve for each property|プロパティごとのカーブ
-For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります――X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, each with its own graph. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります――X はなめらかに、Y はバウンドで、それぞれ専用のグラフです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
 graph window, above the overshoot line|グラフウィンドウ、オーバーシュート行の上
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。
 Deform|デフォーム
@@ -3620,7 +3620,7 @@ The controller layer was deleted: the controller is inactive. ≡ → “Mesh la
 The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones|レイヤーのメッシュが変更されました：シェイプが合わず無効です。ADD KEY で新しく記録します
 Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY|ポイントをノードに置き、Mesh ツールでメッシュを編集してから ADD KEY
 2D Parameter Controller (Beta)|2D パラメーターコントローラー（ベータ）
-Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|実験的機能：2D パッド付きのパネル（Live2D のように）がシェイプキーで Mesh を動かします。Mesh モードの「2D コントローラー β」ボタンで開きます。オフにすると従来どおりで、プロジェクトのコントローラーは保持されます
+Experimental: a panel with a 2D pad moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|実験的機能：2D パッド付きのパネルがシェイプキーで Mesh を動かします。Mesh モードの「2D コントローラー β」ボタンで開きます。オフにすると従来どおりで、プロジェクトのコントローラーは保持されます
 2D controller β|2D コントローラー β
 Close the 2D controller|2D コントローラーを閉じる
 2D controller|2D コントローラー
@@ -3743,7 +3743,7 @@ Transition presets|遷移プリセット
 Transition: Graph…|遷移：グラフ…
 Centred slider: −1..0..1|中央付きスライダー：−1..0..1
 Centred slider|中央付きスライダー
-Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中央がニュートラル、形は左（−1）と右（+1）へ――Live2D の HEART_EYES や眉のように
+Neutral in the centre, shapes to the left (−1) and right (+1) - for example, brows or a tilt|中央がニュートラル、形は左（−1）と右（+1）へ――たとえば眉や傾き
 Splatter|スプラッター
 Select 2 or more keys on the timeline|タイムラインでキーを2つ以上選択してください
 There are already 60 brush groups: delete the ones you don't need|ブラシグループはすでに60個です。不要なものを削除してください
@@ -3906,12 +3906,52 @@ off|オフ
 Chain segments: each next one lags behind the previous|チェーンの節：次の節は前の節より遅れて動きます
 Nothing swings this side of the chain: change the “Type”|チェーンのこの方向を揺らすものがありません：「種類」を変えてください
 Reflect - the output moves the opposite way|反転 - 出力が逆方向に動きます
-A smooth inhale-exhale cycle on its own, without keys - like Breath in Live2D|キーなしで自動的に続く滑らかな吸う・吐くのサイクル - Live2D の Breath と同じ
+A smooth inhale-exhale cycle on its own, without keys|キーなしで自動的に続く滑らかな吸う・吐くのサイクル
 s|秒
 Pace|テンポ
 Slowly|ゆっくり
 Normal pace|ふつう
 Quickly|速く
+2D controllers and physics can't be changed during playback: pause first|再生中は 2D コントローラーと物理を変更できません：一時停止してください
+Window width: drag the edge|ウィンドウの幅：端をドラッグ
+Window height: drag down or up|ウィンドウの高さ：上下にドラッグ
+Window size: drag the corner|ウィンドウのサイズ：角をドラッグ
+Test swing with the new settings|新しい設定でテストの揺れ
+Next: physics|次は物理
+When the eye or the head moves by keys, hair, earrings and clothes can sway on their own, without keys. Controller physics does this - see the next lesson “2D controller physics”.|目や頭がキーで動くとき、髪・イヤリング・服はキーなしで自然に揺れます。これはコントローラーの物理の役目です――次のレッスン「2D コントローラーの物理」をご覧ください。
+2D controller window menu|2D コントローラーウィンドウのメニュー
+2D controller physics|2D コントローラーの物理
+Hair and earrings sway on their own: input, pendulum, output, breath|髪やイヤリングが自然に揺れる：入力・振り子・出力・呼吸
+What physics does|物理の役割
+Physics adds motion you don't have to key. The head turns - the hair catches up with a delay and sways until it settles. One controller leads (input), another sways after it (output).|物理はキーを打たなくてよい動きを加えます。頭が向きを変えると、髪は遅れて追いつき、落ち着くまで揺れます。一方のコントローラーが動かし（入力）、もう一方がそれに続いて揺れます（出力）。
+Two controllers|2 つのコントローラー
+You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.|シェイプキーのある 2D コントローラーが 2 つ必要です（レッスン「2D コントローラー：生きた目」のように）。1 つ目はキーで動かします（例：「頭」）。2 つ目は揺れるもの（例：「髪」）：左右の毛束をシェイプキーにしたスライダーです。
+Turn physics on|物理をオンにする
+Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings.|動かす側のコントローラーをアクティブにし、2D コントローラーウィンドウのメニュー →「物理演算…」を開いて「グループ」をタップします。グループはアクティブなコントローラー（入力）を別のコントローラー（出力）にすぐつなぎます。「オン」スイッチで設定を消さずにグループをオン・オフできます。
+Pendulum: segments|振り子：節
+The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.|「振り子」セクションが最初に開きます。チェーンは 1〜3 個の節です：1 つ目は入力を追い、次の節は前の節を追うので、毛先は波のようにしなります。「+ 節」で追加、「削除」で選択中のものを削除、「プリセット」で「弱」「弾む」「重い」を一度に設定します。変更するたびにチェーンの図がテストの揺れを見せます。
+Stiffness and damping|硬さと減衰
+Influence and response|影響と反応
+“Physics” window|「物理」ウィンドウ
+“Stiffness” - how often the segment swings: low - slow and wide, like a long strand; high - fast and small, like short bangs. “Damping” - how soon the swing settles: 0 - swings for a long time, 1 - stops without overshoot.|「硬さ」――節が揺れる速さ：小さい――ゆっくり大きく（長い毛束のように）、大きい――速く小さく（短い前髪のように）。「減衰」――揺れが収まる早さ：0――長く揺れる、1――行き過ぎずに止まる。
+“Influence” - how strongly the input's motion swings the segment: 0 - no swing, 2 - twice as strong. “Response” - how fast the segment notices motion: 1 - at once, less - with a delay.|「影響」――入力の動きでどれだけ強く揺れるか：0――揺れない、2――2 倍の強さ。「反応」――動きに気づく速さ：1――すぐ、小さいほど遅れる。
+On the diagram a soft segment is longer.|図では柔らかい節ほど長く表示されます。
+On the diagram a segment with more influence is thicker.|図では影響が大きい節ほど太く表示されます。
+Input: what swings the chain|入力：揺らす側
+The “Input” section: which controller swings the chain and with which axes. “Type” - which way the axis pushes (left-right or up-down), “Influence” - how strongly, “Reflect” - the opposite way.|「入力」セクション：どのコントローラーがどの軸でチェーンを揺らすか。「動きの種類」――軸が押す向き（左右または上下）、「影響」――強さ、「反転」――逆向き。
+Output: what sways|出力：揺れる側
+The “Output” section: “+ output” and the controller that sways (e.g. the hair), its axis and “Type”. “Segment” - which segment the swing is taken from: the last one swings the most. “Influence” and “Reflect” - the range and direction of the output's motion.|「出力」セクション：「+ 出力」と揺れるコントローラー（例：「髪」）、その軸と「動きの種類」。「節」――どの節の揺れを使うか：最後のものがいちばん大きく揺れます。「影響」と「反転」――出力の動きの幅と向き。
+“Breath” is a smooth inhale-exhale cycle on its own, with no keys and no input. Turn the switch on and set “Influence”, “Type” and “Speed” (or “Pace”: “Slowly”, “Normal pace”, “Quickly”). Good for shoulders, the chest, a light sway of bangs.|「呼吸」はキーも入力もなしに自動で続く滑らかな吸う・吐くのサイクルです。スイッチをオンにし、「影響」「動きの種類」「速度」（または「テンポ」：「ゆっくり」「ふつう」「速く」）を設定します。肩や胸、前髪の軽い揺れに向いています。
+Checking and Play|確認と再生
+“Play” in the window shows physics by keys; in “Finger test” drag the point on the diagram and the segments lag behind. In project Play, physics works on the canvas and the output controller's point sways along with the picture. Controllers and physics can't be changed during playback - pause first.|ウィンドウの「再生」はキーに沿って物理を見せます。「指でテスト」では図の点をドラッグすると、節が遅れてついてきます。プロジェクトの再生中は物理がキャンバスで働き、出力コントローラーの点も絵と一緒に揺れます。再生中はコントローラーと物理を変更できません――一時停止してください。
+Physics is computed from the input's keys: on pause with no motion the chain hangs still - check it with “Play” or the “Finger test”.|物理は入力のキーから計算されます：一時停止中で動きがなければチェーンは静止しています――「再生」か「指でテスト」で確認してください。
+The window's mini canvas shows only visible layers: layers hidden in the layers panel don't appear there.|ウィンドウのミニキャンバスには表示中のレイヤーだけが出ます：レイヤーパネルで非表示にしたレイヤーは表示されません。
+“Physics” window, above the sections|「物理」ウィンドウ、セクションの上
+“Physics” window, first tab|「物理」ウィンドウ、最初のタブ
+“Physics” window, tab next to “Output”|「物理」ウィンドウ、「出力」の隣のタブ
+“Physics” window, tab next to “Input”|「物理」ウィンドウ、「入力」の隣のタブ
+“Physics” window, last tab|「物理」ウィンドウ、最後のタブ
+“Physics” window, under the mini canvas|「物理」ウィンドウ、ミニキャンバスの下
 """
 
 JA_BY_RU = r"""

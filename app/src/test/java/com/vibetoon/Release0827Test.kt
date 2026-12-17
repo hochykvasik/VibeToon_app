@@ -388,7 +388,7 @@ class Release0827Test {
         assertTrue(dialog.contains("private fun PhysTable("))
         assertTrue(dialog.contains("RoundedCornerShape(14.dp), border = BorderStroke(1.dp, line)"))
         assertTrue(dialog.contains("HorizontalDivider(color = line)"))
-        for (s in listOf("PhysTable(\"Вход\"", "PhysTable(\"Маятник\"", "PhysTable(\"Дыхание\"", "PhysTable(L(\"Выход\")"))
+        for (s in listOf("PhysTable(\"Вход\"", "PhysTable(\"Маятник\"", "PhysTable(\"Дыхание\"", "PhysTable(PhysIo.outTitle(L(\"Выход\")"))   // 0.8.28: заголовок выхода - PhysIo.outTitle
             assertTrue(s, dialog.contains(s))
         assertTrue(dialog.contains("PhysTab(L(\"Вход\")") && dialog.contains("PhysTab(L(\"Выход\")") && dialog.contains("PhysTab(L(\"Дыхание\")"))
         // таблица маятника - столбцы как в Live2D
@@ -464,7 +464,7 @@ class Release0827Test {
         assertTrue(Regex("versionName = \"0\\.8\\.(\\d+)\"").find(gradle)!!.groupValues[1].toInt() >= 27)
         val table = file("src/main/java/com/vibetoon/ui/i18n/I18nTable.kt").readText() +
             (file("src/main/java/com/vibetoon/ui/i18n").listFiles()?.filter { it.name.startsWith("I18nTable") }?.joinToString("") { it.readText() } ?: "")
-        for (s in listOf("Дыхание", "Плавный цикл вдох-выдох сам по себе, без ключей - как Breath в Live2D", "Темп", "Ведите пальцем по схеме",
+        for (s in listOf("Дыхание", "Плавный цикл вдох-выдох сам по себе, без ключей", "Темп", "Ведите пальцем по схеме",
             "Выход стоит: эту сторону цепочки ничто не качает")) assertTrue(s, table.contains("\"$s\""))
         for (lang in listOf("values-en", "values-zh-rCN", "values-ja")) {
             val x = file("src/main/res/$lang/strings.xml").readText()

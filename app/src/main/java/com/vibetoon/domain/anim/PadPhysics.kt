@@ -752,6 +752,14 @@ object PhysIo {
     const val TAB_SEG = 2
     const val TAB_BREATH = 3
 
+    /** 0.8.28: порядок разделов окна: «Маятник» первым (открывается сразу), «Вход» и «Выход» рядом, затем «Дыхание». */
+    val TAB_ORDER = intArrayOf(TAB_SEG, TAB_IN, TAB_OUT, TAB_BREATH)
+    const val TAB_FIRST = TAB_SEG
+
+    /** 0.8.28: заголовок таблицы выхода: номер - только когда выходов несколько (один выход - без лишнего «1»). */
+    fun outTitle(word: String, index: Int, count: Int, padName: String?): String =
+        word + (if (count > 1) " ${index + 1}" else "") + (padName?.let { " · $it" } ?: "")
+
     /** 0.8.27: размах «Дыхания» при включении (половина полуоси - заметно, но без упора в край). */
     const val BREATH_ON = 0.5f
     /** 0.8.27: темпы «Медленно / Обычно / Быстро», циклов в минуту. */
