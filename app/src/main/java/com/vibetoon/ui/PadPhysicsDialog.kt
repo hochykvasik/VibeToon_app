@@ -258,6 +258,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val plan = CurveEditorLayout.plan(maxWidth.value, maxHeight.value)
+            val boxH = maxHeight
             // 0.8.27: высоты не складываются сверх окна: мини-холст - остаток после таймлайна (слева) или доля высоты,
             // настройки - весь остаток (раньше в портрете телефона 0.8·график + таймлайн + настройки выходили за окно)
             if (plan.mode == CurveEditorLayout.Mode.SIDE) Row(Modifier.height(maxHeight), horizontalArrangement = Arrangement.spacedBy(CurveEditorLayout.GAP_DP.dp)) {
@@ -267,7 +268,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
                 settings(Modifier.width(plan.panelWidthDp.dp).fillMaxSize())
             } else Column(Modifier.height(maxHeight)) {
-                val canvasH = PhysDialogLayout.stackCanvas(plan.graphHeightDp, maxHeight.value)
+                val canvasH = PhysDialogLayout.stackCanvas(plan.graphHeightDp, boxH.value)
                 canvasView(Modifier.fillMaxWidth().height(canvasH.dp))
                 timeline(Modifier.fillMaxWidth())
                 settings(Modifier.fillMaxWidth().weight(1f))
