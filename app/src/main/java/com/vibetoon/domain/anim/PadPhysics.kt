@@ -55,15 +55,38 @@ data class PhysGroup(
     /** Вес входа по X и по Y (−2..2; 0 - ось не раскачивает). */
     val inX: Float = 1f,
     val inY: Float = 1f,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    /**
+     * 0.8.27: «Тип» оси входа (как столбец Type входа в Live2D): куда ось качает корень - 0 «влево-вправо» (X цепочки),
+     * 1 «вверх-вниз» (Y цепочки). По умолчанию X оси -> X цепочки, Y -> Y (как в 0.8.25). Ползунку можно задать
+     * «вверх-вниз» - тогда его движение раскачивает цепочку по вертикали.
+     */
+    val inXDir: Int = 0,
+    val inYDir: Int = 1,
+    /**
+     * 0.8.27: вход «Дыхание» (как Breath в Live2D): плавный цикл sin, сам, без ключей. [breath] - размах (доли полуоси,
+     * минус - отражение; 0 - выключено), [breathDir] - тип (0 «влево-вправо», 1 «вверх-вниз»), [breathRate] - скорость,
+     * циклов в минуту ([PhysMath.BREATH_MIN]..[PhysMath.BREATH_MAX]). Дыхание приходит на выходы целиком (а не только
+     * отставанием, как движение контроллера): своего вида у дыхания нет - выход и есть «вдох-выдох».
+     */
+    val breath: Float = 0f,
+    val breathDir: Int = 0,
+    val breathRate: Float = PhysMath.BREATH_DEF
 ) {
-    /** Расчёт движения тот же (вход, веса, звенья, вкл.) - отличаются только выходы или имя: кэш расчёта годен. */
-    fun sameDynamics(o: PhysGroup): Boolean = input == o.input && inX == o.inX && inY == o.inY && enabled == o.enabled && segs == o.segs
+    /** Расчёт движения тот же (вход, веса, типы, дыхание, звенья, вкл.) - отличаются только выходы или имя: кэш годен. */
+    fun sameDynamics(o: PhysGroup): Boolean = input == o.input && inX == o.inX && inY == o.inY && enabled == o.enabled && segs == o.segs &&
+        inXDir == o.inXDir && inYDir == o.inYDir && breath == o.breath && breathDir == o.breathDir && breathRate == o.breathRate
 
     fun clean(): PhysGroup = PhysGroup(id, name.take(PhysMath.MAX_NAME), input,
         segs.take(PhysMath.MAX_SEGS).map { it.clean() }.ifEmpty { listOf(PhysSeg()) },
         outs.take(PhysMath.MAX_OUTS).map { it.clean() },
-        PhysMath.clampF(inX, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), PhysMath.clampF(inY, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), enabled)
+        PhysMath.clampF(inX, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), PhysMath.clampF(inY, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), enabled,
+        if (inXDir == 1) 1 else 0, if (inYDir == 0) 0 else 1,
+        PhysMath.clampF(breath, -PhysMath.MAX_IN, PhysMath.MAX_IN, 0f), if (breathDir == 1) 1 else 0,
+        PhysMath.clampF(breathRate, PhysMath.BREATH_MIN, PhysMath.BREATH_MAX, PhysMath.BREATH_DEF))
+
+    /** Есть вход «Дыхание». */
+    val breathing: Boolean get() = breath != 0f
 }
 
 object PhysMath {
@@ -82,6 +105,10 @@ object PhysMath {
     const val MAX_SEGS = 3
     const val MAX_OUTS = 8
     const val MAX_NAME = 40
+    /** 0.8.27: скорость «Дыхания», циклов в минуту: медленно 4 (15 с на цикл) .. быстро 60 (1 с); по умолчанию 15 (4 с). */
+    const val BREATH_MIN = 4f
+    const val BREATH_MAX = 60f
+    const val BREATH_DEF = 15f
     /** Кадров в кэше расчёта не больше (дальше - последний посчитанный кадр). */
     const val MAX_FRAMES = 100_000
     /** Чисел в кэше отставаний не больше (~8 МБ): много групп - меньше кадров в кэше (см. [maxFrames]). */
@@ -111,6 +138,39 @@ object PhysMath {
     /** Вход на оси (значение оси 0..1) -> положение корня: центр оси - 0, края - ±вес. +Y (v -> 1) - вверх. */
     fun root(axisValue: Float, weight: Float): Float = (ParamPadMath.clamp01(axisValue) - 0.5f) * 2f * weight
 
+    /**
+     * 0.8.27: корень от контроллера по компоненте [comp] цепочки (0 - X, 1 - Y): оси входа складываются по своим «Типам».
+     * [hasY] - у контроллера есть ось Y (у ползунка нет: его Y не качает цепочку).
+     */
+    fun ctrlRoot(g: PhysGroup, u: Float, v: Float, hasY: Boolean, comp: Int): Float {
+        var r = 0f
+        if (g.inXDir == comp) r += root(u, g.inX)
+        if (hasY && g.inYDir == comp) r += root(v, g.inY)
+        return r
+    }
+
+    /** 0.8.27: «Дыхание» по компоненте [comp] в момент [tSec] (секунды от кадра 0): размах·sin(2π·скорость/60·t). */
+    fun breathAt(g: PhysGroup, tSec: Float, comp: Int): Float {
+        if (g.breath == 0f || g.breathDir != comp || !tSec.isFinite()) return 0f
+        return g.breath * kotlin.math.sin(breathPhase(g, tSec))
+    }
+
+    /** Скорость «Дыхания» по компоненте (производная) - старт цепочки без толчка. */
+    fun breathVel(g: PhysGroup, tSec: Float, comp: Int): Float {
+        if (g.breath == 0f || g.breathDir != comp || !tSec.isFinite()) return 0f
+        val w = (2.0 * Math.PI).toFloat() * g.breathRate / 60f
+        return g.breath * w * kotlin.math.cos(breathPhase(g, tSec))
+    }
+
+    /** Фаза в пределах одного цикла (точно и на больших t: без потери точности float). */
+    private fun breathPhase(g: PhysGroup, tSec: Float): Float {
+        val cycles = tSec.toDouble() * g.breathRate / 60.0
+        return ((cycles - kotlin.math.floor(cycles)) * 2.0 * Math.PI).toFloat()
+    }
+
+    /** Секунд в цикле «Дыхания». */
+    fun breathPeriod(g: PhysGroup): Float = 60f / clampF(g.breathRate, BREATH_MIN, BREATH_MAX, BREATH_DEF)
+
     /** Подшагов на кадр при [fps]: шаг не больше [DT], не больше [MAX_SUB]. */
     fun substeps(fps: Int): Int {
         val f = fps.coerceIn(1, 240)
@@ -118,18 +178,42 @@ object PhysMath {
         return n.coerceIn(1, MAX_SUB)
     }
 
-    /** Выходная ось: значение оси + добавка физики, в 0..1. */
-    fun output(base: Float, lag: Float, scale: Float): Float = ParamPadMath.clamp01(base + 0.5f * scale * (if (lag.isFinite()) lag else 0f))
+    /** Выходная ось: значение оси + добавка физики, в 0..1 (у края - мягко, см. [softAdd]). */
+    fun output(base: Float, lag: Float, scale: Float): Float = softAdd(base, 0.5f * scale * (if (lag.isFinite()) lag else 0f))
+
+    /** Доля запаса до края оси, которую добавка проходит как есть; дальше - плавное приближение к краю. */
+    const val SOFT_KNEE = 0.7f
+
+    /**
+     * 0.8.27: значение оси [base] + добавка физики [d] в 0..1 без ступеньки у края. Пока добавка меньше [SOFT_KNEE] запаса
+     * до края - как есть; дальше плавно (экспонента, без излома) подходит к краю и не пересекает его. Покой (d = 0) не
+     * меняется. Раньше большой размах (влияние 178 %) упирался в край ступенькой - прядь «прилипала» и дёргалась.
+     */
+    fun softAdd(base: Float, d: Float): Float {
+        val b = ParamPadMath.clamp01(base)
+        if (!d.isFinite() || d == 0f) return b
+        val h = if (d > 0f) 1f - b else b           // запас до края в сторону добавки
+        if (h <= 1e-6f) return b
+        val a = kotlin.math.abs(d)
+        val knee = SOFT_KNEE * h
+        if (a > knee && a - knee > 16f * (h - knee)) return if (d > 0f) 1f else 0f   // упор: ровно край
+        val m = if (a <= knee) a else knee + (h - knee) * (1f - kotlin.math.exp(-(a - knee) / (h - knee)))
+        return ParamPadMath.clamp01(if (d > 0f) b + m else b - m)
+    }
 
     /** Номер звена выхода: −1 или за краем - последнее. */
     fun segOf(o: PhysOut, n: Int): Int = if (o.seg < 0 || o.seg >= n) n - 1 else o.seg
 
-    /** Группа может действовать: включена, есть вход, звенья и выходы. */
-    fun active(g: PhysGroup, pads: List<ParamPad>): Boolean = g.enabled && g.segs.isNotEmpty() && g.outs.isNotEmpty() && pads.any { it.id == g.input }
+    /** Группа может действовать: включена, есть вход (контроллер или «Дыхание»), звенья и выходы. */
+    fun active(g: PhysGroup, pads: List<ParamPad>): Boolean = g.enabled && g.segs.isNotEmpty() && g.outs.isNotEmpty() && (g.breathing || pads.any { it.id == g.input })
 
-    /** Новая группа: вход [input], одно звено, выходы X и Y на [target] (если у цели одна ось - только X). */
-    fun create(id: Int, name: String, input: Int, target: ParamPad?): PhysGroup {
-        val outs = if (target == null) emptyList() else listOfNotNull(PhysOut(target.id, 0, 0), if (target.y.divisions > 0) PhysOut(target.id, 1, 1) else null)
+    /**
+     * Новая группа: вход [input], одно звено, выходы X и Y на [target] (если у цели одна ось - только X). 0.8.27: выход Y
+     * берёт «вверх-вниз», только если у входа есть ось Y ([inputHasY]); иначе он «влево-вправо» (иначе стоял бы).
+     */
+    fun create(id: Int, name: String, input: Int, target: ParamPad?, inputHasY: Boolean = true): PhysGroup {
+        val outs = if (target == null) emptyList() else listOfNotNull(PhysOut(target.id, 0, 0),
+            if (target.y.divisions > 0 && inputHasY) PhysOut(target.id, 1, 1) else null)
         return PhysGroup(id, name, input, listOf(PhysSeg()), outs)
     }
 }
@@ -146,13 +230,17 @@ object PhysCore {
         }
     }
 
-    /** Покой: все звенья на корне ([rx], [ry]), скорости и отставания - ноль. */
-    fun reset(st: FloatArray, base: Int, n: Int, rx: Float, ry: Float) {
+    /**
+     * Покой: все звенья на корне ([rx], [ry]), отставания - ноль. [vx], [vy] - скорость корня в этот момент (0.8.27:
+     * «Дыхание» с кадра 0 уже движется - звенья стартуют вместе с ним, без толчка на первом шаге).
+     */
+    fun reset(st: FloatArray, base: Int, n: Int, rx: Float, ry: Float, vx: Float = 0f, vy: Float = 0f) {
         st[base] = rx; st[base + 1] = ry
         for (i in 0 until n) {
             val o = base + 2 + i * PhysMath.SEG_STRIDE
             st[o] = rx; st[o + 1] = ry; st[o + 2] = rx; st[o + 3] = ry
             for (k in 4 until PhysMath.SEG_STRIDE) st[o + k] = 0f
+            st[o + 4] = vx; st[o + 5] = vy
         }
     }
 
@@ -226,6 +314,10 @@ class PadDrive {
     private var ids = IntArray(8)
     private var us = FloatArray(8)
     private var vs = FloatArray(8)
+    // 0.8.27: значения осей до добавки физики - мягкий край считается от них (PhysMath.softAdd)
+    private var bu = FloatArray(8)
+    private var bv = FloatArray(8)
+    private var added = BooleanArray(8)
     var size = 0
         private set
 
@@ -237,10 +329,13 @@ class PadDrive {
     fun put(id: Int, u: Float, v: Float) {
         var i = slot(id)
         if (i < 0) {
-            if (size == ids.size) { ids = ids.copyOf(size * 2); us = us.copyOf(size * 2); vs = vs.copyOf(size * 2) }
+            if (size == ids.size) {
+                val n = size * 2
+                ids = ids.copyOf(n); us = us.copyOf(n); vs = vs.copyOf(n); bu = bu.copyOf(n); bv = bv.copyOf(n); added = added.copyOf(n)
+            }
             i = size++; ids[i] = id
         }
-        us[i] = u; vs[i] = v
+        us[i] = u; vs[i] = v; bu[i] = u; bv[i] = v; added[i] = false
     }
 
     /** Прибавить [d] к оси [axis] контроллера [p] (первое касание - от его значения на кадре [frame]). */
@@ -248,10 +343,16 @@ class PadDrive {
         var i = slot(p.id)
         if (i < 0) { put(p.id, p.x.valueAt(frame), p.y.valueAt(frame)); i = size - 1 }
         if (axis == 0) us[i] += d else vs[i] += d
+        added[i] = true
     }
 
-    /** Все оси - в 0..1. */
-    fun clamp() { for (i in 0 until size) { us[i] = ParamPadMath.clamp01(us[i]); vs[i] = ParamPadMath.clamp01(vs[i]) } }
+    /** Все оси - в 0..1; оси с добавкой физики - мягко у края (без ступеньки, покой не меняется). */
+    fun clamp() {
+        for (i in 0 until size) {
+            if (added[i]) { us[i] = PhysMath.softAdd(bu[i], us[i] - bu[i]); vs[i] = PhysMath.softAdd(bv[i], vs[i] - bv[i]) }
+            else { us[i] = ParamPadMath.clamp01(us[i]); vs[i] = ParamPadMath.clamp01(vs[i]) }
+        }
+    }
 
     fun has(id: Int): Boolean = slot(id) >= 0
 
@@ -259,11 +360,14 @@ class PadDrive {
     fun remove(id: Int) {
         val i = slot(id); if (i < 0) return
         val last = size - 1
-        ids[i] = ids[last]; us[i] = us[last]; vs[i] = vs[last]; size = last
+        ids[i] = ids[last]; us[i] = us[last]; vs[i] = vs[last]; bu[i] = bu[last]; bv[i] = bv[last]; added[i] = added[last]; size = last
     }
 
     /** Скопировать записи из [o] (без выделений, если ёмкости хватает). */
-    fun copyFrom(o: PadDrive) { clear(); for (i in 0 until o.size) put(o.ids[i], o.us[i], o.vs[i]) }
+    fun copyFrom(o: PadDrive) {
+        clear()
+        for (i in 0 until o.size) { put(o.ids[i], o.us[i], o.vs[i]); bu[size - 1] = o.bu[i]; bv[size - 1] = o.bv[i]; added[size - 1] = o.added[i] }
+    }
     fun u(p: ParamPad, frame: Float): Float { val i = slot(p.id); return if (i >= 0) us[i] else p.x.valueAt(frame) }
     fun v(p: ParamPad, frame: Float): Float { val i = slot(p.id); return if (i >= 0) vs[i] else p.y.valueAt(frame) }
 
@@ -292,7 +396,8 @@ class PhysEval {
     private var stride = 0                    // чисел на кадр в [lags]
     private var lags = FloatArray(0)
     private var cur = -1                      // последний посчитанный кадр
-    private val inPads = arrayOfNulls<ParamPad>(PhysMath.MAX_GROUPS)
+    private val inPads = arrayOfNulls<ParamPad>(PhysMath.MAX_GROUPS)   // null - только «Дыхание»
+    private val hasY = BooleanArray(PhysMath.MAX_GROUPS)
     /** Посчитано кадров с последнего сброса (для тестов «повтор и перемотка назад не считают заново»). */
     var framesComputed = 0L
         private set
@@ -315,7 +420,7 @@ class PhysEval {
         }
         groups = list
         if (same) {
-            for (k in 0 until nAct) inPads[k] = padOf(pads, list[active[k]].input)
+            for (k in 0 until nAct) { val p = padOf(pads, list[active[k]].input); inPads[k] = p; hasY[k] = p != null && p.y.divisions > 0 }
             return nAct
         }
         resets++
@@ -328,8 +433,8 @@ class PhysEval {
             val g = list[i]
             val p = padOf(pads, g.input)
             axes[i * 2] = p?.x; axes[i * 2 + 1] = p?.y
-            if (p == null || !g.enabled || g.segs.isEmpty() || g.outs.isEmpty()) continue
-            active[nAct] = i; inPads[nAct] = p
+            if ((p == null && !g.breathing) || !g.enabled || g.segs.isEmpty() || g.outs.isEmpty()) continue
+            active[nAct] = i; inPads[nAct] = p; hasY[nAct] = p != null && p.y.divisions > 0
             PhysCore.coef(g.segs, cf, nAct * PhysMath.MAX_SEGS * PhysMath.COEF)
             nAct++
         }
@@ -339,8 +444,15 @@ class PhysEval {
         return nAct
     }
 
-    private fun rootX(k: Int, f: Float): Float = PhysMath.root(inPads[k]!!.x.valueAt(f), dyn[active[k]]!!.inX)
-    private fun rootY(k: Int, f: Float): Float = PhysMath.root(inPads[k]!!.y.valueAt(f), dyn[active[k]]!!.inY)
+    /** Корень от контроллера (без «Дыхания») - от него считается отставание выходов. */
+    private fun ctrl(k: Int, f: Float, comp: Int): Float {
+        val p = inPads[k] ?: return 0f
+        return PhysMath.ctrlRoot(dyn[active[k]]!!, p.x.valueAt(f), p.y.valueAt(f), hasY[k], comp)
+    }
+    private fun sec(f: Float): Float = f / fps.coerceIn(1, 240)
+    /** Полный корень: контроллер + «Дыхание» на (дробном) кадре [f]. */
+    private fun rootX(k: Int, f: Float): Float = ctrl(k, f, 0) + PhysMath.breathAt(dyn[active[k]]!!, sec(f), 0)
+    private fun rootY(k: Int, f: Float): Float = ctrl(k, f, 1) + PhysMath.breathAt(dyn[active[k]]!!, sec(f), 1)
 
     private fun store(frame: Int) {
         val need = (frame + 1) * stride
@@ -348,7 +460,9 @@ class PhysEval {
         if (lags.size < need) lags = lags.copyOf(maxOf(need, minOf(maxOf(lags.size * 2, 64 * stride), (PhysMath.maxFrames(stride) + 1) * stride)))
         val f = frame.toFloat()
         for (k in 0 until nAct) {
-            val rx = rootX(k, f); val ry = rootY(k, f)
+            // выход - положение звена относительно корня КОНТРОЛЛЕРА: его движение приходит отставанием (свой вид у него
+            // уже есть - формы контроллера), «Дыхание» - целиком (своего вида у дыхания нет)
+            val rx = ctrl(k, f, 0); val ry = ctrl(k, f, 1)
             val n = dyn[active[k]]!!.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
             val base = k * PhysMath.GROUP_STRIDE
             val o = frame * stride + k * PhysMath.MAX_SEGS * 2
@@ -362,7 +476,11 @@ class PhysEval {
         val sub = PhysMath.substeps(fps)
         val dt = 1f / fps.coerceIn(1, 240) / sub
         if (cur < 0) {
-            for (k in 0 until nAct) PhysCore.reset(st, k * PhysMath.GROUP_STRIDE, dyn[active[k]]!!.segs.size.coerceAtMost(PhysMath.MAX_SEGS), rootX(k, 0f), rootY(k, 0f))
+            for (k in 0 until nAct) {
+                val g = dyn[active[k]]!!
+                PhysCore.reset(st, k * PhysMath.GROUP_STRIDE, g.segs.size.coerceAtMost(PhysMath.MAX_SEGS), rootX(k, 0f), rootY(k, 0f),
+                    PhysMath.breathVel(g, 0f, 0), PhysMath.breathVel(g, 0f, 1))
+            }
             cur = 0; framesComputed++; store(0)
         }
         while (cur < frame) {
@@ -440,53 +558,74 @@ class PhysLive {
     private var n = 0
     private var rx = 0f
     private var ry = 0f
+    // 0.8.27: корень от контроллера (без «Дыхания») - от него отставание выходов; время пробы для «Дыхания»
+    private var cx = 0f
+    private var cy = 0f
+    private var hasY = true
+    private var t = 0f
     /** Подшагов с начала (тесты). */
     var steps = 0L
         private set
 
-    /** Начать с покоя: группа [g], вход в точке (u, v). */
-    fun reset(g: PhysGroup, u: Float, v: Float) {
-        group = g; n = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS)
+    /** Начать с покоя: группа [g], вход в точке (u, v); [inputHasY] - у контроллера входа есть ось Y. */
+    fun reset(g: PhysGroup, u: Float, v: Float, inputHasY: Boolean = true) {
+        group = g; n = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS); hasY = inputHasY; t = 0f
         PhysCore.coef(g.segs, cf, 0)
-        rx = PhysMath.root(u, g.inX); ry = PhysMath.root(v, g.inY)
-        PhysCore.reset(st, 0, n, rx, ry)
+        cx = PhysMath.ctrlRoot(g, u, v, hasY, 0); cy = PhysMath.ctrlRoot(g, u, v, hasY, 1)
+        rx = cx + PhysMath.breathAt(g, 0f, 0); ry = cy + PhysMath.breathAt(g, 0f, 1)
+        PhysCore.reset(st, 0, n, rx, ry, PhysMath.breathVel(g, 0f, 0), PhysMath.breathVel(g, 0f, 1))
+        lu = u; lv = v
     }
+    private var lu = 0.5f
+    private var lv = 0.5f
 
     /** Те же звенья с новыми настройками - без сброса качания (ползунки в окне). */
     fun retune(g: PhysGroup) {
-        if (group == null || g.segs.size != group!!.segs.size) { reset(g, rx / (2f * nz(g.inX)) + 0.5f, ry / (2f * nz(g.inY)) + 0.5f); return }
+        val old = group
+        if (old == null || g.segs.size != old.segs.size || g.inXDir != old.inXDir || g.inYDir != old.inYDir) { reset(g, lu, lv, hasY); return }
         group = g; PhysCore.coef(g.segs, cf, 0)
     }
-
-    private fun nz(v: Float) = if (kotlin.math.abs(v) < 1e-4f) 1f else v
 
     /** Прошло [dtSec] секунд, вход сейчас в точке (u, v). Возвращает число подшагов. */
     fun tick(u: Float, v: Float, dtSec: Float): Int {
         val g = group ?: return 0
-        val nx = PhysMath.root(u, g.inX); val ny = PhysMath.root(v, g.inY)
+        lu = u; lv = v
+        val ncx = PhysMath.ctrlRoot(g, u, v, hasY, 0); val ncy = PhysMath.ctrlRoot(g, u, v, hasY, 1)
         if (!(dtSec > 0f) || dtSec > PhysMath.LIVE_GAP || !dtSec.isFinite()) {
             // пауза (окно свёрнуто, кадр не рисовался) или неверный dt: цепочка - к новому корню без толчка
-            PhysCore.reseat(st, 0, n, nx, ny); rx = nx; ry = ny
+            cx = ncx; cy = ncy
+            rx = cx + PhysMath.breathAt(g, t, 0); ry = cy + PhysMath.breathAt(g, t, 1)
+            PhysCore.reseat(st, 0, n, rx, ry)
             return 0
         }
         val dt = minOf(dtSec, PhysMath.LIVE_MAX_DT)
         val sub = kotlin.math.ceil(dt / PhysMath.DT - 1e-4f).toInt().coerceIn(1, PhysMath.MAX_SUB)
         val h = dt / sub
-        val x0 = rx; val y0 = ry
+        val x0 = cx; val y0 = cy; val t0 = t
         for (s in 1..sub) {
-            val t = s.toFloat() / sub
-            PhysCore.step(st, 0, cf, 0, n, x0 + (nx - x0) * t, y0 + (ny - y0) * t, h)
+            val a = s.toFloat() / sub
+            val ts = t0 + h * s
+            PhysCore.step(st, 0, cf, 0, n, x0 + (ncx - x0) * a + PhysMath.breathAt(g, ts, 0), y0 + (ncy - y0) * a + PhysMath.breathAt(g, ts, 1), h)
         }
-        rx = nx; ry = ny
+        t = t0 + dt
+        cx = ncx; cy = ncy
+        rx = cx + PhysMath.breathAt(g, t, 0); ry = cy + PhysMath.breathAt(g, t, 1)
         steps += sub
         return sub
     }
 
-    fun lag(seg: Int, comp: Int): Float = if (group == null) 0f else PhysCore.lag(st, 0, seg.coerceIn(0, n - 1), comp, rx, ry)
+    /** Выход звена: положение относительно корня контроллера (движение контроллера - отставанием, «Дыхание» - целиком). */
+    fun lag(seg: Int, comp: Int): Float = if (group == null) 0f else PhysCore.lag(st, 0, seg.coerceIn(0, n - 1), comp, cx, cy)
     fun pos(seg: Int, comp: Int): Float = if (group == null) 0f else PhysCore.pos(st, 0, seg.coerceIn(0, n - 1), comp)
+    /** Корень сейчас (контроллер + «Дыхание»). */
     val rootX: Float get() = rx
     val rootY: Float get() = ry
+    /** 0.8.27: корень от контроллера (без «Дыхания») - от него отставание (схема цепочки). */
+    val ctrlX: Float get() = cx
+    val ctrlY: Float get() = cy
     val segments: Int get() = n
+    /** Секунд пробы (для «Дыхания»). */
+    val time: Float get() = t
 
     /** Выходы группы на текущем шаге -> [out] (значения целей на кадре [frame] + добавка). */
     fun drive(pads: List<ParamPad>, frame: Float, out: PadDrive) {
@@ -549,8 +688,9 @@ object PhysEdit {
 
     /** Новая группа (null - лимит групп или нет входа). */
     fun add(groups: List<PhysGroup>, pads: List<ParamPad>, input: Int, target: Int, name: String): List<PhysGroup>? {
-        if (groups.size >= PhysMath.MAX_GROUPS || pads.none { it.id == input }) return null
-        return groups + PhysMath.create(nextId(groups), name, input, pads.firstOrNull { it.id == target && it.id != input })
+        if (groups.size >= PhysMath.MAX_GROUPS) return null
+        val inp = pads.firstOrNull { it.id == input } ?: return null
+        return groups + PhysMath.create(nextId(groups), name, input, pads.firstOrNull { it.id == target && it.id != input }, inp.y.divisions > 0)
     }
 
     fun update(groups: List<PhysGroup>, id: Int, f: (PhysGroup) -> PhysGroup): List<PhysGroup> {
@@ -567,9 +707,11 @@ object PhysEdit {
         var changed = false
         val out = ArrayList<PhysGroup>(groups.size)
         for (g in groups) {
-            if (g.input !in padIds) { changed = true; continue }
+            // 0.8.27: группа с «Дыханием» без контроллера входа остаётся (дыхание - тоже вход)
+            val noInput = g.input !in padIds
+            if (noInput && !g.breathing) { changed = true; continue }
             val outs = g.outs.filter { it.pad in padIds }
-            if (outs.size != g.outs.size) { changed = true; out += g.copy(outs = outs) } else out += g
+            if (outs.size != g.outs.size || (noInput && g.input != PhysIo.NO_PAD)) { changed = true; out += g.copy(input = if (noInput) PhysIo.NO_PAD else g.input, outs = outs) } else out += g
         }
         return if (changed) out else groups
     }
@@ -606,6 +748,16 @@ object PhysEdit {
 object PhysIo {
     const val TAB_IN = 0
     const val TAB_OUT = 1
+    /** 0.8.27: разделы «Маятник» и «Дыхание». */
+    const val TAB_SEG = 2
+    const val TAB_BREATH = 3
+
+    /** 0.8.27: размах «Дыхания» при включении (половина полуоси - заметно, но без упора в край). */
+    const val BREATH_ON = 0.5f
+    /** 0.8.27: темпы «Медленно / Обычно / Быстро», циклов в минуту. */
+    val BREATH_PACES = floatArrayOf(8f, 15f, 30f)
+    /** Номер темпа для скорости [rate] или -1 (своя скорость). */
+    fun breathPace(rate: Float): Int { for (i in BREATH_PACES.indices) if (kotlin.math.abs(BREATH_PACES[i] - rate) < 0.25f) return i; return -1 }
 
     /** Состояние связки «вход → выход» для подсказки окна (не мёртвые настройки, а что мешает физике работать). */
     const val OK = 0
@@ -613,6 +765,43 @@ object PhysIo {
     const val NO_OUTPUT = 2
     const val NO_EFFECT = 3
     const val SAME_AXIS = 4
+    /** 0.8.27: выход берёт компоненту цепочки, которую ничто не качает (ползунок «влево-вправо», выход «вверх-вниз»). */
+    const val DEAD_OUT = 5
+
+    /** 0.8.27: вход без контроллера (только «Дыхание»). */
+    const val NO_PAD = -1
+
+    /** 0.8.27: «Тип» оси входа [axis]: 0 «влево-вправо», 1 «вверх-вниз». */
+    fun inType(g: PhysGroup, axis: Int): Int = if (axis == 1) g.inYDir else g.inXDir
+    fun withInType(g: PhysGroup, axis: Int, type: Int): PhysGroup = (if (axis == 1) g.copy(inYDir = type) else g.copy(inXDir = type)).clean()
+
+    /** 0.8.27: «Дыхание»: влияние (размах), отражение, тип, скорость (циклов в минуту). */
+    fun breathEffect(g: PhysGroup): Float = kotlin.math.abs(g.breath)
+    fun breathReflect(g: PhysGroup): Boolean = g.breath < 0f
+    fun withBreath(g: PhysGroup, effect: Float, reflect: Boolean): PhysGroup {
+        val e = PhysMath.clampF(effect, 0f, PhysMath.MAX_IN, 0f)
+        return g.copy(breath = if (reflect) -e else e).clean()
+    }
+    fun withBreathType(g: PhysGroup, type: Int): PhysGroup = g.copy(breathDir = type).clean()
+    fun withBreathRate(g: PhysGroup, rate: Float): PhysGroup = g.copy(breathRate = rate).clean()
+
+    /** Компоненту [comp] цепочки что-то качает: ось контроллера своим «Типом» или «Дыхание». */
+    fun driven(g: PhysGroup, inp: ParamPad?, comp: Int): Boolean {
+        val axes = inputAxes(inp)
+        if (axes >= 1 && g.inX != 0f && g.inXDir == comp) return true
+        if (axes >= 2 && g.inY != 0f && g.inYDir == comp) return true
+        return g.breath != 0f && g.breathDir == comp
+    }
+
+    /** Выходы на неподвижную компоненту - на другую (если её что-то качает). Без изменений - тот же объект. */
+    fun fixDead(g: PhysGroup, pads: List<ParamPad>): PhysGroup {
+        val inp = pads.firstOrNull { it.id == g.input }
+        var changed = false
+        val outs = g.outs.map { o ->
+            if (!driven(g, inp, o.comp) && driven(g, inp, 1 - o.comp)) { changed = true; o.copy(comp = 1 - o.comp) } else o
+        }
+        return if (changed) g.copy(outs = outs) else g
+    }
 
     private fun w(g: PhysGroup, axis: Int): Float = if (axis == 1) g.inY else g.inX
 
@@ -654,13 +843,18 @@ object PhysIo {
      * пишет в ту же ось, что и вход (вход берётся по ключам - такой выход только сдвигает вход, путает).
      */
     fun issue(g: PhysGroup, pads: List<ParamPad>): Int {
-        val inp = pads.firstOrNull { it.id == g.input } ?: return NO_INPUT
+        val inp = pads.firstOrNull { it.id == g.input }
+        if (inp == null && !g.breathing) return NO_INPUT
         if (g.outs.none { o -> pads.any { it.id == o.pad } }) return NO_OUTPUT
         val axes = inputAxes(inp)
-        if (inEffect(g, 0) == 0f && (axes < 2 || inEffect(g, 1) == 0f)) return NO_EFFECT
-        if (g.outs.any { it.pad == g.input }) return SAME_AXIS
+        if (!g.breathing && inEffect(g, 0) == 0f && (axes < 2 || inEffect(g, 1) == 0f)) return NO_EFFECT
+        if (g.outs.any { o -> pads.any { it.id == o.pad } && !driven(g, inp, o.comp) }) return DEAD_OUT
+        if (inp != null && g.outs.any { it.pad == g.input }) return SAME_AXIS
         return OK
     }
+
+    /** 0.8.27: выход [o] стоит - его компоненту ничто не качает. */
+    fun deadOut(g: PhysGroup, o: PhysOut, pads: List<ParamPad>): Boolean = !driven(g, pads.firstOrNull { it.id == g.input }, o.comp)
 
     /** Звено выхода по номеру для показа (1..n). */
     fun segNumber(o: PhysOut, n: Int): Int = PhysMath.segOf(o, n.coerceAtLeast(1)) + 1

@@ -4909,6 +4909,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun texQuad(id: Int): FloatArray? = scene?.texQuad(id)
 
     private fun pushScene() {
+        padSceneStamp++   // 0.8.27: «идёт правка форм» (padPhysSkip) - заново на каждую сборку
         refreshGridView()
         // 0.8.10 (Бета): сетка создана/изменена при открытом 2D-контроллере - начало правки приводится к новым сеткам
         // сразу (правка новой сетки попадёт в ключ, незаписанная правка других слоёв не теряется); проверка - одна ссылка
@@ -17244,10 +17245,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun layerSize(id: Int): Pair<Float, Float>? = layers.firstOrNull { it.id == id }?.let { it.width.toFloat() to it.height.toFloat() }
 
     /** Смещения вершин слоя с учётом ручных правок вершин и пинов на кадре. */
-    private fun fullMeshOffsets(id: Int, m: Mesh, frame: Int, fx: Boolean): FloatArray {
+    private fun fullMeshOffsets(id: Int, m: Mesh, frame: Int, fx: Boolean, withPads: Boolean = true): FloatArray {
         val v0 = brushLive?.takeIf { it.first == id && it.second.size == m.count * 2 }?.second ?: MeshMath.offsets(id, m, frame, base, _animation.value, fx, meshTrackCache)
         // 0.8.8 (Бета): + ΔV 2D-контроллеров слоя (V = V0 + ΔV, без накопления); выключено или контроллеров нет - как в 0.8.7
-        val pad = _padBeta.value && _pads.value.isNotEmpty()
+        // 0.8.27: [withPads] = false - PIN(V0) без форм контроллеров (мини-холст окна «Физика» прибавляет их сам)
+        val pad = _padBeta.value && _pads.value.isNotEmpty() && withPads
         val pins = pinLayers[id] ?: return if (pad) withPadDelta(id, m, frame, v0) else v0
         val (w, h) = layerSize(id) ?: return if (pad) withPadDelta(id, m, frame, v0) else v0
         val poff = PuppetMath.offsets(id, pins.size, frame, base, _animation.value, fx)
@@ -19653,14 +19655,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * 0.8.25 (Бета): значения осей контроллеров с добавкой физики на кадре [frame] или null (физики нет / выключена).
-     * Одна запись на кадр (слои сцены берут готовую). Контроллер, открытый в панели для правки форм, физика не двигает:
-     * форма узла правится и записывается в точных значениях осей.
+     * Одна запись на кадр (слои сцены берут готовую).
+     * 0.8.27: физика больше не выключается, когда открыта панель контроллера или окно «Физика»: раньше контроллер панели
+     * стоял без физики всё время, пока панель открыта (и на Play) - физика «работала через раз», в зависимости от того,
+     * какой контроллер выбран. Теперь без физики только контроллер, у слоёв которого идёт незаписанная правка форм (форма
+     * узла правится в точных значениях осей), и только на паузе - см. [padPhysSkip].
      */
     private fun padDrive(frame: Int): com.vibetoon.domain.anim.PadDrive? {
         if (!_padBeta.value) return null
         val groups = _padPhys.value
         if (groups.isEmpty()) return null
-        return padPhysFrames.at(_pads.value, groups, _animation.value.settings.fps, frame, if (padHoldMesh() && !_padPhysOpen.value) _padActive.value else Int.MIN_VALUE)
+        return padPhysFrames.at(_pads.value, groups, _animation.value.settings.fps, frame, padPhysSkip())
+    }
+
+    /** 0.8.27: номер сборки сцены (pushScene) - проверка «идёт правка форм» считается один раз на сборку. */
+    private var padSceneStamp = 0L
+    private var padSkipStamp = -1L
+    private var padSkipVal = Int.MIN_VALUE
+
+    /**
+     * 0.8.27: контроллер без физики или Int.MIN_VALUE. Никогда на Play, при открытом окне «Физика» и при закрытой панели;
+     * иначе - контроллер панели, только если у его слоёв есть незаписанная правка (ADD KEY запишет её в узел точно).
+     */
+    private fun padPhysSkip(): Int {
+        if (_playing.value || _padPhysOpen.value || !padHoldMesh()) return Int.MIN_VALUE
+        if (padSkipStamp != padSceneStamp) {
+            padSkipStamp = padSceneStamp
+            padSkipVal = if (padHasPending()) _padActive.value else Int.MIN_VALUE
+        }
+        return padSkipVal
     }
 
     private fun padById(id: Int): com.vibetoon.domain.anim.ParamPad? = _pads.value.firstOrNull { it.id == id }
@@ -19719,21 +19742,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * 0.8.25: данные мини-холста группы [groupId]: слои, привязанные к контроллерам группы (вход и выходы), по порядку
      * отрисовки, с рамкой и своими смещениями сетки на текущем кадре; null - показать нечего.
+     * 0.8.27: и слои внутри привязанных групп (лицо в группе головы), с трансформациями контроллеров у слоя и групп над
+     * ним, Warp/Perspective слоя и групп, пинами - как на холсте (мини-холст повторяет поворот головы целиком).
      */
     fun padPhysPreview(groupId: Int): com.vibetoon.domain.anim.PhysPreview? {
         val g = _padPhys.value.firstOrNull { it.id == groupId } ?: return null
         val sc = scene ?: return null
+        val pads = _pads.value
         val padIds = HashSet<Int>().apply { add(g.input); for (o in g.outs) add(o.pad) }
-        val want = LinkedHashSet<Int>()
-        for (p in _pads.value) if (p.id in padIds) for (t in p.targets) want += t.layer
-        if (want.isEmpty()) return null
+        val direct = HashSet<Int>()
+        for (p in pads) if (p.id in padIds) for (t in p.targets) direct += t.layer
+        if (direct.isEmpty()) return null
+        // предки (группы) каждого слоя: от ближней к дальней
+        val ancestors = HashMap<Int, List<Int>>()
+        fun visit(nodes: List<com.vibetoon.domain.model.Node>, path: List<Int>) {
+            for (n in nodes) when (n) {
+                is GroupNode -> visit(n.children, listOf(n.id) + path)
+                is LeafNode -> ancestors[n.id] = path
+            }
+        }
+        visit(roots, emptyList())
         val order = ArrayList<Int>()
-        for (id in sc.textureIds) if (id in want && id !in order) order += id
-        val f = _frame.value; val anim = _animation.value
+        for (id in sc.textureIds) {
+            if (id in order) continue
+            if (id in direct || ancestors[id].orEmpty().any { it in direct }) order += id
+        }
+        if (order.isEmpty()) return null
+        val f = _frame.value; val anim = _animation.value; val fx = _fx.value
+        val drive = padDrive(f)
+        val xfIds = if (pads.isEmpty()) emptySet() else padXfLayers(pads)
+        val pendBase = { id: Int -> com.vibetoon.domain.anim.PadDef.overlay(base, emptyList(), listOf(id), f.toFloat()) }
+        fun defOf(id: Int, group: Boolean): com.vibetoon.domain.anim.PhysPreviewDef? {
+            val w = id in warpLayers; val pe = id in perspLayers
+            if (!w && !pe) return null
+            val b = pendBase(id)
+            val size = warpGridSizes[id]?.takeIf { it.valid() } ?: com.vibetoon.domain.anim.CubicWarpGrid.DEFAULT
+            val warp = if (w) com.vibetoon.domain.anim.CubicWarpGrid.raw(id, size, f, b, anim, fx) else null
+            val persp = if (pe) com.vibetoon.domain.anim.PerspectiveMath.offsets(id, f, b, anim, fx) else null
+            if (!group) return com.vibetoon.domain.anim.PhysPreviewDef(id, warp, size.width, size.height, persp)
+            val a = groupDeformationAnchors[id]?.takeIf { it.valid() } ?: return null
+            val world = sc.groupWorlds[id] ?: return null
+            return com.vibetoon.domain.anim.PhysPreviewDef(id, warp, size.width, size.height, persp, world,
+                com.vibetoon.domain.render.GroupDeformationMesh.Bounds(a.x, a.y, a.width, a.height))
+        }
+        fun xfOf(id: Int): com.vibetoon.domain.anim.PhysPreviewXf? {
+            if (id !in xfIds) return null
+            val pw = sc.parentWorlds[id] ?: return null
+            val (px, py) = pivots[id] ?: return null
+            return com.vibetoon.domain.anim.PhysPreviewXf(id, pw, px, py, effective(id), padRig.xform(pads, id, f.toFloat(), drive)?.copyOf())
+        }
+        val levels = HashMap<Int, com.vibetoon.domain.anim.PhysPreviewLevel?>()
         val out = order.mapNotNull { id ->
             val q = sc.texQuad(id)?.takeIf { it.size >= 8 }?.copyOf() ?: return@mapNotNull null
             val m = meshLayers[id]?.takeIf { meshApplies(id) && it.count > 0 }
-            com.vibetoon.domain.anim.PhysPreviewLayer(id, m, q, m?.let { MeshMath.offsets(id, it, f, base, anim, true) })
+            val chain = ArrayList<com.vibetoon.domain.anim.PhysPreviewLevel>()
+            xfOf(id)?.let { chain += com.vibetoon.domain.anim.PhysPreviewLevel(null, it) }
+            for (gId in ancestors[id].orEmpty()) {
+                val lv = levels.getOrPut(gId) {
+                    val d = defOf(gId, true); val x = xfOf(gId)
+                    if (d == null && x == null) null else com.vibetoon.domain.anim.PhysPreviewLevel(d, x)
+                }
+                if (lv != null) chain += lv
+            }
+            com.vibetoon.domain.anim.PhysPreviewLayer(id, m, q, m?.let { fullMeshOffsets(id, it, f, fx, withPads = false) }, defOf(id, false), chain)
         }
         return if (out.isEmpty()) null else com.vibetoon.domain.anim.PhysPreview(out)
     }

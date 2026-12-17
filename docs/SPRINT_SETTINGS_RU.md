@@ -233,6 +233,16 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.27 (Бета): стабильная физика, PhysPreview — полный мини-холст, вход «Дыхание»
+
+Новые поля `.tsproj` у группы физики (`padPhysics`): `ixd`, `iyd` (тип осей входа), `b` (влияние «Дыхания», знак — отражение), `bd` (тип), `br` (циклов в минуту) — пишутся только не по умолчанию; `in` = −1 — группа только от «Дыхания». Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 107 / `versionName` "0.8.27".
+
+- **Модель (`PadPhysics.kt`):** `PhysGroup.inXDir`/`inYDir`, `breath`/`breathDir`/`breathRate`, `breathing`; `PhysMath.BREATH_MIN/MAX/DEF` (4/60/15), `ctrlRoot`, `breathAt`, `breathVel`, `breathPeriod`, `softAdd` (мягкий край, колено 0.7); корень цепочки = контроллер + дыхание, выход — отставание от корня контроллера; `PhysLive.ctrlX/ctrlY`; `PhysIo`: `TAB_SEG`, `TAB_BREATH`, `DEAD_OUT`, `NO_PAD`, `inType`/`withInType`, `breathEffect`/`withBreath`/`withBreathType`/`withBreathRate`, `BREATH_ON`, `BREATH_PACES`, `breathPace`, `driven`, `deadOut`, `fixDead`.
+- **VM:** `padPhysSkip()` — контроллер без физики только на паузе, при закрытом окне «Физика», открытой панели и незаписанной правке (`padHasPending`, раз на сборку сцены — `padSceneStamp`); `fullMeshOffsets(..., withPads)`; `padPhysPreview` — слои контроллеров группы и их потомки, цепочка уровней (`PhysPreviewXf` — трансформация контроллера относительно позы открытия, `PhysPreviewDef` — Warp/Perspective слоя и групп); экспорт — `physFramesExp.fresh` на каждом кадре.
+- **`PhysPreview.kt`:** `PhysPreviewLayer(id, mesh?, quad, v0?, def?, chain)`; слой без сетки под деформацией — `DeformStack.sharedGrid(8)`; `PhysPreviewMath` (`mul`, `invert`, `local`, `localPad`, `homography`); без выделений памяти в `update`.
+- **`PadDef.sumInto`** — сумма деформаций контроллеров слоя в готовый буфер.
+- **UI:** `domain/ui/PhysDialogLayout` (`stackCanvas`, `chainDp`); `PadPhysicsDialog` — `PhysTable`/`TRow`, вкладка «Дыхание», «Готово» в `headerActions`.
+
 #### 0.8.26 (Бета): PadDef — Warp/Perspective групп в ключах 2D-контроллера, вкладки окна «Физика»
 
 Новое поле `.tsproj` — `df` у привязанного слоя в `paramPads` (пишется только при деформациях; старые версии пропускают). Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 106 / `versionName` "0.8.26".

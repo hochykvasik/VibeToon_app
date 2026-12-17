@@ -3948,4 +3948,21 @@
     <string name="ui_remove_segment">節を削除</string>
     <string name="ui_deselect_4">選択解除 ({})</string>
     <string name="ui_type_of_motion">動きの種類</string>
+    <string name="ui_create_a_physics_group">物理グループを作成してください</string>
+    <string name="ui_the_group_s_controllers_have_no_laye">グループのコントローラーにレイヤーがありません</string>
+    <string name="ui_drag_your_finger_over_the_diagram">図の上で指をドラッグしてください</string>
+    <string name="ui_breath">呼吸</string>
+    <string name="ui_an_output_stands_still_nothing_swing">出力が止まっています：チェーンのこの方向を揺らすものがありません</string>
+    <string name="ui_fix">修正</string>
+    <string name="ui_cycles_min">回/分</string>
+    <string name="ui_off_2">オフ</string>
+    <string name="ui_chain_segments_each_next_one_lags_be">チェーンの節：次の節は前の節より遅れて動きます</string>
+    <string name="ui_nothing_swings_this_side_of_the_chai">チェーンのこの方向を揺らすものがありません：「種類」を変えてください</string>
+    <string name="ui_reflect_the_output_moves_the_opposit">反転 - 出力が逆方向に動きます</string>
+    <string name="ui_a_smooth_inhale_exhale_cycle_on_its_">キーなしで自動的に続く滑らかな吸う・吐くのサイクル - Live2D の Breath と同じ</string>
+    <string name="ui_s_3">秒</string>
+    <string name="ui_pace">テンポ</string>
+    <string name="ui_slowly">ゆっくり</string>
+    <string name="ui_normal_pace">ふつう</string>
+    <string name="ui_quickly">速く</string>
 </resources>

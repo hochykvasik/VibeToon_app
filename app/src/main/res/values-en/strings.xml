@@ -3948,4 +3948,21 @@
     <string name="ui_remove_segment">Remove segment</string>
     <string name="ui_deselect_4">Deselect ({})</string>
     <string name="ui_type_of_motion">Type of motion</string>
+    <string name="ui_create_a_physics_group">Create a physics group</string>
+    <string name="ui_the_group_s_controllers_have_no_laye">The group\'s controllers have no layers</string>
+    <string name="ui_drag_your_finger_over_the_diagram">Drag your finger over the diagram</string>
+    <string name="ui_breath">Breath</string>
+    <string name="ui_an_output_stands_still_nothing_swing">An output stands still: nothing swings this side of the chain</string>
+    <string name="ui_fix">Fix</string>
+    <string name="ui_cycles_min">cycles/min</string>
+    <string name="ui_off_2">off</string>
+    <string name="ui_chain_segments_each_next_one_lags_be">Chain segments: each next one lags behind the previous</string>
+    <string name="ui_nothing_swings_this_side_of_the_chai">Nothing swings this side of the chain: change the “Type”</string>
+    <string name="ui_reflect_the_output_moves_the_opposit">Reflect - the output moves the opposite way</string>
+    <string name="ui_a_smooth_inhale_exhale_cycle_on_its_">A smooth inhale-exhale cycle on its own, without keys - like Breath in Live2D</string>
+    <string name="ui_s_3">s</string>
+    <string name="ui_pace">Pace</string>
+    <string name="ui_slowly">Slowly</string>
+    <string name="ui_normal_pace">Normal pace</string>
+    <string name="ui_quickly">Quickly</string>
 </resources>

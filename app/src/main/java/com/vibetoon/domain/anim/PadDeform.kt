@@ -103,6 +103,32 @@ object PadDef {
         return out
     }
 
+    /**
+     * 0.8.27: сумма деформаций контроллеров слоя [layer] на кадре в [out] (размер [SIZE], обнуляется) без выделений
+     * памяти (мини-холст окна «Физика» на каждом шаге качания). [keyed], [w] - рабочие массивы на [ParamPad.MAX_NODES].
+     * false - деформаций нет ([out] - нули).
+     */
+    fun sumInto(pads: List<ParamPad>, layer: Int, frame: Float, drive: PadDrive?, out: FloatArray, keyed: BooleanArray, w: FloatArray): Boolean {
+        java.util.Arrays.fill(out, 0, SIZE, 0f)
+        var any = false
+        for (pi in pads.indices) {
+            val p = pads[pi]
+            val t = target(p, layer) ?: continue
+            val nx = p.x.nodes; val ny = p.y.nodes; val nn = nx * ny
+            if (nn > keyed.size || nn > w.size) continue
+            for (i in 0 until nn) keyed[i] = t.def(i) != null
+            if (!ParamPadMath.weights(nx, ny, keyed, PadDrive.u(drive, p, frame), PadDrive.v(drive, p, frame), w)) continue
+            for (i in 0 until nn) {
+                val wi = w[i]; if (wi == 0f) continue
+                val d = t.def(i) ?: continue
+                for (c in 0 until SIZE) { val x = d[c]; if (x == x) out[c] += wi * x }
+            }
+            any = true
+        }
+        if (any) for (c in 0 until SIZE) out[c] = fin(out[c])
+        return any
+    }
+
     /** Сумма деформаций контроллеров слоя на кадре в новый массив или null (нет деформаций). */
     fun sum(pads: List<ParamPad>, layer: Int, frame: Float, drive: PadDrive? = null): FloatArray? {
         var out: FloatArray? = null

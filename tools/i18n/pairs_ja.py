@@ -3895,6 +3895,23 @@ Preset set|プリセット
 Remove segment|節を削除
 Deselect ({})|選択解除 ({})
 Type of motion|動きの種類
+Create a physics group|物理グループを作成してください
+The group's controllers have no layers|グループのコントローラーにレイヤーがありません
+Drag your finger over the diagram|図の上で指をドラッグしてください
+Breath|呼吸
+An output stands still: nothing swings this side of the chain|出力が止まっています：チェーンのこの方向を揺らすものがありません
+Fix|修正
+cycles/min|回/分
+off|オフ
+Chain segments: each next one lags behind the previous|チェーンの節：次の節は前の節より遅れて動きます
+Nothing swings this side of the chain: change the “Type”|チェーンのこの方向を揺らすものがありません：「種類」を変えてください
+Reflect - the output moves the opposite way|反転 - 出力が逆方向に動きます
+A smooth inhale-exhale cycle on its own, without keys - like Breath in Live2D|キーなしで自動的に続く滑らかな吸う・吐くのサイクル - Live2D の Breath と同じ
+s|秒
+Pace|テンポ
+Slowly|ゆっくり
+Normal pace|ふつう
+Quickly|速く
 """
 
 JA_BY_RU = r"""

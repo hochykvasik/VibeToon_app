@@ -3948,4 +3948,21 @@
     <string name="ui_remove_segment">移除节</string>
     <string name="ui_deselect_4">取消选择 ({})</string>
     <string name="ui_type_of_motion">运动类型</string>
+    <string name="ui_create_a_physics_group">创建物理组</string>
+    <string name="ui_the_group_s_controllers_have_no_laye">该组的控制器没有图层</string>
+    <string name="ui_drag_your_finger_over_the_diagram">用手指在示意图上拖动</string>
+    <string name="ui_breath">呼吸</string>
+    <string name="ui_an_output_stands_still_nothing_swing">有输出不动：没有任何输入摆动链条的这一方向</string>
+    <string name="ui_fix">修复</string>
+    <string name="ui_cycles_min">次/分</string>
+    <string name="ui_off_2">关</string>
+    <string name="ui_chain_segments_each_next_one_lags_be">链条的节：每一节都滞后于前一节</string>
+    <string name="ui_nothing_swings_this_side_of_the_chai">没有任何输入摆动链条的这一方向：请更改“类型”</string>
+    <string name="ui_reflect_the_output_moves_the_opposit">反转 - 输出向相反方向移动</string>
+    <string name="ui_a_smooth_inhale_exhale_cycle_on_its_">平滑的吸气-呼气循环，自动运行，无需关键帧 - 类似 Live2D 的 Breath</string>
+    <string name="ui_s_3">秒</string>
+    <string name="ui_pace">节奏</string>
+    <string name="ui_slowly">慢</string>
+    <string name="ui_normal_pace">正常</string>
+    <string name="ui_quickly">快</string>
 </resources>
