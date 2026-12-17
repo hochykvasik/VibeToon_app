@@ -423,7 +423,8 @@ class Release0827Test {
 
     private fun allocs(n: Int, block: Step): Long {
         for (i in 0 until n) block.run(i)
-        allocated(); allocated()
+        // JDK 17: после ~15 вызовов Method.invoke создаёт класс-ускоритель (несколько КБ) - прогреть заранее, вне замера
+        repeat(32) { allocated() }
         val a = allocated()
         if (a < 0) return -1
         for (i in 0 until n) block.run(i)
