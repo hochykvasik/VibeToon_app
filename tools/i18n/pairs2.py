@@ -3625,4 +3625,21 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 Убрать звено|Remove segment
 Снять выделение ({})|Deselect ({})
 Тип|Type of motion
+Создайте группу физики|Create a physics group
+Нет слоёв у контроллеров группы|The group's controllers have no layers
+Ведите пальцем по схеме|Drag your finger over the diagram
+Дыхание|Breath
+Выход стоит: эту сторону цепочки ничто не качает|An output stands still: nothing swings this side of the chain
+Исправить|Fix
+цикл/мин|cycles/min
+выкл.|off
+Звенья цепочки: каждое следующее отстаёт от предыдущего|Chain segments: each next one lags behind the previous
+Эту сторону цепочки ничто не качает: смените «Тип»|Nothing swings this side of the chain: change the “Type”
+Отражение - выход в обратную сторону|Reflect - the output moves the opposite way
+Плавный цикл вдох-выдох сам по себе, без ключей - как Breath в Live2D|A smooth inhale-exhale cycle on its own, without keys - like Breath in Live2D
+с|s
+Темп|Pace
+Медленно|Slowly
+Обычно|Normal pace
+Быстро|Quickly
 """

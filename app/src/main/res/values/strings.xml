@@ -3948,4 +3948,21 @@
     <string name="ui_remove_segment">Убрать звено</string>
     <string name="ui_deselect_4">Снять выделение ({})</string>
     <string name="ui_type_of_motion">Тип</string>
+    <string name="ui_create_a_physics_group">Создайте группу физики</string>
+    <string name="ui_the_group_s_controllers_have_no_laye">Нет слоёв у контроллеров группы</string>
+    <string name="ui_drag_your_finger_over_the_diagram">Ведите пальцем по схеме</string>
+    <string name="ui_breath">Дыхание</string>
+    <string name="ui_an_output_stands_still_nothing_swing">Выход стоит: эту сторону цепочки ничто не качает</string>
+    <string name="ui_fix">Исправить</string>
+    <string name="ui_cycles_min">цикл/мин</string>
+    <string name="ui_off_2">выкл.</string>
+    <string name="ui_chain_segments_each_next_one_lags_be">Звенья цепочки: каждое следующее отстаёт от предыдущего</string>
+    <string name="ui_nothing_swings_this_side_of_the_chai">Эту сторону цепочки ничто не качает: смените «Тип»</string>
+    <string name="ui_reflect_the_output_moves_the_opposit">Отражение - выход в обратную сторону</string>
+    <string name="ui_a_smooth_inhale_exhale_cycle_on_its_">Плавный цикл вдох-выдох сам по себе, без ключей - как Breath в Live2D</string>
+    <string name="ui_s_3">с</string>
+    <string name="ui_pace">Темп</string>
+    <string name="ui_slowly">Медленно</string>
+    <string name="ui_normal_pace">Обычно</string>
+    <string name="ui_quickly">Быстро</string>
 </resources>

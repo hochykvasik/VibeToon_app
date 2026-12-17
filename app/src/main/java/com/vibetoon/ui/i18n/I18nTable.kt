@@ -3550,6 +3550,23 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Набор" to R.string.ui_preset_set,
     "Убрать звено" to R.string.ui_remove_segment,
     "Тип" to R.string.ui_type_of_motion,
+    "Создайте группу физики" to R.string.ui_create_a_physics_group,
+    "Нет слоёв у контроллеров группы" to R.string.ui_the_group_s_controllers_have_no_laye,
+    "Ведите пальцем по схеме" to R.string.ui_drag_your_finger_over_the_diagram,
+    "Дыхание" to R.string.ui_breath,
+    "Выход стоит: эту сторону цепочки ничто не качает" to R.string.ui_an_output_stands_still_nothing_swing,
+    "Исправить" to R.string.ui_fix,
+    "цикл/мин" to R.string.ui_cycles_min,
+    "выкл." to R.string.ui_off_2,
+    "Звенья цепочки: каждое следующее отстаёт от предыдущего" to R.string.ui_chain_segments_each_next_one_lags_be,
+    "Эту сторону цепочки ничто не качает: смените «Тип»" to R.string.ui_nothing_swings_this_side_of_the_chai,
+    "Отражение - выход в обратную сторону" to R.string.ui_reflect_the_output_moves_the_opposit,
+    "Плавный цикл вдох-выдох сам по себе, без ключей - как Breath в Live2D" to R.string.ui_a_smooth_inhale_exhale_cycle_on_its_,
+    "с" to R.string.ui_s_3,
+    "Темп" to R.string.ui_pace,
+    "Медленно" to R.string.ui_slowly,
+    "Обычно" to R.string.ui_normal_pace,
+    "Быстро" to R.string.ui_quickly,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3983,7 +4000,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7046).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7080).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
 }
 

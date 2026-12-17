@@ -3898,6 +3898,23 @@ Preset set|预设组
 Remove segment|移除节
 Deselect ({})|取消选择 ({})
 Type of motion|运动类型
+Create a physics group|创建物理组
+The group's controllers have no layers|该组的控制器没有图层
+Drag your finger over the diagram|用手指在示意图上拖动
+Breath|呼吸
+An output stands still: nothing swings this side of the chain|有输出不动：没有任何输入摆动链条的这一方向
+Fix|修复
+cycles/min|次/分
+off|关
+Chain segments: each next one lags behind the previous|链条的节：每一节都滞后于前一节
+Nothing swings this side of the chain: change the “Type”|没有任何输入摆动链条的这一方向：请更改“类型”
+Reflect - the output moves the opposite way|反转 - 输出向相反方向移动
+A smooth inhale-exhale cycle on its own, without keys - like Breath in Live2D|平滑的吸气-呼气循环，自动运行，无需关键帧 - 类似 Live2D 的 Breath
+s|秒
+Pace|节奏
+Slowly|慢
+Normal pace|正常
+Quickly|快
 """
 
 ZH_BY_RU = r"""

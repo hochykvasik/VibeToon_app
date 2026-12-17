@@ -10,6 +10,8 @@ import com.vibetoon.domain.anim.PhysSeg
  * Хранится: имя, вкл., входной контроллер и веса осей, звенья (жёсткость, затухание, влияние, отклик), выходы
  * (контроллер, ось, компонента, звено, множитель). Чтение терпимо: числа зажимаются (PhysGroup.clean), выходы на
  * несуществующие контроллеры и группы без входа пропускаются, повтор id - пропуск.
+ * 0.8.27: «Тип» осей входа («ixd», «iyd») и «Дыхание» («b» размах, «bd» тип, «br» циклов в минуту) - только если
+ * не по умолчанию; группа только с «Дыханием» хранится без контроллера входа («in» = -1).
  */
 object PadPhysicsJson {
     const val KEY = "padPhysics"
@@ -20,7 +22,13 @@ object PadPhysicsJson {
             "ix" to g.inX.toDouble(), "iy" to g.inY.toDouble(),
             "s" to g.segs.map { s -> MiniJson.Compact(listOf(s.stiffness.toDouble(), s.damping.toDouble(), s.influence.toDouble(), s.response.toDouble())) },
             "o" to g.outs.map { o -> MiniJson.Compact(listOf(o.pad, o.axis, o.comp, o.seg, o.scale.toDouble())) }
-        ).also { m -> if (!g.enabled) m["off"] = true }
+        ).also { m ->
+            if (!g.enabled) m["off"] = true
+            // 0.8.27: «Тип» осей входа и «Дыхание» - только если не по умолчанию (файлы 0.8.25/0.8.26 не меняются)
+            if (g.inXDir != 0) m["ixd"] = g.inXDir
+            if (g.inYDir != 1) m["iyd"] = g.inYDir
+            if (g.breath != 0f) { m["b"] = g.breath.toDouble(); m["bd"] = g.breathDir; m["br"] = g.breathRate.toDouble() }
+        }
     }
 
     /** [padIds] - id существующих контроллеров (null - не проверять). */
@@ -34,7 +42,10 @@ object PadPhysicsJson {
             val id = (o["id"] as? Number)?.toInt() ?: continue
             val input = (o["in"] as? Number)?.toInt() ?: continue
             if (id < 0 || !ids.add(id)) continue
-            if (padIds != null && input !in padIds) continue
+            val breath = (o["b"] as? Number)?.toFloat() ?: 0f
+            // 0.8.27: группа только с «Дыханием» - без контроллера входа (-1)
+            val noPad = padIds != null && input !in padIds
+            if (noPad && breath == 0f) continue
             val segs = (o["s"] as? List<*>).orEmpty().mapNotNull { v ->
                 val a = v as? List<*> ?: return@mapNotNull null
                 fun f(i: Int, d: Float) = (a.getOrNull(i) as? Number)?.toFloat() ?: d
@@ -47,8 +58,10 @@ object PadPhysicsJson {
                 PhysOut(pad, (a.getOrNull(1) as? Number)?.toInt() ?: 0, (a.getOrNull(2) as? Number)?.toInt() ?: 0,
                     (a.getOrNull(3) as? Number)?.toInt() ?: -1, (a.getOrNull(4) as? Number)?.toFloat() ?: 1f)
             }
-            out += PhysGroup(id, ParamPadJson.name(o["n"], "Физика"), input, segs, outs,
-                (o["ix"] as? Number)?.toFloat() ?: 1f, (o["iy"] as? Number)?.toFloat() ?: 1f, o["off"] != true).clean()
+            out += PhysGroup(id, ParamPadJson.name(o["n"], "Физика"), if (noPad) com.vibetoon.domain.anim.PhysIo.NO_PAD else input, segs, outs,
+                (o["ix"] as? Number)?.toFloat() ?: 1f, (o["iy"] as? Number)?.toFloat() ?: 1f, o["off"] != true,
+                (o["ixd"] as? Number)?.toInt() ?: 0, (o["iyd"] as? Number)?.toInt() ?: 1,
+                breath, (o["bd"] as? Number)?.toInt() ?: 0, (o["br"] as? Number)?.toFloat() ?: PhysMath.BREATH_DEF).clean()
         }
         return out
     }
