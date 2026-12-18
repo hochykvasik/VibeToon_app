@@ -3,4 +3,6 @@
     <files-path name="projects" path="projects/" />
     <!-- 0.4.0: снимок QR-кода кисти системной камерой (временный файл) -->
     <cache-path name="qr" path="qr/" />
+    <!-- 2-й этап: «Поделиться» элементом .vtelem (временный файл) -->
+    <cache-path name="elements" path="elements_share/" />
 </paths>

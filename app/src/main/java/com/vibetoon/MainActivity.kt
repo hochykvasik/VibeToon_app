@@ -88,6 +88,22 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWorkIntent(intent)
+        handleElementIntent(intent)
+    }
+
+    /**
+     * 2-й этап: открытие файла .vtelem из другого приложения (файловый менеджер, мессенджер) - импорт в библиотеку
+     * «Элементы». В редакторе файл не импортируется поверх работы: сначала нужно выйти к библиотеке.
+     */
+    private fun handleElementIntent(intent: android.content.Intent?) {
+        if (intent?.action != android.content.Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        intent.data = null
+        if (app.screen.value is Screen.Editor) {
+            android.widget.Toast.makeText(this, com.vibetoon.ui.i18n.translate(this, settings.effectiveLang, "Выйдите из редактора, чтобы импортировать элемент"), android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        app.importElement(uri)
     }
 
     /** Спринт 56: из уведомления: если редактор этого проекта уже закрыт, открыть проект (там же окно итога). */
@@ -162,7 +178,7 @@ class MainActivity : ComponentActivity() {
         settings = AppSettings(this)
         // спринт 56: прошлый запуск закончился посреди экспорта (процесс убит) - сказать об этом; уведомление - открыть проект
         com.vibetoon.work.ExportNotices.recoverAfterRestart(applicationContext)
-        if (savedInstanceState == null) handleWorkIntent(intent)
+        if (savedInstanceState == null) { handleWorkIntent(intent); handleElementIntent(intent) }
         setContent {
             // спринт 56: экран больше не пересоздаётся при смене конфигурации - контекст языка пересобирается с ней
             val sysConfig = LocalConfiguration.current
@@ -211,7 +227,7 @@ class MainActivity : ComponentActivity() {
                 when (val s = screen) {
                     // Сначала список проектов; рабочий экран открывается для выбранного проекта
                     Screen.Projects -> ProjectsScreen(app)
-                    is Screen.Editor -> MainScreen(editor, s.id, s.psd) {
+                    is Screen.Editor -> MainScreen(editor, s.id, s.psd, s.element) {
                         // выход: сохранить проект, снять миниатюру, вернуться к списку
                         editor.closeProject { app.goProjects() }
                     }

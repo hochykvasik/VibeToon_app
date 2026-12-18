@@ -20,8 +20,10 @@ private const val TAG = "VT/Project"
  */
 class ProjectRepository(context: Context) {
     private val root = File(context.filesDir, "projects").apply { mkdirs() }
+    /** 2-й этап: элементы глобальной библиотеки - та же раскладка папки, id с префиксом «el_» (редактор правит их как проекты). */
+    private val elementsRoot = File(context.filesDir, ELEMENTS_DIR).apply { mkdirs() }
 
-    private fun dir(id: String) = File(root, id)
+    private fun dir(id: String) = if (com.vibetoon.domain.element.ElementIds.isElement(id)) File(elementsRoot, id) else File(root, id)
     private fun jsonFile(id: String) = File(dir(id), "project.json")
 
     fun assetFile(id: String): File = File(dir(id), "assets/source.psd").also { it.parentFile?.mkdirs() }
@@ -127,10 +129,15 @@ class ProjectRepository(context: Context) {
         com.vibetoon.domain.project.SafeFiles.writeAtomicallyStreaming(jsonFile(id), File(dir(id), "project.json.tmp"), write = write)
     }
 
-    private companion object {
+    companion object {
         /** Одна блокировка на все экземпляры: экран проектов и редактор держат свои репозитории. */
-        val writeLock = Any()
+        private val writeLock = Any()
+        /** Папка библиотеки элементов в filesDir. */
+        const val ELEMENTS_DIR = "elements"
     }
+
+    /** Папка проекта (или элемента) по id - для «Сделать элементом» (только чтение). */
+    fun projectDir(id: String): File = dir(id)
 
     /** Подготовленный API для copy-on-write: вызывающий сериализует доступ к проекту. */
     fun saveWithRasterVersion(data: ProjectData, layerId: Int, writePng: (File) -> Unit, verifyPng: (File) -> Boolean): ProjectData {

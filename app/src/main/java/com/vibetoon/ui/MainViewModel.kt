@@ -669,8 +669,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var psdPending = false
 
     /** Открывает проект: размер холста, fps, фон, сохранённые трансформации и ключи, затем PSD. */
-    fun openProject(id: String, psdAfterOpen: Uri? = null) {
-        if (projectId == id || _selectionExtractBusy.value || rasterRecoveryRequired) { _opening.value = false; return }
+    fun openProject(id: String, psdAfterOpen: Uri? = null, elementAfterOpen: String? = null) {
+        if (projectId == id || _selectionExtractBusy.value || rasterRecoveryRequired) {
+            _opening.value = false
+            if (projectId == id && elementAfterOpen != null) insertElement(elementAfterOpen)   // 2-й этап: проект уже открыт
+            return
+        }
         closing = false
         openJob?.cancel()
         val token = ++openToken
@@ -684,6 +688,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             projectId = id
+            _isElement.value = com.vibetoon.domain.element.ElementIds.isElement(id)   // 2-й этап
             meta = data.meta
             _projectBg.value = data.meta.background
             _loop.value = data.meta.loop; _magnet.value = data.meta.magnet
@@ -785,6 +790,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 addLessonShapes()
             }
             if (psdAfterOpen != null && ref == null) loadUserPsd(psdAfterOpen)   // пакет 13: импорт PSD с экрана проектов
+            if (elementAfterOpen != null) insertElement(elementAfterOpen)   // 2-й этап: «Вставить в проект» из библиотеки
           } finally {
             // ошибка, отмена или готово: индикатор снимается (если не начато новое открытие)
             if (openToken == token) { _opening.value = false; _openProgress.value = -1f }
@@ -2393,6 +2399,199 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Log.e("VT/Media", "insert media asset failed", t)
                 if (projectId == pid && !closing) _state.value = UiState.Error(t.message ?: "Не удалось вставить ассет")
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- 2-й этап: элементы из глобальной библиотеки
+
+    private val elementRepo by lazy { com.vibetoon.data.ElementRepository(getApplication()) }
+    private val _isElement = MutableStateFlow(false)
+    /** Открыт элемент библиотеки (а не проект): в заголовке - пометка «(Элемент)», экспорт - сначала .vtelem. */
+    val isElement: StateFlow<Boolean> = _isElement.asStateFlow()
+    private val _elementList = MutableStateFlow<List<com.vibetoon.domain.element.ElementStore.Info>>(emptyList())
+    /** Список библиотеки для вкладки «Элементы» панели ассетов (открытый сейчас элемент не показывается). */
+    val elementList: StateFlow<List<com.vibetoon.domain.element.ElementStore.Info>> = _elementList.asStateFlow()
+    private val _elementProgress = MutableStateFlow(-1f)
+    /** Ход упаковки .vtelem из редактора (-1 - нет операции). */
+    val elementProgress: StateFlow<Float> = _elementProgress.asStateFlow()
+
+    fun refreshElementList() {
+        viewModelScope.launch {
+            val own = projectId
+            _elementList.value = withContext(Dispatchers.IO) {
+                runCatching { elementRepo.store.list().filter { it.meta.id != own } }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    /** Текущее состояние редактора как данные проекта (без чистки - для плана вставки). */
+    private fun liveData(m: ProjectMeta): ProjectData = ProjectData(m, psdRef, HashMap(base), _animation.value.tracks, media.toList(), deletedPsd, _clips.value, _markers.value, _links.value, _bones.value, regroup, warpLayers, meshLayers, perspLayers, skinLayers, turbLayers, fxLayers, pinLayers, layerProps, groupDeformationAnchors, warpGridSizes, denseWarps, pivotOverrides, _scenes.value,
+        stackOrder = stackOrder, meshCells = meshCells, meshDrafts = meshDrafts, paramPads = _pads.value, paramFolders = _padFolders.value, padPhysics = _padPhys.value, markerNames = _markerNames.value)
+
+    /**
+     * Вставка элемента библиотеки в открытый проект. Фон: чтение элемента, план с новыми id всех узлов, копия текстур
+     * (имена файлов новые) и запись слоёв PSD элемента в PNG. Главный поток: одна запись Undo и одно слияние. Если
+     * что-то не вышло (нет текстуры, повреждён элемент, предел контроллеров), проект не меняется, записанные файлы удаляются.
+     */
+    fun insertElement(elementId: String) {
+        val pid = projectId ?: return
+        if (importJob?.isActive == true || _playing.value) return
+        if (pid == elementId) { _state.value = UiState.Message("Нельзя вставить элемент в самого себя"); return }
+        val m0 = meta ?: return
+        importJob = launchImport {
+            // слои PSD проекта ещё разбираются после открытия - вставка после них (иначе порядок слоёв неполный)
+            var waited = 0
+            while (psdPending && waited < 600) { delay(50); waited++ }
+            if (projectId != pid || closing) return@launchImport
+            _state.value = UiState.Loading
+            val written = ArrayList<java.io.File>()
+            var inserted = false
+            try {
+                val dstNow = liveData(m0)
+                val occupied = buildList {
+                    addAll(media.map { it.id }); addAll(base.keys); addAll(_clips.value.keys); addAll(layerProps.keys)
+                    addAll(_animation.value.tracks.keys); addAll(_links.value.keys); addAll(regroup.map { it.first })
+                }.filter { it in com.vibetoon.domain.project.MEDIA_ID_BASE until com.vibetoon.domain.project.BONE_ID_BASE }
+                val first = maxOf(nextMediaId(), (occupied.maxOrNull() ?: (com.vibetoon.domain.project.MEDIA_ID_BASE - 1)) + 1)
+                val plan = withContext(decodeDispatcher) {
+                    val store = elementRepo.store
+                    val src = store.load(elementId) ?: throw com.vibetoon.domain.element.ElementArchive.ElementException(com.vibetoon.domain.element.ElementArchive.Reason.DAMAGED)
+                    val edir = store.dir(elementId)
+                    val name = src.meta.name
+                    val psdPart = src.psd?.let { ref ->
+                        val f = java.io.File(edir, "assets/source.psd")
+                        if (!f.isFile) throw com.vibetoon.domain.element.ElementArchive.ElementException(com.vibetoon.domain.element.ElementArchive.Reason.MISSING_TEXTURES, null, listOf("source.psd"))
+                        com.vibetoon.domain.element.ElementInsert.PsdPart(PsdNative.parseLayers(f.absolutePath).toList(), ProjectMath.fit(ref.width, ref.height, src.meta.width, src.meta.height))
+                    }
+                    val assets = projects.fileOf(pid, "assets").list()?.toHashSet() ?: hashSetOf()
+                    val plan = com.vibetoon.domain.element.ElementInsert.plan(src, psdPart, com.vibetoon.domain.element.ElementInsert.Target(dstNow, first, assets), name)
+                    // текстуры: каждая обязательная должна быть, иначе вставки нет
+                    val missing = plan.files.filter { it.required && !java.io.File(edir, it.from).isFile }.map { it.from.substringAfterLast('/') }
+                    if (missing.isNotEmpty()) throw com.vibetoon.domain.element.ElementArchive.ElementException(com.vibetoon.domain.element.ElementArchive.Reason.MISSING_TEXTURES, null, missing)
+                    for (c in plan.files) {
+                        val from = java.io.File(edir, c.from)
+                        if (!from.isFile) continue
+                        val to = projects.fileOf(pid, c.to)
+                        to.parentFile?.mkdirs()
+                        written += to
+                        from.inputStream().use { i -> to.outputStream().use { o -> i.copyTo(o, 64 * 1024) } }
+                    }
+                    if (plan.bakes.isNotEmpty()) {
+                        val doc = PsdNative.openDocument(java.io.File(edir, "assets/source.psd").absolutePath)
+                        try {
+                            for (b in plan.bakes) {
+                                val bmp = psdLayerBitmap(doc, b.psdId, 1f, 8192)
+                                    ?: android.graphics.Bitmap.createBitmap(b.w.coerceAtLeast(1), b.h.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+                                try {
+                                    val to = projects.fileOf(pid, b.to)
+                                    to.parentFile?.mkdirs()
+                                    written += to
+                                    to.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                                } finally { bmp.recycle() }
+                            }
+                        } finally { PsdNative.closeDocument(doc) }
+                    }
+                    plan
+                }
+                if (projectId != pid || closing) return@launchImport
+                // за время фоновой работы id могли занять (правка в проекте) - тогда вставка не делается
+                val taken = media.mapTo(HashSet()) { it.id } + _bones.value.map { it.id }
+                if (plan.idMap.values.any { it in taken } || plan.rootId in taken ||
+                    _pads.value.any { it.id in plan.padMap.values } || _padPhys.value.any { it.id in plan.physMap.values } ||
+                    _padFolders.value.any { it.id in plan.folderMap.values }) {
+                    _state.value = UiState.Message("Проект изменился во время вставки: повторите")
+                    return@launchImport
+                }
+                val merged = com.vibetoon.domain.element.ElementInsert.merge(liveData(m0), plan)
+                checkpoint("add", force = true)   // вся вставка - одна запись Undo/Redo
+                restore(Snapshot(HashMap(merged.base), _animation.value.copy(tracks = merged.tracks), merged.media, merged.deleted, merged.clips, merged.links, merged.bones, merged.regroup, merged.warps, merged.meshes, merged.persps, merged.skins, merged.turbs, merged.fx, merged.pins, merged.layerProps,
+                    groupAnchors = merged.groupDeformationAnchors, warpSizes = merged.warpGridSizes, denseWarps = merged.denseWarps, pivots = merged.pivots, scenes = _scenes.value, stackOrder = merged.stackOrder, background = meta?.background,
+                    physics = merged.padPhysics, padFolders = merged.paramFolders, pads = merged.paramPads, markers = _markers.value, markerNames = _markerNames.value, meshCells = merged.meshCells, drafts = merged.meshDrafts))
+                inserted = true
+                val fresh = plan.fragment.media.filter { it.isVisual && !(it.vector && it.vectors.isNotEmpty() && it.cells.isEmpty()) }
+                withContext(decodeDispatcher) {
+                    for (item in fresh) runCatching { uploadTextureFor(pid, item) }.onFailure { Log.w("VT/Element", "texture ${item.name}: ${it.message}") }
+                }
+                updateCells(_frame.value)
+                selectLayer(plan.rootId)
+                markDirty()
+                RenderHost.view?.requestRender()
+                _state.value = UiState.Message(if (plan.skipped > 0) "Элемент вставлен: ${plan.rootName}. Пропущено слоёв: ${plan.skipped}" else "Элемент вставлен: ${plan.rootName}")
+            } catch (t: kotlinx.coroutines.CancellationException) { throw t }
+            catch (t: Throwable) {
+                Log.e("VT/Element", "insert element failed", t)
+                val msg = when (t) {
+                    is com.vibetoon.domain.element.ElementInsert.LimitException -> t.limit.message
+                    is com.vibetoon.domain.element.ElementArchive.ElementException -> t.reason.message + (if (t.detail.isNotEmpty()) ": " + t.detail.take(5).joinToString(", ") else "")
+                    is OutOfMemoryError -> "Элемент слишком большой для вставки"
+                    else -> "Не удалось вставить элемент"
+                }
+                if (projectId == pid && !closing) _state.value = UiState.Error(msg)
+            } finally {
+                if (!inserted) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { for (f in written) f.delete() }
+                if (_state.value == UiState.Loading) _state.value = UiState.Idle
+            }
+        }
+    }
+
+    /** Экспорт открытого элемента в .vtelem: сначала сохранение, затем упаковка потоком с ходом. */
+    fun exportElementFile(uri: Uri, ctx: android.content.Context) {
+        val pid = projectId ?: return
+        if (!com.vibetoon.domain.element.ElementIds.isElement(pid) || _elementProgress.value >= 0f) return
+        viewModelScope.launch {
+            saveJob?.cancel()
+            saveNow()
+            _elementProgress.value = 0f
+            val cr = ctx.contentResolver
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    com.vibetoon.domain.project.SafeFiles.writeDocument(
+                        open = { com.vibetoon.data.DocumentOut.open(cr, uri) },
+                        cleanup = { com.vibetoon.data.DocumentOut.discard(cr, uri) }
+                    ) { elementRepo.store.export(pid, com.vibetoon.BuildConfig.VERSION_NAME, it, elementProgressSink) }
+                }
+                _state.value = UiState.Message(when (outcome) {
+                    com.vibetoon.domain.project.SafeFiles.Outcome.OK -> "Элемент сохранён (.vtelem)"
+                    com.vibetoon.domain.project.SafeFiles.Outcome.NO_SPACE -> com.vibetoon.domain.element.ElementArchive.Reason.NO_SPACE.message
+                    else -> "Не удалось сохранить элемент"
+                })
+            } finally { _elementProgress.value = -1f }
+        }
+    }
+
+    /** «Поделиться» открытым элементом: .vtelem во временной папке, затем системный выбор приложения. */
+    fun shareElementFile(ctx: android.content.Context) {
+        val pid = projectId ?: return
+        if (!com.vibetoon.domain.element.ElementIds.isElement(pid) || _elementProgress.value >= 0f) return
+        val name = meta?.name ?: "element"
+        viewModelScope.launch {
+            saveJob?.cancel()
+            saveNow()
+            _elementProgress.value = 0f
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val dir = java.io.File(ctx.cacheDir, "elements_share").apply { deleteRecursively(); mkdirs() }
+                    val f = java.io.File(dir, com.vibetoon.domain.element.ElementArchive.fileName(name))
+                    runCatching { f.outputStream().use { elementRepo.store.export(pid, com.vibetoon.BuildConfig.VERSION_NAME, it, elementProgressSink) } }
+                        .onFailure { f.delete() }.getOrNull()?.let { f }
+                }
+                if (file == null) { _state.value = UiState.Message("Не удалось подготовить элемент"); return@launch }
+                val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", file)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = com.vibetoon.domain.element.ElementArchive.MIME
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                ctx.startActivity(android.content.Intent.createChooser(send, name).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            } finally { _elementProgress.value = -1f }
+        }
+    }
+
+    // ход публикуется не чаще чем на 1 % (без лишних перерисовок)
+    private val elementProgressSink = com.vibetoon.domain.element.ElementProgress { done, total ->
+        if (total > 0) {
+            val v = ((done * 100) / total).toInt().coerceIn(0, 100) / 100f
+            if (v != _elementProgress.value) _elementProgress.value = v
         }
     }
 
