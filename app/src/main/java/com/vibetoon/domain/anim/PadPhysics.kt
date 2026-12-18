@@ -92,6 +92,14 @@ data class PhysGroup(
 object PhysMath {
     const val DT = 1f / 60f
     const val MAX_SUB = 8
+    /**
+     * 0.8.29: подшагов на кадр таймлайна не больше 60 (fps 1): шаг расчёта всегда не длиннее [DT]. Раньше при fps ниже
+     * 8 подшагов было 8 и шаг доходил до 1/8 с - у жёсткого звена (ω ≈ 25 рад/с) ω·dt > 2, полунеявный Эйлер терял
+     * устойчивость, и цепочка «взрывалась» до упора [LAG_MAX].
+     */
+    const val MAX_SUB_TIMELINE = 60
+    /** 0.8.29: предел устойчивости шага (ω·dt) полунеявного Эйлера с запасом - проверяется тестами. */
+    const val STABLE_WDT = 1.2f
     const val F_MIN = 0.4f
     const val F_MAX = 4f
     const val TAU_MAX = 0.25f
@@ -171,12 +179,24 @@ object PhysMath {
     /** Секунд в цикле «Дыхания». */
     fun breathPeriod(g: PhysGroup): Float = 60f / clampF(g.breathRate, BREATH_MIN, BREATH_MAX, BREATH_DEF)
 
-    /** Подшагов на кадр при [fps]: шаг не больше [DT], не больше [MAX_SUB]. */
+    /** Подшагов на кадр при [fps]: шаг не больше [DT] (0.8.29: до [MAX_SUB_TIMELINE] подшагов - и при fps 1). */
     fun substeps(fps: Int): Int {
         val f = fps.coerceIn(1, 240)
         val n = kotlin.math.ceil((1f / f) / DT - 1e-4f).toInt()
-        return n.coerceIn(1, MAX_SUB)
+        return n.coerceIn(1, MAX_SUB_TIMELINE)
     }
+
+    // ---- 0.8.29: что значат ползунки звена в понятных числах (строка под ползунками окна «Физика»)
+
+    /** Частота качания звена, Гц («Жёсткость»). */
+    fun freqHz(s: PhysSeg): Float = F_MIN + c01(s.stiffness, 0.45f) * (F_MAX - F_MIN)
+
+    /** За сколько секунд размах качания падает до 5 % («Затухание» и «Жёсткость»): ln 20 / (ζω). */
+    fun settleSec(s: PhysSeg): Float = (kotlin.math.ln(20.0).toFloat() / (zeta(s) * omega(s))).coerceAtMost(SETTLE_MAX)
+    const val SETTLE_MAX = 60f
+
+    /** Запаздывание звена, с («Отклик»: 1 - сразу). */
+    fun delaySec(s: PhysSeg): Float = tau(s)
 
     /** Выходная ось: значение оси + добавка физики, в 0..1 (у края - мягко, см. [softAdd]). */
     fun output(base: Float, lag: Float, scale: Float): Float = softAdd(base, 0.5f * scale * (if (lag.isFinite()) lag else 0f))
@@ -244,6 +264,24 @@ object PhysCore {
         }
     }
 
+    /**
+     * 0.8.29: длина цепочки изменилась с [nOld] на [nNew] звеньев без сброса качания: первые звенья качаются дальше, новые
+     * появляются в покое там, где сейчас висит последнее (без отставания и толчка). Раньше «+ звено», «Убрать» и наборы с
+     * другим числом звеньев сбрасывали всю цепочку в покой - качание обрывалось рывком.
+     */
+    fun resize(st: FloatArray, base: Int, nOld: Int, nNew: Int) {
+        val a = nOld.coerceIn(0, PhysMath.MAX_SEGS); val b = nNew.coerceIn(0, PhysMath.MAX_SEGS)
+        if (b <= a) return
+        var ax = st[base]; var ay = st[base + 1]
+        if (a > 0) { val o = base + 2 + (a - 1) * PhysMath.SEG_STRIDE; ax = st[o] + st[o + 6]; ay = st[o + 1] + st[o + 7] }
+        if (!ax.isFinite() || !ay.isFinite()) { ax = 0f; ay = 0f }
+        for (i in a until b) {
+            val o = base + 2 + i * PhysMath.SEG_STRIDE
+            st[o] = ax; st[o + 1] = ay; st[o + 2] = ax; st[o + 3] = ay
+            for (k in 4 until PhysMath.SEG_STRIDE) st[o + k] = 0f
+        }
+    }
+
     /** Один подшаг длиной [dt] с корнем в ([rx], [ry]) на конце шага. */
     fun step(st: FloatArray, base: Int, cf: FloatArray, cbase: Int, n: Int, rx: Float, ry: Float, dt: Float) {
         if (!(dt > 0f)) return
@@ -254,13 +292,16 @@ object PhysCore {
             val w = cf[c]; val z = cf[c + 1]; val g = cf[c + 2]; val tau = cf[c + 3]
             // «Отклик»: запаздывание родителя (точный фильтр первого порядка, не зависит от длины шага)
             var fx = st[o]; var fy = st[o + 1]
+            // 0.8.29: испорченное состояние фильтра (NaN снаружи) - с родителя, без «улёта» скорости родителя
+            if (!(fx.isFinite() && fy.isFinite() && st[o + 2].isFinite() && st[o + 3].isFinite())) { fx = ax; fy = ay; st[o + 2] = ax; st[o + 3] = ay; st[o + 4] = 0f; st[o + 5] = 0f }
             if (tau > 1e-5f) {
                 val a = 1f - kotlin.math.exp(-dt / tau)
                 fx += a * (ax - fx); fy += a * (ay - fy)
             } else { fx = ax; fy = ay }
             st[o] = fx; st[o + 1] = fy
             // скорость родителя и её изменение (ускорение): толчок звену в системе родителя
-            val pvx = (fx - st[o + 2]) / dt; val pvy = (fy - st[o + 3]) / dt
+            var pvx = (fx - st[o + 2]) / dt; var pvy = (fy - st[o + 3]) / dt
+            if (!pvx.isFinite()) pvx = 0f; if (!pvy.isFinite()) pvy = 0f
             var vx = st[o + 8] - g * (pvx - st[o + 4]); var vy = st[o + 9] - g * (pvy - st[o + 5])
             var x = st[o + 6]; var y = st[o + 7]
             // пружина с затуханием (полунеявный Эйлер: устойчив при ω·dt < 2; ω ≤ 25 рад/с, dt ≤ 1/60)
@@ -579,16 +620,28 @@ class PhysLive {
     private var lu = 0.5f
     private var lv = 0.5f
 
-    /** Те же звенья с новыми настройками - без сброса качания (ползунки в окне). */
+    /**
+     * Новые настройки группы - без сброса качания (ползунки в окне). 0.8.29: другая группа - с покоя; другое число
+     * звеньев - [PhysCore.resize] (качание первых звеньев сохраняется); другие веса, «Типы» осей входа или «Дыхание» -
+     * цепочка переносится к новому корню ([PhysCore.reseat]): раньше смена веса входа давала скачок корня на следующем
+     * шаге, и звенья дёргались при каждом шаге ползунка «Влияние» входа.
+     */
     fun retune(g: PhysGroup) {
         val old = group
-        if (old == null || g.segs.size != old.segs.size || g.inXDir != old.inXDir || g.inYDir != old.inYDir) { reset(g, lu, lv, hasY); return }
+        if (old == null || old.id != g.id) { reset(g, lu, lv, hasY); return }
+        val nn = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS)
+        if (nn != n) { PhysCore.resize(st, 0, n, nn); n = nn }
         group = g; PhysCore.coef(g.segs, cf, 0)
+        val ncx = PhysMath.ctrlRoot(g, lu, lv, hasY, 0); val ncy = PhysMath.ctrlRoot(g, lu, lv, hasY, 1)
+        val nrx = ncx + PhysMath.breathAt(g, t, 0); val nry = ncy + PhysMath.breathAt(g, t, 1)
+        if (ncx != cx || ncy != cy || nrx != rx || nry != ry) { cx = ncx; cy = ncy; rx = nrx; ry = nry; PhysCore.reseat(st, 0, n, rx, ry) }
     }
 
     /** Прошло [dtSec] секунд, вход сейчас в точке (u, v). Возвращает число подшагов. */
-    fun tick(u: Float, v: Float, dtSec: Float): Int {
+    fun tick(u0: Float, v0: Float, dtSec: Float): Int {
         val g = group ?: return 0
+        // 0.8.29: вход NaN/бесконечность (сбой касания) - прежняя точка, без «улёта» корня
+        val u = if (u0.isFinite()) u0 else lu; val v = if (v0.isFinite()) v0 else lv
         lu = u; lv = v
         val ncx = PhysMath.ctrlRoot(g, u, v, hasY, 0); val ncy = PhysMath.ctrlRoot(g, u, v, hasY, 1)
         if (!(dtSec > 0f) || dtSec > PhysMath.LIVE_GAP || !dtSec.isFinite()) {

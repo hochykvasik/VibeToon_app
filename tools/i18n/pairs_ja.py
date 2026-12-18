@@ -3952,6 +3952,14 @@ The window's mini canvas shows only visible layers: layers hidden in the layers 
 “Physics” window, tab next to “Input”|「物理」ウィンドウ、「入力」の隣のタブ
 “Physics” window, last tab|「物理」ウィンドウ、最後のタブ
 “Physics” window, under the mini canvas|「物理」ウィンドウ、ミニキャンバスの下
+Two fingers - zoom, double tap - reset|2本指でズーム、ダブルタップでリセット
+Reset zoom|ズームをリセット
+Mini canvas height: drag up or down, double tap - default|ミニキャンバスの高さ：上下にドラッグ、ダブルタップで元に戻す
+Hz|Hz
+settles in|収まるまで
+no delay|遅れなし
+delay|遅れ
+amplitude|振幅
 """
 
 JA_BY_RU = r"""

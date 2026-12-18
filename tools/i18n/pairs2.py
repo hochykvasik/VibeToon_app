@@ -3682,4 +3682,12 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 окно «Физика», вкладка рядом с «Вход»|“Physics” window, tab next to “Input”
 окно «Физика», последняя вкладка|“Physics” window, last tab
 окно «Физика», под мини-холстом|“Physics” window, under the mini canvas
+Два пальца - масштаб, двойной тап - сброс|Two fingers - zoom, double tap - reset
+Сбросить масштаб|Reset zoom
+Высота мини-холста: потяните вверх или вниз, двойной тап - как было|Mini canvas height: drag up or down, double tap - default
+Гц|Hz
+стихает за|settles in
+без запаздывания|no delay
+запаздывание|delay
+размах|amplitude
 """

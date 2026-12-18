@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +45,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +57,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -79,6 +88,8 @@ import com.vibetoon.domain.anim.PhysOut
 import com.vibetoon.domain.anim.PhysSeg
 import com.vibetoon.domain.ui.CurveEditorLayout
 import com.vibetoon.domain.ui.PhysDialogLayout
+import com.vibetoon.domain.ui.PhysView
+import com.vibetoon.domain.ui.ResizeLook
 import com.vibetoon.ui.i18n.L
 import com.vibetoon.ui.i18n.Text
 import com.vibetoon.ui.shell.AdaptiveDialog
@@ -97,6 +108,11 @@ import com.vibetoon.ui.shell.coachTarget
  * слои внутри привязанных групп); разделы «Вход», «Маятник», «Выход», «Дыхание» - скруглённые таблицы с рамкой и
  * разделителями (как таблицы Live2D); раскладка без наложений в портрете и ландшафте телефона («Готово» - в заголовке,
  * настройки занимают остаток высоты); точка входа на схеме - под пальцем.
+ *
+ * 0.8.29: мини-холст - щипок двумя пальцами (масштаб [PhysView]), протяжка - сдвиг, двойной тап и «1:1» - сброс;
+ * масштаб и сдвиг - свойства слоя рисования (graphicsLayer): кадр мини-холста при этом не перерисовывается, сцена
+ * редактора не пересчитывается. Под мини-холстом в узком окне - ручка высоты (цвет темы, как хват таймлайна).
+ * Схема цепочки читает кадр, такт и точку входа в фазе рисования - Play и «Проба пальцем» не перекомпоновывают окно.
  */
 @Composable
 fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
@@ -115,6 +131,13 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     var liveU by remember { mutableFloatStateOf(0.5f) }
     var liveV by remember { mutableFloatStateOf(0.5f) }
     var tick by remember { mutableIntStateOf(0) }
+    // 0.8.29: масштаб и сдвиг мини-холста (только вид окна)
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
+    val zoomed by remember { derivedStateOf { zoom > PhysView.ZOOMED } }
+    val userCanvasH by vm.padPhysCanvasH.collectAsStateWithLifecycle()
+    var dragCanvasH by remember { mutableFloatStateOf(-1f) }
     val rig = remember { ParamPadRig() }
     val drive = remember { PadDrive() }
     val phys = remember { PhysLive() }
@@ -225,10 +248,34 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         overlay = { if (com.vibetoon.ui.shell.Coach.session != null) com.vibetoon.ui.shell.CoachOverlay(dialog = true) }
     ) {
         val canvasView = @Composable { m: Modifier ->
-            BoxWithConstraints(m.clip(RoundedCornerShape(14.dp)).background(surface.copy(alpha = 0.35f))) {
+            BoxWithConstraints(m.clip(RoundedCornerShape(14.dp)).background(surface.copy(alpha = 0.35f))
+                // 0.8.29: щипок - масштаб вокруг центра пальцев, протяжка - сдвиг (в пределах картинки); схема цепочки в
+                // «Пробе пальцем» забирает касание себе (событие уже поглощено - щипок не начинается)
+                .pointerInput(Unit) {
+                    detectTransformGestures { c, pan, z, _ ->
+                        val z0 = zoom; val z1 = PhysView.zoom(z0 * z)
+                        panX = PhysView.pinch(panX, c.x, z0, z1, pan.x, size.width.toFloat())
+                        panY = PhysView.pinch(panY, c.y, z0, z1, pan.y, size.height.toFloat())
+                        zoom = z1
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = { c ->
+                        if (zoom > PhysView.ZOOMED) { zoom = 1f; panX = 0f; panY = 0f }
+                        else {
+                            panX = PhysView.pinch(0f, c.x, 1f, PhysView.TAP_ZOOM, 0f, size.width.toFloat())
+                            panY = PhysView.pinch(0f, c.y, 1f, PhysView.TAP_ZOOM, 0f, size.height.toFloat())
+                            zoom = PhysView.TAP_ZOOM
+                        }
+                    })
+                }) {
                 // схема входа - крупнее на большом мини-холсте (пальцу удобнее), но не больше половины меньшей стороны
                 val chainDp = PhysDialogLayout.chainDp(maxWidth.value, maxHeight.value)
-                Canvas(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxSize().graphicsLayer {
+                    // 0.8.29: масштаб и сдвиг читаются здесь (фаза слоя): щипок меняет матрицу слоя, кадр не перерисовывается
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = zoom; scaleY = zoom; translationX = panX; translationY = panY
+                }) {
                     @Suppress("UNUSED_VARIABLE") val redraw = tick
                     val p = preview
                     val ff = frame.toFloat()
@@ -276,8 +323,16 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
                 else if (demo) Text("Пробное качание с новыми настройками", fontSize = 11.sp, color = accent,
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
-                // схема цепочки (как маятники Live2D): площадка входа, звенья висят ниже; в «Пробе» точку входа ведут пальцем
-                if (g != null) ChainView(g, input, frame, fps, live, demo, liveU, liveV, phys, vm, tick, accent, ink, dimInk,
+                else if (!zoomed && preview != null) Text("Два пальца - масштаб, двойной тап - сброс", fontSize = 10.sp, color = dimInk.copy(alpha = 0.8f),
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
+                // 0.8.29: сброс масштаба мини-холста
+                val resetDesc = L("Сбросить масштаб")
+                if (zoomed) ModeChip("1:1", true, Modifier.align(Alignment.TopEnd).padding(6.dp).semantics { contentDescription = resetDesc }) {
+                    zoom = 1f; panX = 0f; panY = 0f
+                }
+                // схема цепочки: площадка входа, звенья висят ниже; в «Пробе» точку входа ведут пальцем
+                // 0.8.29: кадр, такт и точка входа - лямбдами (читаются при рисовании схемы, без перекомпоновки окна)
+                if (g != null) ChainView(g, input, { frame }, live, demo, { liveU }, { liveV }, phys, vm, { tick }, accent, ink, dimInk,
                     Modifier.align(Alignment.BottomStart).padding(8.dp).size(chainDp.dp)) { u, v -> liveU = u; liveV = v }
             }
         }
@@ -319,8 +374,16 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
                 settings(Modifier.width(plan.panelWidthDp.dp).fillMaxSize())
             } else Column(Modifier.height(maxHeight)) {
-                val canvasH = PhysDialogLayout.stackCanvas(plan.graphHeightDp, boxH.value)
+                // 0.8.29: высота мини-холста - ручкой под ним (портрет телефона); двойной тап по ручке - как было
+                val autoH = PhysDialogLayout.canvasHeight(userCanvasH, plan.graphHeightDp, boxH.value)
+                val canvasH = if (dragCanvasH >= 0f) dragCanvasH else autoH
                 canvasView(Modifier.fillMaxWidth().height(canvasH.dp))
+                var h0 by remember { mutableFloatStateOf(0f) }
+                CanvasHeightHandle(
+                    onStart = { h0 = canvasH },
+                    onDrag = { dy -> dragCanvasH = PhysDialogLayout.dragCanvas(h0, dy, boxH.value) },
+                    onEnd = { if (dragCanvasH >= 0f) { vm.padSetPhysCanvasH(dragCanvasH); dragCanvasH = -1f } },
+                    onReset = { dragCanvasH = -1f; vm.padSetPhysCanvasH(PhysDialogLayout.AUTO) })
                 timeline(Modifier.fillMaxWidth())
                 settings(Modifier.fillMaxWidth().weight(1f))
             }
@@ -330,13 +393,41 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 
 /** Режим таймлайна/пробы/сетки: подсвеченный выбранный, скруглённый, как чипы приложения. */
 @Composable
-private fun ModeChip(label: String, on: Boolean, onClick: () -> Unit) {
+private fun ModeChip(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.material3.Surface(
-        shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp), modifier = modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
         color = if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
     ) { Text(label, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         color = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) }
+}
+
+/**
+ * 0.8.29: ручка высоты мини-холста - полоска цвета темы, как хват над нижним таймлайном ([ResizeLook]). Протяжка вверх -
+ * ниже мини-холст (больше места настройкам), вниз - выше; [onDrag] получает сдвиг от начала протяжки в dp. Двойной тап -
+ * высота по раскладке. Взятая ручка - цвет `primary`.
+ */
+@Composable
+private fun CanvasHeightHandle(onStart: () -> Unit, onDrag: (Float) -> Unit, onEnd: () -> Unit, onReset: () -> Unit) {
+    val density = LocalDensity.current.density
+    val desc = L("Высота мини-холста: потяните вверх или вниз, двойной тап - как было")
+    var held by remember { mutableStateOf(false) }
+    val tone = if (held) MaterialTheme.colorScheme.primary.copy(alpha = ResizeLook.ACTIVE_ALPHA) else MaterialTheme.colorScheme.outline.copy(alpha = ResizeLook.IDLE_ALPHA)
+    // жесты живут дольше одной перекомпоновки: свежие обработчики (текущая высота мини-холста и окна) - через rememberUpdatedState
+    val start by androidx.compose.runtime.rememberUpdatedState(onStart)
+    val drag by androidx.compose.runtime.rememberUpdatedState(onDrag)
+    val end by androidx.compose.runtime.rememberUpdatedState(onEnd)
+    val reset by androidx.compose.runtime.rememberUpdatedState(onReset)
+    Box(Modifier.fillMaxWidth().height(PhysDialogLayout.HANDLE_DP.dp).semantics { contentDescription = desc }
+        .pointerInput(Unit) {
+            var acc = 0f
+            detectVerticalDragGestures(onDragStart = { acc = 0f; held = true; start() }, onDragEnd = { held = false; end() },
+                onDragCancel = { held = false; end() }) { ch, dy -> ch.consume(); acc += dy / density; drag(acc) }
+        }
+        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { reset() }) },
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.width(ResizeLook.BAR_LEN_DP.dp).height(ResizeLook.BAR_THICK_DP.dp).clip(RoundedCornerShape(2.dp)).background(tone))
+    }
 }
 
 /**
@@ -345,7 +436,7 @@ private fun ModeChip(label: String, on: Boolean, onClick: () -> Unit) {
  */
 @Composable
 private fun ChainView(
-    g: PhysGroup, input: ParamPad?, frame: Int, fps: Int, live: Boolean, demo: Boolean, demoU: Float, demoV: Float, phys: PhysLive, vm: MainViewModel, tick: Int,
+    g: PhysGroup, input: ParamPad?, frameOf: () -> Int, live: Boolean, demo: Boolean, demoU: () -> Float, demoV: () -> Float, phys: PhysLive, vm: MainViewModel, tickOf: () -> Int,
     accent: Color, ink: Color, dim: Color, modifier: Modifier, onMove: (Float, Float) -> Unit
 ) {
     val n = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS)
@@ -370,15 +461,16 @@ private fun ChainView(
             }
         }
     }) {
-        @Suppress("UNUSED_VARIABLE") val redraw = tick
+        @Suppress("UNUSED_VARIABLE") val redraw = tickOf()
+        val frame = frameOf()
         val w = size.width; val h = size.height
         drawRect(dim.copy(alpha = 0.6f), style = Stroke(1f))
         drawLine(dim.copy(alpha = 0.3f), Offset(w / 2, 0f), Offset(w / 2, h), 1f)
         drawLine(dim.copy(alpha = 0.3f), Offset(0f, h / 2), Offset(w, h / 2), 1f)
         val ff = frame.toFloat()
         // точка входа на площадке (0..1 по осям); без контроллера - центр
-        val u = if (live && fingerU >= 0f) fingerU else if (demo) demoU else input?.x?.valueAt(ff) ?: 0.5f
-        val v = if (live && fingerV >= 0f) fingerV else if (demo) demoV else (if (input != null && input.y.divisions > 0) input.y.valueAt(ff) else 0.5f)
+        val u = if (live && fingerU >= 0f) fingerU else if (demo) demoU() else input?.x?.valueAt(ff) ?: 0.5f
+        val v = if (live && fingerV >= 0f) fingerV else if (demo) demoV() else (if (input != null && input.y.divisions > 0) input.y.valueAt(ff) else 0.5f)
         val sim = live || demo
         var px = u * w; var py = (1f - v) * h
         drawCircle(ink, 6f, Offset(px, py))
@@ -406,7 +498,8 @@ private fun ChainView(
 private fun KeyStrip(g: PhysGroup, pads: List<ParamPad>, frame: Int, dur: Int, enabled: Boolean, accent: Color, ink: Color, dim: Color, onFrame: (Int) -> Unit) {
     val ids = remember(g.input, g.outs) { (listOf(g.input) + g.outs.map { it.pad }).distinct() }
     // 0.8.27: не больше 3 строк (низкий экран): остальные выходы видны в разделе «Выход»
-    val rows = ids.mapNotNull { id -> pads.firstOrNull { it.id == id } }.take(3)
+    // 0.8.29: строки и ключи - по тому же списку контроллеров (на Play кадр меняется, а списки и ключи не пересобираются)
+    val rows = remember(ids, pads) { ids.mapNotNull { id -> pads.firstOrNull { it.id == id } }.take(3) }
     val keys = remember(rows) { rows.map { PadTimeline.frames(pads, it.id) } }
     val rowH = 18.dp
     Row(Modifier.fillMaxWidth()) {
@@ -513,6 +606,20 @@ private fun androidx.compose.foundation.layout.RowScope.PhysSlider(label: String
     Text(label, fontSize = 12.sp, modifier = Modifier.width(92.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     Slider(value.coerceIn(range.start, range.endInclusive), onChange, Modifier.weight(1f).height(32.dp), valueRange = range)
     Text(text, fontSize = 11.sp, modifier = Modifier.width(52.dp), textAlign = TextAlign.End, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * 0.8.29: строка под ползунками звена: частота качания («Жёсткость»), за сколько стихает («Затухание»), запаздывание
+ * («Отклик») и размах («Влияние») - числа меняются вместе с ползунком, до пробного качания.
+ */
+@Composable
+private fun SegInfo(s: PhysSeg) {
+    val delay = PhysMath.delaySec(s)
+    val text = L("Качание") + " ≈ " + "%.1f".format(PhysMath.freqHz(s)) + " " + L("Гц") + " · " + L("стихает за") + " ≈ " +
+        "%.1f".format(PhysMath.settleSec(s)) + " " + L("с") + " · " +
+        (if (delay < 0.005f) L("без запаздывания") else L("запаздывание") + " " + "%.2f".format(delay) + " " + L("с")) + " · " +
+        L("размах") + " ×" + "%.2f".format(s.influence)
+    Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 4.dp))
 }
 
 /** Выбор контроллера из списка. */
@@ -661,6 +768,8 @@ private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>)
                 TRow { PhysSlider(L("Затухание"), s.damping, 0f..1f) { v -> setSeg("d") { it.copy(damping = v) } } }
                 TRow { PhysSlider(L("Влияние"), s.influence, 0f..PhysMath.MAX_INFLUENCE) { v -> setSeg("g") { it.copy(influence = v) } } }
                 TRow { PhysSlider(L("Отклик"), s.response, 0f..1f) { v -> setSeg("r") { it.copy(response = v) } } }
+                // 0.8.29: что значат ползунки - в понятных числах, сразу при движении ползунка
+                TRow { SegInfo(s) }
                 TRow(divider = false) { ChoiceRow(L("Набор"), listOf(L("Мягко"), L("Упруго"), L("Тяжело")), -1) { k -> edit("pre", false) { PhysEdit.preset(it, k) }; segSel = 0 } }
             }
         }

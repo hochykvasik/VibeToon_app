@@ -3607,6 +3607,14 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "окно «Физика», вкладка рядом с «Вход»" to R.string.ui_physics_window_tab_next_to_input,
     "окно «Физика», последняя вкладка" to R.string.ui_physics_window_last_tab,
     "окно «Физика», под мини-холстом" to R.string.ui_physics_window_under_the_mini_canvas,
+    "Два пальца - масштаб, двойной тап - сброс" to R.string.ui_two_fingers_zoom_double_tap_reset,
+    "Сбросить масштаб" to R.string.ui_reset_zoom,
+    "Высота мини-холста: потяните вверх или вниз, двойной тап - как было" to R.string.ui_mini_canvas_height_drag_up_or_down_d,
+    "Гц" to R.string.ui_hz_2,
+    "стихает за" to R.string.ui_settles_in,
+    "без запаздывания" to R.string.ui_no_delay,
+    "запаздывание" to R.string.ui_delay,
+    "размах" to R.string.ui_amplitude_2,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4040,7 +4048,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7160).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7176).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
 }
 
