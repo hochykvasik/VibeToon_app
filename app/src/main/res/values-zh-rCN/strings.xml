@@ -4005,4 +4005,12 @@
     <string name="ui_physics_window_tab_next_to_input">“物理”窗口，“输入”旁边的标签页</string>
     <string name="ui_physics_window_last_tab">“物理”窗口，最后一个标签页</string>
     <string name="ui_physics_window_under_the_mini_canvas">“物理”窗口，迷你画布下方</string>
+    <string name="ui_two_fingers_zoom_double_tap_reset">双指缩放，双击重置</string>
+    <string name="ui_reset_zoom">重置缩放</string>
+    <string name="ui_mini_canvas_height_drag_up_or_down_d">迷你画布高度：上下拖动，双击恢复默认</string>
+    <string name="ui_hz_2">Hz</string>
+    <string name="ui_settles_in">静止需</string>
+    <string name="ui_no_delay">无延迟</string>
+    <string name="ui_delay">延迟</string>
+    <string name="ui_amplitude_2">幅度</string>
 </resources>

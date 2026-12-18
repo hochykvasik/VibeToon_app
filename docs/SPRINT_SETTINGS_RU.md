@@ -233,6 +233,19 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.29 (Бета): ResizeLook, PhysView, ручка высоты мини-холста, шаг маятника, PhysCore.resize, PhysLive.retune
+
+Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Формат групп физики — как в 0.8.27 (проекты 0.8.25–0.8.27 открываются как есть). `versionCode` 109 / `versionName` "0.8.29".
+
+- **`domain/ui/ResizeLook`:** `BAR_LEN_DP` 44, `BAR_THICK_DP` 4 (как хват таймлайна в `EditorShell`), `CORNER_DP` 12, `IDLE_ALPHA` 0.9, `ACTIVE_ALPHA` 1. `PadGrip` (`ParamPadOverlay.kt`) — `colorScheme.outline`, взятая — `colorScheme.primary`; без `Color.White` и тёмной обводки.
+- **`domain/ui/PhysView`:** `MIN_ZOOM` 1, `MAX_ZOOM` 6, `TAP_ZOOM` 2.5, `ZOOMED` 1.01; `zoom(z)`, `clampPan(pan, z, size)` (сдвиг в `size·(1−z)..0`), `pinch(pan, c, z0, z1, drag, size)` (неподвижная точка — центр щипка), `content(screen, pan, z)`. Окно: `detectTransformGestures` и `detectTapGestures(onDoubleTap)` на контейнере мини-холста, `graphicsLayer { transformOrigin = (0, 0); scale; translation }` у Canvas мини-холста; кнопка «1:1» по `derivedStateOf`.
+- **`PhysDialogLayout`:** `HANDLE_DP` 16, `USER_MIN_CANVAS_DP` 72, `USER_MIN_SETTINGS_DP` 64, `AUTO` 0; `userMax(h)`, `canvasHeight(userDp, graphDp, h)` (0 — `stackCanvas`), `dragCanvas(start, dy, h)`. VM: `padPhysCanvasH`, `padSetPhysCanvasH(dp)` (сессия; без `checkpoint`/`markDirty`/`pushScene`). `CanvasHeightHandle` — только в режиме STACK.
+- **`PhysMath`:** `MAX_SUB_TIMELINE` 60 (`substeps(fps)` — шаг ≤ `DT` при fps 1..240; было ≤ 8 подшагов), `STABLE_WDT` 1.2 (ω_max·DT ≈ 0.42); `freqHz`, `settleSec` (ln 20 / ζω, ≤ `SETTLE_MAX` 60), `delaySec` (τ).
+- **`PhysCore`:** `resize(st, base, nOld, nNew)` — новые звенья в покое на конце цепочки; `step` — испорченный фильтр родителя и скорость родителя NaN → с родителя / 0.
+- **`PhysLive`:** `retune` — другая группа (`id`) → `reset`; другое число звеньев → `resize`; другой корень (веса, «Типы», «Дыхание») → `reseat`; `tick` — вход NaN → прежняя точка.
+- **Окно:** `ChainView(frameOf, demoU, demoV, tickOf)` — лямбды, чтение в фазе рисования; `KeyStrip` — `remember(ids, pads)`; `SegInfo(s)` под ползунками звена.
+- **Переводы:** +8 строк, всего 4012. **Тесты:** `Release0829Test` (13); обновлены `Release0825Test` (`substeps(1)` = 60), `Release0828Test` (ручки без белого).
+
 #### 0.8.28 (Бета): меню и ручки окна 2D, порядок вкладок «Физики», SceneVisible, PhysDemo, PadPlayGuard, урок физики
 
 Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Размер окна 2D — только вид. `versionCode` 108 / `versionName` "0.8.28".

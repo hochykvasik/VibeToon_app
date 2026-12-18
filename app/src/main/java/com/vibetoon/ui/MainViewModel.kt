@@ -392,6 +392,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.8.28: высота окна 2D (dp), заданная нижней ручкой; [com.vibetoon.domain.anim.PadWin.AUTO_H] - по содержимому. Только вид. */
     private val _padWinH = MutableStateFlow(com.vibetoon.domain.anim.PadWin.AUTO_H)
     val padWinH: StateFlow<Float> = _padWinH.asStateFlow()
+    /** 0.8.29: высота мини-холста окна «Физика» (dp), заданная ручкой под ним; 0 - по раскладке. Только вид (не Undo, не .tsproj). */
+    private val _padPhysCanvasH = MutableStateFlow(com.vibetoon.domain.ui.PhysDialogLayout.AUTO)
+    val padPhysCanvasH: StateFlow<Float> = _padPhysCanvasH.asStateFlow()
     private val _padDock = MutableStateFlow(com.vibetoon.domain.anim.PadDock.NONE)
     val padDock: StateFlow<Int> = _padDock.asStateFlow()
     private val _padBeta = MutableStateFlow(runCatching {
@@ -20031,6 +20034,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val n = com.vibetoon.domain.anim.PadWin.settle(h, _padWinH.value)
         if (com.vibetoon.domain.anim.PadWin.collapses(h)) _padWinCollapsed.value = true
         if (n != _padWinH.value) _padWinH.value = n
+    }
+
+    /**
+     * 0.8.29: ручка высоты мини-холста «Физики» отпущена на [dp] (0 - снова по раскладке, двойной тап по ручке). Без
+     * checkpoint и markDirty: это вид окна, сцена редактора не пересобирается.
+     */
+    fun padSetPhysCanvasH(dp: Float) {
+        val n = if (dp.isFinite() && dp > 0f) dp else com.vibetoon.domain.ui.PhysDialogLayout.AUTO
+        if (n != _padPhysCanvasH.value) _padPhysCanvasH.value = n
     }
 
     /** 0.8.15: окно 2D - свернуть в шапку и обратно. */

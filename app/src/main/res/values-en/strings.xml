@@ -4005,4 +4005,12 @@
     <string name="ui_physics_window_tab_next_to_input">“Physics” window, tab next to “Input”</string>
     <string name="ui_physics_window_last_tab">“Physics” window, last tab</string>
     <string name="ui_physics_window_under_the_mini_canvas">“Physics” window, under the mini canvas</string>
+    <string name="ui_two_fingers_zoom_double_tap_reset">Two fingers - zoom, double tap - reset</string>
+    <string name="ui_reset_zoom">Reset zoom</string>
+    <string name="ui_mini_canvas_height_drag_up_or_down_d">Mini canvas height: drag up or down, double tap - default</string>
+    <string name="ui_hz_2">Hz</string>
+    <string name="ui_settles_in">settles in</string>
+    <string name="ui_no_delay">no delay</string>
+    <string name="ui_delay">delay</string>
+    <string name="ui_amplitude_2">amplitude</string>
 </resources>

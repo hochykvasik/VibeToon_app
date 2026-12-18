@@ -3955,6 +3955,14 @@ The window's mini canvas shows only visible layers: layers hidden in the layers 
 “Physics” window, tab next to “Input”|“物理”窗口，“输入”旁边的标签页
 “Physics” window, last tab|“物理”窗口，最后一个标签页
 “Physics” window, under the mini canvas|“物理”窗口，迷你画布下方
+Two fingers - zoom, double tap - reset|双指缩放，双击重置
+Reset zoom|重置缩放
+Mini canvas height: drag up or down, double tap - default|迷你画布高度：上下拖动，双击恢复默认
+Hz|Hz
+settles in|静止需
+no delay|无延迟
+delay|延迟
+amplitude|幅度
 """
 
 ZH_BY_RU = r"""

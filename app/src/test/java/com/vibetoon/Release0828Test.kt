@@ -98,8 +98,8 @@ class Release0828Test {
         assertEquals(200f, PadWin.shown(200f, 800f, 100f)!!, 0f)
         assertEquals(150f, PadWin.shown(500f, 400f, 250f)!!, 0f)
         assertTrue("компактное окно - шапка и один ползунок", PadWin.MIN_H in 90f..140f)
-        // окно: три белые ручки (край, низ, угол), только вид: без Undo и «.tsproj»
-        for (s in listOf("GripKind.RIGHT", "GripKind.BOTTOM", "GripKind.CORNER", "val white = Color.White", "detectDragGestures(onDragStart = { acc = Offset.Zero; start() }"))
+        // окно: три ручки (край, низ, угол), только вид: без Undo и «.tsproj»; 0.8.29 - цвет темы вместо белого (Release0829Test)
+        for (s in listOf("GripKind.RIGHT", "GripKind.BOTTOM", "GripKind.CORNER", "detectDragGestures(onDragStart = { acc = Offset.Zero; held = true; start() }"))
             assertTrue(s, overlay.contains(s))
         assertTrue(overlay.contains("vm.padSetWinScale(com.vibetoon.domain.anim.PadWin.dragScale(s0, w0, dx))"))
         assertTrue(overlay.contains("dragH = com.vibetoon.domain.anim.PadWin.dragHeight(h0, dy, maxH)"))

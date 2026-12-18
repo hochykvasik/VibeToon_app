@@ -178,7 +178,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
         var dragH by remember { mutableStateOf(-1f) }
         var measuredH by remember { mutableStateOf(0f) }
         val hShown = if (winCollapsed) null else com.vibetoon.domain.anim.PadWin.shown(if (dragH >= 0f) dragH else winH, areaH, y)
-        // окно и белые ручки размера: поле [GRIP] справа и снизу - ручки наполовину снаружи окна, пальцу удобно
+        // окно и ручки размера (0.8.29: цвет темы): поле [GRIP] справа и снизу - ручки наполовину снаружи окна, пальцу удобно
         val grip = com.vibetoon.domain.anim.PadWin.GRIP_DP / 2
         Box(Modifier.offset(x.dp, y.dp).width((w + grip).dp)) {
         Surface(
@@ -243,7 +243,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                                 DropdownMenuItem(text = { Text("Свернуть остальные", fontSize = 13.sp) }, onClick = { menu = false; vm.padFoldOthers() })
                                 DropdownMenuItem(text = { Text("Развернуть все", fontSize = 13.sp) }, onClick = { menu = false; vm.padUnfoldAll() })
                             }
-                            // 0.8.28: размер окна - белыми ручками на углу и краях окна (строка «Размер окна» убрана из меню)
+                            // 0.8.28: размер окна - ручками на углу и краях окна (строка «Размер окна» убрана из меню)
                             DropdownMenuItem(text = { Text("Спрятать у края", fontSize = 13.sp) }, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
                             // 0.8.28: имя, цвет и папка - двойным тапом или долгим нажатием на имя (в шапке и в списке), не в меню
                             if (p != null) {
@@ -941,48 +941,45 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
 }
 
 /**
- * 0.8.28: белая ручка размера окна 2D-контроллера (как у окон на планшете): [kind] - правый край, низ или угол.
- * [onDrag] получает сдвиг от начала протяжки в dp (x, y), [onEnd] - палец отпущен. Ручка рисуется белой с тёмной
- * обводкой - видна и на светлом, и на тёмном окне.
+ * 0.8.28: ручка размера окна 2D-контроллера: [kind] - правый край, низ или угол. [onDrag] получает сдвиг от начала
+ * протяжки в dp (x, y), [onEnd] - палец отпущен. 0.8.29: цвет темы (`outline`, как хват над нижним таймлайном) и те же
+ * размеры полоски ([com.vibetoon.domain.ui.ResizeLook]) - без ярко-белого и тёмной обводки; взятая ручка - цвет `primary`.
  */
 @Composable
 private fun PadGrip(modifier: Modifier, kind: Int, density: Float, onStart: () -> Unit, onDrag: (Offset) -> Unit, onEnd: () -> Unit) {
     val desc = L(when (kind) { GripKind.RIGHT -> "Ширина окна: потяните за край"; GripKind.BOTTOM -> "Высота окна: потяните вниз или вверх"; else -> "Размер окна: потяните за угол" })
     val g = com.vibetoon.domain.anim.PadWin.GRIP_DP
-    val box = when (kind) { GripKind.RIGHT -> Modifier.width(g.dp).height(64.dp); GripKind.BOTTOM -> Modifier.width(72.dp).height(g.dp); else -> Modifier.size((g + 10f).dp) }
+    val look = com.vibetoon.domain.ui.ResizeLook
+    val box = when (kind) { GripKind.RIGHT -> Modifier.width(g.dp).height((look.BAR_LEN_DP + 20f).dp); GripKind.BOTTOM -> Modifier.width((look.BAR_LEN_DP + 28f).dp).height(g.dp); else -> Modifier.size((g + 10f).dp) }
     val start by rememberUpdatedState(onStart)
     val drag by rememberUpdatedState(onDrag)
     val end by rememberUpdatedState(onEnd)
+    var held by remember { mutableStateOf(false) }
+    val tone = if (held) MaterialTheme.colorScheme.primary.copy(alpha = look.ACTIVE_ALPHA) else MaterialTheme.colorScheme.outline.copy(alpha = look.IDLE_ALPHA)
     Canvas(modifier.then(box).semantics { contentDescription = desc }.pointerInput(kind) {
         var acc = Offset.Zero
-        detectDragGestures(onDragStart = { acc = Offset.Zero; start() }, onDragEnd = { end() }, onDragCancel = { end() }) { ch, d ->
+        detectDragGestures(onDragStart = { acc = Offset.Zero; held = true; start() }, onDragEnd = { held = false; end() }, onDragCancel = { held = false; end() }) { ch, d ->
             ch.consume()
             acc += Offset(d.x / density, d.y / density)
             drag(acc)
         }
     }) {
-        val white = Color.White
-        val edge = Color(0x99000000)
-        val t = 5.dp.toPx()
+        val t = look.BAR_THICK_DP.dp.toPx()
+        val len = look.BAR_LEN_DP.dp.toPx()
         when (kind) {
             GripKind.RIGHT -> {
-                val h = size.height * 0.62f; val top = (size.height - h) / 2; val cx = size.width / 2
-                drawLine(edge, Offset(cx, top), Offset(cx, top + h), t + 2.dp.toPx(), StrokeCap.Round)
-                drawLine(white, Offset(cx, top), Offset(cx, top + h), t, StrokeCap.Round)
+                val top = (size.height - len) / 2; val cx = size.width / 2
+                drawLine(tone, Offset(cx, top), Offset(cx, top + len), t, StrokeCap.Round)
             }
             GripKind.BOTTOM -> {
-                val l = size.width * 0.62f; val left = (size.width - l) / 2; val cy = size.height / 2
-                drawLine(edge, Offset(left, cy), Offset(left + l, cy), t + 2.dp.toPx(), StrokeCap.Round)
-                drawLine(white, Offset(left, cy), Offset(left + l, cy), t, StrokeCap.Round)
+                val left = (size.width - len) / 2; val cy = size.height / 2
+                drawLine(tone, Offset(left, cy), Offset(left + len, cy), t, StrokeCap.Round)
             }
             else -> {
-                // уголок «⌟»: две белые полоски по краям угла окна
-                val r = size.width * 0.62f; val cx = size.width - g.dp.toPx() / 2; val cy = size.height - g.dp.toPx() / 2
-                for (pass in 0..1) {
-                    val c = if (pass == 0) edge else white; val wd = if (pass == 0) t + 2.dp.toPx() else t
-                    drawLine(c, Offset(cx, cy - r), Offset(cx, cy), wd, StrokeCap.Round)
-                    drawLine(c, Offset(cx - r, cy), Offset(cx, cy), wd, StrokeCap.Round)
-                }
+                // уголок «⌟»: две полоски цвета темы по краям угла окна
+                val r = look.CORNER_DP.dp.toPx(); val cx = size.width - g.dp.toPx() / 2; val cy = size.height - g.dp.toPx() / 2
+                drawLine(tone, Offset(cx, cy - r), Offset(cx, cy), t, StrokeCap.Round)
+                drawLine(tone, Offset(cx - r, cy), Offset(cx, cy), t, StrokeCap.Round)
             }
         }
     }

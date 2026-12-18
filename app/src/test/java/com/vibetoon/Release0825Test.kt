@@ -236,7 +236,9 @@ class Release0825Test {
         assertEquals(2, PhysMath.substeps(30))
         assertEquals(5, PhysMath.substeps(12))
         assertEquals(1, PhysMath.substeps(240))
-        assertEquals(PhysMath.MAX_SUB, PhysMath.substeps(1))
+        // 0.8.29: шаг расчёта не длиннее DT и при fps 1 (раньше - не больше 8 подшагов, шаг до 1/8 с)
+        assertEquals(60, PhysMath.substeps(1))
+        assertEquals(PhysMath.MAX_SUB_TIMELINE, PhysMath.substeps(1))
         assertEquals(PhysMath.MAX_FRAMES, PhysMath.maxFrames(6))
         assertTrue(PhysMath.maxFrames(PhysMath.MAX_GROUPS * PhysMath.MAX_SEGS * 2) * PhysMath.MAX_GROUPS * PhysMath.MAX_SEGS * 2 <= PhysMath.MAX_CACHE_FLOATS)
     }
