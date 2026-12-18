@@ -3615,6 +3615,16 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "без запаздывания" to R.string.ui_no_delay,
     "запаздывание" to R.string.ui_delay,
     "размах" to R.string.ui_amplitude_2,
+    "Список групп физики" to R.string.ui_physics_group_list,
+    "Группы физики" to R.string.ui_physics_groups,
+    "Имя группы физики" to R.string.ui_physics_group_name,
+    "Удалить группу физики?" to R.string.ui_delete_physics_group_2,
+    "Звенья, выходы и «Дыхание» группы будут удалены. Отменить можно через Undo." to R.string.ui_the_group_s_segments_outputs_and_bre,
+    "Меню группы" to R.string.ui_group_menu,
+    "Выходов" to R.string.ui_outputs_2,
+    "Без шва на стыке цикла" to R.string.ui_seamless_loop,
+    "Циклов за анимацию" to R.string.ui_cycles_per_animation,
+    "Скорость - как задана" to R.string.ui_speed_as_set,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4048,7 +4058,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7176).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7196).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
 }
 

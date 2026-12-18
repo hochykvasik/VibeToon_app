@@ -19671,6 +19671,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_padBeta.value) return null
         val groups = _padPhys.value
         if (groups.isEmpty()) return null
+        padPhysLoop()
         return padPhysFrames.at(_pads.value, groups, _animation.value.settings.fps, frame, padPhysSkip())
     }
 
@@ -19754,6 +19755,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkpoint("pad-phys-$id-$key", force = !merge)
         _padPhys.value = next
         pushScene(); markDirty()
+    }
+
+    /**
+     * 0.8.30: переименовать группу физики (долгое нажатие на группу -> «Переименовать»). Отдельная запись Undo; пустое
+     * имя не принимается. Имя хранится в «.tsproj» (ключ «n»), как и раньше.
+     */
+    fun padPhysRename(id: Int, name: String): Boolean {
+        if (padPlayBlocked()) return false
+        val list = _padPhys.value
+        val next = com.vibetoon.domain.anim.PhysEdit.rename(list, id, name)
+        if (next === list) return false
+        checkpoint("pad-phys-name-$id", force = true)
+        _padPhys.value = next
+        markDirty()
+        return true
     }
 
     fun padPhysDelete(id: Int) {
@@ -19861,14 +19877,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * 0.8.30: длина анимации для «Дыхания» без шва на стыке цикла (PhysGroup.breathLoop): кадр «длина» совпадает с
+     * кадром 0. Смена длины - пересчёт кэша (PhysEval сам сравнивает). Возвращает true (для цепочки условий).
+     */
+    private fun padPhysLoop(): Boolean {
+        padPhysFrames.eval.loopFrames = _animation.value.settings.durationFrames.coerceAtLeast(0)
+        return true
+    }
+
     /** 0.8.25: значения осей с физикой на кадре [frame] (мини-холст окна) - общий кэш расчёта с холстом. */
     fun padPhysDriveAt(frame: Int, out: com.vibetoon.domain.anim.PadDrive): Boolean =
-        _padBeta.value && padPhysFrames.eval.drive(_pads.value, _padPhys.value, _animation.value.settings.fps, frame, out)
+        _padBeta.value && padPhysLoop() && padPhysFrames.eval.drive(_pads.value, _padPhys.value, _animation.value.settings.fps, frame, out)
 
     /** 0.8.25: отставание звена [seg] группы [groupId] на кадре (схема цепочки). */
     fun padPhysLagAt(frame: Int, groupId: Int, seg: Int, comp: Int): Float {
         val list = _padPhys.value
         val gi = list.indexOfFirst { it.id == groupId }
+        padPhysLoop()
         return if (gi < 0) 0f else padPhysFrames.eval.lagAt(_pads.value, list, _animation.value.settings.fps, frame, gi, seg, comp)
     }
 
@@ -22984,6 +23010,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.8.25 (Бета): физика контроллеров в экспорте - свой расчёт (свой поток), те же кадры, что на холсте и при Play
         val physExp = if (_padBeta.value) _padPhys.value else emptyList()
         val physFramesExp = com.vibetoon.domain.anim.PhysFrames()
+        // 0.8.30: «Дыхание» без шва - по длине анимации проекта (как на холсте), и в зацикленном GIF/видео нет скачка
+        physFramesExp.eval.loopFrames = _animation.value.settings.durationFrames.coerceAtLeast(0)
         val padXfExp = _padBeta.value   // 0.8.12: трансформации ключей контроллеров и незаписанная трансформация - как на холсте
         val padDefExp = if (padXfExp) com.vibetoon.domain.anim.PadDef.layers(_pads.value) else emptySet()   // 0.8.26: Warp/Perspective в ключах
         val kidsExp = layers.filter { it.parentId >= 0 }.groupBy({ it.parentId }, { it.id })   // 0.6.4: «Вложенные слои» квантования

@@ -71,11 +71,19 @@ data class PhysGroup(
      */
     val breath: Float = 0f,
     val breathDir: Int = 0,
-    val breathRate: Float = PhysMath.BREATH_DEF
+    val breathRate: Float = PhysMath.BREATH_DEF,
+    /**
+     * 0.8.30: «Без шва на стыке цикла»: скорость «Дыхания» подгоняется к целому числу циклов за длину анимации
+     * ([PhysMath.breathRateFor]), а цепочка на кадре 0 уже качается так, как в конце цикла (разгон
+     * [PhysMath.PREROLL_SEC] до кадра 0) - при повторе Play и в зацикленном экспорте нет скачка дыхания и звеньев.
+     * Новые группы - вкл.; группы из проектов 0.8.27-0.8.29 - выкл. (как раньше).
+     */
+    val breathLoop: Boolean = false
 ) {
     /** Расчёт движения тот же (вход, веса, типы, дыхание, звенья, вкл.) - отличаются только выходы или имя: кэш годен. */
     fun sameDynamics(o: PhysGroup): Boolean = input == o.input && inX == o.inX && inY == o.inY && enabled == o.enabled && segs == o.segs &&
-        inXDir == o.inXDir && inYDir == o.inYDir && breath == o.breath && breathDir == o.breathDir && breathRate == o.breathRate
+        inXDir == o.inXDir && inYDir == o.inYDir && breath == o.breath && breathDir == o.breathDir && breathRate == o.breathRate &&
+        breathLoop == o.breathLoop
 
     fun clean(): PhysGroup = PhysGroup(id, name.take(PhysMath.MAX_NAME), input,
         segs.take(PhysMath.MAX_SEGS).map { it.clean() }.ifEmpty { listOf(PhysSeg()) },
@@ -83,7 +91,7 @@ data class PhysGroup(
         PhysMath.clampF(inX, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), PhysMath.clampF(inY, -PhysMath.MAX_IN, PhysMath.MAX_IN, 1f), enabled,
         if (inXDir == 1) 1 else 0, if (inYDir == 0) 0 else 1,
         PhysMath.clampF(breath, -PhysMath.MAX_IN, PhysMath.MAX_IN, 0f), if (breathDir == 1) 1 else 0,
-        PhysMath.clampF(breathRate, PhysMath.BREATH_MIN, PhysMath.BREATH_MAX, PhysMath.BREATH_DEF))
+        PhysMath.clampF(breathRate, PhysMath.BREATH_MIN, PhysMath.BREATH_MAX, PhysMath.BREATH_DEF), breathLoop)
 
     /** Есть вход «Дыхание». */
     val breathing: Boolean get() = breath != 0f
@@ -109,7 +117,8 @@ object PhysMath {
     const val MAX_INFLUENCE = 2f
     const val MAX_SCALE = 3f
     const val MAX_IN = 2f
-    const val MAX_GROUPS = 16
+    /** 0.8.30: групп физики до 32 (было 16): 20+ групп выбираются вертикальным списком окна «Физика». */
+    const val MAX_GROUPS = 32
     const val MAX_SEGS = 3
     const val MAX_OUTS = 8
     const val MAX_NAME = 40
@@ -158,26 +167,59 @@ object PhysMath {
     }
 
     /** 0.8.27: «Дыхание» по компоненте [comp] в момент [tSec] (секунды от кадра 0): размах·sin(2π·скорость/60·t). */
-    fun breathAt(g: PhysGroup, tSec: Float, comp: Int): Float {
-        if (g.breath == 0f || g.breathDir != comp || !tSec.isFinite()) return 0f
-        return g.breath * kotlin.math.sin(breathPhase(g, tSec))
-    }
+    fun breathAt(g: PhysGroup, tSec: Float, comp: Int): Float = breathAtRate(g, g.breathRate, tSec.toDouble(), comp)
 
     /** Скорость «Дыхания» по компоненте (производная) - старт цепочки без толчка. */
-    fun breathVel(g: PhysGroup, tSec: Float, comp: Int): Float {
-        if (g.breath == 0f || g.breathDir != comp || !tSec.isFinite()) return 0f
-        val w = (2.0 * Math.PI).toFloat() * g.breathRate / 60f
-        return g.breath * w * kotlin.math.cos(breathPhase(g, tSec))
+    fun breathVel(g: PhysGroup, tSec: Float, comp: Int): Float = breathVelRate(g, g.breathRate, tSec.toDouble(), comp)
+
+    /** 0.8.30: «Дыхание» со скоростью [rate] (циклов в минуту) в момент [tSec] (double: без дрейфа на долгом Play). */
+    fun breathAtRate(g: PhysGroup, rate: Float, tSec: Double, comp: Int): Float {
+        if (g.breath == 0f || g.breathDir != comp || !tSec.isFinite() || !(rate > 0f)) return 0f
+        return g.breath * kotlin.math.sin(breathPhase(rate, tSec))
     }
 
-    /** Фаза в пределах одного цикла (точно и на больших t: без потери точности float). */
-    private fun breathPhase(g: PhysGroup, tSec: Float): Float {
-        val cycles = tSec.toDouble() * g.breathRate / 60.0
+    fun breathVelRate(g: PhysGroup, rate: Float, tSec: Double, comp: Int): Float {
+        if (g.breath == 0f || g.breathDir != comp || !tSec.isFinite() || !(rate > 0f)) return 0f
+        val w = (2.0 * Math.PI).toFloat() * rate / 60f
+        return g.breath * w * kotlin.math.cos(breathPhase(rate, tSec))
+    }
+
+    /** Фаза в пределах одного цикла (точно и на больших t: без потери точности float; отрицательное t - тоже). */
+    private fun breathPhase(rate: Float, tSec: Double): Float {
+        val cycles = tSec * rate / 60.0
         return ((cycles - kotlin.math.floor(cycles)) * 2.0 * Math.PI).toFloat()
     }
 
     /** Секунд в цикле «Дыхания». */
     fun breathPeriod(g: PhysGroup): Float = 60f / clampF(g.breathRate, BREATH_MIN, BREATH_MAX, BREATH_DEF)
+
+    // ---- 0.8.30: «Дыхание» без шва на стыке цикла анимации
+
+    /** Разгон цепочки до кадра 0 не короче (с) - кадр 0 качается как конец цикла. */
+    const val PREROLL_SEC = 8f
+    /** Разгон не длиннее (с): правка ползунка с 32 дышащими группами - не больше ~70 тыс. шагов звеньев. */
+    const val PREROLL_MAX_SEC = 30f
+
+    /** Циклов «Дыхания» за длину анимации [loopSec] при «Без шва»: ближайшее целое к скорости, не меньше 1. */
+    fun breathCycles(g: PhysGroup, loopSec: Float): Int {
+        if (!(loopSec > 0f) || !loopSec.isFinite()) return 0
+        val r = clampF(g.breathRate, BREATH_MIN, BREATH_MAX, BREATH_DEF)
+        return kotlin.math.round(r * loopSec / 60f).toInt().coerceAtLeast(1)
+    }
+
+    /**
+     * Скорость «Дыхания» на таймлайне (циклов в минуту): с «Без шва» и известной длиной анимации [loopSec] - ровно
+     * [breathCycles] циклов за анимацию (кадр «длина» = кадр 0, повтор Play без скачка); иначе - как задано.
+     */
+    fun breathRateFor(g: PhysGroup, loopSec: Float): Float {
+        val r = clampF(g.breathRate, BREATH_MIN, BREATH_MAX, BREATH_DEF)
+        if (!g.breathLoop) return r
+        val n = breathCycles(g, loopSec)
+        return if (n <= 0) r else n * 60f / loopSec
+    }
+
+    /** Секунд в цикле с учётом подгонки к анимации. */
+    fun breathPeriodFor(g: PhysGroup, loopSec: Float): Float = 60f / breathRateFor(g, loopSec)
 
     /** Подшагов на кадр при [fps]: шаг не больше [DT] (0.8.29: до [MAX_SUB_TIMELINE] подшагов - и при fps 1). */
     fun substeps(fps: Int): Int {
@@ -234,7 +276,8 @@ object PhysMath {
     fun create(id: Int, name: String, input: Int, target: ParamPad?, inputHasY: Boolean = true): PhysGroup {
         val outs = if (target == null) emptyList() else listOfNotNull(PhysOut(target.id, 0, 0),
             if (target.y.divisions > 0 && inputHasY) PhysOut(target.id, 1, 1) else null)
-        return PhysGroup(id, name, input, listOf(PhysSeg()), outs)
+        // 0.8.30: новые группы - «Дыхание» без шва на стыке цикла (вступает в силу, когда дыхание включат)
+        return PhysGroup(id, name, input, listOf(PhysSeg()), outs, breathLoop = true)
     }
 }
 
@@ -439,6 +482,24 @@ class PhysEval {
     private var cur = -1                      // последний посчитанный кадр
     private val inPads = arrayOfNulls<ParamPad>(PhysMath.MAX_GROUPS)   // null - только «Дыхание»
     private val hasY = BooleanArray(PhysMath.MAX_GROUPS)
+    /** 0.8.30: скорость «Дыхания» активной группы на таймлайне (с подгонкой к циклу, [PhysMath.breathRateFor]). */
+    private val brate = FloatArray(PhysMath.MAX_GROUPS)
+    /**
+     * 0.8.30: длина анимации в кадрах (0 - неизвестна): для «Дыхания» без шва на стыке цикла. Смена - пересчёт кэша.
+     * Задаёт владелец перед [drive] / [lagAt] (VM - длительность проекта, экспорт - длительность экспорта).
+     */
+    @Volatile var loopFrames = 0
+    private var loopUsed = -1
+    /**
+     * 0.8.30: номера контроллеров входа и выходов в списке [pads] - ищутся один раз на новый список контроллеров или групп,
+     * не на каждом кадре (20-32 группы по 8 выходов: раньше поиск по всем контроллерам на каждый выход в каждом кадре).
+     */
+    private val outIdx = IntArray(PhysMath.MAX_GROUPS * PhysMath.MAX_OUTS)
+    private var padsBound: List<ParamPad>? = null
+    private var listBound: List<PhysGroup>? = null
+    /** Привязок к спискам (тесты: на повторе кадра - ни одной). */
+    var binds = 0L
+        private set
     /** Посчитано кадров с последнего сброса (для тестов «повтор и перемотка назад не считают заново»). */
     var framesComputed = 0L
         private set
@@ -451,7 +512,9 @@ class PhysEval {
     /** Совпадает ли движение с кэшем; при несовпадении - сброс. Возвращает число активных групп. */
     private fun prepare(pads: List<ParamPad>, list: List<PhysGroup>, fps: Int): Int {
         val n = minOf(list.size, PhysMath.MAX_GROUPS)
-        var same = fps == this.fps && dyn.size == n
+        // 0.8.30: те же списки групп и контроллеров (повтор кадра, Play) - без проверок по всем группам
+        if (list === groups && pads === padsBound && list === listBound && fps == this.fps && loopFrames == loopUsed && dyn.size == n) return nAct
+        var same = fps == this.fps && dyn.size == n && loopFrames == loopUsed
         if (same && list !== groups) for (i in 0 until n) { val d = dyn[i]; if (d == null || !d.sameDynamics(list[i])) { same = false; break } }
         if (same) for (i in 0 until n) {
             val g = list[i]
@@ -461,11 +524,12 @@ class PhysEval {
         }
         groups = list
         if (same) {
-            for (k in 0 until nAct) { val p = padOf(pads, list[active[k]].input); inPads[k] = p; hasY[k] = p != null && p.y.divisions > 0 }
+            if (pads !== padsBound || list !== listBound) bind(pads, list)
             return nAct
         }
         resets++
         this.fps = fps
+        loopUsed = loopFrames
         dyn = Array(n) { list[it] }
         axes = arrayOfNulls(n * 2)
         if (active.size < n) active = IntArray(n)
@@ -476,13 +540,32 @@ class PhysEval {
             axes[i * 2] = p?.x; axes[i * 2 + 1] = p?.y
             if ((p == null && !g.breathing) || !g.enabled || g.segs.isEmpty() || g.outs.isEmpty()) continue
             active[nAct] = i; inPads[nAct] = p; hasY[nAct] = p != null && p.y.divisions > 0
+            brate[nAct] = PhysMath.breathRateFor(g, loopSec())
             PhysCore.coef(g.segs, cf, nAct * PhysMath.MAX_SEGS * PhysMath.COEF)
             nAct++
         }
         stride = nAct * PhysMath.MAX_SEGS * 2
         cur = -1
         framesComputed = 0
+        bind(pads, list)
         return nAct
+    }
+
+    /** Контроллеры входа и выходов активных групп - по номеру в [pads] (-1 - нет такого). */
+    private fun bind(pads: List<ParamPad>, list: List<PhysGroup>) {
+        for (k in 0 until nAct) {
+            val g = list[active[k]]
+            val p = padOf(pads, g.input); inPads[k] = p; hasY[k] = p != null && p.y.divisions > 0
+            val no = minOf(g.outs.size, PhysMath.MAX_OUTS)
+            for (j in 0 until no) {
+                var idx = -1
+                val id = g.outs[j].pad
+                for (i in pads.indices) if (pads[i].id == id) { idx = i; break }
+                outIdx[k * PhysMath.MAX_OUTS + j] = idx
+            }
+        }
+        padsBound = pads; listBound = list
+        binds++
     }
 
     /** Корень от контроллера (без «Дыхания») - от него считается отставание выходов. */
@@ -490,10 +573,49 @@ class PhysEval {
         val p = inPads[k] ?: return 0f
         return PhysMath.ctrlRoot(dyn[active[k]]!!, p.x.valueAt(f), p.y.valueAt(f), hasY[k], comp)
     }
-    private fun sec(f: Float): Float = f / fps.coerceIn(1, 240)
+    /** 0.8.30: секунды в double - фаза «Дыхания» без дрейфа и на длинной анимации. */
+    private fun sec(f: Float): Double = f.toDouble() / fps.coerceIn(1, 240)
+    private fun loopSec(): Float = if (loopUsed > 0) loopUsed.toFloat() / fps.coerceIn(1, 240) else 0f
     /** Полный корень: контроллер + «Дыхание» на (дробном) кадре [f]. */
-    private fun rootX(k: Int, f: Float): Float = ctrl(k, f, 0) + PhysMath.breathAt(dyn[active[k]]!!, sec(f), 0)
-    private fun rootY(k: Int, f: Float): Float = ctrl(k, f, 1) + PhysMath.breathAt(dyn[active[k]]!!, sec(f), 1)
+    private fun rootX(k: Int, f: Float): Float = ctrl(k, f, 0) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 0)
+    private fun rootY(k: Int, f: Float): Float = ctrl(k, f, 1) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 1)
+
+    /**
+     * 0.8.30: разгон группы [k] с «Без шва»: цепочка считается тем же шагом, что таймлайн, с кадра -P до кадра 0, вход
+     * контроллера и «Дыхание» - по кругу анимации (кадр f -> f mod длина). P - не меньше [PhysMath.PREROLL_SEC] и времени,
+     * за которое стихает самое медленное звено, но не больше [PhysMath.PREROLL_MAX_SEC]. Цепочка приходит на кадр 0 в
+     * установившемся качании - том же, что в конце цикла, поэтому повтор Play и зацикленный экспорт без скачка звеньев.
+     * Без выделений памяти: только массивы состояния.
+     */
+    private fun preroll(k: Int, sub: Int, dt: Float) {
+        val g = dyn[active[k]]!!
+        val loop = loopUsed
+        if (loop <= 0) return
+        val fpsF = fps.coerceIn(1, 240).toFloat()
+        val n = g.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
+        var settle = PhysMath.PREROLL_SEC
+        for (i in 0 until n) settle = maxOf(settle, PhysMath.settleSec(g.segs[i]))
+        val frames = kotlin.math.ceil(minOf(settle, PhysMath.PREROLL_MAX_SEC) * fpsF).toInt().coerceAtLeast(1)
+        val base = k * PhysMath.GROUP_STRIDE
+        val cfo = k * PhysMath.MAX_SEGS * PhysMath.COEF
+        val f0 = -frames.toFloat()
+        PhysCore.reset(st, base, n, loopRootX(k, f0, loop), loopRootY(k, f0, loop),
+            PhysMath.breathVelRate(g, brate[k], sec(f0), 0), PhysMath.breathVelRate(g, brate[k], sec(f0), 1))
+        for (f in -frames until 0) {
+            for (s in 1..sub) {
+                val t = f + s.toFloat() / sub
+                PhysCore.step(st, base, cf, cfo, n, loopRootX(k, t, loop), loopRootY(k, t, loop), dt)
+            }
+        }
+        prerolled++
+    }
+    /** Кадр [f] (может быть < 0) по кругу анимации длиной [loop] кадров. */
+    private fun wrap(f: Float, loop: Int): Float { val l = loop.toFloat(); val r = f % l; return if (r < 0f) r + l else r }
+    private fun loopRootX(k: Int, f: Float, loop: Int): Float = ctrl(k, wrap(f, loop), 0) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 0)
+    private fun loopRootY(k: Int, f: Float, loop: Int): Float = ctrl(k, wrap(f, loop), 1) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 1)
+    /** Разгонов «Без шва» (тесты). */
+    var prerolled = 0L
+        private set
 
     private fun store(frame: Int) {
         val need = (frame + 1) * stride
@@ -519,8 +641,9 @@ class PhysEval {
         if (cur < 0) {
             for (k in 0 until nAct) {
                 val g = dyn[active[k]]!!
+                if (g.breathLoop && g.breathing && loopUsed > 0) { preroll(k, sub, dt); continue }
                 PhysCore.reset(st, k * PhysMath.GROUP_STRIDE, g.segs.size.coerceAtMost(PhysMath.MAX_SEGS), rootX(k, 0f), rootY(k, 0f),
-                    PhysMath.breathVel(g, 0f, 0), PhysMath.breathVel(g, 0f, 1))
+                    PhysMath.breathVelRate(g, brate[k], 0.0, 0), PhysMath.breathVelRate(g, brate[k], 0.0, 1))
             }
             cur = 0; framesComputed++; store(0)
         }
@@ -557,9 +680,12 @@ class PhysEval {
             val outs = list[active[k]].outs
             val n = g.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
             val o = f * stride + k * PhysMath.MAX_SEGS * 2
-            for (j in outs.indices) {
+            val no = minOf(outs.size, PhysMath.MAX_OUTS)
+            for (j in 0 until no) {
                 val po = outs[j]
-                val p = padOf(pads, po.pad) ?: continue
+                val pi = outIdx[k * PhysMath.MAX_OUTS + j]
+                if (pi < 0 || pi >= pads.size) continue
+                val p = pads[pi]
                 if (po.axis == 1 && p.y.divisions <= 0) continue
                 val lag = lags[o + PhysMath.segOf(po, n) * 2 + (if (po.comp == 1) 1 else 0)]
                 out.add(p, po.axis, 0.5f * po.scale * lag, ff)
@@ -584,7 +710,7 @@ class PhysEval {
 
     /** Забыть кэш (закрыт проект). */
     @Synchronized
-    fun clear() { groups = null; dyn = arrayOfNulls(0); axes = arrayOfNulls(0); fps = -1; nAct = 0; cur = -1; lags = FloatArray(0) }
+    fun clear() { groups = null; dyn = arrayOfNulls(0); axes = arrayOfNulls(0); fps = -1; nAct = 0; cur = -1; lags = FloatArray(0); padsBound = null; listBound = null }
 }
 
 /**
@@ -603,18 +729,22 @@ class PhysLive {
     private var cx = 0f
     private var cy = 0f
     private var hasY = true
-    private var t = 0f
+    // 0.8.30: время пробы - double (фаза «Дыхания» без дрейфа на долгой пробе); скорость дыхания - как на таймлайне
+    private var t = 0.0
+    private var lrate = PhysMath.BREATH_DEF
+    /** 0.8.30: длина анимации, с (0 - неизвестна): «Дыхание» без шва идёт с той же скоростью, что на таймлайне. */
+    var loopSec = 0f
     /** Подшагов с начала (тесты). */
     var steps = 0L
         private set
 
     /** Начать с покоя: группа [g], вход в точке (u, v); [inputHasY] - у контроллера входа есть ось Y. */
     fun reset(g: PhysGroup, u: Float, v: Float, inputHasY: Boolean = true) {
-        group = g; n = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS); hasY = inputHasY; t = 0f
+        group = g; n = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS); hasY = inputHasY; t = 0.0; lrate = PhysMath.breathRateFor(g, loopSec)
         PhysCore.coef(g.segs, cf, 0)
         cx = PhysMath.ctrlRoot(g, u, v, hasY, 0); cy = PhysMath.ctrlRoot(g, u, v, hasY, 1)
-        rx = cx + PhysMath.breathAt(g, 0f, 0); ry = cy + PhysMath.breathAt(g, 0f, 1)
-        PhysCore.reset(st, 0, n, rx, ry, PhysMath.breathVel(g, 0f, 0), PhysMath.breathVel(g, 0f, 1))
+        rx = cx + PhysMath.breathAtRate(g, lrate, 0.0, 0); ry = cy + PhysMath.breathAtRate(g, lrate, 0.0, 1)
+        PhysCore.reset(st, 0, n, rx, ry, PhysMath.breathVelRate(g, lrate, 0.0, 0), PhysMath.breathVelRate(g, lrate, 0.0, 1))
         lu = u; lv = v
     }
     private var lu = 0.5f
@@ -631,9 +761,9 @@ class PhysLive {
         if (old == null || old.id != g.id) { reset(g, lu, lv, hasY); return }
         val nn = g.segs.size.coerceIn(1, PhysMath.MAX_SEGS)
         if (nn != n) { PhysCore.resize(st, 0, n, nn); n = nn }
-        group = g; PhysCore.coef(g.segs, cf, 0)
+        group = g; PhysCore.coef(g.segs, cf, 0); lrate = PhysMath.breathRateFor(g, loopSec)
         val ncx = PhysMath.ctrlRoot(g, lu, lv, hasY, 0); val ncy = PhysMath.ctrlRoot(g, lu, lv, hasY, 1)
-        val nrx = ncx + PhysMath.breathAt(g, t, 0); val nry = ncy + PhysMath.breathAt(g, t, 1)
+        val nrx = ncx + PhysMath.breathAtRate(g, lrate, t, 0); val nry = ncy + PhysMath.breathAtRate(g, lrate, t, 1)
         if (ncx != cx || ncy != cy || nrx != rx || nry != ry) { cx = ncx; cy = ncy; rx = nrx; ry = nry; PhysCore.reseat(st, 0, n, rx, ry) }
     }
 
@@ -647,7 +777,7 @@ class PhysLive {
         if (!(dtSec > 0f) || dtSec > PhysMath.LIVE_GAP || !dtSec.isFinite()) {
             // пауза (окно свёрнуто, кадр не рисовался) или неверный dt: цепочка - к новому корню без толчка
             cx = ncx; cy = ncy
-            rx = cx + PhysMath.breathAt(g, t, 0); ry = cy + PhysMath.breathAt(g, t, 1)
+            rx = cx + PhysMath.breathAtRate(g, lrate, t, 0); ry = cy + PhysMath.breathAtRate(g, lrate, t, 1)
             PhysCore.reseat(st, 0, n, rx, ry)
             return 0
         }
@@ -658,11 +788,11 @@ class PhysLive {
         for (s in 1..sub) {
             val a = s.toFloat() / sub
             val ts = t0 + h * s
-            PhysCore.step(st, 0, cf, 0, n, x0 + (ncx - x0) * a + PhysMath.breathAt(g, ts, 0), y0 + (ncy - y0) * a + PhysMath.breathAt(g, ts, 1), h)
+            PhysCore.step(st, 0, cf, 0, n, x0 + (ncx - x0) * a + PhysMath.breathAtRate(g, lrate, ts, 0), y0 + (ncy - y0) * a + PhysMath.breathAtRate(g, lrate, ts, 1), h)
         }
         t = t0 + dt
         cx = ncx; cy = ncy
-        rx = cx + PhysMath.breathAt(g, t, 0); ry = cy + PhysMath.breathAt(g, t, 1)
+        rx = cx + PhysMath.breathAtRate(g, lrate, t, 0); ry = cy + PhysMath.breathAtRate(g, lrate, t, 1)
         steps += sub
         return sub
     }
@@ -678,7 +808,7 @@ class PhysLive {
     val ctrlY: Float get() = cy
     val segments: Int get() = n
     /** Секунд пробы (для «Дыхания»). */
-    val time: Float get() = t
+    val time: Float get() = t.toFloat()
 
     /** Выходы группы на текущем шаге -> [out] (значения целей на кадре [frame] + добавка). */
     fun drive(pads: List<ParamPad>, frame: Float, out: PadDrive) {
@@ -707,6 +837,7 @@ class PhysFrames(val eval: PhysEval = PhysEval()) {
     private var groups: List<PhysGroup>? = null
     private var fps = -1
     private var skip = Int.MIN_VALUE
+    private var loop = -1
     private var has = false
     /** Пересчётов записи (тесты «повтор кадра - без пересчёта»). */
     var builds = 0L
@@ -715,8 +846,8 @@ class PhysFrames(val eval: PhysEval = PhysEval()) {
     @Synchronized
     fun at(pads: List<ParamPad>, groups: List<PhysGroup>, fps: Int, frame: Int, skip: Int = Int.MIN_VALUE): PadDrive? {
         if (groups.isEmpty() || pads.isEmpty()) return null
-        if (frame != this.frame || pads !== this.pads || groups !== this.groups || fps != this.fps || skip != this.skip) {
-            this.frame = frame; this.pads = pads; this.groups = groups; this.fps = fps; this.skip = skip
+        if (frame != this.frame || pads !== this.pads || groups !== this.groups || fps != this.fps || skip != this.skip || eval.loopFrames != loop) {
+            this.frame = frame; this.pads = pads; this.groups = groups; this.fps = fps; this.skip = skip; loop = eval.loopFrames
             builds++
             has = eval.drive(pads, groups, fps, frame, buf)
             if (has && skip != Int.MIN_VALUE) { buf.remove(skip); has = buf.size > 0 }
@@ -753,6 +884,32 @@ object PhysEdit {
     }
 
     fun remove(groups: List<PhysGroup>, id: Int): List<PhysGroup> = if (groups.none { it.id == id }) groups else groups.filter { it.id != id }
+
+    /**
+     * 0.8.30: имя группы из поля ввода: переводы строк и табуляция - пробел, пробелы по краям убраны, не длиннее
+     * [PhysMath.MAX_NAME]; null - пустое имя (переименование не выполняется).
+     */
+    fun cleanName(raw: String): String? {
+        val one = buildString(raw.length) { for (c in raw) append(if (c == '\n' || c == '\r' || c == '\t') ' ' else c) }.trim()
+        if (one.isEmpty()) return null
+        return one.take(PhysMath.MAX_NAME).trimEnd()
+    }
+
+    /** 0.8.30: переименовать группу [id]; пустое имя, нет группы или то же имя - тот же список (без записи Undo). */
+    fun rename(groups: List<PhysGroup>, id: Int, raw: String): List<PhysGroup> {
+        val name = cleanName(raw) ?: return groups
+        return update(groups, id) { if (it.name == name) it else it.copy(name = name) }
+    }
+
+    /**
+     * 0.8.30: группа после удаления [id] - соседняя в списке (следующая, у последней - предыдущая); -1 - групп не осталось.
+     * Окно «Физика» переключается на неё, а не прыгает к первой.
+     */
+    fun neighborAfterRemove(groups: List<PhysGroup>, id: Int): Int {
+        val i = groups.indexOfFirst { it.id == id }
+        if (i < 0) return groups.firstOrNull()?.id ?: -1
+        return groups.getOrNull(i + 1)?.id ?: groups.getOrNull(i - 1)?.id ?: -1
+    }
 
     /** Контроллеры удалены: группы без входа уходят, выходы на удалённые контроллеры - тоже. Без изменений - тот же список. */
     fun prune(groups: List<PhysGroup>, padIds: Set<Int>): List<PhysGroup> {

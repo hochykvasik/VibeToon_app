@@ -233,6 +233,18 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.30 (Бета): PhysGroupList, меню группы, padPhysRename, MAX_GROUPS 32, «Дыхание» без шва (breathLoop), привязка выходов PhysEval
+
+Новых ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). В группе физики `.tsproj` — необязательный ключ `"bl": true` («Без шва на стыке цикла»; нет ключа — выкл., файлы 0.8.25–0.8.29 читаются как есть, старые версии ключ пропускают). `versionCode` 110 / `versionName` "0.8.30".
+
+- **`domain/ui/PhysGroupList`:** `CHIPS_MAX` 6 (`showChips(n)`), `showListButton(n)` (≥ 2), `ROW_DP` 52, `MIN_ROWS` 3, `SCREEN_SHARE` 0.6; `listHeightDp(n, screenDp)`, `visibleRows(h)`, `firstVisible(index, n, visible)` (активная посередине), `counter(groups, activeId)` («3 / 20»), `details(g)`.
+- **Окно (`PadPhysicsDialog.kt`):** `GroupBar` — чипы `GroupChip` (`combinedClickable(onClick, onLongClick)`) и кнопка списка или кнопка «имя · счётчик ▾»; `GroupMenu` («Переименовать», «Удалить»); `GroupNameDialog` (`take(MAX_NAME)`, «Готово» неактивна при пустом имени); `GroupListDialog` — `LazyColumn` с `rememberLazyListState(firstVisible(...))`, `items(key = id)`, подсветка `primaryContainer`; удаление из меню — `AlertDialog` «Удалить группу физики?», затем `PhysEdit.neighborAfterRemove`. `GroupSettings(vm, g, pads, loopSec)` — переключатель «Без шва на стыке цикла» (`edit("bl", false)`), период `breathPeriodFor(g, loopSec)`; `phys.loopSec = dur / fps`.
+- **`PhysEdit`:** `cleanName(raw)` (переводы строк и табуляция → пробел, `trim`, ≤ `MAX_NAME`, пустое → null), `rename(groups, id, raw)` (без изменений — тот же список), `neighborAfterRemove(groups, id)`. VM: `padPhysRename(id, name)` — `padPlayBlocked()`, `checkpoint("pad-phys-name-$id", force = true)`, `markDirty()` (без `pushScene`: движение не меняется).
+- **`PhysMath`:** `MAX_GROUPS` 32 (было 16; кэш при 32 группах ≤ `MAX_CACHE_FLOATS`, ≈ 10 400 кадров); `breathAtRate/breathVelRate(g, rate, tSec: Double, comp)` (фаза — дробная часть циклов в double); `breathCycles(g, loopSec)` (ближайшее целое, ≥ 1), `breathRateFor(g, loopSec)`, `breathPeriodFor`; `PREROLL_SEC` 8, `PREROLL_MAX_SEC` 30. `PhysGroup.breathLoop` (в `sameDynamics`, `clean`); `PhysMath.create` — `breathLoop = true`.
+- **`PhysEval`:** `loopFrames` (длина анимации; смена — пересчёт, `PhysFrames.at` тоже сравнивает); `brate[k]` — скорость дыхания с подгонкой; `preroll(k, sub, dt)` — у групп с `breathLoop` и дыханием цепочка считается тем же шагом с кадра −P до 0, вход и дыхание по кругу анимации (P = max(8 с, `settleSec` звеньев) ≤ 30 с); `sec(f)` в double. Привязка `bind(pads, list)`: `inPads`, `hasY`, `outIdx[k·MAX_OUTS + j]` — только при новом списке контроллеров или групп (`binds` для тестов); быстрый выход `prepare`, если списки, fps и длина те же; `drive` берёт контроллер выхода по номеру. VM: `padPhysLoop()` перед `padPhysFrames.at`, `eval.drive`, `eval.lagAt`; экспорт — `physFramesExp.eval.loopFrames`.
+- **`PhysLive`:** время пробы `t` — double, `lrate = breathRateFor(g, loopSec)` в `reset`/`retune`; `time` — `Float`.
+- **Переводы:** +10 строк, всего 4022. **Тесты:** `Release0830Test` (17).
+
 #### 0.8.29 (Бета): ResizeLook, PhysView, ручка высоты мини-холста, шаг маятника, PhysCore.resize, PhysLive.retune
 
 Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Формат групп физики — как в 0.8.27 (проекты 0.8.25–0.8.27 открываются как есть). `versionCode` 109 / `versionName` "0.8.29".

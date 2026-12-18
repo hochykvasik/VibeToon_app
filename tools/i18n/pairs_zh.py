@@ -3963,6 +3963,15 @@ settles in|静止需
 no delay|无延迟
 delay|延迟
 amplitude|幅度
+Physics group list|物理组列表
+Physics groups|物理组
+Physics group name|物理组名称
+Delete physics group?|删除物理组？
+The group's segments, outputs and “Breath” will be deleted. You can revert this with Undo.|该组的链节、输出项和“呼吸”将被删除。可以通过“撤销”恢复。
+Group menu|组菜单
+Seamless loop|循环衔接无缝
+Cycles per animation|每段动画的循环数
+Speed as set|速度按设定值
 """
 
 ZH_BY_RU = r"""

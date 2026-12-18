@@ -3690,4 +3690,14 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 без запаздывания|no delay
 запаздывание|delay
 размах|amplitude
+Список групп физики|Physics group list
+Группы физики|Physics groups
+Имя группы физики|Physics group name
+Удалить группу физики?|Delete physics group?
+Звенья, выходы и «Дыхание» группы будут удалены. Отменить можно через Undo.|The group's segments, outputs and “Breath” will be deleted. You can revert this with Undo.
+Меню группы|Group menu
+Выходов|Outputs
+Без шва на стыке цикла|Seamless loop
+Циклов за анимацию|Cycles per animation
+Скорость - как задана|Speed as set
 """
