@@ -3625,6 +3625,66 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Без шва на стыке цикла" to R.string.ui_seamless_loop,
     "Циклов за анимацию" to R.string.ui_cycles_per_animation,
     "Скорость - как задана" to R.string.ui_speed_as_set,
+    "Элементы" to R.string.ui_elements,
+    "Элемент" to R.string.ui_element,
+)
+
+private fun ids9(): Array<Pair<String, Int>> = arrayOf(
+    "Библиотека элементов" to R.string.ui_element_library,
+    "Создать элемент" to R.string.ui_create_element,
+    "Импорт (.vtelem)" to R.string.ui_import_vtelem,
+    "Элемент - готовая сборка (персонаж, риг, предмет) со всеми слоями, деформациями, контроллерами и физикой. Его можно вставлять в любой проект сколько угодно раз." to R.string.ui_an_element_is_a_ready_made_build_cha,
+    "Элементов пока нет. Создайте новый (+), импортируйте .vtelem или выберите «Сделать элементом» в меню проекта." to R.string.ui_no_elements_yet_create_one_import_a_,
+    "Работа идёт в фоне. Проекты и другие элементы не меняются." to R.string.ui_working_in_the_background_projects_a,
+    "Переименовать элемент" to R.string.ui_rename_element,
+    "Удалить элемент?" to R.string.ui_delete_element,
+    "Вставить в проект" to R.string.ui_insert_into_project,
+    "Операция не выполнена" to R.string.ui_operation_failed,
+    "Проекты и библиотека не изменены." to R.string.ui_projects_and_the_library_were_not_ch,
+    "Элемент создан" to R.string.ui_element_created,
+    "Элемент импортирован" to R.string.ui_element_imported,
+    "Исходный проект не изменён: элемент - его копия." to R.string.ui_the_original_project_is_unchanged_th,
+    "Элемент с таким именем уже есть - импортированный назван по-другому." to R.string.ui_an_element_with_this_name_already_ex,
+    "Сетки Mesh" to R.string.ui_meshes,
+    "Пины" to R.string.ui_pins,
+    "2D-контроллеры" to R.string.ui_2d_controllers,
+    "Папки контроллеров" to R.string.ui_controller_folders,
+    "Текстуры" to R.string.ui_textures,
+    "Проверка целостности пройдена: все слои, группы, сетки, контроллеры, группы физики и текстуры на месте." to R.string.ui_integrity_check_passed_all_layers_gr,
+    "Проверка целостности: есть расхождения" to R.string.ui_integrity_check_mismatches_found,
+    "Редактировать" to R.string.ui_edit,
+    "Экспорт (.vtelem)" to R.string.ui_export_vtelem,
+    "Поделиться (.vtelem)" to R.string.ui_share_vtelem,
+    "Создание элемента…" to R.string.ui_creating_element,
+    "Копирование элемента…" to R.string.ui_copying_element,
+    "Упаковка элемента…" to R.string.ui_packing_element,
+    "Импорт элемента…" to R.string.ui_importing_element,
+    "Файл не похож на элемент: нужен .vtelem" to R.string.ui_this_file_is_not_an_element_a_vtelem,
+    "Элемент создан в более новой версии VibeToon: обновите приложение и повторите импорт" to R.string.ui_the_element_was_made_in_a_newer_vibe,
+    "Файл элемента повреждён или обрезан" to R.string.ui_the_element_file_is_damaged_or_trunc,
+    "В элементе не хватает текстур: операция отменена, ничего не изменено" to R.string.ui_the_element_is_missing_textures_the_,
+    "Недостаточно места на устройстве" to R.string.ui_not_enough_storage_on_the_device,
+    "В проекте не хватает места для новых слоёв" to R.string.ui_the_project_has_no_room_for_new_laye,
+    "Слишком много 2D-контроллеров: элемент не поместится в проект (предел 32)" to R.string.ui_too_many_2d_controllers_the_element_,
+    "Слишком много папок 2D-контроллеров: элемент не поместится в проект (предел 32)" to R.string.ui_too_many_2d_controller_folders_the_e,
+    "Слишком много групп физики: элемент не поместится в проект (предел 32)" to R.string.ui_too_many_physics_groups_the_element_,
+    "Не удалось создать элемент" to R.string.ui_could_not_create_the_element,
+    "Не удалось переименовать элемент" to R.string.ui_could_not_rename_the_element,
+    "Не удалось удалить элемент" to R.string.ui_could_not_delete_the_element,
+    "Элемент сохранён (.vtelem)" to R.string.ui_element_saved_vtelem,
+    "Не удалось сохранить элемент" to R.string.ui_could_not_save_the_element,
+    "Выйдите из редактора, чтобы импортировать элемент" to R.string.ui_leave_the_editor_to_import_the_eleme,
+    "Сделать элементом" to R.string.ui_make_element,
+    "Элемент вставляется отдельной группой с новыми id; повторная вставка даёт независимую копию. Отмена - одним Undo." to R.string.ui_an_element_is_inserted_as_its_own_gr,
+    "Элементов пока нет: создайте их на главном экране, раздел «Элементы»" to R.string.ui_no_elements_yet_create_them_on_the_m,
+    "Нельзя вставить элемент в самого себя" to R.string.ui_an_element_cannot_be_inserted_into_i,
+    "Проект изменился во время вставки: повторите" to R.string.ui_the_project_changed_during_insertion,
+    "Элемент слишком большой для вставки" to R.string.ui_the_element_is_too_large_to_insert,
+    "Не удалось вставить элемент" to R.string.ui_could_not_insert_the_element,
+    "Не удалось подготовить элемент" to R.string.ui_could_not_prepare_the_element,
+    "Элемент (.vtelem)" to R.string.ui_element_vtelem,
+    "Файл .vtelem - полный элемент: все слои, группы, деформации, кости, 2D-контроллеры, физика, ключи и текстуры в исходном качестве. Его можно импортировать в библиотеку «Элементы» на другом устройстве." to R.string.ui_a_vtelem_file_is_the_complete_elemen,
+    "(копия)" to R.string.ui_copy_5,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3670,6 +3730,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Анимационный\\ слой\\ «(.+?)»:\\ рисуйте,\\ «Добавить\\ пустой\\ кадр»\\ ставит\\ следующий\\ рисунок\$" to R.string.ui_animation_layer_draw_add_empty_frame,
     "^Обведено\\ слоёв:\\ (.+?)\\.\\ Выберите\\ кость\\ \\(инструмент\\ «Выбрать»\\)\\ и\\ нажмите\\ «Привязать»\$" to R.string.ui_layers_lassoed_select_a_bone_select_,
     "^PSD\\ «(.+?)»\\ вставлен\\ как\\ покадровый\\ слой:\\ кадров\\ (.+?)\\ \\(больше\\ за\\ раз\\ не\\ импортируется\\)\$" to R.string.ui_psd_inserted_as_a_frame_by_frame_lay,
+    "^«(.+?)»\\ будет\\ удалён\\ из\\ библиотеки\\.\\ Проекты,\\ куда\\ он\\ уже\\ вставлен,\\ не\\ изменятся\\.\$" to R.string.ui_will_be_removed_from_the_library_pro,
     "^Не\\ хватило\\ памяти\\ GPU:\\ часть\\ картинок\\ слоёв\\ в\\ файле\\ могла\\ не\\ обновиться\\ \\((.+?)\\)\$" to R.string.ui_not_enough_gpu_memory_some_layer_ima,
     "^Референс\\ «(.+?)»\\ под\\ слоем:\\ разместите\\ рамкой\\ «Трансформ»,\\ рисуйте\\ на\\ слое\\ выше\$" to R.string.ui_reference_is_below_the_layer_place_i,
     "^Импортировано\\ как\\ символ\\ «Символ\\ (.+?)»:\\ двойной\\ тап\\ открывает\\ редактирование\$" to R.string.ui_imported_as_symbol_symbol_double_tap,
@@ -3689,6 +3750,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^GIF\\ \\((.+?)\\ кадров\\)\\ импортирован\\ как\\ символ\\ «Символ\\ (.+?)»:\\ крутится\\ по\\ кругу\$" to R.string.ui_gif_frames_imported_as_symbol_symbol,
     "^Правка\\ у\\ слоёв\\ без\\ привязки:\\ (.+?)\\.\\ ADD\\ KEY\\ привяжет\\ их\\ и\\ запишет\\ форму\$" to R.string.ui_edits_on_unbound_layers_add_key_bind,
     "^Скрыто\\ служебных\\ файлов\\ \\(кэш\\ миниатюр,\\ Liquify,\\ кадры\\ анимации\\):\\ (.+?)\$" to R.string.ui_hidden_service_files_thumbnail_cache,
+    "^В\\ исходном\\ проекте\\ не\\ было\\ файлов:\\ (.+?)\\.\\ Эти\\ слои\\ пустые\\ и\\ в\\ проекте\\.\$" to R.string.ui_files_missing_in_the_original_projec,
     "^«(.+?)»\\ и\\ все\\ его\\ файлы\\ будут\\ удалены\\ без\\ возможности\\ восстановления\\.\$" to R.string.ui_and_all_its_files_will_be_deleted_pe,
     "^Выделение\\ вынесено\\ в\\ слой\\ «(.+?)»:\\ теперь\\ его\\ можно\\ привязать\\ к\\ кости\$" to R.string.ui_selection_moved_to_layer_you_can_now,
     "^Анимационный\\ слой\\ «(.+?)»:\\ рисуйте,\\ «\\+\\ Кадр»\\ ставит\\ следующий\\ рисунок\$" to R.string.ui_animation_layer_draw_frame_creates_t,
@@ -3776,6 +3838,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Кадр\\ (.+?)\\ вне\\ очереди\\ \\(ожидается\\ (.+?),\\ фаза\\ (.+?)\\)\$" to R.string.ui_frame_out_of_order_expected_phase,
     "^Кадры\\ (.+?)–(.+?),\\ длительность\\ (.+?)\\ кадр\\.\\ при\\ (.+?)\\ fps\$" to R.string.ui_frames_duration_fr_at_fps,
     "^Сдвиг\\ начала\\ каждой\\ следующей:\\ (.+?)\\ кадр\\.\$" to R.string.ui_start_offset_of_each_next_clip_fr,
+    "^Элемент\\ вставлен:\\ (.+?)\\.\\ Пропущено\\ слоёв:\\ (.+?)\$" to R.string.ui_element_inserted_layers_skipped,
     "^Фигура\\ «(.+?)»\\ добавлена\\ в\\ векторный\\ слой\$" to R.string.ui_shape_added_to_the_vector_layer,
     "^Кадры\\ разного\\ размера\\ растянуты\\ до\\ (.+?)×(.+?)\$" to R.string.ui_frames_of_different_sizes_stretched_,
     "^Ключ\\ узла\\ записан\\ только\\ для\\ слоя\\ «(.+?)»\$" to R.string.ui_node_key_recorded_only_for_layer,
@@ -3896,6 +3959,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Выбрано\\ ключей\\ слоя:\\ (.+?)\$" to R.string.ui_layer_keys_selected,
     "^Кривая\\ перезаписана:\\ (.+?)\$" to R.string.ui_curve_overwritten,
     "^Масштаб\\ интерфейса:\\ (.+?)%\$" to R.string.ui_ui_scale,
+    "^ожидалось\\ (.+?),\\ получено\\ (.+?)\$" to R.string.ui_expected_got,
     "^Кадр\\ продублирован:\\ (.+?)\$" to R.string.ui_frame_duplicated,
     "^Скопировано\\ ключей:\\ (.+?)\$" to R.string.ui_keys_copied,
     "^Допустимо\\ от\\ (.+?)\\ до\\ (.+?)\\ px\$" to R.string.ui_allowed_from_to_px,
@@ -3940,6 +4004,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Код\\ (.+?)\\ ·\\ не\\ прочитан\$" to R.string.ui_code_not_read,
     "^Кривая\\ ключей\\ 2D:\\ (.+?)\$" to R.string.ui_2d_key_curve_2,
     "^Снять\\ выделение\\ \\((.+?)\\)\$" to R.string.ui_deselect_4,
+    "^Элемент\\ вставлен:\\ (.+?)\$" to R.string.ui_element_inserted,
     "^Загрузка\\ слоёв:\\ (.+?)/(.+?)\$" to R.string.ui_loading_layers,
     "^Привязано\\ слоёв:\\ (.+?)\$" to R.string.ui_layers_bound,
     "^Слоёв\\ с\\ ключами:\\ (.+?)\$" to R.string.ui_layers_with_keys,
@@ -3973,6 +4038,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^MOV\\ (.+?)×(.+?),\\ (.+?)\\ кадров\$" to R.string.ui_mov_frames,
     "^Наклон\\ пера:\\ (.+?)°\$" to R.string.ui_pen_tilt,
     "^Стабилизация:\\ (.+?)\$" to R.string.ui_stabilization,
+    "^Контроллеров:\\ (.+?)\$" to R.string.ui_controllers,
     "^Слито\\ слоёв:\\ (.+?)\$" to R.string.ui_layers_merged,
     "^Новый\\ слой\\ «(.+?)»\$" to R.string.ui_new_layer_2,
     "^Привязано\\ к:\\ (.+?)\$" to R.string.ui_bound_to,
@@ -3983,6 +4049,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^(.+?)\\ –\\ (.+?)\\ ·\\ (.+?)\\ кадров\$" to R.string.ui_frames_2,
     "^(.+?)\\ fps\\ \\(проект\\)\$" to R.string.ui_fps_project,
     "^Найдено:\\ (.+?)\\ из\\ (.+?)\$" to R.string.ui_found_of,
+    "^Нет\\ текстур:\\ (.+?)\$" to R.string.ui_missing_textures,
     "^Привязать\\ \\((.+?)\\)\$" to R.string.ui_bind,
     "^Свой\\ ластик\\ (.+?)\$" to R.string.ui_custom_eraser_2,
     "^каскад,\\ шаг\\ (.+?)\$" to R.string.ui_cascade_step,
@@ -4021,16 +4088,17 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Ключей:\\ (.+?)\$" to R.string.ui_keys_2,
     "^(.+?)\\ \\(копия\\)\$" to R.string.ui_copy_2,
     "^(.+?)\\ \\ \\(свой\\)\$" to R.string.ui_custom_2,
+)
+
+private fun templates1(): Array<Pair<String, Int>> = arrayOf(
     "^Проект:\\ (.+?)\$" to R.string.ui_project_2,
     "^Шаг\\ (.+?)\\ из\\ (.+?)\$" to R.string.ui_step_of_3,
     "^Замах:\\ \\-(.+?)\$" to R.string.ui_anticipation,
     "^Контур:\\ (.+?)\$" to R.string.ui_contour,
+    "^Физики:\\ (.+?)\$" to R.string.ui_physics_4,
     "^Символ\\ (.+?)\$" to R.string.ui_symbol,
     "^Группа\\ (.+?)\$" to R.string.ui_group_3,
     "^Слоёв:\\ (.+?)\$" to R.string.ui_layers_2,
-)
-
-private fun templates1(): Array<Pair<String, Int>> = arrayOf(
     "^Кость:\\ (.+?)\$" to R.string.ui_bone_3,
     "^Узлов:\\ (.+?)\$" to R.string.ui_nodes,
     "^Сборка\\ (.+?)\$" to R.string.ui_build,
@@ -4058,8 +4126,8 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7196).apply {
-    for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8())) for ((ru, id) in chunk) put(ru, id)
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7310).apply {
+    for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
 /** Шаблоны с подстановкой: регулярное выражение русской строки (группы = значения) -> ресурс; от самых конкретных к общим. */

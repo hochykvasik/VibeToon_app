@@ -3969,6 +3969,71 @@ Group menu|グループメニュー
 Seamless loop|ループのつなぎ目をなめらかに
 Cycles per animation|アニメーションあたりのサイクル数
 Speed as set|速度は設定どおり
+Elements|エレメント
+Element|エレメント
+Element library|エレメントライブラリ
+Create element|エレメントを作成
+Import (.vtelem)|インポート (.vtelem)
+An element is a ready-made build (character, rig, prop) with all its layers, deformers, controllers and physics. You can insert it into any project as many times as you like.|エレメントは、すべてのレイヤー・変形・コントローラー・物理を含む完成した組み立て（キャラクター、リグ、小物）です。どのプロジェクトにも何度でも挿入できます。
+No elements yet. Create one (+), import a .vtelem file or choose “Make element” in a project's menu.|エレメントはまだありません。新規作成 (+)、.vtelem のインポート、またはプロジェクトのメニューで「エレメントにする」を選んでください。
+Working in the background. Projects and other elements are not changed.|バックグラウンドで処理中です。プロジェクトと他のエレメントは変更されません。
+Rename element|エレメント名を変更
+Delete element?|エレメントを削除しますか？
+“{}” will be removed from the library. Projects it was already inserted into will not change.|「{}」はライブラリから削除されます。すでに挿入されたプロジェクトは変わりません。
+Insert into project|プロジェクトに挿入
+Operation failed|操作を完了できませんでした
+Projects and the library were not changed.|プロジェクトとライブラリは変更されていません。
+Element created|エレメントを作成しました
+Element imported|エレメントをインポートしました
+The original project is unchanged: the element is a copy of it.|元のプロジェクトは変更されていません。エレメントはそのコピーです。
+An element with this name already exists - the imported one got a different name.|同じ名前のエレメントがあるため、インポートしたものは別の名前になりました。
+Meshes|メッシュ
+Pins|ピン
+2D controllers|2D コントローラー
+Controller folders|コントローラーフォルダー
+Textures|テクスチャ
+Integrity check passed: all layers, groups, meshes, controllers, physics groups and textures are in place.|整合性チェックに合格しました。すべてのレイヤー、グループ、メッシュ、コントローラー、物理グループ、テクスチャがそろっています。
+Integrity check: mismatches found|整合性チェック：不一致があります
+expected {}, got {}|期待値 {}、結果 {}
+Missing textures: {}|テクスチャがありません：{}
+Files missing in the original project: {}. These layers are empty in the project too.|元のプロジェクトにないファイル：{}。これらのレイヤーはプロジェクトでも空です。
+Edit|編集
+Controllers: {}|コントローラー：{}
+Physics: {}|物理：{}
+Export (.vtelem)|エクスポート (.vtelem)
+Share (.vtelem)|共有 (.vtelem)
+Creating element…|エレメントを作成中…
+Copying element…|エレメントをコピー中…
+Packing element…|エレメントをパッケージ中…
+Importing element…|エレメントをインポート中…
+This file is not an element: a .vtelem file is required|このファイルはエレメントではありません。.vtelem ファイルが必要です
+The element was made in a newer VibeToon version: update the app and import again|このエレメントは新しいバージョンの VibeToon で作成されています。アプリを更新してからもう一度インポートしてください
+The element file is damaged or truncated|エレメントファイルが破損しているか、途中で切れています
+The element is missing textures: the operation was cancelled, nothing was changed|エレメントにテクスチャが不足しています。操作は取り消され、何も変更されていません
+Not enough storage on the device|端末の空き容量が不足しています
+The project has no room for new layers|プロジェクトに新しいレイヤーを追加する余地がありません
+Too many 2D controllers: the element does not fit into the project (limit 32)|2D コントローラーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
+Too many 2D controller folders: the element does not fit into the project (limit 32)|2D コントローラーのフォルダーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
+Too many physics groups: the element does not fit into the project (limit 32)|物理グループが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
+Could not create the element|エレメントを作成できませんでした
+Could not rename the element|エレメント名を変更できませんでした
+Could not delete the element|エレメントを削除できませんでした
+Element saved (.vtelem)|エレメントを保存しました (.vtelem)
+Could not save the element|エレメントを保存できませんでした
+Leave the editor to import the element|エレメントをインポートするにはエディターを閉じてください
+Make element|エレメントにする
+An element is inserted as its own group with new ids; inserting again gives an independent copy. One Undo reverts it.|エレメントは新しい ID を持つ独立したグループとして挿入されます。もう一度挿入すると独立したコピーになります。1 回の「取り消し」で元に戻せます。
+No elements yet: create them on the main screen, “Elements” section|エレメントはまだありません。メイン画面の「エレメント」で作成してください
+An element cannot be inserted into itself|エレメントをそれ自体に挿入することはできません
+The project changed during insertion: try again|挿入中にプロジェクトが変更されました。もう一度お試しください
+Element inserted: {}. Layers skipped: {}|エレメントを挿入しました：{}。スキップしたレイヤー：{}
+Element inserted: {}|エレメントを挿入しました：{}
+The element is too large to insert|エレメントが大きすぎて挿入できません
+Could not insert the element|エレメントを挿入できませんでした
+Could not prepare the element|エレメントを準備できませんでした
+Element (.vtelem)|エレメント (.vtelem)
+A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.|.vtelem ファイルは完全なエレメントです。すべてのレイヤー、グループ、変形、ボーン、2D コントローラー、物理、キー、元の画質のテクスチャを含みます。別の端末の「エレメント」ライブラリにインポートできます。
+(copy)|(コピー)
 """
 
 JA_BY_RU = r"""

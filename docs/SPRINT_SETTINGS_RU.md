@@ -233,6 +233,10 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.31: библиотека «Элементы» (ElementStore, ElementArchive, ElementInsert), формат .vtelem
+
+Новых ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Новые ключи `vt_manager`: `main_tab` (0 — «Проекты», 1 — «Элементы») и `element_sort` (`DATE` / `NAME` / `SIZE`). Элементы лежат в `filesDir/elements/el_<id>/` (раскладка как у проекта; `ProjectRepository.dir` направляет туда id с префиксом `el_`, поэтому редактор правит элемент как проект). Формат `.tsproj`/`project.json` не менялся (`ProjectJson.VERSION` 8). `.vtelem` — `ElementArchive.FORMAT_VERSION` 1, вид `vibetoon-element`. Чистая логика — `domain/element` (`ElementManifest`, `ElementArchive`, `ElementStore`, `ElementInsert`, `ElementList`), Android — `data/ElementRepository`, `ui/projects/ElementsScreen.kt`, `AppViewModel` (операции библиотеки), `MainViewModel.insertElement` / `exportElementFile` / `shareElementFile`, `ExportDialog` (`ELEMENT`), `AssetLibraryDialog` (вкладка «Элементы»), intent-фильтры `ACTION_VIEW` для `.vtelem` в `AndroidManifest.xml`, `file_paths.xml` (`elements_share/`). `versionCode` 111 / `versionName` "0.8.31".
+
 #### 0.8.30 (Бета): PhysGroupList, меню группы, padPhysRename, MAX_GROUPS 32, «Дыхание» без шва (breathLoop), привязка выходов PhysEval
 
 Новых ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). В группе физики `.tsproj` — необязательный ключ `"bl": true` («Без шва на стыке цикла»; нет ключа — выкл., файлы 0.8.25–0.8.29 читаются как есть, старые версии ключ пропускают). `versionCode` 110 / `versionName` "0.8.30".

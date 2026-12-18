@@ -895,7 +895,11 @@ private fun TopBar(
     mesh: Boolean, onMesh: (Boolean) -> Unit
 ) {
     val stub = LocalStub.current
-    val name by vm.projectName.collectAsStateWithLifecycle()
+    val projectTitle by vm.projectName.collectAsStateWithLifecycle()
+    // 2-й этап: открыт элемент библиотеки - пометка в заголовке «Имя (Элемент)»
+    val editingElement by vm.isElement.collectAsStateWithLifecycle()
+    val elementWord = com.vibetoon.ui.i18n.L("Элемент")
+    val name = if (editingElement) com.vibetoon.domain.element.ElementListMath.title(projectTitle, elementWord) else projectTitle
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
     val playing by vm.playing.collectAsStateWithLifecycle()
@@ -3033,6 +3037,10 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     )
     val pick: (String) -> Unit = { vm.insertAsset(it); onDismiss() }
     val move: (String, String?) -> Unit = { file, to -> save(folders.assign(file, to)) }
+    // 2-й этап: вкладка «Элементы» - глобальная библиотека элементов (локальные ассеты проекта не меняются)
+    var elementsTab by remember { mutableStateOf(false) }
+    val elements by vm.elementList.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshElementList() }
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Библиотека ассетов") },
@@ -3042,9 +3050,11 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((t, title) in typeFolders) {
                             val n = if (t == null) all.size else all.count { it.type == t }
-                            androidx.compose.material3.FilterChip(selected = userFolder == null && folder == t, onClick = { folder = t; userFolder = null },
+                            androidx.compose.material3.FilterChip(selected = !elementsTab && userFolder == null && folder == t, onClick = { folder = t; userFolder = null; elementsTab = false },
                                 label = { Text(L(title) + " ($n)", fontSize = 12.sp, maxLines = 1) })
                         }
+                        androidx.compose.material3.FilterChip(selected = elementsTab, onClick = { elementsTab = true; userFolder = null },
+                            label = { Text(L("Элементы") + " (${elements.size})", fontSize = 12.sp, maxLines = 1) })
                         // пакет 23: пользовательские папки
                         for (name in folders.names) {
                             val n = folders.filesIn(name).count { f -> all.any { it.file == f } }
@@ -3063,6 +3073,21 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                         androidx.compose.material3.AssistChip(onClick = { nameDialog = "" }, label = { Text("+ Папка", fontSize = 12.sp) })
                     }
                 }
+                if (elementsTab) {
+                    item { Text("Элемент вставляется отдельной группой с новыми id; повторная вставка даёт независимую копию. Отмена - одним Undo.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (elements.isEmpty()) item { Text("Элементов пока нет: создайте их на главном экране, раздел «Элементы»") }
+                    items(elements.size) { i ->
+                        val e = elements[i]
+                        Row(Modifier.fillMaxWidth().clickable { vm.insertElement(e.meta.id); onDismiss() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(e.meta.name, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(L("Слоёв: ${e.stats.layers}") + " · " + L("Контроллеров: ${e.stats.controllers}") + " · " + L("Физики: ${e.stats.physics}"),
+                                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { vm.insertElement(e.meta.id); onDismiss() }) { Text("Добавить") }
+                        }
+                    }
+                } else {
                 if (uf != null) item { Text("Долгое нажатие на папку - переименовать или удалить; на файл - переложить", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else if (folders.names.isNotEmpty()) item { Text("Долгое нажатие на файл - положить в папку", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (assets.isEmpty()) item { Text(if (uf != null) "Папка пуста: долгое нажатие на файл в другой папке кладёт его сюда" else "Пока пусто: импортированные картинки, видео, аудио и рисунки слоёв появятся здесь") }
@@ -3077,6 +3102,7 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
                 if (showUnused) { val unusedRows = unused.chunked(3); items(unusedRows.size) { i -> AssetRow(vm, unusedRows[i], folders, pick, move) } }
                 if (hidden > 0) item { Text("Скрыто служебных файлов (кэш миниатюр, Liquify, кадры анимации): $hidden", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Закрыть") } }

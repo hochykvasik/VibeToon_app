@@ -3700,4 +3700,69 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 Без шва на стыке цикла|Seamless loop
 Циклов за анимацию|Cycles per animation
 Скорость - как задана|Speed as set
+Элементы|Elements
+Элемент|Element
+Библиотека элементов|Element library
+Создать элемент|Create element
+Импорт (.vtelem)|Import (.vtelem)
+Элемент - готовая сборка (персонаж, риг, предмет) со всеми слоями, деформациями, контроллерами и физикой. Его можно вставлять в любой проект сколько угодно раз.|An element is a ready-made build (character, rig, prop) with all its layers, deformers, controllers and physics. You can insert it into any project as many times as you like.
+Элементов пока нет. Создайте новый (+), импортируйте .vtelem или выберите «Сделать элементом» в меню проекта.|No elements yet. Create one (+), import a .vtelem file or choose “Make element” in a project's menu.
+Работа идёт в фоне. Проекты и другие элементы не меняются.|Working in the background. Projects and other elements are not changed.
+Переименовать элемент|Rename element
+Удалить элемент?|Delete element?
+«{}» будет удалён из библиотеки. Проекты, куда он уже вставлен, не изменятся.|“{}” will be removed from the library. Projects it was already inserted into will not change.
+Вставить в проект|Insert into project
+Операция не выполнена|Operation failed
+Проекты и библиотека не изменены.|Projects and the library were not changed.
+Элемент создан|Element created
+Элемент импортирован|Element imported
+Исходный проект не изменён: элемент - его копия.|The original project is unchanged: the element is a copy of it.
+Элемент с таким именем уже есть - импортированный назван по-другому.|An element with this name already exists - the imported one got a different name.
+Сетки Mesh|Meshes
+Пины|Pins
+2D-контроллеры|2D controllers
+Папки контроллеров|Controller folders
+Текстуры|Textures
+Проверка целостности пройдена: все слои, группы, сетки, контроллеры, группы физики и текстуры на месте.|Integrity check passed: all layers, groups, meshes, controllers, physics groups and textures are in place.
+Проверка целостности: есть расхождения|Integrity check: mismatches found
+ожидалось {}, получено {}|expected {}, got {}
+Нет текстур: {}|Missing textures: {}
+В исходном проекте не было файлов: {}. Эти слои пустые и в проекте.|Files missing in the original project: {}. These layers are empty in the project too.
+Редактировать|Edit
+Контроллеров: {}|Controllers: {}
+Физики: {}|Physics: {}
+Экспорт (.vtelem)|Export (.vtelem)
+Поделиться (.vtelem)|Share (.vtelem)
+Создание элемента…|Creating element…
+Копирование элемента…|Copying element…
+Упаковка элемента…|Packing element…
+Импорт элемента…|Importing element…
+Файл не похож на элемент: нужен .vtelem|This file is not an element: a .vtelem file is required
+Элемент создан в более новой версии VibeToon: обновите приложение и повторите импорт|The element was made in a newer VibeToon version: update the app and import again
+Файл элемента повреждён или обрезан|The element file is damaged or truncated
+В элементе не хватает текстур: операция отменена, ничего не изменено|The element is missing textures: the operation was cancelled, nothing was changed
+Недостаточно места на устройстве|Not enough storage on the device
+В проекте не хватает места для новых слоёв|The project has no room for new layers
+Слишком много 2D-контроллеров: элемент не поместится в проект (предел 32)|Too many 2D controllers: the element does not fit into the project (limit 32)
+Слишком много папок 2D-контроллеров: элемент не поместится в проект (предел 32)|Too many 2D controller folders: the element does not fit into the project (limit 32)
+Слишком много групп физики: элемент не поместится в проект (предел 32)|Too many physics groups: the element does not fit into the project (limit 32)
+Не удалось создать элемент|Could not create the element
+Не удалось переименовать элемент|Could not rename the element
+Не удалось удалить элемент|Could not delete the element
+Элемент сохранён (.vtelem)|Element saved (.vtelem)
+Не удалось сохранить элемент|Could not save the element
+Выйдите из редактора, чтобы импортировать элемент|Leave the editor to import the element
+Сделать элементом|Make element
+Элемент вставляется отдельной группой с новыми id; повторная вставка даёт независимую копию. Отмена - одним Undo.|An element is inserted as its own group with new ids; inserting again gives an independent copy. One Undo reverts it.
+Элементов пока нет: создайте их на главном экране, раздел «Элементы»|No elements yet: create them on the main screen, “Elements” section
+Нельзя вставить элемент в самого себя|An element cannot be inserted into itself
+Проект изменился во время вставки: повторите|The project changed during insertion: try again
+Элемент вставлен: {}. Пропущено слоёв: {}|Element inserted: {}. Layers skipped: {}
+Элемент вставлен: {}|Element inserted: {}
+Элемент слишком большой для вставки|The element is too large to insert
+Не удалось вставить элемент|Could not insert the element
+Не удалось подготовить элемент|Could not prepare the element
+Элемент (.vtelem)|Element (.vtelem)
+Файл .vtelem - полный элемент: все слои, группы, деформации, кости, 2D-контроллеры, физика, ключи и текстуры в исходном качестве. Его можно импортировать в библиотеку «Элементы» на другом устройстве.|A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.
+(копия)|(copy)
 """

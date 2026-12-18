@@ -3972,6 +3972,71 @@ Group menu|组菜单
 Seamless loop|循环衔接无缝
 Cycles per animation|每段动画的循环数
 Speed as set|速度按设定值
+Elements|元件
+Element|元件
+Element library|元件库
+Create element|新建元件
+Import (.vtelem)|导入 (.vtelem)
+An element is a ready-made build (character, rig, prop) with all its layers, deformers, controllers and physics. You can insert it into any project as many times as you like.|元件是现成的组合（角色、绑定、道具），包含全部图层、变形、控制器和物理。可以任意多次插入到任何项目中。
+No elements yet. Create one (+), import a .vtelem file or choose “Make element” in a project's menu.|还没有元件。新建一个 (+)、导入 .vtelem，或在项目菜单中选择“转为元件”。
+Working in the background. Projects and other elements are not changed.|正在后台处理。项目和其他元件不会改变。
+Rename element|重命名元件
+Delete element?|删除元件？
+“{}” will be removed from the library. Projects it was already inserted into will not change.|“{}”将从元件库中删除。已插入该元件的项目不会改变。
+Insert into project|插入到项目
+Operation failed|操作未完成
+Projects and the library were not changed.|项目和元件库均未改变。
+Element created|元件已创建
+Element imported|元件已导入
+The original project is unchanged: the element is a copy of it.|原项目未改变：元件是它的副本。
+An element with this name already exists - the imported one got a different name.|已有同名元件，导入的元件已改用其他名称。
+Meshes|网格
+Pins|图钉
+2D controllers|2D 控制器
+Controller folders|控制器文件夹
+Textures|纹理
+Integrity check passed: all layers, groups, meshes, controllers, physics groups and textures are in place.|完整性检查通过：所有图层、组、网格、控制器、物理组和纹理都完好。
+Integrity check: mismatches found|完整性检查：发现不一致
+expected {}, got {}|应为 {}，实际 {}
+Missing textures: {}|缺少纹理：{}
+Files missing in the original project: {}. These layers are empty in the project too.|原项目中缺少文件：{}。这些图层在项目中同样是空的。
+Edit|编辑
+Controllers: {}|控制器：{}
+Physics: {}|物理：{}
+Export (.vtelem)|导出 (.vtelem)
+Share (.vtelem)|分享 (.vtelem)
+Creating element…|正在创建元件…
+Copying element…|正在复制元件…
+Packing element…|正在打包元件…
+Importing element…|正在导入元件…
+This file is not an element: a .vtelem file is required|该文件不是元件：需要 .vtelem 文件
+The element was made in a newer VibeToon version: update the app and import again|该元件由更新版本的 VibeToon 创建：请更新应用后重新导入
+The element file is damaged or truncated|元件文件已损坏或不完整
+The element is missing textures: the operation was cancelled, nothing was changed|元件缺少纹理：操作已取消，未做任何更改
+Not enough storage on the device|设备存储空间不足
+The project has no room for new layers|项目中没有空间容纳新图层
+Too many 2D controllers: the element does not fit into the project (limit 32)|2D 控制器过多：元件无法放入项目（上限 32）
+Too many 2D controller folders: the element does not fit into the project (limit 32)|2D 控制器文件夹过多：元件无法放入项目（上限 32）
+Too many physics groups: the element does not fit into the project (limit 32)|物理组过多：元件无法放入项目（上限 32）
+Could not create the element|无法创建元件
+Could not rename the element|无法重命名元件
+Could not delete the element|无法删除元件
+Element saved (.vtelem)|元件已保存 (.vtelem)
+Could not save the element|无法保存元件
+Leave the editor to import the element|请先退出编辑器再导入元件
+Make element|转为元件
+An element is inserted as its own group with new ids; inserting again gives an independent copy. One Undo reverts it.|元件以独立的组和新 ID 插入；再次插入会得到独立的副本。一次撤销即可还原。
+No elements yet: create them on the main screen, “Elements” section|还没有元件：请在主界面的“元件”栏目中创建
+An element cannot be inserted into itself|不能将元件插入到其自身
+The project changed during insertion: try again|插入期间项目发生了变化：请重试
+Element inserted: {}. Layers skipped: {}|元件已插入：{}。跳过的图层：{}
+Element inserted: {}|元件已插入：{}
+The element is too large to insert|元件过大，无法插入
+Could not insert the element|无法插入元件
+Could not prepare the element|无法准备元件
+Element (.vtelem)|元件 (.vtelem)
+A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.|.vtelem 文件是完整的元件：包含全部图层、组、变形、骨骼、2D 控制器、物理、关键帧以及原始画质的纹理。可在其他设备上导入到“元件”库。
+(copy)|(副本)
 """
 
 ZH_BY_RU = r"""
