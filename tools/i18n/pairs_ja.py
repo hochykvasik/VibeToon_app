@@ -3960,6 +3960,15 @@ settles in|収まるまで
 no delay|遅れなし
 delay|遅れ
 amplitude|振幅
+Physics group list|物理グループの一覧
+Physics groups|物理グループ
+Physics group name|物理グループ名
+Delete physics group?|物理グループを削除しますか？
+The group's segments, outputs and “Breath” will be deleted. You can revert this with Undo.|このグループの節、出力先、「呼吸」が削除されます。「取り消し」で元に戻せます。
+Group menu|グループメニュー
+Seamless loop|ループのつなぎ目をなめらかに
+Cycles per animation|アニメーションあたりのサイクル数
+Speed as set|速度は設定どおり
 """
 
 JA_BY_RU = r"""

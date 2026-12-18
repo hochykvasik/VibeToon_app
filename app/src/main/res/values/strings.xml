@@ -4013,4 +4013,14 @@
     <string name="ui_no_delay">без запаздывания</string>
     <string name="ui_delay">запаздывание</string>
     <string name="ui_amplitude_2">размах</string>
+    <string name="ui_physics_group_list">Список групп физики</string>
+    <string name="ui_physics_groups">Группы физики</string>
+    <string name="ui_physics_group_name">Имя группы физики</string>
+    <string name="ui_delete_physics_group_2">Удалить группу физики?</string>
+    <string name="ui_the_group_s_segments_outputs_and_bre">Звенья, выходы и «Дыхание» группы будут удалены. Отменить можно через Undo.</string>
+    <string name="ui_group_menu">Меню группы</string>
+    <string name="ui_outputs_2">Выходов</string>
+    <string name="ui_seamless_loop">Без шва на стыке цикла</string>
+    <string name="ui_cycles_per_animation">Циклов за анимацию</string>
+    <string name="ui_speed_as_set">Скорость - как задана</string>
 </resources>

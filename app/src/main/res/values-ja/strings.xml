@@ -4013,4 +4013,14 @@
     <string name="ui_no_delay">遅れなし</string>
     <string name="ui_delay">遅れ</string>
     <string name="ui_amplitude_2">振幅</string>
+    <string name="ui_physics_group_list">物理グループの一覧</string>
+    <string name="ui_physics_groups">物理グループ</string>
+    <string name="ui_physics_group_name">物理グループ名</string>
+    <string name="ui_delete_physics_group_2">物理グループを削除しますか？</string>
+    <string name="ui_the_group_s_segments_outputs_and_bre">このグループの節、出力先、「呼吸」が削除されます。「取り消し」で元に戻せます。</string>
+    <string name="ui_group_menu">グループメニュー</string>
+    <string name="ui_outputs_2">出力先</string>
+    <string name="ui_seamless_loop">ループのつなぎ目をなめらかに</string>
+    <string name="ui_cycles_per_animation">アニメーションあたりのサイクル数</string>
+    <string name="ui_speed_as_set">速度は設定どおり</string>
 </resources>

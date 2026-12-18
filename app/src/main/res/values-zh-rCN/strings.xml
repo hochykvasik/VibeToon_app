@@ -4013,4 +4013,14 @@
     <string name="ui_no_delay">无延迟</string>
     <string name="ui_delay">延迟</string>
     <string name="ui_amplitude_2">幅度</string>
+    <string name="ui_physics_group_list">物理组列表</string>
+    <string name="ui_physics_groups">物理组</string>
+    <string name="ui_physics_group_name">物理组名称</string>
+    <string name="ui_delete_physics_group_2">删除物理组？</string>
+    <string name="ui_the_group_s_segments_outputs_and_bre">该组的链节、输出项和“呼吸”将被删除。可以通过“撤销”恢复。</string>
+    <string name="ui_group_menu">组菜单</string>
+    <string name="ui_outputs_2">输出项</string>
+    <string name="ui_seamless_loop">循环衔接无缝</string>
+    <string name="ui_cycles_per_animation">每段动画的循环数</string>
+    <string name="ui_speed_as_set">速度按设定值</string>
 </resources>

@@ -4013,4 +4013,14 @@
     <string name="ui_no_delay">no delay</string>
     <string name="ui_delay">delay</string>
     <string name="ui_amplitude_2">amplitude</string>
+    <string name="ui_physics_group_list">Physics group list</string>
+    <string name="ui_physics_groups">Physics groups</string>
+    <string name="ui_physics_group_name">Physics group name</string>
+    <string name="ui_delete_physics_group_2">Delete physics group?</string>
+    <string name="ui_the_group_s_segments_outputs_and_bre">The group\'s segments, outputs and “Breath” will be deleted. You can revert this with Undo.</string>
+    <string name="ui_group_menu">Group menu</string>
+    <string name="ui_outputs_2">Outputs</string>
+    <string name="ui_seamless_loop">Seamless loop</string>
+    <string name="ui_cycles_per_animation">Cycles per animation</string>
+    <string name="ui_speed_as_set">Speed as set</string>
 </resources>

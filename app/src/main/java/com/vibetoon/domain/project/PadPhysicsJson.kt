@@ -12,6 +12,8 @@ import com.vibetoon.domain.anim.PhysSeg
  * несуществующие контроллеры и группы без входа пропускаются, повтор id - пропуск.
  * 0.8.27: «Тип» осей входа («ixd», «iyd») и «Дыхание» («b» размах, «bd» тип, «br» циклов в минуту) - только если
  * не по умолчанию; группа только с «Дыханием» хранится без контроллера входа («in» = -1).
+ * 0.8.30: «bl» = true - «Дыхание» без шва на стыке цикла (нет ключа - выкл., как в файлах 0.8.27-0.8.29). Групп до
+ * [PhysMath.MAX_GROUPS] = 32; файлы 0.8.25+ читаются без изменений.
  */
 object PadPhysicsJson {
     const val KEY = "padPhysics"
@@ -28,6 +30,7 @@ object PadPhysicsJson {
             if (g.inXDir != 0) m["ixd"] = g.inXDir
             if (g.inYDir != 1) m["iyd"] = g.inYDir
             if (g.breath != 0f) { m["b"] = g.breath.toDouble(); m["bd"] = g.breathDir; m["br"] = g.breathRate.toDouble() }
+            if (g.breathLoop) m["bl"] = true
         }
     }
 
@@ -61,7 +64,8 @@ object PadPhysicsJson {
             out += PhysGroup(id, ParamPadJson.name(o["n"], "Физика"), if (noPad) com.vibetoon.domain.anim.PhysIo.NO_PAD else input, segs, outs,
                 (o["ix"] as? Number)?.toFloat() ?: 1f, (o["iy"] as? Number)?.toFloat() ?: 1f, o["off"] != true,
                 (o["ixd"] as? Number)?.toInt() ?: 0, (o["iyd"] as? Number)?.toInt() ?: 1,
-                breath, (o["bd"] as? Number)?.toInt() ?: 0, (o["br"] as? Number)?.toFloat() ?: PhysMath.BREATH_DEF).clean()
+                breath, (o["bd"] as? Number)?.toInt() ?: 0, (o["br"] as? Number)?.toFloat() ?: PhysMath.BREATH_DEF,
+                o["bl"] == true).clean()
         }
         return out
     }

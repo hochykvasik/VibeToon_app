@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -23,13 +24,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List as ListIcon
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -88,6 +94,7 @@ import com.vibetoon.domain.anim.PhysOut
 import com.vibetoon.domain.anim.PhysSeg
 import com.vibetoon.domain.ui.CurveEditorLayout
 import com.vibetoon.domain.ui.PhysDialogLayout
+import com.vibetoon.domain.ui.PhysGroupList
 import com.vibetoon.domain.ui.PhysView
 import com.vibetoon.domain.ui.ResizeLook
 import com.vibetoon.ui.i18n.L
@@ -141,6 +148,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     val rig = remember { ParamPadRig() }
     val drive = remember { PadDrive() }
     val phys = remember { PhysLive() }
+    phys.loopSec = dur.toFloat() / fps   // 0.8.30: «Дыхание» в пробе - с той же скоростью, что на таймлайне
     val input = g?.let { gg -> pads.firstOrNull { it.id == gg.input } }
     val inputHasY = input != null && input.y.divisions > 0
     // мини-холст пересобирается при смене группы, её входа или выходов (набор слоёв), не на каждом кадре
@@ -357,7 +365,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         val settings = @Composable { m: Modifier ->
             Column(m.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GroupBar(vm, groups, g, pads) { selId = it }
-                if (g != null) GroupSettings(vm, g, pads)
+                if (g != null) GroupSettings(vm, g, pads, dur.toFloat() / fps)
                 else Text("Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): " +
                     "при движении входа звенья отстают и раскачиваются", fontSize = 12.sp, color = dimInk)
             }
@@ -541,11 +549,40 @@ private fun KeyStrip(g: PhysGroup, pads: List<ParamPad>, frame: Int, dur: Int, e
     }
 }
 
-/** Строка групп: выбор, новая группа. */
+/**
+ * Строка групп: выбор, новая группа. 0.8.30: до [PhysGroupList.CHIPS_MAX] групп - чипы и кнопка списка рядом, больше -
+ * кнопка с именем активной группы и счётчиком (открывает вертикальный список, [GroupListDialog]). Долгое нажатие на
+ * группу - меню «Переименовать» / «Удалить» ([GroupMenu]).
+ */
 @Composable
 private fun GroupBar(vm: MainViewModel, groups: List<PhysGroup>, g: PhysGroup?, pads: List<ParamPad>, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        for (gr in groups) ModeChip(gr.name, gr.id == g?.id) { onSelect(gr.id) }
+    var menuFor by remember { mutableIntStateOf(-1) }
+    var renameFor by remember { mutableIntStateOf(-1) }
+    var deleteFor by remember { mutableIntStateOf(-1) }
+    var listOpen by remember { mutableStateOf(false) }
+    val chips = PhysGroupList.showChips(groups.size)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (!chips) {
+            // много групп: кнопка «активная группа ▾ 3 / 20» вместо длинной строки чипов
+            val listDesc = L("Список групп физики")
+            OutlinedButton({ listOpen = true }, shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).coachTarget("phys:groups").semantics { contentDescription = listDesc }) {
+                Icon(Icons.AutoMirrored.Filled.ListIcon, null, Modifier.size(16.dp))
+                Text(g?.name ?: "", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                Text(PhysGroupList.counter(groups, g?.id ?: -1), fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.ArrowDropDown, null, Modifier.size(18.dp))
+            }
+        } else {
+            if (PhysGroupList.showListButton(groups.size)) IconButton({ listOpen = true }, Modifier.size(36.dp).coachTarget("phys:groups")) {
+                Icon(Icons.AutoMirrored.Filled.ListIcon, L("Список групп физики"), Modifier.size(20.dp))
+            }
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                for (gr in groups) Box {
+                    GroupChip(gr.name, gr.id == g?.id, gr.enabled, { onSelect(gr.id) }) { menuFor = gr.id }
+                    GroupMenu(menuFor == gr.id, { menuFor = -1 }, { menuFor = -1; renameFor = gr.id }, { menuFor = -1; deleteFor = gr.id })
+                }
+            }
+        }
         OutlinedButton({
             val inp = vm.padActiveNow()?.id ?: pads.firstOrNull()?.id ?: return@OutlinedButton
             val target = pads.firstOrNull { it.id != inp }?.id ?: -1
@@ -555,6 +592,116 @@ private fun GroupBar(vm: MainViewModel, groups: List<PhysGroup>, g: PhysGroup?, 
             Icon(Icons.Default.Add, null, Modifier.size(16.dp)); Text("Группа", fontSize = 12.sp)
         }
     }
+    if (listOpen) GroupListDialog(groups, g?.id ?: -1, pads, { listOpen = false }, { id -> listOpen = false; onSelect(id) },
+        { id -> renameFor = id }, { id -> deleteFor = id })
+    groups.firstOrNull { it.id == renameFor }?.let { gr ->
+        GroupNameDialog(gr.name, { renameFor = -1 }) { name -> if (vm.padPhysRename(gr.id, name) || PhysEdit.cleanName(name) == gr.name) renameFor = -1 }
+    }
+    groups.firstOrNull { it.id == deleteFor }?.let { gr ->
+        com.vibetoon.ui.motion.AlertDialog(
+            onDismissRequest = { deleteFor = -1 },
+            title = { Text("Удалить группу физики?") },
+            text = {
+                Column {
+                    Text(gr.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Звенья, выходы и «Дыхание» группы будут удалены. Отменить можно через Undo.", fontSize = 13.sp)
+                }
+            },
+            confirmButton = { TextButton({
+                val next = PhysEdit.neighborAfterRemove(groups, gr.id)
+                deleteFor = -1
+                vm.padPhysDelete(gr.id)
+                if (gr.id == g?.id && next >= 0) onSelect(next)
+            }) { Text("Удалить") } },
+            dismissButton = { TextButton({ deleteFor = -1 }) { Text("Отмена") } }
+        )
+    }
+}
+
+/** 0.8.30: чип группы: касание - выбор, долгое нажатие - меню; выключенная группа - приглушённой подписью. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun GroupChip(label: String, on: Boolean, enabled: Boolean, onClick: () -> Unit, onLong: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(16.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLong),
+        color = if (on) cs.primaryContainer else Color.Transparent,
+        border = BorderStroke(1.dp, if (on) cs.primary else cs.outlineVariant)
+    ) { Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp).padding(horizontal = 10.dp, vertical = 5.dp),
+        color = (if (on) cs.onPrimaryContainer else cs.onSurfaceVariant).copy(alpha = if (enabled) 1f else 0.5f)) }
+}
+
+/** 0.8.30: меню группы (долгое нажатие): «Переименовать», «Удалить». */
+@Composable
+private fun GroupMenu(open: Boolean, onDismiss: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    DropdownMenu(open, onDismiss) {
+        DropdownMenuItem(text = { Text("Переименовать", fontSize = 13.sp) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = onRename)
+        DropdownMenuItem(text = { Text("Удалить", fontSize = 13.sp) }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = onDelete)
+    }
+}
+
+/** 0.8.30: имя группы физики (пустое не принимается, не длиннее [PhysMath.MAX_NAME]). */
+@Composable
+private fun GroupNameDialog(initial: String, onDismiss: () -> Unit, onOk: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    com.vibetoon.ui.motion.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Имя группы физики") },
+        text = { androidx.compose.material3.OutlinedTextField(text, { text = it.take(PhysMath.MAX_NAME) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton({ onOk(text) }, enabled = PhysEdit.cleanName(text) != null) { Text("Готово") } },
+        dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
+    )
+}
+
+/**
+ * 0.8.30: список групп с вертикальной прокруткой: активная подсвечена, список открывается прокрученным к ней; касание -
+ * выбрать и закрыть, долгое нажатие или «⋮» - меню группы. Строки одной высоты ([PhysGroupList.ROW_DP]) - без
+ * перекомпоновки соседних при прокрутке.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun GroupListDialog(groups: List<PhysGroup>, activeId: Int, pads: List<ParamPad>, onDismiss: () -> Unit, onPick: (Int) -> Unit,
+                            onRename: (Int) -> Unit, onDelete: (Int) -> Unit) {
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()
+    val listH = PhysGroupList.listHeightDp(groups.size, screenH)
+    val active = groups.indexOfFirst { it.id == activeId }
+    val state = androidx.compose.foundation.lazy.rememberLazyListState(
+        PhysGroupList.firstVisible(active, groups.size, PhysGroupList.visibleRows(listH)))
+    var menuFor by remember { mutableIntStateOf(-1) }
+    val cs = MaterialTheme.colorScheme
+    com.vibetoon.ui.motion.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Группы физики") },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(listH.dp), state = state) {
+                items(groups.size, key = { groups[it].id }) { i ->
+                    val gr = groups[i]
+                    val on = gr.id == activeId
+                    val d = PhysGroupList.details(gr)
+                    val inp = pads.firstOrNull { it.id == gr.input }?.name
+                    Box {
+                        Row(Modifier.fillMaxWidth().height(PhysGroupList.ROW_DP.dp).clip(RoundedCornerShape(10.dp))
+                            .background(if (on) cs.primaryContainer else Color.Transparent)
+                            .combinedClickable(onClick = { onPick(gr.id) }, onLongClick = { menuFor = gr.id })
+                            .padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(gr.name, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    color = if (on) cs.onPrimaryContainer else cs.onSurface)
+                                Text((inp ?: L("(нет)")) + (if (d.breathing) " + " + L("Дыхание") else "") + "  →  " + L("Звеньев") + ": ${d.segs} · " +
+                                    L("Выходов") + ": ${d.outs}" + (if (d.enabled) "" else " · " + L("выкл.")),
+                                    fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = cs.onSurfaceVariant)
+                            }
+                            IconButton({ menuFor = gr.id }, Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, L("Меню группы")) }
+                        }
+                        GroupMenu(menuFor == gr.id, { menuFor = -1 }, { menuFor = -1; onRename(gr.id) }, { menuFor = -1; onDelete(gr.id) })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text("Готово") } }
+    )
 }
 
 /**
@@ -674,7 +821,7 @@ private fun TypeToggle(type: Int, modifier: Modifier, onPick: (Int) -> Unit) {
  * Сверху - связка «вход → звенья → выходы» и подсказка, если физике что-то мешает.
  */
 @Composable
-private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>) {
+private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>, loopSec: Float) {
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     fun edit(key: String, merge: Boolean, f: (PhysGroup) -> PhysGroup) = vm.padPhysEdit(g.id, key, merge, f)
     var tab by remember { mutableIntStateOf(PhysIo.TAB_FIRST) }   // 0.8.28: «Маятник» - первым
@@ -816,14 +963,24 @@ private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>)
             }
             TRow { ChoiceRow(L("Тип"), listOf(L("влево-вправо"), L("вверх-вниз")), g.breathDir) { t -> edit("bd", false) { PhysIo.fixDead(PhysIo.withBreathType(it, t), pads) } } }
             TRow {
-                PhysSlider(L("Скорость"), g.breathRate, PhysMath.BREATH_MIN..PhysMath.BREATH_MAX, "%.1f".format(PhysMath.breathPeriod(g)) + " " + L("с")) { v ->
+                // 0.8.30: период - тот, что на таймлайне (с «Без шва» - подогнан к длине анимации)
+                PhysSlider(L("Скорость"), g.breathRate, PhysMath.BREATH_MIN..PhysMath.BREATH_MAX, "%.1f".format(PhysMath.breathPeriodFor(g, loopSec)) + " " + L("с")) { v ->
                     edit("br", true) { PhysIo.withBreathRate(it, v) }
                 }
             }
-            TRow(divider = false) {
+            TRow {
                 ChoiceRow(L("Темп"), listOf(L("Медленно"), L("Обычно"), L("Быстро")), PhysIo.breathPace(g.breathRate)) { k ->
                     edit("brp", false) { PhysIo.withBreathRate(it, PhysIo.BREATH_PACES[k]) }
                 }
+            }
+            // 0.8.30: целое число циклов за длину анимации и разгон цепочки до кадра 0 - повтор Play без скачка
+            TRow(divider = false) {
+                Column(Modifier.weight(1f)) {
+                    Text("Без шва на стыке цикла", fontSize = 12.sp)
+                    Text(if (g.breathLoop && loopSec > 0f) L("Циклов за анимацию") + ": ${PhysMath.breathCycles(g, loopSec)}" else L("Скорость - как задана"),
+                        fontSize = 11.sp, color = dim)
+                }
+                Switch(g.breathLoop, { on -> edit("bl", false) { it.copy(breathLoop = on) } }, Modifier.padding(start = 6.dp))
             }
         }
     }
