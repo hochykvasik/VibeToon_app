@@ -569,23 +569,7 @@ fun TimelinePanel(
             TlIcon(Icons.Default.ContentPaste, "Вставить рисунки", enabled = !playing && hasClip) { vm.pasteFrames() }
             // 0.8.33: «Удалить кадр» - не вплотную к «Дублю кадра», с подписью и подтверждением вторым касанием (ArmedAction)
             TlDivider()
-            var delArm by remember { mutableStateOf(com.vibetoon.domain.ui.ArmedAction.State()) }
-            val delKey = "$selected:$frame"
-            val delArmed = com.vibetoon.domain.ui.ArmedAction.armed(delArm, delKey, android.os.SystemClock.uptimeMillis())
-            LaunchedEffect(delArm) { if (delArm.key != null) { delay(com.vibetoon.domain.ui.ArmedAction.WINDOW_MS); delArm = com.vibetoon.domain.ui.ArmedAction.State() } }
-            OutlinedButton(
-                onClick = {
-                    val (next, go) = com.vibetoon.domain.ui.ArmedAction.tap(delArm, delKey, android.os.SystemClock.uptimeMillis())
-                    delArm = next
-                    if (go) vm.deleteFrame() else vm.showMessage("Нажмите ещё раз, чтобы удалить рисунок этого кадра")
-                },
-                enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Удалить кадр"),
-                colors = if (delArmed) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
-                    else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Icon(com.vibetoon.ui.VtIcons.Trash, null, Modifier.size(16.dp))
-                Text(if (delArmed) "Точно удалить?" else "Удалить кадр", fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
-            }
+            FrameDeleteButton(vm, "$selected:$frame", playing, fb)
             TlDivider()
             // 0.8.6: «Зациклить» - повторы выделенных рисунков (или рисунка на плейхеде) связаны с исходными (FrameCycle)
             Box {
@@ -2648,6 +2632,31 @@ private fun TlIcon(
 }
 
 /** 0.8.4: тонкий разделитель групп кнопок панели таймлайна (клип, флажки, ключи, проект) - как в Alight Motion. */
+/**
+ * 0.8.33: «Удалить кадр» - отдельная кнопка с подписью; первое касание взводит её («Точно удалить?»), второе в течение
+ * [com.vibetoon.domain.ui.ArmedAction.WINDOW_MS] на том же слое и кадре ([delKey]) удаляет рисунок. Вынесена из строки
+ * кадров: функция строки и так большая для генерации кода.
+ */
+@Composable
+private fun FrameDeleteButton(vm: MainViewModel, delKey: String, playing: Boolean, fb: PaddingValues) {
+    var delArm by remember { mutableStateOf(com.vibetoon.domain.ui.ArmedAction.State()) }
+    val delArmed = com.vibetoon.domain.ui.ArmedAction.armed(delArm, delKey, android.os.SystemClock.uptimeMillis())
+    LaunchedEffect(delArm) { if (delArm.key != null) { delay(com.vibetoon.domain.ui.ArmedAction.WINDOW_MS); delArm = com.vibetoon.domain.ui.ArmedAction.State() } }
+    OutlinedButton(
+        onClick = {
+            val (next, go) = com.vibetoon.domain.ui.ArmedAction.tap(delArm, delKey, android.os.SystemClock.uptimeMillis())
+            delArm = next
+            if (go) vm.deleteFrame() else vm.showMessage("Нажмите ещё раз, чтобы удалить рисунок этого кадра")
+        },
+        enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Удалить кадр"),
+        colors = if (delArmed) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
+            else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+    ) {
+        Icon(com.vibetoon.ui.VtIcons.Trash, null, Modifier.size(16.dp))
+        Text(if (delArmed) "Точно удалить?" else "Удалить кадр", fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
 @Composable
 private fun TlDivider() {
     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)))
