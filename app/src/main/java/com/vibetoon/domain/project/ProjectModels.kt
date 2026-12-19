@@ -54,7 +54,9 @@ data class Bone(
     /** Strength 0..1: множитель веса этой кости при скининге Mesh. */
     val strength: Float = 1f,
     /** Спринт 38: слой костей (MediaKind.BONES), которому принадлежит кость; 0 - свободная кость (как раньше). */
-    val layer: Int = 0
+    val layer: Int = 0,
+    /** 0.8.32: доля угла родителя, которую кость наследует (1 - полное, меньше - частичное); при [independentRot] - 0. */
+    val rotInherit: Float = 1f
 ) {
     val length get() = kotlin.math.hypot(tx - hx, ty - hy)
 }

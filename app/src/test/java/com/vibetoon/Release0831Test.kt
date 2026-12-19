@@ -410,7 +410,7 @@ class Release0831Test {
         val src = ProjectJson.decode(ProjectJson.encode(heavy())).getOrThrow()
         val many = target().copy(paramPads = (0 until 31).map { ParamPad(it, "P$it", emptyList(), PadAxis("X", 2), PadAxis("Y", 0)) })
         try { insert(many, src); fail("pad limit not checked") } catch (e: ElementInsert.LimitException) { assertEquals(ElementInsert.Limit.PADS, e.limit) }
-        val phys = target().copy(padPhysics = (1..31).map { PhysGroup(it, "G$it", 0) })
+        val phys = target().copy(padPhysics = (1..49).map { PhysGroup(it, "G$it", 0) })   // 0.8.32: предел 50
         try { insert(phys, src); fail("physics limit not checked") } catch (e: ElementInsert.LimitException) { assertEquals(ElementInsert.Limit.PHYSICS, e.limit) }
     }
 

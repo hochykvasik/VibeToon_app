@@ -8,6 +8,19 @@ object FramePick {
     /** Все рисунки слоя (их начала). */
     fun all(cells: List<FrameCell>): Set<Int> = cells.sortedBy { it.start }.mapTo(LinkedHashSet()) { it.start }
 
+    /**
+     * 0.8.32: долгое нажатие на рисунок и протяжка по строке - выделение диапазона: рисунки, начатые между кадрами [a] и
+     * [b], и рисунки, видимые на крайних кадрах. [base] - выделение до жеста (протяжка добавляет к нему).
+     */
+    fun range(cells: List<FrameCell>, a: Int, b: Int, base: Set<Int> = emptySet()): Set<Int> {
+        val lo = minOf(a, b).coerceAtLeast(0); val hi = maxOf(a, b).coerceAtLeast(0)
+        val out = LinkedHashSet<Int>(base)
+        for (c in cells.sortedBy { it.start }) if (c.start in lo..hi) out += c.start
+        FrameMath.active(cells, lo)?.let { out += it.start }
+        FrameMath.active(cells, hi)?.let { out += it.start }
+        return out
+    }
+
     /** Выделение после Undo/Redo и правок: только рисунки, которые есть на слое; пусто - null. */
     fun pruned(pick: Pair<Int, Set<Int>>?, cellsOf: (Int) -> List<FrameCell>?): Pair<Int, Set<Int>>? {
         val p = pick ?: return null

@@ -3980,7 +3980,7 @@
     <string name="ui_two_controllers">两个控制器</string>
     <string name="ui_you_need_two_ready_2d_controllers_wi">需要两个已有形状关键帧的 2D 控制器（见“2D 控制器：生动的眼睛”一课）。第一个用关键帧驱动，例如“头部”。第二个是要摆动的部分，例如“头发”：一个滑块，形状关键帧是向左和向右的发束。</string>
     <string name="ui_turn_physics_on">开启物理</string>
-    <string name="ui_make_the_leading_controller_active_o">让带动的控制器处于活动状态，打开 2D 控制器窗口菜单 →“物理…”，点“组”。组会立即把活动控制器（输入）与另一个控制器（输出）连接起来。“开”开关可开启或关闭该组，设置不会删除。</string>
+    <string name="ui_make_the_leading_controller_active_o">让带动的控制器处于活动状态，打开 2D 控制器窗口菜单 →“物理…”，点“组”。组会立即把活动控制器（输入）与另一个控制器（输出）连接起来。“开”开关可开启或关闭该组，设置不会删除。一个项目最多可有 50 个组。</string>
     <string name="ui_pendulum_segments">摆锤：链节</string>
     <string name="ui_the_pendulum_section_opens_first_a_c">“摆锤”部分最先打开。链条由 1-3 个链节组成：第一个追随输入，后面的每一个追随前一个，所以发梢会像波浪一样弯曲。“+ 链节”添加链节，“移除”删除所选链节，“预设组”一键设为“柔和”“弹性”或“沉重”。每次修改后，链条示意图会显示一次试摆。</string>
     <string name="ui_stiffness_and_damping">硬度与阻尼</string>
@@ -4068,7 +4068,7 @@
     <string name="ui_the_project_has_no_room_for_new_laye">项目中没有空间容纳新图层</string>
     <string name="ui_too_many_2d_controllers_the_element_">2D 控制器过多：元件无法放入项目（上限 32）</string>
     <string name="ui_too_many_2d_controller_folders_the_e">2D 控制器文件夹过多：元件无法放入项目（上限 32）</string>
-    <string name="ui_too_many_physics_groups_the_element_">物理组过多：元件无法放入项目（上限 32）</string>
+    <string name="ui_too_many_physics_groups_the_element_">物理组过多：元件无法放入项目（上限 50）</string>
     <string name="ui_could_not_create_the_element">无法创建元件</string>
     <string name="ui_could_not_rename_the_element">无法重命名元件</string>
     <string name="ui_could_not_delete_the_element">无法删除元件</string>
@@ -4088,4 +4088,20 @@
     <string name="ui_element_vtelem">元件 (.vtelem)</string>
     <string name="ui_a_vtelem_file_is_the_complete_elemen">.vtelem 文件是完整的元件：包含全部图层、组、变形、骨骼、2D 控制器、物理、关键帧以及原始画质的纹理。可在其他设备上导入到“元件”库。</string>
     <string name="ui_copy_5">(副本)</string>
+    <string name="ui_drawings_pasted_linked_to_the_origin">已粘贴画面，与原画面关联：{} 个，自第 {} 帧</string>
+    <string name="ui_group_duplicated_linked_to_the_origi">组已复制，与原组关联：{} 个画面，自第 {} 帧</string>
+    <string name="ui_duplicated_and_pasted_frames_are_sep">复制和粘贴的帧是画面的独立副本</string>
+    <string name="ui_duplicated_and_pasted_frames_are_lin">复制和粘贴的帧与原画面关联</string>
+    <string name="ui_frame_duplicated_linked_to_the_origi">帧已复制，与原帧关联：{}</string>
+    <string name="ui_frame_menu">帧菜单</string>
+    <string name="ui_none_3">无</string>
+    <string name="ui_parent_rotation">父级旋转</string>
+    <string name="ui_parent_position_and_scale_are_always">始终继承父级的位置和缩放；旋转可完全、部分或不继承</string>
+    <string name="ui_full">完全</string>
+    <string name="ui_partial">部分</string>
+    <string name="ui_link_duplicates_to_the_original">复制帧与原帧关联</string>
+    <string name="ui_transform_this_frame_only">仅变换此帧</string>
+    <string name="ui_the_symbol_shape_is_not_ready_yet_tr">符号形状尚未就绪：请稍后重试</string>
+    <string name="ui_parent_rotation_in_the_bone_properti">骨骼属性中的“父级旋转”：“无”在父级旋转时保持其角度，“部分”只继承部分旋转。从所选骨骼的起点或末端开始的新骨骼成为其分支：同一点可以伸出多根骨骼。</string>
+    <string name="ui_pasting_and_cutting_are_undone_with_">粘贴和剪切只需一次“撤销”即可还原。除非在画面行的“⋮”菜单中开启“复制帧与原帧关联”，画面以副本粘贴。已选中画面时，长按另一个画面并拖动，可选中直到手指位置的所有画面。</string>
 </resources>

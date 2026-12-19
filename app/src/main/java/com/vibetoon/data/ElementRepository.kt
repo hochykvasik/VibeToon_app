@@ -23,7 +23,8 @@ class ElementRepository(context: Context) {
                     all.count { it.kind == LayerKind.LAYER && !it.isEmpty } to all.count { it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED }
                 }
             }.getOrNull()
-        }
+        },
+        previewMaker = { dir, data, out -> ElementPreviewRenderer.render(dir, data, out) }   // 0.8.32
     )
 
     /** Папка временных файлов импорта / экспорта элементов. */

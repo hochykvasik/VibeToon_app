@@ -3657,7 +3657,7 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 Два контроллера|Two controllers
 Нужны два готовых 2D-контроллера с ключами форм (как в уроке «2D-контроллер: живой глаз»). Первый вы двигаете ключами, например голову. Второй - то, что качается, например волосы: ползунок, у которого ключи форм - пряди влево и вправо.|You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.
 Включите физику|Turn physics on
-Сделайте ведущий контроллер активным, откройте меню окна 2D-контроллера → «Физика…» и нажмите «Группа». Группа сразу связывает активный контроллер (вход) с другим контроллером (выход). Переключатель «Вкл.» включает и выключает группу, не удаляя настройки.|Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings.
+Сделайте ведущий контроллер активным, откройте меню окна 2D-контроллера → «Физика…» и нажмите «Группа». Группа сразу связывает активный контроллер (вход) с другим контроллером (выход). Переключатель «Вкл.» включает и выключает группу, не удаляя настройки. В проекте - до 50 групп.|Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings. A project can have up to 50 groups.
 Маятник: звенья|Pendulum: segments
 Раздел «Маятник» открыт первым. Цепочка - это 1-3 звена: первое догоняет вход, каждое следующее догоняет предыдущее, поэтому конец пряди гнётся волной. «+ звено» добавляет звено, «Убрать» удаляет выбранное, «Набор» сразу задаёт «Мягко», «Упруго» или «Тяжело». После каждой правки схема цепочки показывает пробное качание.|The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.
 Жёсткость и затухание|Stiffness and damping
@@ -3745,7 +3745,7 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 В проекте не хватает места для новых слоёв|The project has no room for new layers
 Слишком много 2D-контроллеров: элемент не поместится в проект (предел 32)|Too many 2D controllers: the element does not fit into the project (limit 32)
 Слишком много папок 2D-контроллеров: элемент не поместится в проект (предел 32)|Too many 2D controller folders: the element does not fit into the project (limit 32)
-Слишком много групп физики: элемент не поместится в проект (предел 32)|Too many physics groups: the element does not fit into the project (limit 32)
+Слишком много групп физики: элемент не поместится в проект (предел 50)|Too many physics groups: the element does not fit into the project (limit 50)
 Не удалось создать элемент|Could not create the element
 Не удалось переименовать элемент|Could not rename the element
 Не удалось удалить элемент|Could not delete the element
@@ -3765,4 +3765,20 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 Элемент (.vtelem)|Element (.vtelem)
 Файл .vtelem - полный элемент: все слои, группы, деформации, кости, 2D-контроллеры, физика, ключи и текстуры в исходном качестве. Его можно импортировать в библиотеку «Элементы» на другом устройстве.|A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.
 (копия)|(copy)
+Вставлено рисунков, связаны с исходными: {} с кадра {}|Drawings pasted, linked to the originals: {} from frame {}
+Группа продублирована, связана с исходной: {} рисунков с кадра {}|Group duplicated, linked to the original: {} drawings from frame {}
+Дубли и вставки кадров - отдельные копии рисунков|Duplicated and pasted frames are separate copies of the drawings
+Дубли и вставки кадров связаны с исходными рисунками|Duplicated and pasted frames are linked to the original drawings
+Кадр продублирован, связан с исходным: {}|Frame duplicated, linked to the original: {}
+Меню кадра|Frame menu
+Нет|None
+Поворот родителя|Parent rotation
+Позиция и масштаб родителя наследуются всегда; поворот - полностью, частично или нет|Parent position and scale are always inherited; rotation - fully, partially or not at all
+Полное|Full
+Частичное|Partial
+Связывать дубли с исходником|Link duplicates to the original
+Трансформировать только этот кадр|Transform this frame only
+Форма символа ещё не готова: повторите через секунду|The symbol shape is not ready yet: try again in a second
+«Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей.|“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.
+Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца.|Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.
 """

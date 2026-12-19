@@ -56,8 +56,9 @@ class Release031WiringTest {
         assertTrue(picker.contains("Modifier.weight(1f).height(36.dp)"))
         assertTrue(picker.contains("role = Role.Tab"))
         assertFalse("чипы режимов в прокрутке обрезались в портрете", picker.contains("FilterChip("))
-        assertTrue(picker.contains("ChannelSlider(ch[2].label, vi, ch[2].max, ch[2].suffix"))
-        assertTrue(picker.contains("Sliders(spec.fieldDp)"))
+        // 0.8.32: вкладки «Палитра / RGB / HSB» - внизу, содержимое вкладки - над ними
+        assertTrue(picker.contains("TabContent(spec.fieldDp)"))
+        assertTrue(picker.contains("ColorWheelGeom.TABS"))
     }
 
     @Test fun newStringsHaveEnglishPairs() {

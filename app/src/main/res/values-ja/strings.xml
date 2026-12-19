@@ -3980,7 +3980,7 @@
     <string name="ui_two_controllers">2 つのコントローラー</string>
     <string name="ui_you_need_two_ready_2d_controllers_wi">シェイプキーのある 2D コントローラーが 2 つ必要です（レッスン「2D コントローラー：生きた目」のように）。1 つ目はキーで動かします（例：「頭」）。2 つ目は揺れるもの（例：「髪」）：左右の毛束をシェイプキーにしたスライダーです。</string>
     <string name="ui_turn_physics_on">物理をオンにする</string>
-    <string name="ui_make_the_leading_controller_active_o">動かす側のコントローラーをアクティブにし、2D コントローラーウィンドウのメニュー →「物理演算…」を開いて「グループ」をタップします。グループはアクティブなコントローラー（入力）を別のコントローラー（出力）にすぐつなぎます。「オン」スイッチで設定を消さずにグループをオン・オフできます。</string>
+    <string name="ui_make_the_leading_controller_active_o">動かす側のコントローラーをアクティブにし、2D コントローラーウィンドウのメニュー →「物理演算…」を開いて「グループ」をタップします。グループはアクティブなコントローラー（入力）を別のコントローラー（出力）にすぐつなぎます。「オン」スイッチで設定を消さずにグループをオン・オフできます。1 つのプロジェクトに最大 50 グループまで作れます。</string>
     <string name="ui_pendulum_segments">振り子：節</string>
     <string name="ui_the_pendulum_section_opens_first_a_c">「振り子」セクションが最初に開きます。チェーンは 1〜3 個の節です：1 つ目は入力を追い、次の節は前の節を追うので、毛先は波のようにしなります。「+ 節」で追加、「削除」で選択中のものを削除、「プリセット」で「弱」「弾む」「重い」を一度に設定します。変更するたびにチェーンの図がテストの揺れを見せます。</string>
     <string name="ui_stiffness_and_damping">硬さと減衰</string>
@@ -4068,7 +4068,7 @@
     <string name="ui_the_project_has_no_room_for_new_laye">プロジェクトに新しいレイヤーを追加する余地がありません</string>
     <string name="ui_too_many_2d_controllers_the_element_">2D コントローラーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）</string>
     <string name="ui_too_many_2d_controller_folders_the_e">2D コントローラーのフォルダーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）</string>
-    <string name="ui_too_many_physics_groups_the_element_">物理グループが多すぎます。エレメントはプロジェクトに収まりません（上限 32）</string>
+    <string name="ui_too_many_physics_groups_the_element_">物理グループが多すぎます。エレメントはプロジェクトに収まりません（上限 50）</string>
     <string name="ui_could_not_create_the_element">エレメントを作成できませんでした</string>
     <string name="ui_could_not_rename_the_element">エレメント名を変更できませんでした</string>
     <string name="ui_could_not_delete_the_element">エレメントを削除できませんでした</string>
@@ -4088,4 +4088,20 @@
     <string name="ui_element_vtelem">エレメント (.vtelem)</string>
     <string name="ui_a_vtelem_file_is_the_complete_elemen">.vtelem ファイルは完全なエレメントです。すべてのレイヤー、グループ、変形、ボーン、2D コントローラー、物理、キー、元の画質のテクスチャを含みます。別の端末の「エレメント」ライブラリにインポートできます。</string>
     <string name="ui_copy_5">(コピー)</string>
+    <string name="ui_drawings_pasted_linked_to_the_origin">描画を貼り付けました（元の描画とリンク）：{} 枚、フレーム {} から</string>
+    <string name="ui_group_duplicated_linked_to_the_origi">グループを複製しました（元とリンク）：{} 枚の描画、フレーム {} から</string>
+    <string name="ui_duplicated_and_pasted_frames_are_sep">複製・貼り付けしたフレームは描画の独立したコピーです</string>
+    <string name="ui_duplicated_and_pasted_frames_are_lin">複製・貼り付けしたフレームは元の描画とリンクしています</string>
+    <string name="ui_frame_duplicated_linked_to_the_origi">フレームを複製しました（元とリンク）：{}</string>
+    <string name="ui_frame_menu">フレームメニュー</string>
+    <string name="ui_none_3">なし</string>
+    <string name="ui_parent_rotation">親の回転</string>
+    <string name="ui_parent_position_and_scale_are_always">親の位置とスケールは常に継承されます。回転は完全・部分的・なしから選べます</string>
+    <string name="ui_full">完全</string>
+    <string name="ui_partial">部分的</string>
+    <string name="ui_link_duplicates_to_the_original">複製を元にリンク</string>
+    <string name="ui_transform_this_frame_only">このフレームのみ変形</string>
+    <string name="ui_the_symbol_shape_is_not_ready_yet_tr">シンボルの形状がまだ準備できていません。少し待ってからもう一度お試しください</string>
+    <string name="ui_parent_rotation_in_the_bone_properti">ボーンのプロパティの「親の回転」：「なし」は親が回転しても角度を保ち、「部分的」は回転の一部だけを受け継ぎます。選択したボーンの根元または先端から始めた新しいボーンはその枝になり、1 点から複数のボーンを伸ばせます。</string>
+    <string name="ui_pasting_and_cutting_are_undone_with_">貼り付けと切り取りは「元に戻す」1 回で取り消せます。描画行の「⋮」メニューで「複製を元にリンク」がオンでない限り、描画はコピーとして貼り付けられます。描画を選択済みのとき、別の描画を長押ししてドラッグすると、指の位置までのすべての描画を選択できます。</string>
 </resources>

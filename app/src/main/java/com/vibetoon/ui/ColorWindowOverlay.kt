@@ -55,7 +55,10 @@ fun ColorWindowOverlay(
     onFrame: (ColorWindow.Frame) -> Unit,
     onColor: (Long) -> Unit,
     onEyedropper: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    /** 0.8.32: непрозрачность кисти (строка «α %»); null - без неё. */
+    opacity: Float? = null,
+    onOpacity: ((Float) -> Unit)? = null
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val areaW = maxWidth.value
@@ -111,7 +114,8 @@ fun ColorWindowOverlay(
                     IconButton(onClose, Modifier.size(28.dp)) { Icon(Icons.Default.Close, L("Закрыть окно цвета"), Modifier.size(18.dp)) }
                 }
                 com.vibetoon.ui.inspector.ColorPickerDialog(
-                    initial = color, onColor = onColor, onEyedropper = onEyedropper, onDismiss = onClose, asWindow = true
+                    initial = color, onColor = onColor, onEyedropper = onEyedropper, onDismiss = onClose, asWindow = true,
+                    opacity = opacity, onOpacity = onOpacity
                 )
             }
         }

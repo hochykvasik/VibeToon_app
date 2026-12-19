@@ -175,6 +175,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     }
     var showExportChooser by remember { mutableStateOf(false) }
     var color by remember { mutableStateOf(0xFFE53935L) }
+    var frameXfPending by remember { mutableStateOf(false) }   // 0.8.32: рамка кадра - после смены инструмента на «Выделение»
+    // 0.8.32: непрозрачность кисти - в окне цвета (строка «α %»), как в ibisPaint
+    val brushForColor by vm.brush.collectAsStateWithLifecycle()
     var showColor by remember { mutableStateOf(false) }
     // 0.8.22: круг цвета можно открепить в плавающее окно (ColorWindowOverlay); пока оно открыто, кружка цвета на
     // верхней панели нет. Открепление и место окна помнятся между запусками (vt_colors)
@@ -235,6 +238,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 else -> null
             }
         )
+        if (frameXfPending) { frameXfPending = false; if (tool == ToolId.SELECTION.name && !boneMode && !mesh) vm.transformCurrentFrame() }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.pickedColor.collect { color = it } }
     val rasterOn by vm.rasterTool.collectAsStateWithLifecycle()
@@ -700,7 +704,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     onFrame = { colorFrame = it },
                                     onColor = { color = it },
                                     onEyedropper = { tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") },
-                                    onClose = { colorDetached = false }
+                                    onClose = { colorDetached = false },
+                                    opacity = brushForColor.opacity, onOpacity = { o -> vm.updatePaint { it.copy(opacity = o) } }
                                 )
                             }
                             // спринт 60: телефон в портрете - инструменты строкой под холстом (холст получает всю ширину)
@@ -747,7 +752,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                     vm,
                                     modifier = if (timelineOpen) Modifier.height(timelineH) else Modifier,
                                     fill = true, collapsed = !timelineOpen,
-                                    onToggleCollapse = { timelineOpen = !timelineOpen }
+                                    onToggleCollapse = { timelineOpen = !timelineOpen },
+                                    // 0.8.32: «Трансформировать только этот кадр» - инструмент «Выделение» и рамка по рисунку кадра
+                                    onTransformFrame = { if (tool == ToolId.SELECTION.name) vm.transformCurrentFrame() else { frameXfPending = true; tool = ToolId.SELECTION.name } }
                                 )
                             } }
                         } }
@@ -816,7 +823,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     com.vibetoon.ui.timeline.DuplicateAnimationDialog(vm)   // спринт 51: дубль слоя с ключами - с анимацией или без
     if (showColor) com.vibetoon.ui.inspector.ColorPickerDialog(
         initial = color, onColor = { color = it }, onEyedropper = { showColor = false; tool = ToolId.PIPETTE.name; vm.showMessage("Пипетка: ведите по холсту, отпустите - цвет взят") }, onDismiss = { showColor = false },
-        onDetach = { showColor = false; colorDetached = true; colorFrame = colorFrame?.copy(hidden = false) }
+        onDetach = { showColor = false; colorDetached = true; colorFrame = colorFrame?.copy(hidden = false) },
+        opacity = brushForColor.opacity, onOpacity = { o -> vm.updatePaint { it.copy(opacity = o) } }
     )
 }
 
@@ -2988,13 +2996,23 @@ private fun BoneInspector(vm: MainViewModel, bone: com.vibetoon.domain.project.B
             }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Независимый поворот", fontSize = 14.sp)
-                Text("Кость не наследует вращение родителя, но наследует позицию", fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        // 0.8.32: наследование поворота родителя - полное / частичное / нет (прежний «Независимый поворот» = «Нет»)
+        Text("Поворот родителя", fontSize = 14.sp)
+        Text("Позиция и масштаб родителя наследуются всегда; поворот - полностью, частично или нет", fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        val inherit = com.vibetoon.domain.anim.BoneBranch.mode(bone)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((m, label) in listOf(com.vibetoon.domain.anim.BoneBranch.Inherit.FULL to "Полное",
+                com.vibetoon.domain.anim.BoneBranch.Inherit.PARTIAL to "Частичное", com.vibetoon.domain.anim.BoneBranch.Inherit.NONE to "Нет")) {
+                FilterChip(selected = inherit == m, onClick = { vm.setBoneInherit(bone.id, m, bone.rotInherit) }, label = { Text(label, fontSize = 12.sp) })
             }
-            Switch(checked = bone.independentRot, onCheckedChange = { vm.setBoneIndependent(bone.id, it) })
+        }
+        if (inherit == com.vibetoon.domain.anim.BoneBranch.Inherit.PARTIAL) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Slider(value = bone.rotInherit, onValueChange = { vm.setBoneInherit(bone.id, com.vibetoon.domain.anim.BoneBranch.Inherit.PARTIAL, it) },
+                    valueRange = 0.05f..0.95f, modifier = Modifier.weight(1f))
+                Text("${(bone.rotInherit * 100).roundToInt()}%", fontSize = 12.sp, modifier = Modifier.width(40.dp))
+            }
         }
     }
 }
