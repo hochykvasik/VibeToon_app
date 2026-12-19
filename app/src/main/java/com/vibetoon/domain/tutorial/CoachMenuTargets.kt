@@ -183,7 +183,7 @@ object CoachMenuTargets {
     val TIMELINE_TOOLS: Set<String> = setOf(
         "Магнит", "Иерархия трансформаций", "Режим ключей", "Список ключей", "Кривые (Easing)", "Плашка: флажки и плейхед",
         "Расширить клип", "Разрезать клип", "Дублировать слой", "Лесенка", "Предыдущий маркер", "Маркер кадра", "Следующий маркер",
-        "Сбросить трансформацию", "Сцены", "Длительность и FPS"
+        "Сцены", "Длительность и FPS"
     )
     fun needsTimelineTools(targets: List<String>?): Boolean = targets?.any { it in TIMELINE_TOOLS } == true
 }

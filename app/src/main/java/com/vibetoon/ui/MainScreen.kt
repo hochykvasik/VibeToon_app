@@ -723,7 +723,9 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
             .pointerInput(longPressEnabled, longPressMillis, slop) {
                 if (longPressEnabled) awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    if (touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, down.uptimeMillis) ||
+                    // 0.8.33: перо берёт пипетку удержанием только с настройкой «Пипетка удержанием и пером»
+                    if (!com.vibetoon.domain.input.LongPressPicker.pointerAllows(down.isPen(), gs?.longPressPickerStylus == true) ||
+                        touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, down.uptimeMillis) ||
                         !vm.canPickOnLongPress(down.position.x, down.position.y)) return@awaitEachGesture
                     val cancelled = withTimeoutOrNull(longPressMillis) {
                         while (true) {
@@ -858,7 +860,9 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                     // касания пальцем рядом с пером игнорируются (ладонь). Второй палец при рисовании пальцем отменяет штрих
                     // и превращается в жест камеры (щипок/сдвиг).
                     // 0.8.22: и после пера в этом сеансе («Пальцем не рисовать после пера», как в Krita), и касание ладонью
-                    if (vm.rasterToolActive() && down.type == PointerType.Touch && (vm.paintPalmBlocked() || vm.touchPaintBlocked(true) || stylusTracker.palmInGesture)) {
+                    // 0.8.33: палец на рамке трансформации выделения проходит и после пера (TransformTouch)
+                    if (vm.rasterToolActive() && down.type == PointerType.Touch && com.vibetoon.domain.input.TransformTouch.fingerBlocked(vm.paintPalmBlocked(), vm.touchPaintBlocked(true),
+                            stylusTracker.palmInGesture, vm.selectionGrabAt(down.position.x, down.position.y))) {
                         // спринт 44: ладонь рядом с пером не запускает растровый инструмент (как у кисти)
                         if (!handoff) {
                             down.consume()

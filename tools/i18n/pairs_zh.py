@@ -4053,6 +4053,42 @@ Transform this frame only|仅变换此帧
 The symbol shape is not ready yet: try again in a second|符号形状尚未就绪：请稍后重试
 “Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|骨骼属性中的“父级旋转”：“无”在父级旋转时保持其角度，“部分”只继承部分旋转。从所选骨骼的起点或末端开始的新骨骼成为其分支：同一点可以伸出多根骨骼。
 Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|粘贴和剪切只需一次“撤销”即可还原。除非在画面行的“⋮”菜单中开启“复制帧与原帧关联”，画面以副本粘贴。已选中画面时，长按另一个画面并拖动，可选中直到手指位置的所有画面。
+Long-press eyedropper with stylus|长按吸管也响应触控笔
+Off: only a finger triggers the long-press eyedropper - holding the stylus while drawing does not change the color|关闭时：只有手指长按会触发吸管，绘画时按住触控笔不会改变颜色
+Delete for sure?|确定删除？
+Tap again to delete this frame's drawing|再点一次即可删除此帧的画面
+Reset selection frame|重置选区框
+Frosted glass windows|窗口毛玻璃效果
+Glass blur radius|毛玻璃模糊半径
+Android 12 and newer: the background behind windows is blurred and the window is translucent. Below Android 12 or when the system turns blur off - an opaque window|Android 12 及以上：窗口后方背景模糊，窗口半透明。低于 Android 12 或系统关闭模糊时为不透明窗口
+Inks and lines|墨水与线条
+Painting|绘画
+Comics and tone|漫画与网点
+Dry media and effects|干性画材与效果
+Compact layers|紧凑图层
+Detach layers|分离图层面板
+Layers are open in a separate window|图层已在独立窗口中打开
+Return to the panel|放回面板
+All layer settings|全部图层设置
+Layers window|图层窗口
+Collapse to the corner|收起到角落
+Collapse tools|收起工具栏
+Expand tools|展开工具栏
+Tools row|工具行
+“Duplicate frame” copies the drawing under the playhead right after it, with the same length - handy for tweaking a pose. “Delete frame” stands apart, after “Paste drawings”: the first tap asks “Delete for sure?”, a second tap within 3 seconds removes the drawing under the playhead. The last drawing of a layer cannot be deleted.|“复制帧”会把播放头处的画面以相同长度复制到其后，便于微调动作。“删除帧”单独放在“粘贴画面”之后：第一次点击会询问“确定删除？”，3 秒内再次点击才会删除播放头处的画面。图层的最后一张画面无法删除。
+drawings row, before “Delete frame”|画面行，“删除帧”之前
+The “Detach layers” icon to the right of the tabs moves the layer list into a floating window. Drag the window by its header, resize it with the bottom-right corner. A window released near a screen corner collapses into a round icon; tap the icon to bring the window back. The cross returns the layers to the panel. The layer selection is kept.|标签右侧的“分离图层面板”图标会把图层列表移到浮动窗口中。拖动标题栏移动窗口，拖动右下角调整大小。在屏幕角落松开的窗口会收起为圆形图标，点击图标即可恢复窗口。叉号把图层放回面板。图层选择不会丢失。
+right panel, to the right of the tabs|右侧面板，标签右侧
+Compact layers on a phone|手机上的紧凑图层
+On a phone, “Layers” in the tools row opens a compact panel with thumbnails: a tap selects a layer, a long press adds it to the selection, the arrows move the selected layers up or down. “All layer settings” opens the full panel, and its “Compact layers” icon goes back to thumbnails.|在手机上，工具行中的“图层”会打开带缩略图的紧凑面板：点击选择图层，长按加入选择，箭头把所选图层上移或下移。“全部图层设置”打开完整面板，其中的“紧凑图层”图标可返回缩略图。
+compact layers panel, at the top|紧凑图层面板顶部
+full panel on a phone, to the right of the tabs|手机上的完整面板，标签右侧
+Phone in portrait|竖屏手机
+The tools row under the canvas and the timeline are adjusted separately: the row has its own handle (one or two rows) and its own “Collapse tools” arrow, the timeline has its own handle and button. In portrait the right panel opens from the bottom, so the top of the canvas stays visible. On a narrow screen the tools show icons only.|画布下方的工具行和时间轴分别调整：工具行有自己的拖动条（一行或两行）和“收起工具栏”箭头，时间轴有自己的拖动条和按钮。竖屏时右侧面板从底部打开，画布顶部保持可见。窄屏上工具只显示图标。
+under the canvas, phone in portrait|画布下方，竖屏手机
+under the canvas|画布下方
+compact layers panel|紧凑图层面板
+full panel on a phone|手机上的完整面板
 """
 
 ZH_BY_RU = r"""

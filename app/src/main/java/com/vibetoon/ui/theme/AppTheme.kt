@@ -84,6 +84,10 @@ class AppSettings(context: Context) {
     /** Спринт 31: плавное появление панелей и окон (вместе с системным масштабом анимаций; 0 в Android - мгновенно). */
     var uiAnimations by mutableStateOf(p.getBoolean("ui_animations", true))
     fun saveMotion() { p.edit().putBoolean("ui_animations", uiAnimations).apply() }
+    /** 0.8.33: «матовое стекло» за всплывающими окнами (Android 12+; ниже - прежняя плотная заливка), радиус размытия. */
+    var glassOn by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.Glass.PREF_ON, true))
+    var glassRadius by mutableStateOf(p.getInt(com.vibetoon.domain.ui.Glass.PREF_RADIUS, com.vibetoon.domain.ui.Glass.DEF_RADIUS))
+    fun saveGlass() { p.edit().putBoolean(com.vibetoon.domain.ui.Glass.PREF_ON, glassOn).putInt(com.vibetoon.domain.ui.Glass.PREF_RADIUS, glassRadius).apply() }
     // До появления настройки звук при скраббинге был включён всегда.
     var audioWhileScrubbing by mutableStateOf(p.getBoolean("audio_while_scrubbing", true))
     /** Пакет 23: PSD Import Mode (код PsdInsertPlan.Mode: 0 слои как в файле, 1 одним слоем, 2 слои как кадры). */
@@ -108,12 +112,14 @@ class AppSettings(context: Context) {
     var refocusButton by mutableStateOf(p.getBoolean("refocus_button", false))
     var followCamera by mutableStateOf(p.getBoolean("follow_camera", false))
     var longPressPicker by mutableStateOf(p.getBoolean("long_press_picker", false))
+    /** 0.8.33: пипетка удержанием и пером (по умолчанию - только пальцем: удержание пера во время рисования не берёт цвет). */
+    var longPressPickerStylus by mutableStateOf(p.getBoolean("long_press_picker_stylus", false))
     var fingerDrawing by mutableStateOf(p.getBoolean("finger_drawing", true))
     var cursorEnabled by mutableStateOf(p.getBoolean("cursor_enabled", true))
     var cursorHoverPreview by mutableStateOf(p.getBoolean("cursor_hover_preview", false))
     var quickSelection by mutableStateOf(p.getBoolean("quick_selection", false))
     var selectLayersOnCanvas by mutableStateOf(p.getBoolean("select_layers_canvas", true))
-    fun saveSprint68() { p.edit().putBoolean("shape_assist", shapeAssist).putBoolean("touch_detection", touchDetection).putBoolean("double_tap_multi_select", doubleTapMultiSelect).putBoolean("manual_selection_close", manualSelectionClose).putBoolean("show_motion_path", showMotionPath).putBoolean(com.vibetoon.domain.ui.FxTrajectory.PREF, showFxPathsOnPlay).putBoolean("coach_arrows", coachArrows).putBoolean("refocus_button", refocusButton).putBoolean("follow_camera", followCamera).putBoolean("long_press_picker", longPressPicker).putBoolean("finger_drawing", fingerDrawing).putBoolean("cursor_enabled", cursorEnabled).putBoolean("cursor_hover_preview", cursorHoverPreview).putBoolean("select_layers_canvas", selectLayersOnCanvas).putBoolean("quick_selection", quickSelection).apply() }
+    fun saveSprint68() { p.edit().putBoolean("shape_assist", shapeAssist).putBoolean("touch_detection", touchDetection).putBoolean("double_tap_multi_select", doubleTapMultiSelect).putBoolean("manual_selection_close", manualSelectionClose).putBoolean("show_motion_path", showMotionPath).putBoolean(com.vibetoon.domain.ui.FxTrajectory.PREF, showFxPathsOnPlay).putBoolean("coach_arrows", coachArrows).putBoolean("refocus_button", refocusButton).putBoolean("follow_camera", followCamera).putBoolean("long_press_picker", longPressPicker).putBoolean("long_press_picker_stylus", longPressPickerStylus).putBoolean("finger_drawing", fingerDrawing).putBoolean("cursor_enabled", cursorEnabled).putBoolean("cursor_hover_preview", cursorHoverPreview).putBoolean("select_layers_canvas", selectLayersOnCanvas).putBoolean("quick_selection", quickSelection).apply() }
     /** Stylus sprint: кривая нажима пера (строка PressureCurve), стабилизация 1–10, ластик на обратном конце пера, индикатор нажима на холсте. */
     var pressureCurve by mutableStateOf(com.vibetoon.domain.input.PressureCurve.decode(p.getString("pressure_curve", null)).encode())
     var stabilization by mutableStateOf(p.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL).coerceIn(1, 10))
@@ -312,6 +318,8 @@ class AppSettings(context: Context) {
         rotateCanvas = p.getBoolean("rotate_canvas_2f", true)
         checkerThumbnails = p.getBoolean("checker_thumbnails", false)
         uiAnimations = p.getBoolean("ui_animations", true)
+        glassOn = p.getBoolean(com.vibetoon.domain.ui.Glass.PREF_ON, true)
+        glassRadius = p.getInt(com.vibetoon.domain.ui.Glass.PREF_RADIUS, com.vibetoon.domain.ui.Glass.DEF_RADIUS)
         symbolContext = p.getBoolean("symbol_context", true)
         psdImportMode = p.getInt("psd_import_mode", 0)
         symbolContextOpacity = p.getInt("symbol_context_opacity", com.vibetoon.domain.render.SymbolContext.DEFAULT_OPACITY_PERCENT)
@@ -327,6 +335,7 @@ class AppSettings(context: Context) {
         refocusButton = p.getBoolean("refocus_button", false)
         followCamera = p.getBoolean("follow_camera", false)
         longPressPicker = p.getBoolean("long_press_picker", false)
+        longPressPickerStylus = p.getBoolean("long_press_picker_stylus", false)
         fingerDrawing = p.getBoolean("finger_drawing", true)
         pressureCurve = com.vibetoon.domain.input.PressureCurve.decode(p.getString("pressure_curve", null)).encode()
         stabilization = p.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL).coerceIn(1, 10)

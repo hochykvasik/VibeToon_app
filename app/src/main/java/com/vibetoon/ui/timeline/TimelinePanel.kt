@@ -564,10 +564,29 @@ fun TimelinePanel(
                     )
                 }
             }
-            TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
             TlIcon(Icons.Default.ContentCopy, "Копировать рисунки", enabled = !playing) { vm.copyFrames() }
             TlIcon(Icons.Default.ContentCut, "Вырезать рисунки", enabled = !playing) { vm.cutFrames() }
             TlIcon(Icons.Default.ContentPaste, "Вставить рисунки", enabled = !playing && hasClip) { vm.pasteFrames() }
+            // 0.8.33: «Удалить кадр» - не вплотную к «Дублю кадра», с подписью и подтверждением вторым касанием (ArmedAction)
+            TlDivider()
+            var delArm by remember { mutableStateOf(com.vibetoon.domain.ui.ArmedAction.State()) }
+            val delKey = "$selected:$frame"
+            val delArmed = com.vibetoon.domain.ui.ArmedAction.armed(delArm, delKey, android.os.SystemClock.uptimeMillis())
+            LaunchedEffect(delArm) { if (delArm.key != null) { delay(com.vibetoon.domain.ui.ArmedAction.WINDOW_MS); delArm = com.vibetoon.domain.ui.ArmedAction.State() } }
+            OutlinedButton(
+                onClick = {
+                    val (next, go) = com.vibetoon.domain.ui.ArmedAction.tap(delArm, delKey, android.os.SystemClock.uptimeMillis())
+                    delArm = next
+                    if (go) vm.deleteFrame() else vm.showMessage("Нажмите ещё раз, чтобы удалить рисунок этого кадра")
+                },
+                enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Удалить кадр"),
+                colors = if (delArmed) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
+                    else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                Icon(com.vibetoon.ui.VtIcons.Trash, null, Modifier.size(16.dp))
+                Text(if (delArmed) "Точно удалить?" else "Удалить кадр", fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
+            }
+            TlDivider()
             // 0.8.6: «Зациклить» - повторы выделенных рисунков (или рисунка на плейхеде) связаны с исходными (FrameCycle)
             Box {
                 var cycleMenu by remember { mutableStateOf(false) }
@@ -705,7 +724,7 @@ fun TimelinePanel(
             TlIcon(Icons.Default.Flag, "Маркер кадра", active = markerHere, onLong = { showFlags = true }) { vm.toggleMarker() }
             TlIcon(Icons.Default.SkipNext, "Следующий маркер", enabled = markers.isNotEmpty()) { vm.jumpMarker(true) }
             TlDivider()   // 0.8.4: группа «проект»
-            TlIcon(Icons.Default.RestartAlt, "Сбросить трансформацию", enabled = selected != null && !playing) { vm.resetLayerTransform() }
+            // 0.8.33: «Сбросить трансформацию» - круглой кнопкой у низа холста (QuickResetButton), здесь больше не дублируется
             // Сцены (пакет 9): создание, переход, переименование, удаление; Play и экспорт по сцене
             TlIcon(Icons.Default.Movie, "Сцены", active = scenes.isNotEmpty()) { showScenes = true }
             // Шестерёнка: длительность проекта и FPS

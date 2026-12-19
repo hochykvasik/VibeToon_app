@@ -145,7 +145,7 @@ class Release080StrokeGestureTest {
         assertTrue(vm.contains("fun stylusIsDown(): Boolean = stylusDown"))
         assertTrue(kt("domain/input/StylusTouchFilter.kt").contains("val penPressed: Boolean get() = penDown"))
         // палец рядом с пером без двух пальцев - по-прежнему ладонь (Sprint44)
-        assertTrue(screen.contains("if (vm.rasterToolActive() && down.type == PointerType.Touch && (vm.paintPalmBlocked() || vm.touchPaintBlocked(true) || stylusTracker.palmInGesture))"))
+        assertTrue(screen.contains("if (vm.rasterToolActive() && down.type == PointerType.Touch && com.vibetoon.domain.input.TransformTouch.fingerBlocked(vm.paintPalmBlocked(), vm.touchPaintBlocked(true),"))
     }
 
     @Test fun pinchReadsRotateSettingWithoutSnapshot() {

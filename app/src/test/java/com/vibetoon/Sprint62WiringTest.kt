@@ -35,7 +35,7 @@ class Sprint62WiringTest {
     // ---- 1. кружок размера ----
 
     @Test fun sizeFieldDrivesPreview() {
-        assertTrue(shell.contains("ScrubBox(\"Размер\", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,\n            onHold = vm::holdSizePreview, onStep = vm::pulseSizePreview)"))
+        assertTrue(shell.contains("ScrubBox(\"Размер\", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,\n            onHold = vm::holdSizePreview, onStep = vm::pulseSizePreview, battery = com.vibetoon.domain.ui.BatterySlider.Kind.SIZE)"))
         val hk = body(vm, "com.vibetoon.domain.HotkeyAction.BRUSH_SMALLER ->")
         assertTrue("клавиша [ показывает кружок", hk.contains("pulseSizePreview()"))
     }

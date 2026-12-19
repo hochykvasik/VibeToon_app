@@ -3698,6 +3698,42 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Форма символа ещё не готова: повторите через секунду" to R.string.ui_the_symbol_shape_is_not_ready_yet_tr,
     "«Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей." to R.string.ui_parent_rotation_in_the_bone_properti,
     "Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца." to R.string.ui_pasting_and_cutting_are_undone_with_,
+    "Пипетка удержанием и пером" to R.string.ui_long_press_eyedropper_with_stylus,
+    "Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет" to R.string.ui_off_only_a_finger_triggers_the_long_,
+    "Точно удалить?" to R.string.ui_delete_for_sure,
+    "Нажмите ещё раз, чтобы удалить рисунок этого кадра" to R.string.ui_tap_again_to_delete_this_frame_s_dra,
+    "Сбросить рамку выделения" to R.string.ui_reset_selection_frame,
+    "Матовое стекло окон" to R.string.ui_frosted_glass_windows,
+    "Радиус размытия стекла" to R.string.ui_glass_blur_radius,
+    "Android 12 и новее: фон за окнами размыт, окно полупрозрачное. Ниже Android 12 или при выключенном системой размытии - плотное окно" to R.string.ui_android_12_and_newer_the_background_,
+    "Чернила и линии" to R.string.ui_inks_and_lines,
+    "Живопись" to R.string.ui_painting,
+    "Комикс и тон" to R.string.ui_comics_and_tone,
+    "Сухие и эффекты" to R.string.ui_dry_media_and_effects,
+    "Компактные слои" to R.string.ui_compact_layers,
+    "Открепить слои" to R.string.ui_detach_layers,
+    "Слои открыты в отдельном окне" to R.string.ui_layers_are_open_in_a_separate_window,
+    "Вернуть в панель" to R.string.ui_return_to_the_panel,
+    "Все настройки слоёв" to R.string.ui_all_layer_settings,
+    "Окно слоёв" to R.string.ui_layers_window,
+    "Свернуть в угол" to R.string.ui_collapse_to_the_corner,
+    "Свернуть инструменты" to R.string.ui_collapse_tools,
+    "Развернуть инструменты" to R.string.ui_expand_tools,
+    "Строка инструментов" to R.string.ui_tools_row,
+    "«Дубль кадра» копирует рисунок под плейхедом сразу следом, той же длины - удобно чуть поправить фазу. «Удалить кадр» стоит отдельно, после «Вставить рисунки»: первое касание спрашивает «Точно удалить?», второе в течение 3 секунд убирает рисунок под плейхедом. Последний рисунок слоя удалить нельзя." to R.string.ui_duplicate_frame_copies_the_drawing_u_2,
+    "строка рисунков, перед «Удалить кадр»" to R.string.ui_drawings_row_before_delete_frame,
+    "Значок «Открепить слои» справа от вкладок переносит список слоёв в плавающее окно. Тяните окно за шапку, размер - уголком внизу справа. Окно, отпущенное у угла экрана, сворачивается в круглый значок; тап по значку возвращает окно. Крестик возвращает слои в панель. Выделение слоёв не сбрасывается." to R.string.ui_the_detach_layers_icon_to_the_right_,
+    "правая панель, справа от вкладок" to R.string.ui_right_panel_to_the_right_of_the_tabs,
+    "Компактные слои на телефоне" to R.string.ui_compact_layers_on_a_phone,
+    "На телефоне «Слои» в строке инструментов открывают компактную панель с миниатюрами: тап выбирает слой, долгое касание добавляет к выделению, стрелки переносят выбранные выше или ниже. «Все настройки слоёв» открывает полную панель, значок «Компактные слои» в ней - снова миниатюры." to R.string.ui_on_a_phone_layers_in_the_tools_row_o,
+    "компактная панель слоёв, сверху" to R.string.ui_compact_layers_panel_at_the_top,
+    "полная панель на телефоне, справа от вкладок" to R.string.ui_full_panel_on_a_phone_to_the_right_o,
+    "Телефон в портрете" to R.string.ui_phone_in_portrait,
+    "Строка инструментов под холстом и таймлайн настраиваются отдельно: у строки свой хват (один или два ряда) и своя стрелка «Свернуть инструменты», у таймлайна - свой хват и своя кнопка. Правая панель в портрете открывается снизу, верх холста виден. На узком экране у инструментов только значки." to R.string.ui_the_tools_row_under_the_canvas_and_t,
+    "под холстом, телефон в портрете" to R.string.ui_under_the_canvas_phone_in_portrait,
+    "под холстом" to R.string.ui_under_the_canvas,
+    "компактная панель слоёв" to R.string.ui_compact_layers_panel,
+    "полная панель на телефоне" to R.string.ui_full_panel_on_a_phone,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4142,7 +4178,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7336).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7408).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

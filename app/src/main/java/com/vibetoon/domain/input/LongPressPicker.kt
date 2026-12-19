@@ -10,6 +10,12 @@ object LongPressPicker {
      * отменяется, так пипетка работает и в режиме полного рисования); тянется направляющая линейки - нет; растровые
      * инструменты (лассо, выделение, заливка) - нет: у них удержание занято своим жестом.
      */
+    /**
+     * 0.8.33: какой указатель берёт пипетку удержанием. Палец - всегда; перо - только с настройкой «Пипетка удержанием
+     * и пером»: иначе медленная линия или пауза пера посреди штриха отменяли точку и брали цвет.
+     */
+    fun pointerAllows(isPen: Boolean, stylusAllowed: Boolean): Boolean = !isPen || stylusAllowed
+
     fun toolAllows(paintTool: Boolean, draggingGuide: Boolean, rasterTool: Boolean): Boolean =
         !rasterTool && !(paintTool && draggingGuide)
 }

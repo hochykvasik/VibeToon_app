@@ -95,6 +95,8 @@ private val RU: Map<String, String> = mapOf(
     "Selection Mask Visibility" to "Видимость маски выделения",
     "Bones Colors" to "Цвета костей",
     "Smooth UI Animations" to "Плавные анимации интерфейса",
+    "Frosted Glass Windows" to "Матовое стекло окон",
+    "Glass Blur Radius" to "Радиус размытия стекла",
     "Reset" to "Сбросить",
     "Finger Drawing" to "Рисование пальцем",
     "Rotate Canvas 2 Fingers" to "Поворот холста двумя пальцами",
@@ -106,6 +108,7 @@ private val RU: Map<String, String> = mapOf(
     "2 Finger Tap Undo" to "Касание двумя пальцами: отмена",
     "3 Finger Tap Redo" to "Касание тремя пальцами: повтор",
     "Pipette (Long Press)" to "Пипетка (долгое нажатие)",
+    "Pipette (Long Press) with Stylus" to "Пипетка удержанием и пером",
     "Shape Assist" to "Помощь с фигурами",
     "Import Backup" to "Импортировать копию",
     "Manual Backup" to "Резервная копия вручную",
@@ -133,12 +136,12 @@ private val TABS: List<Pair<String, List<Item>>> = listOf(
     "Display" to listOf<Item>(
         Toggle("Left Handed"), Toggle("Show Grid"), Toggle("Show Symbol Context"),
         Toggle("Symbol Context Opacity"), Toggle("Checker Pattern in Thumbnails"), Toggle("Selection Mask Visibility"),
-        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Toggle("Hide Selection Frame While Drawing"), Toggle("Tutorial Arrows"), Action("Reset")
+        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Toggle("Frosted Glass Windows"), Toggle("Glass Blur Radius"), Toggle("Hide Selection Frame While Drawing"), Toggle("Tutorial Arrows"), Action("Reset")
     ),
     "Gestures" to toggles(
         "Finger Drawing", "Rotate Canvas 2 Fingers", "Pinch to Refocus", "Double Tap & Drag for Multi-select",
         "Select Layers on Canvas", "Touch Detection", "2 Finger Tap Undo", "3 Finger Tap Redo",
-        "Pipette (Long Press)", "Shape Assist"
+        "Pipette (Long Press)", "Pipette (Long Press) with Stylus", "Shape Assist"
     ),
     "Stylus" to emptyList(),   // Stylus sprint: кривая нажима, стабилизация 1–10, ластик на обратном конце пера
     "Keyboard" to emptyList(),
@@ -230,7 +233,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                         when (item) {
                             is Toggle -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val st = com.vibetoon.ui.theme.LocalAppSettings.current
-                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Show Effect Paths on Play", "Tutorial Arrows", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Transform Handles", "Transform Frame by Drawing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys", "Hide Selection Frame While Drawing", "2D Parameter Controller (Beta)")
+                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pipette (Long Press) with Stylus", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Show Effect Paths on Play", "Tutorial Arrows", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Transform Handles", "Transform Frame by Drawing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Frosted Glass Windows", "Glass Blur Radius", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys", "Hide Selection Frame While Drawing", "2D Parameter Controller (Beta)")
                                 Column(Modifier.weight(1f)) {
                                     Text(ru(item.title), fontSize = 14.sp)
                                     if (!available) Text("В разработке", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -251,6 +254,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                         "Show Effect Paths on Play" -> Text("Пунктир фигуры или своего пути эффекта «Движение по пути» у выбранного слоя виден и во время Play; не экспортируется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Pinch to Refocus" -> Text("Двойной тап по кнопке фокуса на верхней панели; жест щипка не меняется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Follow Camera" -> Text("При воспроизведении центрирует выбранный слой или кость; не меняет экспорт", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        "Pipette (Long Press) with Stylus" -> Text("Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Pipette (Long Press)" -> Text("Удерживайте неподвижно в режиме Transform или с кистью и ластиком (и в полном рисовании): точка под пальцем отменяется, появляется капля. При выделении и деформации жест отключён", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Finger Drawing" -> Text("Кисть и ластик: при выключении рисует только перо; остальные растровые инструменты не меняются", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Cursor Enabled" -> Text("Круг кисти и инструментов деформации во время касания", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -270,6 +274,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                         "Symbol Context Opacity" -> Text("Насколько видна главная сцена вокруг открытого символа (5-100%)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Import Images as Symbols" -> Text("«+ Изображение» сразу создаёт символ: картинка - определение, на холсте - экземпляр", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Flip Canvas (горизонтально)", "Flip Canvas (вертикально)" -> Text("Отражение только вида холста; экспорт не меняется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        "Frosted Glass Windows" -> Text("Android 12 и новее: фон за окнами размыт, окно полупрозрачное. Ниже Android 12 или при выключенном системой размытии - плотное окно", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Smooth UI Animations" -> Text("Панели и окна появляются плавно; учитывается «Масштаб длительности анимации» Android (0 - без анимации)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Layer Pivot Editing" -> Text("Опорная точка слоя перетаскивается на холсте; «Пивот в центр» в инспекторе", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Transform Frame by Drawing" -> Text("Рамка с ручками строится по нарисованному, а не по краям слоя размером с холст. У группы - по рисункам всех её слоёв. Круглая ручка сверху поворачивает без масштаба", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -278,6 +283,15 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                 }
                                 if (item.title == "Flip Canvas (горизонтально)" && vm != null) { var fx by remember { mutableStateOf(vm.cameraFlipped().first) }; Switch(checked = fx, onCheckedChange = { fx = it; vm.setCameraFlip(true, it) }) }
                                 else if (item.title == "Flip Canvas (вертикально)" && vm != null) { var fy by remember { mutableStateOf(vm.cameraFlipped().second) }; Switch(checked = fy, onCheckedChange = { fy = it; vm.setCameraFlip(false, it) }) }
+                                else if (item.title == "Frosted Glass Windows" && st != null) Switch(checked = st.glassOn, onCheckedChange = { st.glassOn = it; st.saveGlass() })
+                                else if (item.title == "Glass Blur Radius" && st != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${st.glassRadius}", fontSize = 12.sp)
+                                    androidx.compose.material3.Slider(
+                                        value = st.glassRadius.toFloat(), valueRange = com.vibetoon.domain.ui.Glass.MIN_RADIUS.toFloat()..com.vibetoon.domain.ui.Glass.MAX_RADIUS.toFloat(),
+                                        onValueChange = { st.glassRadius = it.roundToInt() }, onValueChangeFinished = { st.saveGlass() },
+                                        enabled = st.glassOn, modifier = Modifier.width(140.dp)
+                                    )
+                                }
                                 else if (item.title == "Smooth UI Animations" && st != null) Switch(checked = st.uiAnimations, onCheckedChange = { st.uiAnimations = it; st.saveMotion() })
                                 else if (item.title == "Left Handed" && st != null) Switch(checked = st.leftHanded, onCheckedChange = { st.leftHanded = it; st.save() })
                                 else if (item.title == "Show Grid" && st != null) Switch(checked = st.showGrid, onCheckedChange = { st.showGrid = it; st.saveGrid() })
@@ -299,6 +313,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                 else if (item.title == "Pinch to Refocus" && st != null) Switch(checked = st.refocusButton, onCheckedChange = { st.refocusButton = it; st.saveSprint68() })
                                 else if (item.title == "Follow Camera" && st != null) Switch(checked = st.followCamera, onCheckedChange = { st.followCamera = it; st.saveSprint68() })
                                 else if (item.title == "Pipette (Long Press)" && st != null) Switch(checked = st.longPressPicker, onCheckedChange = { st.longPressPicker = it; st.saveSprint68() })
+                                else if (item.title == "Pipette (Long Press) with Stylus" && st != null) Switch(checked = st.longPressPickerStylus, enabled = st.longPressPicker, onCheckedChange = { st.longPressPickerStylus = it; st.saveSprint68() })
                                 else if (item.title == "Finger Drawing" && st != null) Switch(checked = st.fingerDrawing, onCheckedChange = { st.fingerDrawing = it; st.saveSprint68() })
                                 else if (item.title == "Cursor Enabled" && st != null) Switch(checked = st.cursorEnabled, onCheckedChange = { st.cursorEnabled = it; st.saveSprint68() })
                                 else if (item.title == "Cursor Hover Preview" && st != null) Switch(checked = st.cursorHoverPreview, onCheckedChange = { st.cursorHoverPreview = it; st.saveSprint68() })
