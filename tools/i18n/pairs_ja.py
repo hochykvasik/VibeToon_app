@@ -4050,8 +4050,8 @@ Transform this frame only|このフレームのみ変形
 The symbol shape is not ready yet: try again in a second|シンボルの形状がまだ準備できていません。少し待ってからもう一度お試しください
 “Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|ボーンのプロパティの「親の回転」：「なし」は親が回転しても角度を保ち、「部分的」は回転の一部だけを受け継ぎます。選択したボーンの根元または先端から始めた新しいボーンはその枝になり、1 点から複数のボーンを伸ばせます。
 Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|貼り付けと切り取りは「元に戻す」1 回で取り消せます。描画行の「⋮」メニューで「複製を元にリンク」がオンでない限り、描画はコピーとして貼り付けられます。描画を選択済みのとき、別の描画を長押ししてドラッグすると、指の位置までのすべての描画を選択できます。
-Long-press eyedropper with stylus|長押しスポイトをペンでも使う
-Off: only a finger triggers the long-press eyedropper - holding the stylus while drawing does not change the color|オフ：長押しスポイトは指だけで反応し、描画中にペンを止めても色は変わりません
+Long-press Color Picker with stylus|長押しスポイトをペンでも使う
+Off: only a finger triggers the long-press Color Picker - holding the stylus while drawing does not change the color|オフ：長押しスポイトは指だけで反応し、描画中にペンを止めても色は変わりません
 Delete for sure?|本当に削除しますか？
 Tap again to delete this frame's drawing|もう一度タップするとこのフレームの絵を削除します
 Reset selection frame|選択枠をリセット

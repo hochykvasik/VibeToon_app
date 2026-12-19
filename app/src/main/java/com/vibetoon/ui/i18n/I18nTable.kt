@@ -3698,7 +3698,7 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Форма символа ещё не готова: повторите через секунду" to R.string.ui_the_symbol_shape_is_not_ready_yet_tr,
     "«Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей." to R.string.ui_parent_rotation_in_the_bone_properti,
     "Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца." to R.string.ui_pasting_and_cutting_are_undone_with_,
-    "Пипетка удержанием и пером" to R.string.ui_long_press_eyedropper_with_stylus,
+    "Пипетка удержанием и пером" to R.string.ui_long_press_color_picker_with_stylus,
     "Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет" to R.string.ui_off_only_a_finger_triggers_the_long_,
     "Точно удалить?" to R.string.ui_delete_for_sure,
     "Нажмите ещё раз, чтобы удалить рисунок этого кадра" to R.string.ui_tap_again_to_delete_this_frame_s_dra,

@@ -3781,8 +3781,8 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 Форма символа ещё не готова: повторите через секунду|The symbol shape is not ready yet: try again in a second
 «Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей.|“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.
 Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца.|Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.
-Пипетка удержанием и пером|Long-press eyedropper with stylus
-Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет|Off: only a finger triggers the long-press eyedropper - holding the stylus while drawing does not change the color
+Пипетка удержанием и пером|Long-press Color Picker with stylus
+Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет|Off: only a finger triggers the long-press Color Picker - holding the stylus while drawing does not change the color
 Точно удалить?|Delete for sure?
 Нажмите ещё раз, чтобы удалить рисунок этого кадра|Tap again to delete this frame's drawing
 Сбросить рамку выделения|Reset selection frame

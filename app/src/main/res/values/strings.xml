@@ -4104,7 +4104,7 @@
     <string name="ui_the_symbol_shape_is_not_ready_yet_tr">Форма символа ещё не готова: повторите через секунду</string>
     <string name="ui_parent_rotation_in_the_bone_properti">«Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей.</string>
     <string name="ui_pasting_and_cutting_are_undone_with_">Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца.</string>
-    <string name="ui_long_press_eyedropper_with_stylus">Пипетка удержанием и пером</string>
+    <string name="ui_long_press_color_picker_with_stylus">Пипетка удержанием и пером</string>
     <string name="ui_off_only_a_finger_triggers_the_long_">Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет</string>
     <string name="ui_delete_for_sure">Точно удалить?</string>
     <string name="ui_tap_again_to_delete_this_frame_s_dra">Нажмите ещё раз, чтобы удалить рисунок этого кадра</string>
