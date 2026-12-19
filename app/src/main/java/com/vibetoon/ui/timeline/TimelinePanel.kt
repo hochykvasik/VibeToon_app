@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.LocalContentColor
@@ -158,7 +159,9 @@ private const val INDENT_DP = 12     // отступ на каждый уров�
 fun TimelinePanel(
     vm: MainViewModel, modifier: Modifier = Modifier, visibleRows: Int = 5,
     /** true - строки слоёв занимают всю оставшуюся высоту панели (ландшафтная раскладка). */
-    fill: Boolean = false, collapsed: Boolean = false, onToggleCollapse: () -> Unit = {}
+    fill: Boolean = false, collapsed: Boolean = false, onToggleCollapse: () -> Unit = {},
+    /** 0.8.32: «Трансформировать только этот кадр» (оболочка включает инструмент «Выделение»). */
+    onTransformFrame: () -> Unit = { vm.transformCurrentFrame() }
 ) {
     // Кадр читается только в draw/лямбдах: при скраббинге перерисовываются линейка и плейхед, а не вся панель со 100 строками
     val frameS = vm.frame.collectAsStateWithLifecycle()
@@ -547,10 +550,27 @@ fun TimelinePanel(
             // 0.4.8: выделено 2+ рисунка - «Дубль», «−/+» и перенос пальцем работают со всей группой
             val group = picked >= 2
             OutlinedButton(onClick = vm::duplicateFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Дубль кадра")) { Text(if (group) "Дубль группы" else "Дубль кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
+            // 0.8.32: меню кадра - связь дублей с исходником и трансформация только рисунка под плейхедом
+            Box {
+                var frameMenu by remember { mutableStateOf(false) }
+                val dupLinked by vm.frameDupLinked.collectAsStateWithLifecycle()
+                TlIcon(Icons.Default.MoreVert, "Меню кадра", enabled = !playing) { frameMenu = true }
+                DropdownMenu(expanded = frameMenu, onDismissRequest = { frameMenu = false }) {
+                    DropdownMenuItem(text = { Text("Трансформировать только этот кадр") }, onClick = { frameMenu = false; onTransformFrame() })
+                    DropdownMenuItem(
+                        text = { Text("Связывать дубли с исходником") },
+                        leadingIcon = { androidx.compose.material3.Checkbox(checked = dupLinked, onCheckedChange = null) },
+                        onClick = { frameMenu = false; vm.setFrameDupLinked(!dupLinked) }
+                    )
+                }
+            }
             TlIcon(Icons.Default.ContentCopy, "Копировать рисунки", enabled = !playing) { vm.copyFrames() }
             TlIcon(Icons.Default.ContentCut, "Вырезать рисунки", enabled = !playing) { vm.cutFrames() }
             TlIcon(Icons.Default.ContentPaste, "Вставить рисунки", enabled = !playing && hasClip) { vm.pasteFrames() }
+            // 0.8.33: «Удалить кадр» - не вплотную к «Дублю кадра», с подписью и подтверждением вторым касанием (ArmedAction)
+            TlDivider()
+            FrameDeleteButton(vm, "$selected:$frame", playing, fb)
+            TlDivider()
             // 0.8.6: «Зациклить» - повторы выделенных рисунков (или рисунка на плейхеде) связаны с исходными (FrameCycle)
             Box {
                 var cycleMenu by remember { mutableStateOf(false) }
@@ -688,7 +708,7 @@ fun TimelinePanel(
             TlIcon(Icons.Default.Flag, "Маркер кадра", active = markerHere, onLong = { showFlags = true }) { vm.toggleMarker() }
             TlIcon(Icons.Default.SkipNext, "Следующий маркер", enabled = markers.isNotEmpty()) { vm.jumpMarker(true) }
             TlDivider()   // 0.8.4: группа «проект»
-            TlIcon(Icons.Default.RestartAlt, "Сбросить трансформацию", enabled = selected != null && !playing) { vm.resetLayerTransform() }
+            // 0.8.33: «Сбросить трансформацию» - круглой кнопкой у низа холста (QuickResetButton), здесь больше не дублируется
             // Сцены (пакет 9): создание, переход, переименование, удаление; Play и экспорт по сцене
             TlIcon(Icons.Default.Movie, "Сцены", active = scenes.isNotEmpty()) { showScenes = true }
             // Шестерёнка: длительность проекта и FPS
@@ -2334,6 +2354,11 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
             }
             var to = from
             var moved = false
+            // 0.8.32: когда на слое уже есть выделение, долгое нажатие на невыделенный рисунок и протяжка выделяют все рисунки
+            // до пальца. Без выделения долгое нажатие и протяжка переносят рисунок, как раньше (урок «Передвинуть рисунок»).
+            val basePick = vm.cellPickOf(id)
+            val sweep = longPress && basePick.isNotEmpty() && from !in basePick
+            if (sweep) preview(null)
             try {
                 while (true) {
                     val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -2343,11 +2368,16 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                     c.consume()
                     val dx = c.position.x - down.position.x
                     if (abs(dx) > slop) moved = true
+                    if (sweep) {
+                        if (moved) vm.pickCellRange(id, from, (c.position.x / frameWPx).toInt().coerceAtLeast(0), basePick)
+                        continue
+                    }
                     to = (from + (dx / frameWPx).roundToInt()).coerceAtLeast(0)
                     preview(intArrayOf(id, from, to))
                 }
             } finally { preview(null) }
             if (cancelled) return@awaitEachGesture
+            if (sweep) { if (!moved) vm.toggleCellPick(id, from); return@awaitEachGesture }
             if (to != from) vm.moveFrameCell(id, from, to)
             else if (longPress && !moved) vm.toggleCellPick(id, from)   // долгое нажатие на месте - выделить для буфера
         }
@@ -2602,6 +2632,31 @@ private fun TlIcon(
 }
 
 /** 0.8.4: тонкий разделитель групп кнопок панели таймлайна (клип, флажки, ключи, проект) - как в Alight Motion. */
+/**
+ * 0.8.33: «Удалить кадр» - отдельная кнопка с подписью; первое касание взводит её («Точно удалить?»), второе в течение
+ * [com.vibetoon.domain.ui.ArmedAction.WINDOW_MS] на том же слое и кадре ([delKey]) удаляет рисунок. Вынесена из строки
+ * кадров: функция строки и так большая для генерации кода.
+ */
+@Composable
+private fun FrameDeleteButton(vm: MainViewModel, delKey: String, playing: Boolean, fb: PaddingValues) {
+    var delArm by remember { mutableStateOf(com.vibetoon.domain.ui.ArmedAction.State()) }
+    val delArmed = com.vibetoon.domain.ui.ArmedAction.armed(delArm, delKey, android.os.SystemClock.uptimeMillis())
+    LaunchedEffect(delArm) { if (delArm.key != null) { delay(com.vibetoon.domain.ui.ArmedAction.WINDOW_MS); delArm = com.vibetoon.domain.ui.ArmedAction.State() } }
+    OutlinedButton(
+        onClick = {
+            val (next, go) = com.vibetoon.domain.ui.ArmedAction.tap(delArm, delKey, android.os.SystemClock.uptimeMillis())
+            delArm = next
+            if (go) vm.deleteFrame() else vm.showMessage("Нажмите ещё раз, чтобы удалить рисунок этого кадра")
+        },
+        enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Удалить кадр"),
+        colors = if (delArmed) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
+            else androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+    ) {
+        Icon(com.vibetoon.ui.VtIcons.Trash, null, Modifier.size(16.dp))
+        Text(if (delArmed) "Точно удалить?" else "Удалить кадр", fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp))
+    }
+}
+
 @Composable
 private fun TlDivider() {
     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(22.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)))

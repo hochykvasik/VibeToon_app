@@ -38,12 +38,12 @@ class Release0824Test {
     @Test fun exportPadTransformsUseSteppedFrameLikeCanvas() {
         val e = exportBlock()
         // трансформации ключей контроллеров - на ступенчатом кадре qf (как padXfNow(id, ..., fr) на холсте)
-        assertTrue(e.contains("PadXf.withPads(tt, padsExp, baseCopy, id, qf.toFloat())"))
+        assertTrue(e.contains("PadXf.withPads(tt, padsExp, baseCopy, id, qf.toFloat(), "))
         assertTrue(vm.contains("val fr = qf ?: _frame.value"))
         assertTrue(vm.contains("val t = padXfNow(id, fxOf(id, fr)"))
         // формы сетки - на кадре деформации (TimeQuant.deformFrame), как fullMeshOffsets на холсте
         assertTrue(e.contains("val mf = com.vibetoon.domain.anim.TimeQuant.deformFrame(lid, pf, tqExp)"))
-        assertTrue(e.contains("ParamPadRig.sumOf(padsExp, lid, m.count, mf.toFloat())"))
+        assertTrue(e.contains("ParamPadRig.sumOf(padsExp, lid, m.count, mf.toFloat(), "))
     }
 
     @Test fun exportComposesPinsThenShapesLikeCanvas() {

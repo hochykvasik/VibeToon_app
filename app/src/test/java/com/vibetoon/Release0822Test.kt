@@ -112,7 +112,7 @@ class Release0822Test {
         assertTrue(screen.contains("stylusTracker.palmFilter = gs?.palmContactFilter != false"))
         // кисть/ластик и растровые инструменты: палец после пера и ладонь не рисуют
         assertTrue(screen.contains("!down.isPen() && (vm.paintPalmBlocked() || vm.touchPaintBlocked(down.type == PointerType.Touch) || stylusTracker.palmInGesture)) {"))
-        assertTrue(screen.contains("if (vm.rasterToolActive() && down.type == PointerType.Touch && (vm.paintPalmBlocked() || vm.touchPaintBlocked(true) || stylusTracker.palmInGesture))"))
+        assertTrue(screen.contains("if (vm.rasterToolActive() && down.type == PointerType.Touch && com.vibetoon.domain.input.TransformTouch.fingerBlocked(vm.paintPalmBlocked(), vm.touchPaintBlocked(true),"))
         // штрих пальцем, ставший ладонью, отменяется; ладонь не уходит в жест «двумя пальцами»
         assertTrue(screen.contains("if (!stylus && stylusTracker.palmInGesture) {\n                                    vm.paintCancel()"))
         assertEquals(3, Regex(Regex.escape("if (!stylusTracker.palmInGesture && com.vibetoon.domain.input.StrokeGestureHandoff.guardEscape(")).findAll(screen).count())

@@ -105,7 +105,9 @@ class Release0816Test {
         assertEquals(PadColors.ORANGE, PadColors.forPreset(PadPreset.SLIDER_CENTER))
         // есть в окне «Новый контроллер» (диалог перебирает все наборы)
         assertTrue(PadPreset.values().contains(PadPreset.SLIDER_CENTER))
-        assertTrue(kt("ui/ParamPadOverlay.kt").contains("for (pr in PadPreset.values())"))
+        // 0.8.26: карточки окна идут по PadPresetCards.grid() - это тоже все наборы по порядку
+        assertTrue(kt("ui/ParamPadOverlay.kt").let { it.contains("for (pr in PadPreset.values())") || it.contains("PadPresetCards.grid()") })
+        assertEquals(PadPreset.values().toList(), com.vibetoon.domain.anim.PadPresetCards.grid().flatten())
     }
 
     @Test fun sliderTapJumpsToTheTappedPosition() {
@@ -204,7 +206,8 @@ class Release0816Test {
         assertTrue(ov.contains("val w = com.vibetoon.domain.anim.PadWin.BASE_W * fitScale"))
         assertTrue(ov.contains("androidx.compose.ui.unit.Density(outerDensity.density * fitScale, outerDensity.fontScale)"))
         assertTrue(ov.contains("CompositionLocalProvider(LocalDensity provides scaled)"))
-        assertTrue(ov.contains("vm.padSetWinScale(winScale - 0.1f)") && ov.contains("vm.padSetWinScale(winScale + 0.1f)"))
+        // 0.8.28: строка «Размер окна − 100 % +» убрана из меню - ширину задаёт белая ручка края (Release0828Test)
+        assertTrue(ov.contains("vm.padSetWinScale(com.vibetoon.domain.anim.PadWin.dragScale(s0, w0, dx))"))
         val vm = kt("ui/MainViewModel.kt")
         val f = vm.substring(vm.indexOf("fun padSetWinScale(v: Float) {"))
         val body = f.substring(0, f.indexOf("\n    }\n"))
@@ -219,7 +222,7 @@ class Release0816Test {
     @Test fun translationsAndDocs() {
         val table = kt("ui/i18n/I18nTable.kt")
         for (s in listOf("Размер окна", "Пресеты перехода", "Переход: График…", "Ползунок с центром: −1..0..1", "Ползунок с центром",
-                "Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D")) assertTrue(s, table.contains("\"$s\""))
+                "Нейтраль в центре, формы влево (−1) и вправо (+1) - например, брови или наклон")) assertTrue(s, table.contains("\"$s\""))
         val zh = file("src/main/res/values-zh-rCN/strings.xml").readText()
         val ja = file("src/main/res/values-ja/strings.xml").readText()
         val en = file("src/main/res/values-en/strings.xml").readText()

@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -138,7 +139,9 @@ val LocalToolRowScrolls = androidx.compose.runtime.compositionLocalOf { false }
  */
 @Composable
 fun ScrubBox(label: String, value: Float, min: Float, max: Float, onValue: (Float) -> Unit, modifier: Modifier = Modifier, log: Boolean = false, perPx: Float = 1f,
-             onHold: ((Boolean) -> Unit)? = null, onStep: (() -> Unit)? = null) {
+             onHold: ((Boolean) -> Unit)? = null, onStep: (() -> Unit)? = null,
+             /** 0.8.33: заливка «батарейкой» по значению (размер / непрозрачность кисти), null - прежнее поле. */
+             battery: com.vibetoon.domain.ui.BatterySlider.Kind? = null) {
     val cur by rememberUpdatedState(value)
     val out by rememberUpdatedState(onValue)
     val hold by rememberUpdatedState(onHold)
@@ -158,6 +161,11 @@ fun ScrubBox(label: String, value: Float, min: Float, max: Float, onValue: (Floa
             .height(32.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (holding) accent.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent)
+            .then(if (battery == null) Modifier else Modifier.drawBehind {
+                val t = if (log) com.vibetoon.domain.ui.BatterySlider.fraction(kotlin.math.ln(value.coerceAtLeast(min).coerceAtLeast(1e-3f)), kotlin.math.ln(min.coerceAtLeast(1e-3f)), kotlin.math.ln(max.coerceAtLeast(1e-3f)))
+                    else com.vibetoon.domain.ui.BatterySlider.fraction(value, min, max)
+                drawRect(androidx.compose.ui.graphics.Color(com.vibetoon.domain.ui.BatterySlider.fillArgb(battery, t)).copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(size.width * t, size.height))
+            })
             .border(androidx.compose.foundation.BorderStroke(if (holding) 2.dp else 1.dp, if (holding) accent else MaterialTheme.colorScheme.outline), RoundedCornerShape(8.dp))
             .scrubGesture(
                 mode, listOf(min, max, log, perPx),

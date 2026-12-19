@@ -3225,13 +3225,13 @@ Warp, Mesh и эффекты слоя («Свойства» → «Эффекты
 Правка ставит ключ только изменённому свойству; «f(x)» - у свойства своя кривая (выберите его в окне «График…»)|An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)
 Тап по свойству добавляет его в ключ или убирает; «Раздельные ключи» - правка ставит ключ только изменённому свойству|Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property
 Связанные усики и форма узла|Linked handles and node shape
-Вкладка «Безье», под полями X и Y. Когда включены «Связанные усики», второй усик гладкого узла поворачивается вслед за первым, как в Alight Motion: S-кривая без излома. «Сгладить» ставит усики узла на одну прямую, «Острый угол» убирает их - в узле резкий излом, «Ровно» кладёт их горизонтально - значение на миг замирает (пик волны).|“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).
+Вкладка «Безье», под полями X и Y. Когда включены «Связанные усики», второй усик гладкого узла поворачивается вслед за первым: S-кривая без излома. «Сгладить» ставит усики узла на одну прямую, «Острый угол» убирает их - в узле резкий излом, «Ровно» кладёт их горизонтально - значение на миг замирает (пик волны).|“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).
 «Сгладить» есть у внутренних узлов; у крайних узлов тянутся только усики.|“Smooth” is available for inner nodes; the end nodes only move their handles.
 Настройка цикла|Cycle settings
 Под режимом цикла - тонкая настройка. «Сдвиг фазы» начинает цикл с другого места волны - одинаковые движения разных слоёв не совпадают. «Баланс» 50 % - симметричная волна; меньше - быстрый подъём и медленный спад, больше - наоборот. «Обратный ход» проигрывает цикл назад, «Отразить форму» переворачивает волну. «Сбросить настройки цикла» вернёт как было.|Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.
 Если движение начнётся или закончится не на значении ключа, окно предупредит о скачке.|If the motion starts or ends off the key value, the window warns about the jump.
 Кривая каждого свойства|A curve for each property
-У ключа трансформации вверху окна - чипы «Все свойства», «Положение X», «Положение Y», «Поворот», «Масштаб», «Прозрачность». Выберите свойство: кривая меняется только у него - X плавно, Y с отскоком, как отдельные графики в Alight Motion. Отметка f(x) - у свойства своя кривая. «Все свойства» правят общую кривую ключа.|For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.
+У ключа трансформации вверху окна - чипы «Все свойства», «Положение X», «Положение Y», «Поворот», «Масштаб», «Прозрачность». Выберите свойство: кривая меняется только у него - X плавно, Y с отскоком, у каждого свой график. Отметка f(x) - у свойства своя кривая. «Все свойства» правят общую кривую ключа.|For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, each with its own graph. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.
 окно графика, над строкой перелёта|graph window, above the overshoot line
 В «Свойства ключа» (вкладка «Свойства») «Раздельные ключи» ставят ключ только изменённому свойству; «Сбросить кривые свойств» вернёт общую кривую.|In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.
 Деформация|Deform
@@ -3345,7 +3345,7 @@ Scale X - приближение камеры: 100% - весь кадр, 200% - 
 Сетка слоя изменилась: формы не подходят и не действуют. ADD KEY запишет новые|The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones
 Точку - на узел, правьте сетку инструментами Mesh, затем ADD KEY|Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY
 2D-контроллер параметров (Бета)|2D Parameter Controller (Beta)
-Экспериментально: панель с 2D-площадкой (как в Live2D) двигает сетку Mesh по ключам форм. Открывается в режиме Mesh кнопкой «2D-контроллер β». Выключено - всё как раньше, контроллеры проекта сохраняются|Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept
+Экспериментально: панель с 2D-площадкой двигает сетку Mesh по ключам форм. Открывается в режиме Mesh кнопкой «2D-контроллер β». Выключено - всё как раньше, контроллеры проекта сохраняются|Experimental: a panel with a 2D pad moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept
 2D-контроллер β|2D controller β
 Закрыть 2D-контроллер|Close the 2D controller
 2D-контроллер|2D controller
@@ -3468,7 +3468,7 @@ ADD KEY добавит узел|ADD KEY adds a node
 Переход: График…|Transition: Graph…
 Ползунок с центром: −1..0..1|Centred slider: −1..0..1
 Ползунок с центром|Centred slider
-Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D|Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D
+Нейтраль в центре, формы влево (−1) и вправо (+1) - например, брови или наклон|Neutral in the centre, shapes to the left (−1) and right (+1) - for example, brows or a tilt
 Брызги|Splatter
 Выделите на таймлайне 2 и больше ключей|Select 2 or more keys on the timeline
 Групп кистей уже 60: удалите ненужные|There are already 60 brush groups: delete the ones you don't need
@@ -3572,4 +3572,249 @@ G-перо|G-Pen
 Потяните, чтобы прокрутить панель|Drag to scroll the panel
 Расширяем слой|Expanding layer
 Сразу|Immediately
+(нет)|(none)
++ выход|+ output
++ звено|+ segment
+Вес X|X weight
+Вес Y|Y weight
+Вкл.|On
+Влияние|Influence
+Вход|Input
+Выход|Output
+Выходы|Outputs
+Группа физики удалена|Physics group deleted
+Звено|Segment
+Звенья|Segments
+К началу|To start
+Множитель|Multiplier
+Мягко|Soft
+Ось|Axis
+Отклик|Response
+Проба пальцем|Finger test
+Проиграть|Play
+Тяжело|Heavy
+Удалить выход|Delete output
+Упруго|Springy
+Физика…|Physics…
+Физика {}|Physics {}
+вверх-вниз|up-down
+влево-вправо|left-right
+Удалить группу физики|Delete physics group
+Создайте группу физики справа|Create a physics group on the right
+Нет слоёв с сеткой у контроллеров группы|The group's controllers have no mesh layers
+Физика: сначала создайте 2D-контроллер|Physics: create a 2D controller first
+Физика: нет входного контроллера|Physics: no input controller
+Физика: не больше {} групп|Physics: no more than {} groups
+Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение|Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror
+Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются|A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing
+Warp/Perspective записаны в ключ узла: слоёв и групп {}|Warp/Perspective recorded into the node key: layers and groups {}
+Незаписанные Warp/Perspective: {}. ADD KEY запишет их в узел точки|Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node
+Warp/Perspective и трансформация|Warp/Perspective and transform
+Звеньев|Segments
+Выберите контроллер входа на вкладке «Вход»|Choose the input controller on the “Input” tab
+Добавьте выход на вкладке «Выход»: без выхода физика ничего не двигает|Add an output on the “Output” tab: without an output the physics moves nothing
+У входа нулевое влияние по всем осям: цепочка не раскачивается|The input has zero effect on every axis: the chain does not swing
+Выход пишет в контроллер входа: лучше выбрать другой контроллер (например волосы)|An output writes to the input controller: better choose another controller (for example hair)
+Что раскачивает цепочку: контроллер и его оси|What swings the chain: the controller and its axes
+Отражение|Reflect
+У контроллера одна ось|The controller has one axis
+Что двигает цепочка: ось контроллера (например волосы)|What the chain moves: a controller axis (for example hair)
+Выходов нет|No outputs
+Маятник|Pendulum
+Набор|Preset set
+Убрать звено|Remove segment
+Снять выделение ({})|Deselect ({})
+Тип|Type of motion
+Создайте группу физики|Create a physics group
+Нет слоёв у контроллеров группы|The group's controllers have no layers
+Ведите пальцем по схеме|Drag your finger over the diagram
+Дыхание|Breath
+Выход стоит: эту сторону цепочки ничто не качает|An output stands still: nothing swings this side of the chain
+Исправить|Fix
+цикл/мин|cycles/min
+выкл.|off
+Звенья цепочки: каждое следующее отстаёт от предыдущего|Chain segments: each next one lags behind the previous
+Эту сторону цепочки ничто не качает: смените «Тип»|Nothing swings this side of the chain: change the “Type”
+Отражение - выход в обратную сторону|Reflect - the output moves the opposite way
+Плавный цикл вдох-выдох сам по себе, без ключей|A smooth inhale-exhale cycle on its own, without keys
+с|s
+Темп|Pace
+Медленно|Slowly
+Обычно|Normal pace
+Быстро|Quickly
+Во время воспроизведения 2D-контроллеры и физику менять нельзя: поставьте на паузу|2D controllers and physics can't be changed during playback: pause first
+Ширина окна: потяните за край|Window width: drag the edge
+Высота окна: потяните вниз или вверх|Window height: drag down or up
+Размер окна: потяните за угол|Window size: drag the corner
+Пробное качание с новыми настройками|Test swing with the new settings
+Дальше: физика|Next: physics
+Когда глаз или голова двигаются по ключам, волосы, серьги и одежда могут качаться сами, без ключей. Это делает физика контроллеров - смотрите следующий урок «Физика 2D-контроллера».|When the eye or the head moves by keys, hair, earrings and clothes can sway on their own, without keys. Controller physics does this - see the next lesson “2D controller physics”.
+меню окна 2D-контроллера|2D controller window menu
+Физика 2D-контроллера|2D controller physics
+Волосы и серьги качаются сами: вход, маятник, выход, дыхание|Hair and earrings sway on their own: input, pendulum, output, breath
+Что делает физика|What physics does
+Физика добавляет движение, которое не нужно ставить ключами. Голова повернулась - волосы догоняют её с опозданием и покачиваются, пока не успокоятся. Один контроллер ведёт (вход), другой качается вслед (выход).|Physics adds motion you don't have to key. The head turns - the hair catches up with a delay and sways until it settles. One controller leads (input), another sways after it (output).
+Два контроллера|Two controllers
+Нужны два готовых 2D-контроллера с ключами форм (как в уроке «2D-контроллер: живой глаз»). Первый вы двигаете ключами, например голову. Второй - то, что качается, например волосы: ползунок, у которого ключи форм - пряди влево и вправо.|You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.
+Включите физику|Turn physics on
+Сделайте ведущий контроллер активным, откройте меню окна 2D-контроллера → «Физика…» и нажмите «Группа». Группа сразу связывает активный контроллер (вход) с другим контроллером (выход). Переключатель «Вкл.» включает и выключает группу, не удаляя настройки. В проекте - до 50 групп.|Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings. A project can have up to 50 groups.
+Маятник: звенья|Pendulum: segments
+Раздел «Маятник» открыт первым. Цепочка - это 1-3 звена: первое догоняет вход, каждое следующее догоняет предыдущее, поэтому конец пряди гнётся волной. «+ звено» добавляет звено, «Убрать» удаляет выбранное, «Набор» сразу задаёт «Мягко», «Упруго» или «Тяжело». После каждой правки схема цепочки показывает пробное качание.|The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.
+Жёсткость и затухание|Stiffness and damping
+Влияние и отклик|Influence and response
+окно «Физика»|“Physics” window
+«Жёсткость» - как часто звено качается: мало - медленно и широко, как длинная прядь, много - быстро и мелко, как короткая чёлка. «Затухание» - как скоро качание успокаивается: 0 - качается долго, 1 - останавливается без перелёта.|“Stiffness” - how often the segment swings: low - slow and wide, like a long strand; high - fast and small, like short bangs. “Damping” - how soon the swing settles: 0 - swings for a long time, 1 - stops without overshoot.
+«Влияние» - насколько сильно движение входа раскачивает звено: 0 - не качается, 2 - вдвое сильнее. «Отклик» - как быстро звено замечает движение: 1 - сразу, меньше - с запаздыванием.|“Influence” - how strongly the input's motion swings the segment: 0 - no swing, 2 - twice as strong. “Response” - how fast the segment notices motion: 1 - at once, less - with a delay.
+На схеме мягкое звено длиннее.|On the diagram a soft segment is longer.
+На схеме звено с большим влиянием толще.|On the diagram a segment with more influence is thicker.
+Вход: что раскачивает|Input: what swings the chain
+Раздел «Вход»: какой контроллер раскачивает цепочку и какими осями. «Тип» - в какую сторону толкает ось (влево-вправо или вверх-вниз), «Влияние» - насколько сильно, «Отражение» - в обратную сторону.|The “Input” section: which controller swings the chain and with which axes. “Type” - which way the axis pushes (left-right or up-down), “Influence” - how strongly, “Reflect” - the opposite way.
+Выход: что качается|Output: what sways
+Раздел «Выход»: «+ выход» и контроллер, который качается (например волосы), его ось и «Тип». «Звено» - с какого звена брать качание: последнее качается сильнее всех. «Влияние» и «Отражение» - размах и сторона движения выхода.|The “Output” section: “+ output” and the controller that sways (e.g. the hair), its axis and “Type”. “Segment” - which segment the swing is taken from: the last one swings the most. “Influence” and “Reflect” - the range and direction of the output's motion.
+«Дыхание» - плавный цикл вдох-выдох сам по себе, без ключей и без входа. Включите переключатель, задайте «Влияние», «Тип» и «Скорость» (или «Темп»: «Медленно», «Обычно», «Быстро»). Подходит для плеч, груди, лёгкого покачивания чёлки.|“Breath” is a smooth inhale-exhale cycle on its own, with no keys and no input. Turn the switch on and set “Influence”, “Type” and “Speed” (or “Pace”: “Slowly”, “Normal pace”, “Quickly”). Good for shoulders, the chest, a light sway of bangs.
+Проверка и Play|Checking and Play
+«Проиграть» в окне показывает физику по ключам, «Проба пальцем» - ведите точку по схеме, звенья отстают. В Play проекта физика работает на холсте, а точка выходного контроллера качается вместе с картинкой. Во время воспроизведения контроллеры и физику менять нельзя - поставьте на паузу.|“Play” in the window shows physics by keys; in “Finger test” drag the point on the diagram and the segments lag behind. In project Play, physics works on the canvas and the output controller's point sways along with the picture. Controllers and physics can't be changed during playback - pause first.
+Физика считается от ключей входа: на паузе без движения цепочка висит спокойно - проверяйте кнопкой «Проиграть» или в режиме «Проба пальцем».|Physics is computed from the input's keys: on pause with no motion the chain hangs still - check it with “Play” or the “Finger test”.
+Мини-холст окна показывает только видимые слои: скрытые в панели слоёв туда не попадают.|The window's mini canvas shows only visible layers: layers hidden in the layers panel don't appear there.
+окно «Физика», над разделами|“Physics” window, above the sections
+окно «Физика», первая вкладка|“Physics” window, first tab
+окно «Физика», вкладка рядом с «Выход»|“Physics” window, tab next to “Output”
+окно «Физика», вкладка рядом с «Вход»|“Physics” window, tab next to “Input”
+окно «Физика», последняя вкладка|“Physics” window, last tab
+окно «Физика», под мини-холстом|“Physics” window, under the mini canvas
+Два пальца - масштаб, двойной тап - сброс|Two fingers - zoom, double tap - reset
+Сбросить масштаб|Reset zoom
+Высота мини-холста: потяните вверх или вниз, двойной тап - как было|Mini canvas height: drag up or down, double tap - default
+Гц|Hz
+стихает за|settles in
+без запаздывания|no delay
+запаздывание|delay
+размах|amplitude
+Список групп физики|Physics group list
+Группы физики|Physics groups
+Имя группы физики|Physics group name
+Удалить группу физики?|Delete physics group?
+Звенья, выходы и «Дыхание» группы будут удалены. Отменить можно через Undo.|The group's segments, outputs and “Breath” will be deleted. You can revert this with Undo.
+Меню группы|Group menu
+Выходов|Outputs
+Без шва на стыке цикла|Seamless loop
+Циклов за анимацию|Cycles per animation
+Скорость - как задана|Speed as set
+Элементы|Elements
+Элемент|Element
+Библиотека элементов|Element library
+Создать элемент|Create element
+Импорт (.vtelem)|Import (.vtelem)
+Элемент - готовая сборка (персонаж, риг, предмет) со всеми слоями, деформациями, контроллерами и физикой. Его можно вставлять в любой проект сколько угодно раз.|An element is a ready-made build (character, rig, prop) with all its layers, deformers, controllers and physics. You can insert it into any project as many times as you like.
+Элементов пока нет. Создайте новый (+), импортируйте .vtelem или выберите «Сделать элементом» в меню проекта.|No elements yet. Create one (+), import a .vtelem file or choose “Make element” in a project's menu.
+Работа идёт в фоне. Проекты и другие элементы не меняются.|Working in the background. Projects and other elements are not changed.
+Переименовать элемент|Rename element
+Удалить элемент?|Delete element?
+«{}» будет удалён из библиотеки. Проекты, куда он уже вставлен, не изменятся.|“{}” will be removed from the library. Projects it was already inserted into will not change.
+Вставить в проект|Insert into project
+Операция не выполнена|Operation failed
+Проекты и библиотека не изменены.|Projects and the library were not changed.
+Элемент создан|Element created
+Элемент импортирован|Element imported
+Исходный проект не изменён: элемент - его копия.|The original project is unchanged: the element is a copy of it.
+Элемент с таким именем уже есть - импортированный назван по-другому.|An element with this name already exists - the imported one got a different name.
+Сетки Mesh|Meshes
+Пины|Pins
+2D-контроллеры|2D controllers
+Папки контроллеров|Controller folders
+Текстуры|Textures
+Проверка целостности пройдена: все слои, группы, сетки, контроллеры, группы физики и текстуры на месте.|Integrity check passed: all layers, groups, meshes, controllers, physics groups and textures are in place.
+Проверка целостности: есть расхождения|Integrity check: mismatches found
+ожидалось {}, получено {}|expected {}, got {}
+Нет текстур: {}|Missing textures: {}
+В исходном проекте не было файлов: {}. Эти слои пустые и в проекте.|Files missing in the original project: {}. These layers are empty in the project too.
+Редактировать|Edit
+Контроллеров: {}|Controllers: {}
+Физики: {}|Physics: {}
+Экспорт (.vtelem)|Export (.vtelem)
+Поделиться (.vtelem)|Share (.vtelem)
+Создание элемента…|Creating element…
+Копирование элемента…|Copying element…
+Упаковка элемента…|Packing element…
+Импорт элемента…|Importing element…
+Файл не похож на элемент: нужен .vtelem|This file is not an element: a .vtelem file is required
+Элемент создан в более новой версии VibeToon: обновите приложение и повторите импорт|The element was made in a newer VibeToon version: update the app and import again
+Файл элемента повреждён или обрезан|The element file is damaged or truncated
+В элементе не хватает текстур: операция отменена, ничего не изменено|The element is missing textures: the operation was cancelled, nothing was changed
+Недостаточно места на устройстве|Not enough storage on the device
+В проекте не хватает места для новых слоёв|The project has no room for new layers
+Слишком много 2D-контроллеров: элемент не поместится в проект (предел 32)|Too many 2D controllers: the element does not fit into the project (limit 32)
+Слишком много папок 2D-контроллеров: элемент не поместится в проект (предел 32)|Too many 2D controller folders: the element does not fit into the project (limit 32)
+Слишком много групп физики: элемент не поместится в проект (предел 50)|Too many physics groups: the element does not fit into the project (limit 50)
+Не удалось создать элемент|Could not create the element
+Не удалось переименовать элемент|Could not rename the element
+Не удалось удалить элемент|Could not delete the element
+Элемент сохранён (.vtelem)|Element saved (.vtelem)
+Не удалось сохранить элемент|Could not save the element
+Выйдите из редактора, чтобы импортировать элемент|Leave the editor to import the element
+Сделать элементом|Make element
+Элемент вставляется отдельной группой с новыми id; повторная вставка даёт независимую копию. Отмена - одним Undo.|An element is inserted as its own group with new ids; inserting again gives an independent copy. One Undo reverts it.
+Элементов пока нет: создайте их на главном экране, раздел «Элементы»|No elements yet: create them on the main screen, “Elements” section
+Нельзя вставить элемент в самого себя|An element cannot be inserted into itself
+Проект изменился во время вставки: повторите|The project changed during insertion: try again
+Элемент вставлен: {}. Пропущено слоёв: {}|Element inserted: {}. Layers skipped: {}
+Элемент вставлен: {}|Element inserted: {}
+Элемент слишком большой для вставки|The element is too large to insert
+Не удалось вставить элемент|Could not insert the element
+Не удалось подготовить элемент|Could not prepare the element
+Элемент (.vtelem)|Element (.vtelem)
+Файл .vtelem - полный элемент: все слои, группы, деформации, кости, 2D-контроллеры, физика, ключи и текстуры в исходном качестве. Его можно импортировать в библиотеку «Элементы» на другом устройстве.|A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.
+(копия)|(copy)
+Вставлено рисунков, связаны с исходными: {} с кадра {}|Drawings pasted, linked to the originals: {} from frame {}
+Группа продублирована, связана с исходной: {} рисунков с кадра {}|Group duplicated, linked to the original: {} drawings from frame {}
+Дубли и вставки кадров - отдельные копии рисунков|Duplicated and pasted frames are separate copies of the drawings
+Дубли и вставки кадров связаны с исходными рисунками|Duplicated and pasted frames are linked to the original drawings
+Кадр продублирован, связан с исходным: {}|Frame duplicated, linked to the original: {}
+Меню кадра|Frame menu
+Нет|None
+Поворот родителя|Parent rotation
+Позиция и масштаб родителя наследуются всегда; поворот - полностью, частично или нет|Parent position and scale are always inherited; rotation - fully, partially or not at all
+Полное|Full
+Частичное|Partial
+Связывать дубли с исходником|Link duplicates to the original
+Трансформировать только этот кадр|Transform this frame only
+Форма символа ещё не готова: повторите через секунду|The symbol shape is not ready yet: try again in a second
+«Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей.|“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.
+Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца.|Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.
+Пипетка удержанием и пером|Long-press Color Picker with stylus
+Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет|Off: only a finger triggers the long-press Color Picker - holding the stylus while drawing does not change the color
+Точно удалить?|Delete for sure?
+Нажмите ещё раз, чтобы удалить рисунок этого кадра|Tap again to delete this frame's drawing
+Сбросить рамку выделения|Reset selection frame
+Матовое стекло окон|Frosted glass windows
+Радиус размытия стекла|Glass blur radius
+Android 12 и новее: фон за окнами размыт, окно полупрозрачное. Ниже Android 12 или при выключенном системой размытии - плотное окно|Android 12 and newer: the background behind windows is blurred and the window is translucent. Below Android 12 or when the system turns blur off - an opaque window
+Чернила и линии|Inks and lines
+Живопись|Painting
+Комикс и тон|Comics and tone
+Сухие и эффекты|Dry media and effects
+Компактные слои|Compact layers
+Открепить слои|Detach layers
+Слои открыты в отдельном окне|Layers are open in a separate window
+Вернуть в панель|Return to the panel
+Все настройки слоёв|All layer settings
+Окно слоёв|Layers window
+Свернуть в угол|Collapse to the corner
+Свернуть инструменты|Collapse tools
+Развернуть инструменты|Expand tools
+Строка инструментов|Tools row
+«Дубль кадра» копирует рисунок под плейхедом сразу следом, той же длины - удобно чуть поправить фазу. «Удалить кадр» стоит отдельно, после «Вставить рисунки»: первое касание спрашивает «Точно удалить?», второе в течение 3 секунд убирает рисунок под плейхедом. Последний рисунок слоя удалить нельзя.|“Duplicate frame” copies the drawing under the playhead right after it, with the same length - handy for tweaking a pose. “Delete frame” stands apart, after “Paste drawings”: the first tap asks “Delete for sure?”, a second tap within 3 seconds removes the drawing under the playhead. The last drawing of a layer cannot be deleted.
+строка рисунков, перед «Удалить кадр»|drawings row, before “Delete frame”
+Значок «Открепить слои» справа от вкладок переносит список слоёв в плавающее окно. Тяните окно за шапку, размер - уголком внизу справа. Окно, отпущенное у угла экрана, сворачивается в круглый значок; тап по значку возвращает окно. Крестик возвращает слои в панель. Выделение слоёв не сбрасывается.|The “Detach layers” icon to the right of the tabs moves the layer list into a floating window. Drag the window by its header, resize it with the bottom-right corner. A window released near a screen corner collapses into a round icon; tap the icon to bring the window back. The cross returns the layers to the panel. The layer selection is kept.
+правая панель, справа от вкладок|right panel, to the right of the tabs
+Компактные слои на телефоне|Compact layers on a phone
+На телефоне «Слои» в строке инструментов открывают компактную панель с миниатюрами: тап выбирает слой, долгое касание добавляет к выделению, стрелки переносят выбранные выше или ниже. «Все настройки слоёв» открывает полную панель, значок «Компактные слои» в ней - снова миниатюры.|On a phone, “Layers” in the tools row opens a compact panel with thumbnails: a tap selects a layer, a long press adds it to the selection, the arrows move the selected layers up or down. “All layer settings” opens the full panel, and its “Compact layers” icon goes back to thumbnails.
+компактная панель слоёв, сверху|compact layers panel, at the top
+полная панель на телефоне, справа от вкладок|full panel on a phone, to the right of the tabs
+Телефон в портрете|Phone in portrait
+Строка инструментов под холстом и таймлайн настраиваются отдельно: у строки свой хват (один или два ряда) и своя стрелка «Свернуть инструменты», у таймлайна - свой хват и своя кнопка. Правая панель в портрете открывается снизу, верх холста виден. На узком экране у инструментов только значки.|The tools row under the canvas and the timeline are adjusted separately: the row has its own handle (one or two rows) and its own “Collapse tools” arrow, the timeline has its own handle and button. In portrait the right panel opens from the bottom, so the top of the canvas stays visible. On a narrow screen the tools show icons only.
+под холстом, телефон в портрете|under the canvas, phone in portrait
+под холстом|under the canvas
+компактная панель слоёв|compact layers panel
+полная панель на телефоне|full panel on a phone
 """

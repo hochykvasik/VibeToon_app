@@ -71,7 +71,7 @@ class Sprint60WiringTest {
         // портрет телефона: колонки инструментов нет, строка под холстом с тем же выбором инструмента и кнопкой «Слои»
         assertTrue(shell.contains("if (!spec.toolbarBottom) androidx.compose.animation.AnimatedVisibility("))
         assertTrue(shell.contains("if (spec.toolbarBottom) androidx.compose.animation.AnimatedVisibility("))
-        assertTrue(shell.contains("RailItem(Icons.Default.Layers, \"Слои\", rightOpen, dividerAfter = true) { rightOpen = !rightOpen }"))
+        assertTrue(shell.contains("RailItem(Icons.Default.Layers, \"Слои\", rightOpen, dividerAfter = true) { if (!rightOpen) { layersCompact = true; rightOpen = true } else rightOpen = false }"))
         assertEquals(2, Regex("""pickTool\b""").findAll(shell).count() - 1)   // объявление + колонка + строка
         assertTrue(shell.contains("EditorLayout.stripOrder(items, spec)"))
         assertTrue(shell.contains("Modifier.width(spec.sidePanelDp.dp).fillMaxHeight()"))

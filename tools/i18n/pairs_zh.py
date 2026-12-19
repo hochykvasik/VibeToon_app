@@ -3506,13 +3506,13 @@ Reset property curves|重置属性曲线
 An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|编辑只为改动的属性设置关键帧；“f(x)” 表示该属性有自己的曲线（在“图表…”窗口中选择它）
 Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|点按属性可将其加入或移出关键帧；“分离关键帧”使编辑只为改动的属性设置关键帧
 Linked handles and node shape|联动手柄与节点形状
-“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|“贝塞尔”标签页，X 和 Y 输入框下方。开启“联动手柄”后，平滑节点的第二个手柄会跟随第一个转动，与 Alight Motion 相同：S 形曲线没有折角。“平滑”让节点的两个手柄处于一条直线上，“角点”去掉手柄——节点处出现急转折，“水平”把手柄放平——数值在这一刻短暂停住（波峰）。
+“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|“贝塞尔”标签页，X 和 Y 输入框下方。开启“联动手柄”后，平滑节点的第二个手柄会跟随第一个转动：S 形曲线没有折角。“平滑”让节点的两个手柄处于一条直线上，“角点”去掉手柄——节点处出现急转折，“水平”把手柄放平——数值在这一刻短暂停住（波峰）。
 “Smooth” is available for inner nodes; the end nodes only move their handles.|“平滑”仅用于中间节点；两端节点只能拖动手柄。
 Cycle settings|循环设置
 Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|循环模式下方是细调。“相位偏移”让循环从波形的另一处开始——不同图层上相同的运动不再同步。“平衡” 50 % 是对称波形；更小——快速上升、缓慢下降，更大——相反。“倒放”让循环倒着播放，“镜像形状”翻转波形。“重置循环设置”恢复原样。
 If the motion starts or ends off the key value, the window warns about the jump.|如果运动不在关键帧的数值上开始或结束，窗口会提示跳变。
 A curve for each property|每个属性的曲线
-For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线——X 平滑、Y 带回弹，就像 Alight Motion 中的独立曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, each with its own graph. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|变换关键帧的窗口顶部有标签：“所有属性”、“位置 X”、“位置 Y”、“旋转”、“缩放”、“不透明度”。选择一个属性：只改变它的曲线——X 平滑、Y 带回弹，每个属性有自己的曲线图。f(x) 标记表示该属性有自己的曲线。“所有属性”编辑关键帧的共用曲线。
 graph window, above the overshoot line|曲线图窗口，过冲行上方
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|在“关键帧属性”（“属性”标签页）中，“分离关键帧”只为改动的属性设置关键帧；“重置属性曲线”恢复共用曲线。
 Deform|变形
@@ -3623,7 +3623,7 @@ The controller layer was deleted: the controller is inactive. ≡ → “Mesh la
 The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones|图层网格已改变：形状不匹配且不起作用。ADD KEY 会记录新的形状
 Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY|将点放在节点上，用 Mesh 工具编辑网格，然后点 ADD KEY
 2D Parameter Controller (Beta)|2D 参数控制器（测试版）
-Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|实验功能：带 2D 面板的控制器（类似 Live2D）按形状关键帧移动 Mesh 网格。在 Mesh 模式中用“2D 控制器 β”按钮打开。关闭时一切照旧，项目中的控制器会保留
+Experimental: a panel with a 2D pad moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|实验功能：带 2D 面板的控制器按形状关键帧移动 Mesh 网格。在 Mesh 模式中用“2D 控制器 β”按钮打开。关闭时一切照旧，项目中的控制器会保留
 2D controller β|2D 控制器 β
 Close the 2D controller|关闭 2D 控制器
 2D controller|2D 控制器
@@ -3746,7 +3746,7 @@ Transition presets|过渡预设
 Transition: Graph…|过渡：曲线图…
 Centred slider: −1..0..1|居中滑块：−1..0..1
 Centred slider|居中滑块
-Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中间为中性，形态向左（−1）和向右（+1）——如 Live2D 中的 HEART_EYES 或眉毛
+Neutral in the centre, shapes to the left (−1) and right (+1) - for example, brows or a tilt|中间为中性，形态向左（−1）和向右（+1）——例如眉毛或倾斜
 Splatter|飞溅
 Select 2 or more keys on the timeline|在时间轴上选择 2 个或更多关键帧
 There are already 60 brush groups: delete the ones you don't need|画笔分组已达 60 个：请删除不需要的分组
@@ -3850,6 +3850,245 @@ After hold|按住后
 Drag to scroll the panel|拖动以滚动面板
 Expanding layer|正在扩展图层
 Immediately|立即
+(none)|（无）
++ output|+ 输出
++ segment|+ 链节
+X weight|X 权重
+Y weight|Y 权重
+Influence|影响
+Input|输入
+Output|输出
+Outputs|输出项
+Physics group deleted|物理组已删除
+Segment|链节
+Segments|链节组
+Multiplier|倍数
+Axis|轴
+Response|响应
+Finger test|手指试动
+Heavy|沉重
+Delete output|删除输出
+Springy|弹性
+Physics…|物理…
+Physics {}|物理 {}
+up-down|上下
+left-right|左右
+Delete physics group|删除物理组
+Create a physics group on the right|请在右侧创建物理组
+The group's controllers have no mesh layers|该组的控制器没有网格图层
+Physics: create a 2D controller first|物理：请先创建 2D 控制器
+Physics: no input controller|物理：没有输入控制器
+Physics: no more than {} groups|物理：最多 {} 个组
+Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror|控制区顶部 = 向上 (+Y)，角 = 两轴之和；负值 = 镜像
+A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing|物理组把输入控制器（例如“头部”）与输出（例如“头发 X/Y”）相连：输入移动时，链节会滞后并摆动
+Warp/Perspective recorded into the node key: layers and groups {}|网格变形/透视已写入节点关键帧：图层和组 {}
+Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node|未记录的网格变形/透视：{}。ADD KEY 会把它们写入该点的节点
+Warp/Perspective and transform|网格变形/透视和变换
+Choose the input controller on the “Input” tab|请在“输入”页选择输入控制器
+Add an output on the “Output” tab: without an output the physics moves nothing|请在“输出”页添加输出：没有输出，物理不会移动任何东西
+The input has zero effect on every axis: the chain does not swing|输入在所有轴上的影响为零：链条不会摆动
+An output writes to the input controller: better choose another controller (for example hair)|输出写入了输入控制器：最好选择其他控制器（例如头发）
+What swings the chain: the controller and its axes|驱动链条摆动的：控制器及其轴
+Reflect|反转
+The controller has one axis|该控制器只有一个轴
+What the chain moves: a controller axis (for example hair)|链条驱动的：控制器的轴（例如头发）
+No outputs|没有输出
+Pendulum|摆锤
+Preset set|预设组
+Remove segment|移除节
+Deselect ({})|取消选择 ({})
+Type of motion|运动类型
+Create a physics group|创建物理组
+The group's controllers have no layers|该组的控制器没有图层
+Drag your finger over the diagram|用手指在示意图上拖动
+Breath|呼吸
+An output stands still: nothing swings this side of the chain|有输出不动：没有任何输入摆动链条的这一方向
+Fix|修复
+cycles/min|次/分
+off|关
+Chain segments: each next one lags behind the previous|链条的节：每一节都滞后于前一节
+Nothing swings this side of the chain: change the “Type”|没有任何输入摆动链条的这一方向：请更改“类型”
+Reflect - the output moves the opposite way|反转 - 输出向相反方向移动
+A smooth inhale-exhale cycle on its own, without keys|平滑的吸气-呼气循环，自动运行，无需关键帧
+s|秒
+Pace|节奏
+Slowly|慢
+Normal pace|正常
+Quickly|快
+2D controllers and physics can't be changed during playback: pause first|播放时不能更改 2D 控制器和物理：请先暂停
+Window width: drag the edge|窗口宽度：拖动边缘
+Window height: drag down or up|窗口高度：向下或向上拖动
+Window size: drag the corner|窗口大小：拖动角落
+Test swing with the new settings|用新设置试摆
+Next: physics|下一步：物理
+When the eye or the head moves by keys, hair, earrings and clothes can sway on their own, without keys. Controller physics does this - see the next lesson “2D controller physics”.|当眼睛或头部按关键帧运动时，头发、耳环和衣服可以自己摆动，无需关键帧。这由控制器物理完成——请看下一课“2D 控制器物理”。
+2D controller window menu|2D 控制器窗口菜单
+2D controller physics|2D 控制器物理
+Hair and earrings sway on their own: input, pendulum, output, breath|头发和耳环自己摆动：输入、摆锤、输出、呼吸
+What physics does|物理的作用
+Physics adds motion you don't have to key. The head turns - the hair catches up with a delay and sways until it settles. One controller leads (input), another sways after it (output).|物理会添加无需关键帧的运动。头一转，头发会延迟跟上并摆动，直到停下。一个控制器带动（输入），另一个跟着摆动（输出）。
+Two controllers|两个控制器
+You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.|需要两个已有形状关键帧的 2D 控制器（见“2D 控制器：生动的眼睛”一课）。第一个用关键帧驱动，例如“头部”。第二个是要摆动的部分，例如“头发”：一个滑块，形状关键帧是向左和向右的发束。
+Turn physics on|开启物理
+Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings. A project can have up to 50 groups.|让带动的控制器处于活动状态，打开 2D 控制器窗口菜单 →“物理…”，点“组”。组会立即把活动控制器（输入）与另一个控制器（输出）连接起来。“开”开关可开启或关闭该组，设置不会删除。一个项目最多可有 50 个组。
+Pendulum: segments|摆锤：链节
+The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.|“摆锤”部分最先打开。链条由 1-3 个链节组成：第一个追随输入，后面的每一个追随前一个，所以发梢会像波浪一样弯曲。“+ 链节”添加链节，“移除”删除所选链节，“预设组”一键设为“柔和”“弹性”或“沉重”。每次修改后，链条示意图会显示一次试摆。
+Stiffness and damping|硬度与阻尼
+Influence and response|影响与响应
+“Physics” window|“物理”窗口
+“Stiffness” - how often the segment swings: low - slow and wide, like a long strand; high - fast and small, like short bangs. “Damping” - how soon the swing settles: 0 - swings for a long time, 1 - stops without overshoot.|“硬度”——链节摆动的快慢：小——慢而幅度大，像长发束；大——快而幅度小，像短刘海。“阻尼”——摆动多快停下：0——长时间摆动，1——停下时不越过。
+“Influence” - how strongly the input's motion swings the segment: 0 - no swing, 2 - twice as strong. “Response” - how fast the segment notices motion: 1 - at once, less - with a delay.|“影响”——输入的运动让链节摆动多强：0——不摆动，2——强一倍。“响应”——链节多快察觉运动：1——立即，更小——有延迟。
+On the diagram a soft segment is longer.|示意图中，柔软的链节更长。
+On the diagram a segment with more influence is thicker.|示意图中，影响大的链节更粗。
+Input: what swings the chain|输入：带动摆动的部分
+The “Input” section: which controller swings the chain and with which axes. “Type” - which way the axis pushes (left-right or up-down), “Influence” - how strongly, “Reflect” - the opposite way.|“输入”部分：哪个控制器、用哪些轴带动链条。“运动类型”——轴向哪个方向推（左右或上下），“影响”——推得多强，“反转”——反方向。
+Output: what sways|输出：摆动的部分
+The “Output” section: “+ output” and the controller that sways (e.g. the hair), its axis and “Type”. “Segment” - which segment the swing is taken from: the last one swings the most. “Influence” and “Reflect” - the range and direction of the output's motion.|“输出”部分：“+ 输出”以及要摆动的控制器（例如“头发”）、它的轴和“运动类型”。“链节”——从哪个链节取摆动：最后一个摆得最厉害。“影响”和“反转”——输出运动的幅度和方向。
+“Breath” is a smooth inhale-exhale cycle on its own, with no keys and no input. Turn the switch on and set “Influence”, “Type” and “Speed” (or “Pace”: “Slowly”, “Normal pace”, “Quickly”). Good for shoulders, the chest, a light sway of bangs.|“呼吸”是自动运行的平滑吸气-呼气循环，无需关键帧和输入。打开开关，设置“影响”“运动类型”和“速度”（或“节奏”：“慢”“正常”“快”）。适合肩膀、胸部和刘海的轻微摆动。
+Checking and Play|检查与播放
+“Play” in the window shows physics by keys; in “Finger test” drag the point on the diagram and the segments lag behind. In project Play, physics works on the canvas and the output controller's point sways along with the picture. Controllers and physics can't be changed during playback - pause first.|窗口中的“播放”按关键帧展示物理；在“手指试动”中沿示意图拖动点，链节会滞后。项目播放时，物理在画布上生效，输出控制器的点会随画面一起摆动。播放时不能更改控制器和物理——请先暂停。
+Physics is computed from the input's keys: on pause with no motion the chain hangs still - check it with “Play” or the “Finger test”.|物理根据输入的关键帧计算：暂停且没有运动时链条静止——请用“播放”或“手指试动”检查。
+The window's mini canvas shows only visible layers: layers hidden in the layers panel don't appear there.|窗口的迷你画布只显示可见图层：在图层面板中隐藏的图层不会出现。
+“Physics” window, above the sections|“物理”窗口，各部分上方
+“Physics” window, first tab|“物理”窗口，第一个标签页
+“Physics” window, tab next to “Output”|“物理”窗口，“输出”旁边的标签页
+“Physics” window, tab next to “Input”|“物理”窗口，“输入”旁边的标签页
+“Physics” window, last tab|“物理”窗口，最后一个标签页
+“Physics” window, under the mini canvas|“物理”窗口，迷你画布下方
+Two fingers - zoom, double tap - reset|双指缩放，双击重置
+Reset zoom|重置缩放
+Mini canvas height: drag up or down, double tap - default|迷你画布高度：上下拖动，双击恢复默认
+Hz|Hz
+settles in|静止需
+no delay|无延迟
+delay|延迟
+amplitude|幅度
+Physics group list|物理组列表
+Physics groups|物理组
+Physics group name|物理组名称
+Delete physics group?|删除物理组？
+The group's segments, outputs and “Breath” will be deleted. You can revert this with Undo.|该组的链节、输出项和“呼吸”将被删除。可以通过“撤销”恢复。
+Group menu|组菜单
+Seamless loop|循环衔接无缝
+Cycles per animation|每段动画的循环数
+Speed as set|速度按设定值
+Elements|元件
+Element|元件
+Element library|元件库
+Create element|新建元件
+Import (.vtelem)|导入 (.vtelem)
+An element is a ready-made build (character, rig, prop) with all its layers, deformers, controllers and physics. You can insert it into any project as many times as you like.|元件是现成的组合（角色、绑定、道具），包含全部图层、变形、控制器和物理。可以任意多次插入到任何项目中。
+No elements yet. Create one (+), import a .vtelem file or choose “Make element” in a project's menu.|还没有元件。新建一个 (+)、导入 .vtelem，或在项目菜单中选择“转为元件”。
+Working in the background. Projects and other elements are not changed.|正在后台处理。项目和其他元件不会改变。
+Rename element|重命名元件
+Delete element?|删除元件？
+“{}” will be removed from the library. Projects it was already inserted into will not change.|“{}”将从元件库中删除。已插入该元件的项目不会改变。
+Insert into project|插入到项目
+Operation failed|操作未完成
+Projects and the library were not changed.|项目和元件库均未改变。
+Element created|元件已创建
+Element imported|元件已导入
+The original project is unchanged: the element is a copy of it.|原项目未改变：元件是它的副本。
+An element with this name already exists - the imported one got a different name.|已有同名元件，导入的元件已改用其他名称。
+Meshes|网格
+Pins|图钉
+2D controllers|2D 控制器
+Controller folders|控制器文件夹
+Textures|纹理
+Integrity check passed: all layers, groups, meshes, controllers, physics groups and textures are in place.|完整性检查通过：所有图层、组、网格、控制器、物理组和纹理都完好。
+Integrity check: mismatches found|完整性检查：发现不一致
+expected {}, got {}|应为 {}，实际 {}
+Missing textures: {}|缺少纹理：{}
+Files missing in the original project: {}. These layers are empty in the project too.|原项目中缺少文件：{}。这些图层在项目中同样是空的。
+Edit|编辑
+Controllers: {}|控制器：{}
+Physics: {}|物理：{}
+Export (.vtelem)|导出 (.vtelem)
+Share (.vtelem)|分享 (.vtelem)
+Creating element…|正在创建元件…
+Copying element…|正在复制元件…
+Packing element…|正在打包元件…
+Importing element…|正在导入元件…
+This file is not an element: a .vtelem file is required|该文件不是元件：需要 .vtelem 文件
+The element was made in a newer VibeToon version: update the app and import again|该元件由更新版本的 VibeToon 创建：请更新应用后重新导入
+The element file is damaged or truncated|元件文件已损坏或不完整
+The element is missing textures: the operation was cancelled, nothing was changed|元件缺少纹理：操作已取消，未做任何更改
+Not enough storage on the device|设备存储空间不足
+The project has no room for new layers|项目中没有空间容纳新图层
+Too many 2D controllers: the element does not fit into the project (limit 32)|2D 控制器过多：元件无法放入项目（上限 32）
+Too many 2D controller folders: the element does not fit into the project (limit 32)|2D 控制器文件夹过多：元件无法放入项目（上限 32）
+Too many physics groups: the element does not fit into the project (limit 50)|物理组过多：元件无法放入项目（上限 50）
+Could not create the element|无法创建元件
+Could not rename the element|无法重命名元件
+Could not delete the element|无法删除元件
+Element saved (.vtelem)|元件已保存 (.vtelem)
+Could not save the element|无法保存元件
+Leave the editor to import the element|请先退出编辑器再导入元件
+Make element|转为元件
+An element is inserted as its own group with new ids; inserting again gives an independent copy. One Undo reverts it.|元件以独立的组和新 ID 插入；再次插入会得到独立的副本。一次撤销即可还原。
+No elements yet: create them on the main screen, “Elements” section|还没有元件：请在主界面的“元件”栏目中创建
+An element cannot be inserted into itself|不能将元件插入到其自身
+The project changed during insertion: try again|插入期间项目发生了变化：请重试
+Element inserted: {}. Layers skipped: {}|元件已插入：{}。跳过的图层：{}
+Element inserted: {}|元件已插入：{}
+The element is too large to insert|元件过大，无法插入
+Could not insert the element|无法插入元件
+Could not prepare the element|无法准备元件
+Element (.vtelem)|元件 (.vtelem)
+A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.|.vtelem 文件是完整的元件：包含全部图层、组、变形、骨骼、2D 控制器、物理、关键帧以及原始画质的纹理。可在其他设备上导入到“元件”库。
+(copy)|(副本)
+Drawings pasted, linked to the originals: {} from frame {}|已粘贴画面，与原画面关联：{} 个，自第 {} 帧
+Group duplicated, linked to the original: {} drawings from frame {}|组已复制，与原组关联：{} 个画面，自第 {} 帧
+Duplicated and pasted frames are separate copies of the drawings|复制和粘贴的帧是画面的独立副本
+Duplicated and pasted frames are linked to the original drawings|复制和粘贴的帧与原画面关联
+Frame duplicated, linked to the original: {}|帧已复制，与原帧关联：{}
+Frame menu|帧菜单
+None|无
+Parent rotation|父级旋转
+Parent position and scale are always inherited; rotation - fully, partially or not at all|始终继承父级的位置和缩放；旋转可完全、部分或不继承
+Full|完全
+Partial|部分
+Link duplicates to the original|复制帧与原帧关联
+Transform this frame only|仅变换此帧
+The symbol shape is not ready yet: try again in a second|符号形状尚未就绪：请稍后重试
+“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|骨骼属性中的“父级旋转”：“无”在父级旋转时保持其角度，“部分”只继承部分旋转。从所选骨骼的起点或末端开始的新骨骼成为其分支：同一点可以伸出多根骨骼。
+Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|粘贴和剪切只需一次“撤销”即可还原。除非在画面行的“⋮”菜单中开启“复制帧与原帧关联”，画面以副本粘贴。已选中画面时，长按另一个画面并拖动，可选中直到手指位置的所有画面。
+Long-press Color Picker with stylus|长按吸管也响应触控笔
+Off: only a finger triggers the long-press Color Picker - holding the stylus while drawing does not change the color|关闭时：只有手指长按会触发吸管，绘画时按住触控笔不会改变颜色
+Delete for sure?|确定删除？
+Tap again to delete this frame's drawing|再点一次即可删除此帧的画面
+Reset selection frame|重置选区框
+Frosted glass windows|窗口毛玻璃效果
+Glass blur radius|毛玻璃模糊半径
+Android 12 and newer: the background behind windows is blurred and the window is translucent. Below Android 12 or when the system turns blur off - an opaque window|Android 12 及以上：窗口后方背景模糊，窗口半透明。低于 Android 12 或系统关闭模糊时为不透明窗口
+Inks and lines|墨水与线条
+Painting|绘画
+Comics and tone|漫画与网点
+Dry media and effects|干性画材与效果
+Compact layers|紧凑图层
+Detach layers|分离图层面板
+Layers are open in a separate window|图层已在独立窗口中打开
+Return to the panel|放回面板
+All layer settings|全部图层设置
+Layers window|图层窗口
+Collapse to the corner|收起到角落
+Collapse tools|收起工具栏
+Expand tools|展开工具栏
+Tools row|工具行
+“Duplicate frame” copies the drawing under the playhead right after it, with the same length - handy for tweaking a pose. “Delete frame” stands apart, after “Paste drawings”: the first tap asks “Delete for sure?”, a second tap within 3 seconds removes the drawing under the playhead. The last drawing of a layer cannot be deleted.|“复制帧”会把播放头处的画面以相同长度复制到其后，便于微调动作。“删除帧”单独放在“粘贴画面”之后：第一次点击会询问“确定删除？”，3 秒内再次点击才会删除播放头处的画面。图层的最后一张画面无法删除。
+drawings row, before “Delete frame”|画面行，“删除帧”之前
+The “Detach layers” icon to the right of the tabs moves the layer list into a floating window. Drag the window by its header, resize it with the bottom-right corner. A window released near a screen corner collapses into a round icon; tap the icon to bring the window back. The cross returns the layers to the panel. The layer selection is kept.|标签右侧的“分离图层面板”图标会把图层列表移到浮动窗口中。拖动标题栏移动窗口，拖动右下角调整大小。在屏幕角落松开的窗口会收起为圆形图标，点击图标即可恢复窗口。叉号把图层放回面板。图层选择不会丢失。
+right panel, to the right of the tabs|右侧面板，标签右侧
+Compact layers on a phone|手机上的紧凑图层
+On a phone, “Layers” in the tools row opens a compact panel with thumbnails: a tap selects a layer, a long press adds it to the selection, the arrows move the selected layers up or down. “All layer settings” opens the full panel, and its “Compact layers” icon goes back to thumbnails.|在手机上，工具行中的“图层”会打开带缩略图的紧凑面板：点击选择图层，长按加入选择，箭头把所选图层上移或下移。“全部图层设置”打开完整面板，其中的“紧凑图层”图标可返回缩略图。
+compact layers panel, at the top|紧凑图层面板顶部
+full panel on a phone, to the right of the tabs|手机上的完整面板，标签右侧
+Phone in portrait|竖屏手机
+The tools row under the canvas and the timeline are adjusted separately: the row has its own handle (one or two rows) and its own “Collapse tools” arrow, the timeline has its own handle and button. In portrait the right panel opens from the bottom, so the top of the canvas stays visible. On a narrow screen the tools show icons only.|画布下方的工具行和时间轴分别调整：工具行有自己的拖动条（一行或两行）和“收起工具栏”箭头，时间轴有自己的拖动条和按钮。竖屏时右侧面板从底部打开，画布顶部保持可见。窄屏上工具只显示图标。
+under the canvas, phone in portrait|画布下方，竖屏手机
+under the canvas|画布下方
+compact layers panel|紧凑图层面板
+full panel on a phone|手机上的完整面板
 """
 
 ZH_BY_RU = r"""

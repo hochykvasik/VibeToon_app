@@ -439,4 +439,47 @@ object PadWin {
         val sy = if (y.isFinite()) y else 0f
         return sx.coerceIn(0f, (areaW - w).coerceAtLeast(0f)) to sy.coerceIn(0f, (areaH - 40f).coerceAtLeast(0f))
     }
+
+    // ---- 0.8.28: размер окна - ручками (0.8.29: цвет темы) на углу и краях (вместо строки «Размер окна − 100 % +» в меню)
+
+    /** Высота окна «по содержимому» (ручку низа ещё не тянули или вернули вниз до конца). */
+    const val AUTO_H = 0f
+    /** Меньшая высота окна (dp): шапка и один контроллер-ползунок - компактный режим. */
+    const val MIN_H = 110f
+    /** Отпущенное ниже этой высоты (dp) окно сворачивается в шапку - без диалогов. */
+    const val COLLAPSE_H = 70f
+    /** Толщина зоны касания ручки (dp) - пальцу удобно, рисунок ручки тоньше. */
+    const val GRIP_DP = 18f
+
+    /**
+     * Масштаб после протяжки правой ручки на [dxDp] от ширины [startW] (dp) при масштабе [start]: ширина окна идёт за
+     * пальцем, содержимое масштабируется вместе с ней (раскладка внутри не меняется).
+     */
+    fun dragScale(start: Float, startW: Float, dxDp: Float): Float {
+        if (!startW.isFinite() || startW <= 1f || !dxDp.isFinite()) return scale(start)
+        return scale(start * (startW + dxDp) / startW)
+    }
+
+    /**
+     * Высота во время протяжки нижней ручки: [startH] + [dyDp], не меньше [COLLAPSE_H] (ниже - знак «свернётся») и не
+     * больше [maxH] (до низа области). Дотянутое до [maxH] окно снова «по содержимому» ([AUTO_H]).
+     */
+    fun dragHeight(startH: Float, dyDp: Float, maxH: Float): Float {
+        val top = if (maxH.isFinite()) maxOf(MIN_H, maxH) else Float.MAX_VALUE
+        val h = (if (startH.isFinite()) startH else MIN_H) + (if (dyDp.isFinite()) dyDp else 0f)
+        return if (h >= top) AUTO_H else maxOf(COLLAPSE_H, h)
+    }
+
+    /** Отпущено так низко, что окно надо свернуть в шапку. */
+    fun collapses(h: Float): Boolean = h != AUTO_H && h < MIN_H
+
+    /** Высота, которую хранить после отпускания: свёрнутое - прежняя, иначе не меньше [MIN_H]. */
+    fun settle(h: Float, before: Float): Float = if (collapses(h)) before else if (h == AUTO_H) AUTO_H else maxOf(MIN_H, h)
+
+    /** Высота окна на экране: [h] (или по содержимому), не ниже низа области. */
+    fun shown(h: Float, areaH: Float, y: Float): Float? {
+        if (h == AUTO_H || !h.isFinite()) return null
+        val room = (areaH - y).coerceAtLeast(COLLAPSE_H)
+        return minOf(maxOf(COLLAPSE_H, h), room)
+    }
 }

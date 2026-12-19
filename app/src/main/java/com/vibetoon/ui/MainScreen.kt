@@ -113,10 +113,10 @@ private fun axisRatios(a: PointerInputChange, b: PointerInputChange): Pair<Float
 }
 
 @Composable
-fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri? = null, onBack: () -> Unit) {
+fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri? = null, pendingElement: String? = null, onBack: () -> Unit) {
     // Открываем проект при входе на экран; системная кнопка "назад" возвращает к списку проектов
     // (пакет 13: PSD, выбранный в «Импорте» на экране проектов, загружается сразу после открытия нового проекта)
-    LaunchedEffect(projectId) { vm.openProject(projectId, pendingPsd) }
+    LaunchedEffect(projectId) { vm.openProject(projectId, pendingPsd, pendingElement) }
     // системная «Назад» требует двойного нажатия, чтобы случайно не выйти из редактора (стрелка в шапке выходит сразу)
     var backAt by remember { mutableLongStateOf(0L) }
     val selectionExtractInProgress by vm.selectionExtractBusy.collectAsStateWithLifecycle()
@@ -200,6 +200,9 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     // спринт 56: плавающее окно референса - над редактором, под окнами и подсказками
     ReferenceWindowOverlay(vm, onReplace = addActions.reference)
     ParamPadOverlay(vm)   // 0.8.8 (Бета): 2D-контроллер параметров - только при включённой «Бета» и открытой панели
+    // 0.8.25 (Бета): окно «Физика» 2D-контроллеров - на весь экран, как редактор графиков
+    val padPhysOpen by vm.padPhysOpen.collectAsStateWithLifecycle()
+    if (padPhysOpen) PadPhysicsDialog(vm) { vm.setPadPhysOpen(false) }
     com.vibetoon.ui.shell.CoachOverlay()
     // спринт 36: итог вставки SVG - что не перенесено
     val svgNotes by vm.svgNotes.collectAsStateWithLifecycle()
@@ -679,6 +682,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         val longPressEnabled = gs?.longPressPicker == true
         val touchFilter = remember { com.vibetoon.domain.input.StylusTouchFilter() }
         val stylusTracker = remember { StylusTracker() }
+        val hostView = androidx.compose.ui.platform.LocalView.current
         // 0.8.22: ладонь по размеру касания (TouchPaintPolicy.palmContact) - плотность экрана и настройка «Стилус»
         stylusTracker.density = androidx.compose.ui.platform.LocalDensity.current.density
         stylusTracker.palmFilter = gs?.palmContactFilter != false
@@ -686,7 +690,11 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         Box(
             modifier = Modifier.matchParentSize().onSizeChanged { vm.onViewSize(it.width.toFloat(), it.height.toFloat()) }
             // Stylus sprint: только наблюдение MotionEvent - нажим исторических точек, наклон, TOOL_TYPE_ERASER
-            .motionEventSpy { stylusTracker.onEvent(it) }
+            .motionEventSpy {
+                stylusTracker.onEvent(it)
+                // 0.8.32: перо - точки сразу, без ожидания кадра (StylusLatency)
+                if (com.vibetoon.domain.input.StylusLatency.wantsUnbuffered(it.actionMasked, it.getToolType(it.actionIndex))) hostView.requestUnbufferedDispatch(it)
+            }
             .pointerInput(hoverEnabled) {
                 awaitPointerEventScope {
                     while (true) {
@@ -715,7 +723,9 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
             .pointerInput(longPressEnabled, longPressMillis, slop) {
                 if (longPressEnabled) awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    if (touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, down.uptimeMillis) ||
+                    // 0.8.33: перо берёт пипетку удержанием только с настройкой «Пипетка удержанием и пером»
+                    if (!com.vibetoon.domain.input.LongPressPicker.pointerAllows(down.isPen(), gs?.longPressPickerStylus == true) ||
+                        touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, down.uptimeMillis) ||
                         !vm.canPickOnLongPress(down.position.x, down.position.y)) return@awaitEachGesture
                     val cancelled = withTimeoutOrNull(longPressMillis) {
                         while (true) {
@@ -850,7 +860,9 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                     // касания пальцем рядом с пером игнорируются (ладонь). Второй палец при рисовании пальцем отменяет штрих
                     // и превращается в жест камеры (щипок/сдвиг).
                     // 0.8.22: и после пера в этом сеансе («Пальцем не рисовать после пера», как в Krita), и касание ладонью
-                    if (vm.rasterToolActive() && down.type == PointerType.Touch && (vm.paintPalmBlocked() || vm.touchPaintBlocked(true) || stylusTracker.palmInGesture)) {
+                    // 0.8.33: палец на рамке трансформации выделения проходит и после пера (TransformTouch)
+                    if (vm.rasterToolActive() && down.type == PointerType.Touch && com.vibetoon.domain.input.TransformTouch.fingerBlocked(vm.paintPalmBlocked(), vm.touchPaintBlocked(true),
+                            stylusTracker.palmInGesture, vm.selectionGrabAt(down.position.x, down.position.y))) {
                         // спринт 44: ладонь рядом с пером не запускает растровый инструмент (как у кисти)
                         if (!handoff) {
                             down.consume()
