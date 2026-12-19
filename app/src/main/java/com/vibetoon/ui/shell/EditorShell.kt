@@ -160,6 +160,20 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
     val phoneClassState = remember { mutableStateOf<Boolean?>(null) }
     var timelineOpen by rememberSaveable { mutableStateOf(true) }
     var userTimelineDp by rememberSaveable { mutableStateOf(0f) }   // 0 - высота по умолчанию, иначе заданная хватом
+    // 0.8.33: строка инструментов под холстом (портрет телефона) - своё сворачивание и своя высота, независимо от таймлайна
+    var stripOpen by rememberSaveable { mutableStateOf(true) }
+    var stripDp by rememberSaveable { mutableStateOf(0f) }
+    // 0.8.33: панель слоёв телефона - компактная (миниатюры) или полная; окно «Слои» может быть откреплено
+    var layersCompact by rememberSaveable { mutableStateOf(false) }
+    val layersPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+    var layersDetached by remember { mutableStateOf(layersPrefs.getBoolean(com.vibetoon.domain.ui.FloatPanel.PREF_DETACHED, false)) }
+    var layersFrame by remember { mutableStateOf(com.vibetoon.domain.ui.FloatPanel.decode(layersPrefs.getString(com.vibetoon.domain.ui.FloatPanel.PREF_FRAME, null))) }
+    androidx.compose.runtime.LaunchedEffect(layersDetached) { layersPrefs.edit().putBoolean(com.vibetoon.domain.ui.FloatPanel.PREF_DETACHED, layersDetached).apply() }
+    androidx.compose.runtime.LaunchedEffect(layersFrame) {
+        val f = layersFrame ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(400)   // пока окно тянут, запись не идёт на каждый кадр
+        layersPrefs.edit().putString(com.vibetoon.domain.ui.FloatPanel.PREF_FRAME, com.vibetoon.domain.ui.FloatPanel.encode(f)).apply()
+    }
     var tool by rememberSaveable { mutableStateOf(ToolId.TRANSFORM.name) }
     var mesh by rememberSaveable { mutableStateOf(false) }
     var full by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }   // спринт 60: переживает поворот и пересоздание
@@ -323,7 +337,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 androidx.compose.runtime.LaunchedEffect(sideStep, Coach.session) {
                     if (Coach.session == null) { if (sideByCoach && phone) rightOpen = false; sideByCoach = false; return@LaunchedEffect }
                     when (com.vibetoon.domain.tutorial.CoachMenuTargets.openAction(sideStep, sideByCoach)) {
-                        true -> if (!rightOpen) { rightOpen = true; sideByCoach = true }
+                        true -> { layersCompact = false; if (!rightOpen) { rightOpen = true; sideByCoach = true } }
                         false -> { rightOpen = false; sideByCoach = false }
                         null -> Unit
                     }
@@ -698,6 +712,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = statusBottom.dp)) {
                                     StatusLine(vm)
                                 }
+                                // 0.8.33: быстрый сброс трансформации - кружок с крестиком у низа холста (вместо кнопки в конце строки таймлайна)
+                                QuickResetButton(vm, full, Modifier.align(Alignment.BottomCenter).padding(bottom = (statusBottom + com.vibetoon.domain.ui.QuickReset.BOTTOM_DP).dp))
                                 // 0.8.22: открепленный круг цвета - плавающее окно поверх холста (выше панелей инструментов)
                                 if (colorDetached) com.vibetoon.ui.ColorWindowOverlay(
                                     frame = colorFrame, color = color,
@@ -716,8 +732,11 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                             ) {
                                 Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {
                                     // первой - кнопка панели «Слои / свойства / референс» (на телефоне панель выезжает поверх холста и сворачивается)
-                                    BottomToolStrip(listOf(RailItem(Icons.Default.Layers, "Слои", rightOpen, dividerAfter = true) { rightOpen = !rightOpen }) +
-                                        railItems(tool, boneMode, mesh, boneToolNow, meshToolNow, vm, pickTool), spec)
+                                    // 0.8.33: «Слои» открывают компактную панель (миниатюры), из неё - полная; свой хват и сворачивание строки
+                                    BottomToolStrip(listOf(RailItem(Icons.Default.Layers, "Слои", rightOpen, dividerAfter = true) { if (!rightOpen) { layersCompact = true; rightOpen = true } else rightOpen = false }) +
+                                        railItems(tool, boneMode, mesh, boneToolNow, meshToolNow, vm, pickTool), spec,
+                                        open = stripOpen, heightDp = stripDp, onToggle = { stripOpen = !stripOpen }, onHeight = { stripDp = it },
+                                        iconsOnly = com.vibetoon.domain.ui.PortraitPanels.iconsOnly(maxWdp, spec.toolbarBottom))
                                 }
                             }
                             // хват на верхней границе таймлайна: тянуть вверх/вниз - меняет высоту панели
@@ -774,7 +793,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                             Box(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.background).opaqueToCanvas().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) { RightPanel(
                                 vm, add, color, { openColor() }, { rightOpen = false },
-                                Modifier.width(if (wide) 320.dp else 236.dp).fillMaxHeight()
+                                Modifier.width(if (wide) 320.dp else 236.dp).fillMaxHeight(),
+                                onDetach = { layersDetached = !layersDetached }, layersDetached = layersDetached
                             ) }
                         }
                     }
@@ -782,24 +802,42 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 }
                 // телефон: правая панель выезжает поверх холста и закрывается кнопкой в её шапке или в верхней панели
                 // тап по холсту рядом с панелью закрывает её
-                if (phone && rightOpen && !full) Box(
+                if (phone && rightOpen && !full && !layersCompact) Box(
                     Modifier.fillMaxSize().padding(top = 48.dp).pointerInput(Unit) { detectTapGestures { rightOpen = false } }
                 )
                 // спринт 42: в режиме левши панель телефона выезжает от левого края (как и на планшете)
+                // 0.8.33: в портрете панель - снизу во всю ширину (PortraitPanels): верх холста остаётся виден
+                val portraitSheet = spec.toolbarBottom
+                val sheetTop = com.vibetoon.domain.ui.PortraitPanels.sidePanelTopDp(maxHdp, portraitSheet)
                 if (phone) androidx.compose.animation.AnimatedVisibility(
-                    visible = rightOpen && !full,
-                    modifier = Modifier.align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd).padding(top = 48.dp),
-                    enter = com.vibetoon.ui.motion.Motions.sidePanelEnter(fromEnd = !leftHanded),
-                    exit = com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
+                    visible = rightOpen && !full && !layersCompact,
+                    modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd).padding(top = sheetTop.dp),
+                    enter = if (portraitSheet) androidx.compose.animation.slideInVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelEnter(fromEnd = !leftHanded),
+                    exit = if (portraitSheet) androidx.compose.animation.slideOutVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
                 ) {
                     Surface(shadowElevation = 12.dp, tonalElevation = 3.dp,
-                        shape = if (leftHanded) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)) {
+                        shape = if (portraitSheet) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else if (leftHanded) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)) {
                         RightPanel(
                             vm, add, color, { openColor() }, { rightOpen = false },
-                            Modifier.width(spec.sidePanelDp.dp).fillMaxHeight()   // спринт 60: ширина по классу окна (в ландшафте телефона - не больше 42 %)
+                            if (portraitSheet) Modifier.fillMaxWidth().fillMaxHeight()
+                            else Modifier.width(spec.sidePanelDp.dp).fillMaxHeight(),   // спринт 60: ширина по классу окна (в ландшафте телефона - не больше 42 %)
+                            onDetach = { layersDetached = !layersDetached; if (layersDetached) rightOpen = false }, layersDetached = layersDetached,
+                            onCompact = { layersCompact = true }
                         )
                     }
                 }
+                // 0.8.33: компактная панель слоёв телефона (миниатюры, мультивыбор, перенос)
+                if (phone && rightOpen && !full && layersCompact) CompactLayersColumn(
+                    vm, onFull = { layersCompact = false }, onClose = { rightOpen = false },
+                    modifier = Modifier.align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
+                        .padding(top = sheetTop.dp, bottom = 8.dp, start = 4.dp, end = 4.dp)
+                        .width(com.vibetoon.domain.ui.PortraitPanels.COMPACT_DP.dp).fillMaxHeight()
+                )
+                // 0.8.33: открепленное окно «Слои» - поверх редактора, выделение слоёв то же
+                if (layersDetached && !full) FloatingLayersWindow(
+                    vm, add, maxWdp, maxHdp, layersFrame ?: com.vibetoon.domain.ui.FloatPanel.initial(maxWdp, maxHdp, leftHanded),
+                    onFrame = { layersFrame = it }, onClose = { layersDetached = false }
+                )
                 }
             }
         }
@@ -826,6 +864,27 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
         onDetach = { showColor = false; colorDetached = true; colorFrame = colorFrame?.copy(hidden = false) },
         opacity = brushForColor.opacity, onOpacity = { o -> vm.updatePaint { it.copy(opacity = o) } }
     )
+}
+
+/** 0.8.33: круглая кнопка «Сбросить трансформацию» у низа холста ([com.vibetoon.domain.ui.QuickReset]). */
+@Composable
+private fun QuickResetButton(vm: MainViewModel, full: Boolean, modifier: Modifier) {
+    val selected by vm.selected.collectAsStateWithLifecycle()
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    val selQ by vm.selTransform.collectAsStateWithLifecycle()
+    val (boxOpen, boxIdentity) = remember(selQ) { vm.selBoxState() }
+    val target = com.vibetoon.domain.ui.QuickReset.target(boxOpen, boxIdentity, selected != null, playing, full)
+    if (target == com.vibetoon.domain.ui.QuickReset.Target.NONE) return
+    val title = if (target == com.vibetoon.domain.ui.QuickReset.Target.SELECTION_BOX) "Сбросить рамку выделения" else "Сбросить трансформацию"
+    Surface(
+        shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        modifier = modifier.size(com.vibetoon.domain.ui.QuickReset.SIZE_DP.dp).coachTarget("Сбросить трансформацию")
+    ) {
+        IconButton(onClick = { if (target == com.vibetoon.domain.ui.QuickReset.Target.SELECTION_BOX) vm.resetSelectionBox() else vm.resetLayerTransform() }) {
+            Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L(title))
+        }
+    }
 }
 
 /**
@@ -1201,15 +1260,19 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
     // 0.8.17: «Недавние» сверху и группы кистей (фильтр - только вид меню, не настройка кисти)
     val recent by vm.brushRecent.collectAsStateWithLifecycle()
     val groups by vm.brushGroups.collectAsStateWithLifecycle()
-    var groupFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.vibetoon.domain.paint.BrushLibrary.ALL) }
-    val rows = remember(items, recent, groups, groupFilter) { com.vibetoon.domain.paint.BrushLibrary.menu(items, recent, groups, groupFilter) }
+    // 0.8.33: каталог в две колонки - слева разделы (BrushCatalog), справа карточки с превью мазка
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(com.vibetoon.domain.paint.BrushCatalog.ALL) }
+    val ownIds = remember(items, own) { items.filter { vm.isCustomBrush(it.id) }.map { it.id }.toSet() }
+    val sections = remember(items, recent, groups, ownIds) { com.vibetoon.domain.paint.BrushCatalog.sections(items, recent, ownIds, groups) }
+    val sectionNow = if (sections.any { it.id == section }) section else com.vibetoon.domain.paint.BrushCatalog.ALL
+    val cards = remember(items, recent, groups, ownIds, sectionNow) { com.vibetoon.domain.paint.BrushCatalog.entries(sectionNow, items, recent, ownIds, groups) }
     var more by remember { mutableStateOf(false) }
     // 0.3.2: урок «Своя кисть» раскрывает «⋮» на шаге с пунктом «Конструктор кистей…»
     val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
     androidx.compose.runtime.LaunchedEffect(coachTargets) { if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsBrushMore(coachTargets)) more = true }
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), shape = RoundedCornerShape(12.dp),
-        tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = Modifier.width(300.dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp)
+        tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = Modifier.width(minOf(440, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16).coerceAtLeast(280).dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp)
     ) {
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1229,32 +1292,59 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
             }
             if (own.isEmpty()) Text("Свои кисти: «⋮» → «Сохранить текущую как свою» или «Импорт кистей…»", fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp),
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-            BrushGroupChips(vm, groupFilter, { groupFilter = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-            androidx.compose.foundation.lazy.LazyColumn {
-                items(rows.size, key = { rows[it].key }) { i ->
-                    val row = rows[i]
-                    val pr = row.preset
-                    if (pr == null) { BrushSectionHeader(row.header ?: ""); return@items }
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .background(if (pr.id == current) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-                            .clickable { vm.selectPreset(pr) }
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier.width(150.dp).height(38.dp).clip(RoundedCornerShape(6.dp)).background(androidx.compose.ui.graphics.Color(0xFFF2F2F2)),
-                            contentAlignment = Alignment.Center
+            // группы: создать / переименовать / удалить (долгое касание) - выбор группы открывает её раздел
+            BrushGroupChips(vm, if (sectionNow.startsWith("g:")) sectionNow.removePrefix("g:") else if (sectionNow == com.vibetoon.domain.paint.BrushCatalog.ALL) com.vibetoon.domain.paint.BrushLibrary.ALL else "\u0000",
+                { g -> section = if (g == com.vibetoon.domain.paint.BrushLibrary.ALL) com.vibetoon.domain.paint.BrushCatalog.ALL else "g:$g" }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+            Row(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                // левая колонка: разделы
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.width(118.dp).coachTarget("brush:sections")) {
+                    items(sections.size, key = { sections[it].id }) { i ->
+                        val sc = sections[i]
+                        val on = sc.id == sectionNow
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 1.dp).clip(RoundedCornerShape(8.dp))
+                                .background(if (on) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                                .clickable { section = sc.id }.padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val prev = vm.brushPreviews[pr.id]
-                            if (prev != null) androidx.compose.foundation.Image(prev, com.vibetoon.ui.i18n.L(pr.title), modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
-                            // 0.3.3: пока GPU строит превью - векторный мини-мазок по тем же точкам (не пустая плашка)
-                            else BrushStrokeSketch(pr.params, Modifier.fillMaxSize())
+                            Text(sc.title, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                                fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+                            Text("${sc.count}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                         }
-                        Text(pr.title, fontSize = 13.sp, maxLines = 2, modifier = Modifier.padding(start = 10.dp).weight(1f))
-                        BrushGroupButton(vm, pr.id)
-                        if (vm.isCustomBrush(pr.id)) Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить кисть"), modifier = Modifier.clickable { vm.deleteCustomBrush(pr.id) }.padding(4.dp).size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    }
+                }
+                androidx.compose.material3.VerticalDivider()
+                // правая колонка: карточки с превью мазка
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)) {
+                    if (cards.isEmpty()) item(key = "empty") {
+                        Text(com.vibetoon.domain.paint.BrushLibrary.EMPTY_GROUP, fontSize = 11.sp, modifier = Modifier.padding(12.dp),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    }
+                    items(cards.size, key = { cards[it].id }) { i ->
+                        val pr = cards[i]
+                        val on = pr.id == current
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp).clip(RoundedCornerShape(10.dp))
+                                .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                                .border(BorderStroke(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)), RoundedCornerShape(10.dp))
+                                .clickable { vm.selectPreset(pr) }.padding(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(pr.title, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                BrushGroupButton(vm, pr.id)
+                                if (vm.isCustomBrush(pr.id)) Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить кисть"), modifier = Modifier.clickable { vm.deleteCustomBrush(pr.id) }.padding(4.dp).size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            }
+                            Box(
+                                Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(6.dp)).background(androidx.compose.ui.graphics.Color(0xFFF2F2F2)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val prev = vm.brushPreviews[pr.id]
+                                if (prev != null) androidx.compose.foundation.Image(prev, com.vibetoon.ui.i18n.L(pr.title), modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+                                // 0.3.3: пока GPU строит превью - векторный мини-мазок по тем же точкам (не пустая плашка)
+                                else BrushStrokeSketch(pr.params, Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
             }
@@ -1624,9 +1714,9 @@ private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor:
         // спринт 62: пока размер меняется (удержание поля или шаг ‹ ›), на холсте виден кружок этого размера
         Box(Modifier.coachTarget("paint:size")) {   // 0.4.4: цель урока «Размер кисти и стилус»
         com.vibetoon.ui.inspector.ScrubBox("Размер", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,
-            onHold = vm::holdSizePreview, onStep = vm::pulseSizePreview)
+            onHold = vm::holdSizePreview, onStep = vm::pulseSizePreview, battery = com.vibetoon.domain.ui.BatterySlider.Kind.SIZE)
         }
-        com.vibetoon.ui.inspector.ScrubBox("Непр.", p.opacity * 100f, 1f, 100f, { v -> vm.updatePaint { it.copy(opacity = v / 100f) } }, perPx = 0.35f)
+        com.vibetoon.ui.inspector.ScrubBox("Непр.", p.opacity * 100f, 1f, 100f, { v -> vm.updatePaint { it.copy(opacity = v / 100f) } }, perPx = 0.35f, battery = com.vibetoon.domain.ui.BatterySlider.Kind.OPACITY)
         com.vibetoon.ui.inspector.ScrubBox("Жёстк.", p.hardness * 100f, 0f, 100f, { v -> vm.updatePaint { it.copy(hardness = v / 100f) } }, perPx = 0.35f)
         // Stylus sprint: стабилизация 1–10 общая для кисти и ластика (хранится в настройках и резервной копии)
         com.vibetoon.ui.theme.LocalAppSettings.current?.let { stab ->
@@ -2010,7 +2100,7 @@ private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.DEFOR
 
 /** Один значок на левой панели; обычные инструменты и контекстные (кости, сетка) рисуются одинаково. */
 @Composable
-private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Modifier? = null, onClick: () -> Unit) {
+private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Modifier? = null, onClick: () -> Unit, iconsOnly: Boolean = false) {
     Column(
         Modifier
             .padding(horizontal = 3.dp)
@@ -2022,8 +2112,9 @@ private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Mod
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, com.vibetoon.ui.i18n.L(title), modifier = Modifier.size(20.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-        Text(title, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
+        Icon(icon, com.vibetoon.ui.i18n.L(title), modifier = Modifier.size(if (iconsOnly) 24.dp else 20.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        // 0.8.33: узкий портрет - только значок (подпись остаётся описанием для TalkBack)
+        if (!iconsOnly) Text(title, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
     }
 }
 
@@ -2081,20 +2172,42 @@ private fun LeftToolbar(
  * наезжают друг на друга. Режим левши: порядок зеркальный, строка начинается у правого края.
  */
 @Composable
-private fun BottomToolStrip(items: List<RailItem>, spec: com.vibetoon.domain.ui.EditorLayout.Spec) {
+private fun BottomToolStrip(
+    items: List<RailItem>, spec: com.vibetoon.domain.ui.EditorLayout.Spec,
+    /** 0.8.33: своё сворачивание и своя высота (1-2 ряда), независимо от таймлайна; узкий портрет - только значки. */
+    open: Boolean = true, heightDp: Float = 0f, onToggle: () -> Unit = {}, onHeight: (Float) -> Unit = {}, iconsOnly: Boolean = false
+) {
+    val pp = com.vibetoon.domain.ui.PortraitPanels
     val ordered = com.vibetoon.domain.ui.EditorLayout.stripOrder(items, spec)
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val h by androidx.compose.runtime.rememberUpdatedState(heightDp)
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(com.vibetoon.domain.ui.EditorLayout.TOOL_STRIP_DP.dp), contentAlignment = if (spec.toolsAtEnd) Alignment.CenterEnd else Alignment.CenterStart) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = spec.toolsAtEnd).padding(horizontal = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Column(Modifier.fillMaxWidth()) {
+            // хват строки инструментов: тянуть - 1 или 2 ряда; кнопка справа - свернуть/развернуть строку
+            Box(
+                Modifier.fillMaxWidth().height(pp.GRIP_DP.dp).coachTarget("Строка инструментов")
+                    .pointerInput(open) {
+                        if (open) detectVerticalDragGestures(onDragEnd = { onHeight(pp.settleStrip(h)) }) { ch, dy -> ch.consume(); onHeight(pp.dragStrip(h, dy / density)) }
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                for ((i, it) in ordered.withIndex()) {
-                    // разделитель групп остаётся между теми же кнопками и в зеркальном порядке
-                    val divBefore = spec.toolsAtEnd && it.dividerAfter && i > 0
-                    if (divBefore) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
-                    Box(Modifier.width(56.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick) }
-                    if (!spec.toolsAtEnd && it.dividerAfter) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
+                if (open) Box(Modifier.width(36.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline))
+                Icon(if (open) Icons.Default.ExpandMore else Icons.Default.ExpandLess, com.vibetoon.ui.i18n.L(if (open) "Свернуть инструменты" else "Развернуть инструменты"),
+                    Modifier.align(if (spec.toolsAtEnd) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 8.dp).size(pp.GRIP_DP.dp).clickable(onClick = onToggle))
+            }
+            val rows = pp.stripRows(open, heightDp)
+            if (rows > 0) Box(Modifier.fillMaxWidth(), contentAlignment = if (spec.toolsAtEnd) Alignment.CenterEnd else Alignment.CenterStart) {
+                Column(Modifier.horizontalScroll(rememberScrollState(), reverseScrolling = spec.toolsAtEnd).padding(horizontal = 2.dp)) {
+                    for (range in pp.splitRows(ordered.size, rows)) Row(Modifier.height(com.vibetoon.domain.ui.EditorLayout.TOOL_STRIP_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+                        for (i in range) {
+                            val it = ordered[i]
+                            // разделитель групп остаётся между теми же кнопками и в зеркальном порядке
+                            val divBefore = spec.toolsAtEnd && it.dividerAfter && i > range.first
+                            if (divBefore) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
+                            Box(Modifier.width(if (iconsOnly) 44.dp else 56.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick, iconsOnly = iconsOnly) }
+                            if (!spec.toolsAtEnd && it.dividerAfter) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
+                        }
+                    }
                 }
             }
         }
@@ -2105,7 +2218,9 @@ private fun BottomToolStrip(items: List<RailItem>, spec: com.vibetoon.domain.ui.
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor: () -> Unit, onClose: () -> Unit, modifier: Modifier,
+                       /** 0.8.33: открепить «Слои» в плавающее окно / слои уже в окне / компактный вид панели (телефон). */
+                       onDetach: (() -> Unit)? = null, layersDetached: Boolean = false, onCompact: (() -> Unit)? = null) {
     val stub = LocalStub.current
     var tab by rememberSaveable { mutableStateOf(0) }
     // 0.4.3: шаг урока с кнопкой вкладки «Слои» (⊕, «Мультивыбор», «Непр.», «Alpha», «Clip») или «Свойства» («Пивот в центр»)
@@ -2116,9 +2231,10 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = modifier.keyboardInsetPanel()) {
         Column(Modifier.fillMaxSize()) {
             // свайп вправо по шапке панели (вкладки) закрывает её
+            Row(verticalAlignment = Alignment.CenterVertically) {
             SafeTabRow(
                 selectedTabIndex = tab, tabCount = 2,
-                modifier = Modifier.height(40.dp).pointerInput(Unit) {
+                modifier = Modifier.weight(1f).height(40.dp).pointerInput(Unit) {
                     var sum = 0f
                     detectHorizontalDragGestures(onDragStart = { sum = 0f }, onDragEnd = { if (sum > 80f) onClose() }) { _, d -> sum += d }
                 }
@@ -2126,8 +2242,16 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
                 Tab(modifier = Modifier.coachTarget("Слои"), selected = tab == 0, onClick = { tab = 0 }, text = { Text("Слои", fontSize = 13.sp) })
                 Tab(modifier = Modifier.coachTarget("Свойства"), selected = tab == 1, onClick = { tab = 1 }, text = { Text("Свойства", fontSize = 13.sp) })
             }
+            // 0.8.33: компактный вид (миниатюры) и открепление «Слоёв» в плавающее окно
+            if (onCompact != null) IconButton(onClick = onCompact, modifier = Modifier.size(36.dp).coachTarget("Компактные слои")) { Icon(Icons.Default.CloseFullscreen, com.vibetoon.ui.i18n.L("Компактные слои"), Modifier.size(18.dp)) }
+            if (onDetach != null && !layersDetached) IconButton(onClick = onDetach, modifier = Modifier.size(36.dp).coachTarget("Открепить слои")) { Icon(Icons.Default.OpenInNew, com.vibetoon.ui.i18n.L("Открепить слои"), Modifier.size(18.dp)) }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (tab == 0) LayersTab(vm, add)
+                if (tab == 0 && layersDetached) Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Слои открыты в отдельном окне", fontSize = 13.sp)
+                    if (onDetach != null) OutlinedButton(onClick = onDetach) { Text("Вернуть в панель", fontSize = 12.sp) }
+                }
+                else if (tab == 0) LayersTab(vm, add)
                 else Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
                     val selId by vm.selected.collectAsStateWithLifecycle()
                     val boneList by vm.bones.collectAsStateWithLifecycle()
@@ -2157,6 +2281,138 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
                 IconButton(onClick = { vm.quickDelete(deleteDrawing) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить")) }
                 IconButton(onClick = { vm.selectLayer(null) }, enabled = selection.isNotEmpty(), modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Deselect, com.vibetoon.ui.i18n.L("Снять выделение")) }
             }
+        }
+    }
+}
+
+/**
+ * 0.8.33: компактная панель слоёв телефона (2-е состояние из трёх: скрыта → компактная → полная): столбец миниатюр,
+ * тап - выбрать слой, долгое касание или «Мультивыбор» - несколько слоёв, стрелки - перенести выбранные выше/ниже.
+ * Группировка, слияние и свойства - в полной панели (кнопка «Все настройки слоёв»). Выделение живёт в редакторе и не
+ * сбрасывается при смене состояния.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CompactLayersColumn(vm: MainViewModel, onFull: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    val rows by vm.rows.collectAsStateWithLifecycle()
+    val selection by vm.selection.collectAsStateWithLifecycle()
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    val lprops by vm.layerPropsState.collectAsStateWithLifecycle()
+    var multi by remember { mutableStateOf(false) }
+    val checker = com.vibetoon.ui.theme.LocalAppSettings.current?.checkerThumbnails == true
+    val cs = MaterialTheme.colorScheme
+    Surface(color = cs.surface, tonalElevation = 2.dp, shadowElevation = 8.dp, shape = RoundedCornerShape(16.dp), modifier = modifier.opaqueToCanvas()) {
+        Column(Modifier.fillMaxSize().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onFull, modifier = Modifier.size(36.dp).coachTarget("Все настройки слоёв")) { Icon(Icons.Default.OpenInFull, com.vibetoon.ui.i18n.L("Все настройки слоёв"), Modifier.size(18.dp)) }
+                IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Закрыть"), Modifier.size(18.dp)) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { multi = !multi }, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Default.Checklist, com.vibetoon.ui.i18n.L("Мультивыбор"), Modifier.size(18.dp), tint = if (multi) cs.primary else androidx.compose.material3.LocalContentColor.current)
+                }
+                val order = rows.map { it.layer.id }
+                IconButton(onClick = { for (id in order.filter { it in selection }) vm.moveLayerStep(id, true) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Default.ArrowUpward, com.vibetoon.ui.i18n.L("Выше"), Modifier.size(18.dp))
+                }
+                IconButton(onClick = { for (id in order.filter { it in selection }.asReversed()) vm.moveLayerStep(id, false) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Default.ArrowDownward, com.vibetoon.ui.i18n.L("Ниже"), Modifier.size(18.dp))
+                }
+            }
+            HorizontalDivider()
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                items(rows.size, key = { rows[it].layer.id }) { i ->
+                    val r = rows[i]
+                    val id = r.layer.id
+                    val on = id in selection
+                    Column(
+                        Modifier.padding(horizontal = 4.dp, vertical = 2.dp).clip(RoundedCornerShape(8.dp))
+                            .background(if (on) cs.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                            .combinedClickable(
+                                onClick = { if (multi) vm.toggleSelect(id) else vm.selectLayer(id) },
+                                onLongClick = { multi = true; vm.toggleSelect(id) }
+                            ).padding(3.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            Modifier.padding(start = (minOf(r.depth, 3) * 4).dp).size(64.dp, 46.dp).clip(RoundedCornerShape(6.dp)).background(cs.surfaceVariant)
+                                .thumbnailChecker(checker)
+                                .border(BorderStroke(if (on) 2.dp else 1.dp, if (on) cs.primary else cs.outline.copy(alpha = 0.4f)), RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val thumb = vm.thumbs[id]
+                            if (!r.isGroup) androidx.compose.runtime.LaunchedEffect(id, thumb) {
+                                var tries = 0
+                                while (vm.thumbs[id] == null && tries < 40) { vm.requestThumb(id); kotlinx.coroutines.delay(800); tries++ }
+                            }
+                            if (thumb != null && !r.isGroup) androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                            else Icon(if (r.isGroup) Icons.Default.Folder else Icons.Default.Layers, null, Modifier.size(18.dp))
+                        }
+                        Text(com.vibetoon.ui.i18n.layerDisplayName(r.layer.name, lprops[id]?.name != null), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(70.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 0.8.33: открепляемое окно «Слои» ([com.vibetoon.domain.ui.FloatPanel]): шапка - перетаскивание, уголок - размер,
+ * крестик - вернуть в панель. Отпущенное у угла окно сворачивается в значок; тап по значку - окно на прежнем месте.
+ * Шаг урока с кнопкой слоёв разворачивает свёрнутое окно сам.
+ */
+@Composable
+private fun FloatingLayersWindow(
+    vm: MainViewModel, add: AddActions, areaW: Float, areaH: Float, frame: com.vibetoon.domain.ui.FloatPanel.Frame,
+    onFrame: (com.vibetoon.domain.ui.FloatPanel.Frame) -> Unit, onClose: () -> Unit
+) {
+    val fp = com.vibetoon.domain.ui.FloatPanel
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val cur by androidx.compose.runtime.rememberUpdatedState(frame)
+    val set by androidx.compose.runtime.rememberUpdatedState(onFrame)
+    val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
+    androidx.compose.runtime.LaunchedEffect(coachTargets) {
+        if (cur.docked != null && com.vibetoon.domain.tutorial.CoachMenuTargets.needsSidePanel(coachTargets)) set(fp.restore(cur, areaW, areaH))
+    }
+    val docked = frame.docked
+    if (docked != null) {
+        val (cx, cy) = fp.chipAt(docked, areaW, areaH)
+        Surface(
+            shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 6.dp,
+            modifier = Modifier.offset(cx.dp, cy.dp).size(fp.CHIP.dp).coachTarget("Окно слоёв").clickable { set(fp.restore(cur, areaW, areaH)) }
+        ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Layers, com.vibetoon.ui.i18n.L("Окно слоёв"), Modifier.size(22.dp)) } }
+        return
+    }
+    Surface(
+        shape = RoundedCornerShape(14.dp), tonalElevation = 3.dp, shadowElevation = 12.dp,
+        modifier = Modifier.offset(frame.x.dp, frame.y.dp).size(frame.w.dp, frame.h.dp).opaqueToCanvas()
+    ) {
+        Box {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().height(34.dp).background(MaterialTheme.colorScheme.surfaceVariant)
+                        .pointerInput(areaW, areaH) {
+                            detectDragGestures(onDragEnd = { set(fp.release(cur, areaW, areaH)) }) { ch, d ->
+                                ch.consume(); set(fp.moveBy(cur, d.x / density, d.y / density, areaW, areaH))
+                            }
+                        }.padding(start = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.DragIndicator, null, Modifier.size(16.dp))
+                    Text("Окно слоёв", fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                    IconButton(onClick = { set(cur.copy(docked = fp.cornerNear(cur, areaW, areaH) ?: com.vibetoon.domain.ui.FloatPanel.Corner.TOP_RIGHT)) }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Minimize, com.vibetoon.ui.i18n.L("Свернуть в угол"), Modifier.size(16.dp))
+                    }
+                    IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Вернуть в панель"), Modifier.size(16.dp)) }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) { LayersTab(vm, add) }
+            }
+            // уголок размера
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(26.dp)
+                    .pointerInput(areaW, areaH) { detectDragGestures { ch, d -> ch.consume(); set(fp.resizeBy(cur, d.x / density, d.y / density, areaW, areaH)) } },
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Default.OpenInFull, com.vibetoon.ui.i18n.L("Размер окна"), Modifier.size(14.dp).graphicsLayer { rotationZ = 90f }, tint = MaterialTheme.colorScheme.outline) }
         }
     }
 }
@@ -3097,7 +3353,20 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     items(elements.size) { i ->
                         val e = elements[i]
                         Row(Modifier.fillMaxWidth().clickable { vm.insertElement(e.meta.id); onDismiss() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                            // 0.8.33: превью элемента (уменьшенное, из кэша); заглушка - только если файла превью нет
+                            val thumbKey = com.vibetoon.domain.element.ElementThumbs.key(e.meta.id, e.previewStamp)
+                            val eThumb by androidx.compose.runtime.produceState(vm.cachedElementThumb(e).let { it to (it != null) }, thumbKey) {
+                                if (!value.second) value = vm.elementThumbBitmap(e) to true
+                            }
+                            Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                                val img = eThumb.first
+                                when (com.vibetoon.domain.element.ElementThumbs.show(img != null, e.preview != null && !eThumb.second, false)) {
+                                    com.vibetoon.domain.element.ElementThumbs.Show.IMAGE -> if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                    com.vibetoon.domain.element.ElementThumbs.Show.LOADING -> androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    com.vibetoon.domain.element.ElementThumbs.Show.PLACEHOLDER -> Icon(Icons.Default.Layers, L("Нет превью"), Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            Column(Modifier.weight(1f).padding(start = 8.dp)) {
                                 Text(e.meta.name, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 Text(L("Слоёв: ${e.stats.layers}") + " · " + L("Контроллеров: ${e.stats.controllers}") + " · " + L("Физики: ${e.stats.physics}"),
                                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

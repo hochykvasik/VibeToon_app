@@ -79,8 +79,16 @@ object ElementInsert {
         val padMap: Map<Int, Int>,
         val folderMap: Map<Int, Int>,
         val physMap: Map<Int, Int>,
-        /** Пропущено слоёв: камера элемента (у проекта своя), недостижимые узлы. */
-        val skipped: Int
+        /**
+         * 0.8.33: пропущено слоёв, которые в элементе видны (в дереве слоёв редактора), но не перенесены. Раньше сюда
+         * попадали камера элемента (у проекта своя), пустые слои PSD без пикселей и узлы вне дерева (их в элементе не видно
+         * ни на холсте, ни в списке слоёв) - сообщение «Пропущено слоёв: 1» появлялось без потери содержимого.
+         */
+        val skipped: Int,
+        /** 0.8.33: имена пропущенных видимых слоёв (для сообщения). */
+        val skippedNames: List<String> = emptyList(),
+        /** 0.8.33: не перенесено невидимого в элементе: камера, пустые слои PSD, узлы вне дерева (не потеря). */
+        val notDrawn: Int = 0
     ) {
         /** Новые id слоёв (с корневой группой), по возрастанию. */
         val mediaIds: List<Int> get() = fragment.media.map { it.id }.sorted()
@@ -182,8 +190,10 @@ object ElementInsert {
         var nextBone = maxOf(BONE_ID_BASE, (dst.bones.maxOfOrNull { it.id } ?: 0) + 1)
         for (b in src.bones) idMap[b.id] = nextBone++
         val m: (Int) -> Int? = { idMap[it] }
-        val skipped = src.media.count { it.isVisual && it.id !in idMap } + (psd?.layers.orEmpty().count { it.kind != LayerKind.GROUP_END && it.id !in src.deleted } -
+        // 0.8.33: невидимое в элементе (камера, пустые слои PSD, узлы вне дерева) - не потеря и в «Пропущено» не идёт
+        val notDrawn = src.media.count { it.isVisual && it.id !in idMap } + (psd?.layers.orEmpty().count { it.kind != LayerKind.GROUP_END && it.id !in src.deleted && it.id < MEDIA_ID_BASE } -
             nodes.count { it.id < MEDIA_ID_BASE && it.id !in mediaById })   // группы VibeToon с id < MEDIA_ID_BASE - медиа, не PSD
+        val lostNames = ArrayList<String>()
 
         if (dst.paramPads.size + src.paramPads.size > ParamPad.MAX_PADS) throw LimitException(Limit.PADS)
         if (dst.paramFolders.size + src.paramFolders.size > ParamPad.MAX_PADS) throw LimitException(Limit.FOLDERS)
@@ -247,11 +257,13 @@ object ElementInsert {
             // в разборе PSD и пропадала из дерева вместе с привязками детей.
             val ownItem = mediaById[l.id]
             if (l.id >= MEDIA_ID_BASE || ownItem != null) {
-                val item = ownItem ?: continue
+                if (ownItem == null) { lostNames += l.name; continue }
+                val item = ownItem
                 newMedia += remapMedia(item, nid, m, fileFn)
                 src.layerProps[l.id]?.let { props[nid] = remapProps(it, m) }
             } else {
-                val info = psdInfo[l.id] ?: continue
+                val info = psdInfo[l.id]
+                if (info == null) { lostNames += l.name; continue }
                 val group = isGroup[l.id] == true
                 val base = src.layerProps[l.id] ?: LayerProps(info.opacity, info.blendMode, false, info.isClipped && !group).normalized()
                 props[nid] = remapProps(base.copy(visible = base.visible && info.isVisible, name = base.name), m)
@@ -337,7 +349,7 @@ object ElementInsert {
             pivots = pivots, stackOrder = stack, meshCells = meshCells, meshDrafts = byNode(src.meshDrafts),
             paramPads = pads, paramFolders = folders, padPhysics = physics
         )
-        return Plan(rootId, newMedia[0].name, fragment, copies, bakes, idMap, padMap, folderMap, physMap, skipped.coerceAtLeast(0))
+        return Plan(rootId, newMedia[0].name, fragment, copies, bakes, idMap, padMap, folderMap, physMap, lostNames.size, lostNames, notDrawn.coerceAtLeast(0))
     }
 
     private fun remapProps(p: LayerProps, m: (Int) -> Int?): LayerProps =

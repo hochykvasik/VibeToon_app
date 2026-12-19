@@ -3781,4 +3781,40 @@ Warp/Perspective и трансформация|Warp/Perspective and transform
 Форма символа ещё не готова: повторите через секунду|The symbol shape is not ready yet: try again in a second
 «Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей.|“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.
 Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца.|Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.
+Пипетка удержанием и пером|Long-press eyedropper with stylus
+Выключено: пипетку удержанием берёт только палец - удержание пера во время рисования не меняет цвет|Off: only a finger triggers the long-press eyedropper - holding the stylus while drawing does not change the color
+Точно удалить?|Delete for sure?
+Нажмите ещё раз, чтобы удалить рисунок этого кадра|Tap again to delete this frame's drawing
+Сбросить рамку выделения|Reset selection frame
+Матовое стекло окон|Frosted glass windows
+Радиус размытия стекла|Glass blur radius
+Android 12 и новее: фон за окнами размыт, окно полупрозрачное. Ниже Android 12 или при выключенном системой размытии - плотное окно|Android 12 and newer: the background behind windows is blurred and the window is translucent. Below Android 12 or when the system turns blur off - an opaque window
+Чернила и линии|Inks and lines
+Живопись|Painting
+Комикс и тон|Comics and tone
+Сухие и эффекты|Dry media and effects
+Компактные слои|Compact layers
+Открепить слои|Detach layers
+Слои открыты в отдельном окне|Layers are open in a separate window
+Вернуть в панель|Return to the panel
+Все настройки слоёв|All layer settings
+Окно слоёв|Layers window
+Свернуть в угол|Collapse to the corner
+Свернуть инструменты|Collapse tools
+Развернуть инструменты|Expand tools
+Строка инструментов|Tools row
+«Дубль кадра» копирует рисунок под плейхедом сразу следом, той же длины - удобно чуть поправить фазу. «Удалить кадр» стоит отдельно, после «Вставить рисунки»: первое касание спрашивает «Точно удалить?», второе в течение 3 секунд убирает рисунок под плейхедом. Последний рисунок слоя удалить нельзя.|“Duplicate frame” copies the drawing under the playhead right after it, with the same length - handy for tweaking a pose. “Delete frame” stands apart, after “Paste drawings”: the first tap asks “Delete for sure?”, a second tap within 3 seconds removes the drawing under the playhead. The last drawing of a layer cannot be deleted.
+строка рисунков, перед «Удалить кадр»|drawings row, before “Delete frame”
+Значок «Открепить слои» справа от вкладок переносит список слоёв в плавающее окно. Тяните окно за шапку, размер - уголком внизу справа. Окно, отпущенное у угла экрана, сворачивается в круглый значок; тап по значку возвращает окно. Крестик возвращает слои в панель. Выделение слоёв не сбрасывается.|The “Detach layers” icon to the right of the tabs moves the layer list into a floating window. Drag the window by its header, resize it with the bottom-right corner. A window released near a screen corner collapses into a round icon; tap the icon to bring the window back. The cross returns the layers to the panel. The layer selection is kept.
+правая панель, справа от вкладок|right panel, to the right of the tabs
+Компактные слои на телефоне|Compact layers on a phone
+На телефоне «Слои» в строке инструментов открывают компактную панель с миниатюрами: тап выбирает слой, долгое касание добавляет к выделению, стрелки переносят выбранные выше или ниже. «Все настройки слоёв» открывает полную панель, значок «Компактные слои» в ней - снова миниатюры.|On a phone, “Layers” in the tools row opens a compact panel with thumbnails: a tap selects a layer, a long press adds it to the selection, the arrows move the selected layers up or down. “All layer settings” opens the full panel, and its “Compact layers” icon goes back to thumbnails.
+компактная панель слоёв, сверху|compact layers panel, at the top
+полная панель на телефоне, справа от вкладок|full panel on a phone, to the right of the tabs
+Телефон в портрете|Phone in portrait
+Строка инструментов под холстом и таймлайн настраиваются отдельно: у строки свой хват (один или два ряда) и своя стрелка «Свернуть инструменты», у таймлайна - свой хват и своя кнопка. Правая панель в портрете открывается снизу, верх холста виден. На узком экране у инструментов только значки.|The tools row under the canvas and the timeline are adjusted separately: the row has its own handle (one or two rows) and its own “Collapse tools” arrow, the timeline has its own handle and button. In portrait the right panel opens from the bottom, so the top of the canvas stays visible. On a narrow screen the tools show icons only.
+под холстом, телефон в портрете|under the canvas, phone in portrait
+под холстом|under the canvas
+компактная панель слоёв|compact layers panel
+полная панель на телефоне|full panel on a phone
 """

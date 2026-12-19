@@ -341,27 +341,27 @@ private fun BrushSliders(vm: MainViewModel, widthDp: Float, part: SliderPart = S
         Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (part != SliderPart.OPACITY) {
                 Icon(Icons.Default.LineWeight, L("Размер"), Modifier.size(18.dp))
-                Slider(
-                    value = com.vibetoon.domain.ui.CleanDrawSliders.sizeToSlider(p.size),
+                // 0.8.33: ползунок «батарейкой» (BatterySlider): заливка и оттенок по значению
+                BatteryBar(
+                    com.vibetoon.domain.ui.BatterySlider.Kind.SIZE,
+                    com.vibetoon.domain.ui.CleanDrawSliders.sizeToSlider(p.size), "${Math.round(p.size)}",
                     // 0.4.4: кружок размера виден на холсте всё время, пока палец двигает ползунок, и ещё миг после
-                    onValueChange = { v ->
+                    onValue = { v ->
                         if (!sizeDrag) { sizeDrag = true; vm.holdSizePreview(true) }
                         vm.updatePaint { it.copy(size = com.vibetoon.domain.ui.CleanDrawSliders.sliderToSize(v)) }
                     },
-                    onValueChangeFinished = { sizeDrag = false; vm.holdSizePreview(false); vm.pulseSizePreview() },
+                    onFinished = { sizeDrag = false; vm.holdSizePreview(false); vm.pulseSizePreview() },
                     modifier = Modifier.weight(1f)
                 )
-                Text("${Math.round(p.size)}", fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(34.dp))
             }
             if (part != SliderPart.SIZE) {
                 Icon(Icons.Default.Opacity, L("Непрозрачность"), Modifier.size(18.dp))
-                Slider(
-                    value = p.opacity.coerceIn(0.01f, 1f),
-                    onValueChange = { v -> vm.updatePaint { it.copy(opacity = v.coerceIn(0.01f, 1f)) } },
-                    valueRange = 0.01f..1f,
+                BatteryBar(
+                    com.vibetoon.domain.ui.BatterySlider.Kind.OPACITY,
+                    com.vibetoon.domain.ui.BatterySlider.fraction(p.opacity, 0.01f, 1f), "${Math.round(p.opacity * 100)}%",
+                    onValue = { v -> vm.updatePaint { it.copy(opacity = (0.01f + v * 0.99f).coerceIn(0.01f, 1f)) } },
                     modifier = Modifier.weight(1f)
                 )
-                Text("${Math.round(p.opacity * 100)}%", fontSize = 11.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(34.dp))
             }
         }
     }

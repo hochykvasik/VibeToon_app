@@ -203,7 +203,7 @@ class Release044Test {
     @Test fun cleanCanvasSizeSliderHoldsPreviewWhileDragging() {
         val sliders = body(clean, "private fun BrushSliders(")
         assertTrue(sliders.contains("vm.holdSizePreview(true)"))
-        assertTrue(sliders.contains("onValueChangeFinished = { sizeDrag = false; vm.holdSizePreview(false); vm.pulseSizePreview() }"))
+        assertTrue(sliders.contains("onFinished = { sizeDrag = false; vm.holdSizePreview(false); vm.pulseSizePreview() }"))
         assertTrue("уход с экрана посреди жеста не оставляет кружок", sliders.contains("onDispose { if (sizeDrag) vm.holdSizePreview(false) }"))
     }
 

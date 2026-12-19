@@ -4050,6 +4050,42 @@ Transform this frame only|このフレームのみ変形
 The symbol shape is not ready yet: try again in a second|シンボルの形状がまだ準備できていません。少し待ってからもう一度お試しください
 “Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|ボーンのプロパティの「親の回転」：「なし」は親が回転しても角度を保ち、「部分的」は回転の一部だけを受け継ぎます。選択したボーンの根元または先端から始めた新しいボーンはその枝になり、1 点から複数のボーンを伸ばせます。
 Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|貼り付けと切り取りは「元に戻す」1 回で取り消せます。描画行の「⋮」メニューで「複製を元にリンク」がオンでない限り、描画はコピーとして貼り付けられます。描画を選択済みのとき、別の描画を長押ししてドラッグすると、指の位置までのすべての描画を選択できます。
+Long-press eyedropper with stylus|長押しスポイトをペンでも使う
+Off: only a finger triggers the long-press eyedropper - holding the stylus while drawing does not change the color|オフ：長押しスポイトは指だけで反応し、描画中にペンを止めても色は変わりません
+Delete for sure?|本当に削除しますか？
+Tap again to delete this frame's drawing|もう一度タップするとこのフレームの絵を削除します
+Reset selection frame|選択枠をリセット
+Frosted glass windows|すりガラスのウィンドウ
+Glass blur radius|すりガラスのぼかし半径
+Android 12 and newer: the background behind windows is blurred and the window is translucent. Below Android 12 or when the system turns blur off - an opaque window|Android 12 以降：ウィンドウの背後がぼかされ、ウィンドウは半透明になります。Android 12 未満やシステムがぼかしをオフにしている場合は不透明なウィンドウです
+Inks and lines|インクと線
+Painting|ペイント
+Comics and tone|コミックとトーン
+Dry media and effects|ドライ画材とエフェクト
+Compact layers|コンパクトなレイヤー
+Detach layers|レイヤーを切り離す
+Layers are open in a separate window|レイヤーは別ウィンドウで開いています
+Return to the panel|パネルに戻す
+All layer settings|すべてのレイヤー設定
+Layers window|レイヤーウィンドウ
+Collapse to the corner|隅に折りたたむ
+Collapse tools|ツールを折りたたむ
+Expand tools|ツールを展開
+Tools row|ツール列
+“Duplicate frame” copies the drawing under the playhead right after it, with the same length - handy for tweaking a pose. “Delete frame” stands apart, after “Paste drawings”: the first tap asks “Delete for sure?”, a second tap within 3 seconds removes the drawing under the playhead. The last drawing of a layer cannot be deleted.|「フレームを複製」は再生ヘッド位置の絵を同じ長さですぐ後ろに複製します。ポーズの微調整に便利です。「フレームを削除」は「絵を貼り付け」の後ろに離して置かれています。1 回目のタップで「本当に削除しますか？」と確認し、3 秒以内の 2 回目のタップで再生ヘッド位置の絵を削除します。レイヤーの最後の絵は削除できません。
+drawings row, before “Delete frame”|絵の列、「フレームを削除」の前
+The “Detach layers” icon to the right of the tabs moves the layer list into a floating window. Drag the window by its header, resize it with the bottom-right corner. A window released near a screen corner collapses into a round icon; tap the icon to bring the window back. The cross returns the layers to the panel. The layer selection is kept.|タブの右にある「レイヤーを切り離す」アイコンでレイヤー一覧がフローティングウィンドウに移ります。ヘッダーをドラッグして移動、右下の角でサイズ変更します。画面の隅で離したウィンドウは丸いアイコンに折りたたまれ、アイコンをタップすると元に戻ります。×でレイヤーをパネルに戻します。レイヤーの選択は保持されます。
+right panel, to the right of the tabs|右パネル、タブの右
+Compact layers on a phone|スマホのコンパクトなレイヤー
+On a phone, “Layers” in the tools row opens a compact panel with thumbnails: a tap selects a layer, a long press adds it to the selection, the arrows move the selected layers up or down. “All layer settings” opens the full panel, and its “Compact layers” icon goes back to thumbnails.|スマホではツール列の「レイヤー」でサムネイル付きのコンパクトなパネルが開きます。タップでレイヤーを選択、長押しで選択に追加、矢印で選択したレイヤーを上下に移動します。「すべてのレイヤー設定」でフルパネルが開き、その中の「コンパクトなレイヤー」アイコンでサムネイルに戻ります。
+compact layers panel, at the top|コンパクトなレイヤーパネルの上部
+full panel on a phone, to the right of the tabs|スマホのフルパネル、タブの右
+Phone in portrait|縦向きのスマホ
+The tools row under the canvas and the timeline are adjusted separately: the row has its own handle (one or two rows) and its own “Collapse tools” arrow, the timeline has its own handle and button. In portrait the right panel opens from the bottom, so the top of the canvas stays visible. On a narrow screen the tools show icons only.|キャンバス下のツール列とタイムラインは別々に調整します。ツール列には専用のハンドル（1 行または 2 行）と「ツールを折りたたむ」矢印があり、タイムラインにも専用のハンドルとボタンがあります。縦向きでは右パネルが下から開き、キャンバスの上部は見えたままです。幅の狭い画面ではツールはアイコンのみになります。
+under the canvas, phone in portrait|キャンバスの下、縦向きのスマホ
+under the canvas|キャンバスの下
+compact layers panel|コンパクトなレイヤーパネル
+full panel on a phone|スマホのフルパネル
 """
 
 JA_BY_RU = r"""

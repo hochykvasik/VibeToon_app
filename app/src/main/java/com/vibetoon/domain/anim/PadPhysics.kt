@@ -125,6 +125,16 @@ object PhysMath {
      * рывок на стыке линейных ключей вдвое меньше (0.064 -> 0.029 по второй разности), запаздывание звеньев цепочки сохраняется.
      */
     const val KICK_T = 0.045f
+    /**
+     * 0.8.33: полуширина окна сглаживания корня по ключам таймлайна, с. Линейные ключи дают излом скорости входа на
+     * каждом ключе (лево -> центр -> право): отставание звеньев (положение относительно корня) получало излом той же
+     * величины - волосы «дёргались» на ключах. Корень для звеньев и для отсчёта отставания - среднее входа по окну
+     * +-KEY_SMOOTH_SEC: излом скорости растягивается на 2*KEY_SMOOTH_SEC, как у плавного движения пальцем в «Пробе пальцем».
+     * Удержание (ключ без движения) не меняется: среднее постоянного входа - тот же вход.
+     */
+    const val KEY_SMOOTH_SEC = 0.125f
+    /** Отсчётов входа в окне сглаживания (без выделений памяти). */
+    const val KEY_SMOOTH_TAPS = 8
     const val MAX_OUTS = 8
     const val MAX_NAME = 40
     /** 0.8.27: скорость «Дыхания», циклов в минуту: медленно 4 (15 с на цикл) .. быстро 60 (1 с); по умолчанию 15 (4 с). */
@@ -587,12 +597,30 @@ class PhysEval {
         val p = inPads[k] ?: return 0f
         return PhysMath.ctrlRoot(dyn[active[k]]!!, p.x.valueAt(f), p.y.valueAt(f), hasY[k], comp)
     }
+    /**
+     * 0.8.33: корень контроллера для звеньев - среднее входа по окну +-[PhysMath.KEY_SMOOTH_SEC] вокруг кадра [f]
+     * (с «Без шва» - по кругу анимации длиной [loop]). Без ключей и на удержании - тот же вход.
+     */
+    private fun sctrl(k: Int, f: Float, comp: Int, loop: Int = 0): Float {
+        val p = inPads[k] ?: return 0f
+        if (p.x.keys.size < 2 && p.y.keys.size < 2) return ctrl(k, if (loop > 0) wrap(f, loop) else f, comp)
+        val h = PhysMath.KEY_SMOOTH_SEC * fps.coerceIn(1, 240)
+        val n = PhysMath.KEY_SMOOTH_TAPS
+        var s = 0f
+        for (i in 0 until n) {
+            val t = f - h + 2f * h * (i + 0.5f) / n
+            s += ctrl(k, if (loop > 0) wrap(t, loop) else t, comp)
+        }
+        return s / n
+    }
     /** 0.8.30: секунды в double - фаза «Дыхания» без дрейфа и на длинной анимации. */
     private fun sec(f: Float): Double = f.toDouble() / fps.coerceIn(1, 240)
     private fun loopSec(): Float = if (loopUsed > 0) loopUsed.toFloat() / fps.coerceIn(1, 240) else 0f
     /** Полный корень: контроллер + «Дыхание» на (дробном) кадре [f]. */
-    private fun rootX(k: Int, f: Float): Float = ctrl(k, f, 0) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 0)
-    private fun rootY(k: Int, f: Float): Float = ctrl(k, f, 1) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 1)
+    private fun rootX(k: Int, f: Float): Float = sctrl(k, f, 0, loopOf(k)) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 0)
+    private fun rootY(k: Int, f: Float): Float = sctrl(k, f, 1, loopOf(k)) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 1)
+    /** 0.8.33: круг анимации для окна сглаживания: только у группы «Без шва» (иначе 0 - без круга). */
+    private fun loopOf(k: Int): Int { val g = dyn[active[k]]!!; return if (g.breathLoop && g.breathing && loopUsed > 0) loopUsed else 0 }
 
     /**
      * 0.8.30: разгон группы [k] с «Без шва»: цепочка считается тем же шагом, что таймлайн, с кадра -P до кадра 0, вход
@@ -625,8 +653,8 @@ class PhysEval {
     }
     /** Кадр [f] (может быть < 0) по кругу анимации длиной [loop] кадров. */
     private fun wrap(f: Float, loop: Int): Float { val l = loop.toFloat(); val r = f % l; return if (r < 0f) r + l else r }
-    private fun loopRootX(k: Int, f: Float, loop: Int): Float = ctrl(k, wrap(f, loop), 0) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 0)
-    private fun loopRootY(k: Int, f: Float, loop: Int): Float = ctrl(k, wrap(f, loop), 1) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 1)
+    private fun loopRootX(k: Int, f: Float, loop: Int): Float = sctrl(k, f, 0, loop) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 0)
+    private fun loopRootY(k: Int, f: Float, loop: Int): Float = sctrl(k, f, 1, loop) + PhysMath.breathAtRate(dyn[active[k]]!!, brate[k], sec(f), 1)
     /** Разгонов «Без шва» (тесты). */
     var prerolled = 0L
         private set
@@ -639,7 +667,9 @@ class PhysEval {
         for (k in 0 until nAct) {
             // выход - положение звена относительно корня КОНТРОЛЛЕРА: его движение приходит отставанием (свой вид у него
             // уже есть - формы контроллера), «Дыхание» - целиком (своего вида у дыхания нет)
-            val rx = ctrl(k, f, 0); val ry = ctrl(k, f, 1)
+            // 0.8.33: отсчёт - от того же сглаженного корня, что ведёт звенья (иначе излом линейного ключа - в отставании)
+            val lp = loopOf(k)
+            val rx = sctrl(k, f, 0, lp); val ry = sctrl(k, f, 1, lp)
             val n = dyn[active[k]]!!.segs.size.coerceAtMost(PhysMath.MAX_SEGS)
             val base = k * PhysMath.GROUP_STRIDE
             val o = frame * stride + k * PhysMath.MAX_SEGS * 2
