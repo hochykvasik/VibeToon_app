@@ -150,14 +150,14 @@ class Release0830Test {
         assertTrue(list.contains("GroupMenu(menuFor == gr.id"))
     }
 
-    @Test fun upTo32GroupsAndOldFilesStillLoad() {
-        assertEquals(32, PhysMath.MAX_GROUPS)
+    @Test fun upToMaxGroupsAndOldFilesStillLoad() {
+        assertEquals(50, PhysMath.MAX_GROUPS)   // 0.8.32: предел поднят с 32 до 50
         val pads = listOf(still, hair)
         val full = (1..PhysMath.MAX_GROUPS).fold(emptyList<PhysGroup>()) { acc, _ -> PhysEdit.add(acc, pads, HEAD, HAIR, "g")!! }
         assertNull(PhysEdit.add(full, pads, HEAD, HAIR, "g"))
         val back = PadPhysicsJson.fromJson(MiniJson.parse(MiniJson.stringify(PadPhysicsJson.toJson(full + full.map { it.copy(id = it.id + 100) }))), setOf(HEAD, HAIR))
         assertEquals(PhysMath.MAX_GROUPS, back.size)
-        // кэш при 32 группах в пределах
+        // кэш при 50 группах в пределах
         val stride = PhysMath.MAX_GROUPS * PhysMath.MAX_SEGS * 2
         assertTrue(PhysMath.maxFrames(stride) * stride <= PhysMath.MAX_CACHE_FLOATS)
         assertTrue("минуты анимации при 24 fps", PhysMath.maxFrames(stride) >= 24 * 60 * 5)

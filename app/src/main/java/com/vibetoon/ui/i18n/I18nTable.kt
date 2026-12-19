@@ -3582,7 +3582,7 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Два контроллера" to R.string.ui_two_controllers,
     "Нужны два готовых 2D-контроллера с ключами форм (как в уроке «2D-контроллер: живой глаз»). Первый вы двигаете ключами, например голову. Второй - то, что качается, например волосы: ползунок, у которого ключи форм - пряди влево и вправо." to R.string.ui_you_need_two_ready_2d_controllers_wi,
     "Включите физику" to R.string.ui_turn_physics_on,
-    "Сделайте ведущий контроллер активным, откройте меню окна 2D-контроллера → «Физика…» и нажмите «Группа». Группа сразу связывает активный контроллер (вход) с другим контроллером (выход). Переключатель «Вкл.» включает и выключает группу, не удаляя настройки." to R.string.ui_make_the_leading_controller_active_o,
+    "Сделайте ведущий контроллер активным, откройте меню окна 2D-контроллера → «Физика…» и нажмите «Группа». Группа сразу связывает активный контроллер (вход) с другим контроллером (выход). Переключатель «Вкл.» включает и выключает группу, не удаляя настройки. В проекте - до 50 групп." to R.string.ui_make_the_leading_controller_active_o,
     "Маятник: звенья" to R.string.ui_pendulum_segments,
     "Раздел «Маятник» открыт первым. Цепочка - это 1-3 звена: первое догоняет вход, каждое следующее догоняет предыдущее, поэтому конец пряди гнётся волной. «+ звено» добавляет звено, «Убрать» удаляет выбранное, «Набор» сразу задаёт «Мягко», «Упруго» или «Тяжело». После каждой правки схема цепочки показывает пробное качание." to R.string.ui_the_pendulum_section_opens_first_a_c,
     "Жёсткость и затухание" to R.string.ui_stiffness_and_damping,
@@ -3667,7 +3667,7 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "В проекте не хватает места для новых слоёв" to R.string.ui_the_project_has_no_room_for_new_laye,
     "Слишком много 2D-контроллеров: элемент не поместится в проект (предел 32)" to R.string.ui_too_many_2d_controllers_the_element_,
     "Слишком много папок 2D-контроллеров: элемент не поместится в проект (предел 32)" to R.string.ui_too_many_2d_controller_folders_the_e,
-    "Слишком много групп физики: элемент не поместится в проект (предел 32)" to R.string.ui_too_many_physics_groups_the_element_,
+    "Слишком много групп физики: элемент не поместится в проект (предел 50)" to R.string.ui_too_many_physics_groups_the_element_,
     "Не удалось создать элемент" to R.string.ui_could_not_create_the_element,
     "Не удалось переименовать элемент" to R.string.ui_could_not_rename_the_element,
     "Не удалось удалить элемент" to R.string.ui_could_not_delete_the_element,
@@ -3685,6 +3685,19 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Элемент (.vtelem)" to R.string.ui_element_vtelem,
     "Файл .vtelem - полный элемент: все слои, группы, деформации, кости, 2D-контроллеры, физика, ключи и текстуры в исходном качестве. Его можно импортировать в библиотеку «Элементы» на другом устройстве." to R.string.ui_a_vtelem_file_is_the_complete_elemen,
     "(копия)" to R.string.ui_copy_5,
+    "Дубли и вставки кадров - отдельные копии рисунков" to R.string.ui_duplicated_and_pasted_frames_are_sep,
+    "Дубли и вставки кадров связаны с исходными рисунками" to R.string.ui_duplicated_and_pasted_frames_are_lin,
+    "Меню кадра" to R.string.ui_frame_menu,
+    "Нет" to R.string.ui_none_3,
+    "Поворот родителя" to R.string.ui_parent_rotation,
+    "Позиция и масштаб родителя наследуются всегда; поворот - полностью, частично или нет" to R.string.ui_parent_position_and_scale_are_always,
+    "Полное" to R.string.ui_full,
+    "Частичное" to R.string.ui_partial,
+    "Связывать дубли с исходником" to R.string.ui_link_duplicates_to_the_original,
+    "Трансформировать только этот кадр" to R.string.ui_transform_this_frame_only,
+    "Форма символа ещё не готова: повторите через секунду" to R.string.ui_the_symbol_shape_is_not_ready_yet_tr,
+    "«Поворот родителя» в свойствах кости: «Нет» сохраняет её угол, пока родитель вращается, «Частичное» - берёт долю его поворота. Новая кость у начала или конца выбранной - её ветка: из одной точки можно вывести несколько костей." to R.string.ui_parent_rotation_in_the_bone_properti,
+    "Вставка и вырезание отменяются одним «Отменить». Рисунки вставляются копиями, если в меню «⋮» строки рисунков не включено «Связывать дубли с исходником». Когда рисунок уже выделен, долгое нажатие на другой и протяжка выделяют все рисунки до пальца." to R.string.ui_pasting_and_cutting_are_undone_with_,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3760,6 +3773,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Скорость\\ (.+?):\\ ключи\\ и\\ рисунки\\ слоя\\ пересчитаны,\\ плашка\\ (.+?)\\ →\\ (.+?)\\ кадров\$" to R.string.ui_speed_the_layer_s_keys_and_drawings__2,
     "^Картинка\\ «(.+?)»\\ вписана\\ в\\ холст:\\ разместите\\ её\\ рамкой\\ «Трансформ»\$" to R.string.ui_image_fits_the_canvas_place_it_with_,
     "^Автозаполнение:\\ (.+?)\\ вершин,\\ (.+?)\\ треугольников\\ ·\\ точек\\ вне\\ контура:\\ (.+?)\$" to R.string.ui_auto_fill_vertices_triangles_points_,
+    "^Группа\\ продублирована,\\ связана\\ с\\ исходной:\\ (.+?)\\ рисунков\\ с\\ кадра\\ (.+?)\$" to R.string.ui_group_duplicated_linked_to_the_origi,
     "^Кадры\\ по\\ порядку\\ имён\\ файлов,\\ по\\ одному\\ кадру\\ проекта\\ \\((.+?)\\ fps\\)\$" to R.string.ui_frames_in_file_name_order_one_projec,
     "^Импортировано\\ кистей:\\ (.+?),\\ пропущено\\ с\\ повреждённой\\ текстурой:\\ (.+?)\$" to R.string.ui_brushes_imported_skipped_with_a_dama,
     "^Сетка\\ по\\ контуру:\\ (.+?)\\ вершин\\ ·\\ сетка\\ перенесена\\ на\\ этот\\ рисунок\$" to R.string.ui_outline_mesh_vertices_mesh_moved_to_,
@@ -3796,6 +3810,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Видео\\ (.+?)×(.+?),\\ (.+?)\\ кадров,\\ со\\ звуком\\ \\(AAC,\\ стерео\\ 44,1\\ кГц\\)\$" to R.string.ui_video_frames_with_sound_aac_stereo_4,
     "^Группа\\ создана:\\ слоёв\\ (.+?)\\ \\(PSD\\ и\\ картинки\\ вперемешку\\)\$" to R.string.ui_group_created_layers_psd_and_images_,
     "^Наклон\\ пера\\ (.+?)°\\ →\\ штриховка:\\ толщина\\ ×(.+?),\\ плотность\\ (.+?)\\ %\$" to R.string.ui_pen_tilt_shading_thickness_density,
+    "^Вставлено\\ рисунков,\\ связаны\\ с\\ исходными:\\ (.+?)\\ с\\ кадра\\ (.+?)\$" to R.string.ui_drawings_pasted_linked_to_the_origin,
     "^Проект\\ создан\\ в\\ более\\ новой\\ версии\\ приложения\\ \\(v(.+?)\\)\$" to R.string.ui_project_was_created_by_a_newer_app_v,
     "^Слишком\\ глубокая\\ вложенность\\ символов\\ \\(максимум\\ (.+?)\\)\$" to R.string.ui_symbols_are_nested_too_deeply_maximu,
     "^Выделено\\ рисунков:\\ (.+?)\\ \\-\\ «Копировать»\\ или\\ «Вырезать»\$" to R.string.ui_drawings_selected_copy_or_cut,
@@ -3829,6 +3844,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Слои\\ с\\ правкой\\ привязаны\\ к\\ контроллеру:\\ (.+?)\$" to R.string.ui_edited_layers_bound_to_the_controlle,
     "^Liquify:\\ проведите\\ по\\ картинке\\ ·\\ кисть\\ (.+?)\$" to R.string.ui_liquify_drag_over_the_image_brush,
     "^Автозаполнение:\\ (.+?)\\ вершин,\\ (.+?)\\ треугольников\$" to R.string.ui_auto_fill_vertices_triangles,
+    "^Кадр\\ продублирован,\\ связан\\ с\\ исходным:\\ (.+?)\$" to R.string.ui_frame_duplicated_linked_to_the_origi,
     "^Выбрано:\\ (.+?)\\ \\(правка\\ применяется\\ ко\\ всем\\)\$" to R.string.ui_selected_edits_apply_to_all,
     "^Импортировано\\ картинок:\\ (.+?)\\ из\\ (.+?)\\.\\ Ошибки:\\ (.+?)\$" to R.string.ui_images_imported_of_errors,
     "^Звук\\ удалён:\\ «(.+?)»\\.\\ «Отменить»\\ вернёт\\ его\$" to R.string.ui_sound_deleted_undo_brings_it_back,
@@ -4085,12 +4101,12 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Фигура:\\ (.+?)\$" to R.string.ui_shape,
     "^Символ:\\ (.+?)\$" to R.string.ui_symbol_3,
     "^Группа:\\ (.+?)\$" to R.string.ui_group_4,
-    "^Ключей:\\ (.+?)\$" to R.string.ui_keys_2,
-    "^(.+?)\\ \\(копия\\)\$" to R.string.ui_copy_2,
-    "^(.+?)\\ \\ \\(свой\\)\$" to R.string.ui_custom_2,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Ключей:\\ (.+?)\$" to R.string.ui_keys_2,
+    "^(.+?)\\ \\(копия\\)\$" to R.string.ui_copy_2,
+    "^(.+?)\\ \\ \\(свой\\)\$" to R.string.ui_custom_2,
     "^Проект:\\ (.+?)\$" to R.string.ui_project_2,
     "^Шаг\\ (.+?)\\ из\\ (.+?)\$" to R.string.ui_step_of_3,
     "^Замах:\\ \\-(.+?)\$" to R.string.ui_anticipation,
@@ -4126,7 +4142,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7310).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7336).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

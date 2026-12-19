@@ -443,6 +443,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val list = withContext(Dispatchers.IO) { runCatching { elementRepo.store.list() }.getOrDefault(emptyList()) }
             _elements.value = list
             _elementsLoaded.value = true
+            fillElementPreviews()
+        }
+    }
+
+    /** 0.8.32: элементы без превью или с устаревшим превью - дорисовываются в фоне по одному (неудачная попытка - не чаще раза за запуск). */
+    private val previewTried = java.util.Collections.synchronizedSet(HashSet<String>())
+    private var previewJob: kotlinx.coroutines.Job? = null
+    private fun fillElementPreviews() {
+        if (previewJob?.isActive == true) return
+        previewJob = viewModelScope.launch {
+            val ids = withContext(Dispatchers.IO) { runCatching { elementRepo.store.staleIds() }.getOrDefault(emptyList()) }.filter { previewTried.add(it) }
+            if (ids.isEmpty()) return@launch
+            var any = false
+            for (id in ids) {
+                val ok = withContext(Dispatchers.IO) { runCatching { elementRepo.store.ensurePreview(id) }.getOrDefault(false) }
+                any = any || ok
+                if (ok) previewTried.remove(id)   // удалось - снова устаревшее (после правки) дорисуется; не удалось - не повторяем до перезапуска
+            }
+            if (any) _elements.value = withContext(Dispatchers.IO) { runCatching { elementRepo.store.list() }.getOrDefault(_elements.value) }
         }
     }
 

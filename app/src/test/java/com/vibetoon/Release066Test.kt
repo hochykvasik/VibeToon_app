@@ -214,7 +214,7 @@ class Release066Test {
     }
 
     @Test fun editorAndExportShareTheEchoRig() {
-        assertTrue("com.vibetoon.domain.anim.EchoRig.build(list0, _links.value, effectiveSkins(), boneHeads(), boneTails(), independentBones(), ::echoMoves)" in vm)
+        assertTrue("com.vibetoon.domain.anim.EchoRig.build(list0, _links.value, effectiveSkins(), boneHeads(), boneTails(), independentBones(), ::echoMoves," in vm)   // 0.8.32: + partial
         for (s in listOf("EchoRig.merge(tweenLinks(), rig.links)", "EchoRig.merge(tweenBones(boneHeads()), rig.heads)", "EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins)",
                 "EchoRig.merge(tweenBones(boneTails()), rig.tails)", "EchoRig.merge(tweenBoneSet(independentBones()), rig.independent)", "EchoRig.merge(it, rig.virtualNodes)"))
             assertTrue(s, s in vm)

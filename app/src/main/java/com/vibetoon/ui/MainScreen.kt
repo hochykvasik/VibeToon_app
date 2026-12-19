@@ -682,6 +682,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         val longPressEnabled = gs?.longPressPicker == true
         val touchFilter = remember { com.vibetoon.domain.input.StylusTouchFilter() }
         val stylusTracker = remember { StylusTracker() }
+        val hostView = androidx.compose.ui.platform.LocalView.current
         // 0.8.22: ладонь по размеру касания (TouchPaintPolicy.palmContact) - плотность экрана и настройка «Стилус»
         stylusTracker.density = androidx.compose.ui.platform.LocalDensity.current.density
         stylusTracker.palmFilter = gs?.palmContactFilter != false
@@ -689,7 +690,11 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         Box(
             modifier = Modifier.matchParentSize().onSizeChanged { vm.onViewSize(it.width.toFloat(), it.height.toFloat()) }
             // Stylus sprint: только наблюдение MotionEvent - нажим исторических точек, наклон, TOOL_TYPE_ERASER
-            .motionEventSpy { stylusTracker.onEvent(it) }
+            .motionEventSpy {
+                stylusTracker.onEvent(it)
+                // 0.8.32: перо - точки сразу, без ожидания кадра (StylusLatency)
+                if (com.vibetoon.domain.input.StylusLatency.wantsUnbuffered(it.actionMasked, it.getToolType(it.actionIndex))) hostView.requestUnbufferedDispatch(it)
+            }
             .pointerInput(hoverEnabled) {
                 awaitPointerEventScope {
                     while (true) {

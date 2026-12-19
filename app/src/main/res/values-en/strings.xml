@@ -3980,7 +3980,7 @@
     <string name="ui_two_controllers">Two controllers</string>
     <string name="ui_you_need_two_ready_2d_controllers_wi">You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.</string>
     <string name="ui_turn_physics_on">Turn physics on</string>
-    <string name="ui_make_the_leading_controller_active_o">Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings.</string>
+    <string name="ui_make_the_leading_controller_active_o">Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings. A project can have up to 50 groups.</string>
     <string name="ui_pendulum_segments">Pendulum: segments</string>
     <string name="ui_the_pendulum_section_opens_first_a_c">The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.</string>
     <string name="ui_stiffness_and_damping">Stiffness and damping</string>
@@ -4068,7 +4068,7 @@
     <string name="ui_the_project_has_no_room_for_new_laye">The project has no room for new layers</string>
     <string name="ui_too_many_2d_controllers_the_element_">Too many 2D controllers: the element does not fit into the project (limit 32)</string>
     <string name="ui_too_many_2d_controller_folders_the_e">Too many 2D controller folders: the element does not fit into the project (limit 32)</string>
-    <string name="ui_too_many_physics_groups_the_element_">Too many physics groups: the element does not fit into the project (limit 32)</string>
+    <string name="ui_too_many_physics_groups_the_element_">Too many physics groups: the element does not fit into the project (limit 50)</string>
     <string name="ui_could_not_create_the_element">Could not create the element</string>
     <string name="ui_could_not_rename_the_element">Could not rename the element</string>
     <string name="ui_could_not_delete_the_element">Could not delete the element</string>
@@ -4088,4 +4088,20 @@
     <string name="ui_element_vtelem">Element (.vtelem)</string>
     <string name="ui_a_vtelem_file_is_the_complete_elemen">A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.</string>
     <string name="ui_copy_5">(copy)</string>
+    <string name="ui_drawings_pasted_linked_to_the_origin">Drawings pasted, linked to the originals: {} from frame {}</string>
+    <string name="ui_group_duplicated_linked_to_the_origi">Group duplicated, linked to the original: {} drawings from frame {}</string>
+    <string name="ui_duplicated_and_pasted_frames_are_sep">Duplicated and pasted frames are separate copies of the drawings</string>
+    <string name="ui_duplicated_and_pasted_frames_are_lin">Duplicated and pasted frames are linked to the original drawings</string>
+    <string name="ui_frame_duplicated_linked_to_the_origi">Frame duplicated, linked to the original: {}</string>
+    <string name="ui_frame_menu">Frame menu</string>
+    <string name="ui_none_3">None</string>
+    <string name="ui_parent_rotation">Parent rotation</string>
+    <string name="ui_parent_position_and_scale_are_always">Parent position and scale are always inherited; rotation - fully, partially or not at all</string>
+    <string name="ui_full">Full</string>
+    <string name="ui_partial">Partial</string>
+    <string name="ui_link_duplicates_to_the_original">Link duplicates to the original</string>
+    <string name="ui_transform_this_frame_only">Transform this frame only</string>
+    <string name="ui_the_symbol_shape_is_not_ready_yet_tr">The symbol shape is not ready yet: try again in a second</string>
+    <string name="ui_parent_rotation_in_the_bone_properti">“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.</string>
+    <string name="ui_pasting_and_cutting_are_undone_with_">Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.</string>
 </resources>

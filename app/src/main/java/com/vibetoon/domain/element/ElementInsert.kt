@@ -62,7 +62,7 @@ object ElementInsert {
         MEDIA("В проекте не хватает места для новых слоёв"),
         PADS("Слишком много 2D-контроллеров: элемент не поместится в проект (предел 32)"),
         FOLDERS("Слишком много папок 2D-контроллеров: элемент не поместится в проект (предел 32)"),
-        PHYSICS("Слишком много групп физики: элемент не поместится в проект (предел 32)")
+        PHYSICS("Слишком много групп физики: элемент не поместится в проект (предел 50)")
     }
 
     class LimitException(val limit: Limit) : IllegalStateException(limit.message)
@@ -183,7 +183,7 @@ object ElementInsert {
         for (b in src.bones) idMap[b.id] = nextBone++
         val m: (Int) -> Int? = { idMap[it] }
         val skipped = src.media.count { it.isVisual && it.id !in idMap } + (psd?.layers.orEmpty().count { it.kind != LayerKind.GROUP_END && it.id !in src.deleted } -
-            nodes.count { it.id < MEDIA_ID_BASE })
+            nodes.count { it.id < MEDIA_ID_BASE && it.id !in mediaById })   // группы VibeToon с id < MEDIA_ID_BASE - медиа, не PSD
 
         if (dst.paramPads.size + src.paramPads.size > ParamPad.MAX_PADS) throw LimitException(Limit.PADS)
         if (dst.paramFolders.size + src.paramFolders.size > ParamPad.MAX_PADS) throw LimitException(Limit.FOLDERS)
@@ -201,6 +201,8 @@ object ElementInsert {
         // ---- PSD -> холст (узлы PSD становятся медиа-слоями в координатах холста)
         val fit = psd?.fit ?: Affine2D.IDENTITY
         val s = fit.a
+        // узлы в координатах PSD: слои PSD и группы VibeToon с id < MEDIA_ID_BASE (они тоже живут в координатах PSD - см.
+        // SceneDomain), их сдвиги, пивоты и рамки переводятся вписыванием в координаты холста
         val fromPsd: (Int) -> Boolean = { it < MEDIA_ID_BASE }
         fun scaled(t: LayerTransform) = t.copy(dx = t.dx * s, dy = t.dy * s)
 
@@ -240,8 +242,12 @@ object ElementInsert {
             val nid = idMap.getValue(l.id)
             val parentNew = (if (l.id < MEDIA_ID_BASE) (parentOf[l.id] ?: psdInfo[l.id]?.parentId ?: -1) else (parentOf[l.id] ?: -1)).let { p -> idMap[p] ?: rootId }
             regroup += nid to parentNew
-            if (l.id >= MEDIA_ID_BASE) {
-                val item = mediaById[l.id] ?: continue
+            // 0.8.32: группа, собранная в VibeToon из слоёв PSD, получает id ниже MEDIA_ID_BASE (99999, 99998...) и живёт в
+            // координатах PSD, но это медиа-группа (её нет среди записей PSD). Раньше она шла по ветке «слой PSD», не находилась
+            // в разборе PSD и пропадала из дерева вместе с привязками детей.
+            val ownItem = mediaById[l.id]
+            if (l.id >= MEDIA_ID_BASE || ownItem != null) {
+                val item = ownItem ?: continue
                 newMedia += remapMedia(item, nid, m, fileFn)
                 src.layerProps[l.id]?.let { props[nid] = remapProps(it, m) }
             } else {
@@ -291,7 +297,7 @@ object ElementInsert {
         val clips = byNode(src.clips).mapValues { (_, c) -> if (c.end > duration || c.start >= duration) Clip.clamped(c.start, c.end, duration, c) else c }
         val links = LinkedHashMap<Int, Int>()
         for ((c, p) in src.links) { val nc = idMap[c] ?: continue; val np = idMap[p] ?: continue; links[nc] = np }
-        val bones = src.bones.map { b -> Bone(idMap.getValue(b.id), b.name, b.hx, b.hy, b.tx, b.ty, b.independentRot, b.strength, if (b.layer != 0) idMap[b.layer] ?: 0 else 0) }
+        val bones = src.bones.map { b -> Bone(idMap.getValue(b.id), b.name, b.hx, b.hy, b.tx, b.ty, b.independentRot, b.strength, if (b.layer != 0) idMap[b.layer] ?: 0 else 0, b.rotInherit) }
         val skins = LinkedHashMap<Int, Map<Int, Float>>()
         for ((layer, w) in src.skins) { val nl = idMap[layer] ?: continue; skins[nl] = w.entries.mapNotNull { (b, v) -> idMap[b]?.let { it to v } }.toMap() }
         val pivots = LinkedHashMap<Int, Pair<Float, Float>>()

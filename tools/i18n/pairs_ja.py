@@ -3927,7 +3927,7 @@ Physics adds motion you don't have to key. The head turns - the hair catches up 
 Two controllers|2 つのコントローラー
 You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.|シェイプキーのある 2D コントローラーが 2 つ必要です（レッスン「2D コントローラー：生きた目」のように）。1 つ目はキーで動かします（例：「頭」）。2 つ目は揺れるもの（例：「髪」）：左右の毛束をシェイプキーにしたスライダーです。
 Turn physics on|物理をオンにする
-Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings.|動かす側のコントローラーをアクティブにし、2D コントローラーウィンドウのメニュー →「物理演算…」を開いて「グループ」をタップします。グループはアクティブなコントローラー（入力）を別のコントローラー（出力）にすぐつなぎます。「オン」スイッチで設定を消さずにグループをオン・オフできます。
+Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings. A project can have up to 50 groups.|動かす側のコントローラーをアクティブにし、2D コントローラーウィンドウのメニュー →「物理演算…」を開いて「グループ」をタップします。グループはアクティブなコントローラー（入力）を別のコントローラー（出力）にすぐつなぎます。「オン」スイッチで設定を消さずにグループをオン・オフできます。1 つのプロジェクトに最大 50 グループまで作れます。
 Pendulum: segments|振り子：節
 The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.|「振り子」セクションが最初に開きます。チェーンは 1〜3 個の節です：1 つ目は入力を追い、次の節は前の節を追うので、毛先は波のようにしなります。「+ 節」で追加、「削除」で選択中のものを削除、「プリセット」で「弱」「弾む」「重い」を一度に設定します。変更するたびにチェーンの図がテストの揺れを見せます。
 Stiffness and damping|硬さと減衰
@@ -4014,7 +4014,7 @@ Not enough storage on the device|端末の空き容量が不足しています
 The project has no room for new layers|プロジェクトに新しいレイヤーを追加する余地がありません
 Too many 2D controllers: the element does not fit into the project (limit 32)|2D コントローラーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
 Too many 2D controller folders: the element does not fit into the project (limit 32)|2D コントローラーのフォルダーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
-Too many physics groups: the element does not fit into the project (limit 32)|物理グループが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
+Too many physics groups: the element does not fit into the project (limit 50)|物理グループが多すぎます。エレメントはプロジェクトに収まりません（上限 50）
 Could not create the element|エレメントを作成できませんでした
 Could not rename the element|エレメント名を変更できませんでした
 Could not delete the element|エレメントを削除できませんでした
@@ -4034,6 +4034,22 @@ Could not prepare the element|エレメントを準備できませんでした
 Element (.vtelem)|エレメント (.vtelem)
 A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.|.vtelem ファイルは完全なエレメントです。すべてのレイヤー、グループ、変形、ボーン、2D コントローラー、物理、キー、元の画質のテクスチャを含みます。別の端末の「エレメント」ライブラリにインポートできます。
 (copy)|(コピー)
+Drawings pasted, linked to the originals: {} from frame {}|描画を貼り付けました（元の描画とリンク）：{} 枚、フレーム {} から
+Group duplicated, linked to the original: {} drawings from frame {}|グループを複製しました（元とリンク）：{} 枚の描画、フレーム {} から
+Duplicated and pasted frames are separate copies of the drawings|複製・貼り付けしたフレームは描画の独立したコピーです
+Duplicated and pasted frames are linked to the original drawings|複製・貼り付けしたフレームは元の描画とリンクしています
+Frame duplicated, linked to the original: {}|フレームを複製しました（元とリンク）：{}
+Frame menu|フレームメニュー
+None|なし
+Parent rotation|親の回転
+Parent position and scale are always inherited; rotation - fully, partially or not at all|親の位置とスケールは常に継承されます。回転は完全・部分的・なしから選べます
+Full|完全
+Partial|部分的
+Link duplicates to the original|複製を元にリンク
+Transform this frame only|このフレームのみ変形
+The symbol shape is not ready yet: try again in a second|シンボルの形状がまだ準備できていません。少し待ってからもう一度お試しください
+“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|ボーンのプロパティの「親の回転」：「なし」は親が回転しても角度を保ち、「部分的」は回転の一部だけを受け継ぎます。選択したボーンの根元または先端から始めた新しいボーンはその枝になり、1 点から複数のボーンを伸ばせます。
+Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|貼り付けと切り取りは「元に戻す」1 回で取り消せます。描画行の「⋮」メニューで「複製を元にリンク」がオンでない限り、描画はコピーとして貼り付けられます。描画を選択済みのとき、別の描画を長押ししてドラッグすると、指の位置までのすべての描画を選択できます。
 """
 
 JA_BY_RU = r"""

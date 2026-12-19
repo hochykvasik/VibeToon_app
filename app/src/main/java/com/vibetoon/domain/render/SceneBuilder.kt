@@ -367,7 +367,9 @@ object SceneBuilder {
          * трансформации слоя «Путь»). В отличие от [pathPlaces] опорная точка не встаёт в точку пути: слой едет от своего
          * места, сдвиг переводится в оси родителя (M_parent⁻¹), трансформация слоя «Путь» поворачивает его через привязку.
          */
-        pathShifts: Map<Int, FloatArray> = emptyMap()
+        pathShifts: Map<Int, FloatArray> = emptyMap(),
+        /** 0.8.32: кости с частичным наследованием поворота родителя -> доля угла (см. [com.vibetoon.domain.anim.BoneBranch]). */
+        boneRotInherit: Map<Int, Float> = emptyMap()
     ): SceneData {
         // Камера: dx, dy - смещение центра кадра, scaleX - приближение, rotation - поворот вида
         val cam = transforms[cameraId]
@@ -532,11 +534,13 @@ object SceneBuilder {
             var up = links[id]?.let { delta(it) } ?: Affine2D.IDENTITY
             val parentId = links[id]
             val head = bones[id]
-            if (id in independentBones && parentId != null && parentId in bones && head != null) {
-                // позиция и масштаб родителя наследуются, угол - нет: из линейной части дельты вычитается её поворот
+            val share = if (id in independentBones) 0f else boneRotInherit[id]
+            if (share != null && parentId != null && parentId in bones && head != null) {
+                // позиция и масштаб родителя наследуются, угол - нет (0.8.32: или его доля): из линейной части дельты
+                // вычитается её поворот (или его часть)
                 val dp = delta(parentId)
                 val theta = Math.atan2(dp.b.toDouble(), dp.a.toDouble()).toFloat()
-                val lin = Affine2D(dp.a, dp.b, dp.c, dp.d, 0f, 0f) * Affine2D.rotate(-theta)
+                val lin = Affine2D(dp.a, dp.b, dp.c, dp.d, 0f, 0f) * Affine2D.rotate(-com.vibetoon.domain.anim.BoneBranch.dropAngle(theta, share))
                 up = Affine2D.translate(dp.applyX(head.first, head.second), dp.applyY(head.first, head.second)) * lin *
                     Affine2D.translate(-head.first, -head.second)
             }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.LocalContentColor
@@ -158,7 +159,9 @@ private const val INDENT_DP = 12     // отступ на каждый уров�
 fun TimelinePanel(
     vm: MainViewModel, modifier: Modifier = Modifier, visibleRows: Int = 5,
     /** true - строки слоёв занимают всю оставшуюся высоту панели (ландшафтная раскладка). */
-    fill: Boolean = false, collapsed: Boolean = false, onToggleCollapse: () -> Unit = {}
+    fill: Boolean = false, collapsed: Boolean = false, onToggleCollapse: () -> Unit = {},
+    /** 0.8.32: «Трансформировать только этот кадр» (оболочка включает инструмент «Выделение»). */
+    onTransformFrame: () -> Unit = { vm.transformCurrentFrame() }
 ) {
     // Кадр читается только в draw/лямбдах: при скраббинге перерисовываются линейка и плейхед, а не вся панель со 100 строками
     val frameS = vm.frame.collectAsStateWithLifecycle()
@@ -547,6 +550,20 @@ fun TimelinePanel(
             // 0.4.8: выделено 2+ рисунка - «Дубль», «−/+» и перенос пальцем работают со всей группой
             val group = picked >= 2
             OutlinedButton(onClick = vm::duplicateFrame, enabled = !playing, contentPadding = fb, modifier = Modifier.height(32.dp).coachTarget("Дубль кадра")) { Text(if (group) "Дубль группы" else "Дубль кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+            // 0.8.32: меню кадра - связь дублей с исходником и трансформация только рисунка под плейхедом
+            Box {
+                var frameMenu by remember { mutableStateOf(false) }
+                val dupLinked by vm.frameDupLinked.collectAsStateWithLifecycle()
+                TlIcon(Icons.Default.MoreVert, "Меню кадра", enabled = !playing) { frameMenu = true }
+                DropdownMenu(expanded = frameMenu, onDismissRequest = { frameMenu = false }) {
+                    DropdownMenuItem(text = { Text("Трансформировать только этот кадр") }, onClick = { frameMenu = false; onTransformFrame() })
+                    DropdownMenuItem(
+                        text = { Text("Связывать дубли с исходником") },
+                        leadingIcon = { androidx.compose.material3.Checkbox(checked = dupLinked, onCheckedChange = null) },
+                        onClick = { frameMenu = false; vm.setFrameDupLinked(!dupLinked) }
+                    )
+                }
+            }
             TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить кадр", enabled = !playing) { vm.deleteFrame() }
             TlIcon(Icons.Default.ContentCopy, "Копировать рисунки", enabled = !playing) { vm.copyFrames() }
             TlIcon(Icons.Default.ContentCut, "Вырезать рисунки", enabled = !playing) { vm.cutFrames() }
@@ -2334,6 +2351,11 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
             }
             var to = from
             var moved = false
+            // 0.8.32: когда на слое уже есть выделение, долгое нажатие на невыделенный рисунок и протяжка выделяют все рисунки
+            // до пальца. Без выделения долгое нажатие и протяжка переносят рисунок, как раньше (урок «Передвинуть рисунок»).
+            val basePick = vm.cellPickOf(id)
+            val sweep = longPress && basePick.isNotEmpty() && from !in basePick
+            if (sweep) preview(null)
             try {
                 while (true) {
                     val ev = awaitPointerEvent(PointerEventPass.Initial)
@@ -2343,11 +2365,16 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                     c.consume()
                     val dx = c.position.x - down.position.x
                     if (abs(dx) > slop) moved = true
+                    if (sweep) {
+                        if (moved) vm.pickCellRange(id, from, (c.position.x / frameWPx).toInt().coerceAtLeast(0), basePick)
+                        continue
+                    }
                     to = (from + (dx / frameWPx).roundToInt()).coerceAtLeast(0)
                     preview(intArrayOf(id, from, to))
                 }
             } finally { preview(null) }
             if (cancelled) return@awaitEachGesture
+            if (sweep) { if (!moved) vm.toggleCellPick(id, from); return@awaitEachGesture }
             if (to != from) vm.moveFrameCell(id, from, to)
             else if (longPress && !moved) vm.toggleCellPick(id, from)   // долгое нажатие на месте - выделить для буфера
         }

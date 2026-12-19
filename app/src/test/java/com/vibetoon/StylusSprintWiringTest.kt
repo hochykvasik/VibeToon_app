@@ -16,7 +16,7 @@ class StylusSprintWiringTest {
 
     @Test fun canvasReadsStylusDataWithoutLosingPoints() {
         val s = src("ui/MainScreen.kt")
-        assertTrue("MotionEvent: нажим истории, наклон, обратный конец пера", s.contains(".motionEventSpy { stylusTracker.onEvent(it) }"))
+        assertTrue("MotionEvent: нажим истории, наклон, обратный конец пера", s.contains(".motionEventSpy {") && s.contains("                stylusTracker.onEvent(it)\n"))
         assertTrue("исторические точки со своим нажимом", s.contains("StylusSample.historical(stylusTracker.historyFor(c.uptimeMillis), lastP, pm, c.historical.size, stylus)"))
         assertTrue(s.contains("c.historical.forEachIndexed { i, h -> vm.paintMove(h.position.x, h.position.y, hp[i]) }"))
         assertTrue("фантом на отпускании отбрасывается", s.contains("StylusSample.keepReleasePoint(lastPos.x, lastPos.y, c.position.x, c.position.y, screenDensity)"))

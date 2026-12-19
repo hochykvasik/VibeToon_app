@@ -3930,7 +3930,7 @@ Physics adds motion you don't have to key. The head turns - the hair catches up 
 Two controllers|两个控制器
 You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.|需要两个已有形状关键帧的 2D 控制器（见“2D 控制器：生动的眼睛”一课）。第一个用关键帧驱动，例如“头部”。第二个是要摆动的部分，例如“头发”：一个滑块，形状关键帧是向左和向右的发束。
 Turn physics on|开启物理
-Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings.|让带动的控制器处于活动状态，打开 2D 控制器窗口菜单 →“物理…”，点“组”。组会立即把活动控制器（输入）与另一个控制器（输出）连接起来。“开”开关可开启或关闭该组，设置不会删除。
+Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings. A project can have up to 50 groups.|让带动的控制器处于活动状态，打开 2D 控制器窗口菜单 →“物理…”，点“组”。组会立即把活动控制器（输入）与另一个控制器（输出）连接起来。“开”开关可开启或关闭该组，设置不会删除。一个项目最多可有 50 个组。
 Pendulum: segments|摆锤：链节
 The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.|“摆锤”部分最先打开。链条由 1-3 个链节组成：第一个追随输入，后面的每一个追随前一个，所以发梢会像波浪一样弯曲。“+ 链节”添加链节，“移除”删除所选链节，“预设组”一键设为“柔和”“弹性”或“沉重”。每次修改后，链条示意图会显示一次试摆。
 Stiffness and damping|硬度与阻尼
@@ -4017,7 +4017,7 @@ Not enough storage on the device|设备存储空间不足
 The project has no room for new layers|项目中没有空间容纳新图层
 Too many 2D controllers: the element does not fit into the project (limit 32)|2D 控制器过多：元件无法放入项目（上限 32）
 Too many 2D controller folders: the element does not fit into the project (limit 32)|2D 控制器文件夹过多：元件无法放入项目（上限 32）
-Too many physics groups: the element does not fit into the project (limit 32)|物理组过多：元件无法放入项目（上限 32）
+Too many physics groups: the element does not fit into the project (limit 50)|物理组过多：元件无法放入项目（上限 50）
 Could not create the element|无法创建元件
 Could not rename the element|无法重命名元件
 Could not delete the element|无法删除元件
@@ -4037,6 +4037,22 @@ Could not prepare the element|无法准备元件
 Element (.vtelem)|元件 (.vtelem)
 A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.|.vtelem 文件是完整的元件：包含全部图层、组、变形、骨骼、2D 控制器、物理、关键帧以及原始画质的纹理。可在其他设备上导入到“元件”库。
 (copy)|(副本)
+Drawings pasted, linked to the originals: {} from frame {}|已粘贴画面，与原画面关联：{} 个，自第 {} 帧
+Group duplicated, linked to the original: {} drawings from frame {}|组已复制，与原组关联：{} 个画面，自第 {} 帧
+Duplicated and pasted frames are separate copies of the drawings|复制和粘贴的帧是画面的独立副本
+Duplicated and pasted frames are linked to the original drawings|复制和粘贴的帧与原画面关联
+Frame duplicated, linked to the original: {}|帧已复制，与原帧关联：{}
+Frame menu|帧菜单
+None|无
+Parent rotation|父级旋转
+Parent position and scale are always inherited; rotation - fully, partially or not at all|始终继承父级的位置和缩放；旋转可完全、部分或不继承
+Full|完全
+Partial|部分
+Link duplicates to the original|复制帧与原帧关联
+Transform this frame only|仅变换此帧
+The symbol shape is not ready yet: try again in a second|符号形状尚未就绪：请稍后重试
+“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|骨骼属性中的“父级旋转”：“无”在父级旋转时保持其角度，“部分”只继承部分旋转。从所选骨骼的起点或末端开始的新骨骼成为其分支：同一点可以伸出多根骨骼。
+Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|粘贴和剪切只需一次“撤销”即可还原。除非在画面行的“⋮”菜单中开启“复制帧与原帧关联”，画面以副本粘贴。已选中画面时，长按另一个画面并拖动，可选中直到手指位置的所有画面。
 """
 
 ZH_BY_RU = r"""

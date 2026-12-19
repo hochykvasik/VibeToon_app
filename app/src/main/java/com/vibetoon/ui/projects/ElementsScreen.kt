@@ -303,7 +303,7 @@ private fun ElementCard(
     onRename: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
-    val thumb = rememberElementThumb(app, e.meta)
+    val thumb = rememberElementThumb(app, e.meta, e.previewStamp)
     val (layers, controllers, physics) = ElementListMath.summary(e.stats)
     val summary = L("Слоёв: $layers") + " · " + L("Контроллеров: $controllers") + " · " + L("Физики: $physics")
     val size = remember(e.bytes) { com.vibetoon.domain.project.ProjectListMath.sizeLabel(e.bytes) }
@@ -342,8 +342,9 @@ private fun ElementCard(
 
 /** Превью элемента: декодируется на IO, кэш - общий с превью проектов. */
 @Composable
-internal fun rememberElementThumb(app: AppViewModel, m: ProjectMeta): androidx.compose.ui.graphics.ImageBitmap? {
-    val key = "${m.id}:${m.updatedAt}:1"
+internal fun rememberElementThumb(app: AppViewModel, m: ProjectMeta, previewStamp: Long = 0L): androidx.compose.ui.graphics.ImageBitmap? {
+    // 0.8.32: в ключе - время файла превью: дорисованное в фоне превью сразу заменяет «Нет превью»
+    val key = "${m.id}:${m.updatedAt}:$previewStamp:1"
     return produceState(app.cachedThumb(key), key, app) {
         if (value != null) return@produceState
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

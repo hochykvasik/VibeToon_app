@@ -20,12 +20,17 @@ import java.io.OutputStream
 class ElementStore(
     val root: File,
     private val fontsDir: File? = null,
-    private val psdCount: ((File, Set<Int>) -> Pair<Int, Int>?)? = null
+    private val psdCount: ((File, Set<Int>) -> Pair<Int, Int>?)? = null,
+    /**
+     * 0.8.32: отрисовка превью (папка элемента, данные, файл thumbnail.png) -> удалось ли. Задаёт слой data
+     * ([com.vibetoon.data.ElementPreviewRenderer]); null - превью не рисуется (тесты без Android).
+     */
+    private val previewMaker: ((File, ProjectData, File) -> Boolean)? = null
 ) {
     init { root.mkdirs() }
 
     /** Карточка библиотеки: заголовок, состав, размер на диске, есть ли превью. */
-    data class Info(val meta: ProjectMeta, val stats: ElementStats, val bytes: Long, val preview: File?)
+    data class Info(val meta: ProjectMeta, val stats: ElementStats, val bytes: Long, val preview: File?, val previewStamp: Long = 0L)
 
     /** Итог «Сделать элементом»: новый элемент и проверка целостности копии. */
     data class Made(val meta: ProjectMeta, val expected: ElementStats, val actual: ElementStats, val integrity: Integrity)
@@ -45,12 +50,39 @@ class ElementStore(
         val stamp = Triple(f.lastModified(), f.length(), File(d, "assets").lastModified())
         cache[d.name]?.takeIf { it.first == stamp }?.let { return@mapNotNull it.second }
         val data = ProjectJson.decode(f.readText()).getOrNull() ?: return@mapNotNull null
-        val info = Info(data.meta.copy(id = d.name), statsOf(d, data), sizeOf(d), File(d, "thumbnail.png").takeIf { it.isFile })
+        val thumb = File(d, "thumbnail.png").takeIf { it.isFile }
+        val info = Info(data.meta.copy(id = d.name), statsOf(d, data), sizeOf(d), thumb, thumb?.lastModified() ?: 0L)
         cache[d.name] = stamp to info
         info
     }.sortedByDescending { it.meta.updatedAt }
 
     fun names(): List<String> = list().map { it.meta.name }
+
+    /** Файл превью элемента (в .vtelem он едет как [ElementArchive.PREVIEW]). */
+    fun previewFile(id: String) = File(dir(id), "thumbnail.png")
+
+    /** 0.8.32: превью нет, оно пустое или старше project.json (см. [ElementPreview.needsPreview]). */
+    fun previewStale(id: String): Boolean {
+        val f = previewFile(id); val j = json(id)
+        return j.isFile && ElementPreview.needsPreview(f.isFile, f.length(), f.lastModified(), j.lastModified())
+    }
+
+    /**
+     * 0.8.32: нарисовать превью, если его нет или оно устарело ([force] - в любом случае). Возвращает true, если файл
+     * превью записан. Раньше превью было только у элементов из проектов, у которых был снимок холста, - карточки
+     * остальных показывали «Нет превью».
+     */
+    fun ensurePreview(id: String, force: Boolean = false): Boolean {
+        val maker = previewMaker ?: return false
+        if (!force && !previewStale(id)) return false
+        val data = runCatching { load(id) }.getOrNull() ?: return false
+        val ok = runCatching { maker(dir(id), data, previewFile(id)) }.getOrDefault(false)
+        cache.remove(id)
+        return ok
+    }
+
+    /** Элементы без превью или с устаревшим превью (карточки библиотеки дорисовываются в фоне). */
+    fun staleIds(): List<String> = list().map { it.meta.id }.filter { previewStale(it) }
 
     fun load(id: String): ProjectData? = json(id).takeIf { it.isFile }?.let { ProjectJson.decode(it.readText()).getOrNull() }
 
@@ -105,12 +137,19 @@ class ElementStore(
             val meta = data.meta.copy(id = newId, name = ProjectArchive.uniqueName(name, names()), createdAt = now, updatedAt = now, folder = "")
             val copy = data.copy(meta = meta)
             SafeFiles.writeAtomicallyStreaming(File(stage, "project.json"), File(stage, "project.json.tmp")) { w -> ProjectJson.encodeTo(copy, w) }
+            // 0.8.32: снимок холста проекта годен, если он не старше project.json проекта, - он точнее превью без редактора;
+            // время файла - время элемента (иначе копия выглядела бы устаревшей)
+            val srcThumb = File(projectDir, "thumbnail.png")
+            val thumbFresh = !ElementPreview.needsPreview(srcThumb.isFile, srcThumb.length(), srcThumb.lastModified(), srcJson.lastModified())
+            val stagedThumb = File(stage, "thumbnail.png")
+            if (thumbFresh) stagedThumb.setLastModified(System.currentTimeMillis()) else stagedThumb.delete()
             SafeFiles.moveDir(stage, dir(newId))
         } catch (t: Throwable) {
             stage.deleteRecursively()
             throw if (t is IOException && ProjectArchive.isNoSpace(t)) ElementArchive.ElementException(ElementArchive.Reason.NO_SPACE, t) else t
         }
         val made = load(newId) ?: throw ElementArchive.ElementException(ElementArchive.Reason.DAMAGED)
+        ensurePreview(newId)
         val expected = statsOf(projectDir, data)
         val actual = statsOf(dir(newId), made)
         // текстуры: есть в проекте - должны быть в элементе того же размера; чего нет в проекте - отдельно (не потеря копии)
@@ -133,7 +172,11 @@ class ElementStore(
         if (clean.isEmpty()) return null
         val data = load(id) ?: return null
         val meta = data.meta.copy(name = clean, updatedAt = System.currentTimeMillis())
+        val fresh = !previewStale(id)
         write(id, data.copy(meta = meta))
+        // 0.8.32: новое имя не меняет рисунок - годное превью остаётся годным (иначе его заменил бы снимок без редактора)
+        if (fresh) previewFile(id).setLastModified(System.currentTimeMillis())
+        cache.remove(id)
         return meta
     }
 
@@ -145,8 +188,11 @@ class ElementStore(
             dir(id).copyRecursively(stage, overwrite = true)
             File(stage, "project.json.tmp").delete()
             val meta = data.meta.copy(id = newId, name = ProjectArchive.uniqueName("${data.meta.name} $copySuffix", names()), createdAt = now, updatedAt = now)
+            val fresh = !previewStale(id)
             SafeFiles.writeAtomicallyStreaming(File(stage, "project.json"), File(stage, "project.json.tmp")) { w -> ProjectJson.encodeTo(data.copy(meta = meta), w) }
+            if (fresh) File(stage, "thumbnail.png").setLastModified(System.currentTimeMillis())   // 0.8.32: копия рисунка - превью годно
             SafeFiles.moveDir(stage, dir(newId))
+            ensurePreview(newId)
             return meta
         } catch (t: Throwable) {
             stage.deleteRecursively()
@@ -169,6 +215,7 @@ class ElementStore(
 
     /** Экспорт .vtelem в [out] потоком (с ходом). */
     fun export(id: String, appVersion: String, out: OutputStream, progress: ElementProgress? = null) {
+        ensurePreview(id)   // 0.8.32: превью в архиве - не старше самого элемента
         val data = load(id) ?: throw ElementArchive.ElementException(ElementArchive.Reason.DAMAGED)
         val fonts = fontsDir?.let { fd -> ProjectArchive.usedFontFiles(data).map { File(fd, it) }.filter { it.isFile } }.orEmpty()
         ElementArchive.write(dir(id), manifest(id, appVersion), fonts, out, progress)
@@ -198,7 +245,10 @@ class ElementStore(
             val data = rep.data.copy(meta = rep.data.meta.copy(name = fixedName, folder = ""))
             SafeFiles.writeAtomicallyStreaming(File(stage, "project.json"), File(stage, "project.json.tmp")) { w -> ProjectJson.encodeTo(data, w) }
             val preview = File(stage, ElementArchive.PREVIEW)
-            if (preview.isFile) { File(stage, "thumbnail.png").delete(); preview.renameTo(File(stage, "thumbnail.png")) }
+            val thumb = File(stage, "thumbnail.png")
+            thumb.delete()
+            // 0.8.32: превью из архива - время импорта (project.json переписан выше); нет превью - дорисовывается ниже
+            if (preview.isFile && preview.length() > 0 && preview.renameTo(thumb)) thumb.setLastModified(System.currentTimeMillis()) else preview.delete()
             File(stage, ElementArchive.MANIFEST).delete()
             val fonts = File(stage, ProjectArchive.FONTS_DIR.trimEnd('/'))
             if (fontsDir != null && fonts.isDirectory) ProjectArchive.restoreFonts(fonts, fontsDir, ProjectArchive.usedFontFiles(data))
@@ -208,6 +258,7 @@ class ElementStore(
             val integrity = if (manifest.stats == ElementStats()) Integrity(emptyList(), emptyList())
                 else Integrity.compare(manifest.stats, stats.let { if (psdCount == null && data.psd != null) it.copy(layers = manifest.stats.layers, groups = manifest.stats.groups) else it }, emptyList())
             SafeFiles.moveDir(stage, dir(newId))
+            ensurePreview(newId)
             return Imported(data.meta, manifest, stats, integrity, rep.renamed)
         } catch (t: Throwable) {
             stage.deleteRecursively()
