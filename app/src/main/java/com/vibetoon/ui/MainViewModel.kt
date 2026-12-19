@@ -19442,8 +19442,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «Генерация по контуру»: сетка только по непрозрачным ячейкам слоя (альфа берётся из текстуры в GL-потоке). */
     /** Сетка как в Clip Studio: плотные точки по контуру слоя и редкие внутри, треугольники только внутри формы. */
-    private fun isSymbolInstance(id: Int): Boolean = media.any { it.id == id && it.kind == MediaKind.SYMBOL }
-
     /**
      * 0.8.32: карта альфы для автосетки. Слой - его текстура; экземпляр символа (рамка во весь холст, своей текстуры нет) -
      * показанная форма символа в своём под-прямоугольнике ([com.vibetoon.domain.anim.SymbolMeshAlpha]): сетка идёт по
