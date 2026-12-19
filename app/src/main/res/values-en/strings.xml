@@ -4104,8 +4104,8 @@
     <string name="ui_the_symbol_shape_is_not_ready_yet_tr">The symbol shape is not ready yet: try again in a second</string>
     <string name="ui_parent_rotation_in_the_bone_properti">“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.</string>
     <string name="ui_pasting_and_cutting_are_undone_with_">Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.</string>
-    <string name="ui_long_press_eyedropper_with_stylus">Long-press eyedropper with stylus</string>
-    <string name="ui_off_only_a_finger_triggers_the_long_">Off: only a finger triggers the long-press eyedropper - holding the stylus while drawing does not change the color</string>
+    <string name="ui_long_press_color_picker_with_stylus">Long-press Color Picker with stylus</string>
+    <string name="ui_off_only_a_finger_triggers_the_long_">Off: only a finger triggers the long-press Color Picker - holding the stylus while drawing does not change the color</string>
     <string name="ui_delete_for_sure">Delete for sure?</string>
     <string name="ui_tap_again_to_delete_this_frame_s_dra">Tap again to delete this frame\'s drawing</string>
     <string name="ui_reset_selection_frame">Reset selection frame</string>

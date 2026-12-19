@@ -4053,8 +4053,8 @@ Transform this frame only|仅变换此帧
 The symbol shape is not ready yet: try again in a second|符号形状尚未就绪：请稍后重试
 “Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|骨骼属性中的“父级旋转”：“无”在父级旋转时保持其角度，“部分”只继承部分旋转。从所选骨骼的起点或末端开始的新骨骼成为其分支：同一点可以伸出多根骨骼。
 Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|粘贴和剪切只需一次“撤销”即可还原。除非在画面行的“⋮”菜单中开启“复制帧与原帧关联”，画面以副本粘贴。已选中画面时，长按另一个画面并拖动，可选中直到手指位置的所有画面。
-Long-press eyedropper with stylus|长按吸管也响应触控笔
-Off: only a finger triggers the long-press eyedropper - holding the stylus while drawing does not change the color|关闭时：只有手指长按会触发吸管，绘画时按住触控笔不会改变颜色
+Long-press Color Picker with stylus|长按吸管也响应触控笔
+Off: only a finger triggers the long-press Color Picker - holding the stylus while drawing does not change the color|关闭时：只有手指长按会触发吸管，绘画时按住触控笔不会改变颜色
 Delete for sure?|确定删除？
 Tap again to delete this frame's drawing|再点一次即可删除此帧的画面
 Reset selection frame|重置选区框

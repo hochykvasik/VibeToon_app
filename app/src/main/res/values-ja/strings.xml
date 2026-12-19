@@ -4104,7 +4104,7 @@
     <string name="ui_the_symbol_shape_is_not_ready_yet_tr">シンボルの形状がまだ準備できていません。少し待ってからもう一度お試しください</string>
     <string name="ui_parent_rotation_in_the_bone_properti">ボーンのプロパティの「親の回転」：「なし」は親が回転しても角度を保ち、「部分的」は回転の一部だけを受け継ぎます。選択したボーンの根元または先端から始めた新しいボーンはその枝になり、1 点から複数のボーンを伸ばせます。</string>
     <string name="ui_pasting_and_cutting_are_undone_with_">貼り付けと切り取りは「元に戻す」1 回で取り消せます。描画行の「⋮」メニューで「複製を元にリンク」がオンでない限り、描画はコピーとして貼り付けられます。描画を選択済みのとき、別の描画を長押ししてドラッグすると、指の位置までのすべての描画を選択できます。</string>
-    <string name="ui_long_press_eyedropper_with_stylus">長押しスポイトをペンでも使う</string>
+    <string name="ui_long_press_color_picker_with_stylus">長押しスポイトをペンでも使う</string>
     <string name="ui_off_only_a_finger_triggers_the_long_">オフ：長押しスポイトは指だけで反応し、描画中にペンを止めても色は変わりません</string>
     <string name="ui_delete_for_sure">本当に削除しますか？</string>
     <string name="ui_tap_again_to_delete_this_frame_s_dra">もう一度タップするとこのフレームの絵を削除します</string>
