@@ -60,6 +60,22 @@ object PadKeyEdit {
         return out
     }
 
+    /**
+     * 0.8.35: «Все ключи контроллера» - все ключи контроллеров, чьи ключи сейчас выделены ([sel]); выделения нет - активного
+     * ([active]). Раньше кнопка брала только АКТИВНЫЙ контроллер: долгое нажатие на ключ другого контроллера выделяло
+     * его ключ, но не делало его активным - кнопка выбирала ключи чужого контроллера, а у контроллера без ключей
+     * выделение становилось пустым и строка действий 2D пропадала (выглядело как «окно таймлайна закрылось»).
+     * Выделенные ключи всегда остаются в результате: с одного ключа выделение только растёт, но не пустеет.
+     */
+    fun allOfSelection(pads: List<ParamPad>, sel: Set<PadKeyRef>, active: Int): Set<PadKeyRef> {
+        val ids = LinkedHashSet<Int>()
+        for (r in sel) ids += r.pad
+        if (ids.isEmpty()) ids += active
+        val out = LinkedHashSet<PadKeyRef>(sel)
+        for (id in ids) pads.firstOrNull { it.id == id }?.let { out += allOf(it) }
+        return prune(pads, out)
+    }
+
     /** Только существующие ключи (после Undo, удаления контроллера, смены осей выделение не указывает в пустоту). */
     fun prune(pads: List<ParamPad>, sel: Set<PadKeyRef>): Set<PadKeyRef> {
         if (sel.isEmpty()) return sel

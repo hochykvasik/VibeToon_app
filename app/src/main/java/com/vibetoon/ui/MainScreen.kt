@@ -606,6 +606,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pen
                     val pm = com.vibetoon.domain.input.StylusSample.pressure(c.pressure, true, lastP)
                     vm.paintTilt(tracker.tiltRadians, tracker.orientationRadians)
                     val hp = com.vibetoon.domain.input.StylusSample.historical(tracker.historyFor(c.uptimeMillis), lastP, pm, c.historical.size, true)
+                    vm.penEvent(c.uptimeMillis, c.historical.size + 1)   // 0.8.35: диагностика задержки пера
                     c.historical.forEachIndexed { i, h -> vm.paintMove(h.position.x, h.position.y, hp[i]) }
                     vm.paintMove(c.position.x, c.position.y, pm)
                     lastP = pm; lastPos = c.position
@@ -1038,6 +1039,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                 val pm = com.vibetoon.domain.input.StylusSample.pressure(c.pressure, stylus, lastP)
                                 if (stylus) vm.paintTilt(stylusTracker.tiltRadians, stylusTracker.orientationRadians)
                                 val hp = com.vibetoon.domain.input.StylusSample.historical(stylusTracker.historyFor(c.uptimeMillis), lastP, pm, c.historical.size, stylus)
+                                vm.penEvent(c.uptimeMillis, c.historical.size + 1)   // 0.8.35: диагностика задержки пера
                                 c.historical.forEachIndexed { i, h -> vm.paintMove(h.position.x, h.position.y, hp[i]) }
                                 vm.paintMove(c.position.x, c.position.y, pm)
                                 lastP = pm; lastPos = c.position

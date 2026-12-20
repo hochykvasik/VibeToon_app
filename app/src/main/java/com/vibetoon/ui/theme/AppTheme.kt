@@ -445,5 +445,10 @@ fun isDarkNow(settings: AppSettings): Boolean = when (settings.theme) {
 @Composable
 fun VibeTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = isDarkNow(settings)
-    MaterialTheme(colorScheme = schemeFor(ACCENTS[settings.accent].color, dark), shapes = VibeShapes, content = content)
+    val scheme = androidx.compose.runtime.remember(settings.accent, dark) { schemeFor(ACCENTS[settings.accent].color, dark) }
+    MaterialTheme(colorScheme = scheme, shapes = VibeShapes) {
+        // 0.8.35: цвет содержимого по умолчанию - контрастный цвет темы, а не чёрный (значение LocalContentColor вне Surface).
+        // Окна и панели с полупрозрачной заливкой (матовое стекло) брали его через contentColorFor - чёрный текст на тёмном
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.aspectRatio
 import android.app.Activity
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
@@ -873,7 +874,11 @@ private fun QuickResetButton(vm: MainViewModel, full: Boolean, modifier: Modifie
     val playing by vm.playing.collectAsStateWithLifecycle()
     val selQ by vm.selTransform.collectAsStateWithLifecycle()
     val (boxOpen, boxIdentity) = remember(selQ) { vm.selBoxState() }
-    val target = com.vibetoon.domain.ui.QuickReset.target(boxOpen, boxIdentity, selected != null, playing, full)
+    if (playing) return   // 0.8.35: во время Play кнопки нет - и состояние инспектора не читается на каждом кадре
+    // 0.8.35: слой - только если его трансформация на этом кадре не исходная (иначе «лишний крестик» висел всегда)
+    val insp by vm.inspector.collectAsStateWithLifecycle()
+    val changed = insp?.let { com.vibetoon.domain.ui.QuickReset.layerChanged(it.x - it.pivotX, it.y - it.pivotY, it.scaleXPct, it.scaleYPct, it.rotationDeg, it.opacityPct) } ?: false
+    val target = com.vibetoon.domain.ui.QuickReset.target(boxOpen, boxIdentity, selected != null, changed, playing, full)
     if (target == com.vibetoon.domain.ui.QuickReset.Target.NONE) return
     val title = if (target == com.vibetoon.domain.ui.QuickReset.Target.SELECTION_BOX) "Сбросить рамку выделения" else "Сбросить трансформацию"
     Surface(
@@ -882,7 +887,7 @@ private fun QuickResetButton(vm: MainViewModel, full: Boolean, modifier: Modifie
         modifier = modifier.size(com.vibetoon.domain.ui.QuickReset.SIZE_DP.dp).coachTarget("Сбросить трансформацию")
     ) {
         IconButton(onClick = { if (target == com.vibetoon.domain.ui.QuickReset.Target.SELECTION_BOX) vm.resetSelectionBox() else vm.resetLayerTransform() }) {
-            Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L(title))
+            Icon(Icons.Default.Refresh, com.vibetoon.ui.i18n.L(title))   // 0.8.35: «сброс», а не крестик «закрыть»
         }
     }
 }
@@ -1272,7 +1277,8 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
     androidx.compose.runtime.LaunchedEffect(coachTargets) { if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsBrushMore(coachTargets)) more = true }
     Surface(
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), shape = RoundedCornerShape(12.dp),
-        tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = Modifier.width(minOf(440, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16).coerceAtLeast(280).dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp)
+        // 0.8.35: окно уже (BrushMenuSpec), превью мазка - в своих пропорциях
+        tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = Modifier.width(com.vibetoon.domain.ui.BrushMenuSpec.panelWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp).dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp)
     ) {
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1297,7 +1303,7 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                 { g -> section = if (g == com.vibetoon.domain.paint.BrushLibrary.ALL) com.vibetoon.domain.paint.BrushCatalog.ALL else "g:$g" }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
             Row(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 // левая колонка: разделы
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.width(118.dp).coachTarget("brush:sections")) {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.width(com.vibetoon.domain.ui.BrushMenuSpec.SECTIONS_DP.dp).coachTarget("brush:sections")) {
                     items(sections.size, key = { sections[it].id }) { i ->
                         val sc = sections[i]
                         val on = sc.id == sectionNow
@@ -1335,12 +1341,13 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                                 if (vm.isCustomBrush(pr.id)) Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить кисть"), modifier = Modifier.clickable { vm.deleteCustomBrush(pr.id) }.padding(4.dp).size(20.dp),
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                             }
+                            // 0.8.35: рамка превью - в пропорциях картинки мазка (256×64): мазок не растягивается по ширине
                             Box(
-                                Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(6.dp)).background(androidx.compose.ui.graphics.Color(0xFFF2F2F2)),
+                                Modifier.fillMaxWidth().aspectRatio(com.vibetoon.domain.ui.BrushMenuSpec.PREVIEW_ASPECT).clip(RoundedCornerShape(6.dp)).background(androidx.compose.ui.graphics.Color(0xFFF2F2F2)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val prev = vm.brushPreviews[pr.id]
-                                if (prev != null) androidx.compose.foundation.Image(prev, com.vibetoon.ui.i18n.L(pr.title), modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
+                                if (prev != null) androidx.compose.foundation.Image(prev, com.vibetoon.ui.i18n.L(pr.title), modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                                 // 0.3.3: пока GPU строит превью - векторный мини-мазок по тем же точкам (не пустая плашка)
                                 else BrushStrokeSketch(pr.params, Modifier.fillMaxSize())
                             }

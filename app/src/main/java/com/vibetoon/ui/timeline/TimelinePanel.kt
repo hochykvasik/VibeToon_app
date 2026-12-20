@@ -494,7 +494,8 @@ fun TimelinePanel(
                 Text(L("График…") + if (curEase >= 0) " · " + L(com.vibetoon.domain.anim.PadEase.title(curEase)) else "", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
             EaseMenu(enabled = !playing, current = curEase, options = PAD_EASES) { vm.padSetSelectedEase(it) }
-            OutlinedButton(onClick = { padList.firstOrNull { it.id == padActiveId }?.let { vm.padSelectKeys(com.vibetoon.domain.anim.PadKeyEdit.allOf(it)) } },
+            // 0.8.35: ключи контроллеров выделенных ключей (раньше - только активного: с ключом другого контроллера строка пропадала)
+            OutlinedButton(onClick = vm::padSelectAllOfSelection,
                 enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Все ключи контроллера", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
         // ---- Маркеры кадров открытого символа: те же операции, что у ключей ----
@@ -2160,6 +2161,8 @@ private fun PadTimelineRow(vm: MainViewModel, row: com.vibetoon.domain.anim.PadT
                                     val refs = com.vibetoon.domain.anim.PadTlRows.refs(rowNow.value, padsNow.value, hit)
                                     val group = if (selNow.value.containsAll(refs)) selNow.value else refs
                                     if (group !== selNow.value) vm.padSelectKeys(group)
+                                    // 0.8.35: долгое нажатие на ключ делает его контроллер активным (как тап по ключу)
+                                    if (rowNow.value.pad >= 0) vm.padSelect(rowNow.value.pad)
                                     on = group.isNotEmpty()
                                     if (on) { lo = group.minOf { it.frame }; hi = group.maxOf { it.frame } }
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)

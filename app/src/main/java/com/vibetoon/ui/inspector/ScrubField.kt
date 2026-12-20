@@ -164,7 +164,8 @@ fun ScrubBox(label: String, value: Float, min: Float, max: Float, onValue: (Floa
             .then(if (battery == null) Modifier else Modifier.drawBehind {
                 val t = if (log) com.vibetoon.domain.ui.BatterySlider.fraction(kotlin.math.ln(value.coerceAtLeast(min).coerceAtLeast(1e-3f)), kotlin.math.ln(min.coerceAtLeast(1e-3f)), kotlin.math.ln(max.coerceAtLeast(1e-3f)))
                     else com.vibetoon.domain.ui.BatterySlider.fraction(value, min, max)
-                drawRect(androidx.compose.ui.graphics.Color(com.vibetoon.domain.ui.BatterySlider.fillArgb(battery, t)).copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(size.width * t, size.height))
+                // 0.8.35: заливка - акцент темы (выбор пользователя), а не своя шкала оттенков
+                drawRect(accent.copy(alpha = com.vibetoon.domain.ui.BatterySlider.accentAlpha(t)), size = androidx.compose.ui.geometry.Size(size.width * t, size.height))
             })
             .border(androidx.compose.foundation.BorderStroke(if (holding) 2.dp else 1.dp, if (holding) accent else MaterialTheme.colorScheme.outline), RoundedCornerShape(8.dp))
             .scrubGesture(
