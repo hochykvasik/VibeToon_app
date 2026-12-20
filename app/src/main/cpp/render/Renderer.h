@@ -268,6 +268,7 @@ private:
     int groupKeptCount() const;
     void dropGroupCache();                       // удалить все FBO кэша групп (смена размера, экспорт, release)
     void gcGroupCache();                         // после кадра: освободить записи групп, не понадобившихся в этом кадре
+    bool keepGroupEntry(const Frame& f, const Fbo& fbo);   // 0.8.34: буфер группы (или результат её эффектов) -> кэш групп
     void touchTex(int layerId) { ++texGen_[layerId]; }
 
     void restoreCanvasScissor();

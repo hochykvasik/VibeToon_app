@@ -306,10 +306,21 @@ object ElementInsert {
         }
         val duration = dst.meta.durationFrames
         fun <V> byNode(src0: Map<Int, V>): Map<Int, V> { val out = LinkedHashMap<Int, V>(); for ((k, v) in src0) idMap[k]?.let { out[it] = v }; return out }
-        val clips = byNode(src.clips).mapValues { (_, c) -> if (c.end > duration || c.start >= duration) Clip.clamped(c.start, c.end, duration, c) else c }
+        // 0.8.34: плашка «до конца элемента» в более длинном проекте - до конца проекта (см. [fitClip])
+        val clips = LinkedHashMap<Int, Clip>()
+        for ((k, c) in src.clips) {
+            val n = idMap[k] ?: continue
+            val item = mediaById[k]
+            val extendable = item == null || (item.isVisual && item.kind != MediaKind.VIDEO)
+            clips[n] = fitClip(c, src.meta.durationFrames, duration, extendable)
+        }
         val links = LinkedHashMap<Int, Int>()
         for ((c, p) in src.links) { val nc = idMap[c] ?: continue; val np = idMap[p] ?: continue; links[nc] = np }
-        val bones = src.bones.map { b -> Bone(idMap.getValue(b.id), b.name, b.hx, b.hy, b.tx, b.ty, b.independentRot, b.strength, if (b.layer != 0) idMap[b.layer] ?: 0 else 0, b.rotInherit) }
+        // 0.8.34: суставы и концы костей заданы в координатах холста (SceneBuilder: pw0 кости = IDENTITY), а не в группе
+        // элемента. Корневая группа сдвигает содержимое на (offX, offY) - кости сдвигаются так же. Раньше они оставались
+        // в координатах холста элемента: при другом размере холста проекта поворот кости шёл вокруг чужой точки, а
+        // скининг тянул вершины к старым костям - тонкие детали (провода) «улетали» к центру или растягивались.
+        val bones = src.bones.map { b -> Bone(idMap.getValue(b.id), b.name, b.hx + offX, b.hy + offY, b.tx + offX, b.ty + offY, b.independentRot, b.strength, if (b.layer != 0) idMap[b.layer] ?: 0 else 0, b.rotInherit) }
         val skins = LinkedHashMap<Int, Map<Int, Float>>()
         for ((layer, w) in src.skins) { val nl = idMap[layer] ?: continue; skins[nl] = w.entries.mapNotNull { (b, v) -> idMap[b]?.let { it to v } }.toMap() }
         val pivots = LinkedHashMap<Int, Pair<Float, Float>>()
@@ -350,6 +361,19 @@ object ElementInsert {
             paramPads = pads, paramFolders = folders, padPhysics = physics
         )
         return Plan(rootId, newMedia[0].name, fragment, copies, bakes, idMap, padMap, folderMap, physMap, lostNames.size, lostNames, notDrawn.coerceAtLeast(0))
+    }
+
+    /**
+     * 0.8.34: плашка узла элемента в проекте длиной [dstDuration]. Плашка, которая в элементе шла до его последнего кадра
+     * ([srcDuration]), в более длинном проекте идёт до конца проекта: иначе слои с такой плашкой (руки, глаза) исчезали
+     * на кадре [srcDuration] при Play, а слои без своей плашки (весь проект) оставались - персонаж «разваливался».
+     * Ключи не сдвигаются: после последнего ключа слой держит позу, как и остальные слои. [extendable] = false (видео,
+     * звук: длина задана источником) - без продления. Плашка за концом проекта обрезается, как раньше ([Clip.clamped]).
+     */
+    fun fitClip(c: Clip, srcDuration: Int, dstDuration: Int, extendable: Boolean = true): Clip {
+        val d = dstDuration.coerceAtLeast(1)
+        val grown = if (extendable && !c.loop && srcDuration in 1 until d && c.end == srcDuration && c.start < srcDuration) c.copy(end = d) else c
+        return if (grown.end > d || grown.start >= d) Clip.clamped(grown.start, grown.end, d, grown) else grown
     }
 
     private fun remapProps(p: LayerProps, m: (Int) -> Int?): LayerProps =

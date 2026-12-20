@@ -4086,6 +4086,10 @@ under the canvas, phone in portrait|キャンバスの下、縦向きのスマ�
 under the canvas|キャンバスの下
 compact layers panel|コンパクトなレイヤーパネル
 full panel on a phone|スマホのフルパネル
+Not enough GPU memory: in {} frames (from frame {}) up to {} layers were not shown. Hide unneeded layers or lower the resolution and export again|GPU メモリが不足しています：{} フレーム（フレーム {} から）で最大 {} 枚のレイヤーが表示されませんでした。不要なレイヤーを非表示にするか解像度を下げて、もう一度書き出してください
+You can split images, video, text, audio and PSD layers|分割できるのは画像、動画、テキスト、音声、PSD レイヤーです
+The PSD layer is not loaded yet or has changed - try again|PSD レイヤーがまだ読み込まれていないか変更されました - もう一度お試しください
+Combine into a group|グループにまとめる
 """
 
 JA_BY_RU = r"""

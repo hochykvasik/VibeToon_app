@@ -30,6 +30,7 @@
 #include "render/LayerBounds.h"
 #include "render/EffectRenderPolicy.h"
 #include "render/GroupFxPolicy.h"
+#include "render/GroupFxCachePolicy.h"
 #include "render/HitPolicy.h"
 #include "render/MeshPosition.h"
 #include "render/UploadQueue.h"
@@ -414,14 +415,19 @@ vec3 fxCustom(float t, int n) {
 }
 
 // Гауссово размытие по спирали (золотой угол): веса exp(-r^2 / 2s^2), s = радиус / 2.
+// 0.8.34: число выборок - от радиуса в пикселях цели (BlurTapPolicy.h): до 16 px - 40 как раньше, дальше по площади до
+// 160 - размытие/свечение в 1080p/1440p не становится зернистым из-за редких выборок.
 vec4 blurAt(vec2 uv, float rpx) {
     if (rpx < 0.5) return tx(uv);
     float s = rpx * 0.5;
     vec4 acc = tx(uv);
     float wsum = 1.0;
-    for (int i = 0; i < 40; ++i) {
+    int n = int(clamp(ceil(rpx * rpx * 0.15625), 40.0, 160.0));
+    float fn = float(n);
+    for (int i = 0; i < 160; ++i) {
+        if (i >= n) break;
         float fi = float(i);
-        float r = sqrt((fi + 0.5) / 40.0) * rpx;
+        float r = sqrt((fi + 0.5) / fn) * rpx;
         float a = fi * 2.39996323;
         float w = exp(-(r * r) / (2.0 * s * s));
         acc += w * tx(uv + vec2(cos(a), sin(a)) * r / uSize);
@@ -2881,6 +2887,21 @@ void Renderer::gcGroupCache() {
     }
 }
 
+// Пакет 27 / 0.8.34: группа нарисована заново - её буфер [fbo] (содержимое или результат эффектов) сохраняется в кэш,
+// если решено «сохранить», внутри нет недогруженных текстур и бюджет позволяет. true - FBO теперь принадлежит кэшу.
+bool Renderer::keepGroupEntry(const Frame& f, const Fbo& fbo) {
+    const auto g = groupCache_.find(f.cacheKey);
+    if (g == groupCache_.end()) return false;
+    // недогруженные текстуры внутри - картинка неполная, не сохраняем
+    // бюджет проверяется и здесь: несколько групп кадра могли решить «сохранить» одновременно
+    const bool keep = f.keep && stats_.missing == f.missingBefore &&
+                      (g->second.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_));
+    if (g->second.st.hasCache) { releaseFbo(g->second.fbo); g->second.fbo = Fbo{}; }   // устаревший FBO
+    groupcache::drawn(g->second.st, f.hash, width_, height_, keep);
+    if (keep) g->second.fbo = fbo;
+    return keep;
+}
+
 bool Renderer::drawFrame() {
     uploadPending();
 
@@ -2967,7 +2988,8 @@ bool Renderer::drawFrame() {
             f.fx = groupFx;
             // ключ - у каждой группы, чтобы номера появлений одинаковых id не зависели от того, что взято из кэша
             const uint64_t key = groupCacheOn ? groupKey(it.layerId) : 0;
-            if (groupfx::cacheable(isolated && groupCacheOn, groupFx)) {
+            // 0.8.34: группа с эффектами тоже кэшируется - сохраняется результат ПОСЛЕ эффектов (GroupFxCachePolicy.h)
+            if (groupfxcache::cacheable(isolated && groupCacheOn, groupFx)) {
                 // Пакет 27: неизменное поддерево берётся из сохранённого FBO, содержимое не перерисовывается.
                 size_t e = i;
                 for (int depth = 0; e < n; ++e) {
@@ -2976,8 +2998,14 @@ bool Renderer::drawFrame() {
                 }
                 int layers = 0;
                 bool hasMask = false;
-                const uint64_t hash = e < n ? subtreeHash(i, e, layers, hasMask) : 0;
-                if (e < n && groupcache::eligible(true, isolated, mflags, hasMask, layers)) {
+                uint64_t hash = e < n ? subtreeHash(i, e, layers, hasMask) : 0;
+                if (groupFx && e < n) {
+                    const auto gfx = effects_.find(it.layerId);
+                    static_assert(sizeof(std::array<float, pack::kFxStride>) == sizeof(float) * pack::kFxStride, "fx records contiguous");
+                    if (gfx != effects_.end() && !gfx->second.empty())
+                        hash = groupfxcache::withEffects(hash, it.layerId, gfx->second.front().data(), gfx->second.size(), pack::kFxStride);
+                }
+                if (e < n && groupfxcache::eligible(isolated, mflags, hasMask, layers, groupFx)) {
                     GroupEntry& g = groupCache_[key];
                     const bool canKeep = g.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_);
                     const groupcache::Action act = groupcache::decide(g.st, hash, width_, height_, canKeep);
@@ -3026,7 +3054,9 @@ bool Renderer::drawFrame() {
                     }
                     bindTarget(f.parentFbo);
                     compositeFbo(out, f.opacity, f.blend);
-                    releaseFbo(out);
+                    // 0.8.34: результат эффектов группы - в кэш групп (неизменная группа с размытием на Play не
+                    // пересчитывается); маски у кэшируемой группы нет (eligible)
+                    if (!(f.cacheable && keepGroupEntry(f, out))) releaseFbo(out);
                     continue;
                 }
                 if ((f.flags & kFlagMasked) && !masks.empty()) {
@@ -3037,19 +3067,7 @@ bool Renderer::drawFrame() {
                 }
                 bindTarget(f.parentFbo);
                 compositeFbo(f.fbo, f.opacity, f.blend);
-                bool kept = false;
-                if (f.cacheable) {
-                    const auto g = groupCache_.find(f.cacheKey);
-                    if (g != groupCache_.end()) {
-                        // недогруженные текстуры внутри - картинка неполная, не сохраняем
-                        // бюджет проверяется и здесь: несколько групп кадра могли решить «сохранить» одновременно
-                        const bool keep = f.keep && stats_.missing == f.missingBefore &&
-                                          (g->second.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_));
-                        if (g->second.st.hasCache) { releaseFbo(g->second.fbo); g->second.fbo = Fbo{}; }   // устаревший FBO
-                        groupcache::drawn(g->second.st, f.hash, width_, height_, keep);
-                        if (keep) { g->second.fbo = f.fbo; kept = true; }
-                    }
-                }
+                const bool kept = f.cacheable && keepGroupEntry(f, f.fbo);
                 if (!kept) releaseFbo(f.fbo);
             }
 
