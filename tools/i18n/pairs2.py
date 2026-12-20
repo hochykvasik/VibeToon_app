@@ -3817,4 +3817,8 @@ Android 12 и новее: фон за окнами размыт, окно пол
 под холстом|under the canvas
 компактная панель слоёв|compact layers panel
 полная панель на телефоне|full panel on a phone
+Не хватило памяти GPU: в {} кадрах (с кадра {}) не показаны до {} слоёв. Скройте лишние слои или уменьшите разрешение и повторите экспорт|Not enough GPU memory: in {} frames (from frame {}) up to {} layers were not shown. Hide unneeded layers or lower the resolution and export again
+Разрезать можно картинки, видео, текст, аудио и слои PSD|You can split images, video, text, audio and PSD layers
+Слой PSD ещё не загружен или изменился - повторите|The PSD layer is not loaded yet or has changed - try again
+Объединить в группу|Combine into a group
 """

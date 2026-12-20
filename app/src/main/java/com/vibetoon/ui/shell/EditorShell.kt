@@ -2287,8 +2287,8 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
 
 /**
  * 0.8.33: компактная панель слоёв телефона (2-е состояние из трёх: скрыта → компактная → полная): столбец миниатюр,
- * тап - выбрать слой, долгое касание или «Мультивыбор» - несколько слоёв, стрелки - перенести выбранные выше/ниже.
- * Группировка, слияние и свойства - в полной панели (кнопка «Все настройки слоёв»). Выделение живёт в редакторе и не
+ * тап - выбрать слой, долгое касание или «Мультивыбор» - несколько слоёв, стрелки - перенести выбранные выше/ниже,
+ * папка - объединить выбранные в группу (0.8.34). Слияние и свойства - в полной панели (кнопка «Все настройки слоёв»). Выделение живёт в редакторе и не
  * сбрасывается при смене состояния.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -2311,12 +2311,18 @@ private fun CompactLayersColumn(vm: MainViewModel, onFull: () -> Unit, onClose: 
                 IconButton(onClick = { multi = !multi }, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.Checklist, com.vibetoon.ui.i18n.L("Мультивыбор"), Modifier.size(18.dp), tint = if (multi) cs.primary else androidx.compose.material3.LocalContentColor.current)
                 }
-                val order = rows.map { it.layer.id }
-                IconButton(onClick = { for (id in order.filter { it in selection }) vm.moveLayerStep(id, true) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(30.dp)) {
+                // 0.8.34: шаг всех выделенных - одна запись Undo, порядок выделенных сохраняется (BlockMove)
+                IconButton(onClick = { vm.moveSelectionStep(true) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.ArrowUpward, com.vibetoon.ui.i18n.L("Выше"), Modifier.size(18.dp))
                 }
-                IconButton(onClick = { for (id in order.filter { it in selection }.asReversed()) vm.moveLayerStep(id, false) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(30.dp)) {
+                IconButton(onClick = { vm.moveSelectionStep(false) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.ArrowDownward, com.vibetoon.ui.i18n.L("Ниже"), Modifier.size(18.dp))
+                }
+            }
+            // 0.8.34: группировка прямо из компактной панели (раньше - только в полной)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { vm.groupSelected(); multi = false }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(30.dp)) {
+                    Icon(Icons.Default.CreateNewFolder, com.vibetoon.ui.i18n.L("Объединить в группу"), Modifier.size(18.dp))
                 }
             }
             HorizontalDivider()

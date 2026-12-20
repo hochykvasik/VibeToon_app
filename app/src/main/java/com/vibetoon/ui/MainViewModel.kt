@@ -2469,6 +2469,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Loading
             val written = ArrayList<java.io.File>()
             var inserted = false
+            // 0.8.34: слои PSD элемента сразу после чтения уходят в текстуру (без повторного декода PNG); замеры этапов - в лог
+            val preUploaded = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+            val perf = com.vibetoon.domain.element.ElementInsertPerf.Timer(SystemClock.elapsedRealtime())
             try {
                 val dstNow = liveData(m0)
                 val occupied = buildList {
@@ -2488,6 +2491,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val assets = projects.fileOf(pid, "assets").list()?.toHashSet() ?: hashSetOf()
                     val plan = com.vibetoon.domain.element.ElementInsert.plan(src, psdPart, com.vibetoon.domain.element.ElementInsert.Target(dstNow, first, assets), name)
+                    perf.mark("plan", SystemClock.elapsedRealtime())
                     // текстуры: каждая обязательная должна быть, иначе вставки нет
                     val missing = plan.files.filter { it.required && !java.io.File(edir, it.from).isFile }.map { it.from.substringAfterLast('/') }
                     if (missing.isNotEmpty()) throw com.vibetoon.domain.element.ElementArchive.ElementException(com.vibetoon.domain.element.ElementArchive.Reason.MISSING_TEXTURES, null, missing)
@@ -2499,6 +2503,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         written += to
                         from.inputStream().use { i -> to.outputStream().use { o -> i.copyTo(o, 64 * 1024) } }
                     }
+                    perf.mark("files", SystemClock.elapsedRealtime())
                     if (plan.bakes.isNotEmpty()) {
                         // 0.8.33: пиксели слоёв PSD читаются по одному (документ PSD - один поток), а сжатие PNG - самая долгая
                         // часть у элемента на 60+ слоёв - идёт параллельно на нескольких ядрах. Семафор держит в памяти не больше
@@ -2508,12 +2513,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val doc = PsdNative.openDocument(java.io.File(edir, "assets/source.psd").absolutePath)
                         try {
                             kotlinx.coroutines.coroutineScope {
-                                for (b in plan.bakes) {
+                                for ((bi, b) in plan.bakes.withIndex()) {
+                                    if (projectId != pid || closing) throw kotlinx.coroutines.CancellationException()
+                                    _state.value = UiState.Rendering(bi + 1, plan.bakes.size)   // 0.8.34: ход вставки «Загрузка слоёв: x/y»
                                     gate.acquire()
                                     val bmp = try {
                                         psdLayerBitmap(doc, b.psdId, 1f, 8192)
                                             ?: android.graphics.Bitmap.createBitmap(b.w.coerceAtLeast(1), b.h.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
                                     } catch (t: Throwable) { gate.release(); throw t }
+                                    // 0.8.34: та же картинка, что потом прочиталась бы из PNG (без сжатия с потерями, не больше 2048 px) -
+                                    // сразу в текстуру; очередь загрузки не раздувается
+                                    if (com.vibetoon.domain.element.ElementInsertPerf.directUpload(bmp.width, bmp.height, com.vibetoon.data.MediaImporter.MAX_SIDE)) {
+                                        var qw = 0
+                                        while (RenderNative.pendingUploadBytes() > RESTORE_QUEUE_LIMIT && qw < 400) { RenderHost.view?.requestRender(); delay(15); qw++ }
+                                        if (runCatching { RenderNative.uploadBitmapIfCurrent(b.mediaId, bmp, RenderNative.textureUploadTicket(b.mediaId)) }.isSuccess) preUploaded += b.mediaId
+                                    }
                                     val to = projects.fileOf(pid, b.to)
                                     to.parentFile?.mkdirs()
                                     written += to
@@ -2525,6 +2539,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         } finally { PsdNative.closeDocument(doc) }
                     }
+                    perf.mark("psd", SystemClock.elapsedRealtime())
                     plan
                 }
                 if (projectId != pid || closing) return@launchImport
@@ -2542,7 +2557,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     groupAnchors = merged.groupDeformationAnchors, warpSizes = merged.warpGridSizes, denseWarps = merged.denseWarps, pivots = merged.pivots, scenes = _scenes.value, stackOrder = merged.stackOrder, background = meta?.background,
                     physics = merged.padPhysics, padFolders = merged.paramFolders, pads = merged.paramPads, markers = _markers.value, markerNames = _markerNames.value, meshCells = merged.meshCells, drafts = merged.meshDrafts))
                 inserted = true
-                val fresh = plan.fragment.media.filter { it.isVisual && !(it.vector && it.vectors.isNotEmpty() && it.cells.isEmpty()) }
+                perf.mark("merge", SystemClock.elapsedRealtime())
+                val fresh = plan.fragment.media.filter { it.isVisual && !(it.vector && it.vectors.isNotEmpty() && it.cells.isEmpty()) && it.id !in preUploaded }
                 // 0.8.33: картинки слоёв декодируются параллельно (очередь загрузки GL не раздувается - как при открытии
                 // проекта); текст, видео и особые слои - по-прежнему по одному на потоке декодирования
                 val (plainImages, special) = fresh.partition { com.vibetoon.domain.element.ElementInsertPerf.parallelUpload(it) }
@@ -2567,6 +2583,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 selectLayer(plan.rootId)
                 markDirty()
                 RenderHost.view?.requestRender()
+                perf.mark("upload", SystemClock.elapsedRealtime())
+                Log.i("VT/Element", perf.report(plan.mediaIds.size, preUploaded.size))
                 if (plan.skipped > 0) Log.w("VT/Element", "not inserted: ${plan.skippedNames.joinToString()}")
                 _state.value = UiState.Message(if (plan.skipped > 0) "Элемент вставлен: ${plan.rootName}. Пропущено слоёв: ${plan.skipped}" else "Элемент вставлен: ${plan.rootName}")
             } catch (t: kotlinx.coroutines.CancellationException) { throw t }
@@ -2581,7 +2599,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (projectId == pid && !closing) _state.value = UiState.Error(msg)
             } finally {
                 if (!inserted) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { for (f in written) f.delete() }
-                if (_state.value == UiState.Loading) _state.value = UiState.Idle
+                // 0.8.34: вставка не состоялась - текстуры, загруженные заранее, освобождаются
+                if (!inserted && preUploaded.isNotEmpty()) RenderHost.view?.releaseTextures(preUploaded.toIntArray())
+                if (_state.value == UiState.Loading || _state.value is UiState.Rendering) _state.value = UiState.Idle
             }
         }
     }
@@ -4026,6 +4046,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val next = com.vibetoon.domain.model.StackOrder.place(layers, stackOrder, id, target, above = up) ?: return
         checkpoint("reorder", force = true)
         stackOrder = next
+        rebuildLayers()
+        pushScene()
+        markDirty()
+    }
+
+    /**
+     * 0.8.34: выделенные слои на шаг выше/ниже среди соседей своей группы ([com.vibetoon.domain.model.BlockMove]):
+     * блок выделенных не перепрыгивает сам себя, упёршийся в край стоит; одна запись Undo, выделение остаётся.
+     */
+    fun moveSelectionStep(up: Boolean) {
+        if (_playing.value) return
+        val sel = _selection.value.filter { it < BONE_ID_BASE }.toSet()
+        if (sel.isEmpty()) return
+        if (sel.any { isLockedId(it) }) { lockedNotice(); return }
+        val byId = layers.associateBy { it.id }
+        val parents = sel.mapNotNull { byId[it]?.parentId }.toSortedSet()
+        var ls = layers
+        var order = stackOrder
+        for (parent in parents) {
+            val sib = com.vibetoon.domain.model.StackOrder.children(ls, parent)
+                .filter { sid -> byId[sid]?.let { !(it.kind == LayerKind.LAYER && it.isEmpty) } == true || sid in sel }
+            for ((id, n) in com.vibetoon.domain.model.BlockMove.moves(sib, sel, up)) {
+                com.vibetoon.domain.model.StackOrder.place(ls, order, id, n, above = up)?.let { order = it; ls = com.vibetoon.domain.model.StackOrder.apply(ls, it) }
+            }
+        }
+        if (order === stackOrder) { _state.value = UiState.Message(if (up) "Слой уже наверху группы" else "Слой уже внизу группы"); return }
+        checkpoint("reorder", force = true)
+        stackOrder = order
         rebuildLayers()
         pushScene()
         markDirty()
@@ -6104,12 +6152,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val (bars, content) = groupBarState()
         val shown = bars[id] ?: return
         val edge = when { start != shown.start -> 1; end != shown.end -> 2; else -> return }
+        // 0.8.34: у группы с содержимым край масштабирует вложенные плашки пропорционально (GroupRescale); ворота - только
+        // у пустой группы (масштабировать нечего)
+        if (content[id] != null) {
+            val now = groupRescaleClips(id)
+            if (now.isNotEmpty()) {
+                val origin = groupDrag?.takeIf { it.matches(id, now) }
+                    ?: com.vibetoon.domain.anim.GroupRescale.Origin(id, shown.start, shown.end, now).also { groupDrag = it }
+                val t = origin.target(edge, if (edge == 1) start else end, shown.start, shown.end, duration())
+                val scaled = origin.apply(t[0], t[1], duration())
+                if (scaled == now) return
+                checkpoint("clip$id")
+                for ((k, c) in scaled) storeClip(k, c)
+                origin.remember(groupRescaleClips(id))
+                pushScene()
+                markDirty()
+                return
+            }
+        }
         val next = com.vibetoon.domain.anim.GroupSpan.trimGate(_clips.value[id], content[id], edge, if (edge == 1) start else end, duration())
         if (next == _clips.value[id]) return
         checkpoint("clip$id")
         _clips.value = if (next == null) _clips.value - id else _clips.value + (id to next)
         pushScene()
         markDirty()
+    }
+
+    /** 0.8.34: снимок начала протяжки края группы (пропорциональное масштабирование вложенных плашек). */
+    private var groupDrag: com.vibetoon.domain.anim.GroupRescale.Origin? = null
+
+    /**
+     * 0.8.34: плашки, которые масштабирует край группы [id]: все вложенные слои (их плашки, по умолчанию - весь проект),
+     * ворота вложенных групп и самой группы (если есть). Заблокированные слои не меняются.
+     */
+    private fun groupRescaleClips(id: Int): Map<Int, Clip> {
+        val parentOf = layers.filter { it.parentId >= 0 }.associate { it.id to it.parentId }
+        val out = LinkedHashMap<Int, Clip>()
+        for (m in (SymbolMath.descendants(id, parentOf) + id).sorted()) {
+            if (m >= BONE_ID_BASE || isLockedId(m)) continue
+            if (isGroupLayer(m)) _clips.value[m]?.let { out[m] = it } else out[m] = clipOf(m)
+        }
+        return out
     }
 
     /** Клип по умолчанию: слой виден весь проект, аудио звучит свою длину. */
@@ -6281,19 +6364,77 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ids.any { isLockedId(it) }) { lockedNotice(); return }
         val frame = _frame.value
         // 0.8.4: ножницы по выделению - режутся все плашки, внутри которых плейхед, одной записью Undo; остальные
-        // выделенные слои (плейхед вне плашки, слой PSD) не меняются и перечислены в подсказке. Раньше - всё или ничего.
+        // выделенные слои (плейхед вне плашки) не меняются и перечислены в подсказке. Раньше - всё или ничего.
         val kinds = setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.TEXT, MediaKind.AUDIO)
         val items = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }.filter { it.kind in kinds }
-        if (items.isEmpty()) {
-            _state.value = UiState.Message("Разрезать пока можно картинки, видео, текст и аудио (слои PSD - позже)"); return
+        // 0.8.34: слои PSD тоже режутся (раньше - отказ с пометкой «позже»): левая часть - сам слой PSD (источник и его
+        // правки на месте), правая - слой-картинка с его пикселями (как «Дублировать» слой PSD) с теми же ключами,
+        // деформерами, эффектами и свойствами. Всё - одна запись Undo вместе с остальными выделенными плашками.
+        val psdLeaves = ids.filter { id -> com.vibetoon.domain.anim.PsdSplit.isPsdLeaf(id, media.any { it.id == id }, layers.firstOrNull { it.id == id }?.kind) }.sorted()
+        if (items.isEmpty() && psdLeaves.isEmpty()) {
+            _state.value = UiState.Message("Разрезать можно картинки, видео, текст, аудио и слои PSD"); return
         }
         val inside = com.vibetoon.domain.project.TimelineSplit.clipsInside(items.map { clipOf(it.id) }, frame)
-        if (inside.isEmpty()) {
+        val psdInside = com.vibetoon.domain.project.TimelineSplit.clipsInside(psdLeaves.map { clipOf(it) }, frame).mapKeys { psdLeaves[it.key] }
+        if (inside.isEmpty() && psdInside.isEmpty()) {
             _state.value = UiState.Message("Плейхед вне плашек выбранных слоёв: поставьте его внутри плашки"); return
         }
+        if (psdInside.isEmpty()) { applySplit(pid, ids.size, items, inside, emptyList()); return }
+        if (psdDupBusy) { _state.value = UiState.Message("Подождите завершения операции"); return }
+        psdDupBusy = true
+        val fitAt = fit
+        val clipsAt = psdInside.keys.associateWith { clipOf(it) }
+        viewModelScope.launch {
+            val written = ArrayList<String>()
+            var applied = false
+            try {
+                val parts = ArrayList<PsdSplitPart>()
+                for ((psdId, halves) in psdInside) {
+                    val info = layers.firstOrNull { it.id == psdId } ?: continue
+                    val lp = readLayer(psdId) ?: continue
+                    val name = "split_${java.util.UUID.randomUUID()}.png"
+                    val saved = withContext(decodeDispatcher) {
+                        val argb = com.vibetoon.domain.raster.LayerDetach.toArgb(lp.bytes, 8, lp.w, lp.h) ?: return@withContext false
+                        val bmp = android.graphics.Bitmap.createBitmap(argb, lp.w, lp.h, android.graphics.Bitmap.Config.ARGB_8888)
+                        try { projects.mediaFile(pid, name).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } finally { bmp.recycle() }
+                    }
+                    if (!saved) continue
+                    written += name
+                    val r = com.vibetoon.domain.raster.LayerDetach.mediaRect(fitAt, info.x.toFloat(), info.y.toFloat(), info.width.toFloat(), info.height.toFloat())
+                    parts += PsdSplitPart(psdId, info.parentId, halves, MediaItem(0, MediaKind.IMAGE, layerName(psdId), "assets/$name", lp.w, lp.h, r[0], r[1], r[2], r[3]))
+                }
+                // за время чтения пикселей проект могли закрыть или изменить плашки - тогда не режем
+                if (projectId != pid || (parts.isEmpty() && inside.isEmpty()) || !com.vibetoon.domain.anim.PsdSplit.unchanged(clipsAt, clipsAt.keys.associateWith { clipOf(it) }) || layers.none { it.id in clipsAt }) {
+                    if (projectId == pid) _state.value = UiState.Message("Слой PSD ещё не загружен или изменился - повторите")
+                    return@launch
+                }
+                applySplit(pid, ids.size, items, inside, fitAt = fitAt, psdParts = parts)
+                applied = true
+            } finally {
+                psdDupBusy = false
+                if (!applied) withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { for (n in written) runCatching { projects.mediaFile(pid, n).delete() } }
+            }
+        }
+    }
+
+    /** 0.8.34: правая часть разрезанного слоя PSD - картинка с его пикселями ([item] без id: id выдаётся при применении). */
+    private class PsdSplitPart(val psdId: Int, val parent: Int, val halves: Pair<Clip, Clip>, val item: MediaItem)
+
+    /** Применение разрезания (одна запись Undo): обычные плашки [inside] из [items] и правые части слоёв PSD [psdParts]. */
+    private fun applySplit(pid: String, asked: Int, items: List<MediaItem>, inside: Map<Int, Pair<Clip, Clip>>,
+                           psdParts: List<PsdSplitPart>, fitAt: Affine2D = fit) {
         checkpoint("split", force = true)
         val copies = ArrayList<MediaItem>()
         val splitPairs = ArrayList<Pair<Int, Int>>()   // 0.8.7: (исходная часть, новая часть)
+        for (p in psdParts) {
+            val newId = nextMediaId()
+            val copy = p.item.copy(id = newId)
+            media += copy; copies += copy
+            splitPairs += p.psdId to newId
+            if (p.parent != -1) regroup = regroup.filter { it.first != newId } + (newId to p.parent)
+            cloneLayerState(p.psdId, newId, psd = true, fitAt = fitAt, animated = true)
+            _clips.value = _clips.value + (p.psdId to p.halves.first) + (newId to p.halves.second)
+        }
         for ((index, parts) in inside) {
             val item = items[index]
             val id = item.id
@@ -6313,6 +6454,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val parent = layers.firstOrNull { it.id == id }?.parentId ?: -1
             if (parent != -1) regroup = regroup.filter { it.first != newId } + (newId to parent)
         }
+        if (copies.isEmpty()) return
         rebuildLayers()
         // 0.8.7: и встаёт в стопке сразу над исходной частью
         // финальный аудит 0.8.7: порядок всех частей считается на локальном списке, пересборка слоёв - одна (раньше по
@@ -6331,7 +6473,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         applySelection(copies.mapTo(LinkedHashSet()) { it.id }, copies.last().id)
         markDirty()
-        val skipped = ids.size - copies.size
+        val skipped = asked - copies.size
         _state.value = UiState.Message(if (skipped > 0) "Разрезано клипов: ${copies.size} · без изменений: $skipped (плейхед вне плашки или слой не режется)" else "Разрезано клипов: ${copies.size}")
     }
 
@@ -7160,6 +7302,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (lastEvictable?.contentEquals(ids) == true) return
         lastEvictable = ids
         view.setEvictable(ids)
+    }
+
+    /**
+     * 0.8.34: кадр экспорта нарисован без текстур [missing] видимых слоёв (вытеснены при нехватке памяти GPU) - их
+     * загрузка повторяется сразу, кадр перерисовывается (ExportCompleteness). Вызывается из GL-потока.
+     */
+    fun onExportFrameMissing(missing: Int) {
+        Log.i("VT/Export", "frame waits for $missing textures")
+        viewModelScope.launch(Dispatchers.Main) { runCatching { reloadNonResident(includeSymbolMembers = true) } }
     }
 
     /** Строка в итог экспорта: сколько загрузок текстур не поместилось в память GPU за время экспорта. */
@@ -10352,7 +10503,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 file.parentFile?.mkdirs()
-                val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = exportRange())
+                val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = exportRange(), exportW = w, exportH = h)
                 com.vibetoon.domain.export.ExportFiles.write(file) { out ->
                     val enc = com.vibetoon.domain.export.GifEncoder(out, w, h, fps, transparent)
                     var argbBuf: IntArray? = null   // 0.7.8: один буфер ARGB на весь экспорт (кодировщик читает его сразу)
@@ -10392,7 +10543,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 file.parentFile?.mkdirs()
-                val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = exportRange())
+                val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = exportRange(), exportW = w, exportH = h)
                 com.vibetoon.domain.export.ExportFiles.write(file) { out ->
                     java.util.zip.ZipOutputStream(out).use { zip ->
                         val base = safeName(_projectName.value)
@@ -10447,7 +10598,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 file.parentFile?.mkdirs()
                 val range = exportRange()
-                val sceneAt = buildSceneAt(outFps, symCache = prerenderSymbols(), range = range)
+                val sceneAt = buildSceneAt(outFps, symCache = prerenderSymbols(), range = range, exportW = w, exportH = h)
                 val audioStart = range?.start ?: 0
                 val audioLen = range?.length ?: st.durationFrames
                 val audioStatus = if (withAudio) exportAudioStatus() else null
@@ -16820,6 +16971,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val r = (sp.size / 2f).coerceIn(2f, 160f)
             var dirty: com.vibetoon.domain.raster.IRect? = null
             var pushed: com.vibetoon.domain.raster.IRect? = null
+            var fresh: com.vibetoon.domain.raster.IRect? = null   // 0.8.34: изменено с прошлого показа
             var lastX = Float.NaN; var lastY = 0f
             var lastPush = 0L
             fun rectBytes(src: ByteArray, rc: com.vibetoon.domain.raster.IRect): ByteArray {
@@ -16844,15 +16996,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val sdx = dx / steps; val sdy = dy / steps
                     for (i in 1..steps) {
                         val rc = com.vibetoon.domain.raster.RasterMath.smudgeStep(lp.bytes, 8, lp.w, lp.h, lastX + sdx * i, lastY + sdy * i, r, sdx, sdy, sp.strength)
-                        if (rc != null) dirty = com.vibetoon.domain.raster.RasterMath.union(dirty, rc)
+                        if (rc != null) { dirty = com.vibetoon.domain.raster.RasterMath.union(dirty, rc); fresh = com.vibetoon.domain.raster.RasterMath.union(fresh, rc) }
                     }
                     lastX = pt[0]; lastY = pt[1]
+                    // 0.8.34: показ - раз в кадр и только участка, изменённого с прошлого показа (SmudgePreview). Раньше раз
+                    // в 45 мс уходил весь прямоугольник штриха от его начала: на длинном мазке - почти весь слой за раз,
+                    // показ отставал от пера, а мазок выглядел рваным до отпускания.
                     val now = SystemClock.uptimeMillis()
-                    val d = dirty
-                    if (d != null && now - lastPush > 45) {
+                    val d = fresh
+                    if (d != null && com.vibetoon.domain.raster.SmudgePreview.due(lastPush, now)) {
                         lastPush = now
                         view?.paintRestore(id, d.x, d.y, d.w, d.h, shownBytes(d)) { }
                         pushed = d
+                        fresh = null
                     }
                 }
             }
@@ -23392,7 +23548,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Строит функцию «номер кадра результата -> сцена» (копии данных проекта: можно звать из любого потока). */
     private fun buildSceneAt(fps: Int, onlyLayers: Set<Int>? = null, symbol: Int? = null,
                              symCache: com.vibetoon.domain.project.ExportSymbolForms.Set = com.vibetoon.domain.project.ExportSymbolForms.Set.EMPTY,
-                             range: com.vibetoon.domain.anim.SceneRange? = null): (Int) -> SceneData {
+                             range: com.vibetoon.domain.anim.SceneRange? = null, exportW: Int = 0, exportH: Int = 0): (Int) -> SceneData {
         val outsideIds: Set<Int> = if (onlyLayers == null) emptySet() else layers.filter { it.kind == LayerKind.LAYER && it.id !in onlyLayers }.map { it.id }.toSet()
         val st = _animation.value.settings
         val anim = _animation.value
@@ -23449,7 +23605,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Пакет 29: видео-слои - кадр источника на каждом кадре экспорта (раньше весь ролик стоял один кадр)
         val videoExp = if (shadow || pidExp == null) emptyList() else media.filter { it.kind == MediaKind.VIDEO && it.id !in hiddenExp && it.id !in outsideIds }
             .map { Triple(it, clipOf(it.id), projects.mediaFile(pidExp, it.file.removePrefix("assets/"))) }
-        val session = if (shadow) null else ExportSession(maxOf(cw, ch)).also { synchronized(exportSessions) { exportSessions += it } }
+        val session = if (shadow) null else ExportSession(com.vibetoon.domain.export.ExportVideo.sessionLongSide(cw, ch, exportW, exportH)).also { synchronized(exportSessions) { exportSessions += it } }
         val sceneRange = if (symbol == null) range else null   // пакет 9: экспорт только текущей сцены
         val exportDeformCache = com.vibetoon.domain.render.DeformCache()   // спринт 43: свой кэш сеток у экспорта
         val cropsExp = com.vibetoon.domain.render.CropGeometry.table(layerProps)   // спринт 45/46: обрезка слоёв - как на холсте (геометрия и текстура)
@@ -23650,7 +23806,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val range = exportRange()
-                val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = range)
+                val sceneAt = buildSceneAt(fps, symCache = prerenderSymbols(), range = range, exportW = w, exportH = h)
                 // Пакет 12: снимок звука на момент запуска (дорожки, клипы, громкость, «Без звука»); отрезок - как у картинки
                 val audioStart = range?.start ?: 0
                 val audioLen = range?.length ?: st.durationFrames
@@ -23660,9 +23816,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // звук был, но подготовить его не удалось - не молчим, а говорим об этом в итоге
                 val audioProblem = if (audioStatus?.ready == true && audioSrc.isEmpty()) "Звук не удалось подготовить (файл не декодируется) - видео сохранено без звука" else null
                 val compatible = getApplication<Application>().getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).getBoolean("compatible_video_export", false)
+                // 0.8.34: кадр с видимым слоем без текстуры (нехватка памяти GPU) - догрузка и повтор, итог - явной строкой
+                val completeness = com.vibetoon.domain.export.ExportCompleteness()
                 view.exportVideo(
                     ExportSpec(w, h, fps, frames, file, compatible, plan.codec, plan.rateHint, plan.bitrate), bg, sceneAt,
-                    onProgress = { _export.value = ExportUi.Running(it, frames) }, cancel = cancel
+                    onProgress = { _export.value = ExportUi.Running(it, frames) }, cancel = cancel,
+                    completeness = completeness, onMissing = { n -> onExportFrameMissing(n) }
                 ) { result ->
                     viewModelScope.launch {
                         runCatching { restoreAfterExport() }
@@ -23687,7 +23846,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     note = if (added.isSuccess) "Со звуком: AAC, стерео 44,1 кГц" else "Звук добавить не удалось - видео сохранено без звука"
                                 }
                                 val gallerySaved = withContext(Dispatchers.IO) { saveToGallery(file, "video/mp4") }
-                                _export.value = ExportUi.Done(file, gallerySaved, exportGpuNote(listOfNotNull(codecNote, planNote, note).joinToString("\n")))
+                                if (completeness.retriedFrames > 0) Log.i("VT/Export", "frames redrawn for textures: ${completeness.retriedFrames}, incomplete: ${completeness.incompleteFrames}, waited ${completeness.waitedMs} ms")
+                                _export.value = ExportUi.Done(file, gallerySaved, exportGpuNote(listOfNotNull(codecNote, planNote, note, completeness.note()).joinToString("\n")))
                             } catch (t: kotlinx.coroutines.CancellationException) {
                                 _export.value = ExportUi.Idle; throw t
                             } catch (t: Exception) {

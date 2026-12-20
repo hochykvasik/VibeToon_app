@@ -233,6 +233,18 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.34: ElementInsert.fitClip и кости, PsdSplit, GroupRescale, BlockMove, смазка, кэш эффектов группы, ExportCompleteness
+
+Новых полей `BrushExtras` и ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 114 / `versionName` "0.8.34".
+
+- **Элементы:** `ElementInsert.fitClip(c, srcDuration, dstDuration, extendable)` — плашка с `end == srcDuration` (не цикл, не видео/звук) продлевается до конца проекта, затем `Clip.clamped`; кости в `plan` сдвигаются на `(offX, offY)` корневой группы. `ElementInsertPerf.directUpload(w, h, MediaImporter.MAX_SIDE)`, `ElementInsertPerf.Timer` (`mark`, `report`). `insertElement`: `UiState.Rendering(i, n)`, отмена при `projectId != pid || closing`, `RenderNative.uploadBitmapIfCurrent` для запечённых PSD (id в `preUploaded`, при откате — `releaseTextures`).
+- **Таймлайн:** `domain/anim/PsdSplit` (`isPsdLeaf`, `unchanged`); `splitSelected` → асинхронное чтение пикселей (`readLayer`, `psdDupBusy`) → `applySplit` (одна `checkpoint("split", force = true)`, `cloneLayerState(..., psd = true)`). `domain/anim/GroupRescale` (`mapFrame`, `rescale`, `Origin`); `dragGroupEdge` с содержимым — `groupRescaleClips(id)` (потомки + ворота, без заблокированных), снимок `groupDrag`; пустая группа — `GroupSpan.trimGate`.
+- **Слои:** `domain/model/BlockMove.moves/result`; `MainViewModel.moveSelectionStep(up)`; `CompactLayersColumn` — `moveSelectionStep`, `groupSelected()`.
+- **Смазка:** `RasterMath.smudgeStep` — билинейная выборка, округление; `domain/raster/SmudgePreview` (`INTERVAL_MS` 16); `pxSmudgeDown` показывает `fresh` (участок с прошлого показа).
+- **Рендер:** `render/GroupFxCachePolicy.h` (`cacheable`, `minLayers` 1 с эффектами, `eligible`, `withEffects`); `Renderer::keepGroupEntry`; результат `runGroupEffects` хранится в `groupCache_`. `render/BlurTapPolicy.h`: выборок `clamp(ceil(r²·0,15625), 40, 160)`, шейдер `blurAt` — цикл до 160 с `break`.
+- **Экспорт:** `domain/export/ExportCompleteness` (`FRAME_WAIT_MS` 3000, `TOTAL_WAIT_MS` 30000, `SHORT_WAIT_MS` 250, `note()`); `VtGLSurfaceView.awaitComplete` по `frameStats[5]` в `readFrame`/`drawFrame`; `MainViewModel.onExportFrameMissing` → `reloadNonResident(includeSymbolMembers = true)`. `ExportVideo.sessionLongSide(canvasW, canvasH, exportW, exportH)` в `buildSceneAt` (GIF, PNG-zip, MOV, MP4).
+- **CI:** нативные `GroupFxCachePolicyTest`, `BlurTapPolicyTest` (64 и 32 бита). **Переводы:** +4 строки, всего 4143. **Тесты:** `Release0834Test`.
+
 #### 0.8.33: ElementInsertPerf, сглаживание ключей физики, пипетка и перо, рамка выделения пальцем, кадры, портретная раскладка, окно «Слои», стекло, каталог кистей
 
 Новых полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Новые ключи настроек: `long_press_picker_stylus` (по умолчанию `false`), `glass_on` (`Glass.PREF_ON`, `true`), `glass_radius` (`Glass.PREF_RADIUS`, 48) — в `AppSettings`, попадают в резервную копию; `vt_app`: `layers_win_detached`, `layers_win_frame` (`FloatPanel.PREF_*`, формат `v1;x;y;w;h;угол`). `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 113 / `versionName` "0.8.33".

@@ -4089,6 +4089,10 @@ under the canvas, phone in portrait|画布下方，竖屏手机
 under the canvas|画布下方
 compact layers panel|紧凑图层面板
 full panel on a phone|手机上的完整面板
+Not enough GPU memory: in {} frames (from frame {}) up to {} layers were not shown. Hide unneeded layers or lower the resolution and export again|GPU 内存不足：{} 帧中（从第 {} 帧起）最多 {} 个图层未显示。请隐藏不需要的图层或降低分辨率后重新导出
+You can split images, video, text, audio and PSD layers|可以剪切图片、视频、文字、音频和 PSD 图层
+The PSD layer is not loaded yet or has changed - try again|PSD 图层尚未加载或已更改——请重试
+Combine into a group|合并为组
 """
 
 ZH_BY_RU = r"""

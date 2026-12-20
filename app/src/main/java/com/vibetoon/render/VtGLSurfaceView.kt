@@ -303,11 +303,12 @@ class VtRenderer(
     /** Начинает экспорт MP4 (только из GL-потока). Дальше VtGLSurfaceView вызывает [exportStep] по задаче на кадр. */
     fun startExport(
         spec: ExportSpec, background: Int, sceneAt: (Int) -> SceneData, onProgress: (Int) -> Unit,
-        cancel: java.util.concurrent.atomic.AtomicBoolean, interrupted: () -> Boolean, onDone: (Result<Unit>) -> Unit
+        cancel: java.util.concurrent.atomic.AtomicBoolean, interrupted: () -> Boolean,
+        completeness: com.vibetoon.domain.export.ExportCompleteness, onMissing: (Int) -> Unit, onDone: (Result<Unit>) -> Unit
     ) {
         if (handle == 0L || exportJob != null) { onDone(Result.failure(IllegalStateException("Рендерер не готов"))); return }
         exportJob = Mp4ExportJob(spec, sceneAt, onProgress, cancel, { r -> finishExport(); onDone(r) }) { job, yuv ->
-            VideoExporter.sink(spec, exportHooks(job, background, interrupted), cancel, interrupted, yuv)
+            VideoExporter.sink(spec, exportHooks(job, background, interrupted, completeness, onMissing), cancel, interrupted, yuv)
         }
     }
 
@@ -320,7 +321,38 @@ class VtRenderer(
         deferredViewport = null
     }
 
-    private fun exportHooks(job: Mp4ExportJob, background: Int, interrupted: () -> Boolean) = object : ExportHooks {
+    /**
+     * 0.8.34: кадр нарисован - у видимых слоёв есть текстуры? Нет - ViewModel догружает вытесненные ([onMissing]), кадр
+     * рисуется заново ([redraw]) до [com.vibetoon.domain.export.ExportCompleteness.frameWaitMs]; не дождались - кадр
+     * записывается неполным и попадает в итог экспорта. false - пауза/отмена (кадр не записывается и повторится).
+     */
+    private inline fun awaitComplete(
+        index: Int, job: Mp4ExportJob, interrupted: () -> Boolean,
+        completeness: com.vibetoon.domain.export.ExportCompleteness, onMissing: (Int) -> Unit, redraw: () -> Unit
+    ): Boolean {
+        val gate = com.vibetoon.domain.export.ExportCompleteness
+        var asked = false
+        while (true) {
+            val missing = gate.missingOf(RenderNative.frameStats(handle))
+            when (completeness.onFrame(index, missing, android.os.SystemClock.uptimeMillis())) {
+                com.vibetoon.domain.export.ExportCompleteness.Decision.ACCEPT -> return true
+                com.vibetoon.domain.export.ExportCompleteness.Decision.ACCEPT_INCOMPLETE -> {
+                    Log.w("VT/Export", "export frame $index: $missing visible layers without texture (GPU memory) - written incomplete")
+                    return true
+                }
+                com.vibetoon.domain.export.ExportCompleteness.Decision.RETRY -> {
+                    if (!asked) { asked = true; onMissing(missing) }
+                    pollTextureEvents()
+                    if (job.cancel.get() || interrupted()) return false
+                    Thread.sleep(gate.RETRY_SLEEP_MS)
+                    redraw()
+                }
+            }
+        }
+    }
+
+    private fun exportHooks(job: Mp4ExportJob, background: Int, interrupted: () -> Boolean,
+                            completeness: com.vibetoon.domain.export.ExportCompleteness, onMissing: (Int) -> Unit) = object : ExportHooks {
         override fun begin(width: Int, height: Int) {
             RenderNative.beginExport(handle, width, height)
             RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.opaque(background))
@@ -334,7 +366,12 @@ class VtRenderer(
             s.beforeDraw?.invoke()   // пакет 29: картинки именно этого кадра - прямо перед его отрисовкой
             RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.opaque(s.backgroundOverride ?: background, background))
             RenderNative.setSelection(handle, null)
-            return RenderNative.captureFrame(handle, width, height, false, 0).also { pollTextureEvents() }
+            var frame = RenderNative.captureFrame(handle, width, height, false, 0).also { pollTextureEvents() }
+            // 0.8.34: снимок с недостающими слоями (нехватка памяти GPU) - догрузка и повтор, затем явная строка в итоге
+            if (frame != null && !awaitComplete(index, job, interrupted, completeness, onMissing) {
+                    frame = RenderNative.captureFrame(handle, width, height, false, 0) ?: frame
+                }) return null
+            return frame
         }
 
         override fun drawFrame(index: Int): Boolean {
@@ -349,7 +386,11 @@ class VtRenderer(
                 if (job.cancel.get() || interrupted()) { pollTextureEvents(); return false }
             }
             pollTextureEvents()
-            return true
+            // 0.8.34: видимый слой без текстуры (вытеснен при нехватке памяти GPU) больше не пропадает из файла молча
+            return awaitComplete(index, job, interrupted, completeness, onMissing) {
+                var g = 0
+                while (RenderNative.drawFrame(handle) && g++ < 500) { if (job.cancel.get() || interrupted()) break }
+            }
         }
 
         override fun end() {
@@ -922,7 +963,9 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
      */
     fun exportVideo(
         spec: ExportSpec, background: Int, sceneAt: (Int) -> SceneData,
-        onProgress: (Int) -> Unit, cancel: java.util.concurrent.atomic.AtomicBoolean, onDone: (Result<Unit>) -> Unit
+        onProgress: (Int) -> Unit, cancel: java.util.concurrent.atomic.AtomicBoolean,
+        completeness: com.vibetoon.domain.export.ExportCompleteness = com.vibetoon.domain.export.ExportCompleteness(),
+        onMissing: (Int) -> Unit, onDone: (Result<Unit>) -> Unit
     ) {
         exportActive = true
         // спринт 56: итог доставляется ровно один раз - из GL-потока (готово/ошибка/отмена) или при закрытии вида
@@ -937,7 +980,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         }
         queueEvent {
             if (!surfacePaused) rememberEgl()   // спринт 41: контекст для продолжения в фоне
-            vtRenderer.startExport(spec, background, sceneAt, onProgress, cancel, { exportInterrupted() }) { r ->
+            vtRenderer.startExport(spec, background, sceneAt, onProgress, cancel, { exportInterrupted() }, completeness, onMissing) { r ->
                 exportActive = false
                 exportAbandon = null
                 setParked(false)

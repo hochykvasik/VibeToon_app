@@ -272,7 +272,7 @@ class Release0833Test {
         val shell = src("ui/shell/EditorShell.kt")
         val compact = body(shell, "private fun CompactLayersColumn(")
         assertTrue(compact.contains("vm.toggleSelect(id)"))
-        assertTrue(compact.contains("vm.moveLayerStep(id, true)"))
+        assertTrue(compact.contains("vm.moveSelectionStep(true)"))   // 0.8.34: шаг блока выделенных одной записью Undo
         assertFalse("смена вида не сбрасывает выделение", compact.contains("selectLayer(null)"))
     }
 

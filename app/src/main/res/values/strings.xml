@@ -4140,4 +4140,8 @@
     <string name="ui_under_the_canvas">под холстом</string>
     <string name="ui_compact_layers_panel">компактная панель слоёв</string>
     <string name="ui_full_panel_on_a_phone">полная панель на телефоне</string>
+    <string name="ui_not_enough_gpu_memory_in_frames_from">Не хватило памяти GPU: в {} кадрах (с кадра {}) не показаны до {} слоёв. Скройте лишние слои или уменьшите разрешение и повторите экспорт</string>
+    <string name="ui_you_can_split_images_video_text_audi">Разрезать можно картинки, видео, текст, аудио и слои PSD</string>
+    <string name="ui_the_psd_layer_is_not_loaded_yet_or_h">Слой PSD ещё не загружен или изменился - повторите</string>
+    <string name="ui_combine_into_a_group">Объединить в группу</string>
 </resources>

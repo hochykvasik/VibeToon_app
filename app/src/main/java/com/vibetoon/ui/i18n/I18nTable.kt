@@ -3734,6 +3734,9 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "под холстом" to R.string.ui_under_the_canvas,
     "компактная панель слоёв" to R.string.ui_compact_layers_panel,
     "полная панель на телефоне" to R.string.ui_full_panel_on_a_phone,
+    "Разрезать можно картинки, видео, текст, аудио и слои PSD" to R.string.ui_you_can_split_images_video_text_audi,
+    "Слой PSD ещё не загружен или изменился - повторите" to R.string.ui_the_psd_layer_is_not_loaded_yet_or_h,
+    "Объединить в группу" to R.string.ui_combine_into_a_group,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3746,6 +3749,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Кисть\\ «(.+?)»\\ импортирована\\ без\\ текстуры:\\ её\\ нет\\ в\\ QR\\-коде\\ и\\ на\\ этом\\ устройстве\\.\\ Загрузите\\ пакет\\ \\.vtbrush\\ с\\ этой\\ кистью,\\ чтобы\\ получить\\ текстуру\$" to R.string.ui_brush_was_imported_without_its_textu,
     "^На\\ том\\ же\\ месте\\ ещё\\ экземпляров\\ этого\\ символа:\\ (.+?)\\.\\ Каждый\\ показывает\\ свою\\ форму\\ \\-\\ лишний\\ удалите\\ или\\ скройте,\\ иначе\\ видны\\ две\\ формы\\ сразу\\.\$" to R.string.ui_more_instances_of_this_symbol_at_the,
     "^Текстуры\\ уменьшены\\ до\\ (.+?)\\ px,\\ чтобы\\ поместиться\\ в\\ QR\\-код:\\ форма\\ штампа\\ и\\ узор\\ сохранятся,\\ но\\ станут\\ мягче\\.\\ Полное\\ качество\\ \\-\\ пакет\\ \\.vtbrush\$" to R.string.ui_textures_were_reduced_to_px_to_fit_i,
+    "^Не\\ хватило\\ памяти\\ GPU:\\ в\\ (.+?)\\ кадрах\\ \\(с\\ кадра\\ (.+?)\\)\\ не\\ показаны\\ до\\ (.+?)\\ слоёв\\.\\ Скройте\\ лишние\\ слои\\ или\\ уменьшите\\ разрешение\\ и\\ повторите\\ экспорт\$" to R.string.ui_not_enough_gpu_memory_in_frames_from,
     "^Текстура\\ не\\ поместилась\\ в\\ QR\\-код\\ \\((.+?)\\):\\ получатель\\ увидит\\ кисть\\ без\\ неё\\.\\ Чтобы\\ передать\\ кисть\\ с\\ текстурой,\\ отправьте\\ пакет\\ \\.vtbrush\$" to R.string.ui_the_texture_did_not_fit_in_the_qr_co,
     "^Кадр\\ запечён\\ в\\ новый\\ слой\\ «(.+?)»\\.\\ Исходные\\ слои\\ скрыты,\\ но\\ не\\ изменены:\\ анимация\\ и\\ остальные\\ кадры\\ сохранены\\ \\(Undo\\ уберёт\\ копию\\)\$" to R.string.ui_frame_baked_into_the_new_layer_the_s,
     "^Сетка\\ этого\\ слоя\\ \\-\\ на\\ рисунке\\ кадра\\ (.+?)\\.\\ Перейдите\\ к\\ нему\\ или\\ нажмите\\ «Авто\\-сетка»,\\ чтобы\\ перенести\\ сетку\\ на\\ этот\\ рисунок\$" to R.string.ui_this_layer_s_mesh_is_on_the_drawing_,
@@ -4136,10 +4140,10 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Рисунок\\ (.+?)\$" to R.string.ui_drawing_2,
     "^Фигура:\\ (.+?)\$" to R.string.ui_shape,
     "^Символ:\\ (.+?)\$" to R.string.ui_symbol_3,
-    "^Группа:\\ (.+?)\$" to R.string.ui_group_4,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Группа:\\ (.+?)\$" to R.string.ui_group_4,
     "^Ключей:\\ (.+?)\$" to R.string.ui_keys_2,
     "^(.+?)\\ \\(копия\\)\$" to R.string.ui_copy_2,
     "^(.+?)\\ \\ \\(свой\\)\$" to R.string.ui_custom_2,
@@ -4178,7 +4182,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7408).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7414).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
