@@ -172,12 +172,19 @@ class VtRenderer(
     }
 
     /** Снимок кадра: при [scene] != null временно подставляет её, потом возвращает прежнюю. Только из GL-потока. */
+    /** 0.8.35: число видимых слоёв без текстуры в последнем снимке [capture] (только GL-поток). */
+    var lastCaptureMissing = 0
+        private set
+
     fun capture(scene: SceneData?, width: Int, height: Int, transparent: Boolean, background: Int, flags: Int = 0): ByteArray? {
+        lastCaptureMissing = 0
         if (handle == 0L || exportJob != null) return null   // посреди экспорта MP4 сцена и вид заняты им
         if (scene != null) { applyScene(scene); scene.beforeDraw?.invoke() } else ensureEditorScene()
         // 0.3.9: прозрачный фон проекта в снимке без альфы - определённая заливка, а не серый цвет подложки редактора
         RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.forCapture(scene?.backgroundOverride ?: background, transparent, background))
         val r = RenderNative.captureFrame(handle, width, height, transparent, flags)
+        // 0.8.35: видимых слоёв без текстуры в этом снимке (полнота кадров GIF/PNG/MOV, как у MP4 в 0.8.34)
+        lastCaptureMissing = com.vibetoon.domain.export.ExportCompleteness.missingOf(RenderNative.frameStats(handle))
         pollTextureEvents()
         // спринт 55: сцена редактора возвращается лениво - перед следующим кадром или hit-test. Снимки форм во время
         // Play идут подряд: раньше после каждого вся сцена редактора заново уходила через JNI
@@ -940,6 +947,20 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
             if (mustPark() || (surfacePaused && !ensureBackgroundCurrent())) { callback(null); return@queueEvent }
             if (!surfacePaused) rememberEgl()
             callback(vtRenderer.capture(scene, width, height, transparent, background, flags)); requestRender()
+        }
+    }
+
+    /**
+     * 0.8.35: снимок для экспорта GIF/PNG/MOV: байты и число видимых слоёв без текстуры в этом же снимке (вытеснены при
+     * нехватке памяти GPU) - ViewModel догружает их и снимает кадр заново (ExportCompleteness), как экспорт MP4.
+     */
+    fun captureWithStats(scene: SceneData?, width: Int, height: Int, transparent: Boolean, background: Int, callback: (ByteArray?, Int) -> Unit) {
+        if (mustPark()) { callback(null, 0); return }
+        queueEvent {
+            if (mustPark() || (surfacePaused && !ensureBackgroundCurrent())) { callback(null, 0); return@queueEvent }
+            if (!surfacePaused) rememberEgl()
+            val r = vtRenderer.capture(scene, width, height, transparent, background, 0)
+            callback(r, vtRenderer.lastCaptureMissing); requestRender()
         }
     }
 

@@ -29,16 +29,20 @@ fun AlertDialog(
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties()
 ) {
+    // 0.8.35: то же матовое стекло, что у AdaptiveDialog (одно оформление у всех окон-диалогов): система размывает фон
+    // под окном (API 31+), заливка - цвет окна с плотностью стекла; заголовок и текст - контрастные цвета схемы
+    val glass = com.vibetoon.ui.shell.rememberGlassSpec()
+    val fill = if (containerColor == AlertDialogDefaults.containerColor) containerColor.copy(alpha = glass.fillAlpha) else containerColor
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
+        confirmButton = { com.vibetoon.ui.shell.GlassWindowSetup(glass); confirmButton() },
         modifier = modifier.motionAppear(),
         dismissButton = dismissButton,
         icon = icon,
         title = title,
         text = text,
         shape = shape,
-        containerColor = containerColor,
+        containerColor = fill,
         iconContentColor = iconContentColor,
         titleContentColor = titleContentColor,
         textContentColor = textContentColor,

@@ -68,6 +68,9 @@ fun AdaptiveDialog(
                 shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp,
                 // 0.8.33: со стеклом - полупрозрачная заливка темы поверх размытия (текст и значки - резкие, в самом окне)
                 color = MaterialTheme.colorScheme.surface.copy(alpha = glass.fillAlpha),
+                // 0.8.35: цвет содержимого - явно onSurface. Заливка с альфой - не цвет схемы, и contentColorFor отдавал
+                // LocalContentColor снаружи (по умолчанию чёрный): чёрный текст на тёмном стекле (см. Glass)
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.widthIn(max = minOf(maxWidth, this.maxWidth)).fillMaxWidth()
                     .heightIn(max = this.maxHeight)
                     // тап по самому окну не закрывает его

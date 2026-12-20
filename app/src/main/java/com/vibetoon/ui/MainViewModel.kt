@@ -10500,6 +10500,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
         val file = projects.fileOf(pid, "exports/${safeName(_projectName.value)}-$stamp-${java.util.UUID.randomUUID().toString().take(8)}.gif")
         _export.value = ExportUi.Running(0, frames)
+        val completeness = com.vibetoon.domain.export.ExportCompleteness()   // 0.8.35: полнота кадров GIF
         viewModelScope.launch {
             try {
                 file.parentFile?.mkdirs()
@@ -10510,14 +10511,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     for (i in 0 until frames) {
                         if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                         val scene = withContext(Dispatchers.Default) { sceneAt(i) }
-                        val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
+                        val bytes = captureExportFrame(scene, transparent, w, h, cancel, i, completeness) ?: error("Не удалось снять кадр $i")
                         withContext(Dispatchers.Default) { enc.addFrame(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }) }
                         _export.value = ExportUi.Running(i + 1, frames)
                     }
                     enc.finish()
                 }
                 val gallerySaved = withContext(Dispatchers.IO) { saveToGallery(file, "image/gif") }
-                _export.value = ExportUi.Done(file, gallerySaved, exportGpuNote(null))
+                _export.value = ExportUi.Done(file, gallerySaved, exportGpuNote(completeness.note()))
             } catch (t: kotlinx.coroutines.CancellationException) {
                 file.delete(); _export.value = ExportUi.Idle
             } catch (t: Throwable) {
@@ -10540,6 +10541,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
         val file = projects.fileOf(pid, "exports/${safeName(_projectName.value)}-$stamp-${java.util.UUID.randomUUID().toString().take(8)}-png.zip")
         _export.value = ExportUi.Running(0, frames)
+        val completeness = com.vibetoon.domain.export.ExportCompleteness()   // 0.8.35: полнота кадров PNG-последовательности
         viewModelScope.launch {
             try {
                 file.parentFile?.mkdirs()
@@ -10551,7 +10553,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         for (i in 0 until frames) {
                             if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                             val scene = withContext(Dispatchers.Default) { sceneAt(i) }
-                            val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
+                            val bytes = captureExportFrame(scene, transparent, w, h, cancel, i, completeness) ?: error("Не удалось снять кадр $i")
                             withContext(Dispatchers.Default) {
                                 val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }, w, h, android.graphics.Bitmap.Config.ARGB_8888)
                                 try {
@@ -10564,7 +10566,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 }
-                _export.value = ExportUi.Done(file, note = exportGpuNote(null))
+                _export.value = ExportUi.Done(file, note = exportGpuNote(completeness.note()))
             } catch (t: kotlinx.coroutines.CancellationException) {
                 file.delete(); _export.value = ExportUi.Idle
             } catch (t: Throwable) {
@@ -10593,6 +10595,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
         val file = projects.fileOf(pid, "exports/${safeName(_projectName.value)}-$stamp-${java.util.UUID.randomUUID().toString().take(8)}.mov")
         _export.value = ExportUi.Running(0, frames)
+        val completeness = com.vibetoon.domain.export.ExportCompleteness()   // 0.8.35: полнота кадров MOV (альфа)
         viewModelScope.launch {
             var writer: com.vibetoon.domain.export.MovWriter? = null
             try {
@@ -10612,7 +10615,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 for (i in 0 until frames) {
                     if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
                     val scene = withContext(Dispatchers.Default) { sceneAt(i) }
-                    val bytes = captureExportFrame(scene, transparent, w, h, cancel) ?: error("Не удалось снять кадр $i")
+                    val bytes = captureExportFrame(scene, transparent, w, h, cancel, i, completeness) ?: error("Не удалось снять кадр $i")
                     withContext(Dispatchers.Default) {
                         val bmp = android.graphics.Bitmap.createBitmap(captureArgb(bytes, w, h, argbBuf).also { argbBuf = it }, w, h, android.graphics.Bitmap.Config.ARGB_8888)
                         val png = try {
@@ -10635,7 +10638,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else -> null
                 }
                 val alpha = if (transparent) "MOV с альфа-каналом (PNG без потерь): откройте в After Effects, Premiere, Final Cut или DaVinci Resolve" else null
-                _export.value = ExportUi.Done(file, gallerySaved, exportGpuNote(listOfNotNull(alpha, sound).joinToString("\n").ifEmpty { null }))
+                _export.value = ExportUi.Done(file, gallerySaved, exportGpuNote(listOfNotNull(alpha, sound, completeness.note()).joinToString("\n").ifEmpty { null }))
             } catch (t: kotlinx.coroutines.CancellationException) {
                 writer?.abort(); file.delete(); _export.value = ExportUi.Idle
             } catch (t: Throwable) {
@@ -13276,7 +13279,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun requestBrushPreviews() {
         val view = RenderHost.view ?: return
-        val w = 256; val h = 64
+        val w = com.vibetoon.domain.ui.BrushMenuSpec.PREVIEW_W_PX; val h = com.vibetoon.domain.ui.BrushMenuSpec.PREVIEW_H_PX   // 0.8.35: пропорции карточки
         if (!customBrushesLoaded) reloadCustomBrushes()
         val tex = _customTextures.value
         for (pr in BrushPresets.all() + _customBrushes.value) {
@@ -13471,6 +13474,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         stabilizer = null
         _livePressure.value = null
         paintUpCore()
+        penLatency.summary()?.let { Log.i("VT/Pen", it) }   // 0.8.35: задержка пера за штрих
+        penLatency.reset(); penClock.reset()
     }
 
     /** Слой, на котором рисуем: выбранная картинка (в том числе созданная кнопкой «Новый слой») или слой PSD; текст и видео - нет. */
@@ -13532,8 +13537,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun sendDabs(d: FloatArray) {
         if (d.isEmpty()) return
+        penLatency.dabs(d.size / DabStroker.STRIDE)
         RenderHost.view?.paintDabs(d, d.size / DabStroker.STRIDE)
     }
+
+    /** 0.8.35: получатель штампов штриха (DabStroker.addInto): пакет GL копирует их сразу. */
+    private val dabSink = DabStroker.DabSink { buf, n -> penLatency.dabs(n); RenderHost.view?.paintDabs(buf, n) }
+
+    /** 0.8.35: диагностика задержки пера за штрих (журнал VT/Pen при отпускании). */
+    private val penLatency = com.vibetoon.domain.input.PenLatency()
+
+    /** 0.8.35: событие пера/пальца с временем [eventTimeMs] (MotionEvent) и [points] точками пришло в обработку. */
+    fun penEvent(eventTimeMs: Long, points: Int) {
+        penLatency.event(eventTimeMs, SystemClock.uptimeMillis(), points)
+        penClock.event(eventTimeMs, points)
+    }
+
+    /** 0.8.35: время каждой точки штриха (исторические точки пачки - между прошлым и текущим событием), см. PenClock. */
+    private val penClock = com.vibetoon.domain.input.PenClock()
 
     /**
      * 0.4.3 (оптимизация штриха): масштаб «пиксель слоя → экран» для кружка кисти считается заново только когда сменились
@@ -13990,7 +14011,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             emitGuided(gs.begin(com.vibetoon.domain.paint.DrawingGuides.Point(c0.first, c0.second)), q, size, pressure)
         } else if (!_gradientMode.value && _rulerMode.value == com.vibetoon.domain.paint.RulerPath.Mode.OFF) {
             applyTilt(st)
-            sendDabs(st.begin(p.first * size[0], p.second * size[1], pressure, SystemClock.uptimeMillis()))
+            penClock.reset()   // 0.8.35: время точек штриха - от событий пера этого касания
+            sendDabs(st.begin(p.first * size[0], p.second * size[1], pressure, penClock.next(SystemClock.uptimeMillis())))
         }
         cursorPressure = pressure   // 0.8.1: круг курсора по нажиму
         updatePaintCursor(sx, sy, q, params)
@@ -14048,7 +14070,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         recordShapePoint(sx, sy, pressure)
-        sendDabs(st.add(p.first * strokeSize[0], p.second * strokeSize[1], pressure, SystemClock.uptimeMillis()))
+        // 0.8.35: штампы - в пакет GL прямо из буфера штриха (без нового массива на каждую точку пера)
+        st.addInto(p.first * strokeSize[0], p.second * strokeSize[1], pressure, penClock.next(SystemClock.uptimeMillis()), dabSink)
         updatePaintCursor(sx, sy, q, paintParams(), defer = true)   // 0.4.8: кружок - раз в кадр
     }
 
@@ -14134,6 +14157,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Штрих прерван (второй палец, смена инструмента): слой возвращается к состоянию до штриха. */
     fun paintCancel() {
         stabilizer = null; _livePressure.value = null
+        penLatency.reset(); penClock.reset()   // 0.8.35
         if (guideDrag != null) { guideDrag = null; saveGuides(); return }
         if (vecLayer >= 0) { vectorCancel(); return }
         if (stroker == null) return
@@ -20657,6 +20681,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_padKeySel.value.isNotEmpty() && _keySel.value.isNotEmpty()) _keySel.value = emptySet()
     }
 
+    /**
+     * 0.8.35: «Все ключи контроллера» - контроллеров выделенных ключей (с одного ключа), см. PadKeyEdit.allOfSelection.
+     * Контроллер первого выделенного ключа становится активным (окно 2D показывает его).
+     */
+    fun padSelectAllOfSelection() {
+        if (_playing.value) return
+        val next = com.vibetoon.domain.anim.PadKeyEdit.allOfSelection(_pads.value, _padKeySel.value, _padActive.value)
+        if (next.isEmpty()) return
+        padSelectKeys(next)
+        _padKeySel.value.firstOrNull()?.pad?.let { if (padById(it) != null) padSelect(it) }
+    }
+
     fun padClearKeySel() { if (_padKeySel.value.isNotEmpty()) _padKeySel.value = emptySet() }
 
     /** «Удалить» выделенные ключи 2D (одна запись Undo); точка на плейхеде остаётся на месте. */
@@ -23947,7 +23983,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Пакет 27: кадр GIF/PNG-экспорта. Пока приложение свёрнуто, снимок не делается (поверхность GL снята) - ждём
      * возврата и снимаем тот же кадр; null при активном приложении - настоящая ошибка снимка.
      */
-    private suspend fun captureExportFrame(scene: SceneData?, transparent: Boolean, w: Int, h: Int, cancel: java.util.concurrent.atomic.AtomicBoolean): ByteArray? {
+    /**
+     * 0.8.35: кадр экспорта GIF / PNG-последовательности / MOV с контролем полноты ([completeness], как у MP4 с 0.8.34):
+     * снимок сообщает, сколько видимых слоёв нарисовано без текстуры (вытеснены при нехватке памяти GPU). Тогда
+     * вытесненные догружаются, а кадр снимается заново - не дольше ExportCompleteness.frameWaitMs на кадр и totalWaitMs
+     * на экспорт; не дождались - кадр записывается как есть и учитывается в итоге экспорта (completeness.note()).
+     * Раньше эти форматы писали такой кадр молча: слой, маска или эффект пропадали из файла без сообщения.
+     */
+    private suspend fun captureExportFrame(scene: SceneData?, transparent: Boolean, w: Int, h: Int, cancel: java.util.concurrent.atomic.AtomicBoolean,
+                                           index: Int, completeness: com.vibetoon.domain.export.ExportCompleteness?): ByteArray? {
+        if (completeness == null) return captureExportFramePlain(scene, transparent, w, h, cancel)
+        var asked = false
+        while (true) {
+            while (!glUsable()) {
+                if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
+                kotlinx.coroutines.delay(200)
+            }
+            if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")
+            val shot = captureNowStats(scene, transparent, w, h)
+            if (shot == null) { if (!appBackground) return null; kotlinx.coroutines.delay(200); continue }
+            val (bytes, missing) = shot
+            when (completeness.onFrame(index, missing, SystemClock.uptimeMillis())) {
+                com.vibetoon.domain.export.ExportCompleteness.Decision.ACCEPT -> return bytes
+                com.vibetoon.domain.export.ExportCompleteness.Decision.ACCEPT_INCOMPLETE -> {
+                    Log.w("VT/Export", "export frame $index: $missing visible layers without texture (GPU memory) - written incomplete")
+                    return bytes
+                }
+                com.vibetoon.domain.export.ExportCompleteness.Decision.RETRY -> {
+                    if (!asked) { asked = true; onExportFrameMissing(missing) }
+                    kotlinx.coroutines.delay(com.vibetoon.domain.export.ExportCompleteness.CAPTURE_RETRY_MS)
+                }
+            }
+        }
+    }
+
+    /** Кадр без контроля полноты (прежний вызов). */
+    private suspend fun captureExportFrame(scene: SceneData?, transparent: Boolean, w: Int, h: Int, cancel: java.util.concurrent.atomic.AtomicBoolean): ByteArray? =
+        captureExportFrame(scene, transparent, w, h, cancel, -1, null)
+
+    /** 0.8.35: снимок и число видимых слоёв без текстуры в нём (null - снимок не вышел). */
+    private suspend fun captureNowStats(scene: SceneData?, transparent: Boolean, w: Int, h: Int): Pair<ByteArray, Int>? {
+        if (!glUsable()) return null
+        val view = RenderHost.view ?: return null
+        val bg = meta?.background?.toInt() ?: 0
+        return kotlinx.coroutines.withTimeoutOrNull(20000) {
+            kotlinx.coroutines.suspendCancellableCoroutine<Pair<ByteArray, Int>?> { c ->
+                view.captureWithStats(scene, w, h, transparent, bg) { b, missing -> if (c.isActive) c.resumeWith(Result.success(b?.let { it to missing })) }
+            }
+        }
+    }
+
+    private suspend fun captureExportFramePlain(scene: SceneData?, transparent: Boolean, w: Int, h: Int, cancel: java.util.concurrent.atomic.AtomicBoolean): ByteArray? {
         while (true) {
             while (!glUsable()) {
                 if (cancel.get()) throw java.util.concurrent.CancellationException("cancel")

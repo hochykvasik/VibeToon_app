@@ -180,14 +180,18 @@ class MainActivity : ComponentActivity() {
         com.vibetoon.work.ExportNotices.recoverAfterRestart(applicationContext)
         if (savedInstanceState == null) { handleWorkIntent(intent); handleElementIntent(intent) }
         setContent {
-            // спринт 56: экран больше не пересоздаётся при смене конфигурации - контекст языка пересобирается с ней
+            // спринт 56: экран больше не пересоздаётся при смене конфигурации - контекст языка пересобирается с ней.
+            // 0.8.35: только при смене языка, ночного режима, масштаба шрифта или плотности (LocaleContextKey): поворот
+            // экрана больше не создаёт новый Resources и новый LocalContext для всего дерева (задержка при повороте)
             val sysConfig = LocalConfiguration.current
-            val locCtx = remember(settings.effectiveLang, sysConfig) { localizedContext(this@MainActivity, settings.effectiveLang) }
+            val locKey = com.vibetoon.domain.ui.LocaleContextKey.of(settings.effectiveLang, sysConfig.locales.toLanguageTags(), sysConfig.uiMode, sysConfig.fontScale, sysConfig.densityDpi)
+            val locCtx = remember(locKey) { localizedContext(this@MainActivity, settings.effectiveLang) }
             // Спринт 31: анимации панелей и окон - настройка приложения + системный масштаб анимаций
             val motion = com.vibetoon.ui.motion.rememberMotion(settings.uiAnimations)
             // 0.3.0: масштаб интерфейса - плотность и размер окна в dp пересчитываются вместе (раскладки видят меньше места),
             // минимальная область касания растёт обратно масштабу (на экране не меньше 48 dp)
-            val realCfg = locCtx.resources.configuration
+            // 0.8.35: размеры окна - из текущей конфигурации (меняются при повороте), локаль - из контекста языка
+            val realCfg = remember(sysConfig, locCtx) { android.content.res.Configuration(sysConfig).apply { setLocales(locCtx.resources.configuration.locales) } }
             val uiScale = com.vibetoon.domain.ui.UiScale.effective(settings.uiScalePercent, realCfg.screenWidthDp, realCfg.screenHeightDp)
             val scaledCfg = remember(realCfg, uiScale) {
                 if (uiScale == 1f) realCfg else android.content.res.Configuration(realCfg).apply {

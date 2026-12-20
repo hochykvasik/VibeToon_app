@@ -18,26 +18,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibetoon.domain.ui.BatterySlider
 
 /**
- * 0.8.33: ползунок «батарейкой» ([BatterySlider]) - заливка по значению 0..1, оттенок заливки меняется со значением,
+ * 0.8.33: ползунок «батарейкой» ([BatterySlider]) - заливка по значению 0..1 (0.8.35: цветом акцента темы),
  * подпись - тёмная или светлая по контрасту с заливкой. Тап или протяжка ставят значение по месту касания.
  */
 @Composable
 fun BatteryBar(kind: BatterySlider.Kind, value: Float, text: String, onValue: (Float) -> Unit, modifier: Modifier = Modifier, onFinished: () -> Unit = {}) {
     val t = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
-    val fill = Color(BatterySlider.fillArgb(kind, t))
-    val textColor = if (t >= 0.5f) Color(BatterySlider.textOn(BatterySlider.fillArgb(kind, t))) else MaterialTheme.colorScheme.onSurface
+    // 0.8.35: заливка - акцент темы поверх дорожки (выбор пользователя), подпись - контрастная к тому, что под ней
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val fillArgb = BatterySlider.accentFill(MaterialTheme.colorScheme.primary.toArgb(), track.toArgb(), t)
+    val fill = Color(fillArgb)
+    val textColor = if (t >= 0.5f) Color(BatterySlider.textOn(fillArgb)) else MaterialTheme.colorScheme.onSurface
     val set by rememberUpdatedState(onValue)
     val done by rememberUpdatedState(onFinished)
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier.height(28.dp).clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
+            .background(track)
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), shape)
             .pointerInput(Unit) { detectTapGestures { o -> if (size.width > 0) { set((o.x / size.width).coerceIn(0f, 1f)); done() } } }
             .pointerInput(Unit) {

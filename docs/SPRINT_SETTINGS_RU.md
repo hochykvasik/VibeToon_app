@@ -233,6 +233,21 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.35: Glass-контраст, LocaleContextKey, PadKeyEdit.allOfSelection, QuickReset.layerChanged, KICK_MAX_ACC, полнота MOV/GIF/PNG, BatterySlider.accent*, BrushMenuSpec, PenClock/PenLatency
+
+Новых полей `BrushExtras` и ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 115 / `versionName` "0.8.35".
+
+- **Стекло:** `Glass.GLASS_ALPHA` 0,92, `GLASS_DIM` 0,28; `MIN_TEXT_CONTRAST` 4,5, `MIN_HINT_CONTRAST` 3, `DISABLED_ALPHA` 0,38; `composite`, `luminance`, `contrast`, `worstContrast(text, fill, fillAlpha, textAlpha)` (худший из чёрного и белого фона). `AdaptiveDialog`: `contentColor = onSurface`. `VibeTheme`: `LocalContentColor provides scheme.onBackground`. `ui/motion/AlertDialog`: заливка `containerColor.copy(alpha = glass.fillAlpha)`, `GlassWindowSetup(glass)`.
+- **Поворот:** `domain/ui/LocaleContextKey.of(lang, locales, uiMode, fontScale, densityDpi)` (ночь по `UI_MODE_NIGHT_MASK`, шрифт в тысячных); `MainActivity`: `remember(locKey) { localizedContext(...) }`, `realCfg` — `Configuration(sysConfig)` с локалями контекста.
+- **2D:** `PadKeyEdit.allOfSelection(pads, sel, active)`; `MainViewModel.padSelectAllOfSelection()`; `PadTimelineRow` — долгое нажатие вызывает `padSelect(row.pad)`.
+- **Сброс:** `QuickReset.layerChanged(dx, dy, sxPct, syPct, rotDeg, opPct)`, `target(..., layerChanged, ...)` (6 аргументов); `QuickResetButton` — `Icons.Default.Refresh`.
+- **Физика:** `PhysMath.KICK_MAX_ACC` 120; `PhysCore.step` ограничивает толчок `±KICK_MAX_ACC·dt`.
+- **Экспорт:** `ExportCompleteness.CAPTURE_RETRY_MS` 40, `CHECKED_FORMATS`, `missingOf(frameStats)`; `VtGLSurfaceView.captureWithStats(scene, w, h, transparent, bg, (ByteArray?, Int))`, `lastCaptureMissing`; `MainViewModel.captureExportFrame(..., index, completeness)` + `captureNowStats` в `exportGif`/`exportPngZip`/`exportMov`, `completeness.note()` в итоге.
+- **Ползунки:** `BatterySlider.ACCENT_ALPHA_MIN/MAX` 0,28/0,45, `accentAlpha(t)`, `accentFill(accent, track, t)`; `textOn` считает контраст тёмной подписи с `#111111`. `ScrubBox` и `BatteryBar` — от `colorScheme.primary`.
+- **Кисти:** `domain/ui/BrushMenuSpec` (`PANEL_MAX_DP` 360, `PANEL_MIN_DP` 280, `SECTIONS_DP` 104, `PREVIEW_W/H_PX` 256/64, `PREVIEW_ASPECT`, `panelWidth`, `stretch`); превью карточки `aspectRatio` + `ContentScale.Fit`.
+- **Штрих:** `DabStroker.DabSink`, `addInto(x, y, p, t, sink)` (без копии, кроме хвоста с сужением и отложенного поворота); `domain/input/PenClock` (`event`, `next`, `reset`); `domain/input/PenLatency` (`LATE_MS` 16, `summary`) → `Log.i("VT/Pen")` в `paintUp`; `MainScreen` → `vm.penEvent(c.uptimeMillis, c.historical.size + 1)`.
+- **Тесты:** `Release0835Test`.
+
 #### 0.8.34: ElementInsert.fitClip и кости, PsdSplit, GroupRescale, BlockMove, смазка, кэш эффектов группы, ExportCompleteness
 
 Новых полей `BrushExtras` и ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 114 / `versionName` "0.8.34".

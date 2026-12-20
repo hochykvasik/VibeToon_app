@@ -381,8 +381,36 @@ class DabStroker(private val params: BrushParams) {
     /** Следующая точка касания (в том числе историческая); возвращает новые штампы (возможно, пустой массив). */
     fun add(x: Float, y: Float, pressure: Float, timeMs: Long = -1L): FloatArray {
         if (!started) return begin(x, y, pressure, timeMs)
+        if (!advance(x, y, pressure, timeMs)) return NO_DABS
+        return take()
+    }
+
+    /** 0.8.35: получатель штампов без копии: [buf] действителен только во время вызова (получатель копирует сразу). */
+    fun interface DabSink { fun accept(buf: FloatArray, count: Int) }
+
+    /**
+     * 0.8.35: как [add], но штампы отдаются получателю [sink] прямо из рабочего буфера - без нового FloatArray на каждую
+     * точку пера (120-240 Гц плюс исторические точки). Пакет штампов GL (DabBatch) и так копирует их к себе. Штрихи с
+     * сужением конца и первый штамп, ждущий направления, идут прежним путём (копия) - результат тот же до бита.
+     */
+    fun addInto(x: Float, y: Float, pressure: Float, timeMs: Long, sink: DabSink) {
+        if (!started) { val d = begin(x, y, pressure, timeMs); if (d.isNotEmpty()) sink.accept(d, d.size / STRIDE); return }
+        if (!advance(x, y, pressure, timeMs)) return
+        if (pendingRot) return
+        if (!endTaper) {
+            if (n == 0) return
+            sink.accept(out, n)
+            n = 0
+            return
+        }
+        val d = take()
+        if (d.isNotEmpty()) sink.accept(d, d.size / STRIDE)
+    }
+
+    /** Точка добавлена в сплайн и отрезок разложен на штампы (false - дребезг сенсора, точки нет). */
+    private fun advance(x: Float, y: Float, pressure: Float, timeMs: Long): Boolean {
         val last = ctrl.last()
-        if (hypot(x - last.x, y - last.y) < 0.25f) return NO_DABS   // дребезг сенсора
+        if (hypot(x - last.x, y - last.y) < 0.25f) return false   // дребезг сенсора
         updateSpeed(x, y, timeMs)
         ctrl.add(pt(x, y, pressure))
         val k = ctrl.size
@@ -392,7 +420,7 @@ class DabStroker(private val params: BrushParams) {
             segment(p0, p1, p2, p3)
             if (ctrl.size > 4) ctrl.removeAt(0)
         }
-        return take()
+        return true
     }
 
     /** Конец штриха: дорисовывает последний сегмент (до последней точки). */

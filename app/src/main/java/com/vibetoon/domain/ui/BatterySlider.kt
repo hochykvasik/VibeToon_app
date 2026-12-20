@@ -34,10 +34,25 @@ object BatterySlider {
     /** Подпись на заливке: тёмная или светлая - у какой контраст выше. */
     fun textOn(argb: Int): Int {
         val l = luminance(argb)
-        val dark = (l + 0.05f) / (0.0f + 0.05f)
+        // 0.8.35: контраст тёмной подписи - с её настоящей яркостью (#111111), а не с чёрным: на средних акцентах темы
+        // выбиралась тёмная подпись там, где белая контрастнее
+        val dark = (l + 0.05f) / (luminance(0xFF111111.toInt()) + 0.05f)
         val light = (1f + 0.05f) / (l + 0.05f)
         return if (dark >= light) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
     }
+
+    // ---- 0.8.35: заливка - цвет акцента интерфейса, выбранный пользователем («Внешний вид» -> акцент), без своих оттенков.
+    // В 0.8.33-0.8.34 заливка шла по своей шкале оттенков (бирюзовый -> оранжевый, голубой -> синий) и не совпадала с
+    // темой. Значение показывает только плотность заливки; подпись остаётся контрастной (см. тест контраста).
+
+    /** Непрозрачность акцента в поле-«батарейке» строки кисти (подпись onSurface поверх заливки) при доле [t]. */
+    const val ACCENT_ALPHA_MIN = 0.28f
+    const val ACCENT_ALPHA_MAX = 0.45f
+    fun accentAlpha(t: Float): Float = ACCENT_ALPHA_MIN + (ACCENT_ALPHA_MAX - ACCENT_ALPHA_MIN) * (if (t.isFinite()) t.coerceIn(0f, 1f) else 0f)
+
+    /** Заливка ползунка-«батарейки» (окно «Рисование без панелей»): акцент [accent] поверх дорожки [track], плотнее к большим значениям. */
+    fun accentFill(accent: Int, track: Int, t: Float): Int =
+        Glass.composite(accent, 0.55f + 0.4f * (if (t.isFinite()) t.coerceIn(0f, 1f) else 0f), track)
 
     /** Доля заливки по значению [v] в пределах [min]..[max]. */
     fun fraction(v: Float, min: Float, max: Float): Float {
