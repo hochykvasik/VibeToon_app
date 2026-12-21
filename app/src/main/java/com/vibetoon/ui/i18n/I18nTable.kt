@@ -3737,6 +3737,14 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Разрезать можно картинки, видео, текст, аудио и слои PSD" to R.string.ui_you_can_split_images_video_text_audi,
     "Слой PSD ещё не загружен или изменился - повторите" to R.string.ui_the_psd_layer_is_not_loaded_yet_or_h,
     "Объединить в группу" to R.string.ui_combine_into_a_group,
+    "Отключать стекло при нагрузке" to R.string.ui_turn_off_glass_under_load,
+    "Перегрев, энергосбережение, слабое устройство или долгое падение плавности - окна становятся плотными, без размытия; вернётся само. Выкл. - стекло всегда, как задано выше" to R.string.ui_overheating_battery_saver_a_low_end_,
+    "Устройство нагрелось - размытие окон временно отключено для плавности. Изменить можно в Настройках" to R.string.ui_the_device_is_hot_window_blur_is_tem,
+    "Включено энергосбережение - размытие окон временно отключено. Изменить можно в Настройках" to R.string.ui_battery_saver_is_on_window_blur_is_t,
+    "Устройство работает в упрощённом режиме - размытие окон временно отключено для плавности. Изменить можно в Настройках" to R.string.ui_the_device_is_running_in_a_simplifie,
+    "Оставить стекло" to R.string.ui_keep_glass,
+    "Высота окна: потяните вверх или вниз, быстрый свайп вниз - закрыть" to R.string.ui_window_height_drag_up_or_down_a_quic,
+    "На телефоне в портрете: инструменты - в строке под холстом, слои и свойства - в нижнем окне (кнопка «Слои»; окно можно открепить)" to R.string.ui_on_a_phone_in_portrait_tools_are_in_,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4182,7 +4190,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7414).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7430).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

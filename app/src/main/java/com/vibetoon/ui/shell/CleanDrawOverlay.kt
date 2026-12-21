@@ -189,7 +189,7 @@ internal fun CleanDrawOverlay(
         }
         val barContent: @Composable () -> Unit = {
             Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), shape = RoundedCornerShape(50),
+                color = glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL), contentColor = MaterialTheme.colorScheme.onSurface, border = glassPanelBorder(), shape = RoundedCornerShape(50),
                 shadowElevation = 4.dp, modifier = Modifier.width(spec.barWidthDp.dp).height(spec.barHeightDp.dp).opaque().coachTarget("clean:bar")
             ) {
                 Row(Modifier.fillMaxSize().padding(horizontal = spec.barPadDp.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -335,7 +335,7 @@ private fun BrushSliders(vm: MainViewModel, widthDp: Float, part: SliderPart = S
     var sizeDrag by remember { mutableStateOf(false) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (sizeDrag) vm.holdSizePreview(false) } }
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f), shape = RoundedCornerShape(22.dp),
+        color = glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL), contentColor = MaterialTheme.colorScheme.onSurface, border = glassPanelBorder(), shape = RoundedCornerShape(22.dp),
         modifier = Modifier.width(widthDp.dp).height(CleanDrawLayout.SLIDERS_H_DP.dp).opaque().coachTarget(target)
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -370,7 +370,7 @@ private fun BrushSliders(vm: MainViewModel, widthDp: Float, part: SliderPart = S
 @Composable
 private fun PanelCard(modifier: Modifier, widthDp: Float, maxHeightDp: Float, scroll: Boolean = true, content: @Composable () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), shape = RoundedCornerShape(16.dp),
+        color = glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL), contentColor = MaterialTheme.colorScheme.onSurface, border = glassPanelBorder(), shape = RoundedCornerShape(16.dp),
         tonalElevation = 4.dp, shadowElevation = 8.dp,
         modifier = modifier.width(widthDp.dp).heightIn(max = maxHeightDp.dp).opaque()
     ) {

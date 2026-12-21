@@ -4093,6 +4093,14 @@ Not enough GPU memory: in {} frames (from frame {}) up to {} layers were not sho
 You can split images, video, text, audio and PSD layers|可以剪切图片、视频、文字、音频和 PSD 图层
 The PSD layer is not loaded yet or has changed - try again|PSD 图层尚未加载或已更改——请重试
 Combine into a group|合并为组
+Turn off glass under load|负载高时关闭毛玻璃
+Overheating, battery saver, a low-end device or a lasting drop in smoothness - windows become opaque, without blur; glass comes back by itself. Off - glass always, as set above|过热、省电模式、低性能设备或流畅度持续下降时，窗口变为不透明、无模糊效果；之后会自动恢复。关闭 - 始终按上方设置显示毛玻璃
+The device is hot - window blur is temporarily off to keep things smooth. You can change this in Settings|设备发热 - 已暂时关闭窗口模糊以保持流畅。可在设置中更改
+Battery saver is on - window blur is temporarily off. You can change this in Settings|省电模式已开启 - 已暂时关闭窗口模糊。可在设置中更改
+The device is running in a simplified mode - window blur is temporarily off to keep things smooth. You can change this in Settings|设备正以简化模式运行 - 已暂时关闭窗口模糊以保持流畅。可在设置中更改
+Keep glass|保留毛玻璃
+Window height: drag up or down, a quick swipe down closes it|窗口高度：上下拖动，快速下滑可关闭
+On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)|手机竖屏时：工具位于画布下方的一行，图层和属性位于底部窗口（“图层”按钮；窗口可分离）
 """
 
 ZH_BY_RU = r"""

@@ -4144,4 +4144,12 @@
     <string name="ui_you_can_split_images_video_text_audi">Разрезать можно картинки, видео, текст, аудио и слои PSD</string>
     <string name="ui_the_psd_layer_is_not_loaded_yet_or_h">Слой PSD ещё не загружен или изменился - повторите</string>
     <string name="ui_combine_into_a_group">Объединить в группу</string>
+    <string name="ui_turn_off_glass_under_load">Отключать стекло при нагрузке</string>
+    <string name="ui_overheating_battery_saver_a_low_end_">Перегрев, энергосбережение, слабое устройство или долгое падение плавности - окна становятся плотными, без размытия; вернётся само. Выкл. - стекло всегда, как задано выше</string>
+    <string name="ui_the_device_is_hot_window_blur_is_tem">Устройство нагрелось - размытие окон временно отключено для плавности. Изменить можно в Настройках</string>
+    <string name="ui_battery_saver_is_on_window_blur_is_t">Включено энергосбережение - размытие окон временно отключено. Изменить можно в Настройках</string>
+    <string name="ui_the_device_is_running_in_a_simplifie">Устройство работает в упрощённом режиме - размытие окон временно отключено для плавности. Изменить можно в Настройках</string>
+    <string name="ui_keep_glass">Оставить стекло</string>
+    <string name="ui_window_height_drag_up_or_down_a_quic">Высота окна: потяните вверх или вниз, быстрый свайп вниз - закрыть</string>
+    <string name="ui_on_a_phone_in_portrait_tools_are_in_">На телефоне в портрете: инструменты - в строке под холстом, слои и свойства - в нижнем окне (кнопка «Слои»; окно можно открепить)</string>
 </resources>

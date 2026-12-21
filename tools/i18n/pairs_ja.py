@@ -4090,6 +4090,14 @@ Not enough GPU memory: in {} frames (from frame {}) up to {} layers were not sho
 You can split images, video, text, audio and PSD layers|分割できるのは画像、動画、テキスト、音声、PSD レイヤーです
 The PSD layer is not loaded yet or has changed - try again|PSD レイヤーがまだ読み込まれていないか変更されました - もう一度お試しください
 Combine into a group|グループにまとめる
+Turn off glass under load|高負荷時にすりガラスをオフ
+Overheating, battery saver, a low-end device or a lasting drop in smoothness - windows become opaque, without blur; glass comes back by itself. Off - glass always, as set above|過熱、省電力モード、低性能の端末、または滑らかさの低下が続くと、ウィンドウはぼかしなしの不透明表示になります。自動で元に戻ります。オフ - 上の設定どおり常にすりガラス
+The device is hot - window blur is temporarily off to keep things smooth. You can change this in Settings|端末が熱くなっています - 滑らかさを保つため、ウィンドウのぼかしを一時的にオフにしました。設定で変更できます
+Battery saver is on - window blur is temporarily off. You can change this in Settings|省電力モードがオンです - ウィンドウのぼかしを一時的にオフにしました。設定で変更できます
+The device is running in a simplified mode - window blur is temporarily off to keep things smooth. You can change this in Settings|端末は簡易モードで動作中です - 滑らかさを保つため、ウィンドウのぼかしを一時的にオフにしました。設定で変更できます
+Keep glass|すりガラスを維持
+Window height: drag up or down, a quick swipe down closes it|ウィンドウの高さ：上下にドラッグ、素早く下にスワイプすると閉じます
+On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)|スマートフォンの縦向き：ツールはキャンバス下の列、レイヤーとプロパティは下部ウィンドウにあります（「レイヤー」ボタン、ウィンドウは切り離せます）
 """
 
 JA_BY_RU = r"""

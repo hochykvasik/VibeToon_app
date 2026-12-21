@@ -77,4 +77,42 @@ object PortraitPanels {
     const val COMPACT_DP = 96f
 
     fun decodeStage(text: String?): LayersStage = LayersStage.values().firstOrNull { it.name == text } ?: LayersStage.HIDDEN
+
+    // ---- 0.8.36: нижнее окно (слои, свойства, эффекты, трансформации) в портрете - высота за хват, как у таймлайна.
+    // Три ступени (свёрнуто / половина / развёрнуто); отпускание - к ближайшей ступени; быстрый свайп вниз закрывает окно
+    // (как раньше закрывал тап мимо). Тап по холсту над окном больше не закрывает его: он выбирает объект на холсте,
+    // а окно показывает выбранный слой (развязка «закрыть по тапу снаружи» и выбора на холсте).
+
+    /** Ступени высоты окна - доля высоты области редактора. */
+    const val SHEET_COLLAPSED = 0.30f
+    const val SHEET_HALF = PANEL_FRACTION
+    const val SHEET_EXPANDED = 0.86f
+    /** Скорость свайпа вниз (dp/с), с которой отпускание закрывает окно. */
+    const val SHEET_FLING_CLOSE_DP_S = 1600f
+
+    data class SheetSettle(val fraction: Float, val close: Boolean)
+
+    /** Отступ сверху нижнего окна высотой [fraction] (не ниже [MIN_PANEL_DP] на высоком экране, не выше верхней панели). */
+    fun sheetTopDp(areaH: Float, fraction: Float): Float {
+        val h = if (areaH.isFinite()) max(0f, areaH) else 0f
+        val f = if (fraction.isFinite()) fraction.coerceIn(SHEET_COLLAPSED, SHEET_EXPANDED) else SHEET_HALF
+        val panel = max(h * f, kotlin.math.min(MIN_PANEL_DP, h * SHEET_HALF))
+        return (h - panel).coerceIn(TOP_BAR_DP, max(TOP_BAR_DP, h))
+    }
+
+    /** Протяжка хвата на [dyDp] (вниз - положительно): новая доля без ступеней (палец ведёт окно точно). */
+    fun sheetDrag(fraction: Float, dyDp: Float, areaH: Float): Float {
+        if (!(areaH > 0f) || !dyDp.isFinite()) return fraction
+        return (fraction - dyDp / areaH).coerceIn(SHEET_COLLAPSED * 0.6f, SHEET_EXPANDED)
+    }
+
+    /** Отпускание хвата: быстрый свайп вниз или протяжка ниже свёрнутой ступени - закрыть; иначе ближайшая ступень. */
+    fun sheetSettle(fraction: Float, velocityDpS: Float): SheetSettle {
+        if (velocityDpS.isFinite() && velocityDpS >= SHEET_FLING_CLOSE_DP_S) return SheetSettle(SHEET_COLLAPSED, true)
+        if (fraction < SHEET_COLLAPSED * 0.8f) return SheetSettle(SHEET_COLLAPSED, true)
+        val steps = floatArrayOf(SHEET_COLLAPSED, SHEET_HALF, SHEET_EXPANDED)
+        // быстрый свайп вверх - следующая ступень вверх
+        if (velocityDpS.isFinite() && velocityDpS <= -SHEET_FLING_CLOSE_DP_S) return SheetSettle(steps.firstOrNull { it > fraction + 0.01f } ?: SHEET_EXPANDED, false)
+        return SheetSettle(steps.minByOrNull { kotlin.math.abs(it - fraction) } ?: SHEET_HALF, false)
+    }
 }

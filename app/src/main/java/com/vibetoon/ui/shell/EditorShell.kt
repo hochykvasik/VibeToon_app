@@ -803,13 +803,17 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 }
                 // телефон: правая панель выезжает поверх холста и закрывается кнопкой в её шапке или в верхней панели
                 // тап по холсту рядом с панелью закрывает её
-                if (phone && rightOpen && !full && !layersCompact) Box(
-                    Modifier.fillMaxSize().padding(top = 48.dp).pointerInput(Unit) { detectTapGestures { rightOpen = false } }
-                )
                 // спринт 42: в режиме левши панель телефона выезжает от левого края (как и на планшете)
                 // 0.8.33: в портрете панель - снизу во всю ширину (PortraitPanels): верх холста остаётся виден
                 val portraitSheet = spec.toolbarBottom
-                val sheetTop = com.vibetoon.domain.ui.PortraitPanels.sidePanelTopDp(maxHdp, portraitSheet)
+                // 0.8.36: в портрете тап по холсту над нижним окном НЕ закрывает его - он доходит до холста (выбор объекта),
+                // окно показывает выбранный слой; закрыть - свайпом хвата вниз или кнопкой в шапке. В ландшафте - как раньше.
+                if (phone && rightOpen && !full && !layersCompact && !portraitSheet) Box(
+                    Modifier.fillMaxSize().padding(top = 48.dp).pointerInput(Unit) { detectTapGestures { rightOpen = false } }
+                )
+                var sheetFrac by remember { mutableStateOf(com.vibetoon.domain.ui.PortraitPanels.SHEET_HALF) }
+                val sheetTop = if (portraitSheet) com.vibetoon.domain.ui.PortraitPanels.sheetTopDp(maxHdp, sheetFrac)
+                    else com.vibetoon.domain.ui.PortraitPanels.sidePanelTopDp(maxHdp, portraitSheet)
                 if (phone) androidx.compose.animation.AnimatedVisibility(
                     visible = rightOpen && !full && !layersCompact,
                     modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd).padding(top = sheetTop.dp),
@@ -817,7 +821,12 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     exit = if (portraitSheet) androidx.compose.animation.slideOutVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
                 ) {
                     Surface(shadowElevation = 12.dp, tonalElevation = 3.dp,
+                        // 0.8.36: нижнее окно в портрете - спокойная панель-стекло (BOTTOM_INSPECTOR), плотность от радиуса размытия
+                        color = if (portraitSheet) glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.BOTTOM_INSPECTOR) else MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         shape = if (portraitSheet) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else if (leftHanded) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)) {
+                        Column {
+                        if (portraitSheet) SheetGrip(maxHdp, { sheetFrac }, { sheetFrac = it }, onClose = { rightOpen = false; sheetFrac = com.vibetoon.domain.ui.PortraitPanels.SHEET_HALF })
                         RightPanel(
                             vm, add, color, { openColor() }, { rightOpen = false },
                             if (portraitSheet) Modifier.fillMaxWidth().fillMaxHeight()
@@ -825,6 +834,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                             onDetach = { layersDetached = !layersDetached; if (layersDetached) rightOpen = false }, layersDetached = layersDetached,
                             onCompact = { layersCompact = true }
                         )
+                        }
                     }
                 }
                 // 0.8.33: компактная панель слоёв телефона (миниатюры, мультивыбор, перенос)
@@ -865,6 +875,37 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
         onDetach = { showColor = false; colorDetached = true; colorFrame = colorFrame?.copy(hidden = false) },
         opacity = brushForColor.opacity, onOpacity = { o -> vm.updatePaint { it.copy(opacity = o) } }
     )
+}
+
+/**
+ * 0.8.36: хват высоты нижнего окна в портрете: протяжка меняет высоту, отпускание - ближайшая ступень
+ * (свёрнуто / половина / развёрнуто), быстрый свайп вниз закрывает ([com.vibetoon.domain.ui.PortraitPanels.sheetSettle]).
+ */
+@Composable
+private fun SheetGrip(areaH: Float, frac: () -> Float, onFrac: (Float) -> Unit, onClose: () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val desc = L("Высота окна: потяните вверх или вниз, быстрый свайп вниз - закрыть")
+    Box(
+        Modifier.fillMaxWidth().height(22.dp).semantics { contentDescription = desc }
+            .pointerInput(areaH) {
+                val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                detectVerticalDragGestures(
+                    onDragStart = { vt.resetTracking() },
+                    onDragEnd = {
+                        val v = vt.calculateVelocity().y / density
+                        val r = com.vibetoon.domain.ui.PortraitPanels.sheetSettle(frac(), v)
+                        if (r.close) onClose() else onFrac(r.fraction)
+                    },
+                    onDragCancel = { onFrac(com.vibetoon.domain.ui.PortraitPanels.sheetSettle(frac(), 0f).fraction) }
+                ) { change, dy ->
+                    vt.addPosition(change.uptimeMillis, change.position)
+                    onFrac(com.vibetoon.domain.ui.PortraitPanels.sheetDrag(frac(), dy / density, areaH))
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)))
+    }
 }
 
 /** 0.8.33: круглая кнопка «Сбросить трансформацию» у низа холста ([com.vibetoon.domain.ui.QuickReset]). */

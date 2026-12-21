@@ -4144,4 +4144,12 @@
     <string name="ui_you_can_split_images_video_text_audi">You can split images, video, text, audio and PSD layers</string>
     <string name="ui_the_psd_layer_is_not_loaded_yet_or_h">The PSD layer is not loaded yet or has changed - try again</string>
     <string name="ui_combine_into_a_group">Combine into a group</string>
+    <string name="ui_turn_off_glass_under_load">Turn off glass under load</string>
+    <string name="ui_overheating_battery_saver_a_low_end_">Overheating, battery saver, a low-end device or a lasting drop in smoothness - windows become opaque, without blur; glass comes back by itself. Off - glass always, as set above</string>
+    <string name="ui_the_device_is_hot_window_blur_is_tem">The device is hot - window blur is temporarily off to keep things smooth. You can change this in Settings</string>
+    <string name="ui_battery_saver_is_on_window_blur_is_t">Battery saver is on - window blur is temporarily off. You can change this in Settings</string>
+    <string name="ui_the_device_is_running_in_a_simplifie">The device is running in a simplified mode - window blur is temporarily off to keep things smooth. You can change this in Settings</string>
+    <string name="ui_keep_glass">Keep glass</string>
+    <string name="ui_window_height_drag_up_or_down_a_quic">Window height: drag up or down, a quick swipe down closes it</string>
+    <string name="ui_on_a_phone_in_portrait_tools_are_in_">On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)</string>
 </resources>

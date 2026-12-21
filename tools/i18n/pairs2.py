@@ -3821,4 +3821,12 @@ Android 12 и новее: фон за окнами размыт, окно пол
 Разрезать можно картинки, видео, текст, аудио и слои PSD|You can split images, video, text, audio and PSD layers
 Слой PSD ещё не загружен или изменился - повторите|The PSD layer is not loaded yet or has changed - try again
 Объединить в группу|Combine into a group
+Отключать стекло при нагрузке|Turn off glass under load
+Перегрев, энергосбережение, слабое устройство или долгое падение плавности - окна становятся плотными, без размытия; вернётся само. Выкл. - стекло всегда, как задано выше|Overheating, battery saver, a low-end device or a lasting drop in smoothness - windows become opaque, without blur; glass comes back by itself. Off - glass always, as set above
+Устройство нагрелось - размытие окон временно отключено для плавности. Изменить можно в Настройках|The device is hot - window blur is temporarily off to keep things smooth. You can change this in Settings
+Включено энергосбережение - размытие окон временно отключено. Изменить можно в Настройках|Battery saver is on - window blur is temporarily off. You can change this in Settings
+Устройство работает в упрощённом режиме - размытие окон временно отключено для плавности. Изменить можно в Настройках|The device is running in a simplified mode - window blur is temporarily off to keep things smooth. You can change this in Settings
+Оставить стекло|Keep glass
+Высота окна: потяните вверх или вниз, быстрый свайп вниз - закрыть|Window height: drag up or down, a quick swipe down closes it
+На телефоне в портрете: инструменты - в строке под холстом, слои и свойства - в нижнем окне (кнопка «Слои»; окно можно открепить)|On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)
 """

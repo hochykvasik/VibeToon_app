@@ -870,7 +870,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pause()
         // спринт 56: итог экспорта прежнего проекта не всплывает окном в следующем (идущий экспорт выход не пускает)
         if (_export.value !is ExportUi.Running) _export.value = ExportUi.Idle
-        arapMemo.clear()
+        arapMemo.clear(); echoArap.clear()
         clearSelection(); penCancel(); _rasterTool.value = null
         _loop.value = true; _magnet.value = false; _layerLength.value = layerLengthDefault(); vecLayer = -1; vecPts.clear(); vecPressures.clear(); vecGen.clear()
         cellNamesInFlight.clear()
@@ -9117,7 +9117,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val trim = com.vibetoon.domain.perf.EditorTrimPolicy
         if (trim.dropPlayScenes(level)) playScenes.clear()
         if (trim.dropPlayScenes(level) && !_playing.value) resetPlayCells(drop = true)   // 0.5.0: рисунки Play восстановимы из файлов
-        if (trim.dropDeformCaches(level)) { deformCache.clear(); arapMemo.clear() }
+        if (trim.dropDeformCaches(level)) { deformCache.clear(); arapMemo.clear(); echoArap.clear() }
         else for (id in trim.stale(arapMemo, layers.mapTo(HashSet()) { it.id })) arapMemo.remove(id)
         // спринт 52: формы символов (текстуры) тоже отдают память; на экране формы остаются
         // спринт 56: но не посреди экспорта - его кадры ссылаются на эти текстуры (кадр вышел бы без символа)
@@ -17814,12 +17814,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 43: путь через пины считается с учётом масштаба слоя (нормали верны у растянутого слоя)
         val lt = effective(id); val sx = lt.scaleX; val sy = lt.scaleY
         val hit = arapMemo[id]
-        val pinned = if (hit != null && hit.mesh === m && (hit.pins === pins || hit.pins == pins) && hit.w == w && hit.h == h && hit.sx == sx && hit.sy == sy && hit.v.contentEquals(v0) && hit.poff.contentEquals(poff)) hit.out
+        val pinned = if (hit != null && hit.fits(m, pins, w, h, sx, sy, v0, poff)) hit.out
         else {
+            // 0.8.36: решение этого (слоя, кадра) уже есть - протяжка туда-обратно или кадр, посчитанный для «Отголоска»
+            val again = echoArap.get(id, frame)?.takeIf { it.fits(m, pins, w, h, sx, sy, v0, poff) }
+            if (again != null) { arapMemo[id] = again; again.out } else {
             // 0.8.13: сдвиг пинов - строго локальный, как в 0.8.11 (без скрытой «защиты от складок», она двигала всю сетку)
             val out = PuppetMath.addTo(m, v0, pins, poff, w, h, sx, sy)
             arapMemo[id] = ArapMemo(m, pins, v0.copyOf(), poff, w, h, sx, sy, out)
+            echoArap.put(id, frame, arapMemo[id]!!)
             out
+            }
         }
         return if (pad) withPadDelta(id, m, frame, pinned) else pinned
     }
@@ -17838,7 +17843,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return if (sx.isFinite() && sy.isFinite()) floatArrayOf(sx, sy) else null
     }
 
-    private class ArapMemo(val mesh: Mesh, val pins: List<Pin>, val v: FloatArray, val poff: FloatArray, val w: Float, val h: Float, val sx: Float, val sy: Float, val out: FloatArray)
+    private class ArapMemo(val mesh: Mesh, val pins: List<Pin>, val v: FloatArray, val poff: FloatArray, val w: Float, val h: Float, val sx: Float, val sy: Float, val out: FloatArray) {
+        /** Решение годно для этих входов (сетка, пины, размер, масштаб, смещения вершин и пинов). */
+        fun fits(m: Mesh, p: List<Pin>, w: Float, h: Float, sx: Float, sy: Float, v0: FloatArray, po: FloatArray): Boolean =
+            mesh === m && (pins === p || pins == p) && this.w == w && this.h == h && this.sx == sx && this.sy == sy && v.contentEquals(v0) && poff.contentEquals(po)
+    }
     private val arapMemo = HashMap<Int, ArapMemo>()
 
     private fun refreshPinInfo() {
@@ -18333,11 +18342,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (scrubSettleJob?.isActive == true) return
         scrubSettleJob = viewModelScope.launch {
             while (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) delay(com.vibetoon.domain.perf.ScrubSettle.POLL_MS)
+            endScrubPreview()   // 0.8.36: палец остановился - точный кадр в полном размере
             if (_playing.value || staleAfterPlay.isEmpty()) return@launch
             val ids = staleAfterPlay.toList(); staleAfterPlay.clear()
             for (id in ids) invalidateThumb(id)
         }
     }
+
+    /**
+     * 0.8.36: быстрый предпросмотр протяжки (ScrubPreview): пока палец ведёт плейхед, сцена рисуется в уменьшенный буфер
+     * (путь «Разрешения при Play»), после остановки - точный кадр 100%. Включается на большом экране, слабом профиле или
+     * при перегреве; экспорт, снимки и рисование - всегда 100% (рендерер).
+     */
+    private fun beginScrubPreview() {
+        scheduleScrubSettle()
+        if (scrubProxyOn || _playing.value) return
+        val scale = com.vibetoon.domain.perf.ScrubPreview.scale(com.vibetoon.domain.perf.DeviceTier.largeScreen(viewW.toInt(), viewH.toInt()), perfTier, thermalHot())
+        if (!com.vibetoon.domain.perf.ScrubPreview.active(true, _playing.value, false, scale)) return
+        scrubProxyOn = true
+        RenderHost.view?.setPlaybackScale(scale)
+        RenderHost.view?.setPlayback(true)
+    }
+
+    private fun endScrubPreview() {
+        if (!scrubProxyOn) return
+        scrubProxyOn = false
+        if (_playing.value) return   // Play уже поставил свой масштаб
+        RenderHost.view?.setPlayback(false)
+        RenderHost.view?.setPlaybackScale(1f)
+    }
+
+    private var scrubProxyOn = false
+
+    /** 0.8.36: профиль устройства (память, ядра) - один раз. */
+    private val perfTier: com.vibetoon.domain.perf.DeviceTier.Tier by lazy {
+        val am = getApplication<Application>().getSystemService(android.app.ActivityManager::class.java)
+        val mi = android.app.ActivityManager.MemoryInfo().also { runCatching { am?.getMemoryInfo(it) } }
+        com.vibetoon.domain.perf.DeviceTier.of(mi.totalMem / (1024L * 1024L), Runtime.getRuntime().availableProcessors(), am?.isLowRamDevice == true)
+    }
+
+    /** 0.8.36: устройство перегрето (тепловой статус ≥ сильного, API 29+); читается в начале жеста, не на каждом шаге. */
+    private fun thermalHot(): Boolean = android.os.Build.VERSION.SDK_INT >= 29 && runCatching {
+        (getApplication<Application>().getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus ?: 0) >= com.vibetoon.domain.ui.GlassSurfacePolicy.Auto.THERMAL_OFF
+    }.getOrDefault(false)
 
     /** Спринт 54: слои, чьи миниатюры устарели во время Play. */
     private val staleAfterPlay = HashSet<Int>()
@@ -19109,27 +19156,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * скраббинг не решают одно и то же заново); экспорт передаёт свою таблицу.
      */
     private fun echoMeshOffsets(src: Int, m: Mesh, frame: Int, b: Map<Int, LayerTransform>, anim: com.vibetoon.domain.anim.Animation,
-                                fx: Boolean, memo: HashMap<Long, ArapMemo>?): FloatArray {
+                                fx: Boolean, memo: com.vibetoon.domain.perf.FrameLru<ArapMemo>?): FloatArray {
         val v = MeshMath.offsets(src, m, frame, b, anim, fx)
         val pins = pinLayers[src] ?: return v
         if (pins.isEmpty()) return v
         val (w, h) = layerSize(src) ?: return v
         val poff = PuppetMath.offsets(src, pins.size, frame, b, anim, fx)
         val lt = anim.evaluate(src, frame, b[src]); val sx = lt.scaleX; val sy = lt.scaleY
-        val key = (src.toLong() shl 32) or (frame.toLong() and 0xffffffffL)
-        val hit = memo?.get(key)
-        if (hit != null && hit.mesh === m && hit.pins === pins && hit.w == w && hit.h == h && hit.sx == sx && hit.sy == sy && hit.v.contentEquals(v) && hit.poff.contentEquals(poff)) return hit.out
+        val hit = memo?.get(src, frame)
+        if (hit != null && hit.fits(m, pins, w, h, sx, sy, v, poff)) return hit.out
         val out = PuppetMath.addTo(m, v, pins, poff, w, h, sx, sy)
-        if (memo != null) {
-            if (memo.size >= ECHO_ARAP_LIMIT) memo.clear()
-            memo[key] = ArapMemo(m, pins, v, poff, w, h, sx, sy, out)
-        }
+        // 0.8.36: вытесняется самая давняя запись (LRU), а не вся таблица при переполнении
+        memo?.put(src, frame, ArapMemo(m, pins, v, poff, w, h, sx, sy, out))
         return out
     }
 
-    /** 0.6.7: решения пинов копий «Отголосков» по (слой, кадр); не больше [ECHO_ARAP_LIMIT] записей. */
-    private val echoArap = HashMap<Long, ArapMemo>()
-    private val ECHO_ARAP_LIMIT = 96
+    /** 0.6.7: решения пинов копий «Отголосков» по (слой, кадр) (0.8.36: LRU, общая с живым слоем). */
+    /** 0.8.36: общая с живым слоем таблица (слой, кадр) -> решение пинов, LRU на 256 записей (9 сеток с пинами × ~28 кадров; запись - 3 массива вершин: при 1000 вершинах ≈ 24 КБ, вся таблица ≈ 6 МБ). */
+    private val echoArap = com.vibetoon.domain.perf.FrameLru<ArapMemo>(256)
 
     /**
      * 0.5.9: призрак кальки показывает соседний рисунок в его настоящем виде: призраку рисунка-хозяина сетки - та же
@@ -19244,7 +19288,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // пины слоя тоже сбрасываются (как в «Сбросить сетку»): сдвинутый пин сразу согнул бы новую сетку; «Отменить» их вернёт
         dropPinData(setOf(id))
         if (id in skinLayers) { skinLayers = skinLayers - id; if (warpTarget() == id) _skinned.value = false }
-        arapMemo.remove(id)
+        arapMemo.remove(id); echoArap.dropLayer(id)
         brushLive = null; brushBias = null
     }
 
@@ -20051,7 +20095,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val o = com.vibetoon.domain.anim.MeshBuild.interpolate(old, bind, nm.u(j), nm.v(j)) ?: continue
                 if (o[0] != 0f || o[1] != 0f) base[MeshMath.vertexId(t, j)] = LayerTransform(dx = o[0], dy = o[1])
             }
-            arapMemo.remove(t)
+            arapMemo.remove(t); echoArap.dropLayer(t)
             brushLive = null; brushBias = null
         }
         meshLayers = meshLayers + (t to nm)
@@ -23189,7 +23233,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Пользователь тянет ползунок: воспроизведение останавливается. */
     fun scrubTo(frame: Int) {
         pause()
-        if (frame != _frame.value) scrubMoveAt = SystemClock.uptimeMillis()   // 0.5.9: идёт протяжка (см. ScrubSettle)
+        if (frame != _frame.value) { scrubMoveAt = SystemClock.uptimeMillis(); beginScrubPreview() }   // 0.5.9: идёт протяжка (см. ScrubSettle)
         setFrame(frame)
         // скраббинг звука: короткий фрагмент на новом кадре (не чаще раза в 45 мс)
         val now = SystemClock.uptimeMillis()
@@ -23231,6 +23275,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.5.2: окна «Авто» - по времени, а не по числу vsync (90/120/144 Гц: Redmi Pad SE, K60 Ultra)
         val autoHz = runCatching { RenderHost.view?.display?.refreshRate }.getOrNull()?.takeIf { it >= 20f } ?: 60f
         playAuto = com.vibetoon.domain.render.PlaybackProxy.AutoScale(com.vibetoon.domain.render.PlaybackProxy.autoStart(viewW.toInt(), viewH.toInt()), autoHz)
+        // 0.8.36: перегрев - «Авто» Play сразу с наименьшей ступени (предпросмотр; экспорт не меняется)
+        scrubProxyOn = false
+        if (thermalHot()) playAuto = com.vibetoon.domain.render.PlaybackProxy.AutoScale(com.vibetoon.domain.perf.ScrubPreview.playStart(playAuto.scale, true), autoHz)
         playCellHold.clear(); deferredFullForms.clear(); formInstancesMemo = null; lookaheadFrame = Int.MIN_VALUE
         prewarmForms(draft = playFormFactor != null)   // формы всех ключей снимаются до/в начале проигрывания
         _playing.value = true

@@ -96,6 +96,7 @@ private val RU: Map<String, String> = mapOf(
     "Bones Colors" to "Цвета костей",
     "Smooth UI Animations" to "Плавные анимации интерфейса",
     "Frosted Glass Windows" to "Матовое стекло окон",
+    "Glass Auto Off Under Load" to "Отключать стекло при нагрузке",
     "Glass Blur Radius" to "Радиус размытия стекла",
     "Reset" to "Сбросить",
     "Finger Drawing" to "Рисование пальцем",
@@ -136,7 +137,7 @@ private val TABS: List<Pair<String, List<Item>>> = listOf(
     "Display" to listOf<Item>(
         Toggle("Left Handed"), Toggle("Show Grid"), Toggle("Show Symbol Context"),
         Toggle("Symbol Context Opacity"), Toggle("Checker Pattern in Thumbnails"), Toggle("Selection Mask Visibility"),
-        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Toggle("Frosted Glass Windows"), Toggle("Glass Blur Radius"), Toggle("Hide Selection Frame While Drawing"), Toggle("Tutorial Arrows"), Action("Reset")
+        Toggle("Bones Colors"), Toggle("Smooth UI Animations"), Toggle("Frosted Glass Windows"), Toggle("Glass Auto Off Under Load"), Toggle("Glass Blur Radius"), Toggle("Hide Selection Frame While Drawing"), Toggle("Tutorial Arrows"), Action("Reset")
     ),
     "Gestures" to toggles(
         "Finger Drawing", "Rotate Canvas 2 Fingers", "Pinch to Refocus", "Double Tap & Drag for Multi-select",
@@ -233,7 +234,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                         when (item) {
                             is Toggle -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 val st = com.vibetoon.ui.theme.LocalAppSettings.current
-                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pipette (Long Press) with Stylus", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Show Effect Paths on Play", "Tutorial Arrows", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Transform Handles", "Transform Frame by Drawing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Frosted Glass Windows", "Glass Blur Radius", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys", "Hide Selection Frame While Drawing", "2D Parameter Controller (Beta)")
+                                val available = (vm != null && item.title.startsWith("Flip Canvas")) || st != null && item.title in setOf("Left Handed", "Show Grid", "Reset Frame After Pause", "Checker Pattern in Thumbnails", "Play Audio While Scrubbing", "2 Finger Tap Undo", "3 Finger Tap Redo", "Forward/Backward: кадры (иначе рисунки)", "Quick Layer Delete: рисунок (иначе анимация)", "Selection Mask Visibility", "Bones Colors", "Auto-Add Keyframes", "Finger Drawing", "Cursor Enabled", "Cursor Hover Preview", "Select Layers on Canvas", "Pipette (Long Press)", "Pipette (Long Press) with Stylus", "Pinch to Refocus", "Follow Camera", "Show Motion Path", "Show Effect Paths on Play", "Tutorial Arrows", "Manually Close Selections", "Double Tap & Drag for Multi-select", "Touch Detection", "Shape Assist", "Quick Selection", "Compatible Video Export", "Performance HUD", "Vector Workflow", "Auto Pixel Edit Mode", "Only Erase/Smudge Selected Path Layers", "Temporary Pivots", "Layer Pivot Editing", "Transform Handles", "Transform Frame by Drawing", "Rotate Canvas 2 Fingers", "Import Images as Symbols", "Resolution Limit", "Import Layer Locked States", "Import Text as Pixel Layer", "Insert Images into Existing Drawing", "Show Symbol Context", "Symbol Context Opacity", "Smooth UI Animations", "Frosted Glass Windows", "Glass Auto Off Under Load", "Glass Blur Radius", "Auto-Extend Project for Media", "Background Import/Export", "Bone Chain Keys", "Hide Selection Frame While Drawing", "2D Parameter Controller (Beta)")
                                 Column(Modifier.weight(1f)) {
                                     Text(ru(item.title), fontSize = 14.sp)
                                     if (!available) Text("В разработке", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -275,6 +276,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                         "Import Images as Symbols" -> Text("«+ Изображение» сразу создаёт символ: картинка - определение, на холсте - экземпляр", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Flip Canvas (горизонтально)", "Flip Canvas (вертикально)" -> Text("Отражение только вида холста; экспорт не меняется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Frosted Glass Windows" -> Text("Android 12 и новее: фон за окнами размыт, окно полупрозрачное. Ниже Android 12 или при выключенном системой размытии - плотное окно", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        "Glass Auto Off Under Load" -> Text("Перегрев, энергосбережение, слабое устройство или долгое падение плавности - окна становятся плотными, без размытия; вернётся само. Выкл. - стекло всегда, как задано выше", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Smooth UI Animations" -> Text("Панели и окна появляются плавно; учитывается «Масштаб длительности анимации» Android (0 - без анимации)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Layer Pivot Editing" -> Text("Опорная точка слоя перетаскивается на холсте; «Пивот в центр» в инспекторе", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Transform Frame by Drawing" -> Text("Рамка с ручками строится по нарисованному, а не по краям слоя размером с холст. У группы - по рисункам всех её слоёв. Круглая ручка сверху поворачивает без масштаба", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -284,6 +286,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                 if (item.title == "Flip Canvas (горизонтально)" && vm != null) { var fx by remember { mutableStateOf(vm.cameraFlipped().first) }; Switch(checked = fx, onCheckedChange = { fx = it; vm.setCameraFlip(true, it) }) }
                                 else if (item.title == "Flip Canvas (вертикально)" && vm != null) { var fy by remember { mutableStateOf(vm.cameraFlipped().second) }; Switch(checked = fy, onCheckedChange = { fy = it; vm.setCameraFlip(false, it) }) }
                                 else if (item.title == "Frosted Glass Windows" && st != null) Switch(checked = st.glassOn, onCheckedChange = { st.glassOn = it; st.saveGlass() })
+                                else if (item.title == "Glass Auto Off Under Load" && st != null) Switch(checked = st.glassAuto, enabled = st.glassOn, onCheckedChange = { st.glassAuto = it; st.saveGlass() })
                                 else if (item.title == "Glass Blur Radius" && st != null) Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("${st.glassRadius}", fontSize = 12.sp)
                                     androidx.compose.material3.Slider(

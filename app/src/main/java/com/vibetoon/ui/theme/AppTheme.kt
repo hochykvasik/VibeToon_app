@@ -87,7 +87,10 @@ class AppSettings(context: Context) {
     /** 0.8.33: «матовое стекло» за всплывающими окнами (Android 12+; ниже - прежняя плотная заливка), радиус размытия. */
     var glassOn by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.Glass.PREF_ON, true))
     var glassRadius by mutableStateOf(p.getInt(com.vibetoon.domain.ui.Glass.PREF_RADIUS, com.vibetoon.domain.ui.Glass.DEF_RADIUS))
-    fun saveGlass() { p.edit().putBoolean(com.vibetoon.domain.ui.Glass.PREF_ON, glassOn).putInt(com.vibetoon.domain.ui.Glass.PREF_RADIUS, glassRadius).apply() }
+    /** 0.8.36: отключать стекло при перегреве, энергосбережении, слабом профиле и падении частоты кадров. */
+    var glassAuto by mutableStateOf(p.getBoolean(com.vibetoon.domain.ui.GlassSurfacePolicy.PREF_AUTO, true))
+    fun saveGlass() { p.edit().putBoolean(com.vibetoon.domain.ui.Glass.PREF_ON, glassOn).putInt(com.vibetoon.domain.ui.Glass.PREF_RADIUS, glassRadius)
+        .putBoolean(com.vibetoon.domain.ui.GlassSurfacePolicy.PREF_AUTO, glassAuto).apply() }
     // До появления настройки звук при скраббинге был включён всегда.
     var audioWhileScrubbing by mutableStateOf(p.getBoolean("audio_while_scrubbing", true))
     /** Пакет 23: PSD Import Mode (код PsdInsertPlan.Mode: 0 слои как в файле, 1 одним слоем, 2 слои как кадры). */
@@ -320,6 +323,7 @@ class AppSettings(context: Context) {
         uiAnimations = p.getBoolean("ui_animations", true)
         glassOn = p.getBoolean(com.vibetoon.domain.ui.Glass.PREF_ON, true)
         glassRadius = p.getInt(com.vibetoon.domain.ui.Glass.PREF_RADIUS, com.vibetoon.domain.ui.Glass.DEF_RADIUS)
+        glassAuto = p.getBoolean(com.vibetoon.domain.ui.GlassSurfacePolicy.PREF_AUTO, true)
         symbolContext = p.getBoolean("symbol_context", true)
         psdImportMode = p.getInt("psd_import_mode", 0)
         symbolContextOpacity = p.getInt("symbol_context_opacity", com.vibetoon.domain.render.SymbolContext.DEFAULT_OPACITY_PERCENT)
