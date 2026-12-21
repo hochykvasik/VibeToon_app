@@ -4152,4 +4152,8 @@
     <string name="ui_keep_glass">保留毛玻璃</string>
     <string name="ui_window_height_drag_up_or_down_a_quic">窗口高度：上下拖动，快速下滑可关闭</string>
     <string name="ui_on_a_phone_in_portrait_tools_are_in_">手机竖屏时：工具位于画布下方的一行，图层和属性位于底部窗口（“图层”按钮；窗口可分离）</string>
+    <string name="ui_the_test_psd_opens_only_in_an_empty_">测试 PSD 仅能在空项目中打开。要在此项目中插入 PSD，请使用“PSD 导入当前项目”</string>
+    <string name="ui_project_check_records_without_a_laye">项目检查：{} 条记录没有对应图层（关键帧、网格、绑定）。数据未被删除或更改</string>
+    <string name="ui_the_left_panel_is_here_the_tool_row_">↓ 左侧面板在这里：画布下方的工具栏</string>
+    <string name="ui_the_right_panel_is_here_the_bottom_s">↓ 右侧面板在这里：底部窗口。点击画布下方的“图层”，向上 ↑ 拖动手柄</string>
 </resources>

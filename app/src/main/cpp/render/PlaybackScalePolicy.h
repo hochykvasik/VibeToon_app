@@ -25,6 +25,10 @@ inline float sanitize(float s) {
     return s;
 }
 
+// 0.8.37: уменьшение просит Play ИЛИ протяжка таймлайна (ScrubPreview). Флаги разные: протяжка не поднимает бюджет
+// загрузки текстур за кадр (UploadBudgetPolicy смотрит только на Play).
+constexpr bool wanted(bool playback, bool scrub) { return playback || scrub; }
+
 // Работает ли уменьшение в этом кадре: только Play кадра редактора (не экспорт, не снимок, не штрих).
 constexpr bool active(bool playback, float scale, bool exportMode, unsigned screenFbo, bool paintActive) {
     return playback && scale < kFullThreshold && scale >= kMinScale && !exportMode && screenFbo == 0u && !paintActive;

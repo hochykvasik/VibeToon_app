@@ -4152,4 +4152,8 @@
     <string name="ui_keep_glass">すりガラスを維持</string>
     <string name="ui_window_height_drag_up_or_down_a_quic">ウィンドウの高さ：上下にドラッグ、素早く下にスワイプすると閉じます</string>
     <string name="ui_on_a_phone_in_portrait_tools_are_in_">スマートフォンの縦向き：ツールはキャンバス下の列、レイヤーとプロパティは下部ウィンドウにあります（「レイヤー」ボタン、ウィンドウは切り離せます）</string>
+    <string name="ui_the_test_psd_opens_only_in_an_empty_">テスト用 PSD は空のプロジェクトでのみ開けます。このプロジェクトには「現在のプロジェクトに PSD」で挿入してください</string>
+    <string name="ui_project_check_records_without_a_laye">プロジェクトの確認：レイヤーのないレコードが {} 件（キー、メッシュ、バインド）。データは削除・変更されていません</string>
+    <string name="ui_the_left_panel_is_here_the_tool_row_">↓ 左パネルはここ：キャンバス下のツール列</string>
+    <string name="ui_the_right_panel_is_here_the_bottom_s">↓ 右パネルはここ：下部ウィンドウ。キャンバス下の「レイヤー」をタップし、ハンドルを上へ ↑ ドラッグ</string>
 </resources>

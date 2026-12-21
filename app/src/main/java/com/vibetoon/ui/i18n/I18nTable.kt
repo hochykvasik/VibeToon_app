@@ -3745,6 +3745,9 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Оставить стекло" to R.string.ui_keep_glass,
     "Высота окна: потяните вверх или вниз, быстрый свайп вниз - закрыть" to R.string.ui_window_height_drag_up_or_down_a_quic,
     "На телефоне в портрете: инструменты - в строке под холстом, слои и свойства - в нижнем окне (кнопка «Слои»; окно можно открепить)" to R.string.ui_on_a_phone_in_portrait_tools_are_in_,
+    "Тестовый PSD открывается только в пустом проекте. В этот проект PSD вставляется через «PSD в текущий проект»" to R.string.ui_the_test_psd_opens_only_in_an_empty_,
+    "↓ Левая панель здесь - строка инструментов под холстом" to R.string.ui_the_left_panel_is_here_the_tool_row_,
+    "↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску" to R.string.ui_the_right_panel_is_here_the_bottom_s,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3774,6 +3777,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^На\\ фото\\ несколько\\ QR\\-кодов:\\ (.+?)\\.\\ Коснитесь\\ нужного\\ кода\\ или\\ обведите\\ его\\ рамкой\\ и\\ нажмите\\ «Распознать»\$" to R.string.ui_the_photo_has_several_qr_codes_tap_t,
     "^Маска\\ слоя\\ «(.+?)»:\\ сама\\ не\\ рисуется\\.\\ Ластик\\ скрывает\\ слой,\\ кисть\\ возвращает\\ \\(с\\ инверсией\\ \\-\\ наоборот\\)\\.\$" to R.string.ui_mask_of_layer_it_is_never_drawn_itse,
     "^Лесенка:\\ (.+?)\\ клипов\\ встык;\\ (.+?)\\ не\\ поместились\\ в\\ проект\\ и\\ упёрлись\\ в\\ его\\ конец\\ \\(увеличьте\\ длительность\\)\$" to R.string.ui_stagger_clips_back_to_back_did_not_f,
+    "^Проверка\\ проекта:\\ записей\\ без\\ слоя\\ \\-\\ (.+?)\\ \\(ключи,\\ сетки,\\ привязки\\)\\.\\ Данные\\ не\\ удалены\\ и\\ не\\ изменены\$" to R.string.ui_project_check_records_without_a_laye,
     "^Векторный\\ слой\\ «(.+?)»:\\ рисуйте\\ кистью\\ \\(путь,\\ линия,\\ прямоугольник,\\ эллипс\\)\\ или\\ добавляйте\\ «Фигуры»\$" to R.string.ui_vector_layer_draw_with_the_brush_pat,
     "^Лесенка:\\ (.+?)\\ клипов,\\ (.+?);\\ (.+?)\\ не\\ поместились\\ в\\ проект\\ и\\ упёрлись\\ в\\ его\\ конец\\ \\(увеличьте\\ длительность\\)\$" to R.string.ui_stagger_clips_didn_t_fit_in_the_proj,
     "^Слито\\ в\\ «(.+?)»,\\ анимация\\ сохранена\\.\\ Часть\\ верхнего\\ слоя\\ за\\ рамкой\\ нижнего\\ обрезана\\ \\(Undo\\ вернёт\\)\$" to R.string.ui_merged_into_the_animation_is_kept_th,
@@ -4147,10 +4151,10 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Ошибка:\\ (.+?)\$" to R.string.ui_error,
     "^Рисунок\\ (.+?)\$" to R.string.ui_drawing_2,
     "^Фигура:\\ (.+?)\$" to R.string.ui_shape,
-    "^Символ:\\ (.+?)\$" to R.string.ui_symbol_3,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Символ:\\ (.+?)\$" to R.string.ui_symbol_3,
     "^Группа:\\ (.+?)\$" to R.string.ui_group_4,
     "^Ключей:\\ (.+?)\$" to R.string.ui_keys_2,
     "^(.+?)\\ \\(копия\\)\$" to R.string.ui_copy_2,
@@ -4190,7 +4194,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7430).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7436).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

@@ -30,6 +30,12 @@ int main() {
     assert(!active(true, 0.99f, false, 0u, false));
     assert(!active(true, 0.1f, false, 0u, false));    // несанированный мусор не включает проход
 
+    // 0.8.37: протяжка таймлайна включает уменьшение своим флагом; экспорт и штрих по-прежнему 100%
+    assert(wanted(false, true) && wanted(true, false) && !wanted(false, false));
+    assert(active(wanted(false, true), 0.6f, false, 0u, false));
+    assert(!active(wanted(false, true), 0.6f, true, 0u, false));
+    assert(!active(wanted(false, true), 0.6f, false, 0u, true));
+
     // размер буфера: половина экрана 1080x2400 -> 540x1200 (вчетверо меньше пикселей)
     assert(scaled(1080, 0.5f) == 540);
     assert(scaled(2400, 0.5f) == 1200);

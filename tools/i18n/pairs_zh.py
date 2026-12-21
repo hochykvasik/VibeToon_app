@@ -4101,6 +4101,10 @@ The device is running in a simplified mode - window blur is temporarily off to k
 Keep glass|保留毛玻璃
 Window height: drag up or down, a quick swipe down closes it|窗口高度：上下拖动，快速下滑可关闭
 On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)|手机竖屏时：工具位于画布下方的一行，图层和属性位于底部窗口（“图层”按钮；窗口可分离）
+The test PSD opens only in an empty project. In this project, insert a PSD with “PSD into current project”|测试 PSD 仅能在空项目中打开。要在此项目中插入 PSD，请使用“PSD 导入当前项目”
+Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed|项目检查：{} 条记录没有对应图层（关键帧、网格、绑定）。数据未被删除或更改
+↓ The left panel is here: the tool row below the canvas|↓ 左侧面板在这里：画布下方的工具栏
+↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑|↓ 右侧面板在这里：底部窗口。点击画布下方的“图层”，向上 ↑ 拖动手柄
 """
 
 ZH_BY_RU = r"""

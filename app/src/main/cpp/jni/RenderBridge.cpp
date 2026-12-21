@@ -255,6 +255,12 @@ Java_com_vibetoon_nativebridge_RenderNative_setPlaybackScale(JNIEnv*, jobject, j
     R(h)->setPlaybackScale(static_cast<float>(scale));
 }
 
+// 0.8.37: протяжка таймлайна - уменьшенный буфер без бюджета загрузки Play (PlaybackScalePolicy.h: wanted).
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_setScrubPreview(JNIEnv*, jobject, jlong h, jboolean on) {
+    R(h)->setScrubPreview(on == JNI_TRUE);
+}
+
 // Формы символов для экземпляров: применяется вместе со сценой (тот же кадр GL).
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setTextureAliases(JNIEnv* env, jobject, jlong h, jintArray ids, jintArray prim, jintArray fb, jfloatArray rects) {

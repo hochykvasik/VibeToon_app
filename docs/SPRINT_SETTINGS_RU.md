@@ -233,6 +233,19 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.37: PsdImportGuard, LayerIdSpace, ProjectIntegrity, setScrubPreview, GlassSurfacePolicy.Auto.onFrame(glassOnScreen), KeyFollow.rescaleLayers, CoachPortrait.directions
+
+Новых ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 117 / `versionName` "0.8.37".
+
+- **`domain/project/PsdImportGuard`:** `action(hasPsd, layers, tracks, pads)` → REPLACE только при пустом проекте, иначе INSERT; `replaceAllowed(...)`. VM: `psdReplaceAllowed()`; `loadUserPsd` в непустом проекте → `insertPsdFromUri(uri)`; `parseTestPsd` — сообщение; `loadPsd(keepState = false)` — отказ в непустом проекте (журнал `VT/Psd`).
+- **`domain/project/LayerIdSpace`:** `owner(id)` — `PadDef.isPendingId` → `PadDef.layerOf`, `PadXf.isId` → `PadXf.layerOf`, иначе `TrackGroups.ownerOf`; `owners(ids)`. VM: `layerOwnedIds()` (владельцы дорожек и `base`, ключи сеток, пинов, скининга, Turbulent, эффектов, Warp, Perspective, опорных точек, якорей, сеток Warp, порядок стопки, слои 2D-контроллеров) входит в занятые id `nextMediaId()`.
+- **`domain/project/ProjectIntegrity`:** `check(existing, trackIds, keyed)` → `Report(byKind)`: `total`, `isEmpty`, `missingLayers` (для `TRACKS` — слои дорожек), `summary()`. Кости (≥ `BONE_ID_BASE`) и пул «Отголосков» не считаются. VM: `checkProjectIntegrity(reason)` — "open" (проект без PSD — сразу; с PSD — в `psdLoaded` через `integrityAfterPsd`; PSD не разобран — пропуск), "backup" (после `exportProjectBackup`, только журнал). Ничего не удаляет.
+- **Протяжка:** `PlaybackScalePolicy.h` `wanted(playback, scrub)`; `Renderer::setScrubPreview` (`scrub_`), `proxyWanted` = `playscale::active(playback_, …) || playscale::active(scrub_, …)`; бюджет `uploadbudget::mayTakeMore(uploaded, playback_)` без изменений. JNI `RenderNative.setScrubPreview`, `FrameParams.scrubPreview`, `VtGLSurfaceView.setScrubPreview`. VM: `beginScrubPreview` → `setScrubPreview(true)`, `endScrubPreview` → `setScrubPreview(false)` (без `setPlayback`).
+- **`GlassSurfacePolicy.Auto.onFrame(ms, now, glassOnScreen)`:** при `false` — `slow` сбрасывается, кадр в порог не идёт. `GlassRuntime.blurredWindows` (`AtomicInteger`) — `GlassWindowSetup` увеличивает при `spec.blurred`.
+- **`KeyFollow.rescaleLayers(tracks, layerIds, oldStart, oldEnd, newStart, newEnd)`:** `GroupRescale.mapFrame` для всех дорожек слоя, совпадения — последний. VM `dragGroupEdge`: снимок `groupDragTracks` (начало, последний результат), слои с `cells` пропускаются; та же запись Undo `clip$id`.
+- **`CoachPortrait.directions(text, toolbarBottom)`**, `LEFT`, `RIGHT`; `Coach` выводит их под текстом шага тем же размером.
+- **Переводы:** +4 строки. **Тесты:** `Release0837Test` (15), `PlaybackScalePolicyTest` (+`wanted`).
+
 #### 0.8.36: GlassSurfacePolicy (+Auto), DeviceTier, ScrubPreview, FrameLru (ARAP), PortraitPanels.sheet*, CoachPortrait
 
 Новый ключ настроек `glass_auto_off` (Boolean, по умолчанию `true`, `GlassSurfacePolicy.PREF_AUTO`; пишется вместе с `glass_on`/`glass_radius` в `AppSettings.saveGlass`). `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 116 / `versionName` "0.8.36".

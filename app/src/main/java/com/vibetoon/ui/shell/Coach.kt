@@ -391,10 +391,13 @@ private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, 
             Text(step.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(step.text, fontSize = 13.sp, lineHeight = 18.sp)
             // 0.8.36: телефон в портрете - инструменты под холстом, свойства в нижнем окне (CoachPortrait)
+            // 0.8.37: вместо общей сноски - направления со стрелками в тексте шага (тем же шрифтом), для каждой названной панели
             val cfgNow = androidx.compose.ui.platform.LocalConfiguration.current
             val bottomBar = remember(cfgNow.screenWidthDp, cfgNow.screenHeightDp) { com.vibetoon.domain.ui.EditorLayout.of(cfgNow.screenWidthDp.toFloat(), cfgNow.screenHeightDp.toFloat(), false).toolbarBottom }
-            com.vibetoon.domain.tutorial.CoachPortrait.noteFor(step.text + " " + step.hints.values.joinToString(" ") { it.second }, bottomBar)?.let {
-                Text(it, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val stepAll = step.text + " " + step.hints.values.joinToString(" ") { it.second }
+            com.vibetoon.domain.tutorial.CoachPortrait.noteFor(stepAll, bottomBar)?.let {
+                for (d in com.vibetoon.domain.tutorial.CoachPortrait.directions(stepAll, bottomBar))
+                    Text(d, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
             }
             // 0.3.6: у каждой скрытой кнопки - своя подсказка по геометрии: куда вести пальцем или как туда попасть;
             // общая фраза - только если у шага нет описаний мест

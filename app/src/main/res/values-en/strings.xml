@@ -4152,4 +4152,8 @@
     <string name="ui_keep_glass">Keep glass</string>
     <string name="ui_window_height_drag_up_or_down_a_quic">Window height: drag up or down, a quick swipe down closes it</string>
     <string name="ui_on_a_phone_in_portrait_tools_are_in_">On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)</string>
+    <string name="ui_the_test_psd_opens_only_in_an_empty_">The test PSD opens only in an empty project. In this project, insert a PSD with “PSD into current project”</string>
+    <string name="ui_project_check_records_without_a_laye">Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed</string>
+    <string name="ui_the_left_panel_is_here_the_tool_row_">↓ The left panel is here: the tool row below the canvas</string>
+    <string name="ui_the_right_panel_is_here_the_bottom_s">↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑</string>
 </resources>

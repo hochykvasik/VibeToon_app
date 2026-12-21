@@ -26,7 +26,9 @@ data class FrameParams(
     /** 0.4.0: идёт Play - загрузки рисунков кадра не делятся между кадрами GL. */
     val playback: Boolean = false,
     /** 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (PlaybackScalePolicy.h); вне Play не действует. */
-    val playbackScale: Float = 1f
+    val playbackScale: Float = 1f,
+    /** 0.8.37: идёт протяжка таймлайна (ScrubPreview) - уменьшенный буфер, бюджет загрузки как на паузе. */
+    val scrubPreview: Boolean = false
 )
 
 /** Адаптер колбэков GLSurfaceView -> C++. Работает на GL-потоке. */
@@ -114,6 +116,7 @@ class VtRenderer(
         RenderNative.setInteractive(handle, p.interactive || p.viewRectMoving)
         RenderNative.setPlayback(handle, p.playback)
         RenderNative.setPlaybackScale(handle, p.playbackScale)
+        RenderNative.setScrubPreview(handle, p.scrubPreview)
         RenderNative.setSelection(handle, p.selectionQuad)
         RenderNative.setBackground(handle, lastScene?.backgroundOverride ?: p.background)
         val t0 = if (RenderMetrics.enabled) System.nanoTime() else 0L
@@ -653,6 +656,12 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     fun setPlaybackScale(scale: Float) {
         val prev = params.getAndUpdate { it.copy(playbackScale = scale) }
         if (prev.playbackScale != scale) requestRender()
+    }
+
+    /** 0.8.37: протяжка таймлайна - уменьшенный буфер сцены (масштаб - [setPlaybackScale]), без бюджета загрузки Play. */
+    fun setScrubPreview(on: Boolean) {
+        val prev = params.getAndUpdate { it.copy(scrubPreview = on) }
+        if (prev.scrubPreview != on) requestRender()
     }
 
     /** Из любого потока: новая сцена применится на ближайшем кадре. */
