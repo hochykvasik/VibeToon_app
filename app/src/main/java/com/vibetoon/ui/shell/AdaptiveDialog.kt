@@ -130,7 +130,8 @@ fun FullWindowDialogSetup() {
 fun rememberGlassSpec(): com.vibetoon.domain.ui.Glass.Spec {
     val st = com.vibetoon.ui.theme.LocalAppSettings.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val on = st?.glassOn ?: true
+    // 0.8.36: стекло отключается автоматически при нагрузке (GlassSurfacePolicy.Auto), если это разрешено в настройках
+    val on = com.vibetoon.domain.ui.GlassSurfacePolicy.active(st?.glassOn ?: true, st?.glassAuto ?: true, GlassRuntime.degraded)
     val radius = st?.glassRadius ?: com.vibetoon.domain.ui.Glass.DEF_RADIUS
     val px = with(androidx.compose.ui.platform.LocalDensity.current) { radius.dp.roundToPx() }
     return remember(on, px) {

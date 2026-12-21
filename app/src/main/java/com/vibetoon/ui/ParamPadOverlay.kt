@@ -185,7 +185,10 @@ fun ParamPadOverlay(vm: MainViewModel) {
             modifier = Modifier.padding(end = grip.dp, bottom = grip.dp).width(w.dp)
                 .then(if (hShown != null) Modifier.height(hShown.dp) else Modifier.heightIn(max = (areaH - y).coerceAtLeast(60f).dp))
                 .onSizeChanged { measuredH = it.height / density },
-            shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface
+            // 0.8.36: панель-стекло (GlassSurfacePolicy.FLOATING_PANEL): заливка темы, рамка, текст onSurface
+            shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp,
+            color = com.vibetoon.ui.shell.glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL),
+            contentColor = MaterialTheme.colorScheme.onSurface, border = com.vibetoon.ui.shell.glassPanelBorder()
         ) {
             val scaled = remember(outerDensity, fitScale) { androidx.compose.ui.unit.Density(outerDensity.density * fitScale, outerDensity.fontScale) }
             androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaled) {

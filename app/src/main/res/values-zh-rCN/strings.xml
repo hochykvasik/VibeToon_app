@@ -4144,4 +4144,12 @@
     <string name="ui_you_can_split_images_video_text_audi">可以剪切图片、视频、文字、音频和 PSD 图层</string>
     <string name="ui_the_psd_layer_is_not_loaded_yet_or_h">PSD 图层尚未加载或已更改——请重试</string>
     <string name="ui_combine_into_a_group">合并为组</string>
+    <string name="ui_turn_off_glass_under_load">负载高时关闭毛玻璃</string>
+    <string name="ui_overheating_battery_saver_a_low_end_">过热、省电模式、低性能设备或流畅度持续下降时，窗口变为不透明、无模糊效果；之后会自动恢复。关闭 - 始终按上方设置显示毛玻璃</string>
+    <string name="ui_the_device_is_hot_window_blur_is_tem">设备发热 - 已暂时关闭窗口模糊以保持流畅。可在设置中更改</string>
+    <string name="ui_battery_saver_is_on_window_blur_is_t">省电模式已开启 - 已暂时关闭窗口模糊。可在设置中更改</string>
+    <string name="ui_the_device_is_running_in_a_simplifie">设备正以简化模式运行 - 已暂时关闭窗口模糊以保持流畅。可在设置中更改</string>
+    <string name="ui_keep_glass">保留毛玻璃</string>
+    <string name="ui_window_height_drag_up_or_down_a_quic">窗口高度：上下拖动，快速下滑可关闭</string>
+    <string name="ui_on_a_phone_in_portrait_tools_are_in_">手机竖屏时：工具位于画布下方的一行，图层和属性位于底部窗口（“图层”按钮；窗口可分离）</string>
 </resources>

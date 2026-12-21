@@ -233,6 +233,19 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.36: GlassSurfacePolicy (+Auto), DeviceTier, ScrubPreview, FrameLru (ARAP), PortraitPanels.sheet*, CoachPortrait
+
+Новый ключ настроек `glass_auto_off` (Boolean, по умолчанию `true`, `GlassSurfacePolicy.PREF_AUTO`; пишется вместе с `glass_on`/`glass_radius` в `AppSettings.saveGlass`). `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 116 / `versionName` "0.8.36".
+
+- **`domain/ui/GlassSurfacePolicy`:** `Preset` DIALOG (0,92, окно) / BOTTOM_INSPECTOR (0,95) / FLOATING_PANEL (0,93); `panelAlpha(p, radius, active)` — от альфы пресета до 0,98 по радиусу `Glass.MIN_RADIUS..MAX_RADIUS`, выкл. — 1; `active(userOn, autoAllowed, degraded)`; `Auto(tier)`: `onFrame(ms, now)` (EMA k = 1/30, от 30 кадров, кадры > 250 мс и NaN не учитываются, SLOW 28 мс дольше 3 с, FAST 20 мс), `onSystem(thermal, powerSave, now)` (выкл. ≥ 3, обратно ≤ 1), `HOLD_MS` 15 с перед включением; `Reason` NONE/THERMAL/POWER_SAVE/LOW_TIER/SLOW_FRAMES; `noticeDue` — один раз на причину за сессию; `noticeText`.
+- **`ui/shell/GlassRuntime`:** `GlassRuntime.degraded/reason/notice`; `glassActive()`, `glassPanelColor(preset)`, `glassPanelBorder()`; `GlassAutoMonitor(activity)` — `Window.addOnFrameMetricsAvailableListener` (TOTAL_DURATION), опрос `PowerManager.currentThermalStatus` (API 29+) и `isPowerSaveMode` раз в 4 с; `GlassNoticeBanner()` — 7 с. Подключены в `MainActivity` после `ExportNoticeDialog`. `rememberGlassSpec` (AdaptiveDialog) учитывает автоотключение.
+- **`domain/perf/DeviceTier`:** `of(ramMb, cores, lowRam)` — LOW (lowRam, < 4000 МБ или < 6 ядер), HIGH (≥ 7500 МБ и ≥ 8 ядер), иначе MID; `largeScreen(w, h)` — > 3,5 Мп.
+- **`domain/perf/ScrubPreview`:** `scale(largeScreen, tier, thermal)` — перегрев 0,5, LOW или большой экран 0,6, иначе 1; `playStart(autoStart, thermal)`; `active(scrubbing, playing, painting, scale)`. VM: `beginScrubPreview()` из `scrubTo` (только при смене кадра), `endScrubPreview()` в `scheduleScrubSettle` после `ScrubSettle`; нативный путь — `setPlaybackScale` + `setPlayback(true)` (то же правило `playscale::active`: не экспорт, не снимок, не штрих).
+- **`domain/perf/FrameLru<V>`:** LRU по ключу (слой, кадр) на `LinkedHashMap(accessOrder)`; `get/put/dropLayer/clear`, `hits/misses`. VM: `echoArap = FrameLru<ArapMemo>(256)` вместо `HashMap` + `ECHO_ARAP_LIMIT` 96; `fullMeshOffsets` при промахе `arapMemo[id]` берёт решение `echoArap.get(id, frame)` (проверка `ArapMemo.fits`) и кладёт новое; `dropLayer` рядом с `arapMemo.remove` (сброс сетки, пересоздание сетки), `clear` при закрытии проекта и сбросе кэшей деформаций.
+- **`domain/ui/PortraitPanels`:** `SHEET_COLLAPSED` 0,30 / `SHEET_HALF` = `PANEL_FRACTION` 0,62 / `SHEET_EXPANDED` 0,86, `SHEET_FLING_CLOSE_DP_S` 1600; `sheetTopDp`, `sheetDrag`, `sheetSettle`. EditorShell: `SheetGrip`, перекрытие «тап закрывает» только вне портрета.
+- **`domain/tutorial/CoachPortrait`:** `mentionsSides(text)`, `noteFor(text, toolbarBottom)`, `NOTE`; `Coach` показывает пояснение под текстом шага.
+- **Переводы:** +8 строк. **Тесты:** `Release0836Test` (17); `Release067Test` — закреп LRU вместо очистки при 96.
+
 #### 0.8.35: Glass-контраст, LocaleContextKey, PadKeyEdit.allOfSelection, QuickReset.layerChanged, KICK_MAX_ACC, полнота MOV/GIF/PNG, BatterySlider.accent*, BrushMenuSpec, PenClock/PenLatency
 
 Новых полей `BrushExtras` и ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 115 / `versionName` "0.8.35".

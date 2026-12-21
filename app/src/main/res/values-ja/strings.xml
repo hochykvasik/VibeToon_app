@@ -4144,4 +4144,12 @@
     <string name="ui_you_can_split_images_video_text_audi">分割できるのは画像、動画、テキスト、音声、PSD レイヤーです</string>
     <string name="ui_the_psd_layer_is_not_loaded_yet_or_h">PSD レイヤーがまだ読み込まれていないか変更されました - もう一度お試しください</string>
     <string name="ui_combine_into_a_group">グループにまとめる</string>
+    <string name="ui_turn_off_glass_under_load">高負荷時にすりガラスをオフ</string>
+    <string name="ui_overheating_battery_saver_a_low_end_">過熱、省電力モード、低性能の端末、または滑らかさの低下が続くと、ウィンドウはぼかしなしの不透明表示になります。自動で元に戻ります。オフ - 上の設定どおり常にすりガラス</string>
+    <string name="ui_the_device_is_hot_window_blur_is_tem">端末が熱くなっています - 滑らかさを保つため、ウィンドウのぼかしを一時的にオフにしました。設定で変更できます</string>
+    <string name="ui_battery_saver_is_on_window_blur_is_t">省電力モードがオンです - ウィンドウのぼかしを一時的にオフにしました。設定で変更できます</string>
+    <string name="ui_the_device_is_running_in_a_simplifie">端末は簡易モードで動作中です - 滑らかさを保つため、ウィンドウのぼかしを一時的にオフにしました。設定で変更できます</string>
+    <string name="ui_keep_glass">すりガラスを維持</string>
+    <string name="ui_window_height_drag_up_or_down_a_quic">ウィンドウの高さ：上下にドラッグ、素早く下にスワイプすると閉じます</string>
+    <string name="ui_on_a_phone_in_portrait_tools_are_in_">スマートフォンの縦向き：ツールはキャンバス下の列、レイヤーとプロパティは下部ウィンドウにあります（「レイヤー」ボタン、ウィンドウは切り離せます）</string>
 </resources>

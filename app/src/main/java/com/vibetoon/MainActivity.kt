@@ -243,6 +243,9 @@ class MainActivity : ComponentActivity() {
                 // спринт 56: экспорт прерван, а окна экспорта уже нет (экран был закрыт) - итог окном поверх любого экрана
                 val screenNow by app.screen.collectAsStateWithLifecycle()
                 com.vibetoon.ui.ExportNoticeDialog(onOpenProject = { id -> app.openIfExists(id) }, canOpen = screenNow is Screen.Projects)
+                // 0.8.36: автоотключение стекла при нагрузке и уведомление об этом (один раз на причину за сессию)
+                com.vibetoon.ui.shell.GlassAutoMonitor(this@MainActivity)
+                com.vibetoon.ui.shell.GlassNoticeBanner()
                 // Прошлый запуск закончился падением: показываем причину
                 var report by remember { mutableStateOf(lastCrash) }
                 report?.let { text ->
