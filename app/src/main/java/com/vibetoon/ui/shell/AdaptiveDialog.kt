@@ -92,6 +92,7 @@ fun AdaptiveDialog(
             }
         }
         overlay?.invoke()
+        GlassNoticeHost()   // 0.8.38: уведомление о стекле - поверх этого окна, если оно верхнее
         }
     }
 }

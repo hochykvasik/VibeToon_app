@@ -973,13 +973,16 @@ private fun EdgeHandle(open: Boolean, leftHanded: Boolean, phone: Boolean, onCli
 /** Рамка находится в том же Popup и layout, что и пункт меню: скролл/поворот не меняет её систему координат. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun CoachMenuItem(label: String, highlight: Boolean, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+private fun CoachMenuItem(label: String, highlight: Boolean, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, badge: String? = null, onClick: () -> Unit) {
+    // 0.8.38: подсвечиваются все пункты шага (раньше - только первая цель шага: «Затемнение за камерой» и «Сбросить вид
+    // холста» в шаге «Кадр и его границы» не подсвечивались)
+    val lit = highlight || Coach.session?.steps?.getOrNull(Coach.index)?.targets?.contains(label) == true
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    androidx.compose.runtime.DisposableEffect(highlight) {
-        onDispose { if (highlight) Coach.popupTargetVisible = false }
+    androidx.compose.runtime.DisposableEffect(lit) {
+        onDispose { if (lit) Coach.popupTargetVisible = false }
     }
-    androidx.compose.runtime.LaunchedEffect(highlight) {
-        if (highlight) {
+    androidx.compose.runtime.LaunchedEffect(lit) {
+        if (lit) {
             kotlinx.coroutines.delay(150) // дождаться измерения и открытия Popup
             requester.bringIntoView()
         }
@@ -990,13 +993,14 @@ private fun CoachMenuItem(label: String, highlight: Boolean, trailing: androidx.
             androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "popup-coach-alpha")
     DropdownMenuItem(
         text = { Text(label) }, onClick = onClick,
-        trailingIcon = trailing?.let { ic -> { Icon(ic, null) } },   // 0.8.4: галочка переключателя («Границы кадра»)
+        trailingIcon = trailing?.let { ic -> { Icon(ic, null) } }
+            ?: badge?.let { b -> { Text(b, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) } },   // 0.8.4: галочка переключателя; 0.8.38: пометка «β»
         modifier = Modifier.bringIntoViewRequester(requester).onGloballyPositioned { coordinates ->
-            if (highlight) {
+            if (lit) {
                 val r = coordinates.boundsInWindow()
                 Coach.popupTargetVisible = r.width > 0f && r.height > 0f
             }
-        }.then(if (highlight) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = alpha), RoundedCornerShape(6.dp)) else Modifier)
+        }.then(if (lit) Modifier.border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = alpha), RoundedCornerShape(6.dp)) else Modifier)
     )
 }
 
@@ -1055,7 +1059,9 @@ private fun TopBar(
                     DropdownMenuItem(text = { Text("Экспорт…") }, onClick = { actions = false; onExport() })
                     CoachMenuItem("Настройки", highlight = coachTarget == "Настройки") { actions = false; onSettings() }   // 0.4.3: цель урока «Ключи и траектория»
                     HorizontalDivider()
-                    DropdownMenuItem(text = { Text("PSD-файл") }, onClick = { actions = false; add.psd() })
+                    // 0.8.38: одна кнопка PSD - всегда изолированная вставка в текущий проект (новые id, своя группа, один Undo).
+                    // Прежняя «PSD-файл» (замена PSD проекта) убрана из меню: путь замены остаётся только для нового пустого
+                    // проекта с экрана проектов и закрыт PsdImportGuard при любом прямом вызове.
                     DropdownMenuItem(text = { Text("PSD в текущий проект") }, onClick = { actions = false; add.psdInsert() })
                     CoachMenuItem("SVG в текущий проект (векторные слои)", highlight = coachTarget == "SVG в текущий проект (векторные слои)") { actions = false; add.svgInsert() }   // 0.4.6: цель урока «Векторы»
                     DropdownMenuItem(text = { Text("Изображение (PNG, JPG)") }, onClick = { actions = false; add.image() })
@@ -1081,7 +1087,10 @@ private fun TopBar(
                     DropdownMenuItem(text = { Text("Сбросить поворот холста (0°)") }, onClick = { actions = false; vm.resetCameraRotation() })
                     DropdownMenuItem(text = { Text("Отразить холст по горизонтали") }, onClick = { actions = false; vm.flipCameraX() })
                     DropdownMenuItem(text = { Text("Отразить холст по вертикали") }, onClick = { actions = false; vm.flipCameraY() })
-                    CoachMenuItem("Тестовый PSD", highlight = coachTarget == "Тестовый PSD") { actions = false; vm.parseTestPsd() }
+                    // 0.8.38: отладочный «Тестовый PSD» - только при включённой «Бета» или на шаге урока, который его подсвечивает; пометка β
+                    val betaOn by vm.padBeta.collectAsStateWithLifecycle()
+                    if (com.vibetoon.domain.tutorial.CoachMenuTargets.testPsdVisible(betaOn, coachTarget))
+                        CoachMenuItem("Тестовый PSD", highlight = coachTarget == "Тестовый PSD", badge = "β") { actions = false; vm.parseTestPsd() }
                 }
             }
             // спринт 59: на низком экране режимы в этой строке; свободное место правее них снимает выделение по тапу

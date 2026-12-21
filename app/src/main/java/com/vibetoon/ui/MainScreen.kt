@@ -181,7 +181,7 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
         if (uri != null) vm.loadReference(uri)
     }
     val addActions = AddActions(
-        psd = { openPsd.launch(arrayOf("*/*")) },
+        psd = { openPsdInsert.launch(arrayOf("*/*")) },   // 0.8.38: любой PSD из редактора - изолированная вставка
         image = { openImage.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) },
         video = { openVideo.launch(arrayOf("video/mp4", "video/*")) },
         audio = { openAudio.launch(arrayOf("audio/mpeg", "audio/wav", "audio/x-wav", "audio/*")) },
@@ -199,6 +199,31 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     SaveRecoveryDialog(vm)
     // спринт 56: плавающее окно референса - над редактором, под окнами и подсказками
     ReferenceWindowOverlay(vm, onReplace = addActions.reference)
+    // 0.8.38: уроки «2D-контроллер» и «Физика 2D-контроллера» открывают окно контроллера и окно «Физика» на шагах про
+    // них (как окно графика и конструктор кистей) и закрывают, если открыли сами. Раньше окна не открывались: в портрете
+    // окно контроллера часто было свёрнуто или спрятано у края - кнопки шага не подсвечивались
+    val padCoach = com.vibetoon.ui.shell.Coach.session?.steps?.getOrNull(com.vibetoon.ui.shell.Coach.index)?.targets
+    var padByCoach by remember { mutableStateOf(false) }
+    var physByCoach by remember { mutableStateOf(false) }
+    LaunchedEffect(padCoach) {
+        val needPad = com.vibetoon.domain.tutorial.CoachWindows.needsPadWindow(padCoach) || com.vibetoon.domain.tutorial.CoachWindows.needsPhysWindow(padCoach)
+        if (needPad && vm.padBeta.value) {
+            if (!vm.padPanel.value) { vm.setPadPanel(true); padByCoach = vm.padPanel.value }
+            if (com.vibetoon.domain.tutorial.CoachWindows.needsPadBody(padCoach)) {
+                if (vm.padWinCollapsed.value) vm.padToggleWinCollapsed()
+                if (vm.padDock.value != com.vibetoon.domain.anim.PadDock.NONE) vm.padSetDock(com.vibetoon.domain.anim.PadDock.NONE)
+            }
+        } else if (!needPad && padByCoach) {
+            if (com.vibetoon.ui.shell.Coach.session != null && vm.padPanel.value) vm.setPadPanel(false)
+            padByCoach = false
+        }
+        val needPhys = com.vibetoon.domain.tutorial.CoachWindows.needsPhysWindow(padCoach)
+        if (needPhys && !vm.padPhysOpen.value && vm.padBeta.value && vm.pads.value.isNotEmpty()) { vm.setPadPhysOpen(true); physByCoach = vm.padPhysOpen.value }
+        else if (!needPhys && physByCoach) {
+            if (com.vibetoon.ui.shell.Coach.session != null && vm.padPhysOpen.value) vm.setPadPhysOpen(false)
+            physByCoach = false
+        }
+    }
     ParamPadOverlay(vm)   // 0.8.8 (Бета): 2D-контроллер параметров - только при включённой «Бета» и открытой панели
     // 0.8.25 (Бета): окно «Физика» 2D-контроллеров - на весь экран, как редактор графиков
     val padPhysOpen by vm.padPhysOpen.collectAsStateWithLifecycle()

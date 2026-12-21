@@ -4105,6 +4105,8 @@ The test PSD opens only in an empty project. In this project, insert a PSD with 
 Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed|项目检查：{} 条记录没有对应图层（关键帧、网格、绑定）。数据未被删除或更改
 ↓ The left panel is here: the tool row below the canvas|↓ 左侧面板在这里：画布下方的工具栏
 ↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑|↓ 右侧面板在这里：底部窗口。点击画布下方的“图层”，向上 ↑ 拖动手柄
+The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.|菜单已打开，“测试 PSD”(β) 项已高亮。示例只在空项目中打开。用“PSD 导入当前项目”添加自己的 PSD：它作为单独的组加入，原有图层和动画保持不变。
+You can split images, video, text, audio, symbols and PSD layers|可以切分图片、视频、文本、音频、元件和 PSD 图层
 """
 
 ZH_BY_RU = r"""

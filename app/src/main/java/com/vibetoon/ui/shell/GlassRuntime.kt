@@ -42,6 +42,23 @@ object GlassRuntime {
     internal val shown = HashSet<GlassSurfacePolicy.Reason>()
     /** 0.8.37: открыто окон с системным размытием (порог кадров считается только при них). */
     internal val blurredWindows = java.util.concurrent.atomic.AtomicInteger(0)
+    /**
+     * 0.8.38: открытые окна-диалоги (графики, физика, настройки, окна 2D-контроллера, библиотека эффектов) в порядке
+     * открытия. Уведомление о стекле рисуется в САМОМ ВЕРХНЕМ из них (у диалога своё окно поверх окна редактора -
+     * баннер окна редактора под ним не виден); без окон - в окне редактора.
+     */
+    internal val noticeHosts = androidx.compose.runtime.mutableStateListOf<Any>()
+}
+
+/** 0.8.38: место уведомления о стекле внутри окна-диалога (вызывать последним в корневом Box окна). */
+@Composable
+fun GlassNoticeHost() {
+    val host = remember { Any() }
+    DisposableEffect(host) {
+        GlassRuntime.noticeHosts += host
+        onDispose { GlassRuntime.noticeHosts.remove(host) }
+    }
+    if (GlassSurfacePolicy.noticeHere(GlassRuntime.noticeHosts.size, GlassRuntime.noticeHosts.indexOf(host))) GlassNoticeBanner(inWindow = true)
 }
 
 /** Стекло окон и панелей сейчас включено (настройка, автоотключение). */
@@ -111,8 +128,10 @@ fun GlassAutoMonitor(activity: android.app.Activity) {
  * «Отключать стекло при нагрузке» в «Настройках» → «Внешний вид»).
  */
 @Composable
-fun GlassNoticeBanner() {
+fun GlassNoticeBanner(inWindow: Boolean = false) {
     val text = GlassRuntime.notice ?: return
+    // 0.8.38: окно редактора показывает уведомление, только когда поверх него нет окон-диалогов
+    if (!inWindow && !GlassSurfacePolicy.noticeHere(GlassRuntime.noticeHosts.size, -1)) return
     val st = com.vibetoon.ui.theme.LocalAppSettings.current
     LaunchedEffect(text) { kotlinx.coroutines.delay(7_000); if (GlassRuntime.notice == text) GlassRuntime.notice = null }
     Box(Modifier.fillMaxSize().padding(bottom = 24.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {

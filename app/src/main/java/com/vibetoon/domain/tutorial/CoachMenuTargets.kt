@@ -11,9 +11,17 @@ object CoachMenuTargets {
         // 0.4.3: уроки «Камера: Pan и Zoom», «Основы работы с холстом», «Ключи и траектория» показывают пункт прямо в меню
         "Камера (Pan & Zoom)", "Сбросить вид холста", "Настройки",
         // 0.4.6: урок «Векторы» - импорт SVG
-        "SVG в текущий проект (векторные слои)")
+        "SVG в текущий проект (векторные слои)",
+        // 0.8.38: урок «Камера» (шаг «Кадр и его границы») - пункты-переключатели; раньше меню на этом шаге не открывалось
+        "Границы кадра", "Затемнение за камерой")
 
     fun inActionsMenu(target: String?): Boolean = target != null && target in ACTIONS_MENU
+
+    /**
+     * 0.8.38: отладочный пункт «Тестовый PSD» (замена PSD - только в пустом проекте, PsdImportGuard) виден в меню при
+     * включённой «Бета» или на шаге урока, который его подсвечивает.
+     */
+    fun testPsdVisible(betaOn: Boolean, coachTarget: String?): Boolean = betaOn || coachTarget == "Тестовый PSD"
 
     /**
      * 0.3.2: цели внутри Popup меню кистей (урок «Своя кисть»): «⋮» и пункт «Конструктор кистей…». У Popup своё окно -
@@ -27,7 +35,13 @@ object CoachMenuTargets {
      */
     val GUIDES_POPUP: List<String> = listOf("guides:sym:v", "guides:sym:h", "guides:sym:both", "guides:sym:radial")
 
-    val POPUP: Set<String> = BRUSH_POPUP + GUIDES_POPUP
+    /**
+     * 0.8.38: пункт «Физика…» в меню окна 2D-контроллера (урок «Физика 2D-контроллера»). Меню - Popup: рамка рисуется в
+     * самом пункте; раньше цель считалась обычной и рисовалась по координатам чужого окна (не на месте пункта).
+     */
+    val PAD_POPUP: Set<String> = setOf("pad:physics")
+
+    val POPUP: Set<String> = BRUSH_POPUP + GUIDES_POPUP + PAD_POPUP
 
     /** Элементы панели кисти, на которые указывает урок «Рисование» (панель видна только при включённой кисти/ластике). */
     val PAINT_ROW: List<String> = listOf("paint:row", "paint:guides", "paint:guideedit", "paint:symlock", "paint:symangle", "paint:rays", "paint:mirror", "paint:guidesreset",

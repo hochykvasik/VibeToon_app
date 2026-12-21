@@ -89,6 +89,7 @@ fun EffectLibraryDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
                     items(items, key = { it.type }) { d -> FxCard(d) { onPick(d.type) } }
                 }
             }
+            com.vibetoon.ui.shell.GlassNoticeHost()   // 0.8.38: уведомление о стекле поверх окна библиотеки
         }
     }
 }

@@ -825,6 +825,9 @@ private fun GroupSettings(vm: MainViewModel, g: PhysGroup, pads: List<ParamPad>,
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     fun edit(key: String, merge: Boolean, f: (PhysGroup) -> PhysGroup) = vm.padPhysEdit(g.id, key, merge, f)
     var tab by remember { mutableIntStateOf(PhysIo.TAB_FIRST) }   // 0.8.28: «Маятник» - первым
+    // 0.8.38: урок «Физика 2D-контроллера» сам открывает раздел шага, чтобы подсвеченная вкладка и её поля были на экране
+    val coachTargets = com.vibetoon.ui.shell.Coach.session?.steps?.getOrNull(com.vibetoon.ui.shell.Coach.index)?.targets
+    androidx.compose.runtime.LaunchedEffect(coachTargets) { com.vibetoon.domain.tutorial.CoachWindows.physTabFor(coachTargets)?.let { tab = it } }
     var segSel by remember(g.id) { mutableIntStateOf(0) }
     val inp = pads.firstOrNull { it.id == g.input }
     Row(verticalAlignment = Alignment.CenterVertically) {

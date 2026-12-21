@@ -3748,6 +3748,8 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Тестовый PSD открывается только в пустом проекте. В этот проект PSD вставляется через «PSD в текущий проект»" to R.string.ui_the_test_psd_opens_only_in_an_empty_,
     "↓ Левая панель здесь - строка инструментов под холстом" to R.string.ui_the_left_panel_is_here_the_tool_row_,
     "↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску" to R.string.ui_the_right_panel_is_here_the_bottom_s,
+    "Меню открыто, пункт «Тестовый PSD» (β) подсвечен. Пример открывается только в пустом проекте. Свой PSD добавляется кнопкой «PSD в текущий проект»: отдельной группой, прежние слои и анимация не меняются." to R.string.ui_the_menu_is_open_and_the_test_psd_it,
+    "Разрезать можно картинки, видео, текст, аудио, символы и слои PSD" to R.string.ui_you_can_split_images_video_text_audi_2,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4194,7 +4196,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7436).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7440).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
