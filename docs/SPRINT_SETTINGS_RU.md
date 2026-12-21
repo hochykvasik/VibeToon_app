@@ -243,7 +243,7 @@
 - **`domain/render/ImageTextureSide.forImage(maxTex, lowRam, canvasW, canvasH)`:** `BASE` 2048, `HIGH` 4096. `MediaImporter.decodeImage(file, maxSide = MAX_SIDE)`; VM `imageTextureSide()` — импорт, вставка из библиотеки, загрузка текстур картинок (`uploadImageFile`, общий путь). PSD (`MAX_TEX`), рисунки, Liquify — 2048.
 - **`domain/tutorial/CoachWindows`:** `inPhysWindow` (`phys:`), `inDialogWindow` (`studio:`, `phys:`), `PAD_WINDOW`, `PAD_BODY`, `needsPadWindow`, `needsPadBody`, `needsPhysWindow`, `physTabFor`. `Coach.onScreen` — `inPhysWindow(id)` → только `dialog = true` (строкой после правила окна графика; правило конструктора кистей не тронуто). `MainScreen` — открытие/закрытие окна контроллера и «Физики» уроком (`padByCoach`, `physByCoach`). `PadPhysicsDialog.GroupSettings` — раздел по шагу. `CoachMenuTargets.PAD_POPUP` (`pad:physics`) в `POPUP`; «Границы кадра», «Затемнение за камерой» в `ACTIONS_MENU`; `CoachMenuItem` подсвечивает любой пункт из целей шага.
 - **Меню PSD:** «PSD-файл» убран; `CoachMenuTargets.testPsdVisible(betaOn, coachTarget)`, пометка `badge = "β"`; `AddActions.psd` → `openPsdInsert`.
-- **Переводы:** +2 строки. **Тесты:** `Release0838Test` (16), `Sprint37WiringTest` (пин экспорта → `SymbolClip.playStart`).
+- **Переводы:** +2 строки. **Тесты:** `Release0838Test` (15), `Sprint37WiringTest` (пин экспорта → `SymbolClip.playStart`).
 
 #### 0.8.37: PsdImportGuard, LayerIdSpace, ProjectIntegrity, setScrubPreview, GlassSurfacePolicy.Auto.onFrame(glassOnScreen), KeyFollow.rescaleLayers, CoachPortrait.directions
 
