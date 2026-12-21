@@ -4156,4 +4156,6 @@
     <string name="ui_project_check_records_without_a_laye">Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed</string>
     <string name="ui_the_left_panel_is_here_the_tool_row_">↓ The left panel is here: the tool row below the canvas</string>
     <string name="ui_the_right_panel_is_here_the_bottom_s">↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑</string>
+    <string name="ui_the_menu_is_open_and_the_test_psd_it">The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.</string>
+    <string name="ui_you_can_split_images_video_text_audi_2">You can split images, video, text, audio, symbols and PSD layers</string>
 </resources>

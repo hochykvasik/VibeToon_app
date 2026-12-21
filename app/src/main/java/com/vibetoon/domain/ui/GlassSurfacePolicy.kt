@@ -58,7 +58,8 @@ object GlassSurfacePolicy {
      * Инварианты: (1) отключение - сразу по причине, включение - только когда все причины ушли и прошло [HOLD_MS] с
      * последнего переключения (нет «дребезга»); (2) тепловой порог с гистерезисом: выкл. при ≥ [THERMAL_OFF], обратно
      * при ≤ [THERMAL_ON]; (3) частота кадров - по скользящему среднему за окно, выкл. при среднем > [SLOW_MS] дольше
-     * [SLOW_FOR_MS], обратно при < [FAST_MS]; простой без кадров (статичный экран) среднее не меняет.
+     * [SLOW_FOR_MS], обратно при < [FAST_MS]; простой без кадров (статичный экран) среднее не меняет; 0.8.38: всплески
+     * обрезаются до [SPIKE_CAP_MS], первые [WARMUP_MS] после появления окна с размытием не считаются.
      */
     class Auto(private val tier: DeviceTier.Tier) {
         var degraded = false; private set
@@ -70,19 +71,36 @@ object GlassSurfacePolicy {
         private var samples = 0
         private var slowSince = -1L
         private var slow = false
+        /** 0.8.38: сколько раз за сессию стекло выключалось из-за кадров (растущее удержание, затем - до конца сессии). */
+        var slowOffs = 0; private set
+        private var glassPrev = true
+        private var warmUntil = Long.MIN_VALUE
 
         companion object {
             const val THERMAL_OFF = 3
             const val THERMAL_ON = 1
             const val SLOW_MS = 28f
             const val FAST_MS = 20f
-            const val SLOW_FOR_MS = 3_000L
+            /** 0.8.38: 3 с -> 4 с (короткие тяжёлые сцены при умеренной нагрузке больше не выключают стекло). */
+            const val SLOW_FOR_MS = 4_000L
             const val HOLD_MS = 15_000L
-            /** Сглаживание среднего (≈ 30 кадров). */
-            const val EMA_K = 1f / 30f
-            const val MIN_SAMPLES = 30
+            /** Сглаживание среднего: 0.8.38 - ≈ 60 кадров (было 30: на 120 Гц окно 0.25 с, всплески сдвигали среднее). */
+            const val EMA_K = 1f / 60f
+            const val MIN_SAMPLES = 60
+            /** 0.8.38: одиночный долгий кадр (сборка мусора, загрузка текстуры) идёт в среднее не длиннее этого. */
+            const val SPIKE_CAP_MS = 60f
+            /** 0.8.38: первые кадры после появления окна с размытием (анимация открытия) в среднее не идут. */
+            const val WARMUP_MS = 1_000L
             /** Кадр длиннее - пауза или переход экрана, в среднее не идёт. */
             const val MAX_FRAME_MS = 250f
+            /**
+             * 0.8.38: против «дёрганья» (вкл. -> кадры тяжелее -> выкл. -> легче -> вкл. ...): удержание перед возвратом
+             * после выключения из-за кадров растёт вдвое с каждым разом (15 с, 30 с), с [SLOW_STICKY]-го раза стекло не
+             * возвращается само до конца сессии (тепло, энергосбережение и ручная настройка - как раньше).
+             */
+            const val SLOW_STICKY = 3
+            fun holdFor(reason: Reason, slowOffs: Int): Long =
+                if (reason == Reason.SLOW_FRAMES && slowOffs > 1) HOLD_MS shl (slowOffs - 1).coerceAtMost(2) else HOLD_MS
         }
 
         /** Длительность отрисованного кадра [ms] в момент [nowMs] (размытое окно на экране). */
@@ -95,8 +113,11 @@ object GlassSurfacePolicy {
          */
         fun onFrame(ms: Float, nowMs: Long, glassOnScreen: Boolean): Boolean {
             if (!ms.isFinite() || ms <= 0f || ms > MAX_FRAME_MS) return false
-            if (!glassOnScreen) { slowSince = -1L; slow = false; return update(nowMs) }
-            ema = if (samples == 0) ms else ema + EMA_K * (ms - ema)
+            if (!glassOnScreen) { slowSince = -1L; slow = false; glassPrev = false; return update(nowMs) }
+            if (!glassPrev) { glassPrev = true; warmUntil = nowMs + WARMUP_MS }
+            if (nowMs < warmUntil) return update(nowMs)
+            val x = ms.coerceAtMost(SPIKE_CAP_MS)
+            ema = if (samples == 0) x else ema + EMA_K * (x - ema)
             samples++
             if (samples < MIN_SAMPLES) return false
             if (ema > SLOW_MS) { if (slowSince < 0) slowSince = nowMs; if (nowMs - slowSince >= SLOW_FOR_MS) slow = true }
@@ -124,11 +145,13 @@ object GlassSurfacePolicy {
         private fun update(nowMs: Long): Boolean {
             val w = wanted()
             if (w != Reason.NONE) {
-                if (!degraded) { degraded = true; reason = w; lastSwitchAt = nowMs; return true }
+                if (!degraded) { degraded = true; reason = w; lastSwitchAt = nowMs; if (w == Reason.SLOW_FRAMES) slowOffs++; return true }
+                if (w == Reason.SLOW_FRAMES && reason != Reason.SLOW_FRAMES) slowOffs++
                 reason = w
                 return false
             }
-            if (degraded && nowMs - lastSwitchAt >= HOLD_MS) { degraded = false; reason = Reason.NONE; lastSwitchAt = nowMs; return true }
+            if (degraded && reason == Reason.SLOW_FRAMES && slowOffs >= SLOW_STICKY) return false
+            if (degraded && nowMs - lastSwitchAt >= holdFor(reason, slowOffs)) { degraded = false; reason = Reason.NONE; lastSwitchAt = nowMs; return true }
             return false
         }
     }
@@ -139,6 +162,12 @@ object GlassSurfacePolicy {
      */
     fun noticeDue(changed: Boolean, degraded: Boolean, reason: Reason, autoAllowed: Boolean, userOn: Boolean, shown: Set<Reason>): Boolean =
         changed && degraded && autoAllowed && userOn && reason != Reason.NONE && reason !in shown
+
+    /**
+     * 0.8.38: показывать уведомление здесь? [hosts] - открытых окон-диалогов, [index] - номер этого окна в порядке
+     * открытия (-1 - окно редактора). Ровно одно место: верхнее окно, без окон - редактор.
+     */
+    fun noticeHere(hosts: Int, index: Int): Boolean = if (index < 0) hosts <= 0 else index == hosts - 1
 
     /** Текст уведомления (RU - ключ перевода). */
     fun noticeText(reason: Reason): String = when (reason) {

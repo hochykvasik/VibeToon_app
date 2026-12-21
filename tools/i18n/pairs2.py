@@ -3833,4 +3833,6 @@ Android 12 и новее: фон за окнами размыт, окно пол
 Проверка проекта: записей без слоя - {} (ключи, сетки, привязки). Данные не удалены и не изменены|Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed
 ↓ Левая панель здесь - строка инструментов под холстом|↓ The left panel is here: the tool row below the canvas
 ↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску|↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑
+Меню открыто, пункт «Тестовый PSD» (β) подсвечен. Пример открывается только в пустом проекте. Свой PSD добавляется кнопкой «PSD в текущий проект»: отдельной группой, прежние слои и анимация не меняются.|The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.
+Разрезать можно картинки, видео, текст, аудио, символы и слои PSD|You can split images, video, text, audio, symbols and PSD layers
 """

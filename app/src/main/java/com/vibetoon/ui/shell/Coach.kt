@@ -222,6 +222,8 @@ fun CoachOverlay(dialog: Boolean = false) {
     fun onScreen(id: String): Boolean {
         // 0.3.8: цели окна графика («curve:…») - только в слое этого окна (у диалога своё окно и свои координаты)
         if (com.vibetoon.domain.tutorial.CurveCoach.inDialog(id)) return dialog && Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
+        // 0.8.38: цели окна «Физика» («phys:…») - только в слое этого окна (раньше их не рисовал ни он, ни редактор)
+        if (com.vibetoon.domain.tutorial.CoachWindows.inPhysWindow(id)) return dialog && Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
         if (com.vibetoon.domain.ui.StudioLayout.inStudio(id) != dialog) return false
         if (com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(id)) return Coach.popupShown[id] == true
         return Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null

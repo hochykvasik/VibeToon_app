@@ -4156,4 +4156,6 @@
     <string name="ui_project_check_records_without_a_laye">项目检查：{} 条记录没有对应图层（关键帧、网格、绑定）。数据未被删除或更改</string>
     <string name="ui_the_left_panel_is_here_the_tool_row_">↓ 左侧面板在这里：画布下方的工具栏</string>
     <string name="ui_the_right_panel_is_here_the_bottom_s">↓ 右侧面板在这里：底部窗口。点击画布下方的“图层”，向上 ↑ 拖动手柄</string>
+    <string name="ui_the_menu_is_open_and_the_test_psd_it">菜单已打开，“测试 PSD”(β) 项已高亮。示例只在空项目中打开。用“PSD 导入当前项目”添加自己的 PSD：它作为单独的组加入，原有图层和动画保持不变。</string>
+    <string name="ui_you_can_split_images_video_text_audi_2">可以切分图片、视频、文本、音频、元件和 PSD 图层</string>
 </resources>

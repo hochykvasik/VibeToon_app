@@ -2065,7 +2065,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return MediaItem(id, kind, name, rel, durationMs = importer.audioDurationMs(dest))
             }
             val ticket = RenderNative.textureUploadTicket(id)
-            val decoded = if (kind == MediaKind.IMAGE) importer.decodeImage(dest) else importer.decodeVideoFrame(dest)
+            val decoded = if (kind == MediaKind.IMAGE) importer.decodeImage(dest, imageTextureSide()) else importer.decodeVideoFrame(dest)
             val r = ProjectMath.fitInside(decoded.srcWidth, decoded.srcHeight, canvasW, canvasH)
             val ok = RenderNative.uploadBitmapIfCurrent(id, decoded.bitmap, ticket)
             decoded.bitmap.recycle()
@@ -2163,7 +2163,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val item = withContext(decodeDispatcher) {
-                    val decoded = importer.decodeImage(projects.fileOf(pid, relPath))
+                    val decoded = importer.decodeImage(projects.fileOf(pid, relPath), imageTextureSide())
                     val r = ProjectMath.fitInside(decoded.srcWidth, decoded.srcHeight, canvasW, canvasH)
                     val ok = RenderNative.uploadBitmapIfCurrent(id, decoded.bitmap, ticket)
                     decoded.bitmap.recycle()
@@ -3999,7 +3999,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             val file = projects.fileOf(pid, m.file)
             val ticket = RenderNative.textureUploadTicket(m.id)
-            val d = if (m.kind == MediaKind.IMAGE) importer.decodeImage(file) else importer.decodeVideoFrame(file)
+            val d = if (m.kind == MediaKind.IMAGE) importer.decodeImage(file, imageTextureSide()) else importer.decodeVideoFrame(file)
             try { RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket) } finally { d.bitmap.recycle() }
         }
         return null
@@ -4011,10 +4011,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 0.8.33: картинка слоя из файла проекта -> текстура (без записи в состояние редактора: можно с нескольких потоков).
      * Только для обычных картинок ([com.vibetoon.domain.element.ElementInsertPerf.parallelUpload]).
      */
+    /**
+     * 0.8.38: предел стороны текстуры картинки-слоя ([com.vibetoon.domain.render.ImageTextureSide]): до длинной стороны
+     * холста (2048..4096) на GPU с текстурами от 4096, иначе 2048 как раньше.
+     */
+    private fun imageTextureSide(): Int = com.vibetoon.domain.render.ImageTextureSide.forImage(
+        com.vibetoon.render.TextureMemoryHost.maxTextureSize,
+        runCatching { (getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice }.getOrDefault(true),
+        canvasW, canvasH)
+
     private fun uploadImageFile(pid: String, m: MediaItem) {
         val file = projects.fileOf(pid, m.file)
         val ticket = RenderNative.textureUploadTicket(m.id)
-        val d = importer.decodeImage(file)
+        val d = importer.decodeImage(file, imageTextureSide())
         try { RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket) } finally { d.bitmap.recycle() }
     }
 
@@ -6431,14 +6440,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val frame = _frame.value
         // 0.8.4: ножницы по выделению - режутся все плашки, внутри которых плейхед, одной записью Undo; остальные
         // выделенные слои (плейхед вне плашки) не меняются и перечислены в подсказке. Раньше - всё или ничего.
-        val kinds = setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.TEXT, MediaKind.AUDIO)
+        // 0.8.38: экземпляры символов тоже режутся (SymbolClip: внутренний кадр обеих частей непрерывен)
+        val kinds = setOf(MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.TEXT, MediaKind.AUDIO, MediaKind.SYMBOL)
         val items = ids.mapNotNull { id -> media.firstOrNull { it.id == id } }.filter { it.kind in kinds }
         // 0.8.34: слои PSD тоже режутся (раньше - отказ с пометкой «позже»): левая часть - сам слой PSD (источник и его
         // правки на месте), правая - слой-картинка с его пикселями (как «Дублировать» слой PSD) с теми же ключами,
         // деформерами, эффектами и свойствами. Всё - одна запись Undo вместе с остальными выделенными плашками.
         val psdLeaves = ids.filter { id -> com.vibetoon.domain.anim.PsdSplit.isPsdLeaf(id, media.any { it.id == id }, layers.firstOrNull { it.id == id }?.kind) }.sorted()
         if (items.isEmpty() && psdLeaves.isEmpty()) {
-            _state.value = UiState.Message("Разрезать можно картинки, видео, текст, аудио и слои PSD"); return
+            _state.value = UiState.Message("Разрезать можно картинки, видео, текст, аудио, символы и слои PSD"); return
         }
         val inside = com.vibetoon.domain.project.TimelineSplit.clipsInside(items.map { clipOf(it.id) }, frame)
         val psdInside = com.vibetoon.domain.project.TimelineSplit.clipsInside(psdLeaves.map { clipOf(it) }, frame).mapKeys { psdLeaves[it.key] }
@@ -6506,9 +6516,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val id = item.id
             val newId = nextMediaId()
             splitPairs += id to newId
-            val copy = item.copy(id = newId)
+            var copy = item.copy(id = newId)
+            var halves = parts
+            if (item.kind == MediaKind.SYMBOL) {
+                // 0.8.38 (SymbolClip): ключи времени делятся так, что форма на каждом кадре прежняя; «Один раз» правой
+                // части продолжает с того же внутреннего кадра (смещение плашки = длина левой части)
+                val cut = parts.second.start
+                halves = com.vibetoon.domain.project.SymbolClip.splitParts(clipOf(id), cut)
+                val (left, right) = com.vibetoon.domain.project.SymbolClip.splitKeys(item.timeKeys, cut)
+                val si = media.indexOfFirst { it.id == id }
+                if (si >= 0) media[si] = media[si].copy(timeKeys = left)
+                copy = copy.copy(timeKeys = right)
+            }
             media += copy; copies += copy
-            _clips.value = _clips.value + (id to parts.first) + (newId to parts.second)
+            _clips.value = _clips.value + (id to halves.first) + (newId to halves.second)
             base[id]?.let { base[newId] = it }
             _animation.value.tracks[id]?.let { tr ->
                 _animation.value = _animation.value.copy(tracks = _animation.value.tracks + (newId to AnimationTrack(newId, tr.keys)))
@@ -6533,6 +6554,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (order !== stackOrder) { stackOrder = order; rebuildLayers() }
         pushScene()
+        if (copies.any { it.kind == MediaKind.SYMBOL }) { refreshSymbolState(); runCatching { updateSymbols(_frame.value) } }   // 0.8.38
         for (copy in copies.filter { it.isVisual }) viewModelScope.launch {
             withContext(decodeDispatcher) { runCatching { uploadTextureFor(pid, copy) } }
             RenderHost.view?.requestRender()
@@ -7046,7 +7068,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     private fun symbolPlaybackOf(inst: MediaItem): Int = SymbolPlayback.mode(inst.symLoop, inst.symOnce)
     /** Начало плашки экземпляра на таймлайне (кадр, с которого Play Once проигрывает символ). */
-    private fun symbolStart(instId: Int): Int = _clips.value[instId]?.start ?: 0
+    private fun symbolStart(instId: Int): Int = com.vibetoon.domain.project.SymbolClip.playStart(_clips.value[instId])   // 0.8.38: минус смещение правой части разреза
 
     /** Экземпляру нужны все внутренние кадры (цикл или плавный переход между ключами), а не только кадры ключей. */
     private fun needsAllFrames(inst: MediaItem, def: MediaItem): Boolean =
@@ -8354,6 +8376,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val frameLeaves = if (asFrames && single == null) SymbolMath.frameLeaves(sel, layers.map { it.id }) { id -> byId[id]?.kind == LayerKind.LAYER } else emptyList()
         val plan = if (frameLeaves.size >= 2) SymbolMath.framesPlan(frameLeaves, frameLeaves.map { id -> byId[id]?.name.orEmpty() }, frameName = { "${dn(SymbolMath.DEFAULT_FRAME)} $it" }) else null
         val stackNote = asFrames && plan == null   // «Слои как кадры» без двух обычных слоёв - символ стопкой, с пояснением
+        // 0.8.38: плашки выбранных элементов ДО сборки группы - по ним длина плашки экземпляра (SymbolClip.span)
+        val selClips = sel.map { rowClip(it) }
         val gid: Int
         if (single != null) gid = single.id
         else {
@@ -8373,6 +8397,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // не выберет маркер. Выделение ключей сбрасывается - операции ключей не задевают новый экземпляр.
         media += MediaItem(iid, MediaKind.SYMBOL, dn("Символ $n"), "", x = 0f, y = 0f, w = canvasW.toFloat(), h = canvasH.toFloat(), symRef = gid,
             timeKeys = emptyList(), symLoop = false)
+        // 0.8.38: экземпляр длится, сколько выбранные элементы (самый длинный / от раннего начала до позднего конца), не весь проект
+        com.vibetoon.domain.project.SymbolClip.span(selClips, duration())?.let { storeClip(iid, it) }
         // Пакет 9: экземпляр встаёт в ту же группу, где лежали выбранные слои (рот - в папке головы), и получает общий
         // эффект группы («Тряска»): двигается и трясётся вместе с головой при просмотре, Play и экспорте
         val ctx = com.vibetoon.domain.project.SymbolPlacement.instanceParent(layers.firstOrNull { it.id == gid }?.parentId)
@@ -23793,7 +23819,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (si in symInst) {   // экземпляры символов: готовая форма на GPU (или запасная картинка) на этом кадре
                 val def = symDefs[si.symRef] ?: continue
                 val mode = symModes[si.id] ?: SymbolPlayback.HOLD
-                val ref = SymbolForms.frameRef(si.timeKeys, pf, def.first, def.second && mode != SymbolPlayback.HOLD, mode, clipsCopy[si.id]?.start ?: 0, symMarks[si.symRef].orEmpty())   // то же правило, что в редакторе
+                val ref = SymbolForms.frameRef(si.timeKeys, pf, def.first, def.second && mode != SymbolPlayback.HOLD, mode, com.vibetoon.domain.project.SymbolClip.playStart(clipsCopy[si.id]), symMarks[si.symRef].orEmpty())   // то же правило, что в редакторе
                 val key = ref.dominant
                 val cropF = symCropExp[si.id] == true
                 // спринт 47: переход между формами - смесь двух форм (если её не хватило памяти - ближайшая форма)

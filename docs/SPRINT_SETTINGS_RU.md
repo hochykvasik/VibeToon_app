@@ -233,6 +233,18 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.38: SymbolClip, GlassSurfacePolicy.Auto (hold/sticky/warm-up), GlassNoticeHost, ImageTextureSide, CoachWindows, testPsdVisible
+
+Новых ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 118 / `versionName` "0.8.38".
+
+- **`domain/project/SymbolClip`:** `span(clips, duration)` (min start..max end, цикл → конец проекта, null = весь проект), `playStart(clip)` = `start - offset`, `splitParts(clip, cut)` (правая часть: `offset += cut - start`, без множителя скорости — скорость символа в ключах `ClipSpeed.symbolKeys`), `splitKeys(keys, cut)`. VM: `createSymbolChecked` — `selClips = sel.map { rowClip(it) }` до `groupSelected()`, `storeClip(iid, …)`; `splitSelected` — `MediaKind.SYMBOL` в видах; `applySplit` — `halves`, ключи частей, `refreshSymbolState()` + `updateSymbols` после `pushScene()`; `symbolStart` и экспорт — `SymbolClip.playStart`.
+- **`GlassSurfacePolicy.Auto`:** `SLOW_FOR_MS` 4000, `EMA_K` 1/60, `MIN_SAMPLES` 60, `SPIKE_CAP_MS` 60, `WARMUP_MS` 1000 (после перехода `glassOnScreen` false → true), `slowOffs`, `holdFor(reason, slowOffs)` (15 → 30 с), `SLOW_STICKY` 3. `noticeHere(hosts, index)`.
+- **`GlassRuntime.noticeHosts`, `GlassNoticeHost()`:** в `AdaptiveDialog` (после `overlay`) и `EffectLibrary`; `GlassNoticeBanner(inWindow)` в редакторе молчит, пока есть хосты.
+- **`domain/render/ImageTextureSide.forImage(maxTex, lowRam, canvasW, canvasH)`:** `BASE` 2048, `HIGH` 4096. `MediaImporter.decodeImage(file, maxSide = MAX_SIDE)`; VM `imageTextureSide()` — импорт, вставка из библиотеки, загрузка текстур картинок (`uploadImageFile`, общий путь). PSD (`MAX_TEX`), рисунки, Liquify — 2048.
+- **`domain/tutorial/CoachWindows`:** `inPhysWindow` (`phys:`), `inDialogWindow` (`studio:`, `phys:`), `PAD_WINDOW`, `PAD_BODY`, `needsPadWindow`, `needsPadBody`, `needsPhysWindow`, `physTabFor`. `Coach.onScreen` — `inPhysWindow(id)` → только `dialog = true` (строкой после правила окна графика; правило конструктора кистей не тронуто). `MainScreen` — открытие/закрытие окна контроллера и «Физики» уроком (`padByCoach`, `physByCoach`). `PadPhysicsDialog.GroupSettings` — раздел по шагу. `CoachMenuTargets.PAD_POPUP` (`pad:physics`) в `POPUP`; «Границы кадра», «Затемнение за камерой» в `ACTIONS_MENU`; `CoachMenuItem` подсвечивает любой пункт из целей шага.
+- **Меню PSD:** «PSD-файл» убран; `CoachMenuTargets.testPsdVisible(betaOn, coachTarget)`, пометка `badge = "β"`; `AddActions.psd` → `openPsdInsert`.
+- **Переводы:** +2 строки. **Тесты:** `Release0838Test` (16), `Sprint37WiringTest` (пин экспорта → `SymbolClip.playStart`).
+
 #### 0.8.37: PsdImportGuard, LayerIdSpace, ProjectIntegrity, setScrubPreview, GlassSurfacePolicy.Auto.onFrame(glassOnScreen), KeyFollow.rescaleLayers, CoachPortrait.directions
 
 Новых ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 117 / `versionName` "0.8.37".

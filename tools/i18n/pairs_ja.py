@@ -4102,6 +4102,8 @@ The test PSD opens only in an empty project. In this project, insert a PSD with 
 Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed|プロジェクトの確認：レイヤーのないレコードが {} 件（キー、メッシュ、バインド）。データは削除・変更されていません
 ↓ The left panel is here: the tool row below the canvas|↓ 左パネルはここ：キャンバス下のツール列
 ↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑|↓ 右パネルはここ：下部ウィンドウ。キャンバス下の「レイヤー」をタップし、ハンドルを上へ ↑ ドラッグ
+The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.|メニューが開き、「テスト用 PSD」(β) がハイライトされています。サンプルは空のプロジェクトでのみ開きます。自分の PSD は「現在のプロジェクトに PSD」で追加します。別のグループとして入り、既存のレイヤーとアニメーションは変わりません。
+You can split images, video, text, audio, symbols and PSD layers|分割できるのは画像、動画、テキスト、オーディオ、シンボル、PSD レイヤーです
 """
 
 JA_BY_RU = r"""
