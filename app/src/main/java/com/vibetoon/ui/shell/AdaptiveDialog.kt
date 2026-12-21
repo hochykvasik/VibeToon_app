@@ -150,6 +150,11 @@ fun rememberGlassSpec(): com.vibetoon.domain.ui.Glass.Spec {
 @Composable
 fun GlassWindowSetup(spec: com.vibetoon.domain.ui.Glass.Spec) {
     val view = androidx.compose.ui.platform.LocalView.current
+    // 0.8.37: окно с размытием на экране - монитор стекла учитывает длительность кадров только при таких окнах
+    androidx.compose.runtime.DisposableEffect(spec.blurred) {
+        if (spec.blurred) GlassRuntime.blurredWindows.incrementAndGet()
+        onDispose { if (spec.blurred) GlassRuntime.blurredWindows.decrementAndGet() }
+    }
     androidx.compose.runtime.SideEffect {
         val w = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return@SideEffect
         val a = w.attributes

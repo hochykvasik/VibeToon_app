@@ -4152,4 +4152,8 @@
     <string name="ui_keep_glass">Оставить стекло</string>
     <string name="ui_window_height_drag_up_or_down_a_quic">Высота окна: потяните вверх или вниз, быстрый свайп вниз - закрыть</string>
     <string name="ui_on_a_phone_in_portrait_tools_are_in_">На телефоне в портрете: инструменты - в строке под холстом, слои и свойства - в нижнем окне (кнопка «Слои»; окно можно открепить)</string>
+    <string name="ui_the_test_psd_opens_only_in_an_empty_">Тестовый PSD открывается только в пустом проекте. В этот проект PSD вставляется через «PSD в текущий проект»</string>
+    <string name="ui_project_check_records_without_a_laye">Проверка проекта: записей без слоя - {} (ключи, сетки, привязки). Данные не удалены и не изменены</string>
+    <string name="ui_the_left_panel_is_here_the_tool_row_">↓ Левая панель здесь - строка инструментов под холстом</string>
+    <string name="ui_the_right_panel_is_here_the_bottom_s">↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску</string>
 </resources>

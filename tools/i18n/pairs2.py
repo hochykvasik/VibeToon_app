@@ -3829,4 +3829,8 @@ Android 12 и новее: фон за окнами размыт, окно пол
 Оставить стекло|Keep glass
 Высота окна: потяните вверх или вниз, быстрый свайп вниз - закрыть|Window height: drag up or down, a quick swipe down closes it
 На телефоне в портрете: инструменты - в строке под холстом, слои и свойства - в нижнем окне (кнопка «Слои»; окно можно открепить)|On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)
+Тестовый PSD открывается только в пустом проекте. В этот проект PSD вставляется через «PSD в текущий проект»|The test PSD opens only in an empty project. In this project, insert a PSD with “PSD into current project”
+Проверка проекта: записей без слоя - {} (ключи, сетки, привязки). Данные не удалены и не изменены|Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed
+↓ Левая панель здесь - строка инструментов под холстом|↓ The left panel is here: the tool row below the canvas
+↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску|↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑
 """

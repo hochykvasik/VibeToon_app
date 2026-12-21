@@ -609,14 +609,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Кнопка "Тестовый PSD": копирует встроенный файл в папку проекта и загружает. */
     fun parseTestPsd() {
         val id = projectId ?: return
+        // 0.8.37: заменить PSD можно только в пустом проекте (PsdImportGuard) - иначе прежние слои и анимация потерялись бы
+        if (!psdReplaceAllowed()) { _state.value = UiState.Message("Тестовый PSD открывается только в пустом проекте. В этот проект PSD вставляется через «PSD в текущий проект»"); return }
         loadPsd(keepState = false) { repo.parseTestPsd(projects.assetFile(id)) }
     }
 
-    /** Кнопка "Загрузить PSD": файл из системного диалога копируется в папку проекта. */
+    /**
+     * Кнопка "Загрузить PSD": файл из системного диалога копируется в папку проекта.
+     * 0.8.37: в проекте, где уже есть PSD, слои, ключи или 2D-контроллеры, PSD НЕ заменяет PSD проекта, а вставляется
+     * изолированно (как «PSD в текущий проект»: новые id, своя группа, один шаг Undo). См. [com.vibetoon.domain.project.PsdImportGuard].
+     */
     fun loadUserPsd(uri: Uri) {
         val id = projectId ?: return
+        if (!psdReplaceAllowed()) { Log.i("VT/Psd", "project not empty: PSD is inserted, not replaced"); insertPsdFromUri(uri); return }
         loadPsd(keepState = false) { repo.parseUri(uri, projects.assetFile(id)) }
     }
+
+    /** 0.8.37: проверить ссылки после разбора PSD открываемого проекта. */
+    private var integrityAfterPsd = false
+
+    /**
+     * 0.8.37: проверка целостности ([com.vibetoon.domain.project.ProjectIntegrity]): записи (ключи, сетки, пины, скининг,
+     * эффекты, свойства, родители, клипы, привязки 2D-контроллеров) у слоёв, которых нет. Ничего не удаляет; при открытии -
+     * одно сообщение, подробности в журнале VT/Integrity.
+     */
+    private fun checkProjectIntegrity(reason: String) {
+        if (projectId == null) return
+        // PSD проекта не разобрался - его слои неизвестны: проверка дала бы ложные «записи без слоя»
+        if (psdRef != null && psdLayers.isEmpty()) { Log.w("VT/Integrity", "$reason: skipped, PSD layers not loaded"); return }
+        val existing = HashSet<Int>()
+        psdLayers.mapTo(existing) { it.id }; media.mapTo(existing) { it.id }
+        val r = runCatching {
+            com.vibetoon.domain.project.ProjectIntegrity.check(existing, _animation.value.tracks.keys, mapOf(
+                "meshes" to meshLayers.keys, "pins" to pinLayers.keys, "skins" to skinLayers.keys, "fx" to fxLayers.keys,
+                "props" to layerProps.keys, "links" to _links.value.keys, "clips" to _clips.value.keys,
+                "pads" to _pads.value.flatMap { it.layers }))
+        }.getOrNull() ?: return
+        if (r.isEmpty) { Log.i("VT/Integrity", "$reason: ok, nodes=${existing.size}"); return }
+        Log.w("VT/Integrity", "$reason: ${r.summary()}; missing layers ${r.missingLayers.take(40)}")
+        if (reason == "open") _state.value = UiState.Message("Проверка проекта: записей без слоя - ${r.total} (ключи, сетки, привязки). Данные не удалены и не изменены")
+    }
+
+    /** 0.8.37: PSD проекта можно заменить (проект пуст: нет PSD, слоёв медиа, дорожек и 2D-контроллеров). */
+    private fun psdReplaceAllowed(): Boolean = com.vibetoon.domain.project.PsdImportGuard.replaceAllowed(
+        psdRef != null, media.size, _animation.value.tracks.size, _pads.value.size)
 
     /**
      * keepState = true при открытии сохранённого проекта (ручные трансформации и ключи остаются);
@@ -624,6 +660,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun loadPsd(keepState: Boolean, source: suspend () -> Result<ParseSummary>) {
         if (importJob?.isActive == true || _state.value == UiState.Loading || _state.value is UiState.Rendering) { psdLoaded(); return }
+        // 0.8.37: вторая линия защиты - замена PSD (файл перезаписывается до разбора, история очищается) только в пустом проекте
+        if (!keepState && !psdReplaceAllowed()) { Log.e("VT/Psd", "refused to replace PSD of a non-empty project"); psdLoaded(); return }
         pause()  // Choreographer - только с главного потока
         _state.value = UiState.Loading
         viewModelScope.launch {
@@ -645,6 +683,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val was = psdPending
         psdPending = false
         if (projectId == null) return
+        if (integrityAfterPsd) { integrityAfterPsd = false; checkProjectIntegrity("open") }   // 0.8.37
         // формы, ждавшие PSD, снимаются заново с участниками (кэш форм без них - пустые картинки)
         if (was) invalidateForms() else invalidateFormsIfChanged()
     }
@@ -783,8 +822,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 psdH = ref.height
                 fit = ProjectMath.fit(psdW, psdH, canvasW, canvasH)
                 psdStarted = true
+                integrityAfterPsd = true   // 0.8.37: проверка ссылок - когда записи PSD уже в списке слоёв
                 loadPsd(keepState = true) { repo.parseFile(projects.assetFile(id), ref.name) }
-            }
+            } else checkProjectIntegrity("open")
             if (com.vibetoon.ui.shell.Lesson.pending) {
                 com.vibetoon.ui.shell.Lesson.pending = false
                 addLessonShapes()
@@ -2674,7 +2714,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         addAll(media.map { it.id }); addAll(base.keys); addAll(override.keys)
         addAll(_clips.value.keys); addAll(layerProps.keys); addAll(_animation.value.tracks.keys)
         addAll(_links.value.keys); addAll(_links.value.values); addAll(regroup.flatMap { listOf(it.first, it.second) })
+        // 0.8.37: новый слой не получает id слоя, чьи данные ещё лежат в проекте (удалённый слой, висячие записи):
+        // владельцы дорожек сеток/пинов/Warp/эффектов, таблицы деформаций, привязки контроллеров, порядок стопки
+        addAll(layerOwnedIds())
     })
+
+    /** 0.8.37: id слоёв, которым принадлежат записи проекта (для выдачи id и проверки целостности). */
+    private fun layerOwnedIds(): Set<Int> {
+        val out = HashSet<Int>()
+        out += com.vibetoon.domain.project.LayerIdSpace.owners(_animation.value.tracks.keys)
+        out += com.vibetoon.domain.project.LayerIdSpace.owners(base.keys)
+        out += meshLayers.keys; out += pinLayers.keys; out += skinLayers.keys; out += turbLayers.keys; out += fxLayers.keys
+        out += warpLayers; out += perspLayers; out += pivotOverrides.keys; out += groupDeformationAnchors.keys
+        out += warpGridSizes.keys; out += denseWarps.keys; out += meshCells.keys; out += meshDrafts.keys
+        for ((k, v) in stackOrder) { out += k; out += v }
+        for (p in _pads.value) out += p.layers
+        return out
+    }
 
     /** Рисует текст в Bitmap и ставит его в очередь загрузки текстуры; возвращает размер блока на холсте. */
     private fun renderAndUpload(m: MediaItem, frame: Int = _frame.value, uploadTicket: Long = RenderNative.textureUploadTicket(m.id)): Pair<Float, Float> {
@@ -6157,14 +6213,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (content[id] != null) {
             val now = groupRescaleClips(id)
             if (now.isNotEmpty()) {
-                val origin = groupDrag?.takeIf { it.matches(id, now) }
-                    ?: com.vibetoon.domain.anim.GroupRescale.Origin(id, shown.start, shown.end, now).also { groupDrag = it }
+                // 0.8.37: снимок ключей - вместе со снимком плашек; годен, пока дорожки не меняли вне протяжки
+                val tracksNow = _animation.value.tracks
+                val origin = groupDrag?.takeIf { it.matches(id, now) && (tracksNow === groupDragTracks?.first || tracksNow === groupDragTracks?.second) }
+                    ?: com.vibetoon.domain.anim.GroupRescale.Origin(id, shown.start, shown.end, now).also { groupDrag = it; groupDragTracks = tracksNow to tracksNow }
                 val t = origin.target(edge, if (edge == 1) start else end, shown.start, shown.end, duration())
                 val scaled = origin.apply(t[0], t[1], duration())
                 if (scaled == now) return
                 checkpoint("clip$id")
                 for ((k, c) in scaled) storeClip(k, c)
                 origin.remember(groupRescaleClips(id))
+                // 0.8.37: ключи вложенных слоёв сдвигаются и масштабируются вместе с плашками (покадровые - по рисункам, не трогаются)
+                val keyLayers = scaled.keys.filter { k -> !isGroupLayer(k) && media.firstOrNull { it.id == k }?.cells.isNullOrEmpty() }
+                val snap = groupDragTracks?.first ?: tracksNow
+                val retimed = com.vibetoon.domain.anim.KeyFollow.rescaleLayers(snap, keyLayers, origin.start, origin.end, t[0], t[1])
+                if (retimed !== _animation.value.tracks) _animation.value = _animation.value.copy(tracks = retimed)
+                groupDragTracks = snap to _animation.value.tracks
                 pushScene()
                 markDirty()
                 return
@@ -6180,6 +6244,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 0.8.34: снимок начала протяжки края группы (пропорциональное масштабирование вложенных плашек). */
     private var groupDrag: com.vibetoon.domain.anim.GroupRescale.Origin? = null
+    /** 0.8.37: дорожки в начале протяжки края группы и после последнего шага (снимок для пересчёта ключей). */
+    private var groupDragTracks: Pair<Map<Int, com.vibetoon.domain.anim.AnimationTrack>, Map<Int, com.vibetoon.domain.anim.AnimationTrack>>? = null
 
     /**
      * 0.8.34: плашки, которые масштабирует край группы [id]: все вложенные слои (их плашки, по умолчанию - весь проект),
@@ -10794,6 +10860,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ) { projects.exportBackup(pid, it) }
             }
             if (outcome != com.vibetoon.domain.project.SafeFiles.Outcome.OK) Log.w("VT/Backup", "project backup failed: project=$pid outcome=$outcome")
+            checkProjectIntegrity("backup")   // 0.8.37: копия пишется как есть; висячие записи - в журнал VT/Integrity
             _state.value = UiState.Message(com.vibetoon.domain.project.SaveRecovery.backupNote(outcome == com.vibetoon.domain.project.SafeFiles.Outcome.OK, saved,
                 noSpace = outcome == com.vibetoon.domain.project.SafeFiles.Outcome.NO_SPACE))
         }
@@ -18361,14 +18428,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!com.vibetoon.domain.perf.ScrubPreview.active(true, _playing.value, false, scale)) return
         scrubProxyOn = true
         RenderHost.view?.setPlaybackScale(scale)
-        RenderHost.view?.setPlayback(true)
+        RenderHost.view?.setScrubPreview(true)   // 0.8.37: свой флаг - бюджет загрузки текстур как на паузе, не как в Play
     }
 
     private fun endScrubPreview() {
         if (!scrubProxyOn) return
         scrubProxyOn = false
+        RenderHost.view?.setScrubPreview(false)
         if (_playing.value) return   // Play уже поставил свой масштаб
-        RenderHost.view?.setPlayback(false)
         RenderHost.view?.setPlaybackScale(1f)
     }
 

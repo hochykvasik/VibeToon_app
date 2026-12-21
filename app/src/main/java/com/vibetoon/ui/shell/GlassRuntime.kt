@@ -40,6 +40,8 @@ object GlassRuntime {
     var notice by mutableStateOf<String?>(null)
         internal set
     internal val shown = HashSet<GlassSurfacePolicy.Reason>()
+    /** 0.8.37: открыто окон с системным размытием (порог кадров считается только при них). */
+    internal val blurredWindows = java.util.concurrent.atomic.AtomicInteger(0)
 }
 
 /** Стекло окон и панелей сейчас включено (настройка, автоотключение). */
@@ -88,7 +90,7 @@ fun GlassAutoMonitor(activity: android.app.Activity) {
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val l = android.view.Window.OnFrameMetricsAvailableListener { _, fm, _ ->
             val ms = fm.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000f
-            if (auto.onFrame(ms, android.os.SystemClock.uptimeMillis())) publish(true)
+            if (auto.onFrame(ms, android.os.SystemClock.uptimeMillis(), GlassRuntime.blurredWindows.get() > 0)) publish(true)
         }
         runCatching { activity.window.addOnFrameMetricsAvailableListener(l, handler) }
         onDispose { runCatching { activity.window.removeOnFrameMetricsAvailableListener(l) } }

@@ -4098,6 +4098,10 @@ The device is running in a simplified mode - window blur is temporarily off to k
 Keep glass|すりガラスを維持
 Window height: drag up or down, a quick swipe down closes it|ウィンドウの高さ：上下にドラッグ、素早く下にスワイプすると閉じます
 On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)|スマートフォンの縦向き：ツールはキャンバス下の列、レイヤーとプロパティは下部ウィンドウにあります（「レイヤー」ボタン、ウィンドウは切り離せます）
+The test PSD opens only in an empty project. In this project, insert a PSD with “PSD into current project”|テスト用 PSD は空のプロジェクトでのみ開けます。このプロジェクトには「現在のプロジェクトに PSD」で挿入してください
+Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed|プロジェクトの確認：レイヤーのないレコードが {} 件（キー、メッシュ、バインド）。データは削除・変更されていません
+↓ The left panel is here: the tool row below the canvas|↓ 左パネルはここ：キャンバス下のツール列
+↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑|↓ 右パネルはここ：下部ウィンドウ。キャンバス下の「レイヤー」をタップし、ハンドルを上へ ↑ ドラッグ
 """
 
 JA_BY_RU = r"""

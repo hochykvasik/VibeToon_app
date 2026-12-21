@@ -2908,7 +2908,9 @@ bool Renderer::drawFrame() {
     // 0.5.0: «Разрешение при Play» - во время Play сцена рисуется в уменьшенный буфер и растягивается на окно одним blit
     // (только GPU). Пауза, рисование, экспорт и снимки - всегда полный размер (PlaybackScalePolicy::active).
     const int fullW = width_, fullH = height_;
-    const bool proxyWanted = playscale::active(playback_, playScale_, exportMode_, screenFbo_, paintActive_);
+    // 0.8.37: протяжка таймлайна (scrub_) - тем же правилом, своим флагом (PlaybackScalePolicy.h: wanted)
+    const bool proxyWanted = playscale::active(playback_, playScale_, exportMode_, screenFbo_, paintActive_)
+        || playscale::active(scrub_, playScale_, exportMode_, screenFbo_, paintActive_);
     if (!proxyWanted && (proxyTex_ || !proxyPool_.empty() || proxyBackdropTex_ || !proxyGroupCache_.empty())) releaseProxy();
     bool viaProxy = false;
     if (proxyWanted) {

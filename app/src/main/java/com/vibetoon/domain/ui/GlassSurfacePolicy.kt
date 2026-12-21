@@ -85,9 +85,17 @@ object GlassSurfacePolicy {
             const val MAX_FRAME_MS = 250f
         }
 
-        /** Длительность отрисованного кадра [ms] в момент [nowMs]. */
-        fun onFrame(ms: Float, nowMs: Long): Boolean {
+        /** Длительность отрисованного кадра [ms] в момент [nowMs] (размытое окно на экране). */
+        fun onFrame(ms: Float, nowMs: Long): Boolean = onFrame(ms, nowMs, true)
+
+        /**
+         * 0.8.37: [glassOnScreen] - сейчас открыто окно с системным размытием. Медленные кадры без такого окна - нагрузка
+         * холста или интерфейса, а не стекла: они не выключают стекло (панели и так плотные, без размытия), а уже
+         * выключенное из-за кадров стекло возвращается (через [HOLD_MS]). Тепло, энергосбережение и профиль - как раньше.
+         */
+        fun onFrame(ms: Float, nowMs: Long, glassOnScreen: Boolean): Boolean {
             if (!ms.isFinite() || ms <= 0f || ms > MAX_FRAME_MS) return false
+            if (!glassOnScreen) { slowSince = -1L; slow = false; return update(nowMs) }
             ema = if (samples == 0) ms else ema + EMA_K * (ms - ema)
             samples++
             if (samples < MIN_SAMPLES) return false

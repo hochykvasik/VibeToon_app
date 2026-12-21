@@ -51,6 +51,8 @@ object RenderNative {
     external fun setPlayback(renderer: Long, on: Boolean)
     /** 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (1 = 100%); пауза и экспорт всегда 100%. */
     external fun setPlaybackScale(renderer: Long, scale: Float)
+    /** 0.8.37: протяжка таймлайна - уменьшенный буфер без бюджета загрузки текстур Play. */
+    external fun setScrubPreview(renderer: Long, on: Boolean)
     /** Формы символов (см. SceneData.aliasIds); вызывается вместе со сценой из GL-потока. */
     external fun setTextureAliases(renderer: Long, ids: IntArray, primary: IntArray, fallback: IntArray, rects: FloatArray)
     /** Спринт 45: обрезка слоёв - [rects] по 4 числа (l, t, r, b в долях текстуры) на каждый id из [ids]. */

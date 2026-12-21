@@ -19,4 +19,24 @@ object CoachPortrait {
 
     /** Пояснение к шагу в этой раскладке (null - не нужно). */
     fun noteFor(text: String, toolbarBottom: Boolean): String? = if (toolbarBottom && mentionsSides(text)) NOTE else null
+
+    /** 0.8.37: строки-направления со стрелками - в тексте шага, отдельно для левой и правой панели. */
+    const val LEFT = "↓ Левая панель здесь - строка инструментов под холстом"
+    const val RIGHT = "↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску"
+
+    // служебные шаблоны (начинаются с «^»): левая и правая панель по отдельности
+    private val LEFT_RE = Regex("^[\\s\\S]*?((левая|левой|левую) панел|[Ии]нструменты слева)")
+    private val RIGHT_RE = Regex("^[\\s\\S]*?((правая|правой|правую) панел|свойства справа)")
+
+    /**
+     * 0.8.37: направления к шагу в этой раскладке (пусто - не нужны). Показываются в самом тексте шага (тем же
+     * шрифтом, сразу после текста), каждая строка переводится целиком. Порядок: левая, затем правая.
+     */
+    fun directions(text: String, toolbarBottom: Boolean): List<String> {
+        if (!toolbarBottom) return emptyList()
+        val out = ArrayList<String>(2)
+        if (LEFT_RE.containsMatchIn(text)) out += LEFT
+        if (RIGHT_RE.containsMatchIn(text)) out += RIGHT
+        return out
+    }
 }
