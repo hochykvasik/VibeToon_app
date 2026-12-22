@@ -2868,7 +2868,7 @@ private fun PadGroupHeaderRow(
     duration: Int,
     contentW: androidx.compose.ui.unit.Dp,
     hScroll: androidx.compose.foundation.ScrollState,
-    viewportPx: Float,
+    viewportPx: Int,
     lineColor: Color,
     playheadColor: Color,
     padDragDx: Int,
