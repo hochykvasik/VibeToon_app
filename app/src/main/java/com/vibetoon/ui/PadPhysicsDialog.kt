@@ -188,7 +188,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     LaunchedEffect(g) { if (g != null && live) phys.retune(g) }
     // 0.8.28 / 0.8.39: пробный толчок после правки входов, звеньев, выходов или дыхания (PhysDemo)
     var demoTimer by remember { mutableStateOf(false) }
-    val segsKey = g?.let { listOf(it.ins, it.segs, it.outs, it.breath) }
+    val segsKey = g?.let { listOf(it.inX, it.inY, it.inXDir, it.inYDir, it.segs, it.outs, it.breath, it.breathDir, it.breathRate) }
     var segsSeen by remember(g?.id) { mutableStateOf(segsKey) }
     LaunchedEffect(segsKey) {
         val gg = g
@@ -221,7 +221,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     }
     // 0.8.39: если на входном контроллере ещё нет ключей движения (<2) и не включено «Дыхание», Play качает вход плавной волной
     val hasInputKeys = input != null && (input.x.keys.size >= 2 || input.y.keys.size >= 2)
-    val autoWavePlay = playing && !live && g != null && !hasInputKeys && !g.breath.enabled
+    val autoWavePlay = playing && !live && g != null && !hasInputKeys && g.breath == 0f
     val demo = demoTimer || autoWavePlay
     // Play окна: кадр по часам (fps проекта), по кругу; при отсутствии ключей входа — живое пробное качание
     LaunchedEffect(playing, live, autoWavePlay, g?.id) {

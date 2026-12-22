@@ -1,5 +1,6 @@
 package com.vibetoon.ui.shell
 
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
