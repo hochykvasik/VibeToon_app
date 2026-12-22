@@ -51,6 +51,8 @@ object RenderNative {
     external fun setPlayback(renderer: Long, on: Boolean)
     /** 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (1 = 100%); пауза и экспорт всегда 100%. */
     external fun setPlaybackScale(renderer: Long, scale: Float)
+    /** 0.8.39: бюджет эффектов превью (FxBudget): 0 - полный, 1 - облегчённый, 2 - тяжёлые выключены на время Play. */
+    external fun setFxPreviewLevel(renderer: Long, level: Int)
     /** 0.8.37: протяжка таймлайна - уменьшенный буфер без бюджета загрузки текстур Play. */
     external fun setScrubPreview(renderer: Long, on: Boolean)
     /** Формы символов (см. SceneData.aliasIds); вызывается вместе со сценой из GL-потока. */

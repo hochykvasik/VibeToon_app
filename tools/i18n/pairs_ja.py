@@ -4104,6 +4104,29 @@ Project check: {} records without a layer (keys, meshes, bindings). Nothing was 
 ↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑|↓ 右パネルはここ：下部ウィンドウ。キャンバス下の「レイヤー」をタップし、ハンドルを上へ ↑ ドラッグ
 The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.|メニューが開き、「テスト用 PSD」(β) がハイライトされています。サンプルは空のプロジェクトでのみ開きます。自分の PSD は「現在のプロジェクトに PSD」で追加します。別のグループとして入り、既存のレイヤーとアニメーションは変わりません。
 You can split images, video, text, audio, symbols and PSD layers|分割できるのは画像、動画、テキスト、オーディオ、シンボル、PSD レイヤーです
+Playback is heavy for this device: blur and “Frame Echo” are temporarily simplified. Keys and effect settings are unchanged; pause and export stay at full quality|端末への再生負荷が高いため、ぼかしと「フレーム残像」を一時的に簡略化しています。キーとエフェクト設定は変わらず、一時停止と書き出しは最高品質のままです
+Playback is heavy for this device: blur and “Frame Echo” are temporarily hidden during playback. Keys and effect settings are unchanged; pause and export stay at full quality|端末への再生負荷が高いため、再生中はぼかしと「フレーム残像」を一時的に非表示にしています。キーとエフェクト設定は変わらず、一時停止と書き出しは最高品質のままです
+Copied 2D keys: {}|2D キーをコピーしました：{}
+2D keys were not pasted: out of timeline bounds or controller deleted|2D キーを貼り付けできませんでした：タイムラインの範囲外、またはコントローラーが削除されています
+Pasted 2D keys: {}|2D キーを貼り付けました：{}
+Not enough room on the timeline to duplicate 2D keys|タイムラインの空きが足りず、2D キーを複製できません
+2D key cycle repeated ×{} ({})|2D キーのサイクルを ×{} 繰り返しました（{}）
+Duplicated 2D keys: {}|2D キーを複製しました：{}
+No new mesh layers or bones among the selected items|選択項目に新しいメッシュレイヤーまたはボーンがありません
+Bound bones: {}|バインドしたボーン：{}
+Bones on controller: {}. In Animation mode, rotate or move the bone at the dot node and tap ADD KEY|コントローラーのボーン：{}。Animation モードでドットの位置のノードに合わせてボーンを回転・移動し、ADD KEY をタップします
+Layer “{}” unbound from “{}”|レイヤー「{}」の「{}」へのバインドを解除しました
+Preview sway (input has no motion keys yet)|テスト揺れ（入力にまだ動きのキーがありません）
+Skeleton bones (rotate and move in Animation mode):|スケルトンのボーン（Animation モードで回転・移動）：
+“Auto bind” binds layers automatically. For manual binding, select layers beforehand in the layer list or on the timeline, or pick “Lasso” - then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.|「自動バインド」はレイヤーを自動で結び付けます。手動バインドでは、先にレイヤー一覧やタイムラインで複数選択するか「投げなわ」を選び、ボーンをタップして「バインド (…)」を押します。ボーンのプロパティではレイヤーの確認や ✕ での解除ができます。
+This video has no audio track|この動画には音声トラックがありません
+Unbind layer|レイヤーのバインドを解除
+Choose what to include in the layer copy:|レイヤーのコピーに含める項目を選択：
+Animation keys|アニメーションキー
+Deformers (Mesh / Warp / Pins)|デフォーマー（メッシュ / ワープ / ピン）
+Clean copy keeps only the image on the current frame without keys, effects or deformers.|クリーンコピーは現在のフレームの画像のみを残し、キー・エフェクト・デフォーマーを含めません。
+Clean copy|クリーンコピー
+Cycle ×3|サイクル ×3
 """
 
 JA_BY_RU = r"""

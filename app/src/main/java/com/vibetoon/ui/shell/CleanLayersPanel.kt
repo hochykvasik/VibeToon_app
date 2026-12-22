@@ -291,7 +291,9 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                                 var tries = 0
                                 while (vm.thumbs[l.id] == null && tries < 20) { vm.requestThumb(l.id); kotlinx.coroutines.delay(800); tries++ }
                             }
+                            val rawType = vm.layerType(l.id)
                             if (thumb != null) Image(thumb, L(type), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            else if (rawType == "Камера") Icon(androidx.compose.material.icons.Icons.Default.Videocam, L(type), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
                             else Icon(if (r.isGroup) Icons.Default.Folder else Icons.Default.Layers, L(type), Modifier.size(22.dp))
                         }
                         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {

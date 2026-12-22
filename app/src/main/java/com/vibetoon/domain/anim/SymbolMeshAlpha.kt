@@ -47,6 +47,36 @@ object SymbolMeshAlpha {
         return if (any) out else null
     }
 
+    /** 0.8.39: одна поза символа для объединённой карты альфы всех поз (контур автосетки не режет широкие позы). */
+    class Pose(val src: ByteArray?, val aw: Int, val ah: Int, val rect: FloatArray)
+
+    /**
+     * 0.8.39: объединённая карта альфы нескольких поз символа (попиксельный максимум 0..255). Если при смене позы
+     * рука или рот выходит за пределы первой позы, общая автосетка покрывает все снятые позы.
+     */
+    fun embedMany(poses: List<Pose>, ow: Int, oh: Int): ByteArray? {
+        if (poses.isEmpty() || ow <= 0 || oh <= 0) return null
+        if (poses.size == 1) {
+            val p = poses[0]
+            return embed(p.src, p.aw, p.ah, p.rect, ow, oh)
+        }
+        var acc: ByteArray? = null
+        for (p in poses) {
+            val cur = embed(p.src, p.aw, p.ah, p.rect, ow, oh) ?: continue
+            val dst = acc
+            if (dst == null) {
+                acc = cur
+            } else {
+                for (i in dst.indices) {
+                    val a = dst[i].toInt() and 0xFF
+                    val b = cur[i].toInt() and 0xFF
+                    if (b > a) dst[i] = b.toByte()
+                }
+            }
+        }
+        return acc
+    }
+
     /** Заголовок карты альфы, как у RenderNative.layerAlpha: ширина и высота (int32 LE), затем байты. */
     fun withHeader(alpha: ByteArray, w: Int, h: Int): ByteArray {
         val out = ByteArray(8 + alpha.size)

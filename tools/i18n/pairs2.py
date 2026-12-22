@@ -3835,4 +3835,27 @@ Android 12 и новее: фон за окнами размыт, окно пол
 ↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску|↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑
 Меню открыто, пункт «Тестовый PSD» (β) подсвечен. Пример открывается только в пустом проекте. Свой PSD добавляется кнопкой «PSD в текущий проект»: отдельной группой, прежние слои и анимация не меняются.|The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.
 Разрезать можно картинки, видео, текст, аудио, символы и слои PSD|You can split images, video, text, audio, symbols and PSD layers
+Play тяжёлый для устройства: размытие и «Отголоски кадров» временно упрощены. Ключи и настройки эффектов не изменены, пауза и экспорт - в полном качестве|Playback is heavy for this device: blur and “Frame Echo” are temporarily simplified. Keys and effect settings are unchanged; pause and export stay at full quality
+Play тяжёлый для устройства: размытие и «Отголоски кадров» временно скрыты на время Play. Ключи и настройки эффектов не изменены, пауза и экспорт - в полном качестве|Playback is heavy for this device: blur and “Frame Echo” are temporarily hidden during playback. Keys and effect settings are unchanged; pause and export stay at full quality
+Скопировано ключей 2D: {}|Copied 2D keys: {}
+Ключи 2D не вставлены: выход за границы или контроллер удалён|2D keys were not pasted: out of timeline bounds or controller deleted
+Вставлено ключей 2D: {}|Pasted 2D keys: {}
+Нет места на таймлайне для дублирования ключей 2D|Not enough room on the timeline to duplicate 2D keys
+Цикл ключей 2D повторен ×{} ({})|2D key cycle repeated ×{} ({})
+Продублировано ключей 2D: {}|Duplicated 2D keys: {}
+Среди выделенных нет новых слоёв с сеткой или костей|No new mesh layers or bones among the selected items
+Привязано костей: {}|Bound bones: {}
+Костей на контроллере: {}. В режиме Animation поверните или сдвиньте кость в узле точки и нажмите ADD KEY|Bones on controller: {}. In Animation mode, rotate or move the bone at the dot node and tap ADD KEY
+Слой «{}» отвязан от «{}»|Layer “{}” unbound from “{}”
+Пробное качание (на входе нет ключей движения)|Preview sway (input has no motion keys yet)
+Кости скелета (поворот и сдвиг в режиме Animation):|Skeleton bones (rotate and move in Animation mode):
+«Автопривязка» привязывает слои сама. Для ручной привязки выделите слои заранее в списке слоёв или на таймлайне, либо выберите «Лассо» - затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕.|“Auto bind” binds layers automatically. For manual binding, select layers beforehand in the layer list or on the timeline, or pick “Lasso” - then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.
+В видео нет звуковой дорожки|This video has no audio track
+Отвязать слой|Unbind layer
+Выберите, что перенести на копию слоя:|Choose what to include in the layer copy:
+Ключи анимации|Animation keys
+Деформеры (Mesh / Warp / Пины)|Deformers (Mesh / Warp / Pins)
+Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.|Clean copy keeps only the image on the current frame without keys, effects or deformers.
+Чистая копия|Clean copy
+Цикл ×3|Cycle ×3
 """

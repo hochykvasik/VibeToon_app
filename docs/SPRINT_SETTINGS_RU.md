@@ -233,6 +233,19 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.39: GroupFxBounds, BlurTapPolicy, FxBudget, SymbolMeshAlpha.embedMany, TexAlias, ElementInsert, OnionPlayback, BoneBindings, ParamPad (кости) & PadKeyEdit, Camera FX & 1:1 drag, PadPhysics live, Portrait tablet sheet & SIDE_PANEL glass, LayerClone.Options, ImageTextureSide.forExport
+
+Новых ключей настроек нет (`storeCustomBrushes` и `storeBrushGroups` переведены на синхронный `commit()`). `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 119 / `versionName` "0.8.39".
+
+- **Эффекты и Play на 3K:** C++ `GroupFxBounds.h` (рамка поддерева с полями радиуса FX), `BlurTapPolicy.h` (`uTapCap`, `MAX_TAPS = 128` в экспорте), `Renderer.{h,cpp}` + JNI `setBlurTapCap`; Kotlin `domain/render/FxBudget` (`Step.NORMAL`/`LIGHT`/`SKIP`, гистерезис и баннер), `LayerFx.budgeted`, `VtGLSurfaceView` (передача времени кадра и в `FxBudget`, и в `GlassRuntime.onFrame`).
+- **Символы в перекладке:** `SymbolMeshAlpha.embedMany` — объединённый альфа-силуэт всех поз/детей символа; C++ `TexAlias.h` (`resolveTexId`) — разрешение алиаса формы символа в `OP_LAYER_MESH` и `VtGLSurfaceView.hitTest`.
+- **`.vtelem`:** `ElementInsert.merge` переносит `element.camera?.fx` и отрицательные дорожки `EffectTracks` камеры на `rootId`, нормализует слоты `EffectTracks` и очищает старые записи по `TrackGroups.ownerOf`; `MainViewModel.insertElement` включает `layerOwnedIds()` в `occupied`.
+- **Калька (Onion Skin):** `OnionPlayback.forPauseOrScrub`, `scrubEffective` (`SCRUB_MAX_DEPTH = 2`), `scrubDecodeSide` (`<= 1024`), отменяемая корутина `onionJob`, `ScrubPreview.targetWidth(..., isPhone)` (`0.65f` на телефоне), полный возврат в `endScrubPreview`.
+- **Кости и 2D-контроллеры:** `BoneBindings.eligibleLayerSelection` и `unbindSingle`; перенос мультивыбора в режим «Кости» (`Привязать (N)`), интерактивный список слоёв и `✕` в инспекторе кости; `ParamPad` + `PadXf` для костей вне `Bind Pose`; `PadKeyEdit` (`copy`, `paste`, `duplicate`, `cycle` `×3`); перетаскивание ключей на строке `"2D"` и `selectedAt` для папок.
+- **Камера, физика, портрет планшета, звук:** `CanvasBounds.cameraDragDelta` (1:1 за пальцем на холсте без изменения `SceneBuilder.cameraView`), `SceneBuilder.build` оборачивает сцену в группу камеры с `FLAG_GROUP_FX`, значок `Icons.Default.Videocam`; `PadPhysicsDialog` (`tuneKey` + пробное автокачание при `< 2` ключей + ведомые костями слои в `padPhysPreview`); `EditorLayout.Spec.bottomSheet = portrait`, `GlassSurfacePolicy.Preset.SIDE_PANEL`; переключатель «Без звука» и ползунок громкости для аудио/видео в `Sprint38LayerExtras`.
+- **Хвосты 0.8.38:** `LayerClone.Options` и чекбоксы в `DuplicateAnimationDialog` (анимация / эффекты / деформеры / «Чистая копия»); `ImageTextureSide.forExport` и `symbolExportDims` + `upgradeImagesForExport`/`restoreAfterExport` для резкого экспорта 1440p/4K с холста 1080p; `setClipSpeed` обновляет звук и кадр видео; `directUpload` проверяет `.getOrDefault(false)`.
+- **Переводы:** +23 строки (4180). **Тесты:** `Release0839Test`, C++ `GroupFxBoundsTest`.
+
 #### 0.8.38: SymbolClip, GlassSurfacePolicy.Auto (hold/sticky/warm-up), GlassNoticeHost, ImageTextureSide, CoachWindows, testPsdVisible
 
 Новых ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 118 / `versionName` "0.8.38".

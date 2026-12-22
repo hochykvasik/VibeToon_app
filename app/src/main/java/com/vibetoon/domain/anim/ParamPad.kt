@@ -377,6 +377,17 @@ class ParamPad(
         })
     }
 
+    /** 0.8.39: привязать кость или слой без сетки к контроллеру (в существующих узлах с ключами — нейтральная поза). */
+    fun withRestXf(layer: Int): ParamPad {
+        val a = withLayer(layer)
+        if (a === this || keyedCount == 0) return a
+        val zero = FloatArray(PadXf.SIZE)
+        val nc = nodeCount
+        return a.copy(targets = a.targets.map { t ->
+            if (t.layer != layer) t else PadTarget(layer, t.vertexCount, t.shapes, List(nc) { n -> if (isKeyed(n)) zero else null }, t.defs)
+        })
+    }
+
     /** Отвязать слой: его формы уходят вместе с ним (Undo вернёт), формы других слоёв не трогаются. */
     fun withoutLayer(layer: Int): ParamPad = if (target(layer) == null) this else copy(targets = targets.filter { it.layer != layer })
 

@@ -261,6 +261,12 @@ Java_com_vibetoon_nativebridge_RenderNative_setScrubPreview(JNIEnv*, jobject, jl
     R(h)->setScrubPreview(on == JNI_TRUE);
 }
 
+// 0.8.39: бюджет эффектов превью (FxBudget.kt): 0 - полный, 1 - облегчённый, 2 - тяжёлые эффекты выключены на время Play.
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_setFxPreviewLevel(JNIEnv*, jobject, jlong h, jint level) {
+    R(h)->setFxPreviewLevel(static_cast<int>(level));
+}
+
 // Формы символов для экземпляров: применяется вместе со сценой (тот же кадр GL).
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setTextureAliases(JNIEnv* env, jobject, jlong h, jintArray ids, jintArray prim, jintArray fb, jfloatArray rects) {

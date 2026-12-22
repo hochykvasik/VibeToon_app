@@ -257,6 +257,7 @@ uniform vec4 uP0;
 uniform vec4 uP1;
 uniform vec4 uP2;          // 0.7.3: расширение записи x0..x3 (Contour Gradient: сторона, течение, число цветов, цвет 1)
 uniform vec4 uP3;          // 0.7.3: x4..x7 (свои цвета 2..5)
+uniform int uTapCap;       // 0.8.39: предел выборок размытия превью (0 - без предела; BlurTapPolicy.h: previewCap)
 in vec2 vUv;
 out vec4 outColor;
 
@@ -423,6 +424,7 @@ vec4 blurAt(vec2 uv, float rpx) {
     vec4 acc = tx(uv);
     float wsum = 1.0;
     int n = int(clamp(ceil(rpx * rpx * 0.15625), 40.0, 160.0));
+    if (uTapCap > 0) n = min(n, uTapCap);   // 0.8.39: облегчённое превью при Play (экспорт - всегда без предела)
     float fn = float(n);
     for (int i = 0; i < 160; ++i) {
         if (i >= n) break;
@@ -810,6 +812,7 @@ int Renderer::initGL() {
         uFxP1_ = glGetUniformLocation(progFx_, "uP1");
         uFxP2_ = glGetUniformLocation(progFx_, "uP2");   // 0.7.3: расширение записи (x0..x3)
         uFxP3_ = glGetUniformLocation(progFx_, "uP3");   // 0.7.3: x4..x7
+        uFxTapCap_ = glGetUniformLocation(progFx_, "uTapCap");   // 0.8.39: предел выборок размытия превью
     }
     if (!progSolid_ || !progTex_ || !progBlend_) return -1;
     uSolidMvp_ = glGetUniformLocation(progSolid_, "uMvp");
@@ -1508,8 +1511,9 @@ int Renderer::hitTest(float sx, float sy) const {
         const auto mi = meshes_.find(it.layerId);
         if (mi != meshes_.end() && !mi->second.idx.empty()) {
             const MeshGeom& g = mi->second;
-            const auto tm = textures_.find(it.layerId);
-            const bool hasAlpha = tm != textures_.end() && !tm->second.alpha.empty();
+            float rr[4];
+            const Tex* tp = resolveTex(it.layerId, rr);
+            const bool hasAlpha = tp != nullptr && !tp->alpha.empty();
             for (size_t k = 0; k + 2 < g.idx.size(); k += 3) {
                 const float* A = &g.verts[static_cast<size_t>(g.idx[k]) * 4];
                 const float* B = &g.verts[static_cast<size_t>(g.idx[k + 1]) * 4];
@@ -1520,13 +1524,19 @@ int Renderer::hitTest(float sx, float sy) const {
                 const float w2 = ((C[1] - A[1]) * (u - C[0]) + (A[0] - C[0]) * (v - C[1])) / dd;
                 const float w3 = 1.f - w1 - w2;
                 if (w1 < -1e-4f || w2 < -1e-4f || w3 < -1e-4f) continue;
-                if (it.flags & kFlagHitBbox || !hasAlpha) return it.layerId;
+                if (it.flags & kFlagHitBbox) return it.layerId;
+                if (!hasAlpha) {
+                    if (tp == nullptr) continue;   // 0.8.39: скрытый псевдоним (kHideWhenMissing) - касанием не ловится
+                    return it.layerId;
+                }
                 float tu = w1 * A[2] + w2 * B[2] + w3 * C[2];
                 float tv = w1 * A[3] + w2 * B[3] + w3 * C[3];
                 if (cropC) croppolicy::toTexture(cropC, tu, tv, tu, tv);   // спринт 46: сетка лежит на видимой рамке
-                const Tex& tex = tm->second;
-                const int cx = std::min(tex.w - 1, std::max(0, static_cast<int>(tu * tex.w)));
-                const int cy = std::min(tex.h - 1, std::max(0, static_cast<int>(tv * tex.h)));
+                float su = 0.f, sv = 0.f;
+                if (!texalias::toForm(tu, tv, rr, su, sv)) continue;   // 0.8.39: экземпляр символа с сеткой - внутри своей формы
+                const Tex& tex = *tp;
+                const int cx = std::min(tex.w - 1, std::max(0, static_cast<int>(su * tex.w)));
+                const int cy = std::min(tex.h - 1, static_cast<int>(sv * tex.h));
                 // небольшой допуск (+-2 текселя): тонкие пряди ловятся пальцем
                 for (int oy = -2; oy <= 2; ++oy) for (int ox = -2; ox <= 2; ++ox) {
                     const int px2 = std::min(tex.w - 1, std::max(0, cx + ox)), py2 = std::min(tex.h - 1, std::max(0, cy + oy));
@@ -2417,6 +2427,7 @@ void Renderer::runEffect(GLuint srcTex, const float* e) {
     glUniform4f(uFxP1_, e[5], e[6], e[7], e[8]);
     glUniform4f(uFxP2_, e[10], e[11], e[12], e[13]);   // 0.7.3: сторона, течение, число своих цветов, цвет 1
     glUniform4f(uFxP3_, e[14], e[15], e[16], e[17]);   // 0.7.3: свои цвета 2..5 (0xRRGGBB целым числом)
+    glUniform1i(uFxTapCap_, blurtaps::previewCap(fxPreviewLevel_, exportMode_, screenFbo_ != 0));   // 0.8.39
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -2432,10 +2443,21 @@ bool Renderer::hasGroupEffects(int groupId) const {
 Renderer::Fbo Renderer::runGroupEffects(const Fbo& src, int groupId) {
     const auto fx = effects_.find(groupId);
     if (fx == effects_.end() || fx->second.empty() || !progFx_) return src;
-    if (canvasScissorOn_) glDisable(GL_SCISSOR_TEST);
+    // 0.8.39: проходы - только в рамке содержимого группы + охват цепочки (GroupFxBounds.h); рамку не знаем - на всю цель
+    ScreenRect work;
+    bool empty = false;
+    const bool limited = groupFxRect(groupId, work, empty);
+    if (limited && empty) { ++stats_.scissoredFx; return src; }   // содержимого в цели нет: эффекты с охватом дают нули
+    int box[4] = {0, 0, width_, height_};
+    const bool boxed = limited && scissorBox(work, height_, box) &&
+                       !(box[0] <= 0 && box[1] <= 0 && box[2] >= width_ && box[3] >= height_);
+    if (boxed) ++stats_.scissoredFx;
+    glDisable(GL_SCISSOR_TEST);
     Fbo a = src;
     for (const auto& e : fx->second) {
+        if (boxed) glDisable(GL_SCISSOR_TEST);   // буфер очищается целиком: вне рамки - нули (кэш группы, наложение)
         Fbo b = acquireFbo();
+        if (boxed) { glEnable(GL_SCISSOR_TEST); glScissor(box[0], box[1], box[2], box[3]); }
         runEffect(a.tex, e.data());
         releaseFbo(a);
         a = b;
@@ -2443,6 +2465,54 @@ Renderer::Fbo Renderer::runGroupEffects(const Fbo& src, int groupId) {
     }
     restoreCanvasScissor();
     return a;
+}
+
+// 0.8.39: рамка содержимого группы [groupId] (поддерево scene_[groupFxBegin_ .. groupFxEnd_]) плюс охват её цепочки.
+// false - ограничить нельзя (Warp/перспектива/турбулентность внутри, эффект на весь кадр): проходы на всю цель.
+bool Renderer::groupFxRect(int groupId, ScreenRect& out, bool& empty) {
+    empty = false;
+    const size_t begin = groupFxBegin_, end = groupFxEnd_;
+    if (end <= begin || end > scene_.size() || scene_[begin].layerId != groupId) return false;
+    const auto gfx = effects_.find(groupId);
+    if (gfx == effects_.end()) return false;
+    std::vector<const float*>& chain = fxChain_;
+    chain.clear();
+    for (const auto& e : gfx->second) chain.push_back(e.data());
+    const float reach = chainReach(chain.data(), static_cast<int>(chain.size()));
+    if (reach < 0.f) return false;
+    float va[6];
+    viewAffine(va);
+    const float sc = std::sqrt(va[0] * va[0] + va[1] * va[1]);
+    groupbounds::Acc acc;
+    for (size_t k = begin + 1; k < end && !acc.unbounded; ++k) {
+        const Item& c = scene_[k];
+        if (c.op == kBeginGroup) {
+            const auto ne = effects_.find(c.layerId);
+            if (ne != effects_.end() && !ne->second.empty()) {
+                chain.clear();
+                for (const auto& e : ne->second) chain.push_back(e.data());
+                const float r = chainReach(chain.data(), static_cast<int>(chain.size()));
+                groupbounds::addNestedReach(acc, r < 0.f ? -1.f : r * sc);
+            }
+            continue;
+        }
+        if (c.op != kLayer) continue;
+        const int id = c.layerId;
+        const bool unknown = warps_.count(id) || persps_.count(id) || turbs_.count(id);
+        const auto m = meshes_.find(id);
+        const float* mv = m == meshes_.end() ? nullptr : m->second.verts.data();
+        const size_t mn = m == meshes_.end() ? 0 : m->second.verts.size();
+        float lr = 0.f;
+        const auto le = effects_.find(id);
+        if (le != effects_.end() && !le->second.empty()) {
+            chain.clear();
+            for (const auto& e : le->second) chain.push_back(e.data());
+            const float r = chainReach(chain.data(), static_cast<int>(chain.size()));
+            lr = r < 0.f ? -1.f : r * sc;
+        }
+        groupbounds::addLeaf(acc, va, c.m, unknown, mv, mn, 4, lr);
+    }
+    return groupbounds::workRect(acc, reach * sc, static_cast<float>(width_), static_cast<float>(height_), out, empty);
 }
 
 // Слой с эффектами: слой -> FBO A, затем каждый эффект читает A и пишет в B (A и B меняются местами),
@@ -2469,12 +2539,30 @@ void Renderer::drawLayer(const Item& it, float opacity, int blend, bool clipMode
     if (cacheable && drawFxFromCache(it, va, reach, opacity, blend, fxKey)) return;
     const float W = static_cast<float>(width_), H = static_cast<float>(height_);
     ScreenRect work{0.f, 0.f, W, H}, clearArea = work;
-    if (reach >= 0.f && !deformed) {
+    const auto meshIt = meshes_.find(it.layerId);
+    const bool deformUnknown = warps_.count(it.layerId) || persps_.count(it.layerId) || turbs_.count(it.layerId);
+    if (reach >= 0.f && !deformUnknown) {
         const float pad = reach * sc + 2.f;
-        const ScreenRect body = layerScreenRect(va, it.m);
-        if (body.empty() || outsideTarget(expand(body, pad), W, H)) { ++stats_.culled; return; }
-        work = intersect(expand(body, pad), W, H);
-        clearArea = intersect(expand(body, pad * 2.f + 2.f), W, H);   // чтения за рамкой видят нули, а не мусор пула
+        ScreenRect body;
+        bool bodyOk = true;
+        if (meshIt != meshes_.end()) {
+            // 0.8.39: слой с сеткой (без Warp/перспективы/турбулентности) ограничен AABB своих деформированных вершин -
+            // проходы Blur/Glow/Motion не гоняются по всем 6.8 млн пикселей 3K-экрана
+            float mbox[4], mm[6];
+            if (groupbounds::meshUnitBox(meshIt->second.verts.data(), meshIt->second.verts.size(), 4, mbox)) {
+                groupbounds::boxMatrix(it.m, mbox, mm);
+                body = layerScreenRect(va, mm);
+            } else {
+                bodyOk = false;
+            }
+        } else {
+            body = layerScreenRect(va, it.m);
+        }
+        if (bodyOk) {
+            if (body.empty() || outsideTarget(expand(body, pad), W, H)) { ++stats_.culled; return; }
+            work = intersect(expand(body, pad), W, H);
+            clearArea = intersect(expand(body, pad * 2.f + 2.f), W, H);   // чтения за рамкой видят нули, а не мусор пула
+        }
     }
     int box[4] = {0, 0, width_, height_}, cbox[4] = {0, 0, width_, height_};
     const bool limited = !(work.x0 <= 0.f && work.y0 <= 0.f && work.x1 >= W && work.y1 >= H);
@@ -2693,19 +2781,31 @@ void Renderer::drawLayerPlain(const Item& it, float opacity, int blend, bool cli
     // спринт 46: обрезка - квадрат слоя в сцене уже равен видимой рамке (SceneBuilder), текстура берётся из неё
     const auto cr = crops_.find(it.layerId);
     const float* cropC = cr == crops_.end() ? nullptr : cr->second.data();
-    float formCrop[4];
-    if (!texalias::isFull(rect)) {
-        float r2[4] = {rect[0], rect[1], rect[2], rect[3]};
-        if (cropC) {
-            // форма символа обрезанного экземпляра: под-прямоугольник формы - в долях рамки, вне рамки - отбрасывается
-            croppolicy::aliasRect(cropC, rect, r2);
-            croppolicy::formCrop(cropC, rect, formCrop);
+    const auto m = meshes_.find(it.layerId);
+    const auto pp = persps_.find(it.layerId);
+    const auto tb = turbs_.find(it.layerId);
+    const auto w = warps_.find(it.layerId);
+    const bool hasGeomDeform = m != meshes_.end() || w != warps_.end() || pp != persps_.end();
+    const bool full = texalias::isFull(rect);
+    float formCrop[4], deformUv[4];
+    if (!full) {
+        if (hasGeomDeform) {
+            // 0.8.39: символ с сеткой/Warp/перспективой - матрица M остаётся на полном квадрате экземпляра (координаты
+            // вершин и веса костей не сжимаются в под-прямоугольник позы), а текстура формы подаётся через uUvRect + uCrop
+            if (!texalias::deformedUv(rect, cropC, deformUv, formCrop)) { ++stats_.culled; return; }
+        } else {
+            float r2[4] = {rect[0], rect[1], rect[2], rect[3]};
+            if (cropC) {
+                // форма символа обрезанного экземпляра: под-прямоугольник формы - в долях рамки, вне рамки - отбрасывается
+                croppolicy::aliasRect(cropC, rect, r2);
+                croppolicy::formCrop(cropC, rect, formCrop);
+            }
+            texalias::subRect(it.m, r2, sub);
+            M = sub;
         }
-        texalias::subRect(it.m, r2, sub);
-        M = sub;
     }
     // Отсечение: слой без деформаций целиком вне цели не рисуется (зум/панорама на большом холсте).
-    if (!meshes_.count(it.layerId) && !warps_.count(it.layerId) && !persps_.count(it.layerId)) {
+    if (!hasGeomDeform) {
         float va[6];
         viewAffine(va);
         const ScreenRect r = layerScreenRect(va, M);
@@ -2714,17 +2814,12 @@ void Renderer::drawLayerPlain(const Item& it, float opacity, int blend, bool cli
     ++stats_.drawn;
     GLfloat mvp[9];
     mvpFor(M, mvp);
-    const auto m = meshes_.find(it.layerId);
     curMesh_ = m == meshes_.end() ? nullptr : &m->second;   // Mesh приоритетнее Warp
-    const auto pp = persps_.find(it.layerId);
     curPersp_ = pp == persps_.end() ? nullptr : pp->second.data();
-    const auto tb = turbs_.find(it.layerId);
     curTurb_ = tb == turbs_.end() ? nullptr : tb->second.data();
-    const auto w = warps_.find(it.layerId);
     // спринт 46: обычный слой - текстурная рамка квадрата (uUvRect); форма символа - отбрасывание вне рамки в её текстуре
-    const bool full = texalias::isFull(rect);
-    curUv_ = full ? cropC : nullptr;
-    curCrop_ = !full && cropC ? formCrop : nullptr;
+    curUv_ = full ? cropC : (hasGeomDeform ? deformUv : nullptr);
+    curCrop_ = !full && (hasGeomDeform || cropC) ? formCrop : nullptr;
     drawTexture(t->id, mvp, opacity, blend, clipMode, curMesh_ || w == warps_.end() ? nullptr : w->second.data());
     curMesh_ = nullptr;
     curPersp_ = nullptr;
@@ -2988,6 +3083,7 @@ bool Renderer::drawFrame() {
             const bool isolated = groupfx::isolated(maskpolicy::isolated(mflags, it.blend == kNormal || it.blend == kPass, it.opacity), groupFx);
             Frame f{isolated, it.opacity, it.blend, curFbo_, {}, mflags};
             f.fx = groupFx;
+            f.begin = i;   // 0.8.39: рамка содержимого для проходов эффектов группы
             // ключ - у каждой группы, чтобы номера появлений одинаковых id не зависели от того, что взято из кэша
             const uint64_t key = groupCacheOn ? groupKey(it.layerId) : 0;
             // 0.8.34: группа с эффектами тоже кэшируется - сохраняется результат ПОСЛЕ эффектов (GroupFxCachePolicy.h)
@@ -3046,6 +3142,7 @@ bool Renderer::drawFrame() {
             } else if (f.isolated) {
                 if (f.fx) {
                     // спринт 50: эффекты группы над её буфером (до маски: маска режет уже обработанный результат)
+                    groupFxBegin_ = f.begin; groupFxEnd_ = i;   // 0.8.39: проходы - в рамке содержимого (GroupFxBounds.h)
                     const Fbo out = runGroupEffects(f.fbo, it.layerId);
                     if ((f.flags & kFlagMasked) && !masks.empty()) {
                         const Fbo m = masks.back();

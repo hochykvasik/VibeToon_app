@@ -108,7 +108,7 @@ class Release065Test {
 
     @Test fun viewModelWiresEchoesForGroupsOnCanvasAndExport() {
         val vm = src("ui/MainViewModel.kt")
-        assertTrue("com.vibetoon.domain.anim.FrameEcho.copies(fxAt(_frame.value), _animation.value, _frame.value, roots = roots)" in vm)
+        assertTrue("com.vibetoon.domain.anim.FrameEcho.copies(fxPreview(_frame.value), _animation.value, _frame.value, roots = roots" in vm)
         assertTrue("com.vibetoon.domain.anim.FrameEcho.insertCopies(rs, echoCopies, this.roots)" in vm)
         assertTrue("com.vibetoon.domain.anim.FrameEcho.copies(fxf, anim, pf, roots = r)" in vm)
         assertTrue("com.vibetoon.domain.anim.FrameEcho.insertCopies(r, echoExp)" in vm)

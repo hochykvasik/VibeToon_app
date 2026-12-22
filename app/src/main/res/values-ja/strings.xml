@@ -4158,4 +4158,27 @@
     <string name="ui_the_right_panel_is_here_the_bottom_s">↓ 右パネルはここ：下部ウィンドウ。キャンバス下の「レイヤー」をタップし、ハンドルを上へ ↑ ドラッグ</string>
     <string name="ui_the_menu_is_open_and_the_test_psd_it">メニューが開き、「テスト用 PSD」(β) がハイライトされています。サンプルは空のプロジェクトでのみ開きます。自分の PSD は「現在のプロジェクトに PSD」で追加します。別のグループとして入り、既存のレイヤーとアニメーションは変わりません。</string>
     <string name="ui_you_can_split_images_video_text_audi_2">分割できるのは画像、動画、テキスト、オーディオ、シンボル、PSD レイヤーです</string>
+    <string name="ui_playback_is_heavy_for_this_device_bl">端末への再生負荷が高いため、ぼかしと「フレーム残像」を一時的に簡略化しています。キーとエフェクト設定は変わらず、一時停止と書き出しは最高品質のままです</string>
+    <string name="ui_playback_is_heavy_for_this_device_bl_2">端末への再生負荷が高いため、再生中はぼかしと「フレーム残像」を一時的に非表示にしています。キーとエフェクト設定は変わらず、一時停止と書き出しは最高品質のままです</string>
+    <string name="ui_copied_2d_keys">2D キーをコピーしました：{}</string>
+    <string name="ui_2d_keys_were_not_pasted_out_of_timel">2D キーを貼り付けできませんでした：タイムラインの範囲外、またはコントローラーが削除されています</string>
+    <string name="ui_pasted_2d_keys">2D キーを貼り付けました：{}</string>
+    <string name="ui_not_enough_room_on_the_timeline_to_d">タイムラインの空きが足りず、2D キーを複製できません</string>
+    <string name="ui_2d_key_cycle_repeated">2D キーのサイクルを ×{} 繰り返しました（{}）</string>
+    <string name="ui_duplicated_2d_keys">2D キーを複製しました：{}</string>
+    <string name="ui_no_new_mesh_layers_or_bones_among_th">選択項目に新しいメッシュレイヤーまたはボーンがありません</string>
+    <string name="ui_bound_bones">バインドしたボーン：{}</string>
+    <string name="ui_bones_on_controller_in_animation_mod">コントローラーのボーン：{}。Animation モードでドットの位置のノードに合わせてボーンを回転・移動し、ADD KEY をタップします</string>
+    <string name="ui_layer_unbound_from">レイヤー「{}」の「{}」へのバインドを解除しました</string>
+    <string name="ui_preview_sway_input_has_no_motion_key">テスト揺れ（入力にまだ動きのキーがありません）</string>
+    <string name="ui_skeleton_bones_rotate_and_move_in_an">スケルトンのボーン（Animation モードで回転・移動）：</string>
+    <string name="ui_auto_bind_binds_layers_automatically">「自動バインド」はレイヤーを自動で結び付けます。手動バインドでは、先にレイヤー一覧やタイムラインで複数選択するか「投げなわ」を選び、ボーンをタップして「バインド (…)」を押します。ボーンのプロパティではレイヤーの確認や ✕ での解除ができます。</string>
+    <string name="ui_this_video_has_no_audio_track_2">この動画には音声トラックがありません</string>
+    <string name="ui_unbind_layer">レイヤーのバインドを解除</string>
+    <string name="ui_choose_what_to_include_in_the_layer_">レイヤーのコピーに含める項目を選択：</string>
+    <string name="ui_animation_keys">アニメーションキー</string>
+    <string name="ui_deformers_mesh_warp_pins">デフォーマー（メッシュ / ワープ / ピン）</string>
+    <string name="ui_clean_copy_keeps_only_the_image_on_t">クリーンコピーは現在のフレームの画像のみを残し、キー・エフェクト・デフォーマーを含めません。</string>
+    <string name="ui_clean_copy">クリーンコピー</string>
+    <string name="ui_cycle_3">サイクル ×3</string>
 </resources>

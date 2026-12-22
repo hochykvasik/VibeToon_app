@@ -3750,6 +3750,22 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "↓ Правая панель здесь - нижнее окно: кнопка «Слои» под холстом, окно тянется вверх ↑ за полоску" to R.string.ui_the_right_panel_is_here_the_bottom_s,
     "Меню открыто, пункт «Тестовый PSD» (β) подсвечен. Пример открывается только в пустом проекте. Свой PSD добавляется кнопкой «PSD в текущий проект»: отдельной группой, прежние слои и анимация не меняются." to R.string.ui_the_menu_is_open_and_the_test_psd_it,
     "Разрезать можно картинки, видео, текст, аудио, символы и слои PSD" to R.string.ui_you_can_split_images_video_text_audi_2,
+    "Play тяжёлый для устройства: размытие и «Отголоски кадров» временно упрощены. Ключи и настройки эффектов не изменены, пауза и экспорт - в полном качестве" to R.string.ui_playback_is_heavy_for_this_device_bl,
+    "Play тяжёлый для устройства: размытие и «Отголоски кадров» временно скрыты на время Play. Ключи и настройки эффектов не изменены, пауза и экспорт - в полном качестве" to R.string.ui_playback_is_heavy_for_this_device_bl_2,
+    "Ключи 2D не вставлены: выход за границы или контроллер удалён" to R.string.ui_2d_keys_were_not_pasted_out_of_timel,
+    "Нет места на таймлайне для дублирования ключей 2D" to R.string.ui_not_enough_room_on_the_timeline_to_d,
+    "Среди выделенных нет новых слоёв с сеткой или костей" to R.string.ui_no_new_mesh_layers_or_bones_among_th,
+    "Пробное качание (на входе нет ключей движения)" to R.string.ui_preview_sway_input_has_no_motion_key,
+    "Кости скелета (поворот и сдвиг в режиме Animation):" to R.string.ui_skeleton_bones_rotate_and_move_in_an,
+    "«Автопривязка» привязывает слои сама. Для ручной привязки выделите слои заранее в списке слоёв или на таймлайне, либо выберите «Лассо» - затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕." to R.string.ui_auto_bind_binds_layers_automatically,
+    "В видео нет звуковой дорожки" to R.string.ui_this_video_has_no_audio_track_2,
+    "Отвязать слой" to R.string.ui_unbind_layer,
+    "Выберите, что перенести на копию слоя:" to R.string.ui_choose_what_to_include_in_the_layer_,
+    "Ключи анимации" to R.string.ui_animation_keys,
+    "Деформеры (Mesh / Warp / Пины)" to R.string.ui_deformers_mesh_warp_pins,
+    "Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров." to R.string.ui_clean_copy_keeps_only_the_image_on_t,
+    "Чистая копия" to R.string.ui_clean_copy,
+    "Цикл ×3" to R.string.ui_cycle_3,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3775,6 +3791,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^«(.+?)»\\ ниже,\\ за\\ краем\\ панели\\ «(.+?)»:\\ проведите\\ по\\ панели\\ пальцем\\ снизу\\ вверх\\ \\-\\ список\\ уедет\\ вверх,\\ и\\ она\\ появится\$" to R.string.ui_is_further_down_past_the_edge_of_the,
     "^Выделена\\ группа:\\ (.+?)\\ рисунков\\ \\-\\ перетащите,\\ чтобы\\ перенести;\\ «Дубль\\ группы»,\\ «−/\\+»\\ и\\ ручка\\ меняют\\ всю\\ группу\$" to R.string.ui_group_selected_drawings_drag_to_move,
     "^«(.+?)»\\ выше,\\ за\\ краем\\ панели\\ «(.+?)»:\\ проведите\\ по\\ панели\\ пальцем\\ сверху\\ вниз\\ \\-\\ список\\ уедет\\ вниз,\\ и\\ она\\ появится\$" to R.string.ui_is_further_up_past_the_edge_of_the_s,
+    "^Костей\\ на\\ контроллере:\\ (.+?)\\.\\ В\\ режиме\\ Animation\\ поверните\\ или\\ сдвиньте\\ кость\\ в\\ узле\\ точки\\ и\\ нажмите\\ ADD\\ KEY\$" to R.string.ui_bones_on_controller_in_animation_mod,
     "^Экран\\ показывает\\ до\\ (.+?)\\ кадров\\ в\\ секунду:\\ при\\ просмотре\\ часть\\ кадров\\ пропускается,\\ в\\ экспорт\\ попадают\\ все\$" to R.string.ui_the_screen_shows_up_to_frames_per_se,
     "^На\\ фото\\ несколько\\ QR\\-кодов:\\ (.+?)\\.\\ Коснитесь\\ нужного\\ кода\\ или\\ обведите\\ его\\ рамкой\\ и\\ нажмите\\ «Распознать»\$" to R.string.ui_the_photo_has_several_qr_codes_tap_t,
     "^Маска\\ слоя\\ «(.+?)»:\\ сама\\ не\\ рисуется\\.\\ Ластик\\ скрывает\\ слой,\\ кисть\\ возвращает\\ \\(с\\ инверсией\\ \\-\\ наоборот\\)\\.\$" to R.string.ui_mask_of_layer_it_is_never_drawn_itse,
@@ -3961,6 +3978,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^(.+?)\\ ·\\ проект\\ удлинён\\ до\\ (.+?)\\ кадров\$" to R.string.ui_project_extended_to_frames,
     "^Кисть\\ из\\ QR\\-кода\\ добавлена:\\ (.+?)\$" to R.string.ui_brush_from_qr_code_added,
     "^Разрезано\\ рисунков:\\ (.+?)\\ \\(кадр\\ (.+?)\\)\$" to R.string.ui_drawings_split_frame,
+    "^Цикл\\ ключей\\ 2D\\ повторен\\ ×(.+?)\\ \\((.+?)\\)\$" to R.string.ui_2d_key_cycle_repeated,
     "^Повреждённый\\ файл\\ проекта:\\ (.+?)\$" to R.string.ui_damaged_project_file,
     "^Видео\\ (.+?)×(.+?),\\ (.+?)\\ кадров,\\ без\\ звука\$" to R.string.ui_video_frames_no_audio,
     "^На\\ слое\\ не\\ больше\\ (.+?)\\ эффектов\$" to R.string.ui_no_more_than_effects_per_layer,
@@ -3984,6 +4002,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Длина\\ рисунков\\ группы\\ \\((.+?)\\):\\ (.+?)\$" to R.string.ui_length_of_group_drawings,
     "^Привязано\\ слоёв\\ с\\ сеткой:\\ (.+?)\$" to R.string.ui_mesh_layers_bound,
     "^Ключ\\ узла\\ обновлён:\\ слоёв\\ (.+?)\$" to R.string.ui_node_key_updated_layers,
+    "^Продублировано\\ ключей\\ 2D:\\ (.+?)\$" to R.string.ui_duplicated_2d_keys,
     "^Сетка\\ по\\ контуру:\\ (.+?)\\ вершин\$" to R.string.ui_outline_mesh_vertices,
     "^Кость\\ создана,\\ родитель:\\ (.+?)\$" to R.string.ui_bone_created_parent,
     "^Вставлено\\ из\\ библиотеки:\\ (.+?)\$" to R.string.ui_inserted_from_the_library,
@@ -4010,6 +4029,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^(.+?)\\ ·\\ плашка\\ слоя:\\ кадры\\ (.+?)–(.+?)\$" to R.string.ui_layer_clip_frames,
     "^Один\\ цикл:\\ (.+?)\\ кадров\\ \\((.+?)\\ с\\)\$" to R.string.ui_one_cycle_frames_s,
     "^Нажим\\ →\\ прозрачность:\\ (.+?)%\$" to R.string.ui_pressure_transparency,
+    "^Скопировано\\ ключей\\ 2D:\\ (.+?)\$" to R.string.ui_copied_2d_keys,
     "^Текст\\ не\\ отрисовался:\\ (.+?)\$" to R.string.ui_the_text_was_not_drawn,
     "^Пустой\\ кадр\\ добавлен:\\ (.+?)\$" to R.string.ui_empty_frame_added,
     "^Группа\\ создана:\\ слоёв\\ (.+?)\$" to R.string.ui_group_created_layers,
@@ -4030,6 +4050,8 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Кривая\\ перезаписана:\\ (.+?)\$" to R.string.ui_curve_overwritten,
     "^Масштаб\\ интерфейса:\\ (.+?)%\$" to R.string.ui_ui_scale,
     "^ожидалось\\ (.+?),\\ получено\\ (.+?)\$" to R.string.ui_expected_got,
+    "^Вставлено\\ ключей\\ 2D:\\ (.+?)\$" to R.string.ui_pasted_2d_keys,
+    "^Слой\\ «(.+?)»\\ отвязан\\ от\\ «(.+?)»\$" to R.string.ui_layer_unbound_from,
     "^Кадр\\ продублирован:\\ (.+?)\$" to R.string.ui_frame_duplicated,
     "^Скопировано\\ ключей:\\ (.+?)\$" to R.string.ui_keys_copied,
     "^Допустимо\\ от\\ (.+?)\\ до\\ (.+?)\\ px\$" to R.string.ui_allowed_from_to_px,
@@ -4075,6 +4097,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Кривая\\ ключей\\ 2D:\\ (.+?)\$" to R.string.ui_2d_key_curve_2,
     "^Снять\\ выделение\\ \\((.+?)\\)\$" to R.string.ui_deselect_4,
     "^Элемент\\ вставлен:\\ (.+?)\$" to R.string.ui_element_inserted,
+    "^Привязано\\ костей:\\ (.+?)\$" to R.string.ui_bound_bones,
     "^Загрузка\\ слоёв:\\ (.+?)/(.+?)\$" to R.string.ui_loading_layers,
     "^Привязано\\ слоёв:\\ (.+?)\$" to R.string.ui_layers_bound,
     "^Слоёв\\ с\\ ключами:\\ (.+?)\$" to R.string.ui_layers_with_keys,
@@ -4146,6 +4169,9 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Шаг\\ (.+?)\\ из\\ (.+?):\\ (.+?)\$" to R.string.ui_step_of_2,
     "^Перелёт:\\ \\+(.+?)\$" to R.string.ui_overshoot_2,
     "^Кадр\\ (.+?)\\ ·\\ с\\ (.+?)\$" to R.string.ui_frame_from,
+)
+
+private fun templates1(): Array<Pair<String, Int>> = arrayOf(
     "^Кадр\\ (.+?)\\ из\\ (.+?)\$" to R.string.ui_frame_of,
     "^Удалено:\\ (.+?)\$" to R.string.ui_deleted,
     "^Выбрано:\\ (.+?)\$" to R.string.ui_selected,
@@ -4153,9 +4179,6 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Ошибка:\\ (.+?)\$" to R.string.ui_error,
     "^Рисунок\\ (.+?)\$" to R.string.ui_drawing_2,
     "^Фигура:\\ (.+?)\$" to R.string.ui_shape,
-)
-
-private fun templates1(): Array<Pair<String, Int>> = arrayOf(
     "^Символ:\\ (.+?)\$" to R.string.ui_symbol_3,
     "^Группа:\\ (.+?)\$" to R.string.ui_group_4,
     "^Ключей:\\ (.+?)\$" to R.string.ui_keys_2,
@@ -4196,7 +4219,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7440).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7472).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
