@@ -315,7 +315,7 @@ class Release0839Test {
         assertTrue(shell.contains("В видео нет звуковой дорожки"))
         assertTrue(shell.contains("vm.setMuted(") && shell.contains("vm.setVolumeKey("))
         assertTrue(phys.contains("autoWavePlay"))
-        assertTrue(phys.contains("it.ins, it.segs, it.outs, it.breath"))
+        assertTrue(phys.contains("it.inX, it.inY, it.inXDir, it.inYDir, it.segs, it.outs, it.breath"))
     }
 
     // ---- Раздел 7: Расширенный дубль, экспорт 1440p, commit() кистей, скорость клипа ----

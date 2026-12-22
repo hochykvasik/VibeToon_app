@@ -2517,8 +2517,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val occupied = buildList {
                     addAll(media.map { it.id }); addAll(base.keys); addAll(_clips.value.keys); addAll(layerProps.keys)
                     addAll(_animation.value.tracks.keys); addAll(_links.value.keys); addAll(regroup.map { it.first })
-                    addAll(fxLayers.keys); addAll(turbLayers.keys); addAll(meshLayers.keys); addAll(pinLayers.keys)
-                    for (tid in _animation.value.tracks.keys) add(TrackGroups.ownerOf(tid))
+                    addAll(layerOwnedIds())
                 }.filter { it in com.vibetoon.domain.project.MEDIA_ID_BASE until com.vibetoon.domain.project.BONE_ID_BASE }
                 val first = maxOf(nextMediaId(), (occupied.maxOrNull() ?: (com.vibetoon.domain.project.MEDIA_ID_BASE - 1)) + 1)
                 val plan = withContext(decodeDispatcher) {
@@ -2568,7 +2567,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     if (com.vibetoon.domain.element.ElementInsertPerf.directUpload(bmp.width, bmp.height, com.vibetoon.data.MediaImporter.MAX_SIDE)) {
                                         var qw = 0
                                         while (RenderNative.pendingUploadBytes() > RESTORE_QUEUE_LIMIT && qw < 400) { RenderHost.view?.requestRender(); delay(15); qw++ }
-                                        if (runCatching { RenderNative.uploadBitmapIfCurrent(b.mediaId, bmp, RenderNative.textureUploadTicket(b.mediaId)) }.isSuccess) preUploaded += b.mediaId
+                                        if (runCatching { RenderNative.uploadBitmapIfCurrent(b.mediaId, bmp, RenderNative.textureUploadTicket(b.mediaId)) }.getOrDefault(false)) preUploaded += b.mediaId
                                     }
                                     val to = projects.fileOf(pid, b.to)
                                     to.parentFile?.mkdirs()
@@ -8285,7 +8284,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val editorSide = imageTextureSide()
         val exportSide = exportImageTextureSide(exportW, exportH)
         if (exportSide <= editorSide) return
-        val hiRes = media.filter { it.kind == MediaKind.IMAGE && it.cells.isEmpty() && maxOf(it.srcW, it.srcH) > editorSide }
+        val hiRes = media.filter { it.kind == MediaKind.IMAGE && it.cells.isEmpty() && maxOf(it.srcWidth, it.srcHeight) > editorSide }
         if (hiRes.isEmpty()) return
         withContext(decodeDispatcher) {
             for (m in hiRes) {
@@ -20421,8 +20420,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * осознанно: ADD KEY и ключи осей контроллера.
      */
     private fun padHoldMesh(): Boolean = _padBeta.value && _padPanel.value && padActiveNow() != null
-
-    private fun isBoneId(id: Int): Boolean = id >= BONE_ID_BASE && _bones.value.any { it.id == id }
 
     /** 0.8.39: кости скелета для диалога привязки 2D-контроллера (id кости -> имя кости). */
     fun padBones(): List<Pair<Int, String>> = _bones.value.map { it.id to it.name }
