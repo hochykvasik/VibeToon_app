@@ -48,6 +48,19 @@ object GlassRuntime {
      * баннер окна редактора под ним не виден); без окон - в окне редактора.
      */
     internal val noticeHosts = androidx.compose.runtime.mutableStateListOf<Any>()
+    /** 0.8.39: уведомление - о стекле (кнопка «Оставить стекло») или другое (бюджет эффектов Play - только «Понятно»). */
+    var noticeGlass by mutableStateOf(true)
+        internal set
+
+    /**
+     * 0.8.39: показать уведомление поверх всех окон (то же место, что у уведомления о стекле: верхнее окно-диалог, без
+     * окон - редактор). [glass] = false - без кнопки «Оставить стекло». Из любого потока.
+     */
+    fun showNotice(text: String, glass: Boolean) {
+        val post = { noticeGlass = glass; notice = text }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) post()
+        else android.os.Handler(android.os.Looper.getMainLooper()).post { post() }
+    }
 }
 
 /** 0.8.38: место уведомления о стекле внутри окна-диалога (вызывать последним в корневом Box окна). */
@@ -98,6 +111,7 @@ fun GlassAutoMonitor(activity: android.app.Activity) {
             GlassRuntime.reason = auto.reason
             if (GlassSurfacePolicy.noticeDue(changed, auto.degraded, auto.reason, st?.glassAuto ?: true, st?.glassOn ?: true, GlassRuntime.shown)) {
                 GlassRuntime.shown += auto.reason
+                GlassRuntime.noticeGlass = true
                 GlassRuntime.notice = GlassSurfacePolicy.noticeText(auto.reason)
                 android.util.Log.i("VT/Glass", "glass auto off: ${auto.reason} (avg frame ${"%.1f".format(auto.averageFrameMs)} ms)")
             } else if (changed && !auto.degraded) android.util.Log.i("VT/Glass", "glass back on")
@@ -142,7 +156,7 @@ fun GlassNoticeBanner(inWindow: Boolean = false) {
             Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 2.dp)) {
                 Text(com.vibetoon.ui.i18n.L(text), fontSize = 13.sp)
                 Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (st != null) TextButton(onClick = { st.glassAuto = false; st.saveGlass(); GlassRuntime.notice = null }) { Text(com.vibetoon.ui.i18n.L("Оставить стекло")) }
+                    if (st != null && GlassRuntime.noticeGlass) TextButton(onClick = { st.glassAuto = false; st.saveGlass(); GlassRuntime.notice = null }) { Text(com.vibetoon.ui.i18n.L("Оставить стекло")) }
                     TextButton(onClick = { GlassRuntime.notice = null }) { Text(com.vibetoon.ui.i18n.L("Понятно")) }
                 }
             }

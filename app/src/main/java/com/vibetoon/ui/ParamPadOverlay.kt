@@ -903,8 +903,10 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
     val pads by vm.pads.collectAsStateWithLifecycle()
     val p = pads.firstOrNull { it.id == p0.id } ?: p0
     val list = remember { vm.padMeshLayers() }
+    val bones = remember { vm.padBones() }
     val bound = vm.padBoundLayers(p)
     val meshIds = remember(list) { list.mapTo(HashSet()) { it.first } }
+    val boneIds = remember(bones) { bones.mapTo(HashSet()) { it.first } }
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Слои с сеткой") },
@@ -914,7 +916,7 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна).", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (list.isEmpty()) Text("В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).", fontSize = 13.sp)
+                if (list.isEmpty() && bones.isEmpty()) Text("В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).", fontSize = 13.sp)
                 for ((id, name) in list) {
                     val on = p.target(id) != null
                     Row(Modifier.fillMaxWidth().clickable { vm.padToggleLayer(p.id, id) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -922,8 +924,19 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
                         Text(name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 }
-                // привязанные слои, которых нет среди слоёв с сеткой: удалены или без сетки - не действуют
-                for ((id, name, _) in bound) if (id !in meshIds) {
+                if (bones.isNotEmpty()) {
+                    Text("Кости скелета (поворот и сдвиг в режиме Animation):", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                    for ((id, name) in bones) {
+                        val on = p.target(id) != null
+                        Row(Modifier.fillMaxWidth().clickable { vm.padToggleLayer(p.id, id) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(checked = on, onCheckedChange = { vm.padToggleLayer(p.id, id) })
+                            Text(com.vibetoon.ui.i18n.boneDisplayName(name), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                // привязанные слои, которых нет среди слоёв с сеткой и костей: удалены или без сетки
+                for ((id, name, _) in bound) if (id !in meshIds && id !in boneIds) {
                     // 0.8.12: слой без сетки с трансформациями в ключах действует (сдвиг, масштаб, поворот)
                     val xfOnly = name != null && (p.target(id)?.xfCount ?: 0) > 0
                     // 0.8.26: группа (или слой без сетки) с Warp/Perspective в ключах

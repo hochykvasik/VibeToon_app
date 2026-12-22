@@ -22,6 +22,8 @@
 #include "render/TextureBudgetPolicy.h"
 #include "render/TexTombstones.h"
 #include "render/MeshUploadPolicy.h"
+#include "render/GroupFxBounds.h"
+#include "render/BlurTapPolicy.h"
 
 namespace vt {
 
@@ -187,6 +189,9 @@ public:
     void setPlaybackScale(float s) { playScale_ = playscale::sanitize(s); }
     // 0.8.37: протяжка таймлайна - уменьшенный буфер, как при Play, но без бюджета загрузки Play (playscale::wanted).
     void setScrubPreview(bool on) { scrub_ = on; }
+    // 0.8.39: бюджет эффектов превью (FxBudget.kt): 0 - полный, 1 - облегчённый, 2 - тяжёлые эффекты выключены на время
+    // Play. Действует только на кадры редактора (экспорт и снимки - всегда полный бюджет, BlurTapPolicy.h: previewCap).
+    void setFxPreviewLevel(int level) { fxPreviewLevel_ = level < 0 ? 0 : (level > 2 ? 2 : level); }
     // Формы символов: слой-экземпляр [ids[i]] рисуется текстурой формы prim[i] (или fallback[i], пока основная не загружена)
     // в под-прямоугольнике своего квадрата rects[8*i..] (x, y, w, h для основной и для запасной; доли квадрата).
     // Список задаётся вместе со сценой, поэтому картинка формы и кадр сцены меняются в одном кадре GL.
@@ -257,6 +262,7 @@ private:
         uint64_t hash = 0;
         int missingBefore = 0;
         bool fx = false;   // спринт 50: эффекты группы при закрытии
+        size_t begin = 0;  // 0.8.39: индекс kBeginGroup (рамка содержимого для проходов эффектов группы)
     };
     // Пакет 27: сохранённый FBO поддерева группы (см. GroupCachePolicy.h).
     struct GroupEntry {
@@ -351,6 +357,7 @@ private:
     void runEffect(GLuint srcTex, const float* e);   // e[10]: тип, p0..p7, время
     bool hasGroupEffects(int groupId) const;         // спринт 50: у группы есть шейдерные эффекты
     Fbo runGroupEffects(const Fbo& src, int groupId);   // спринт 50: цепочка эффектов над буфером группы (src освобождается)
+    bool groupFxRect(int groupId, ScreenRect& out, bool& empty);   // 0.8.39: рамка проходов эффектов группы (GroupFxBounds.h)
     void compositeFbo(const Fbo& f, float opacity, int blend);
     void multiplyByMask(const Fbo& mask, bool invert = false);   // текущая цель *= альфа маски (или 1 - альфа, спринт 38)
     void drawItem(const Item& it, float opacity, int blend, bool clipMode);   // слой маски - без эффектов
@@ -469,7 +476,7 @@ private:
         return brushext::outlineUsesMax(p.ext.type, mode) ? &p.ext : nullptr;
     }
     GLuint progFx_ = 0;
-    GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1, uFxP2_ = -1, uFxP3_ = -1;
+    GLint uFxMvp_ = -1, uFxTex_ = -1, uFxSize_ = -1, uFxCanvas_ = -1, uFxView_ = -1, uFxMode_ = -1, uFxP0_ = -1, uFxP1_ = -1, uFxP2_ = -1, uFxP3_ = -1, uFxTapCap_ = -1;
     std::unordered_map<int, std::vector<std::array<float, pack::kFxStride>>> effects_;
     std::unordered_map<int, std::array<float, 4>> turbs_;
     const float* curTurb_ = nullptr;    // параметры турбулентности рисуемого слоя
@@ -561,6 +568,8 @@ private:
     uint64_t epoch_ = 1;                         // любая смена сцены/текстур/размера делает кэш эффектов устаревшим
     bool interactive_ = false;
     bool playback_ = false;
+    int fxPreviewLevel_ = 0;   // 0.8.39: см. setFxPreviewLevel
+    size_t groupFxBegin_ = 0, groupFxEnd_ = 0;   // 0.8.39: поддерево группы для runGroupEffects (рамка проходов)
     bool scrub_ = false;   // 0.8.37: идёт протяжка таймлайна (только уменьшение буфера)
     std::vector<Item> scene_;
 };

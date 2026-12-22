@@ -36,5 +36,36 @@ inline void sanitize(float rect[4]) {
     if (!(rect[2] > 1e-6f && rect[3] > 1e-6f)) { rect[0] = rect[1] = 0.f; rect[2] = rect[3] = 1.f; }
 }
 
+// 0.8.39: деформированный экземпляр символа (Mesh / Warp / Perspective). Его сетка задана на полном квадрате [0, 1]²
+// экземпляра (или его рамке обрезки crop = l, t, r, b), а текстура формы покрывает под-прямоугольник rect = x, y, w, h.
+// Нельзя сжимать матрицу M до subRect (иначе вся сетка сожмётся в под-прямоугольник позы и порвётся при смене позы):
+// матрица M остаётся полной, а координаты квадрата переводятся в текстуру формы через uUvRect (uvBounds = l, t, r, b
+// для croppolicy::uvRect) и отсекаются рамкой cropOut = [0..1] ∩ formCrop в шейдере (uCrop).
+// false - видимая область пуста (рамка обрезки целиком мимо формы).
+inline bool deformedUv(const float rect[4], const float* crop, float uvBounds[4], float cropOut[4]) {
+    if (!(rect[2] > 1e-6f && rect[3] > 1e-6f)) return false;
+    float r2[4] = {rect[0], rect[1], rect[2], rect[3]};
+    float fc[4] = {0.f, 0.f, 1.f, 1.f};
+    if (crop) {
+        const float cw = crop[2] - crop[0], ch = crop[3] - crop[1];
+        if (!(cw > 1e-6f && ch > 1e-6f)) return false;
+        r2[0] = (rect[0] - crop[0]) / cw; r2[1] = (rect[1] - crop[1]) / ch;
+        r2[2] = rect[2] / cw;             r2[3] = rect[3] / ch;
+        fc[0] = (crop[0] - rect[0]) / rect[2]; fc[1] = (crop[1] - rect[1]) / rect[3];
+        fc[2] = (crop[2] - rect[0]) / rect[2]; fc[3] = (crop[3] - rect[1]) / rect[3];
+    }
+    if (!(r2[2] > 1e-6f && r2[3] > 1e-6f)) return false;
+    cropOut[0] = fc[0] > 0.f ? fc[0] : 0.f;
+    cropOut[1] = fc[1] > 0.f ? fc[1] : 0.f;
+    cropOut[2] = fc[2] < 1.f ? fc[2] : 1.f;
+    cropOut[3] = fc[3] < 1.f ? fc[3] : 1.f;
+    if (!(cropOut[2] > cropOut[0] && cropOut[3] > cropOut[1])) return false;
+    uvBounds[0] = -r2[0] / r2[2];
+    uvBounds[1] = -r2[1] / r2[3];
+    uvBounds[2] = (1.f - r2[0]) / r2[2];
+    uvBounds[3] = (1.f - r2[1]) / r2[3];
+    return true;
+}
+
 }  // namespace texalias
 }  // namespace vt

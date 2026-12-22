@@ -761,6 +761,11 @@ object SceneBuilder {
         // раньше). Подряд идущие корни одного пространства и одной глубины обходятся вместе (цепочки обтравки не рвутся),
         // у каждой группы глубин своя матрица камеры.
         // На стыке PSD/медиа одной глубины цепочка обтравки продолжается: картинка с Clip над слоем PSD обтравливается по нему.
+        // 0.8.39: шейдерные эффекты слоя «Камера» (Motion Blur, размытие, виньетка, тряска, цвет...) применяются ко всему
+        // кадру камеры одной группой с FLAG_GROUP_FX (без лишнего FBO, когда эффектов на камере нет или камера скрыта).
+        val camVisible = cameraId >= 0 && roots.none { it.id == cameraId && !it.visible } && (cam?.opacity ?: 1f) > 0f
+        val camHasFx = camVisible && (fx[cameraId]?.isNotEmpty() == true || turbs.containsKey(cameraId))
+        if (camHasFx) add(OP_BEGIN_GROUP, cameraId, BLEND_NORMAL, FLAG_GROUP_FX, Affine2D.IDENTITY, 1f)
         var ri = 0
         var prevDepth: Float? = null
         var clipState: Boolean? = null
@@ -774,6 +779,7 @@ object SceneBuilder {
             prevDepth = d
             ri = rj
         }
+        if (camHasFx) add(OP_END_GROUP, cameraId, BLEND_NORMAL, FLAG_GROUP_FX, Affine2D.IDENTITY, 1f)
         // Спринт 43: итоговые сетки. Каждый слой собирается отдельно (DeformStack) и кэшируется по своему id - новая
         // сетка не затирает соседние, а «неподдерживаемых» сочетаний больше нет: деформации складываются по порядку.
         val nativeWarps = LinkedHashMap(warps)

@@ -186,9 +186,9 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         }
     }
     LaunchedEffect(g) { if (g != null && live) phys.retune(g) }
-    // 0.8.28: пробный толчок после правки звеньев (PhysDemo): на паузе цепочка в покое - без толчка правку не видно
-    var demo by remember { mutableStateOf(false) }
-    val segsKey = g?.segs
+    // 0.8.28 / 0.8.39: пробный толчок после правки входов, звеньев, выходов или дыхания (PhysDemo)
+    var demoTimer by remember { mutableStateOf(false) }
+    val segsKey = g?.let { listOf(it.ins, it.segs, it.outs, it.breath) }
     var segsSeen by remember(g?.id) { mutableStateOf(segsKey) }
     LaunchedEffect(segsKey) {
         val gg = g
@@ -201,7 +201,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         val dir = PhysDemo.dir(if (useY) v0 else u0)
         playing = false
         phys.reset(gg, u0, v0, inputHasY)
-        liveU = u0; liveV = v0; demo = true
+        liveU = u0; liveV = v0; demoTimer = true
         try {
             var t0 = -1L; var last = -1L
             while (true) {
@@ -217,16 +217,38 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
                 if (done || live) break
             }
-        } finally { demo = false }
+        } finally { demoTimer = false }
     }
-    // Play окна: кадр по часам (fps проекта), по кругу; физика - из кэша расчёта (скачок кадра не даёт большого dt)
-    LaunchedEffect(playing, live) {
+    // 0.8.39: если на входном контроллере ещё нет ключей движения (<2) и не включено «Дыхание», Play качает вход плавной волной
+    val hasInputKeys = input != null && (input.x.keys.size >= 2 || input.y.keys.size >= 2)
+    val autoWavePlay = playing && !live && g != null && !hasInputKeys && !g.breath.enabled
+    val demo = demoTimer || autoWavePlay
+    // Play окна: кадр по часам (fps проекта), по кругу; при отсутствии ключей входа — живое пробное качание
+    LaunchedEffect(playing, live, autoWavePlay, g?.id) {
         if (!playing || live) return@LaunchedEffect
-        var t0 = -1L; val f0 = frame
+        val gg = g
+        val u0 = input?.x?.valueAt(frame.toFloat()) ?: 0.5f
+        val v0 = if (inputHasY) input?.y?.valueAt(frame.toFloat()) ?: 0.5f else 0.5f
+        val useY = gg != null && inputHasY && PhysIo.inEffect(gg, 0) <= 0f
+        if (autoWavePlay && gg != null) {
+            phys.reset(gg, u0, v0, inputHasY)
+            liveU = u0; liveV = v0
+        }
+        var t0 = -1L; var last = -1L; val f0 = frame
         while (true) {
             withFrameNanos { t ->
-                if (t0 < 0) t0 = t
-                frame = ((f0 + ((t - t0) / 1_000_000_000.0 * fps).toLong()) % dur).toInt()
+                if (t0 < 0) { t0 = t; last = t }
+                val ts = ((t - t0) / 1_000_000_000.0).toFloat()
+                val dt = ((t - last) / 1_000_000_000.0).toFloat()
+                last = t
+                frame = ((f0 + (ts * fps).toLong()) % dur).toInt()
+                if (autoWavePlay && gg != null) {
+                    val wave = 0.22f * kotlin.math.sin(ts * (2.0 * Math.PI / 1.6)).toFloat()
+                    if (useY) { liveU = u0; liveV = (v0 + wave).coerceIn(0f, 1f) }
+                    else { liveU = (u0 + wave).coerceIn(0f, 1f); liveV = v0 }
+                    phys.tick(liveU, liveV, dt)
+                    tick++
+                }
             }
         }
     }
@@ -287,7 +309,7 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     @Suppress("UNUSED_VARIABLE") val redraw = tick
                     val p = preview
                     val ff = frame.toFloat()
-                    // запись осей: таймлайн - кэш расчёта (все группы); проба - вход под пальцем + качание группы
+                    // запись осей: таймлайн - кэш расчёта (все группы); проба или автокачание Play без ключей - живой шаг
                     if ((live || demo) && g != null) {
                         drive.clear(); if (input != null) drive.put(input.id, liveU, liveV); phys.drive(pads, ff, drive)
                     } else if (!vm.padPhysDriveAt(frame, drive)) drive.clear()
@@ -329,7 +351,9 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     fontSize = 12.sp, color = dimInk, modifier = Modifier.align(Alignment.Center).padding(16.dp))
                 if (live) Text("Ведите пальцем по схеме", fontSize = 11.sp, color = accent,
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
-                else if (demo) Text("Пробное качание с новыми настройками", fontSize = 11.sp, color = accent,
+                else if (demoTimer) Text("Пробное качание с новыми настройками", fontSize = 11.sp, color = accent,
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
+                else if (autoWavePlay) Text("Пробное качание (на входе нет ключей движения)", fontSize = 11.sp, color = accent,
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
                 else if (!zoomed && preview != null) Text("Два пальца - масштаб, двойной тап - сброс", fontSize = 10.sp, color = dimInk.copy(alpha = 0.8f),
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp))

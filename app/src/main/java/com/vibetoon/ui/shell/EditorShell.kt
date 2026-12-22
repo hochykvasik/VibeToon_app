@@ -346,7 +346,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 // Режим левши: Row ниже раскладывается справа налево, правая панель оказывается у левого края
                 // Спринт 57: правая панель планшета - выезжающий слой поверх края (SidePanelSlide): место в строке занято
                 // только у полностью открытой панели, холст отодвигается по тому же ходу - без серого поля и скачка таймлайна
-                val sideOpen = rightOpen && !full && !phone
+                val portraitSheet = spec.bottomSheet
+                val sideOpen = rightOpen && !full && !phone && !portraitSheet
                 val sideAtRight = com.vibetoon.domain.settings.SidePanelEdge.atRightEdge(leftHanded)
                 val sideAtRightNow by androidx.compose.runtime.rememberUpdatedState(sideAtRight)
                 val sideP = remember { androidx.compose.animation.core.Animatable(if (sideOpen) 1f else 0f) }
@@ -792,7 +793,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                             .onSizeChanged { sz -> if (sz.width > 0) sidePx.intValue = sz.width }
                     ) {
                         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                            Box(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.background).opaqueToCanvas().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) { RightPanel(
+                            Box(Modifier.fillMaxHeight().background(glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.SIDE_PANEL)).opaqueToCanvas().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) { RightPanel(
                                 vm, add, color, { openColor() }, { rightOpen = false },
                                 Modifier.width(if (wide) 320.dp else 236.dp).fillMaxHeight(),
                                 onDetach = { layersDetached = !layersDetached }, layersDetached = layersDetached
@@ -801,11 +802,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     }
                     }
                 }
-                // телефон: правая панель выезжает поверх холста и закрывается кнопкой в её шапке или в верхней панели
-                // тап по холсту рядом с панелью закрывает её
-                // спринт 42: в режиме левши панель телефона выезжает от левого края (как и на планшете)
-                // 0.8.33: в портрете панель - снизу во всю ширину (PortraitPanels): верх холста остаётся виден
-                val portraitSheet = spec.toolbarBottom
+                // телефон и планшет в портрете: панель снизу во всю ширину с ручкой высоты (PortraitPanels), верх холста виден
                 // 0.8.36: в портрете тап по холсту над нижним окном НЕ закрывает его - он доходит до холста (выбор объекта),
                 // окно показывает выбранный слой; закрыть - свайпом хвата вниз или кнопкой в шапке. В ландшафте - как раньше.
                 if (phone && rightOpen && !full && !layersCompact && !portraitSheet) Box(
@@ -814,15 +811,15 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 var sheetFrac by remember { mutableStateOf(com.vibetoon.domain.ui.PortraitPanels.SHEET_HALF) }
                 val sheetTop = if (portraitSheet) com.vibetoon.domain.ui.PortraitPanels.sheetTopDp(maxHdp, sheetFrac)
                     else com.vibetoon.domain.ui.PortraitPanels.sidePanelTopDp(maxHdp, portraitSheet)
-                if (phone) androidx.compose.animation.AnimatedVisibility(
+                if (phone || portraitSheet) androidx.compose.animation.AnimatedVisibility(
                     visible = rightOpen && !full && !layersCompact,
                     modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd).padding(top = sheetTop.dp),
                     enter = if (portraitSheet) androidx.compose.animation.slideInVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelEnter(fromEnd = !leftHanded),
                     exit = if (portraitSheet) androidx.compose.animation.slideOutVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
                 ) {
                     Surface(shadowElevation = 12.dp, tonalElevation = 3.dp,
-                        // 0.8.36: нижнее окно в портрете - спокойная панель-стекло (BOTTOM_INSPECTOR), плотность от радиуса размытия
-                        color = if (portraitSheet) glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.BOTTOM_INSPECTOR) else MaterialTheme.colorScheme.surface,
+                        // 0.8.36 / 0.8.39: нижнее и боковое окна - спокойное матовое стекло (BOTTOM_INSPECTOR / SIDE_PANEL)
+                        color = if (portraitSheet) glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.BOTTOM_INSPECTOR) else glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.SIDE_PANEL),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         shape = if (portraitSheet) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else if (leftHanded) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)) {
                         Column {
@@ -3115,9 +3112,37 @@ private fun Sprint38LayerExtras(vm: MainViewModel, id: Int, isGroup: Boolean, p:
     val pathRev by vm.pathRevision.collectAsStateWithLifecycle()
     val pathDraw by vm.pathDraw.collectAsStateWithLifecycle()
     val bones by vm.bones.collectAsStateWithLifecycle()
+    val mutedIds by vm.mutedIds.collectAsStateWithLifecycle()
+    val soundIds by vm.soundIds.collectAsStateWithLifecycle()
     val kind = vm.mediaKindOf(id)
     val pad = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
     val hint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    if (id in soundIds || kind == com.vibetoon.domain.project.MediaKind.AUDIO || kind == com.vibetoon.domain.project.MediaKind.VIDEO) {
+        val muted = id in mutedIds
+        var vol by remember(id, frame) { mutableStateOf(vm.volumeAt(id)) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(
+                selected = muted,
+                enabled = !playing,
+                onClick = { vm.setMuted(id, !muted) },
+                label = { Text("Без звука", fontSize = 11.sp) },
+                modifier = Modifier.height(30.dp)
+            )
+            if (vm.videoWithoutSound(id)) Text("В видео нет звуковой дорожки", fontSize = 10.sp, color = hint)
+        }
+        if (!vm.videoWithoutSound(id)) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Громкость", fontSize = 11.sp, modifier = Modifier.width(68.dp))
+            androidx.compose.material3.Slider(
+                value = vol.coerceIn(0f, 1f),
+                onValueChange = { vol = it; vm.setVolumeKey(id, it) },
+                enabled = !playing && !muted,
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f).height(28.dp)
+            )
+            Text("${(vol * 100f).roundToInt()}%", fontSize = 11.sp, modifier = Modifier.width(38.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        }
+        if (kind == com.vibetoon.domain.project.MediaKind.AUDIO) return
+    }
     when (kind) {
         com.vibetoon.domain.project.MediaKind.PATH -> {
             Text("Слой-путь: не рисуется и не экспортируется. Прикрепите слои к пути в их свойствах; трансформация пути двигает их вместе с ним.", fontSize = 10.sp, color = hint)
@@ -3298,8 +3323,12 @@ private fun BoneInspector(vm: MainViewModel, bone: com.vibetoon.domain.project.B
         ) {
             items(count = bound.size, key = { bound[it].id }) { index ->
             val layer = bound[index]
-            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(6.dp))
+                    .clickable { vm.focusBoundLayer(layer.id) }.padding(horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Box(Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
                     .thumbnailChecker(checker), contentAlignment = Alignment.Center) {
                     val thumb = vm.thumbs[layer.id]
@@ -3311,7 +3340,10 @@ private fun BoneInspector(vm: MainViewModel, bone: com.vibetoon.domain.project.B
                     else Icon(if (layer.isGroup) Icons.Default.Folder else Icons.Default.Layers, null, modifier = Modifier.size(16.dp))
                 }
                 // Переводим только известные подписи по умолчанию, переименованные слои не трогаем.
-                androidx.compose.material3.Text(com.vibetoon.ui.i18n.layerDisplayName(layer.name, props[layer.id]?.name != null), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                androidx.compose.material3.Text(com.vibetoon.ui.i18n.layerDisplayName(layer.name, props[layer.id]?.name != null), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                IconButton(onClick = { vm.unbindLayerFromBone(bone.id, layer.id) }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Отвязать слой"), modifier = Modifier.size(16.dp))
+                }
             }
             }
         }

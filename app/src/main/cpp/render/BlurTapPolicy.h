@@ -28,5 +28,22 @@ inline int taps(float radiusPx) {
     return c;
 }
 
+// 0.8.39: предел выборок размытия для кадров РЕДАКТОРА при облегчённом бюджете эффектов (FxBudget.kt): уровень 1 -
+// не больше 48 (радиусы до ~17 px - без изменений, большие - чуть зернистее, но в 3,3 раза дешевле 160), уровень 2 -
+// не больше 32. 0 - без предела. Экспорт и снимки (screenFbo != 0) - всегда без предела: финальный кадр - полный бюджет.
+constexpr int kPreviewCapLight = 48;
+constexpr int kPreviewCapHeavy = 32;
+
+inline int previewCap(int level, bool exportMode, bool offscreen) {
+    if (exportMode || offscreen || level <= 0) return 0;
+    return level == 1 ? kPreviewCapLight : kPreviewCapHeavy;
+}
+
+// Выборок с учётом предела [cap] (0 - без предела) - то же, что шейдер: min(taps(r), cap).
+inline int cappedTaps(float radiusPx, int cap) {
+    const int n = taps(radiusPx);
+    return cap > 0 && cap < n ? cap : n;
+}
+
 }  // namespace blurtaps
 }  // namespace vt

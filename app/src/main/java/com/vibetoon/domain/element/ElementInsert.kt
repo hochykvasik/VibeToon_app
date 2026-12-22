@@ -13,6 +13,7 @@ import com.vibetoon.domain.anim.PhysGroup
 import com.vibetoon.domain.anim.PhysMath
 import com.vibetoon.domain.anim.PuppetMath
 import com.vibetoon.domain.anim.TextFxTracks
+import com.vibetoon.domain.anim.TrackGroups
 import com.vibetoon.domain.anim.TurbMath
 import com.vibetoon.domain.anim.WarpMath
 import com.vibetoon.domain.model.Affine2D
@@ -289,9 +290,13 @@ object ElementInsert {
         }
 
         // ---- ключи и base
+        // 0.8.39: эффекты камеры элемента (если были на слое «Камера») переносятся на корневую группу элемента rootId
+        val camFxOwner = cameras.firstOrNull { src.fx[it]?.isNotEmpty() == true }
+        val mTrack: (Int) -> Int? = { id -> idMap[id] }
+        val mFxOwner: (Int) -> Int? = { id -> idMap[id] ?: if (camFxOwner != null && id == camFxOwner) rootId else null }
         val base = HashMap<Int, LayerTransform>()
         for ((id, t) in src.base) {
-            val nid = remapTrackId(id, m) ?: continue
+            val nid = remapTrackId(id, if (id < 0) mFxOwner else mTrack) ?: continue
             base[nid] = if (id in idMap && fromPsd(id)) scaled(t) else t
         }
         // корневая группа ставит центр холста элемента в центр холста проекта (если размеры разные)
@@ -300,7 +305,7 @@ object ElementInsert {
         if (offX != 0f || offY != 0f) base[rootId] = LayerTransform(dx = offX, dy = offY)
         val tracks = HashMap<Int, AnimationTrack>()
         for ((id, tr) in src.tracks) {
-            val nid = remapTrackId(id, m) ?: continue
+            val nid = remapTrackId(id, if (id < 0) mFxOwner else mTrack) ?: continue
             val keys = if (id in idMap && fromPsd(id)) tr.keys.map { it.copy(dx = it.dx * s, dy = it.dy * s) } else tr.keys
             tracks[nid] = AnimationTrack(nid, keys)
         }
@@ -330,7 +335,14 @@ object ElementInsert {
             val n = idMap[id] ?: continue
             anchors[n] = if (fromPsd(id)) GroupDeformationAnchor(fit.applyX(a.x, a.y), fit.applyY(a.x, a.y), a.width * s, a.height * s) else a
         }
-        val fx = byNode(src.fx).mapValues { (_, list) -> list.map { e -> if (e.cells == null) e else e.copy(cells = e.cells.mapTo(LinkedHashSet()) { c -> fileMap[c] ?: c }) } }
+        val fx = LinkedHashMap<Int, List<com.vibetoon.domain.anim.Effect>>()
+        for ((k, list) in src.fx) {
+            val nid = mFxOwner(k) ?: continue
+            val normalized = EffectTracks.assignSlots(list.map { e ->
+                if (e.cells == null) e else e.copy(cells = e.cells.mapTo(LinkedHashSet()) { c -> fileMap[c] ?: c })
+            })
+            if (normalized.isNotEmpty()) fx[nid] = normalized
+        }
         val meshCells = byNode(src.meshCells).mapValues { (_, f) -> fileMap[f] ?: f }
 
         // ---- 2D-контроллеры, папки, физика
@@ -416,9 +428,15 @@ object ElementInsert {
         val stack = HashMap(dst.stackOrder)
         stack.putAll(f.stackOrder)
         dst.stackOrder[StackOrder.ROOT]?.let { stack[StackOrder.ROOT] = it + plan.rootId }
+        // 0.8.39: осиротевшие дорожки/base от ранее удалённых слоёв с переиспользованным id не должны перебивать
+        // параметры эффектов или деформеров только что вставленного элемента
+        val freshOwners = HashSet<Int>(plan.idMap.size + 1).apply { add(plan.rootId); addAll(plan.idMap.values) }
+        fun staleTrack(id: Int): Boolean = TrackGroups.ownerOf(id) in freshOwners
+        val cleanBase = if (dst.base.keys.any(::staleTrack)) dst.base.filterKeys { !staleTrack(it) } else dst.base
+        val cleanTracks = if (dst.tracks.keys.any(::staleTrack)) dst.tracks.filterKeys { !staleTrack(it) } else dst.tracks
         return dst.copy(
-            base = dst.base + f.base,
-            tracks = dst.tracks + f.tracks,
+            base = cleanBase + f.base,
+            tracks = cleanTracks + f.tracks,
             media = dst.media + f.media,
             clips = dst.clips + f.clips,
             links = dst.links + f.links,

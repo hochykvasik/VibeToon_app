@@ -28,7 +28,9 @@ data class FrameParams(
     /** 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (PlaybackScalePolicy.h); вне Play не действует. */
     val playbackScale: Float = 1f,
     /** 0.8.37: идёт протяжка таймлайна (ScrubPreview) - уменьшенный буфер, бюджет загрузки как на паузе. */
-    val scrubPreview: Boolean = false
+    val scrubPreview: Boolean = false,
+    /** 0.8.39: бюджет эффектов превью (FxBudget): 0 - полный, 1 - облегчённый, 2 - тяжёлые выключены (только Play). */
+    val fxPreviewLevel: Int = 0
 )
 
 /** Адаптер колбэков GLSurfaceView -> C++. Работает на GL-потоке. */
@@ -117,6 +119,7 @@ class VtRenderer(
         RenderNative.setPlayback(handle, p.playback)
         RenderNative.setPlaybackScale(handle, p.playbackScale)
         RenderNative.setScrubPreview(handle, p.scrubPreview)
+        RenderNative.setFxPreviewLevel(handle, p.fxPreviewLevel)
         RenderNative.setSelection(handle, p.selectionQuad)
         RenderNative.setBackground(handle, lastScene?.backgroundOverride ?: p.background)
         val t0 = if (RenderMetrics.enabled) System.nanoTime() else 0L
@@ -664,6 +667,12 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         if (prev.scrubPreview != on) requestRender()
     }
 
+    /** 0.8.39: бюджет эффектов превью (FxBudget) - предел выборок размытия в кадрах редактора; экспорт - всегда полный. */
+    fun setFxPreviewLevel(level: Int) {
+        val prev = params.getAndUpdate { it.copy(fxPreviewLevel = level) }
+        if (prev.fxPreviewLevel != level) requestRender()
+    }
+
     /** Из любого потока: новая сцена применится на ближайшем кадре. */
     fun setScene(scene: SceneData) {
         pendingScene.set(scene)
@@ -713,6 +722,16 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     /** Карта прозрачности слоя (см. RenderNative.layerAlpha); callback вызывается ИЗ GL-потока. */
     fun layerAlpha(layerId: Int, callback: (ByteArray?) -> Unit) {
         queueEvent { callback(vtRenderer.layerAlpha(layerId)) }
+    }
+
+    /** 0.8.39: чтение альфы нескольких форм символа за одно событие GL-потока. */
+    fun layerAlphas(layerIds: List<Int>, callback: (Map<Int, ByteArray?>) -> Unit) {
+        val uniq = layerIds.distinct()
+        queueEvent {
+            val out = LinkedHashMap<Int, ByteArray?>(uniq.size)
+            for (id in uniq) out[id] = vtRenderer.layerAlpha(id)
+            callback(out)
+        }
     }
 
     /** Миниатюра слоя (см. RenderNative.layerThumb); callback вызывается ИЗ GL-потока. */

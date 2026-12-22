@@ -13,11 +13,16 @@ package com.vibetoon.domain.perf
  * при exportMode/paintActive, см. PlaybackScalePolicy.h). Данные проекта, кэши сеток и эффектов не трогаются.
  */
 object ScrubPreview {
-    /** Масштаб буфера сцены при протяжке: 1 - без уменьшения. */
-    fun scale(largeScreen: Boolean, tier: DeviceTier.Tier, thermalDegraded: Boolean): Float = when {
+    /**
+     * Масштаб буфера сцены при протяжке: 1 - без уменьшения.
+     * 0.8.39: на телефоне в портрете/ландшафте при включённой кальке ([onionActive]) тоже включается облегчённый
+     * буфер 0,65 - иначе каждый шаг протяжки перерисовывает сцену и полупрозрачных призраков в полном разрешении окна.
+     */
+    fun scale(largeScreen: Boolean, tier: DeviceTier.Tier, thermalDegraded: Boolean, onionActive: Boolean = false): Float = when {
         thermalDegraded -> 0.5f
         tier == DeviceTier.Tier.LOW -> 0.6f
         largeScreen -> 0.6f
+        onionActive -> 0.65f
         else -> 1f
     }
 

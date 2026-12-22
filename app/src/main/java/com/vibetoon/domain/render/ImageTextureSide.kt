@@ -21,4 +21,19 @@ object ImageTextureSide {
         if (lowRam || maxTex < HIGH) return BASE
         return maxOf(canvasW, canvasH).coerceIn(BASE, HIGH)
     }
+
+    /**
+     * 0.8.39: предел текстуры картинки при экспорте в [exportW]×[exportH] — не меньше размера кадра экспорта (до [HIGH]),
+     * чтобы экспорт 1440p/4K с холста 1080p не растягивал картинку 2K/4K, декодированную под 2048 px редактора.
+     */
+    fun forExport(maxTex: Int, lowRam: Boolean, canvasW: Int, canvasH: Int, exportW: Int, exportH: Int): Int =
+        forImage(maxTex, lowRam, maxOf(canvasW, exportW), maxOf(canvasH, exportH))
+
+    /** 0.8.39: размер буфера формы символа с учётом кадра экспорта (2× суперсемплинг до 8192 px). */
+    fun symbolExportDims(canvasW: Int, canvasH: Int, exportW: Int = 0, exportH: Int = 0): Pair<Int, Int> {
+        val tw = maxOf(1, canvasW, exportW)
+        val th = maxOf(1, canvasH, exportH)
+        val k = minOf(2f, 8192f / maxOf(tw, th))
+        return maxOf(1, (tw * k).toInt()) to maxOf(1, (th * k).toInt())
+    }
 }

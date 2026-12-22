@@ -4107,6 +4107,29 @@ Project check: {} records without a layer (keys, meshes, bindings). Nothing was 
 ↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑|↓ 右侧面板在这里：底部窗口。点击画布下方的“图层”，向上 ↑ 拖动手柄
 The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.|菜单已打开，“测试 PSD”(β) 项已高亮。示例只在空项目中打开。用“PSD 导入当前项目”添加自己的 PSD：它作为单独的组加入，原有图层和动画保持不变。
 You can split images, video, text, audio, symbols and PSD layers|可以切分图片、视频、文本、音频、元件和 PSD 图层
+Playback is heavy for this device: blur and “Frame Echo” are temporarily simplified. Keys and effect settings are unchanged; pause and export stay at full quality|当前播放负载较高：模糊与“帧残影”已暂时简化。关键帧和特效设置未更改，暂停与导出仍为完整画质
+Playback is heavy for this device: blur and “Frame Echo” are temporarily hidden during playback. Keys and effect settings are unchanged; pause and export stay at full quality|当前播放负载较高：模糊与“帧残影”在播放期间已暂时隐藏。关键帧和特效设置未更改，暂停与导出仍为完整画质
+Copied 2D keys: {}|已复制 2D 关键帧：{}
+2D keys were not pasted: out of timeline bounds or controller deleted|未粘贴 2D 关键帧：超出时间轴范围或控制器已删除
+Pasted 2D keys: {}|已粘贴 2D 关键帧：{}
+Not enough room on the timeline to duplicate 2D keys|时间轴空间不足，无法复制 2D 关键帧
+2D key cycle repeated ×{} ({})|2D 关键帧循环已重复 ×{}（{}）
+Duplicated 2D keys: {}|已复制生成 2D 关键帧：{}
+No new mesh layers or bones among the selected items|所选项中没有新的网格图层或骨骼
+Bound bones: {}|已绑定骨骼：{}
+Bones on controller: {}. In Animation mode, rotate or move the bone at the dot node and tap ADD KEY|控制器上的骨骼：{}。在 Animation 模式下，在圆点节点处旋转或移动骨骼并点击 ADD KEY
+Layer “{}” unbound from “{}”|图层“{}”已从“{}”解绑
+Preview sway (input has no motion keys yet)|预览摆动（输入尚无运动关键帧）
+Skeleton bones (rotate and move in Animation mode):|骨架骨骼（在 Animation 模式下旋转和移动）：
+“Auto bind” binds layers automatically. For manual binding, select layers beforehand in the layer list or on the timeline, or pick “Lasso” - then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.|“自动绑定”会自动绑定图层。若要手动绑定，可先在图层列表或时间轴中多选图层，或选择“套索”——然后点击骨骼并按“绑定 (…)”。在骨骼属性中可高亮显示图层或用 ✕ 解绑。
+This video has no audio track|此视频没有音轨
+Unbind layer|解绑图层
+Choose what to include in the layer copy:|选择要复制到新图层的内容：
+Animation keys|动画关键帧
+Deformers (Mesh / Warp / Pins)|变形器（Mesh / 网格变形 / 图钉）
+Clean copy keeps only the image on the current frame without keys, effects or deformers.|纯净副本仅保留当前帧的图像，不含关键帧、特效和变形器。
+Clean copy|纯净副本
+Cycle ×3|循环 ×3
 """
 
 ZH_BY_RU = r"""

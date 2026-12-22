@@ -96,6 +96,8 @@ jobs:
           /tmp/vibetoon-group-fx-cache-test
           g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/BlurTapPolicyTest.cpp -o /tmp/vibetoon-blur-tap-test
           /tmp/vibetoon-blur-tap-test
+          g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/GroupFxBoundsTest.cpp -o /tmp/vibetoon-group-fx-bounds-test
+          /tmp/vibetoon-group-fx-bounds-test
       - name: Run native policy tests as 32-bit (armeabi-v7a size_t math)
         # спринт 66: APK включает armeabi-v7a - политики памяти/упаковки/очереди проверяются и с 32-битным size_t.
         # -msse2 -mfpmath=sse: числа с плавающей точкой по IEEE, как VFP/NEON у ARMv7 (без 80-битного x87 у i386)
@@ -108,8 +110,8 @@ jobs:
             g++ $F32 app/src/test/cpp/$t.cpp -o /tmp/vt32-$t || { echo "::error::32-bit build failed: $t"; fail=1; continue; }
             out=$(/tmp/vt32-$t 2>&1) || { echo "::error::32-bit test failed: $t: $(echo "$out" | tail -2 | tr '\n' ' ')"; fail=1; }
           done
-          # 0.8.34: кэш эффектов группы и выборки размытия
-          for t in GroupFxCachePolicyTest BlurTapPolicyTest; do
+          # 0.8.34 / 0.8.39: кэш эффектов группы, выборки размытия и рамка проходов эффектов группы
+          for t in GroupFxCachePolicyTest BlurTapPolicyTest GroupFxBoundsTest; do
             g++ $F32 app/src/test/cpp/$t.cpp -o /tmp/vt32-$t || { echo "::error::32-bit build failed: $t"; fail=1; continue; }
             out=$(/tmp/vt32-$t 2>&1) || { echo "::error::32-bit test failed: $t: $(echo "$out" | tail -2 | tr '\n' ' ')"; fail=1; }
           done

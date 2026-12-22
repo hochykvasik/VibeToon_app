@@ -49,7 +49,9 @@ object EditorLayout {
         /** Индикатор инструмента у левого края (режим левши): не над колонкой/строкой инструментов и не по центру. */
         val indicatorAtStart: Boolean,
         /** Длина подписей (инструмент, символ) до сокращения. */
-        val labelMaxChars: Int
+        val labelMaxChars: Int,
+        /** 0.8.39: нижнее окно слоёв/свойств с ручкой высоты (в портрете на телефонах и на планшетах). */
+        val bottomSheet: Boolean = false
     )
 
     /**
@@ -112,7 +114,8 @@ object EditorLayout {
             railDp = if (wide) 60f else if (phone) 48f else 52f,
             timelineFraction = frac, timelineMinDp = min(tMin, tMax), timelineMaxDp = tMax,
             toolsAtEnd = leftHanded, indicatorAtStart = leftHanded,
-            labelMaxChars = if (phone) (if (portrait) 18 else 24) else 40
+            labelMaxChars = if (phone) (if (portrait) 18 else 24) else 40,
+            bottomSheet = portrait
         )
     }
 

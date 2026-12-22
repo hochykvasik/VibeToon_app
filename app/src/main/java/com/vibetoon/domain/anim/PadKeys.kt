@@ -214,6 +214,118 @@ object PadKeyEdit {
         val ny = if (useY) p.y.withKey(frame, p.y.valueAt(ff)) else p.y
         return p.copy(x = nx, y = ny)
     }
+
+    /** 0.8.39: буфер обмена ключей 2D-контроллеров (сохраняет значения, сдвиги кадров и кривые переходов). */
+    data class ClipEntry(val pad: Int, val axis: Int, val offset: Int, val key: PadKey)
+    data class Clip(val entries: List<ClipEntry>) {
+        val isEmpty: Boolean get() = entries.isEmpty()
+        val size: Int get() = entries.size
+        val span: Int get() = if (entries.isEmpty()) 0 else (entries.maxOf { it.offset } - entries.minOf { it.offset })
+    }
+
+    /** Скопировать выделенные ключи 2D-контроллеров (относительно самого раннего кадра выделения). */
+    fun copy(pads: List<ParamPad>, refs: Set<PadKeyRef>): Clip? {
+        val live = prune(pads, refs)
+        if (live.isEmpty()) return null
+        val baseFrame = live.minOf { it.frame }
+        val list = ArrayList<ClipEntry>(live.size)
+        for (r in live.sortedWith(compareBy({ it.pad }, { it.axis }, { it.frame }))) {
+            val k = axisOf(pads, r)?.keyAt(r.frame) ?: continue
+            list += ClipEntry(r.pad, r.axis, r.frame - baseFrame, k)
+        }
+        return if (list.isEmpty()) null else Clip(list)
+    }
+
+    /**
+     * Вставить буфер [clip] начиная с кадра [atFrame] (одна запись Undo). Если скопирован один контроллер, а в сцене
+     * выбран другой существующий [activePadId], и исходного контроллера уже нет — вставляет в активный; иначе по своим ID.
+     */
+    fun paste(pads: List<ParamPad>, clip: Clip?, atFrame: Int, maxFrame: Int, activePadId: Int = -1): Pair<List<ParamPad>, Set<PadKeyRef>>? {
+        if (clip == null || clip.entries.isEmpty()) return null
+        val start = atFrame.coerceAtLeast(0)
+        val known = pads.mapTo(HashSet()) { it.id }
+        val srcPads = clip.entries.mapTo(HashSet()) { it.pad }
+        val remapTo = if (srcPads.size == 1 && srcPads.first() !in known && activePadId in known) activePadId else -1
+        val byPad = HashMap<Int, MutableList<ClipEntry>>()
+        val picked = LinkedHashSet<PadKeyRef>()
+        for (e in clip.entries) {
+            val pid = if (remapTo >= 0) remapTo else e.pad
+            if (pid !in known) continue
+            val f = start + e.offset
+            if (f !in 0..maxFrame) return null
+            byPad.getOrPut(pid) { ArrayList() }.add(e.copy(pad = pid, key = e.key.copy(frame = f)))
+            picked += PadKeyRef(pid, e.axis, f)
+        }
+        if (picked.isEmpty()) return null
+        val out = pads.map { p ->
+            val mine = byPad[p.id] ?: return@map p
+            fun put(a: PadAxis, axis: Int): PadAxis {
+                val add = mine.filter { it.axis == axis && (axis == 0 || p.y.divisions > 0) }.map { it.key }
+                if (add.isEmpty()) return a
+                val replaceAt = add.mapTo(HashSet()) { it.frame }
+                return a.copy(keys = (a.keys.filter { it.frame !in replaceAt } + add).sortedBy { it.frame })
+            }
+            p.copy(x = put(p.x, 0), y = put(p.y, 1))
+        }
+        return out to picked
+    }
+
+    /**
+     * 0.8.39: дублирование выделенных ключей 2D (1 ключ, пара или цикл из 3+ ключей) [copies] раз подряд без порчи буфера.
+     * Замкнутый цикл (первый и последний ключ каждой оси с >=2 ключами совпадают по значению, например A -> B -> A на
+     * 0, 6, 12) укладывается встык с шагом `span` (12, 18, 24...) и сохраняет исходящую кривую первого ключа на стыке —
+     * без двойного кадра-паузы. Разомкнутый набор укладывается сразу после последнего ключа с шагом минимального интервала.
+     */
+    fun duplicate(pads: List<ParamPad>, refs: Set<PadKeyRef>, maxFrame: Int, copies: Int = 1): Pair<List<ParamPad>, Set<PadKeyRef>>? {
+        if (copies <= 0) return null
+        val clip = copy(pads, refs) ?: return null
+        val live = prune(pads, refs)
+        val lo = live.minOf { it.frame }; val hi = live.maxOf { it.frame }
+        val span = hi - lo
+        val byAxis = clip.entries.groupBy { it.pad to it.axis }
+        val hasMulti = byAxis.values.any { it.size >= 2 }
+        val closedLoop = span > 0 && hasMulti && byAxis.values.all { es ->
+            es.size < 2 || kotlin.math.abs(es.first().key.value - es.last().key.value) <= 1e-4f
+        }
+        val gap = if (span == 0) 1 else byAxis.values.flatMap { es ->
+            es.zipWithNext { a, b -> (b.offset - a.offset).coerceAtLeast(1) }
+        }.minOrNull() ?: 1
+        val step = when {
+            span == 0 -> 1
+            closedLoop -> span
+            else -> span + gap
+        }
+        val lastNeeded = lo + copies * step + span
+        if (lastNeeded > maxFrame) return null
+        var curPads = pads
+        val allNew = LinkedHashSet<PadKeyRef>()
+        for (c in 1..copies) {
+            val start = lo + c * step
+            val res = paste(curPads, clip, start, maxFrame) ?: return null
+            curPads = res.first
+            allNew += res.second
+        }
+        return curPads to allNew
+    }
+
+    /** Потребный последний кадр для [duplicate], чтобы таймлайн при авто-длине мог расшириться в один Undo. */
+    fun duplicateLastFrame(pads: List<ParamPad>, refs: Set<PadKeyRef>, copies: Int = 1): Int? {
+        if (copies <= 0) return null
+        val clip = copy(pads, refs) ?: return null
+        val live = prune(pads, refs)
+        val lo = live.minOf { it.frame }; val hi = live.maxOf { it.frame }
+        val span = hi - lo
+        val byAxis = clip.entries.groupBy { it.pad to it.axis }
+        val hasMulti = byAxis.values.any { it.size >= 2 }
+        val closedLoop = span > 0 && hasMulti && byAxis.values.all { es ->
+            es.size < 2 || kotlin.math.abs(es.first().key.value - es.last().key.value) <= 1e-4f
+        }
+        val gap = if (span == 0) 1 else byAxis.values.flatMap { es ->
+            es.zipWithNext { a, b -> (b.offset - a.offset).coerceAtLeast(1) }
+        }.minOrNull() ?: 1
+        val step = if (span == 0) 1 else if (closedLoop) span else span + gap
+        return lo + copies * step + span
+    }
 }
 
 /**
@@ -292,13 +404,14 @@ object PadTlRows {
     }
 
     /** Выделен ли (хотя бы частично) ключ строки на кадре - для обводки метки. */
-    fun selectedAt(row: PadTlRow, sel: Set<PadKeyRef>, frame: Int): Boolean {
+    fun selectedAt(row: PadTlRow, sel: Set<PadKeyRef>, frame: Int, pads: List<ParamPad> = emptyList()): Boolean {
         if (sel.isEmpty()) return false
         for (r in sel) {
             if (r.frame != frame) continue
             when (row.kind) {
                 PadTlRow.PAD -> if (r.pad == row.pad) return true
                 PadTlRow.AXIS -> if (r.pad == row.pad && r.axis == row.axis) return true
+                PadTlRow.FOLDER -> if (pads.isEmpty() || pads.any { it.id == r.pad && it.folder == row.folder }) return true
                 else -> return true
             }
         }
