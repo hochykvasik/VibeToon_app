@@ -475,80 +475,22 @@ fun TimelinePanel(
                 EaseMenu(enabled = !playing, current = -1, options = TIME_EASES) { vm.setTimeKeyEase(tkInst, it) }
             }
         }
-        // ---- 0.8.15 / 0.8.39: выделенные ключи 2D-контроллеров: копирование, вставка, дублирование цикла, график ----
-        if (!collapsed && padBeta && padKeySel.isNotEmpty()) Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        ) {
-            val keyBtn = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-            OutlinedButton(onClick = vm::padClearKeySel, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                Text("✕ Снять выделение", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-            Text(L("Ключи 2D") + ": " + padKeySel.size, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            OutlinedButton(onClick = vm::padCopySelectedKeys, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                Text("Копировать", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-            OutlinedButton(onClick = vm::padPasteKeys, enabled = hasPadKeyClip && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-            TlIcon(com.vibetoon.ui.VtIcons.Duplicate, "Дублировать", enabled = !playing, onClick = { vm.padDuplicateSelectedKeys(1) })
-            if (padKeySel.size >= 2) OutlinedButton(onClick = { vm.padDuplicateSelectedKeys(3) }, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                Text("Цикл ×3", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-            TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить ключи", enabled = !playing, onClick = vm::padDeleteSelectedKeys)
-            val curEase = remember(padList, padKeySel) { vm.padSelectedEase() }
-            OutlinedButton(onClick = vm::padOpenCurveEditor, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                Text(L("График…") + if (curEase >= 0) " · " + L(com.vibetoon.domain.anim.PadEase.title(curEase)) else "", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-            EaseMenu(enabled = !playing, current = curEase, options = PAD_EASES) { vm.padSetSelectedEase(it) }
-            OutlinedButton(onClick = vm::padSelectAllOfSelection,
-                enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Все ключи контроллера", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-        } else if (!collapsed && padBeta && hasPadKeyClip) Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        ) {
-            val keyBtn = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-            Text(L("Ключи 2D"), fontSize = 12.sp, maxLines = 1, softWrap = false)
-            OutlinedButton(onClick = vm::padPasteKeys, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
-                Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-        }
-        // ---- Маркеры кадров открытого символа: те же операции, что у ключей ----
-        if (!collapsed && editingSym != null && (markerSel.isNotEmpty() || hasMarkerClip)) Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        ) {
-            val mb = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-            Text(if (markerSel.isEmpty()) "Маркеры" else "Маркеров: ${markerSel.size}", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            if (markerSel.isNotEmpty()) TextButton(onClick = vm::clearMarkerSelection, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
-                Text("✕ Снять выделение", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-            OutlinedButton(onClick = vm::copySelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Копировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::cutSelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Вырезать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::pasteMarkers, enabled = hasMarkerClip && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::duplicateSelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Дублировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::mirrorSelectedMarkers, enabled = markerSel.size >= 2 && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Зеркало", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::openSelectedCurveEditor, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Общая кривая", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::deleteSelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-        }
-        // ---- Режим ключей (пакет 10): переход и выделение по ключам всех слоёв ----
-        if (!collapsed && keyMode) Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        ) {
-            val kb = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-            Text("Слоёв с ключами: ${keyedIds.size}", fontSize = 12.sp, maxLines = 1, softWrap = false)
-            OutlinedButton(onClick = { vm.jumpAnyKey(false) }, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("◀ Ключ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = { vm.jumpAnyKey(true) }, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Ключ ▶", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::selectKeysAtFrame, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Ключи кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::selectAllKeys, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Все ключи", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            OutlinedButton(onClick = vm::selectLayerKeys, enabled = selected != null && !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Выбрать все ключи слоя", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-            TextButton(onClick = vm::toggleKeyMode, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) { Text("Все слои", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-        }
+        // ---- 0.8.15 / 0.8.39: полосы действий ключей 2D, маркеров и режима ключей (вынесены из TimelinePanel под лимит 64 КБ байткода JVM) ----
+        TimelineSecondaryActionBars(
+            vm = vm,
+            collapsed = collapsed,
+            padBeta = padBeta,
+            padList = padList,
+            padKeySel = padKeySel,
+            hasPadKeyClip = hasPadKeyClip,
+            editingSym = editingSym,
+            markerSel = markerSel,
+            hasMarkerClip = hasMarkerClip,
+            keyMode = keyMode,
+            keyedIds = keyedIds,
+            selected = selected,
+            playing = playing
+        )
         // ---- Спринт 51: покадровая анимация (как в ToonSquid) - рисунки на дорожке или слои-рисунки лесенкой ----
         if (!collapsed && selected != null) Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -929,91 +871,27 @@ fun TimelinePanel(
         // метки) и строки осей; тап по ключу - выделить (как обычные ключи), долгое нажатие и перенос - сдвиг по кадрам,
         // «+◆» - ключ на текущем кадре. Рисуется только видимая часть.
         // 0.8.15: группа видна, как только есть контроллер (раньше - только с ключами): первый ключ ставится «+◆» строки
-        if (padBeta && padList.isNotEmpty() && editingSym == null) Row {
-            val padColor = Color(0xFF00897B)
-            val groupFolded = com.vibetoon.domain.anim.PadTlRows.GROUP_ID in padTlFolded
-            Row(Modifier.width(NAME_W).height(PAD_KEYS_H).padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (groupFolded) "▸" else "▾", fontSize = 13.sp, modifier = Modifier.clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.GROUP_ID) }.padding(horizontal = 3.dp))
-                Canvas(Modifier.size(10.dp)) { drawCircle(padColor) }
-                // 0.8.16: тап по имени группы тоже сворачивает/разворачивает (не нужно целиться в маленькую стрелку)
-                Text("2D", modifier = Modifier.padding(start = 4.dp).weight(1f).clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.GROUP_ID) }, fontSize = 11.sp, maxLines = 1, softWrap = false)
-                Icon(Icons.Default.SkipPrevious, L("Предыдущий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(false) }.padding(2.dp))
-                Icon(Icons.Default.SkipNext, L("Следующий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(true) }.padding(2.dp))
-            }
-            val padFramesNow = rememberUpdatedState(padFrames)
-            val groupRow = padRows.firstOrNull()
-            val groupRowNow = rememberUpdatedState(groupRow)
-            val padListNow = rememberUpdatedState(padList)
-            val padKeySelNow = rememberUpdatedState(padKeySel)
-            val padHaptic = LocalHapticFeedback.current
-            // 0.8.16: метки общей полосы «2D» - цвета контроллеров с ключом на кадре (рот фиолетовый, глаз синий)
-            val groupColors = remember(padList, groupRow) { if (groupRow == null) null else com.vibetoon.domain.anim.PadTlRows.frameColors(groupRow, padList) }
-            Box(Modifier.horizontalScroll(hScroll, enabled = false)) {
-                Canvas(
-                    Modifier
-                        .width(contentW)
-                        .height(PAD_KEYS_H)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                        .pointerInput(frameWPx, duration) {
-                            detectTapGestures(onLongPress = { }) { pt ->
-                                val hit = com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, pt.x, frameWPx, 14.dp.toPx())
-                                // 0.8.15: тап по кругу заголовка выделяет ключи всех контроллеров на этом кадре
-                                val groupRow = groupRowNow.value
-                                if (hit != null && groupRow != null) vm.padTapKey(groupRow, hit) else vm.padClearKeySel()
-                                vm.scrubTo(hit ?: (pt.x / frameWPx).roundToInt().coerceIn(0, duration - 1))
-                            }
-                        }
-                        .pointerInput(frameWPx, duration) {
-                            // 0.8.39: долгое нажатие + протяжка на общей строке «2D» переносит выделенные ключи всех контроллеров
-                            var acc = 0f; var dx = 0; var on = false; var lo = 0; var hi = 0
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { o ->
-                                    val gr = groupRowNow.value
-                                    val hit = com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, o.x, frameWPx, 14.dp.toPx())
-                                    on = hit != null && gr != null; acc = 0f; dx = 0
-                                    if (hit != null && gr != null) {
-                                        val refs = com.vibetoon.domain.anim.PadTlRows.refs(gr, padListNow.value, hit)
-                                        val group = if (padKeySelNow.value.containsAll(refs)) padKeySelNow.value else refs
-                                        if (group !== padKeySelNow.value) vm.padSelectKeys(group)
-                                        on = group.isNotEmpty()
-                                        if (on) { lo = group.minOf { it.frame }; hi = group.maxOf { it.frame } }
-                                        padHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                },
-                                onDragEnd = { padDragDx = 0; if (on && dx != 0) vm.padMoveSelectedKeys(dx); on = false; dx = 0 },
-                                onDragCancel = { padDragDx = 0; on = false; dx = 0 }
-                            ) { ch, amt ->
-                                if (!on) return@detectDragGesturesAfterLongPress
-                                ch.consume()
-                                acc += amt.x
-                                dx = (acc / frameWPx).roundToInt().coerceIn(-lo, (duration - 1 - hi).coerceAtLeast(-lo))
-                                padDragDx = dx
-                            }
-                        }
-                ) {
-                    val cy = size.height / 2f
-                    drawLine(lineColor, Offset(0f, cy), Offset(size.width, cy))
-                    drawPlayhead(frame * frameWPx, playheadColor)
-                    val x0 = hScroll.value - 20.dp.toPx(); val x1 = hScroll.value + viewportPx + 20.dp.toPx()
-                    val r = 5.dp.toPx(); val ring = 2.dp.toPx()
-                    val ringStroke = androidx.compose.ui.graphics.drawscope.Stroke(ring)
-                    val selOut = androidx.compose.ui.graphics.drawscope.Stroke(ring * 2.6f)
-                    val selIn = androidx.compose.ui.graphics.drawscope.Stroke(ring * 1.5f)
-                    val gFrames = groupRow?.frames ?: padFrames
-                    for (i in gFrames.indices) {
-                        val f = gFrames[i]
-                        val picked = groupRow != null && com.vibetoon.domain.anim.PadTlRows.selectedAt(groupRow, padKeySel, f, padList)
-                        val x = (f + if (picked) padDragDx else 0) * frameWPx
-                        if (x < x0 || x > x1) continue
-                        val c = Offset(x, cy)
-                        val mine = f in padActiveFrames
-                        val cols = groupColors?.getOrNull(i)
-                        if (cols == null) { if (mine) drawCircle(padColor, r, c) else drawCircle(padColor, r - ring / 2f, c, style = ringStroke) }
-                        else drawPadKey(c, r, ring, cols, mine, picked, ringStroke, selOut, selIn)
-                    }
-                }
-            }
-        }
+        PadGroupHeaderRow(
+            vm = vm,
+            padBeta = padBeta,
+            editingSym = editingSym,
+            padList = padList,
+            padTlFolded = padTlFolded,
+            padFrames = padFrames,
+            padRows = padRows,
+            padKeySel = padKeySel,
+            padActiveFrames = padActiveFrames,
+            frame = frame,
+            frameWPx = frameWPx,
+            duration = duration,
+            contentW = contentW,
+            hScroll = hScroll,
+            viewportPx = viewportPx,
+            lineColor = lineColor,
+            playheadColor = playheadColor,
+            padDragDx = padDragDx,
+            onPadDragDx = { padDragDx = it }
+        )
         // 0.8.15: строки группы «2D» (папки, контроллеры, оси) - под заголовком, пока группа развёрнута
         if (padBeta && padList.isNotEmpty() && editingSym == null) for (row in padRows) {
             if (row.kind == com.vibetoon.domain.anim.PadTlRow.GROUP) continue
@@ -2884,3 +2762,198 @@ private fun FrameDurationsDialog(vm: MainViewModel, layerId: Int, onClose: () ->
         confirmButton = { TextButton(onClick = onClose) { Text("Готово") } }
     )
 }
+
+@Composable
+private fun TimelineSecondaryActionBars(
+    vm: MainViewModel,
+    collapsed: Boolean,
+    padBeta: Boolean,
+    padList: List<com.vibetoon.domain.anim.ParamPad>,
+    padKeySel: Set<com.vibetoon.domain.anim.PadKeyRef>,
+    hasPadKeyClip: Boolean,
+    editingSym: Int?,
+    markerSel: Set<Int>,
+    hasMarkerClip: Boolean,
+    keyMode: Boolean,
+    keyedIds: Set<Int>,
+    selected: Int?,
+    playing: Boolean
+) {
+    if (!collapsed && padBeta && padKeySel.isNotEmpty()) Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+    ) {
+        val keyBtn = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+        OutlinedButton(onClick = vm::padClearKeySel, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
+            Text("✕ Снять выделение", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        Text(L("Ключи 2D") + ": " + padKeySel.size, fontSize = 12.sp, maxLines = 1, softWrap = false)
+        OutlinedButton(onClick = vm::padCopySelectedKeys, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
+            Text("Копировать", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        OutlinedButton(onClick = vm::padPasteKeys, enabled = hasPadKeyClip && !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
+            Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        TlIcon(com.vibetoon.ui.VtIcons.Duplicate, "Дублировать", enabled = !playing, onClick = { vm.padDuplicateSelectedKeys(1) })
+        if (padKeySel.size >= 2) OutlinedButton(onClick = { vm.padDuplicateSelectedKeys(3) }, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
+            Text("Цикл ×3", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        TlIcon(com.vibetoon.ui.VtIcons.Trash, "Удалить ключи", enabled = !playing, onClick = vm::padDeleteSelectedKeys)
+        val curEase = remember(padList, padKeySel) { vm.padSelectedEase() }
+        OutlinedButton(onClick = vm::padOpenCurveEditor, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
+            Text(L("График…") + if (curEase >= 0) " · " + L(com.vibetoon.domain.anim.PadEase.title(curEase)) else "", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        EaseMenu(enabled = !playing, current = curEase, options = PAD_EASES) { vm.padSetSelectedEase(it) }
+        OutlinedButton(onClick = vm::padSelectAllOfSelection,
+            enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) { Text("Все ключи контроллера", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+    } else if (!collapsed && padBeta && hasPadKeyClip) Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+    ) {
+        val keyBtn = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+        Text(L("Ключи 2D"), fontSize = 12.sp, maxLines = 1, softWrap = false)
+        OutlinedButton(onClick = vm::padPasteKeys, enabled = !playing, contentPadding = keyBtn, modifier = Modifier.height(32.dp)) {
+            Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+    }
+    if (!collapsed && editingSym != null && (markerSel.isNotEmpty() || hasMarkerClip)) Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+    ) {
+        val mb = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+        Text(if (markerSel.isEmpty()) "Маркеры" else "Маркеров: ${markerSel.size}", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        if (markerSel.isNotEmpty()) TextButton(onClick = vm::clearMarkerSelection, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+            Text("✕ Снять выделение", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        OutlinedButton(onClick = vm::copySelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Копировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::cutSelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Вырезать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::pasteMarkers, enabled = hasMarkerClip && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Вставить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::duplicateSelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Дублировать", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::mirrorSelectedMarkers, enabled = markerSel.size >= 2 && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Зеркало", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::openSelectedCurveEditor, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Общая кривая", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::deleteSelectedMarkers, enabled = markerSel.isNotEmpty() && !playing, contentPadding = mb, modifier = Modifier.height(32.dp)) { Text("Удалить", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+    }
+    if (!collapsed && keyMode) Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+    ) {
+        val kb = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+        Text("Слоёв с ключами: ${keyedIds.size}", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        OutlinedButton(onClick = { vm.jumpAnyKey(false) }, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("◀ Ключ", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = { vm.jumpAnyKey(true) }, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Ключ ▶", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::selectKeysAtFrame, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Ключи кадра", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::selectAllKeys, enabled = !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Все ключи", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        OutlinedButton(onClick = vm::selectLayerKeys, enabled = selected != null && !playing, contentPadding = kb, modifier = Modifier.height(32.dp)) { Text("Выбрать все ключи слоя", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+        TextButton(onClick = vm::toggleKeyMode, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) { Text("Все слои", fontSize = 12.sp, maxLines = 1, softWrap = false) }
+    }
+}
+
+@Composable
+private fun PadGroupHeaderRow(
+    vm: MainViewModel,
+    padBeta: Boolean,
+    editingSym: Int?,
+    padList: List<com.vibetoon.domain.anim.ParamPad>,
+    padTlFolded: Set<Int>,
+    padFrames: IntArray,
+    padRows: List<com.vibetoon.domain.anim.PadTlRow>,
+    padKeySel: Set<com.vibetoon.domain.anim.PadKeyRef>,
+    padActiveFrames: Set<Int>,
+    frame: Int,
+    frameWPx: Float,
+    duration: Int,
+    contentW: androidx.compose.ui.unit.Dp,
+    hScroll: androidx.compose.foundation.ScrollState,
+    viewportPx: Float,
+    lineColor: Color,
+    playheadColor: Color,
+    padDragDx: Int,
+    onPadDragDx: (Int) -> Unit
+) {
+    if (padBeta && padList.isNotEmpty() && editingSym == null) Row {
+        val padColor = Color(0xFF00897B)
+        val groupFolded = com.vibetoon.domain.anim.PadTlRows.GROUP_ID in padTlFolded
+        Row(Modifier.width(NAME_W).height(PAD_KEYS_H).padding(start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (groupFolded) "▸" else "▾", fontSize = 13.sp, modifier = Modifier.clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.GROUP_ID) }.padding(horizontal = 3.dp))
+            Canvas(Modifier.size(10.dp)) { drawCircle(padColor) }
+            Text("2D", modifier = Modifier.padding(start = 4.dp).weight(1f).clickable { vm.padTlToggle(com.vibetoon.domain.anim.PadTlRows.GROUP_ID) }, fontSize = 11.sp, maxLines = 1, softWrap = false)
+            Icon(Icons.Default.SkipPrevious, L("Предыдущий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(false) }.padding(2.dp))
+            Icon(Icons.Default.SkipNext, L("Следующий ключ 2D-контроллера"), Modifier.size(22.dp).clickable { vm.padJumpKey(true) }.padding(2.dp))
+        }
+        val padFramesNow = rememberUpdatedState(padFrames)
+        val groupRow = padRows.firstOrNull()
+        val groupRowNow = rememberUpdatedState(groupRow)
+        val padListNow = rememberUpdatedState(padList)
+        val padKeySelNow = rememberUpdatedState(padKeySel)
+        val padHaptic = LocalHapticFeedback.current
+        val groupColors = remember(padList, groupRow) { if (groupRow == null) null else com.vibetoon.domain.anim.PadTlRows.frameColors(groupRow, padList) }
+        Box(Modifier.horizontalScroll(hScroll, enabled = false)) {
+            Canvas(
+                Modifier
+                    .width(contentW)
+                    .height(PAD_KEYS_H)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .pointerInput(frameWPx, duration) {
+                        detectTapGestures(onLongPress = { }) { pt ->
+                            val hit = com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, pt.x, frameWPx, 14.dp.toPx())
+                            val groupRow = groupRowNow.value
+                            if (hit != null && groupRow != null) vm.padTapKey(groupRow, hit) else vm.padClearKeySel()
+                            vm.scrubTo(hit ?: (pt.x / frameWPx).roundToInt().coerceIn(0, duration - 1))
+                        }
+                    }
+                    .pointerInput(frameWPx, duration) {
+                        var acc = 0f; var dx = 0; var on = false; var lo = 0; var hi = 0
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { o ->
+                                val gr = groupRowNow.value
+                                val hit = com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, o.x, frameWPx, 14.dp.toPx())
+                                on = hit != null && gr != null; acc = 0f; dx = 0
+                                if (hit != null && gr != null) {
+                                    val refs = com.vibetoon.domain.anim.PadTlRows.refs(gr, padListNow.value, hit)
+                                    val group = if (padKeySelNow.value.containsAll(refs)) padKeySelNow.value else refs
+                                    if (group !== padKeySelNow.value) vm.padSelectKeys(group)
+                                    on = group.isNotEmpty()
+                                    if (on) { lo = group.minOf { it.frame }; hi = group.maxOf { it.frame } }
+                                    padHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                            },
+                            onDragEnd = { onPadDragDx(0); if (on && dx != 0) vm.padMoveSelectedKeys(dx); on = false; dx = 0 },
+                            onDragCancel = { onPadDragDx(0); on = false; dx = 0 }
+                        ) { ch, amt ->
+                            if (!on) return@detectDragGesturesAfterLongPress
+                            ch.consume()
+                            acc += amt.x
+                            dx = (acc / frameWPx).roundToInt().coerceIn(-lo, (duration - 1 - hi).coerceAtLeast(-lo))
+                            onPadDragDx(dx)
+                        }
+                    }
+            ) {
+                val cy = size.height / 2f
+                drawLine(lineColor, Offset(0f, cy), Offset(size.width, cy))
+                drawPlayhead(frame * frameWPx, playheadColor)
+                val x0 = hScroll.value - 20.dp.toPx(); val x1 = hScroll.value + viewportPx + 20.dp.toPx()
+                val r = 5.dp.toPx(); val ring = 2.dp.toPx()
+                val ringStroke = androidx.compose.ui.graphics.drawscope.Stroke(ring)
+                val selOut = androidx.compose.ui.graphics.drawscope.Stroke(ring * 2.6f)
+                val selIn = androidx.compose.ui.graphics.drawscope.Stroke(ring * 1.5f)
+                val gFrames = groupRow?.frames ?: padFrames
+                for (i in gFrames.indices) {
+                    val f = gFrames[i]
+                    val picked = groupRow != null && com.vibetoon.domain.anim.PadTlRows.selectedAt(groupRow, padKeySel, f, padList)
+                    val x = (f + if (picked) padDragDx else 0) * frameWPx
+                    if (x < x0 || x > x1) continue
+                    val c = Offset(x, cy)
+                    val mine = f in padActiveFrames
+                    val cols = groupColors?.getOrNull(i)
+                    if (cols == null) { if (mine) drawCircle(padColor, r, c) else drawCircle(padColor, r - ring / 2f, c, style = ringStroke) }
+                    else drawPadKey(c, r, ring, cols, mine, picked, ringStroke, selOut, selIn)
+                }
+            }
+        }
+    }
+}
+
