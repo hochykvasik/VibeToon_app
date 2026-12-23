@@ -195,6 +195,9 @@ fun TimelinePanel(
     val writeClipGuard = clipGuardWriter()
     var clipGuard by remember { mutableStateOf(clipGuard0) }
     val clipGuardNow = rememberUpdatedState(clipGuard)
+    // 0.8.40: постоянная настройка «Масштаб миниатюр таймлайна» (рядом с защитой плашек; меняет миниатюры и высоту строк)
+    var thumbScale by remember { mutableFloatStateOf(timelineThumbScalePref()) }
+    val writeThumbScale = timelineThumbScaleWriter()
     val symMarkers by vm.symMarkers.collectAsStateWithLifecycle()
     val waves by vm.waveforms.collectAsStateWithLifecycle()
     // пакет 11: плёнка кадров и волна звука на полосах видео-клипов
@@ -679,16 +682,19 @@ fun TimelinePanel(
         // ---- Линейка и дерево слоёв ----
         val vScroll = rememberScrollState()
         var vViewportPx by remember { mutableIntStateOf(0) }
-        // 0.3.3: строки разной высоты - дорожка покадрового слоя заметно выше (крупные миниатюры), см. TimelineRows
-        val layerRowHeightsDp = remember(shownRows, cellSpans) {
-            shownRows.map { com.vibetoon.domain.ui.TimelineRows.heightDp(!it.isGroup && cellSpans[it.layer.id] != null) }
+        // 0.3.3 / 0.8.40: строки разной высоты с учётом постоянного масштаба миниатюр и строк [thumbScale]
+        val baseRowDp = com.vibetoon.domain.ui.TimelineRows.heightDp(false, thumbScale)
+        val scaledRowH = baseRowDp.dp
+        val layerThumbDp = com.vibetoon.domain.ui.TimelineRows.layerThumbDp(thumbScale).dp
+        val layerRowHeightsDp = remember(shownRows, cellSpans, thumbScale) {
+            shownRows.map { com.vibetoon.domain.ui.TimelineRows.heightDp(!it.isGroup && cellSpans[it.layer.id] != null, thumbScale) }
         }
-        val rowOffsetsPx = remember(layerRowHeightsDp, boneRows.size, audio.size, density) {
+        val rowOffsetsPx = remember(layerRowHeightsDp, boneRows.size, audio.size, density, baseRowDp) {
             val n = layerRowHeightsDp.size + boneRows.size + audio.size
-            com.vibetoon.domain.ui.TimelineRows.offsets(FloatArray(n) { i -> (layerRowHeightsDp.getOrNull(i) ?: com.vibetoon.domain.ui.TimelineRows.ROW_DP) * density.density })
+            com.vibetoon.domain.ui.TimelineRows.offsets(FloatArray(n) { i -> (layerRowHeightsDp.getOrNull(i) ?: baseRowDp) * density.density })
         }
         val rowOffsetsNow = rememberUpdatedState(rowOffsetsPx)
-        fun layerRowH(i: Int) = (layerRowHeightsDp.getOrNull(i) ?: com.vibetoon.domain.ui.TimelineRows.ROW_DP).dp
+        fun layerRowH(i: Int) = (layerRowHeightsDp.getOrNull(i) ?: baseRowDp).dp
         // 0.8.3: новая строка (слой создан, строки пересобраны) - сначала кадр раскладки, чтобы maxValue прокрутки уже
         // учитывал её; строка выбранного слоя, сменившая место, доезжает в видимую часть, только если она не видна
         val selIndex = shownRows.indexOfFirst { it.layer.id == selected }
@@ -1018,7 +1024,7 @@ fun TimelinePanel(
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (fill) Modifier.weight(1f) else Modifier.height(ROW_H * visibleRows))
+                .then(if (fill) Modifier.weight(1f) else Modifier.height(scaledRowH * visibleRows))
                 .onSizeChanged { vViewportPx = it.height }
                 .verticalScroll(vScroll)
         ) {
@@ -1063,7 +1069,7 @@ fun TimelinePanel(
                                 while (vm.thumbs[l.id] == null && tries < 40) { vm.requestThumb(l.id); kotlinx.coroutines.delay(800); tries++ }
                             }
                             Box(
-                                Modifier.padding(end = 4.dp).size(22.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                                Modifier.padding(end = 4.dp).size(layerThumbDp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
                                     .background(MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1141,7 +1147,7 @@ fun TimelinePanel(
                 for (b in boneRows) {
                     Row(
                         Modifier
-                            .width(NAME_W).height(ROW_H)
+                            .width(NAME_W).height(scaledRowH)
                             .background(if (b.id in selection) BONE_KEY_COLOR.copy(alpha = 0.25f) else Color.Transparent)
                             .combinedClickable(onClick = { vm.selectBoneRow(b.id) })
                             .padding(start = 4.dp, end = 4.dp),
@@ -1156,7 +1162,7 @@ fun TimelinePanel(
                 for (a in audio) {
                     Row(
                         Modifier
-                            .width(NAME_W).height(ROW_H)
+                            .width(NAME_W).height(scaledRowH)
                             .background(if (a.id in selection) accent.copy(alpha = 0.25f) else Color.Transparent)
                             .then(if (a.id in selection) Modifier.border(1.5.dp, accent) else Modifier)
                             .combinedClickable(onClick = { if (multi) vm.toggleSelect(a.id) else vm.selectLayer(a.id) }, onLongClick = { longRow(a.id) })
@@ -1616,7 +1622,7 @@ fun TimelinePanel(
                         val bSel = b.id in selection
                         Canvas(
                             Modifier
-                                .width(contentW).height(ROW_H)
+                                .width(contentW).height(scaledRowH)
                                 .background(if (bSel) BONE_KEY_COLOR.copy(alpha = 0.12f) else BONE_KEY_COLOR.copy(alpha = 0.04f))
                                 .pointerInput(b.id, frameWPx) {
                                     detectTapGestures { pos ->
@@ -1644,7 +1650,7 @@ fun TimelinePanel(
                         val aSelNow = rememberUpdatedState(a.id in selection)
                         Canvas(
                             Modifier
-                                .width(contentW).height(ROW_H)
+                                .width(contentW).height(scaledRowH)
                                 .clipGestures(a.id, frameWPx, aclipNow, aSelNow, vm, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
                                 .background(if (a.id in selection) accent.copy(alpha = 0.12f) else Color.Transparent)
                                 .combinedClickable(onClick = { if (multi) vm.toggleSelect(a.id) else vm.selectLayer(a.id) }, onLongClick = { longRow(a.id) })
@@ -1723,7 +1729,8 @@ fun TimelinePanel(
         }
     }
     if (showSettings) TimelineSettingsDialog(duration, fps, vm::setTimeline, vm.autoTimelineLength(), vm::setAutoTimelineLength,
-        guard0 = clipGuard, onGuard = { clipGuard = it; writeClipGuard(it) }) { showSettings = false }
+        guard0 = clipGuard, onGuard = { clipGuard = it; writeClipGuard(it) },
+        thumbScale0 = thumbScale, onThumbScale = { val s = com.vibetoon.domain.ui.TimelineRows.clampScale(it); thumbScale = s; writeThumbScale(s) }) { showSettings = false }
     if (showScenes) ScenesDialog(vm, scenes, activeSc ?: sceneNow, activeSc != null, fps, scenePlayOnly) { showScenes = false }
     if (showHierarchy) TransformHierarchyDialog(vm, selected) { showHierarchy = false }
     selected?.let { sid -> if (showKeyList) KeyListDialog(vm, sid) { showKeyList = false } }
@@ -1798,7 +1805,10 @@ private fun FrameField(frame: Int, fps: Int, max: Int, onFrame: (Int) -> Unit) {
 private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) -> Unit, autoLength0: Boolean = true,
                                    onAutoLength: (Boolean) -> Unit = {}, pull0: Boolean = framePullPref(),
                                    onPull: (Boolean) -> Unit = framePullWriter(), guard0: Boolean = false,
-                                   onGuard: (Boolean) -> Unit = {}, onDismiss: () -> Unit) {
+                                   onGuard: (Boolean) -> Unit = {},
+                                   thumbScale0: Float = com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_DEFAULT,
+                                   onThumbScale: (Float) -> Unit = {},
+                                   onDismiss: () -> Unit) {
     var frames by remember { mutableStateOf(duration.toString()) }
     var autoLength by remember { mutableStateOf(autoLength0) }
     var pull by remember { mutableStateOf(pull0) }
@@ -1899,6 +1909,25 @@ private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) 
             }
             androidx.compose.material3.Switch(checked = guard, onCheckedChange = { guard = it; onGuard(it) })
         }
+        // 0.8.40: масштаб миниатюр и строк таймлайна (сохраняется постоянно рядом с защитой плашек)
+        var tScale by remember(thumbScale0) { mutableFloatStateOf(com.vibetoon.domain.ui.TimelineRows.clampScale(thumbScale0)) }
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Масштаб миниатюр таймлайна", fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${(tScale * 100f).roundToInt()} %", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    if (abs(tScale - 1f) > 0.01f) TextButton(onClick = { tScale = 1f; onThumbScale(1f) }) { Text("100 %", fontSize = 11.sp) }
+                }
+            }
+            Text("Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            androidx.compose.material3.Slider(
+                value = tScale,
+                valueRange = com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_MIN..com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_MAX,
+                onValueChange = { val v = com.vibetoon.domain.ui.TimelineRows.clampScale(it); tScale = v; onThumbScale(v) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         if (f != null && com.vibetoon.domain.anim.FrameRates.exceedsDisplay(f, refresh))
             Text("Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все"
                 .replace("{}", com.vibetoon.domain.anim.FrameRates.shownPerSecond(f, refresh).toString()),
@@ -1952,6 +1981,36 @@ private fun clipGuardWriter(): (Boolean) -> Unit {
     return remember(ctx) {
         { on: Boolean ->
             runCatching { ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).edit().putBoolean(ClipEdgeGate.PREF, on).apply() }
+            Unit
+        }
+    }
+}
+
+/** 0.8.40: постоянная настройка масштаба миниатюр и строк таймлайна (vt_app, по умолчанию 1.0). */
+@Composable
+private fun timelineThumbScalePref(): Float {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember(ctx) {
+        com.vibetoon.domain.ui.TimelineRows.clampScale(
+            runCatching {
+                ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+                    .getFloat(com.vibetoon.domain.ui.TimelineRows.PREF_THUMB_SCALE, com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_DEFAULT)
+            }.getOrDefault(com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_DEFAULT)
+        )
+    }
+}
+
+/** 0.8.40: запись масштаба миниатюр таймлайна. */
+@Composable
+private fun timelineThumbScaleWriter(): (Float) -> Unit {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember(ctx) {
+        { v: Float ->
+            val clean = com.vibetoon.domain.ui.TimelineRows.clampScale(v)
+            runCatching {
+                ctx.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE).edit()
+                    .putFloat(com.vibetoon.domain.ui.TimelineRows.PREF_THUMB_SCALE, clean).apply()
+            }
             Unit
         }
     }
@@ -2074,8 +2133,17 @@ private fun PadTimelineRow(vm: MainViewModel, row: com.vibetoon.domain.anim.PadT
                     .height(PAD_KEYS_H)
                     .background(color.copy(alpha = 0.07f))
                     .pointerInput(frameWPx, duration) {
-                        // долгое нажатие - перенос (ниже); тап по ключу - выделение, мимо - перемотка
-                        detectTapGestures(onLongPress = { }) { pt ->
+                        // 0.8.40: долгое нажатие на строке контроллера или дочерней строке X / Y аддитивно набирает группу ключей
+                        detectTapGestures(onLongPress = { pt ->
+                            val hit = com.vibetoon.domain.anim.PadTimeline.hit(rowNow.value.frames, pt.x, frameWPx, 14.dp.toPx())
+                            if (hit != null) {
+                                val refs = com.vibetoon.domain.anim.PadTlRows.refs(rowNow.value, padsNow.value, hit)
+                                val next = com.vibetoon.domain.anim.PadKeyEdit.longPress(selNow.value, refs)
+                                if (next !== selNow.value) vm.padSelectKeys(next)
+                                if (rowNow.value.pad >= 0) vm.padSelect(rowNow.value.pad)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        }) { pt ->
                             val hit = com.vibetoon.domain.anim.PadTimeline.hit(rowNow.value.frames, pt.x, frameWPx, 14.dp.toPx())
                             if (hit != null) { vm.padTapKey(rowNow.value, hit); vm.scrubTo(hit) }
                             else { vm.padClearKeySel(); vm.scrubTo((pt.x / frameWPx).roundToInt().coerceIn(0, duration - 1)) }
@@ -2089,7 +2157,7 @@ private fun PadTimelineRow(vm: MainViewModel, row: com.vibetoon.domain.anim.PadT
                                 on = hit != null; acc = 0f; dx = 0
                                 if (hit != null) {
                                     val refs = com.vibetoon.domain.anim.PadTlRows.refs(rowNow.value, padsNow.value, hit)
-                                    val group = if (selNow.value.containsAll(refs)) selNow.value else refs
+                                    val group = com.vibetoon.domain.anim.PadKeyEdit.longPress(selNow.value, refs)
                                     if (group !== selNow.value) vm.padSelectKeys(group)
                                     // 0.8.35: долгое нажатие на ключ делает его контроллер активным (как тап по ключу)
                                     if (rowNow.value.pad >= 0) vm.padSelect(rowNow.value.pad)
@@ -2898,7 +2966,16 @@ private fun PadGroupHeaderRow(
                     .height(PAD_KEYS_H)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                     .pointerInput(frameWPx, duration) {
-                        detectTapGestures(onLongPress = { }) { pt ->
+                        detectTapGestures(onLongPress = { pt ->
+                            val gr = groupRowNow.value
+                            val hit = com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, pt.x, frameWPx, 14.dp.toPx())
+                            if (hit != null && gr != null) {
+                                val refs = com.vibetoon.domain.anim.PadTlRows.refs(gr, padListNow.value, hit)
+                                val next = com.vibetoon.domain.anim.PadKeyEdit.longPress(padKeySelNow.value, refs)
+                                if (next !== padKeySelNow.value) vm.padSelectKeys(next)
+                                padHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                        }) { pt ->
                             val hit = com.vibetoon.domain.anim.PadTimeline.hit(padFramesNow.value, pt.x, frameWPx, 14.dp.toPx())
                             val groupRow = groupRowNow.value
                             if (hit != null && groupRow != null) vm.padTapKey(groupRow, hit) else vm.padClearKeySel()
@@ -2914,7 +2991,7 @@ private fun PadGroupHeaderRow(
                                 on = hit != null && gr != null; acc = 0f; dx = 0
                                 if (hit != null && gr != null) {
                                     val refs = com.vibetoon.domain.anim.PadTlRows.refs(gr, padListNow.value, hit)
-                                    val group = if (padKeySelNow.value.containsAll(refs)) padKeySelNow.value else refs
+                                    val group = com.vibetoon.domain.anim.PadKeyEdit.longPress(padKeySelNow.value, refs)
                                     if (group !== padKeySelNow.value) vm.padSelectKeys(group)
                                     on = group.isNotEmpty()
                                     if (on) { lo = group.minOf { it.frame }; hi = group.maxOf { it.frame } }

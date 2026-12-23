@@ -130,9 +130,10 @@ class VtRenderer(
                 if (st.size >= 4) { RenderMetrics.drawn = st[0]; RenderMetrics.culled = st[1]; RenderMetrics.scissoredFx = st[2]; RenderMetrics.fxPasses = st[3] }
                 if (st.size >= 5) RenderMetrics.fxCached = st[4]
                 if (st.size >= 7) RenderMetrics.groupCached = st[6]
+                if (st.size >= 9) { RenderMetrics.groupFxPasses = st[7]; RenderMetrics.scissoredGroups = st[8] }
             }
         }
-        pollTextureEvents()
+        pollTextureEvents(forceMemSync = more || RenderMetrics.enabled)
         sampleReq?.let { (x, y, cb) ->
             sampleReq = null
             val (bx, by) = com.vibetoon.domain.render.ViewRectFit.toBuffer(x.toFloat(), y.toFloat(), p.viewRect, bufW, bufH)
@@ -169,12 +170,15 @@ class VtRenderer(
         if (handle != 0L) RenderNative.setEvictable(handle, ids)
     }
 
-    /** Забрать события памяти текстур после кадра и отдать ViewModel (только GL-поток). */
-    private fun pollTextureEvents() {
+    /** Забрать события памяти текстур и актуальную сводку занятости GPU после кадра (только GL-поток). */
+    private var texMemTick = 0
+    private fun pollTextureEvents(forceMemSync: Boolean = false) {
         if (handle == 0L) return
-        val ev = RenderNative.takeTextureEvents(handle) ?: return
-        RenderNative.textureMemory(handle)?.let { if (it.size >= 2) { TextureMemoryHost.usedBytes = it[0]; TextureMemoryHost.budgetBytes = it[1] } }
-        runCatching { onTextureEvents(ev) }
+        val ev = RenderNative.takeTextureEvents(handle)
+        if (ev != null || forceMemSync || (++texMemTick and 15) == 0) {
+            RenderNative.textureMemory(handle)?.let { if (it.size >= 2) { TextureMemoryHost.usedBytes = it[0]; TextureMemoryHost.budgetBytes = it[1] } }
+        }
+        if (ev != null) runCatching { onTextureEvents(ev) }
     }
 
     /** Снимок кадра: при [scene] != null временно подставляет её, потом возвращает прежнюю. Только из GL-потока. */

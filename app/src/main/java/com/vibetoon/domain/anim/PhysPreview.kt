@@ -23,7 +23,7 @@ class PhysPreviewLayer(
     /** Своя сетка слоя или null (рисуется рамкой или равномерной сеткой под деформацией). */
     val mesh: Mesh?,
     /** Рамка текстуры слоя на холсте: 4 угла (0,0), (1,0), (1,1), (0,1) = 8 чисел. */
-    val quad: FloatArray,
+    rawQuad: FloatArray,
     /** Свои смещения вершин (ручные + ключи + пины) на кадре открытия; null - нули. */
     val v0: FloatArray?,
     /** 0.8.27: Warp/Perspective самого слоя (в осях слоя) или null. */
@@ -33,10 +33,18 @@ class PhysPreviewLayer(
     /** 0.8.28: итоговая прозрачность слоя на холсте (с группами над ним), 0..1. */
     val alpha: Float = 1f,
     /** 0.8.28: обтравочный слой (рисуется только поверх своей основы, как на холсте). */
-    val clipped: Boolean = false
+    val clipped: Boolean = false,
+    /** 0.8.40: под-прямоугольник обрезанной формы символа [x, y, w, h] в долях квадрата экземпляра (TexAlias.h) или null. */
+    aliasRect: FloatArray? = null
 ) {
     /** Сетка рисования: своя или (слой без сетки под деформацией) равномерная [GRID_CELLS]×[GRID_CELLS]. */
     val shape: Mesh? = mesh ?: if (def != null || chain.any { it.def != null }) DeformStack.sharedGrid(GRID_CELLS) else null
+    private val subRect: FloatArray? = aliasRect?.takeIf {
+        it.size >= 4 && it[2] > 1e-5f && it[3] > 1e-5f &&
+            !(it[0] == 0f && it[1] == 0f && it[2] == 1f && it[3] == 1f)
+    }
+    /** 0.8.40: у символа без сетки/деформации [quad] сужается до под-прямоугольника формы (рот рисуется на своём месте и в своём масштабе). */
+    val quad: FloatArray = if (shape == null && subRect != null) narrowQuad(rawQuad, subRect) else rawQuad
     val count: Int = shape?.count ?: 4
     /** Вершины на мини-холсте (пиксели), 2 числа на вершину. */
     val pos = FloatArray(count * 2)
@@ -44,9 +52,11 @@ class PhysPreviewLayer(
     val tex = FloatArray(count * 2)
     /** Треугольники (индексы вершин). */
     val idx: ShortArray = shape?.let { m -> ShortArray(m.tris.size) { m.tris[it].toShort() } } ?: shortArrayOf(0, 1, 2, 0, 2, 3)
-    /** Ширина / высота слоя (по рамке). */
+    /** Ширина / высота текстуры миниатюры слоя (с учётом обрезанной формы символа). */
     val aspect: Float = run {
-        val w = kotlin.math.hypot(quad[2] - quad[0], quad[3] - quad[1]); val h = kotlin.math.hypot(quad[6] - quad[0], quad[7] - quad[1])
+        val qForAspect = if (shape != null && subRect != null) narrowQuad(rawQuad, subRect) else quad
+        val w = kotlin.math.hypot(qForAspect[2] - qForAspect[0], qForAspect[3] - qForAspect[1])
+        val h = kotlin.math.hypot(qForAspect[6] - qForAspect[0], qForAspect[7] - qForAspect[1])
         if (w > 1e-3f && h > 1e-3f) w / h else 1f
     }
 
@@ -57,15 +67,53 @@ class PhysPreviewLayer(
     fun texFor(size: Int) {
         val sx = if (aspect >= 1f) 1f else aspect
         val sy = if (aspect >= 1f) 1f / aspect else 1f
+        val sr = subRect
         for (k in 0 until count) {
-            tex[k * 2] = size * (0.5f + (u(k) - 0.5f) * sx)
-            tex[k * 2 + 1] = size * (0.5f + (v(k) - 0.5f) * sy)
+            val fu = if (shape != null && sr != null) (u(k) - sr[0]) / sr[2] else u(k)
+            val fv = if (shape != null && sr != null) (v(k) - sr[1]) / sr[3] else v(k)
+            tex[k * 2] = size * (0.5f + (fu - 0.5f) * sx)
+            tex[k * 2 + 1] = size * (0.5f + (fv - 0.5f) * sy)
+        }
+    }
+
+    /**
+     * 0.8.40: адаптивное разрешение миниатюры слоя на мини-холсте «Физики»: мелкие детали на большом слое (рот, глаза,
+     * брови с размахом UV < 0.35) и деформируемые символы получают 1024 px вместо 256 px, чтобы не размываться в пятно.
+     */
+    fun recommendedThumbSize(): Int {
+        val s = shape ?: return 256
+        if (subRect != null) return 1024
+        var u0 = 1f; var u1 = 0f; var v0 = 1f; var v1 = 0f
+        for (k in 0 until s.count) {
+            val uk = s.u(k); val vk = s.v(k)
+            if (uk < u0) u0 = uk; if (uk > u1) u1 = uk
+            if (vk < v0) v0 = vk; if (vk > v1) v1 = vk
+        }
+        val span = maxOf(u1 - u0, v1 - v0)
+        return when {
+            span < 0.35f -> 1024
+            span < 0.65f -> 512
+            else -> 256
         }
     }
 
     companion object {
         /** Ячеек равномерной сетки слоя без своей сетки под Warp/Perspective (81 вершина - дёшево на слабых телефонах). */
         const val GRID_CELLS = 8
+
+        /** Сужает квадрат [q] (4 угла (0,0),(1,0),(1,1),(0,1)) до под-прямоугольника [r] = [x, y, w, h] (TexAlias::subRect). */
+        fun narrowQuad(q: FloatArray, r: FloatArray): FloatArray {
+            if (q.size < 8 || r.size < 4) return q
+            val ax = q[2] - q[0]; val ay = q[3] - q[1]
+            val bx = q[6] - q[0]; val by = q[7] - q[1]
+            val x0 = r[0]; val y0 = r[1]; val x1 = r[0] + r[2]; val y1 = r[1] + r[3]
+            return floatArrayOf(
+                q[0] + x0 * ax + y0 * bx, q[1] + x0 * ay + y0 * by,
+                q[0] + x1 * ax + y0 * bx, q[1] + x1 * ay + y0 * by,
+                q[0] + x1 * ax + y1 * bx, q[1] + x1 * ay + y1 * by,
+                q[0] + x0 * ax + y1 * bx, q[1] + x0 * ay + y1 * by
+            )
+        }
     }
 }
 

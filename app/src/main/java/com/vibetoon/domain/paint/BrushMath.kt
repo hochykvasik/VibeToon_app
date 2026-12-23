@@ -119,6 +119,14 @@ class DabStroker(private val params: BrushParams) {
     private val ext = params.ext
     /** 0.8.19: штампы несут длину пути и нажим (поля [ARC]/[PRESSURE]) - см. [GrainGl.usesAux]. */
     private val aux = GrainGl.usesAux(params)
+    /** 0.8.40: связанные штампы (лента штриховки / сухого маркера или капсулы «Обводки»). */
+    private val linked = GrainGl.linked(params)
+    /** 0.8.40: разрешён ли поворот/сплющивание от режима «Плоское перо». */
+    private val angleTiltAllowed = com.vibetoon.domain.input.TiltMath.allowsAngle(
+        linked = linked,
+        trajectoryRotation = !BrushExtras.isPlain(ext) && ext.rotationFollow > 0f,   // «Поворот по штриху»; обычный TRAJECTORY перо по-прежнему подменяет
+        scattered = !BrushExtras.isPlain(ext) && ext.jitterVertical >= 1f   // широкие «Брызги»
+    )
     /**
      * 0.8.19: поворот по штриху у первого штампа ещё не известен (направления нет, угол был 0 - у штриховки и
      * сплющенных кистей в начале штриха торчал поперечный «кусок»). Первый штамп ждёт первого отрезка и получает
@@ -217,9 +225,10 @@ class DabStroker(private val params: BrushParams) {
         var r = shapeRadius(pressure, sk)
         var flow = params.flow * fk
         var cx = x; var cy = y
-        var rot = if (angle.isFinite()) angle else rotationNow()
+        var rot = if (angleTiltAllowed && angle.isFinite()) angle else rotationNow()
         var blur = 0f; var dh = 0f; var ds = 0f; var dv = 0f
         if (!plain) {
+            val rPreJitter = r
             if (startTaper) {
                 val t = min(1f, traveled / ext.startLengthPx)
                 flow *= ext.startOpacity + (1f - ext.startOpacity) * t
@@ -231,7 +240,10 @@ class DabStroker(private val params: BrushParams) {
                 if (ext.jitterOpacity > 0f) flow *= 1f - ext.jitterOpacity * rand01()
                 if (ext.jitterAngle > 0f) rot += (rand01() * 2f - 1f) * ext.jitterAngle * Math.PI.toFloat()
                 if (ext.jitterVertical > 0f) {
-                    var o = (rand01() * 2f - 1f) * ext.jitterVertical * 2f * r
+                    // 0.8.40: у свободных широких «Брызг» (!jitterVerticalLimit, разброс >= 1) разброс поперёк штриха не схлопывается в нитку
+                    // при слабом нажиме и случайном уменьшении размера (jitterSize)
+                    val spreadR = if (ext.jitterVerticalLimit || ext.jitterVertical < 1f) r else max(rPreJitter, params.size * 0.25f)
+                    var o = (rand01() * 2f - 1f) * ext.jitterVertical * 2f * spreadR
                     if (ext.jitterVerticalLimit) o = o.coerceIn(-r, r)
                     cx += -kotlin.math.sin(dirAngle) * o; cy += kotlin.math.cos(dirAngle) * o
                 }
@@ -256,7 +268,7 @@ class DabStroker(private val params: BrushParams) {
         out[o + 5] = blur; out[o + 6] = dh; out[o + 7] = ds; out[o + 8] = dv
         if (n == 0 && pendingRot) {
             // доля угла направления в повороте первого штампа: по траектории (если не наклон пера) и «Поворот по штриху»
-            firstRotK = (if (params.rotation == DabRotation.TRAJECTORY && !angle.isFinite()) 1f else 0f) +
+            firstRotK = (if (params.rotation == DabRotation.TRAJECTORY && !(angleTiltAllowed && angle.isFinite())) 1f else 0f) +
                 (if (!plain) ext.rotationFollow else 0f)
         }
         dist[n] = traveled
@@ -360,11 +372,19 @@ class DabStroker(private val params: BrushParams) {
 
     private fun stepAt(pressure: Float, sk: Float = 1f): Float {
         val r = shapeRadius(pressure, sk)
-        return max(2f * r * BrushMath.effectiveSpacing(params.spacing, r) * spacingK, 1f)
+        // 0.8.40: у сплющенных штампов (roundness < 1, в т.ч. «Плоское перо» и «Лента») шаг ограничен малой осью,
+        // чтобы движение поперёк пера не распадалось на полоски-«зебру»; у связанных лент шаг гарантированно внутри окна dabContinues
+        val roundK = if (linked) 1f else params.roundness.coerceIn(0.15f, 1f)
+        val raw = max(2f * r * roundK * BrushMath.effectiveSpacing(params.spacing, r * roundK) * spacingK, 1f)
+        return if (linked) min(raw, 2.5f * r + 6f) else raw
     }
 
     /** Шаг между штампами радиуса [r] без разброса (досев штампов в суженном конце). */
-    private fun stepFor(r: Float): Float = max(2f * r * BrushMath.effectiveSpacing(params.spacing, r), 1f)
+    private fun stepFor(r: Float): Float {
+        val roundK = if (linked) 1f else params.roundness.coerceIn(0.15f, 1f)
+        val raw = max(2f * r * roundK * BrushMath.effectiveSpacing(params.spacing, r * roundK), 1f)
+        return if (linked) min(raw, 2.5f * r + 6f) else raw
+    }
 
     /** Первая точка штриха: сразу даёт штамп (тап рисует точку). [timeMs] - время точки (мс) для динамики скорости. */
     fun begin(x: Float, y: Float, pressure: Float, timeMs: Long = -1L): FloatArray {

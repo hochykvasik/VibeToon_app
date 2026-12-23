@@ -14,4 +14,7 @@ object RenderMetrics {
     @Volatile var fxCached = 0
     /** Пакет 27: групп, наложенных из FBO-кэша поддерева. */
     @Volatile var groupCached = 0
+    /** 0.8.40: проходов эффектов на группах и изолированных групп, ограниченных экранной рамкой (scissor). */
+    @Volatile var groupFxPasses = 0
+    @Volatile var scissoredGroups = 0
 }

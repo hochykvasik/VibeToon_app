@@ -36,6 +36,16 @@ object GlassRuntime {
         internal set
     var reason by mutableStateOf(GlassSurfacePolicy.Reason.NONE)
         internal set
+    /** 0.8.40: последняя причина автоотключения за сеанс (для строки диагностики в «Настройках»). */
+    var lastReason by mutableStateOf(GlassSurfacePolicy.Reason.NONE)
+        internal set
+    /** 0.8.40: флаг активного Play / скраббинга на GL-холсте (чтобы нагрузка сцены не выключала размытие окон). */
+    val canvasBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    internal var resetHook: (() -> Unit)? = null
+
+    fun resetManual() {
+        resetHook?.invoke()
+    }
     /** Текст уведомления об автоотключении (null - не показывается). */
     var notice by mutableStateOf<String?>(null)
         internal set
@@ -109,6 +119,7 @@ fun GlassAutoMonitor(activity: android.app.Activity) {
         { changed ->
             GlassRuntime.degraded = auto.degraded
             GlassRuntime.reason = auto.reason
+            GlassRuntime.lastReason = auto.lastReason
             if (GlassSurfacePolicy.noticeDue(changed, auto.degraded, auto.reason, st?.glassAuto ?: true, st?.glassOn ?: true, GlassRuntime.shown)) {
                 GlassRuntime.shown += auto.reason
                 GlassRuntime.noticeGlass = true
@@ -118,13 +129,18 @@ fun GlassAutoMonitor(activity: android.app.Activity) {
         }
     }
     DisposableEffect(activity) {
+        GlassRuntime.resetHook = { auto.resetSlowLock(); publish(true) }
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val l = android.view.Window.OnFrameMetricsAvailableListener { _, fm, _ ->
             val ms = fm.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000f
-            if (auto.onFrame(ms, android.os.SystemClock.uptimeMillis(), GlassRuntime.blurredWindows.get() > 0)) publish(true)
+            val canvasHeavy = GlassRuntime.canvasBusy.get() || com.vibetoon.render.RenderMetrics.drawMs > 14f
+            if (auto.onFrame(ms, android.os.SystemClock.uptimeMillis(), GlassRuntime.blurredWindows.get() > 0, canvasHeavy)) publish(true)
         }
         runCatching { activity.window.addOnFrameMetricsAvailableListener(l, handler) }
-        onDispose { runCatching { activity.window.removeOnFrameMetricsAvailableListener(l) } }
+        onDispose {
+            if (GlassRuntime.resetHook != null) GlassRuntime.resetHook = null
+            runCatching { activity.window.removeOnFrameMetricsAvailableListener(l) }
+        }
     }
     LaunchedEffect(activity) {
         val pm = activity.getSystemService(android.os.PowerManager::class.java)

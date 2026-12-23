@@ -4172,7 +4172,7 @@
     <string name="ui_layer_unbound_from">Слой «{}» отвязан от «{}»</string>
     <string name="ui_preview_sway_input_has_no_motion_key">Пробное качание (на входе нет ключей движения)</string>
     <string name="ui_skeleton_bones_rotate_and_move_in_an">Кости скелета (поворот и сдвиг в режиме Animation):</string>
-    <string name="ui_auto_bind_binds_layers_automatically">«Автопривязка» привязывает слои сама. Для ручной привязки выделите слои заранее в списке слоёв или на таймлайне, либо выберите «Лассо» - затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕.</string>
+    <string name="ui_auto_bind_binds_layers_automatically">«Автопривязка» привязывает слои сама. Для ручной привязки выберите слои в списке слоёв, на таймлайне, «Лассо» или точечным выбором - способы можно сочетать. Затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕.</string>
     <string name="ui_this_video_has_no_audio_track_2">В видео нет звуковой дорожки</string>
     <string name="ui_unbind_layer">Отвязать слой</string>
     <string name="ui_choose_what_to_include_in_the_layer_">Выберите, что перенести на копию слоя:</string>
@@ -4181,4 +4181,25 @@
     <string name="ui_clean_copy_keeps_only_the_image_on_t">Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.</string>
     <string name="ui_clean_copy">Чистая копия</string>
     <string name="ui_cycle_3">Цикл ×3</string>
+    <string name="ui_max_px"> · макс. {} px</string>
+    <string name="ui_mb_ceiling_mb_forms_up_to_mb_play_up">{} / {} МБ ({}%, потолок {} МБ · формы до {} МБ · Play до {} МБ{})</string>
+    <string name="ui_device_overheating">нагрев устройства</string>
+    <string name="ui_battery_saver">режим энергосбережения</string>
+    <string name="ui_light_memory_profile">облегчённый профиль памяти</string>
+    <string name="ui_slow_window_composition">высокое время компоновки окон</string>
+    <string name="ui_now_turned_off_manually">Сейчас: выключено вручную</string>
+    <string name="ui_now_temporarily_off">Сейчас: временно отключено ({})</string>
+    <string name="ui_now_active_last_auto_off">Сейчас: активно (последнее автоотключение: {})</string>
+    <string name="ui_now_active">Сейчас: активно</string>
+    <string name="ui_select_layers_to_bind_first">Сначала выберите слои для привязки</string>
+    <string name="ui_x_y_axis_link">Связь осей X–Y</string>
+    <string name="ui_axis_snap">Привязка осей</string>
+    <string name="ui_x_only">Только X</string>
+    <string name="ui_y_only">Только Y</string>
+    <string name="ui_drag_here_to_move_the_layer">Проведите здесь, чтобы переместить слой</string>
+    <string name="ui_gpu_texture_memory">Память текстур GPU</string>
+    <string name="ui_timeline_thumbnail_scale">Масштаб миниатюр таймлайна</string>
+    <string name="ui_scales_timeline_thumbnails_and_row_h">Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем</string>
+    <string name="ui_layer_choose_what_to_carry_over_to_t">Слой «{}» — выберите, что перенести на копию:</string>
+    <string name="ui_deformers_and_skinning_mesh_warp_pin">Деформеры и скининг (Mesh / Warp / Пины / Кости)</string>
 </resources>

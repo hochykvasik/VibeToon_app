@@ -98,7 +98,8 @@ object EditorLayout {
             else -> min(w * 0.42f, 280f)
         }
         val (frac, tMin, tMaxCap) = when {
-            !phone -> Triple(0.4f, 150f, 340f)
+            // 0.8.40: на планшете в ландшафте потолок ручной высоты таймлайна поднят с 340 до 720 dp (ограничен room с запасом 30 % холста)
+            !phone -> Triple(0.4f, 150f, if (!portrait) 720f else 560f)
             portrait -> Triple(0.28f, 104f, 300f)
             else -> Triple(0.34f, 88f, 200f)
         }

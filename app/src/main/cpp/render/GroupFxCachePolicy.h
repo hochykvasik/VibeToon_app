@@ -46,6 +46,19 @@ inline uint64_t withEffects(uint64_t subtree, int groupId, const float* records,
     return h;
 }
 
+// 0.8.40: предвычисленный хэш геометрии сетки слоя (считается один раз в setMeshes, в subtreeHash подмешивается за O(1)
+// вместо повторного обхода тысяч вершин и индексов во вложенных группах и копиях «Отголосков кадров»).
+inline uint64_t meshHash(const float* verts, size_t vertFloats, const uint16_t* idx, size_t idxCount) {
+    using namespace groupcache;
+    uint64_t h = mix(kFnvBasis, static_cast<uint64_t>(vertFloats));
+    if (verts && vertFloats > 0) h = mixFloats(h, verts, vertFloats);
+    h = mix(h, static_cast<uint64_t>(idxCount));
+    if (idx) {
+        for (size_t i = 0; i < idxCount; ++i) h = mixInt(h, static_cast<int>(idx[i]));
+    }
+    return h;
+}
+
 // Модель для теста: группа с эффектом по кадрам - сколько раз шли проходы эффекта.
 struct Sim {
     groupcache::State st;

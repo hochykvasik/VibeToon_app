@@ -95,5 +95,12 @@ inline bool workRect(const Acc& a, float chainPx, float w, float h, ScreenRect& 
     return true;
 }
 
+// 0.8.40: область предварительной очистки FBO для ограниченной группы: шире рабочей рамки [work] на охват выборки
+// [padPx] + 4 px запаса, чтобы выборки Blur / Motion / Glow за краем [work] читали прозрачные нули, а не мусор пула.
+inline ScreenRect clearRect(const ScreenRect& work, float padPx, float w, float h) {
+    const float extra = (std::isfinite(padPx) && padPx > 0.f ? padPx : 0.f) + 4.f;
+    return intersect(expand(work, extra), w, h);
+}
+
 }  // namespace groupbounds
 }  // namespace vt

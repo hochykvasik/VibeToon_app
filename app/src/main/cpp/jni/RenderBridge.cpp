@@ -739,9 +739,9 @@ Java_com_vibetoon_nativebridge_RenderNative_drawFrame(JNIEnv*, jobject, jlong h)
 JNIEXPORT jintArray JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_frameStats(JNIEnv* env, jobject, jlong h) {
     const vt::FrameStats& s = R(h)->lastStats();
-    const jint v[7] = {s.drawn, s.culled, s.scissoredFx, s.fxPasses, s.fxCached, s.missing, s.groupCached};
-    jintArray out = env->NewIntArray(7);
-    if (out) env->SetIntArrayRegion(out, 0, 7, v);
+    const jint v[9] = {s.drawn, s.culled, s.scissoredFx, s.fxPasses, s.fxCached, s.missing, s.groupCached, s.groupFxPasses, s.scissoredGroups};
+    jintArray out = env->NewIntArray(9);
+    if (out) env->SetIntArrayRegion(out, 0, 9, v);
     return out;
 }
 

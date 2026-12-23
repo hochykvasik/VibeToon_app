@@ -66,6 +66,18 @@ int main() {
     for (int i = 0; i < 5; ++i) b.frame(keyFor(12.f, 0.f), 100, 100, false);
     assert(b.fxRuns == 5 && !b.st.hasCache);
 
+    // 0.8.40: хэш сетки детерминирован и меняется от сдвига вершины и порядка индексов
+    {
+        const float v1[6] = {0.f, 0.f, 1.f, 0.f, 0.f, 1.f};
+        const float v2[6] = {0.f, 0.f, 1.f, 0.f, 0.f, 1.01f};
+        const uint16_t i1[3] = {0, 1, 2};
+        const uint16_t i2[3] = {0, 2, 1};
+        assert(meshHash(v1, 6, i1, 3) == meshHash(v1, 6, i1, 3));
+        assert(meshHash(v1, 6, i1, 3) != meshHash(v2, 6, i1, 3));
+        assert(meshHash(v1, 6, i1, 3) != meshHash(v1, 6, i2, 3));
+        assert(meshHash(nullptr, 0, nullptr, 0) != meshHash(v1, 6, i1, 3));
+    }
+
     std::puts("GroupFxCachePolicyTest OK");
     return 0;
 }

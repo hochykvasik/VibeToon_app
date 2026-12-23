@@ -487,6 +487,28 @@ object FrameEcho {
         return out ?: records
     }
 
+    /**
+     * 0.8.40: у копий групп ([top] && ![leaf]) переносит тонировку с каждого листа поддерева на один корневой узел
+     * копии группы: вместо 64×4=256 отдельных проходов FBO тонировки на 64-слойной группе выполняется по одному проходу
+     * на каждую копию группы в её ограниченной рамке (GroupFxBounds). Копии одиночных слоёв не меняются.
+     */
+    fun collapseGroupTints(out: MutableMap<Int, List<FloatArray>>, copies: List<Copy>) {
+        if (copies.isEmpty()) return
+        var groupEchoFrames: HashSet<Long>? = null
+        for (c in copies) {
+            if (c.top && !c.leaf && c.tint > 0.004f) {
+                (groupEchoFrames ?: HashSet<Long>().also { groupEchoFrames = it }).add((c.owner.toLong() shl 32) or (c.frame.toLong() and 0xffffffffL))
+                out[c.id] = listOf(floatArrayOf(TINT_MODE, c.r, c.g, c.b, c.tint, 0f, 0f, 0f, 0f, 0f))
+            }
+        }
+        val gf = groupEchoFrames ?: return
+        for (c in copies) {
+            if (!c.top && c.leaf && ((c.owner.toLong() shl 32) or (c.frame.toLong() and 0xffffffffL)) in gf) {
+                out.remove(c.id)
+            }
+        }
+    }
+
     /** Исходный лист -> id копий (дальние первыми) для [insert]. */
     fun byOwner(copies: List<Copy>): Map<Int, List<Int>> =
         if (copies.isEmpty()) emptyMap() else LinkedHashMap<Int, MutableList<Int>>().apply { for (c in copies) getOrPut(c.owner) { ArrayList() } += c.id }

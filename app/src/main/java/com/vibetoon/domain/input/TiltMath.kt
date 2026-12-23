@@ -69,9 +69,17 @@ object TiltMath {
         return (1f - SHADING_FLOW_LOSS * t.coerceIn(0f, 1f) * s.k).coerceIn(MIN_FLOW, 1f)
     }
 
+    /**
+     * 0.8.40: режим «Плоское перо» ([Mode.ANGLE]) не должен сплющивать штамп и подменять угол у связанных лент/капсул
+     * ([linked] — штриховки, сухой маркер, «Обводка»), кистей с поворотом по касательной штриха ([trajectoryRotation])
+     * и разбрызгиваемых кистей ([scattered]): у них сечение обязано идти по траектории штриха, иначе лента рвётся на «зебру».
+     */
+    fun allowsAngle(linked: Boolean, trajectoryRotation: Boolean, scattered: Boolean): Boolean =
+        !linked && !trajectoryRotation && !scattered
+
     /** Сплющивание штампа для плоского пера (берётся в начале штриха: форма штампа задаётся на весь штрих). */
-    fun roundness(s: Settings, t: Float, base: Float): Float {
-        if (!s.active || s.mode != Mode.ANGLE) return base
+    fun roundness(s: Settings, t: Float, base: Float, allowAngle: Boolean = true): Float {
+        if (!allowAngle || !s.active || s.mode != Mode.ANGLE) return base
         return minOf(base, (1f - (1f - MIN_ROUNDNESS) * t.coerceIn(0f, 1f) * s.k).coerceIn(MIN_ROUNDNESS, 1f))
     }
 

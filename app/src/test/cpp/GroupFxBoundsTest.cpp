@@ -114,6 +114,17 @@ int main() {
         const float missCrop[4] = {0.0f, 0.0f, 0.2f, 0.2f};
         assert(!texalias::deformedUv(pose1, missCrop, uvb, cropOut));
     }
+    // 0.8.40: очистка FBO ограниченной группы шире рабочей рамки на охват выборки + 4 px и не выходит за экран
+    {
+        ScreenRect work; work.x0 = 100.f; work.y0 = 100.f; work.x1 = 200.f; work.y1 = 150.f;
+        ScreenRect c = clearRect(work, 10.f, 1000.f, 1000.f);
+        assert(c.x0 <= 86.f && c.y0 <= 86.f && c.x1 >= 214.f && c.y1 >= 164.f);
+        ScreenRect edge; edge.x0 = 0.f; edge.y0 = 0.f; edge.x1 = 50.f; edge.y1 = 50.f;
+        ScreenRect ce = clearRect(edge, 1000.f, 300.f, 200.f);
+        assert(ce.x0 >= 0.f && ce.y0 >= 0.f && ce.x1 <= 300.f && ce.y1 <= 200.f && !ce.empty());
+        ScreenRect cn = clearRect(work, std::nanf(""), 1000.f, 1000.f);
+        assert(cn.x0 <= 96.f && cn.x1 >= 204.f);
+    }
     std::puts("GroupFxBoundsTest OK");
     return 0;
 }

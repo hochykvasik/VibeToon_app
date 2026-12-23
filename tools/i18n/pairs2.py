@@ -3849,7 +3849,7 @@ Play тяжёлый для устройства: размытие и «Отго�
 Слой «{}» отвязан от «{}»|Layer “{}” unbound from “{}”
 Пробное качание (на входе нет ключей движения)|Preview sway (input has no motion keys yet)
 Кости скелета (поворот и сдвиг в режиме Animation):|Skeleton bones (rotate and move in Animation mode):
-«Автопривязка» привязывает слои сама. Для ручной привязки выделите слои заранее в списке слоёв или на таймлайне, либо выберите «Лассо» - затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕.|“Auto bind” binds layers automatically. For manual binding, select layers beforehand in the layer list or on the timeline, or pick “Lasso” - then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.
+«Автопривязка» привязывает слои сама. Для ручной привязки выберите слои в списке слоёв, на таймлайне, «Лассо» или точечным выбором - способы можно сочетать. Затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕.|“Auto bind” binds layers automatically. For manual binding, select layers in the layer list, on the timeline, with “Lasso” or point select - the methods can be combined. Then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.
 В видео нет звуковой дорожки|This video has no audio track
 Отвязать слой|Unbind layer
 Выберите, что перенести на копию слоя:|Choose what to include in the layer copy:
@@ -3858,4 +3858,25 @@ Play тяжёлый для устройства: размытие и «Отго�
 Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.|Clean copy keeps only the image on the current frame without keys, effects or deformers.
 Чистая копия|Clean copy
 Цикл ×3|Cycle ×3
+ · макс. {} px| · max {} px
+{} / {} МБ ({}%, потолок {} МБ · формы до {} МБ · Play до {} МБ{})|{} / {} MB ({}%, ceiling {} MB · forms up to {} MB · Play up to {} MB{})
+нагрев устройства|device overheating
+режим энергосбережения|battery saver
+облегчённый профиль памяти|light memory profile
+высокое время компоновки окон|slow window composition
+Сейчас: выключено вручную|Now: turned off manually
+Сейчас: временно отключено ({})|Now: temporarily off ({})
+Сейчас: активно (последнее автоотключение: {})|Now: active (last auto-off: {})
+Сейчас: активно|Now: active
+Сначала выберите слои для привязки|Select layers to bind first
+Связь осей X–Y|X–Y axis link
+Привязка осей|Axis snap
+Только X|X only
+Только Y|Y only
+Проведите здесь, чтобы переместить слой|Drag here to move the layer
+Память текстур GPU|GPU texture memory
+Масштаб миниатюр таймлайна|Timeline thumbnail scale
+Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем|Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets
+Слой «{}» — выберите, что перенести на копию:|Layer “{}” - choose what to carry over to the copy:
+Деформеры и скининг (Mesh / Warp / Пины / Кости)|Deformers and skinning (Mesh / Warp / Pins / Bones)
 """

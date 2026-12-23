@@ -1286,6 +1286,7 @@ void Renderer::setMeshes(const int* ids, const int* counts, int n, const float* 
         }
         vo += static_cast<size_t>(vc) * 4;
         to += static_cast<size_t>(tc) * 3;
+        g.hash = groupfxcache::meshHash(g.verts.data(), g.verts.size(), g.idx.data(), g.idx.size());
         meshes_[ids[i]] = std::move(g);
     }
 }
@@ -2305,7 +2306,18 @@ void Renderer::copyBackdrop() {
     ensureBackdrop();
     glBindFramebuffer(GL_READ_FRAMEBUFFER, curFbo_);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, backdropFbo_);
-    glBlitFramebuffer(0, 0, width_, height_, 0, 0, width_, height_, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (glIsEnabled(GL_SCISSOR_TEST)) {
+        GLint sb[4] = {0, 0, width_, height_};
+        glGetIntegerv(GL_SCISSOR_BOX, sb);
+        const int x0 = std::max(0, static_cast<int>(sb[0]));
+        const int y0 = std::max(0, static_cast<int>(sb[1]));
+        const int x1 = std::min(width_, static_cast<int>(sb[0] + sb[2]));
+        const int y1 = std::min(height_, static_cast<int>(sb[1] + sb[3]));
+        if (x1 > x0 && y1 > y0)
+            glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    } else {
+        glBlitFramebuffer(0, 0, width_, height_, 0, 0, width_, height_, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, curFbo_);
 }
 
@@ -2440,46 +2452,65 @@ bool Renderer::hasGroupEffects(int groupId) const {
 
 // Спринт 50: буфер группы -> проходы эффектов (A -> B, как у слоя). Проходы - на всю цель: рамку группы рендерер не
 // знает, а обрезка кадром (экспорт) действует только при наложении. Возвращает буфер результата (он текущая цель).
-Renderer::Fbo Renderer::runGroupEffects(const Fbo& src, int groupId) {
+Renderer::Fbo Renderer::runGroupEffects(const Fbo& src, int groupId, bool keepFull) {
+    keepFull = keepFull || groupFxKeepFull_;
     const auto fx = effects_.find(groupId);
     if (fx == effects_.end() || fx->second.empty() || !progFx_) return src;
-    // 0.8.39: проходы - только в рамке содержимого группы + охват цепочки (GroupFxBounds.h); рамку не знаем - на всю цель
-    ScreenRect work;
+    // 0.8.39 / 0.8.40: проходы и предварительная очистка FBO - только в рамке содержимого группы + охват цепочки
+    // (GroupFxBounds.h); полноэкранная очистка нужна только последнему буферу при сохранении в кэш групп ([keepFull]).
+    ScreenRect work, clearArea;
     bool empty = false;
-    const bool limited = groupFxRect(groupId, work, empty);
+    const bool limited = groupSubtreeRect(groupFxBegin_, groupFxEnd_, groupId, work, clearArea, empty);
     if (limited && empty) { ++stats_.scissoredFx; return src; }   // содержимого в цели нет: эффекты с охватом дают нули
-    int box[4] = {0, 0, width_, height_};
-    const bool boxed = limited && scissorBox(work, height_, box) &&
+    int box[4] = {0, 0, width_, height_}, cbox[4] = {0, 0, width_, height_};
+    const bool boxed = limited && scissorBox(work, height_, box) && scissorBox(clearArea, height_, cbox) &&
                        !(box[0] <= 0 && box[1] <= 0 && box[2] >= width_ && box[3] >= height_);
     if (boxed) ++stats_.scissoredFx;
     glDisable(GL_SCISSOR_TEST);
     Fbo a = src;
-    for (const auto& e : fx->second) {
-        if (boxed) glDisable(GL_SCISSOR_TEST);   // буфер очищается целиком: вне рамки - нули (кэш группы, наложение)
+    const size_t passCount = fx->second.size();
+    for (size_t pi = 0; pi < passCount; ++pi) {
+        const auto& e = fx->second[pi];
+        const bool fullClearThisPass = keepFull && (pi + 1 == passCount);
+        if (boxed && !fullClearThisPass) {
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(cbox[0], cbox[1], cbox[2], cbox[3]);
+        } else {
+            glDisable(GL_SCISSOR_TEST);
+        }
         Fbo b = acquireFbo();
         if (boxed) { glEnable(GL_SCISSOR_TEST); glScissor(box[0], box[1], box[2], box[3]); }
         runEffect(a.tex, e.data());
         releaseFbo(a);
         a = b;
         ++stats_.fxPasses;
+        ++stats_.groupFxPasses;
     }
     restoreCanvasScissor();
     return a;
 }
 
-// 0.8.39: рамка содержимого группы [groupId] (поддерево scene_[groupFxBegin_ .. groupFxEnd_]) плюс охват её цепочки.
-// false - ограничить нельзя (Warp/перспектива/турбулентность внутри, эффект на весь кадр): проходы на всю цель.
 bool Renderer::groupFxRect(int groupId, ScreenRect& out, bool& empty) {
+    ScreenRect clearOut;
+    return groupSubtreeRect(groupFxBegin_, groupFxEnd_, groupId, out, clearOut, empty);
+}
+
+// 0.8.40: единый расчёт экранной рамки поддерева группы [begin..end]: для группы с эффектами ([fxGroupId] >= 0) включает
+// охват её цепочки, для обычной изолированной группы / копии «Отголосков кадров» / маскируемой группы - охват 0.
+bool Renderer::groupSubtreeRect(size_t begin, size_t end, int fxGroupId, ScreenRect& out, ScreenRect& clearOut, bool& empty) {
     empty = false;
-    const size_t begin = groupFxBegin_, end = groupFxEnd_;
-    if (end <= begin || end > scene_.size() || scene_[begin].layerId != groupId) return false;
-    const auto gfx = effects_.find(groupId);
-    if (gfx == effects_.end()) return false;
+    if (end <= begin || end > scene_.size()) return false;
     std::vector<const float*>& chain = fxChain_;
-    chain.clear();
-    for (const auto& e : gfx->second) chain.push_back(e.data());
-    const float reach = chainReach(chain.data(), static_cast<int>(chain.size()));
-    if (reach < 0.f) return false;
+    float reach = 0.f;
+    if (fxGroupId >= 0) {
+        if (scene_[begin].layerId != fxGroupId) return false;
+        const auto gfx = effects_.find(fxGroupId);
+        if (gfx == effects_.end()) return false;
+        chain.clear();
+        for (const auto& e : gfx->second) chain.push_back(e.data());
+        reach = chainReach(chain.data(), static_cast<int>(chain.size()));
+        if (reach < 0.f) return false;
+    }
     float va[6];
     viewAffine(va);
     const float sc = std::sqrt(va[0] * va[0] + va[1] * va[1]);
@@ -2512,7 +2543,10 @@ bool Renderer::groupFxRect(int groupId, ScreenRect& out, bool& empty) {
         }
         groupbounds::addLeaf(acc, va, c.m, unknown, mv, mn, 4, lr);
     }
-    return groupbounds::workRect(acc, reach * sc, static_cast<float>(width_), static_cast<float>(height_), out, empty);
+    const float W = static_cast<float>(width_), H = static_cast<float>(height_);
+    if (!groupbounds::workRect(acc, reach * sc, W, H, out, empty)) return false;
+    clearOut = empty ? ScreenRect{} : groupbounds::clearRect(out, reach * sc + acc.extra, W, H);
+    return true;
 }
 
 // Слой с эффектами: слой -> FBO A, затем каждый эффект читает A и пишет в B (A и B меняются местами),
@@ -2534,7 +2568,7 @@ void Renderer::drawLayer(const Item& it, float opacity, int blend, bool clipMode
     const float reach = chainReach(chain.data(), static_cast<int>(chain.size()));
     const bool deformed = meshes_.count(it.layerId) || warps_.count(it.layerId) || persps_.count(it.layerId) || turbs_.count(it.layerId);
     // Кэш результата: та же сцена и вид - без проходов эффектов; во время жеста камеры - с преобразованием вида.
-    const bool cacheable = fxCacheEnabled() && !deformed && reach >= 0.f && !fxcache::onionGhost(it.layerId);   // 0.3.5: призраки кальки - без кэша
+    const bool cacheable = fxCacheEnabled() && !deformed && reach >= 0.f && !fxcache::onionGhost(it.layerId) && !fxcache::echoCopy(it.layerId);   // 0.3.5 / 0.8.40: калька и копии «Отголосков» - без кэша
     const uint64_t fxKey = cacheable ? fxContentKey(it, fx->second) : 0;
     if (cacheable && drawFxFromCache(it, va, reach, opacity, blend, fxKey)) return;
     const float W = static_cast<float>(width_), H = static_cast<float>(height_);
@@ -2929,11 +2963,7 @@ uint64_t Renderer::subtreeHash(size_t begin, size_t end, int& layers, bool& hasM
         const auto w = warps_.find(id);
         if (w != warps_.end()) h = mixFloats(h, w->second.data(), w->second.size());
         const auto m = meshes_.find(id);
-        if (m != meshes_.end()) {
-            h = mixFloats(h, m->second.verts.data(), m->second.verts.size());
-            h = mix(h, m->second.idx.size());
-            for (GLushort ix : m->second.idx) h = mixInt(h, ix);
-        }
+        if (m != meshes_.end()) h = mix(h, m->second.hash);
         const auto p = persps_.find(id);
         if (p != persps_.end()) h = mixFloats(h, p->second.data(), p->second.size());
         const auto t = turbs_.find(id);
@@ -3084,16 +3114,19 @@ bool Renderer::drawFrame() {
             Frame f{isolated, it.opacity, it.blend, curFbo_, {}, mflags};
             f.fx = groupFx;
             f.begin = i;   // 0.8.39: рамка содержимого для проходов эффектов группы
+            size_t e = i;
+            if (isolated) {
+                for (int depth = 0; e < n; ++e) {
+                    if (scene_[e].op == kBeginGroup) ++depth;
+                    else if (scene_[e].op == kEndGroup && --depth == 0) break;
+                }
+                f.end = e;
+            }
             // ключ - у каждой группы, чтобы номера появлений одинаковых id не зависели от того, что взято из кэша
             const uint64_t key = groupCacheOn ? groupKey(it.layerId) : 0;
             // 0.8.34: группа с эффектами тоже кэшируется - сохраняется результат ПОСЛЕ эффектов (GroupFxCachePolicy.h)
             if (groupfxcache::cacheable(isolated && groupCacheOn, groupFx)) {
                 // Пакет 27: неизменное поддерево берётся из сохранённого FBO, содержимое не перерисовывается.
-                size_t e = i;
-                for (int depth = 0; e < n; ++e) {
-                    if (scene_[e].op == kBeginGroup) ++depth;
-                    else if (scene_[e].op == kEndGroup && --depth == 0) break;
-                }
                 int layers = 0;
                 bool hasMask = false;
                 uint64_t hash = e < n ? subtreeHash(i, e, layers, hasMask) : 0;
@@ -3128,7 +3161,36 @@ bool Renderer::drawFrame() {
                     f.missingBefore = stats_.missing;
                 }
             }
-            if (isolated) f.fbo = acquireFbo();  // делает FBO текущей целью
+            if (isolated) {
+                // 0.8.40: все изолированные группы (эффекты, копии «Отголосков кадров», режимы наложения, полупрозрачность,
+                // группы под маской) ограничивают очистку FBO и итоговое наложение своей экранной рамкой [f.work]
+                if (e < n && maskpolicy::composites(mflags)) {
+                    bool groupEmpty = false;
+                    if (groupSubtreeRect(i, e, groupFx ? it.layerId : -1, f.work, f.clearArea, groupEmpty)) {
+                        if (groupEmpty && !f.keep) {
+                            if (mflags & kFlagMasked) {
+                                if (!masks.empty()) { releaseFbo(masks.back()); masks.pop_back(); }
+                            }
+                            ++stats_.culled;
+                            i = e;
+                            continue;
+                        }
+                        int gb[4] = {0, 0, width_, height_}, gcb[4] = {0, 0, width_, height_};
+                        if (!groupEmpty && scissorBox(f.work, height_, gb) && scissorBox(f.clearArea, height_, gcb) &&
+                            !(gb[0] <= 0 && gb[1] <= 0 && gb[2] >= width_ && gb[3] >= height_)) {
+                            f.boxed = true;
+                            ++stats_.scissoredGroups;
+                            if (!f.keep || groupFx) {
+                                glEnable(GL_SCISSOR_TEST);
+                                glScissor(gcb[0], gcb[1], gcb[2], gcb[3]);
+                            }
+                        }
+                    }
+                }
+                if (!f.boxed || (f.keep && !groupFx)) glDisable(GL_SCISSOR_TEST);
+                f.fbo = acquireFbo();  // делает FBO текущей целью
+                restoreCanvasScissor();
+            }
             stack.push_back(f);
 
         } else if (it.op == kEndGroup) {
@@ -3140,32 +3202,50 @@ bool Renderer::drawFrame() {
                 bindTarget(f.parentFbo);
                 masks.push_back(f.fbo);
             } else if (f.isolated) {
+                auto applyGroupCompScissor = [&]() {
+                    if (!f.boxed && !canvasScissorOn_) { glDisable(GL_SCISSOR_TEST); return; }
+                    ScreenRect comp = f.boxed ? f.work : ScreenRect{0.f, 0.f, static_cast<float>(width_), static_cast<float>(height_)};
+                    if (canvasScissorOn_) {
+                        comp.x0 = std::max(comp.x0, canvasScissor_.x0); comp.y0 = std::max(comp.y0, canvasScissor_.y0);
+                        comp.x1 = std::min(comp.x1, canvasScissor_.x1); comp.y1 = std::min(comp.y1, canvasScissor_.y1);
+                    }
+                    int cb[4];
+                    if (!scissorBox(comp, height_, cb)) cb[2] = cb[3] = 0;
+                    glEnable(GL_SCISSOR_TEST);
+                    glScissor(cb[0], cb[1], cb[2], cb[3]);
+                };
                 if (f.fx) {
-                    // спринт 50: эффекты группы над её буфером (до маски: маска режет уже обработанный результат)
-                    groupFxBegin_ = f.begin; groupFxEnd_ = i;   // 0.8.39: проходы - в рамке содержимого (GroupFxBounds.h)
+                    // спринт 50 / 0.8.40: эффекты группы над её буфером в ограниченной рамке
+                    groupFxBegin_ = f.begin; groupFxEnd_ = i;
+                    groupFxKeepFull_ = f.cacheable && f.keep;   // 0.8.40: полная очистка последнего буфера - для кэша групп
                     const Fbo out = runGroupEffects(f.fbo, it.layerId);
+                    groupFxKeepFull_ = false;
                     if ((f.flags & kFlagMasked) && !masks.empty()) {
                         const Fbo m = masks.back();
                         masks.pop_back();
                         bindTarget(out.fbo);
+                        applyGroupCompScissor();
                         multiplyByMask(m, maskpolicy::inverted(f.flags));
                         releaseFbo(m);
                     }
                     bindTarget(f.parentFbo);
+                    applyGroupCompScissor();
                     compositeFbo(out, f.opacity, f.blend);
-                    // 0.8.34: результат эффектов группы - в кэш групп (неизменная группа с размытием на Play не
-                    // пересчитывается); маски у кэшируемой группы нет (eligible)
+                    restoreCanvasScissor();
                     if (!(f.cacheable && keepGroupEntry(f, out))) releaseFbo(out);
                     continue;
                 }
                 if ((f.flags & kFlagMasked) && !masks.empty()) {
                     const Fbo m = masks.back();
                     masks.pop_back();
+                    applyGroupCompScissor();
                     multiplyByMask(m, maskpolicy::inverted(f.flags));   // цель сейчас - FBO этой группы
                     releaseFbo(m);
                 }
                 bindTarget(f.parentFbo);
+                applyGroupCompScissor();
                 compositeFbo(f.fbo, f.opacity, f.blend);
+                restoreCanvasScissor();
                 const bool kept = f.cacheable && keepGroupEntry(f, f.fbo);
                 if (!kept) releaseFbo(f.fbo);
             }

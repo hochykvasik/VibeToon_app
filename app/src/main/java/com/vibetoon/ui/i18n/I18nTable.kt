@@ -3757,7 +3757,7 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Среди выделенных нет новых слоёв с сеткой или костей" to R.string.ui_no_new_mesh_layers_or_bones_among_th,
     "Пробное качание (на входе нет ключей движения)" to R.string.ui_preview_sway_input_has_no_motion_key,
     "Кости скелета (поворот и сдвиг в режиме Animation):" to R.string.ui_skeleton_bones_rotate_and_move_in_an,
-    "«Автопривязка» привязывает слои сама. Для ручной привязки выделите слои заранее в списке слоёв или на таймлайне, либо выберите «Лассо» - затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕." to R.string.ui_auto_bind_binds_layers_automatically,
+    "«Автопривязка» привязывает слои сама. Для ручной привязки выберите слои в списке слоёв, на таймлайне, «Лассо» или точечным выбором - способы можно сочетать. Затем коснитесь кости и нажмите «Привязать (…)». В свойствах кости слой можно подсветить или отвязать кнопкой ✕." to R.string.ui_auto_bind_binds_layers_automatically,
     "В видео нет звуковой дорожки" to R.string.ui_this_video_has_no_audio_track_2,
     "Отвязать слой" to R.string.ui_unbind_layer,
     "Выберите, что перенести на копию слоя:" to R.string.ui_choose_what_to_include_in_the_layer_,
@@ -3766,6 +3766,22 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров." to R.string.ui_clean_copy_keeps_only_the_image_on_t,
     "Чистая копия" to R.string.ui_clean_copy,
     "Цикл ×3" to R.string.ui_cycle_3,
+    "нагрев устройства" to R.string.ui_device_overheating,
+    "режим энергосбережения" to R.string.ui_battery_saver,
+    "облегчённый профиль памяти" to R.string.ui_light_memory_profile,
+    "высокое время компоновки окон" to R.string.ui_slow_window_composition,
+    "Сейчас: выключено вручную" to R.string.ui_now_turned_off_manually,
+    "Сейчас: активно" to R.string.ui_now_active,
+    "Сначала выберите слои для привязки" to R.string.ui_select_layers_to_bind_first,
+    "Связь осей X–Y" to R.string.ui_x_y_axis_link,
+    "Привязка осей" to R.string.ui_axis_snap,
+    "Только X" to R.string.ui_x_only,
+    "Только Y" to R.string.ui_y_only,
+    "Проведите здесь, чтобы переместить слой" to R.string.ui_drag_here_to_move_the_layer,
+    "Память текстур GPU" to R.string.ui_gpu_texture_memory,
+    "Масштаб миниатюр таймлайна" to R.string.ui_timeline_thumbnail_scale,
+    "Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем" to R.string.ui_scales_timeline_thumbnails_and_row_h,
+    "Деформеры и скининг (Mesh / Warp / Пины / Кости)" to R.string.ui_deformers_and_skinning_mesh_warp_pin,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -3876,6 +3892,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Пустой\\ кадр:\\ создан\\ новый\\ рисунок\\ на\\ кадре\\ (.+?)\\ \\-\\ рисуйте\$" to R.string.ui_empty_frame_a_new_drawing_was_create,
     "^Warp/Perspective\\ записаны\\ в\\ ключ\\ узла:\\ слоёв\\ и\\ групп\\ (.+?)\$" to R.string.ui_warp_perspective_recorded_into_the_n,
     "^Нет\\ шрифтов:\\ (.+?)\\ \\-\\ текст\\ покажется\\ шрифтом\\ по\\ умолчанию\$" to R.string.ui_missing_fonts_the_text_will_use_the_,
+    "^(.+?)\\ /\\ (.+?)\\ МБ\\ \\((.+?)%,\\ потолок\\ (.+?)\\ МБ\\ ·\\ формы\\ до\\ (.+?)\\ МБ\\ ·\\ Play\\ до\\ (.+?)\\ МБ(.+?)\\)\$" to R.string.ui_mb_ceiling_mb_forms_up_to_mb_play_up,
     "^Редактирование\\ «(.+?)»:\\ правки\\ видны\\ во\\ всех\\ экземплярах\$" to R.string.ui_editing_changes_show_in_all_instance,
     "^Слой\\ «(.+?)»\\ стал\\ маской:\\ видно\\ там,\\ где\\ он\\ непрозрачный\$" to R.string.ui_layer_became_a_mask_visible_where_it,
     "^Видео\\ (.+?)×(.+?),\\ (.+?)\\ кадров,\\ со\\ звуком\\ \\(AAC,\\ стерео\\ 44,1\\ кГц\\)\$" to R.string.ui_video_frames_with_sound_aac_stereo_4,
@@ -3899,9 +3916,11 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Экспорт\\ остановлен:\\ ошибка\\ построения\\ кадра\\ (.+?)\$" to R.string.ui_export_stopped_frame_could_not_be_bu,
     "^PSD\\ «(.+?)»\\ вставлен\\ как\\ покадровый\\ слой:\\ кадров\\ (.+?)\$" to R.string.ui_psd_inserted_as_a_frame_by_frame_lay_2,
     "^Цикл:\\ повторов\\ (.+?),\\ рисунки\\ связаны\\ с\\ исходными\$" to R.string.ui_cycle_repeats_drawings_are_linked_to,
+    "^Сейчас:\\ активно\\ \\(последнее\\ автоотключение:\\ (.+?)\\)\$" to R.string.ui_now_active_last_auto_off,
     "^(.+?)\\ КБ\\.\\ Сохранено\\ в\\ папку\\ проекта\\ и\\ в\\ галерею\\.\$" to R.string.ui_kb_saved_to_the_project_folder_and_t,
     "^Пин\\ (.+?):\\ тяните\\ его,\\ рисунок\\ следует\\ за\\ точкой\$" to R.string.ui_pin_drag_it_the_drawing_follows_the_,
     "^SVG\\ очень\\ сложный:\\ перенесены\\ первые\\ (.+?)\\ фигур\$" to R.string.ui_the_svg_is_very_complex_the_first_sh,
+    "^Слой\\ «(.+?)»\\ —\\ выберите,\\ что\\ перенести\\ на\\ копию:\$" to R.string.ui_layer_choose_what_to_carry_over_to_t,
     "^Точка\\ удалена,\\ сетка\\ перестроена\\ \\((.+?)\\ вершин\\)\$" to R.string.ui_point_deleted_mesh_rebuilt_vertices,
     "^Добавлено:\\ (.+?)\\.\\ Проект\\ продлён\\ до\\ конца\\ звука\$" to R.string.ui_added_project_extended_to_the_end_of,
     "^Устройство\\ не\\ кодирует\\ (.+?)×(.+?)\\ \\((.+?)\\):\\ видео\\ будет\\ (.+?)×(.+?)\$" to R.string.ui_the_device_cannot_encode_the_video_w,
@@ -3971,6 +3990,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Вставлено\\ рисунков:\\ (.+?)\\ с\\ кадра\\ (.+?)\$" to R.string.ui_drawings_pasted_from_frame,
     "^Сейчас\\ не\\ на\\ экране:\\ «(.+?)»\\ \\((.+?)\\)\\ \\-\\ (.+?)\$" to R.string.ui_not_on_screen_now,
     "^(.+?)\\ ·\\ проект\\ укорочен\\ до\\ (.+?)\\ кадров\$" to R.string.ui_project_shortened_to_frames,
+    "^Сейчас:\\ временно\\ отключено\\ \\((.+?)\\)\$" to R.string.ui_now_temporarily_off,
     "^(.+?):\\ текстур\\ (.+?)\\ \\((.+?)\\ МБ\\)\\.\\ Выделено:\\ (.+?)\$" to R.string.ui_textures_mb_selected,
     "^Переход\\ к\\ следующему\\ ключу:\\ (.+?)\$" to R.string.ui_transition_to_the_next_key,
     "^Добавлен\\ слой\\ «(.+?)»\\ \\(выбрано:\\ (.+?)\\)\$" to R.string.ui_added_layer_selected,
@@ -4149,6 +4169,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Новый\\ кадр:\\ (.+?)\$" to R.string.ui_new_frame,
     "^Выделено:\\ (.+?)\\ ✕\$" to R.string.ui_selected_3,
     "^Код\\ (.+?)\\ ·\\ кисть\$" to R.string.ui_code_brush,
+    "^\\ ·\\ макс\\.\\ (.+?)\\ px\$" to R.string.ui_max_px,
     "^(.+?)\\ \\(позиция\\ (.+?)\\)\$" to R.string.ui_position,
     "^Добавлено:\\ (.+?)\$" to R.string.ui_added,
     "^«(.+?)»\\ с\\ кадра\\ (.+?)\$" to R.string.ui_from_frame,
@@ -4164,14 +4185,14 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Длина:\\ (.+?)\\ px\$" to R.string.ui_length_px,
     "^Маркеров:\\ (.+?)\$" to R.string.ui_markers_2,
     "^(.+?)\\ кадров\\ ·\\ (.+?)\$" to R.string.ui_frames_3,
+)
+
+private fun templates1(): Array<Pair<String, Int>> = arrayOf(
     "^На\\ пути\\ «(.+?)»\$" to R.string.ui_on_path_2,
     "^Проектов:\\ (.+?)\$" to R.string.ui_projects_2,
     "^Шаг\\ (.+?)\\ из\\ (.+?):\\ (.+?)\$" to R.string.ui_step_of_2,
     "^Перелёт:\\ \\+(.+?)\$" to R.string.ui_overshoot_2,
     "^Кадр\\ (.+?)\\ ·\\ с\\ (.+?)\$" to R.string.ui_frame_from,
-)
-
-private fun templates1(): Array<Pair<String, Int>> = arrayOf(
     "^Кадр\\ (.+?)\\ из\\ (.+?)\$" to R.string.ui_frame_of,
     "^Удалено:\\ (.+?)\$" to R.string.ui_deleted,
     "^Выбрано:\\ (.+?)\$" to R.string.ui_selected,
@@ -4219,7 +4240,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7472).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7504).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
