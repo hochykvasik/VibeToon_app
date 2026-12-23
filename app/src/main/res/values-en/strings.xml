@@ -4172,7 +4172,7 @@
     <string name="ui_layer_unbound_from">Layer “{}” unbound from “{}”</string>
     <string name="ui_preview_sway_input_has_no_motion_key">Preview sway (input has no motion keys yet)</string>
     <string name="ui_skeleton_bones_rotate_and_move_in_an">Skeleton bones (rotate and move in Animation mode):</string>
-    <string name="ui_auto_bind_binds_layers_automatically">“Auto bind” binds layers automatically. For manual binding, select layers beforehand in the layer list or on the timeline, or pick “Lasso” - then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.</string>
+    <string name="ui_auto_bind_binds_layers_automatically">“Auto bind” binds layers automatically. For manual binding, select layers in the layer list, on the timeline, with “Lasso” or point select - the methods can be combined. Then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.</string>
     <string name="ui_this_video_has_no_audio_track_2">This video has no audio track</string>
     <string name="ui_unbind_layer">Unbind layer</string>
     <string name="ui_choose_what_to_include_in_the_layer_">Choose what to include in the layer copy:</string>
@@ -4181,4 +4181,25 @@
     <string name="ui_clean_copy_keeps_only_the_image_on_t">Clean copy keeps only the image on the current frame without keys, effects or deformers.</string>
     <string name="ui_clean_copy">Clean copy</string>
     <string name="ui_cycle_3">Cycle ×3</string>
+    <string name="ui_max_px"> · max {} px</string>
+    <string name="ui_mb_ceiling_mb_forms_up_to_mb_play_up">{} / {} MB ({}%, ceiling {} MB · forms up to {} MB · Play up to {} MB{})</string>
+    <string name="ui_device_overheating">device overheating</string>
+    <string name="ui_battery_saver">battery saver</string>
+    <string name="ui_light_memory_profile">light memory profile</string>
+    <string name="ui_slow_window_composition">slow window composition</string>
+    <string name="ui_now_turned_off_manually">Now: turned off manually</string>
+    <string name="ui_now_temporarily_off">Now: temporarily off ({})</string>
+    <string name="ui_now_active_last_auto_off">Now: active (last auto-off: {})</string>
+    <string name="ui_now_active">Now: active</string>
+    <string name="ui_select_layers_to_bind_first">Select layers to bind first</string>
+    <string name="ui_x_y_axis_link">X–Y axis link</string>
+    <string name="ui_axis_snap">Axis snap</string>
+    <string name="ui_x_only">X only</string>
+    <string name="ui_y_only">Y only</string>
+    <string name="ui_drag_here_to_move_the_layer">Drag here to move the layer</string>
+    <string name="ui_gpu_texture_memory">GPU texture memory</string>
+    <string name="ui_timeline_thumbnail_scale">Timeline thumbnail scale</string>
+    <string name="ui_scales_timeline_thumbnails_and_row_h">Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets</string>
+    <string name="ui_layer_choose_what_to_carry_over_to_t">Layer “{}” - choose what to carry over to the copy:</string>
+    <string name="ui_deformers_and_skinning_mesh_warp_pin">Deformers and skinning (Mesh / Warp / Pins / Bones)</string>
 </resources>

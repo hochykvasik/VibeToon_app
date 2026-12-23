@@ -289,6 +289,22 @@ object PhysMath {
         return ParamPadMath.clamp01(if (d > 0f) b + m else b - m)
     }
 
+    /**
+     * 0.8.40: плавное насыщение отставания звена перед пределом ±[lim] ([LAG_MAX]): до колена [SOFT_KNEE]·[lim] идёт
+     * линейно 1:1 (обычные движения не меняются вообще), дальше плавно тормозит по экспоненте без жёсткого удара в упор,
+     * чтобы следующее звено цепочки не получало ступеньку ускорения.
+     */
+    fun softLag(v: Float, lim: Float = LAG_MAX): Float {
+        if (!v.isFinite()) return 0f
+        if (lim <= 0f) return 0f
+        val a = kotlin.math.abs(v)
+        val knee = SOFT_KNEE * lim
+        if (a <= knee) return v
+        val span = lim - knee
+        val m = if (a - knee > 16f * span) lim else knee + span * (1f - kotlin.math.exp(-(a - knee) / span))
+        return if (v >= 0f) m else -m
+    }
+
     /** Номер звена выхода: −1 или за краем - последнее. */
     fun segOf(o: PhysOut, n: Int): Int = if (o.seg < 0 || o.seg >= n) n - 1 else o.seg
 
@@ -389,8 +405,19 @@ object PhysCore {
             x += vx * dt; y += vy * dt
             if (!(x.isFinite() && y.isFinite() && vx.isFinite() && vy.isFinite())) { x = 0f; y = 0f; vx = 0f; vy = 0f }
             val lim = PhysMath.LAG_MAX
-            if (x > lim) { x = lim; if (vx > 0f) vx = 0f } else if (x < -lim) { x = -lim; if (vx < 0f) vx = 0f }
-            if (y > lim) { y = lim; if (vy > 0f) vy = 0f } else if (y < -lim) { y = -lim; if (vy < 0f) vy = 0f }
+            val knee = PhysMath.SOFT_KNEE * lim
+            if (kotlin.math.abs(x) > knee) {
+                val sx = PhysMath.softLag(x, lim)
+                if (x > 0f && vx > 0f) vx *= ((lim - sx) / (lim - knee)).coerceIn(0f, 1f)
+                else if (x < 0f && vx < 0f) vx *= ((lim + sx) / (lim - knee)).coerceIn(0f, 1f)
+                x = sx
+            }
+            if (kotlin.math.abs(y) > knee) {
+                val sy = PhysMath.softLag(y, lim)
+                if (y > 0f && vy > 0f) vy *= ((lim - sy) / (lim - knee)).coerceIn(0f, 1f)
+                else if (y < 0f && vy < 0f) vy *= ((lim + sy) / (lim - knee)).coerceIn(0f, 1f)
+                y = sy
+            }
             st[o + 2] = fx; st[o + 3] = fy; st[o + 4] = pvx; st[o + 5] = pvy
             st[o + 6] = x; st[o + 7] = y; st[o + 8] = vx; st[o + 9] = vy
             // видимое положение звена - родитель следующего
@@ -1002,7 +1029,8 @@ object PhysEdit {
     fun preset(g: PhysGroup, kind: Int): PhysGroup = when (kind) {
         0 -> g.copy(segs = listOf(PhysSeg(0.30f, 0.25f, 1f, 1f), PhysSeg(0.22f, 0.25f, 1.2f, 0.85f)))
         1 -> g.copy(segs = listOf(PhysSeg(0.70f, 0.45f, 0.8f, 1f)))
-        else -> g.copy(segs = listOf(PhysSeg(0.20f, 0.35f, 1f, 0.6f), PhysSeg(0.18f, 0.35f, 1f, 0.6f), PhysSeg(0.16f, 0.35f, 1.1f, 0.6f)))
+        // 0.8.40: прогрессивный 3-звенный каскад «Тяжёлая» (от корня к кончику: мягче жёсткость и плавное затухание без раскачки)
+        else -> g.copy(segs = listOf(PhysSeg(0.26f, 0.52f, 0.85f, 0.80f), PhysSeg(0.21f, 0.48f, 0.90f, 0.72f), PhysSeg(0.17f, 0.45f, 0.95f, 0.65f)))
     }.clean()
 }
 

@@ -129,50 +129,19 @@ fun DuplicateAnimationDialog(vm: MainViewModel) {
     val ask by vm.duplicateAsk.collectAsStateWithLifecycle()
     val target = ask ?: return
     val info = androidx.compose.runtime.remember(target.first) { vm.duplicateLayerInfo(target.first) }
+    val layerTitle = androidx.compose.runtime.remember(target.first) { vm.layerNameOrNull(target.first) ?: "" }
     var withAnim by androidx.compose.runtime.remember(target.first) { androidx.compose.runtime.mutableStateOf(info.first) }
     var withFx by androidx.compose.runtime.remember(target.first) { androidx.compose.runtime.mutableStateOf(info.second) }
     var withDef by androidx.compose.runtime.remember(target.first) { androidx.compose.runtime.mutableStateOf(info.third) }
-    AlertDialog(
+    com.vibetoon.ui.shell.AdaptiveDialog(
         onDismissRequest = { vm.answerDuplicate(null) },
-        title = { Text("Дублировать слой") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Выберите, что перенести на копию слоя:", fontSize = 13.sp)
-                if (info.first) androidx.compose.foundation.layout.Row(
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withAnim = !withAnim }
-                ) {
-                    androidx.compose.material3.Checkbox(checked = withAnim, onCheckedChange = { withAnim = it })
-                    Text("Ключи анимации", fontSize = 13.sp)
-                }
-                if (info.second) androidx.compose.foundation.layout.Row(
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withFx = !withFx }
-                ) {
-                    androidx.compose.material3.Checkbox(checked = withFx, onCheckedChange = { withFx = it })
-                    Text("Эффекты слоя", fontSize = 13.sp)
-                }
-                if (info.third) androidx.compose.foundation.layout.Row(
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withDef = !withDef }
-                ) {
-                    androidx.compose.material3.Checkbox(checked = withDef, onCheckedChange = { withDef = it })
-                    Text("Деформеры (Mesh / Warp / Пины)", fontSize = 13.sp)
-                }
-                Text("Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-            }
-        },
-        dismissButton = {
-            Row {
-                TextButton({ vm.answerDuplicate(null) }) { Text("Отмена") }
-                TextButton({
-                    vm.setPendingDuplicateOptions(com.vibetoon.domain.anim.LayerClone.Options.CLEAN)
-                    vm.answerDuplicate(false)
-                }) { Text("Чистая копия") }
-            }
-        },
-        confirmButton = {
+        title = "Дублировать слой",
+        buttons = {
+            TextButton({ vm.answerDuplicate(null) }) { Text("Отмена") }
+            TextButton({
+                vm.setPendingDuplicateOptions(com.vibetoon.domain.anim.LayerClone.Options.CLEAN)
+                vm.answerDuplicate(false)
+            }) { Text("Чистая копия") }
             TextButton({
                 val a = info.first && withAnim
                 val f = info.second && withFx
@@ -182,5 +151,32 @@ fun DuplicateAnimationDialog(vm: MainViewModel) {
                 else vm.answerDuplicate(a)
             }) { Text("Дублировать") }
         }
-    )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Слой «$layerTitle» — выберите, что перенести на копию:", fontSize = 13.sp)
+            if (info.first) androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withAnim = !withAnim }
+            ) {
+                androidx.compose.material3.Checkbox(checked = withAnim, onCheckedChange = { withAnim = it })
+                Text("Ключи анимации", fontSize = 13.sp)
+            }
+            if (info.second) androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withFx = !withFx }
+            ) {
+                androidx.compose.material3.Checkbox(checked = withFx, onCheckedChange = { withFx = it })
+                Text("Эффекты слоя", fontSize = 13.sp)
+            }
+            if (info.third) androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withDef = !withDef }
+            ) {
+                androidx.compose.material3.Checkbox(checked = withDef, onCheckedChange = { withDef = it })
+                Text("Деформеры и скининг (Mesh / Warp / Пины / Кости)", fontSize = 13.sp)
+            }
+            Text("Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        }
+    }
 }

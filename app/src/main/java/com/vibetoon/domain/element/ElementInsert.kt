@@ -289,14 +289,56 @@ object ElementInsert {
             if (kids.isNotEmpty()) stack[if (p == StackOrder.ROOT) rootId else idMap.getValue(p)] = kids
         }
 
-        // ---- ключи и base
-        // 0.8.39: эффекты камеры элемента (если были на слое «Камера») переносятся на корневую группу элемента rootId
+        // ---- ключи, эффекты и base
+        // 0.8.39 / 0.8.40: эффекты нормализуются по слотам ДО переноса дорожек, чтобы переназначенные слоты (и эффекты
+        // камеры элемента, перенесённые на корневую группу rootId) сохранили 100 % своих ключей (в т.ч. MovePath).
         val camFxOwner = cameras.firstOrNull { src.fx[it]?.isNotEmpty() == true }
         val mTrack: (Int) -> Int? = { id -> idMap[id] }
         val mFxOwner: (Int) -> Int? = { id -> idMap[id] ?: if (camFxOwner != null && id == camFxOwner) rootId else null }
+        val fx = LinkedHashMap<Int, List<com.vibetoon.domain.anim.Effect>>()
+        val fxSlotRemap = HashMap<Pair<Int, Int>, Pair<Int, Int>>()
+        val pendingFx = LinkedHashMap<Int, MutableList<Pair<Int, com.vibetoon.domain.anim.Effect>>>()
+        for ((k, list) in src.fx) {
+            val nid = mFxOwner(k) ?: continue
+            val bucket = pendingFx.getOrPut(nid) { ArrayList() }
+            for (e in list) {
+                val mapped = if (e.cells == null) e else e.copy(cells = e.cells.mapTo(LinkedHashSet()) { c -> fileMap[c] ?: c })
+                bucket += k to mapped
+            }
+        }
+        for ((nid, pairs) in pendingFx) {
+            // если на один nid слились два источника (например, root и камера), дубликаты слотов сбрасываются для переназначения
+            val seenSlots = HashSet<Int>()
+            val prepared = pairs.map { (_, e) ->
+                if (e.slot in 0 until EffectTracks.SLOTS && seenSlots.add(e.slot)) e else e.copy(slot = -1)
+            }
+            val normalized = EffectTracks.assignSlots(prepared)
+            for (i in normalized.indices) {
+                val oldOwner = pairs[i].first
+                val oldSlot = pairs[i].second.slot.let { if (it in 0 until EffectTracks.SLOTS) it else i }
+                fxSlotRemap[oldOwner to oldSlot] = nid to normalized[i].slot
+            }
+            if (normalized.isNotEmpty()) fx[nid] = normalized
+        }
+        fun remapAnyTrackId(id: Int): Int? {
+            if (id < 0) {
+                val v = -1L - id
+                val per = (EffectTracks.SLOTS * EffectTracks.PARAMS).toLong()
+                val oldOwner = (v / per).toInt()
+                val rest = (v % per).toInt()
+                val oldSlot = rest / EffectTracks.PARAMS
+                val param = rest % EffectTracks.PARAMS
+                val mapped = fxSlotRemap[oldOwner to oldSlot]
+                if (mapped != null) {
+                    val (n, newSlot) = mapped
+                    return if (n > EffectTracks.MAX_LAYER) null else EffectTracks.id(n, newSlot, param)
+                }
+            }
+            return remapTrackId(id, if (id < 0) mFxOwner else mTrack)
+        }
         val base = HashMap<Int, LayerTransform>()
         for ((id, t) in src.base) {
-            val nid = remapTrackId(id, if (id < 0) mFxOwner else mTrack) ?: continue
+            val nid = remapAnyTrackId(id) ?: continue
             base[nid] = if (id in idMap && fromPsd(id)) scaled(t) else t
         }
         // корневая группа ставит центр холста элемента в центр холста проекта (если размеры разные)
@@ -305,11 +347,12 @@ object ElementInsert {
         if (offX != 0f || offY != 0f) base[rootId] = LayerTransform(dx = offX, dy = offY)
         val tracks = HashMap<Int, AnimationTrack>()
         for ((id, tr) in src.tracks) {
-            val nid = remapTrackId(id, if (id < 0) mFxOwner else mTrack) ?: continue
+            val nid = remapAnyTrackId(id) ?: continue
             val keys = if (id in idMap && fromPsd(id)) tr.keys.map { it.copy(dx = it.dx * s, dy = it.dy * s) } else tr.keys
             tracks[nid] = AnimationTrack(nid, keys)
         }
-        val duration = dst.meta.durationFrames
+        // 0.8.40: если элемент длиннее целевого проекта, длительность расширяется до конца элемента (анимация, маркеры и плашки не режутся)
+        val duration = maxOf(dst.meta.durationFrames, src.meta.durationFrames).coerceAtLeast(1)
         fun <V> byNode(src0: Map<Int, V>): Map<Int, V> { val out = LinkedHashMap<Int, V>(); for ((k, v) in src0) idMap[k]?.let { out[it] = v }; return out }
         // 0.8.34: плашка «до конца элемента» в более длинном проекте - до конца проекта (см. [fitClip])
         val clips = LinkedHashMap<Int, Clip>()
@@ -335,14 +378,6 @@ object ElementInsert {
             val n = idMap[id] ?: continue
             anchors[n] = if (fromPsd(id)) GroupDeformationAnchor(fit.applyX(a.x, a.y), fit.applyY(a.x, a.y), a.width * s, a.height * s) else a
         }
-        val fx = LinkedHashMap<Int, List<com.vibetoon.domain.anim.Effect>>()
-        for ((k, list) in src.fx) {
-            val nid = mFxOwner(k) ?: continue
-            val normalized = EffectTracks.assignSlots(list.map { e ->
-                if (e.cells == null) e else e.copy(cells = e.cells.mapTo(LinkedHashSet()) { c -> fileMap[c] ?: c })
-            })
-            if (normalized.isNotEmpty()) fx[nid] = normalized
-        }
         val meshCells = byNode(src.meshCells).mapValues { (_, f) -> fileMap[f] ?: f }
 
         // ---- 2D-контроллеры, папки, физика
@@ -362,14 +397,17 @@ object ElementInsert {
         }
 
         val fragment = ProjectData(
-            meta = dst.meta,
+            meta = dst.meta.copy(durationFrames = duration),
             base = base, tracks = tracks, media = newMedia, clips = clips, links = links, bones = bones, regroup = regroup,
             warps = src.warps.mapNotNullTo(LinkedHashSet()) { idMap[it] },
             meshes = byNode(src.meshes),
             persps = src.persps.mapNotNullTo(LinkedHashSet()) { idMap[it] },
             skins = skins, turbs = byNode(src.turbs), fx = fx, pins = byNode(src.pins), layerProps = props,
             groupDeformationAnchors = anchors, warpGridSizes = byNode(src.warpGridSizes), denseWarps = byNode(src.denseWarps),
-            pivots = pivots, stackOrder = stack, meshCells = meshCells, meshDrafts = byNode(src.meshDrafts),
+            pivots = pivots, stackOrder = stack,
+            markers = src.markers.filter { it in 0 until duration }.distinct(),
+            markerNames = src.markerNames.filterKeys { it in 0 until duration },
+            meshCells = meshCells, meshDrafts = byNode(src.meshDrafts),
             paramPads = pads, paramFolders = folders, padPhysics = physics
         )
         return Plan(rootId, newMedia[0].name, fragment, copies, bakes, idMap, padMap, folderMap, physMap, lostNames.size, lostNames, notDrawn.coerceAtLeast(0))
@@ -401,8 +439,15 @@ object ElementInsert {
             item.cells.isNotEmpty() -> file(item.file, false)
             else -> file(item.file, needsFile && !regenerable)
         }
+        val pathBounds = if (item.kind == MediaKind.PATH && (item.w <= 0f || item.h <= 0f)) {
+            PathLayerMath.pathOfCached(item.vectors)?.let { PathLayerMath.bounds(it, 8f) }
+        } else null
         return item.copy(
             id = nid, file = f, cells = cells,
+            x = pathBounds?.get(0) ?: item.x,
+            y = pathBounds?.get(1) ?: item.y,
+            w = pathBounds?.get(2) ?: item.w,
+            h = pathBounds?.get(3) ?: item.h,
             symRef = if (item.symRef != 0) m(item.symRef) ?: 0 else 0,
             markers = item.markers.map { mk -> if (mk.thumb.isEmpty()) mk else mk.copy(thumb = file(mk.thumb, false)) }
         )
@@ -434,11 +479,22 @@ object ElementInsert {
         fun staleTrack(id: Int): Boolean = TrackGroups.ownerOf(id) in freshOwners
         val cleanBase = if (dst.base.keys.any(::staleTrack)) dst.base.filterKeys { !staleTrack(it) } else dst.base
         val cleanTracks = if (dst.tracks.keys.any(::staleTrack)) dst.tracks.filterKeys { !staleTrack(it) } else dst.tracks
+        val oldDur = dst.meta.durationFrames
+        val newDur = maxOf(oldDur, f.meta.durationFrames).coerceAtLeast(1)
+        val dstClips = if (newDur > oldDur && dst.clips.isNotEmpty()) {
+            val dstById = dst.media.associateBy { it.id }
+            dst.clips.mapValues { (id, c) ->
+                val item = dstById[id]
+                val extendable = item == null || (item.isVisual && item.kind != MediaKind.VIDEO)
+                fitClip(c, oldDur, newDur, extendable)
+            }
+        } else dst.clips
         return dst.copy(
+            meta = if (newDur > oldDur) dst.meta.copy(durationFrames = newDur) else dst.meta,
             base = cleanBase + f.base,
             tracks = cleanTracks + f.tracks,
             media = dst.media + f.media,
-            clips = dst.clips + f.clips,
+            clips = dstClips + f.clips,
             links = dst.links + f.links,
             bones = dst.bones + f.bones,
             regroup = dst.regroup + f.regroup,
@@ -455,6 +511,8 @@ object ElementInsert {
             denseWarps = dst.denseWarps + f.denseWarps,
             pivots = dst.pivots + f.pivots,
             stackOrder = stack,
+            markers = (dst.markers + f.markers).distinct().sorted(),
+            markerNames = f.markerNames + dst.markerNames,
             meshCells = dst.meshCells + f.meshCells,
             meshDrafts = dst.meshDrafts + f.meshDrafts,
             paramPads = dst.paramPads + f.paramPads,

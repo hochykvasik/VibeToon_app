@@ -562,11 +562,22 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
         if (s.count == 1) com.vibetoon.ui.timeline.TimeKeysCurveSection(vm, s.id)
         // спринт 45: несколько ромбов (в том числе на разных слоях) - одна кривая всему набору
         com.vibetoon.ui.timeline.SelectedKeysCurveSection(vm)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        val linkedXY by vm.linkedXY.collectAsStateWithLifecycle()
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             NumberField("X", s.x, "px", on, { vm.setProperty(Prop.X, it) }, Modifier.weight(1f), perPx = 1f)
+            XyAxisChainButton(linked = linkedXY, enabled = on, onToggle = vm::toggleLinkedXY)
             NumberField("Y", s.y, "px", on, { vm.setProperty(Prop.Y, it) }, Modifier.weight(1f), perPx = 1f)
             NumberField("Rotation", s.rotationDeg, "°", on, { vm.setProperty(Prop.ROTATION, it) }, Modifier.weight(1f), perPx = 0.5f)
         }
+        XyPad(
+            enabled = on,
+            linkedXY = linkedXY,
+            onDragDelta = { dx, dy, strokeId -> vm.onXyPadDrag(dx, dy, strokeId) }
+        )
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,

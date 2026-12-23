@@ -4172,7 +4172,7 @@
     <string name="ui_layer_unbound_from">图层“{}”已从“{}”解绑</string>
     <string name="ui_preview_sway_input_has_no_motion_key">预览摆动（输入尚无运动关键帧）</string>
     <string name="ui_skeleton_bones_rotate_and_move_in_an">骨架骨骼（在 Animation 模式下旋转和移动）：</string>
-    <string name="ui_auto_bind_binds_layers_automatically">“自动绑定”会自动绑定图层。若要手动绑定，可先在图层列表或时间轴中多选图层，或选择“套索”——然后点击骨骼并按“绑定 (…)”。在骨骼属性中可高亮显示图层或用 ✕ 解绑。</string>
+    <string name="ui_auto_bind_binds_layers_automatically">“自动绑定”会自动绑定图层。若要手动绑定，可在图层列表、时间轴中，或用“套索”、点选方式选择图层——这些方式可以组合使用。然后点按骨骼并按“绑定（…）”。在骨骼属性中可以高亮图层，或用 ✕ 解除绑定。</string>
     <string name="ui_this_video_has_no_audio_track_2">此视频没有音轨</string>
     <string name="ui_unbind_layer">解绑图层</string>
     <string name="ui_choose_what_to_include_in_the_layer_">选择要复制到新图层的内容：</string>
@@ -4181,4 +4181,25 @@
     <string name="ui_clean_copy_keeps_only_the_image_on_t">纯净副本仅保留当前帧的图像，不含关键帧、特效和变形器。</string>
     <string name="ui_clean_copy">纯净副本</string>
     <string name="ui_cycle_3">循环 ×3</string>
+    <string name="ui_max_px"> · 最大 {} px</string>
+    <string name="ui_mb_ceiling_mb_forms_up_to_mb_play_up">{} / {} MB（{}%，上限 {} MB · 形态最多 {} MB · 播放最多 {} MB{}）</string>
+    <string name="ui_device_overheating">设备过热</string>
+    <string name="ui_battery_saver">省电模式</string>
+    <string name="ui_light_memory_profile">轻量内存配置</string>
+    <string name="ui_slow_window_composition">窗口合成耗时过高</string>
+    <string name="ui_now_turned_off_manually">当前：已手动关闭</string>
+    <string name="ui_now_temporarily_off">当前：暂时关闭（{}）</string>
+    <string name="ui_now_active_last_auto_off">当前：已启用（上次自动关闭：{}）</string>
+    <string name="ui_now_active">当前：已启用</string>
+    <string name="ui_select_layers_to_bind_first">请先选择要绑定的图层</string>
+    <string name="ui_x_y_axis_link">X–Y 轴联动</string>
+    <string name="ui_axis_snap">轴吸附</string>
+    <string name="ui_x_only">仅 X</string>
+    <string name="ui_y_only">仅 Y</string>
+    <string name="ui_drag_here_to_move_the_layer">在此拖动以移动图层</string>
+    <string name="ui_gpu_texture_memory">GPU 纹理内存</string>
+    <string name="ui_timeline_thumbnail_scale">时间轴缩略图比例</string>
+    <string name="ui_scales_timeline_thumbnails_and_row_h">按比例放大或缩小时间轴缩略图和行高，保留滚动位置和触控区域</string>
+    <string name="ui_layer_choose_what_to_carry_over_to_t">图层“{}”——选择要带到副本中的内容：</string>
+    <string name="ui_deformers_and_skinning_mesh_warp_pin">变形器和蒙皮（Mesh / 网格变形 / 图钉 / 骨骼）</string>
 </resources>

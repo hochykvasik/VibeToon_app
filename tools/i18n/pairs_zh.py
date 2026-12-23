@@ -4121,7 +4121,7 @@ Bones on controller: {}. In Animation mode, rotate or move the bone at the dot n
 Layer “{}” unbound from “{}”|图层“{}”已从“{}”解绑
 Preview sway (input has no motion keys yet)|预览摆动（输入尚无运动关键帧）
 Skeleton bones (rotate and move in Animation mode):|骨架骨骼（在 Animation 模式下旋转和移动）：
-“Auto bind” binds layers automatically. For manual binding, select layers beforehand in the layer list or on the timeline, or pick “Lasso” - then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.|“自动绑定”会自动绑定图层。若要手动绑定，可先在图层列表或时间轴中多选图层，或选择“套索”——然后点击骨骼并按“绑定 (…)”。在骨骼属性中可高亮显示图层或用 ✕ 解绑。
+“Auto bind” binds layers automatically. For manual binding, select layers in the layer list, on the timeline, with “Lasso” or point select - the methods can be combined. Then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.|“自动绑定”会自动绑定图层。若要手动绑定，可在图层列表、时间轴中，或用“套索”、点选方式选择图层——这些方式可以组合使用。然后点按骨骼并按“绑定（…）”。在骨骼属性中可以高亮图层，或用 ✕ 解除绑定。
 This video has no audio track|此视频没有音轨
 Unbind layer|解绑图层
 Choose what to include in the layer copy:|选择要复制到新图层的内容：
@@ -4130,6 +4130,27 @@ Deformers (Mesh / Warp / Pins)|变形器（Mesh / 网格变形 / 图钉）
 Clean copy keeps only the image on the current frame without keys, effects or deformers.|纯净副本仅保留当前帧的图像，不含关键帧、特效和变形器。
 Clean copy|纯净副本
 Cycle ×3|循环 ×3
+ · max {} px| · 最大 {} px
+{} / {} MB ({}%, ceiling {} MB · forms up to {} MB · Play up to {} MB{})|{} / {} MB（{}%，上限 {} MB · 形态最多 {} MB · 播放最多 {} MB{}）
+device overheating|设备过热
+battery saver|省电模式
+light memory profile|轻量内存配置
+slow window composition|窗口合成耗时过高
+Now: turned off manually|当前：已手动关闭
+Now: temporarily off ({})|当前：暂时关闭（{}）
+Now: active (last auto-off: {})|当前：已启用（上次自动关闭：{}）
+Now: active|当前：已启用
+Select layers to bind first|请先选择要绑定的图层
+X–Y axis link|X–Y 轴联动
+Axis snap|轴吸附
+X only|仅 X
+Y only|仅 Y
+Drag here to move the layer|在此拖动以移动图层
+GPU texture memory|GPU 纹理内存
+Timeline thumbnail scale|时间轴缩略图比例
+Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|按比例放大或缩小时间轴缩略图和行高，保留滚动位置和触控区域
+Layer “{}” - choose what to carry over to the copy:|图层“{}”——选择要带到副本中的内容：
+Deformers and skinning (Mesh / Warp / Pins / Bones)|变形器和蒙皮（Mesh / 网格变形 / 图钉 / 骨骼）
 """
 
 ZH_BY_RU = r"""

@@ -216,3 +216,32 @@ class TextureResidency(private val retryMs: Long = 5_000L, private val warnEvery
 
     fun clear() { missing.clear(); budgetRejected.clear(); rejectedSinceMark = 0; lastWarnAt = Long.MIN_VALUE }
 }
+
+/**
+ * 0.8.40: единая сводка по памяти текстур GPU (Настройки -> «Сведения о проекте» / «Производительность»):
+ * показывает фактическое потребление рендерера, активный бюджет, эластичный потолок устройства и доли под формы символов и Play.
+ */
+object TextureMemoryReport {
+    data class Snapshot(
+        val usedBytes: Long,
+        val budgetBytes: Long,
+        val ceilingBytes: Long,
+        val maxTextureSize: Int
+    ) {
+        val usedMb: Long get() = TextureBudget.mb(usedBytes.coerceAtLeast(0L))
+        val budgetMb: Long get() = TextureBudget.mb(budgetBytes.coerceAtLeast(TextureBudget.MIN))
+        val ceilingMb: Long get() = TextureBudget.mb(maxOf(budgetBytes, ceilingBytes))
+        val formBudgetMb: Long get() = TextureBudget.mb(TextureBudget.formBudget(budgetBytes.coerceAtLeast(TextureBudget.MIN)))
+        val playBudgetMb: Long get() = TextureBudget.mb((budgetBytes.coerceAtLeast(TextureBudget.MIN) / 4L).coerceIn(32L * TextureBudget.MIB, 256L * TextureBudget.MIB))
+        val percentUsed: Int get() {
+            val denom = budgetBytes.coerceAtLeast(1L)
+            return ((usedBytes.coerceAtLeast(0L) * 100L + denom / 2L) / denom).toInt().coerceIn(0, 100)
+        }
+    }
+
+    fun format(s: Snapshot): String {
+        val maxTex = if (s.maxTextureSize > 0) " · макс. ${s.maxTextureSize} px" else ""
+        return "${s.usedMb} / ${s.budgetMb} МБ (${s.percentUsed}%, потолок ${s.ceilingMb} МБ · формы до ${s.formBudgetMb} МБ · Play до ${s.playBudgetMb} МБ$maxTex)"
+    }
+}
+

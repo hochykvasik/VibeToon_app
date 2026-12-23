@@ -98,5 +98,15 @@ inline bool onionGhost(int id) {
     return (id >= 899000 && id < 1000000) || (id >= 99000 && id < 99768);
 }
 
+// 0.8.40: узлы и листья копий «Отголосков кадров» на группах (FrameEcho.GROUP_MEDIA_BASE = 800 000..898 999 и
+// GROUP_PSD_BASE = 90 000..98 999) меняются каждый кадр Play/скраббинга и тоже не должны засорять fxCache_.
+inline bool echoCopy(int id) {
+    return (id >= 800000 && id < 899000) || (id >= 90000 && id < 99000);
+}
+
+inline bool transientLayer(int id) {
+    return onionGhost(id) || echoCopy(id);
+}
+
 }  // namespace fxcache
 }  // namespace vt

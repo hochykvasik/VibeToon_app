@@ -38,6 +38,8 @@ struct FrameStats {
     int fxCached = 0;     // слоёв с эффектами, взятых из кэша (движение камеры)
     int missing = 0;      // видимых слоёв без загруженной текстуры (снимок символа ещё рано делать)
     int groupCached = 0;  // пакет 27: групп, наложенных из FBO-кэша поддерева (без перерисовки содержимого)
+    int groupFxPasses = 0;    // 0.8.40: проходов шейдерных эффектов групп
+    int scissoredGroups = 0;  // 0.8.40: изолированных групп, очищенных и наложенных только в своей рамке
 };
 
 // Флаги снимка captureFrame.
@@ -263,6 +265,10 @@ private:
         int missingBefore = 0;
         bool fx = false;   // спринт 50: эффекты группы при закрытии
         size_t begin = 0;  // 0.8.39: индекс kBeginGroup (рамка содержимого для проходов эффектов группы)
+        size_t end = 0;    // 0.8.40: индекс парного kEndGroup
+        bool boxed = false;
+        ScreenRect work{};
+        ScreenRect clearArea{};
     };
     // Пакет 27: сохранённый FBO поддерева группы (см. GroupCachePolicy.h).
     struct GroupEntry {
@@ -356,8 +362,10 @@ private:
     void drawLayerPlain(const Item& it, float opacity, int blend, bool clipMode);
     void runEffect(GLuint srcTex, const float* e);   // e[10]: тип, p0..p7, время
     bool hasGroupEffects(int groupId) const;         // спринт 50: у группы есть шейдерные эффекты
-    Fbo runGroupEffects(const Fbo& src, int groupId);   // спринт 50: цепочка эффектов над буфером группы (src освобождается)
+    Fbo runGroupEffects(const Fbo& src, int groupId, bool keepFull = false);   // спринт 50 / 0.8.40: цепочка эффектов над буфером группы
+    bool groupFxKeepFull_ = false;   // 0.8.40: текущий буфер группы уходит в кэш групп - последний проход с полной очисткой
     bool groupFxRect(int groupId, ScreenRect& out, bool& empty);   // 0.8.39: рамка проходов эффектов группы (GroupFxBounds.h)
+    bool groupSubtreeRect(size_t begin, size_t end, int fxGroupId, ScreenRect& out, ScreenRect& clearOut, bool& empty);   // 0.8.40
     void compositeFbo(const Fbo& f, float opacity, int blend);
     void multiplyByMask(const Fbo& mask, bool invert = false);   // текущая цель *= альфа маски (или 1 - альфа, спринт 38)
     void drawItem(const Item& it, float opacity, int blend, bool clipMode);   // слой маски - без эффектов
@@ -487,6 +495,7 @@ private:
     struct MeshGeom {
         std::vector<float> verts;        // по 4 float: позиция (u+dx, v+dy) и текстурные координаты (u, v)
         std::vector<GLushort> idx;
+        uint64_t hash = 0;               // 0.8.40: предвычисленный хэш геометрии (GroupFxCachePolicy::meshHash)
     };
     std::unordered_map<int, MeshGeom> meshes_;
     const MeshGeom* curMesh_ = nullptr;  // сетка слоя, который рисуется сейчас

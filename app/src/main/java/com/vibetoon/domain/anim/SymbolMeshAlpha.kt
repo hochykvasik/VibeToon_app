@@ -51,30 +51,65 @@ object SymbolMeshAlpha {
     class Pose(val src: ByteArray?, val aw: Int, val ah: Int, val rect: FloatArray)
 
     /**
-     * 0.8.39: объединённая карта альфы нескольких поз символа (попиксельный максимум 0..255). Если при смене позы
-     * рука или рот выходит за пределы первой позы, общая автосетка покрывает все снятые позы.
+     * 0.8.39 / 0.8.40: объединённая карта альфы нескольких поз символа (попиксельный максимум 0..255) с опциональным
+     * расширением контура [dilatePx] для риговых многопозовых символов (жесты рук, артикуляция), чтобы при переключении
+     * поз края пальцев и контура не выходили за треугольники автосетки.
      */
-    fun embedMany(poses: List<Pose>, ow: Int, oh: Int): ByteArray? {
+    fun embedMany(poses: List<Pose>, ow: Int, oh: Int, dilatePx: Int = 0): ByteArray? {
         if (poses.isEmpty() || ow <= 0 || oh <= 0) return null
-        if (poses.size == 1) {
+        val base = if (poses.size == 1) {
             val p = poses[0]
-            return embed(p.src, p.aw, p.ah, p.rect, ow, oh)
-        }
-        var acc: ByteArray? = null
-        for (p in poses) {
-            val cur = embed(p.src, p.aw, p.ah, p.rect, ow, oh) ?: continue
-            val dst = acc
-            if (dst == null) {
-                acc = cur
-            } else {
-                for (i in dst.indices) {
-                    val a = dst[i].toInt() and 0xFF
-                    val b = cur[i].toInt() and 0xFF
-                    if (b > a) dst[i] = b.toByte()
+            embed(p.src, p.aw, p.ah, p.rect, ow, oh)
+        } else {
+            var acc: ByteArray? = null
+            for (p in poses) {
+                val cur = embed(p.src, p.aw, p.ah, p.rect, ow, oh) ?: continue
+                val dst = acc
+                if (dst == null) {
+                    acc = cur
+                } else {
+                    for (i in dst.indices) {
+                        val a = dst[i].toInt() and 0xFF
+                        val b = cur[i].toInt() and 0xFF
+                        if (b > a) dst[i] = b.toByte()
+                    }
                 }
             }
+            acc
+        } ?: return null
+        return if (dilatePx > 0) dilate(base, ow, oh, dilatePx) else base
+    }
+
+    /** Разделимое морфологическое расширение карты альфы на [radiusPx] пикселей (быстрый max-фильтр по X и по Y). */
+    fun dilate(src: ByteArray, w: Int, h: Int, radiusPx: Int): ByteArray {
+        val r = radiusPx.coerceIn(0, 16)
+        if (r == 0 || w <= 0 || h <= 0 || src.size < w * h) return src
+        val tmp = ByteArray(w * h)
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until w) {
+                var mx = 0
+                val x0 = (x - r).coerceAtLeast(0); val x1 = (x + r).coerceAtMost(w - 1)
+                for (xx in x0..x1) {
+                    val v = src[row + xx].toInt() and 0xFF
+                    if (v > mx) mx = v
+                }
+                tmp[row + x] = mx.toByte()
+            }
         }
-        return acc
+        val out = ByteArray(w * h)
+        for (x in 0 until w) {
+            for (y in 0 until h) {
+                var mx = 0
+                val y0 = (y - r).coerceAtLeast(0); val y1 = (y + r).coerceAtMost(h - 1)
+                for (yy in y0..y1) {
+                    val v = tmp[yy * w + x].toInt() and 0xFF
+                    if (v > mx) mx = v
+                }
+                out[y * w + x] = mx.toByte()
+            }
+        }
+        return out
     }
 
     /** Заголовок карты альфы, как у RenderNative.layerAlpha: ширина и высота (int32 LE), затем байты. */

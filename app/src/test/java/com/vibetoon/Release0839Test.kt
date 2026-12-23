@@ -336,8 +336,10 @@ class Release0839Test {
 
         val vm = File("src/main/java/com/vibetoon/ui/MainViewModel.kt").readText()
         val gradle = File("build.gradle.kts").readText()
-        assertTrue(gradle.contains("versionCode = 119"))
-        assertTrue(gradle.contains("versionName = \"0.8.39\""))
+        // 0.8.40: версия растёт дальше - проверяем, что не ниже 0.8.39 (119)
+        val code = Regex("versionCode = (\\d+)").find(gradle)!!.groupValues[1].toInt()
+        assertTrue(code >= 119)
+        assertTrue(Regex("versionName = \"0\\.8\\.(\\d+)\"").find(gradle)!!.groupValues[1].toInt() >= 39)
         assertTrue(vm.contains("putString(com.vibetoon.domain.paint.BrushExchange.PREF_KEY, json).commit()"))
         assertTrue(vm.contains("putString(com.vibetoon.domain.paint.BrushLibrary.PREF_GROUPS, com.vibetoon.domain.paint.BrushLibrary.encodeGroups(g)).commit()"))
         assertTrue(vm.contains("upgradeImagesForExport(exportW, exportH)"))

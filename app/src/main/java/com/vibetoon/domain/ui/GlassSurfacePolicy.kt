@@ -66,6 +66,8 @@ object GlassSurfacePolicy {
     class Auto(private val tier: DeviceTier.Tier) {
         var degraded = false; private set
         var reason = Reason.NONE; private set
+        /** 0.8.40: последняя причина автоотключения (сохраняется и после восстановления стекла для диагностики в Настройках). */
+        var lastReason = Reason.NONE; private set
         private var lastSwitchAt = Long.MIN_VALUE / 2
         private var thermal = 0
         private var powerSave = false
@@ -113,11 +115,19 @@ object GlassSurfacePolicy {
          * холста или интерфейса, а не стекла: они не выключают стекло (панели и так плотные, без размытия), а уже
          * выключенное из-за кадров стекло возвращается (через [HOLD_MS]). Тепло, энергосбережение и профиль - как раньше.
          */
-        fun onFrame(ms: Float, nowMs: Long, glassOnScreen: Boolean): Boolean {
+        fun onFrame(ms: Float, nowMs: Long, glassOnScreen: Boolean): Boolean = onFrame(ms, nowMs, glassOnScreen, false)
+
+        /**
+         * 0.8.40: [canvasHeavy] - под окном идёт тяжёлый GL-рендер сцены (Play, скраббинг или долгие кадры GL-холста):
+         * длительность кадра главного окна вызвана сценой на GPU, а не системным размытием окна (FLAG_BLUR_BEHIND),
+         * поэтому такие кадры не засчитываются как нагрузка стекла и не блокируют «матовое стекло» на планшете (Xiaomi Pad 7).
+         */
+        fun onFrame(ms: Float, nowMs: Long, glassOnScreen: Boolean, canvasHeavy: Boolean): Boolean {
             if (!ms.isFinite() || ms <= 0f || ms > MAX_FRAME_MS) return false
             if (!glassOnScreen) { slowSince = -1L; slow = false; glassPrev = false; return update(nowMs) }
             if (!glassPrev) { glassPrev = true; warmUntil = nowMs + WARMUP_MS }
             if (nowMs < warmUntil) return update(nowMs)
+            if (canvasHeavy) { slowSince = -1L; return update(nowMs) }
             val x = ms.coerceAtMost(SPIKE_CAP_MS)
             ema = if (samples == 0) x else ema + EMA_K * (x - ema)
             samples++
@@ -125,6 +135,12 @@ object GlassSurfacePolicy {
             if (ema > SLOW_MS) { if (slowSince < 0) slowSince = nowMs; if (nowMs - slowSince >= SLOW_FOR_MS) slow = true }
             else { slowSince = -1L; if (ema < FAST_MS) slow = false }
             return update(nowMs)
+        }
+
+        /** 0.8.40: ручной сброс блокировки сессии (при переключении тумблера стекла в Настройках). */
+        fun resetSlowLock() {
+            slowOffs = 0; slow = false; slowSince = -1L; samples = 0; ema = 0f
+            if (degraded && reason == Reason.SLOW_FRAMES) { degraded = false; reason = Reason.NONE }
         }
 
         /** Тепловое состояние и энергосбережение (опрос раз в несколько секунд). */
@@ -147,6 +163,7 @@ object GlassSurfacePolicy {
         private fun update(nowMs: Long): Boolean {
             val w = wanted()
             if (w != Reason.NONE) {
+                lastReason = w
                 if (!degraded) { degraded = true; reason = w; lastSwitchAt = nowMs; if (w == Reason.SLOW_FRAMES) slowOffs++; return true }
                 if (w == Reason.SLOW_FRAMES && reason != Reason.SLOW_FRAMES) slowOffs++
                 reason = w
@@ -176,5 +193,22 @@ object GlassSurfacePolicy {
         Reason.THERMAL -> "Устройство нагрелось - размытие окон временно отключено для плавности. Изменить можно в Настройках"
         Reason.POWER_SAVE -> "Включено энергосбережение - размытие окон временно отключено. Изменить можно в Настройках"
         else -> "Устройство работает в упрощённом режиме - размытие окон временно отключено для плавности. Изменить можно в Настройках"
+    }
+
+    /** 0.8.40: короткое название причины автоотключения для строки диагностики в «Настройках». */
+    fun reasonTitle(reason: Reason): String = when (reason) {
+        Reason.NONE -> "нет"
+        Reason.THERMAL -> "нагрев устройства"
+        Reason.POWER_SAVE -> "режим энергосбережения"
+        Reason.LOW_TIER -> "облегчённый профиль памяти"
+        Reason.SLOW_FRAMES -> "высокое время компоновки окон"
+    }
+
+    /** 0.8.40: диагностическая строка состояния стекла в «Настройках». */
+    fun diagnosticLine(userOn: Boolean, autoAllowed: Boolean, degraded: Boolean, reason: Reason, lastReason: Reason): String = when {
+        !userOn -> "Сейчас: выключено вручную"
+        autoAllowed && degraded -> "Сейчас: временно отключено (${reasonTitle(reason)})"
+        lastReason != Reason.NONE -> "Сейчас: активно (последнее автоотключение: ${reasonTitle(lastReason)})"
+        else -> "Сейчас: активно"
     }
 }

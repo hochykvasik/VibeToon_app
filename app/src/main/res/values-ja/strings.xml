@@ -4172,7 +4172,7 @@
     <string name="ui_layer_unbound_from">レイヤー「{}」の「{}」へのバインドを解除しました</string>
     <string name="ui_preview_sway_input_has_no_motion_key">テスト揺れ（入力にまだ動きのキーがありません）</string>
     <string name="ui_skeleton_bones_rotate_and_move_in_an">スケルトンのボーン（Animation モードで回転・移動）：</string>
-    <string name="ui_auto_bind_binds_layers_automatically">「自動バインド」はレイヤーを自動で結び付けます。手動バインドでは、先にレイヤー一覧やタイムラインで複数選択するか「投げなわ」を選び、ボーンをタップして「バインド (…)」を押します。ボーンのプロパティではレイヤーの確認や ✕ での解除ができます。</string>
+    <string name="ui_auto_bind_binds_layers_automatically">「自動バインド」はレイヤーを自動で結び付けます。手動バインドでは、レイヤー一覧、タイムライン、「投げなわ」またはポイント選択でレイヤーを選びます（方法は組み合わせ可能）。次にボーンをタップして「バインド（…）」を押します。ボーンのプロパティでレイヤーをハイライトしたり、✕ でバインドを解除したりできます。</string>
     <string name="ui_this_video_has_no_audio_track_2">この動画には音声トラックがありません</string>
     <string name="ui_unbind_layer">レイヤーのバインドを解除</string>
     <string name="ui_choose_what_to_include_in_the_layer_">レイヤーのコピーに含める項目を選択：</string>
@@ -4181,4 +4181,25 @@
     <string name="ui_clean_copy_keeps_only_the_image_on_t">クリーンコピーは現在のフレームの画像のみを残し、キー・エフェクト・デフォーマーを含めません。</string>
     <string name="ui_clean_copy">クリーンコピー</string>
     <string name="ui_cycle_3">サイクル ×3</string>
+    <string name="ui_max_px"> · 最大 {} px</string>
+    <string name="ui_mb_ceiling_mb_forms_up_to_mb_play_up">{} / {} MB（{}%、上限 {} MB · フォーム最大 {} MB · 再生最大 {} MB{}）</string>
+    <string name="ui_device_overheating">端末の発熱</string>
+    <string name="ui_battery_saver">省電力モード</string>
+    <string name="ui_light_memory_profile">軽量メモリプロファイル</string>
+    <string name="ui_slow_window_composition">ウィンドウ合成の遅延</string>
+    <string name="ui_now_turned_off_manually">現在：手動でオフ</string>
+    <string name="ui_now_temporarily_off">現在：一時的にオフ（{}）</string>
+    <string name="ui_now_active_last_auto_off">現在：有効（前回の自動オフ：{}）</string>
+    <string name="ui_now_active">現在：有効</string>
+    <string name="ui_select_layers_to_bind_first">先にバインドするレイヤーを選択してください</string>
+    <string name="ui_x_y_axis_link">X–Y 軸のリンク</string>
+    <string name="ui_axis_snap">軸スナップ</string>
+    <string name="ui_x_only">X のみ</string>
+    <string name="ui_y_only">Y のみ</string>
+    <string name="ui_drag_here_to_move_the_layer">ここをドラッグしてレイヤーを移動</string>
+    <string name="ui_gpu_texture_memory">GPU テクスチャメモリ</string>
+    <string name="ui_timeline_thumbnail_scale">タイムラインのサムネイル倍率</string>
+    <string name="ui_scales_timeline_thumbnails_and_row_h">タイムラインのサムネイルと行の高さを比例して拡大・縮小し、スクロール位置とタップ範囲を維持します</string>
+    <string name="ui_layer_choose_what_to_carry_over_to_t">レイヤー「{}」 - コピーに引き継ぐ内容を選択：</string>
+    <string name="ui_deformers_and_skinning_mesh_warp_pin">デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）</string>
 </resources>

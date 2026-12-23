@@ -85,6 +85,17 @@ object OnionPlayback {
     }
 
     /**
+     * 0.8.40: защита от двоения кальки в портрете при быстрой протяжке: если основной покадровый слой ещё не успел
+     * переключить текстуру на рисунок нового кадра и на экране всё ещё висит [ownerShownFile], совпадающий с [ghostFile]
+     * (или [ghostFile] совпадает с целевым рисунком [ownerTargetFile]), призрак временно скрывается, чтобы не рисовать
+     * один и тот же кадр дважды поверх себя.
+     */
+    fun duplicatesOwner(ghostFile: String, ownerShownFile: String?, ownerTargetFile: String?): Boolean {
+        if (ghostFile.isEmpty() || ghostFile.startsWith("live:")) return false
+        return ghostFile == ownerShownFile || ghostFile == ownerTargetFile
+    }
+
+    /**
      * 0.8.39: при активной протяжке плейхеда ([scrubbing]) с облегчённой калькой ограничиваем глубину до 1 до / 1 после,
      * как во время Play; при остановке пальца (endScrubPreview) возвращается полная глубина настроек.
      */

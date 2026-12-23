@@ -41,6 +41,10 @@ object FxBudget {
     /** Есть ли среди включённых эффектов тяжёлые (иначе бюджет ничего не даёт - и уведомлять не о чем). */
     fun heavyIn(fx: Map<Int, List<Effect>>): Boolean = fx.values.any { l -> l.any { it.enabled && it.type in HEAVY_TYPES } }
 
+    /** 0.8.40: есть ли среди включённых эффектов тяжёлый эффект ИМЕННО НА ГРУППЕ ([groupIds]). */
+    fun heavyGroupIn(fx: Map<Int, List<Effect>>, groupIds: Set<Int>): Boolean =
+        groupIds.isNotEmpty() && fx.any { (id, l) -> id in groupIds && l.any { it.enabled && it.type in HEAVY_TYPES } }
+
     /** Предел копий «Отголосков кадров» на уровне [level]. */
     fun echoMax(level: Int): Int = if (level >= LIGHT) ECHO_LIGHT else FrameEcho.MAX
 

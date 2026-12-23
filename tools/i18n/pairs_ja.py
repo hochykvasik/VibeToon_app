@@ -4118,7 +4118,7 @@ Bones on controller: {}. In Animation mode, rotate or move the bone at the dot n
 Layer “{}” unbound from “{}”|レイヤー「{}」の「{}」へのバインドを解除しました
 Preview sway (input has no motion keys yet)|テスト揺れ（入力にまだ動きのキーがありません）
 Skeleton bones (rotate and move in Animation mode):|スケルトンのボーン（Animation モードで回転・移動）：
-“Auto bind” binds layers automatically. For manual binding, select layers beforehand in the layer list or on the timeline, or pick “Lasso” - then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.|「自動バインド」はレイヤーを自動で結び付けます。手動バインドでは、先にレイヤー一覧やタイムラインで複数選択するか「投げなわ」を選び、ボーンをタップして「バインド (…)」を押します。ボーンのプロパティではレイヤーの確認や ✕ での解除ができます。
+“Auto bind” binds layers automatically. For manual binding, select layers in the layer list, on the timeline, with “Lasso” or point select - the methods can be combined. Then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.|「自動バインド」はレイヤーを自動で結び付けます。手動バインドでは、レイヤー一覧、タイムライン、「投げなわ」またはポイント選択でレイヤーを選びます（方法は組み合わせ可能）。次にボーンをタップして「バインド（…）」を押します。ボーンのプロパティでレイヤーをハイライトしたり、✕ でバインドを解除したりできます。
 This video has no audio track|この動画には音声トラックがありません
 Unbind layer|レイヤーのバインドを解除
 Choose what to include in the layer copy:|レイヤーのコピーに含める項目を選択：
@@ -4127,6 +4127,27 @@ Deformers (Mesh / Warp / Pins)|デフォーマー（メッシュ / ワープ / �
 Clean copy keeps only the image on the current frame without keys, effects or deformers.|クリーンコピーは現在のフレームの画像のみを残し、キー・エフェクト・デフォーマーを含めません。
 Clean copy|クリーンコピー
 Cycle ×3|サイクル ×3
+ · max {} px| · 最大 {} px
+{} / {} MB ({}%, ceiling {} MB · forms up to {} MB · Play up to {} MB{})|{} / {} MB（{}%、上限 {} MB · フォーム最大 {} MB · 再生最大 {} MB{}）
+device overheating|端末の発熱
+battery saver|省電力モード
+light memory profile|軽量メモリプロファイル
+slow window composition|ウィンドウ合成の遅延
+Now: turned off manually|現在：手動でオフ
+Now: temporarily off ({})|現在：一時的にオフ（{}）
+Now: active (last auto-off: {})|現在：有効（前回の自動オフ：{}）
+Now: active|現在：有効
+Select layers to bind first|先にバインドするレイヤーを選択してください
+X–Y axis link|X–Y 軸のリンク
+Axis snap|軸スナップ
+X only|X のみ
+Y only|Y のみ
+Drag here to move the layer|ここをドラッグしてレイヤーを移動
+GPU texture memory|GPU テクスチャメモリ
+Timeline thumbnail scale|タイムラインのサムネイル倍率
+Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|タイムラインのサムネイルと行の高さを比例して拡大・縮小し、スクロール位置とタップ範囲を維持します
+Layer “{}” - choose what to carry over to the copy:|レイヤー「{}」 - コピーに引き継ぐ内容を選択：
+Deformers and skinning (Mesh / Warp / Pins / Bones)|デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）
 """
 
 JA_BY_RU = r"""

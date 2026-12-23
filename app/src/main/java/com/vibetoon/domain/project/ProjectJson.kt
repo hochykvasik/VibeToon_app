@@ -603,9 +603,9 @@ object ProjectJson {
             muted = o["mu"] as? Boolean ?: false,
             vectors = (o["vec"] as? List<*>).orEmpty().mapNotNull { c -> vectorOf(c) },
             symDur = o.int("sdur", 0), symRef = o.int("sref", 0),
-            markers = (o["mk"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { m -> FrameMarker((m["f"] as? Number)?.toInt() ?: 0, m["n"] as? String ?: return@let null, m["t"] as? String ?: "", (m["fm"] as? Number)?.toInt()?.takeIf { it >= 0 } ?: -1).normalized() } },
+            markers = SymbolForms.normalize((o["mk"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { m -> FrameMarker((m["f"] as? Number)?.toInt() ?: 0, m["n"] as? String ?: return@let null, m["t"] as? String ?: "", (m["fm"] as? Number)?.toInt()?.takeIf { it >= 0 } ?: -1).normalized() } }),
             timeKeys = (o["tk"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { m -> TimeKey((m["f"] as? Number)?.toInt() ?: 0, (m["v"] as? Number)?.toInt() ?: 0, ((m["e"] as? Number)?.toInt() ?: TimeEase.HOLD).takeIf { e -> TimeEase.valid(e) } ?: TimeEase.HOLD,
-                (m["c"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { com.vibetoon.domain.anim.Curve.parse(it) != null }) } },
+                (m["c"] as? List<*>)?.mapNotNull { (it as? Number)?.toFloat() }?.takeIf { com.vibetoon.domain.anim.Curve.parse(it) != null }) } }.sortedBy { it.frame },
             symLoop = o["sl"] == true,
             symOnce = o["so"] == true
         )

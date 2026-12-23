@@ -219,6 +219,7 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                             Text("Разрешение", fontSize = 14.sp, modifier = Modifier.weight(1f))
                             Text("$cw × $ch", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         }
+                        GpuTextureMemoryRow(vm)
                         OutlinedButton(onClick = { canvasDialog = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Изменить размер холста (Resize)", fontSize = 13.sp) }
                         OutlinedButton(onClick = { canvasDialog = 2 }, modifier = Modifier.fillMaxWidth()) { Text("Обрезать холст (Crop)", fontSize = 13.sp) }
                         Text("Resize масштабирует слои вместе с холстом, Crop оставляет выбранную рамку. Эти действия нельзя отменить через Undo.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
@@ -276,7 +277,13 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                         "Import Images as Symbols" -> Text("«+ Изображение» сразу создаёт символ: картинка - определение, на холсте - экземпляр", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Flip Canvas (горизонтально)", "Flip Canvas (вертикально)" -> Text("Отражение только вида холста; экспорт не меняется", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Frosted Glass Windows" -> Text("Android 12 и новее: фон за окнами размыт, окно полупрозрачное. Ниже Android 12 или при выключенном системой размытии - плотное окно", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        "Glass Auto Off Under Load" -> Text("Перегрев, энергосбережение, слабое устройство или долгое падение плавности - окна становятся плотными, без размытия; вернётся само. Выкл. - стекло всегда, как задано выше", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        "Glass Auto Off Under Load" -> {
+                                            Text("Перегрев, энергосбережение, слабое устройство или долгое падение плавности - окна становятся плотными, без размытия; вернётся само. Выкл. - стекло всегда, как задано выше", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            if (st != null) {
+                                                Text(com.vibetoon.domain.ui.GlassSurfacePolicy.diagnosticLine(st.glassOn, st.glassAuto, GlassRuntime.degraded, GlassRuntime.reason, GlassRuntime.lastReason),
+                                                    fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
                                         "Smooth UI Animations" -> Text("Панели и окна появляются плавно; учитывается «Масштаб длительности анимации» Android (0 - без анимации)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Layer Pivot Editing" -> Text("Опорная точка слоя перетаскивается на холсте; «Пивот в центр» в инспекторе", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         "Transform Frame by Drawing" -> Text("Рамка с ручками строится по нарисованному, а не по краям слоя размером с холст. У группы - по рисункам всех её слоёв. Круглая ручка сверху поворачивает без масштаба", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -285,8 +292,8 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                                 }
                                 if (item.title == "Flip Canvas (горизонтально)" && vm != null) { var fx by remember { mutableStateOf(vm.cameraFlipped().first) }; Switch(checked = fx, onCheckedChange = { fx = it; vm.setCameraFlip(true, it) }) }
                                 else if (item.title == "Flip Canvas (вертикально)" && vm != null) { var fy by remember { mutableStateOf(vm.cameraFlipped().second) }; Switch(checked = fy, onCheckedChange = { fy = it; vm.setCameraFlip(false, it) }) }
-                                else if (item.title == "Frosted Glass Windows" && st != null) Switch(checked = st.glassOn, onCheckedChange = { st.glassOn = it; st.saveGlass() })
-                                else if (item.title == "Glass Auto Off Under Load" && st != null) Switch(checked = st.glassAuto, enabled = st.glassOn, onCheckedChange = { st.glassAuto = it; st.saveGlass() })
+                                else if (item.title == "Frosted Glass Windows" && st != null) Switch(checked = st.glassOn, onCheckedChange = { st.glassOn = it; st.saveGlass(); GlassRuntime.resetManual() })
+                                else if (item.title == "Glass Auto Off Under Load" && st != null) Switch(checked = st.glassAuto, enabled = st.glassOn, onCheckedChange = { st.glassAuto = it; st.saveGlass(); GlassRuntime.resetManual() })
                                 else if (item.title == "Glass Blur Radius" && st != null) Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("${st.glassRadius}", fontSize = 12.sp)
                                     androidx.compose.material3.Slider(
@@ -406,6 +413,23 @@ fun SettingsDialog(vm: MainViewModel?, onDismiss: () -> Unit) {
                     )
                 }
             }
+    }
+}
+
+/** 0.8.40: единая сводка по памяти текстур GPU (занято / бюджет / потолок / формы символов / Play). */
+@Composable
+private fun GpuTextureMemoryRow(vm: MainViewModel) {
+    val snap = remember(vm) { vm.gpuMemorySnapshot() }
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Память текстур GPU", fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text("${snap.usedMb} / ${snap.budgetMb} МБ", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        }
+        Text(
+            com.vibetoon.domain.render.TextureMemoryReport.format(snap),
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

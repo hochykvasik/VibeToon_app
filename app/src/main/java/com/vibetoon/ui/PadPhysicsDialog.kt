@@ -156,11 +156,12 @@ fun PadPhysicsDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     val previewTargets = g?.let { gg -> pads.filter { p -> p.id == gg.input || gg.outs.any { it.pad == p.id } }.map { it.targets } }
     val preview = remember(g?.id, g?.input, g?.outs?.map { it.pad }, pads.size, previewTargets) { g?.let { vm.padPhysPreview(it.id) } }
     val thumbs = remember { mutableStateMapOf<Int, android.graphics.Bitmap>() }
-    val thumbSize = 256
     LaunchedEffect(preview) {
         preview?.layers?.forEach { l ->
-            l.texFor(thumbSize)
-            if (!thumbs.containsKey(l.id)) vm.padPhysThumb(l.id, thumbSize) { b -> if (b != null) thumbs[l.id] = b }
+            val sz = l.recommendedThumbSize()
+            l.texFor(sz)
+            val cur = thumbs[l.id]
+            if (cur == null || cur.width != sz) vm.padPhysThumb(l.id, sz) { b -> if (b != null) thumbs[l.id] = b }
         }
     }
     // кисти с миниатюрами - по номеру слоя мини-холста (массив, без поиска по id и упаковки чисел в кадре)
