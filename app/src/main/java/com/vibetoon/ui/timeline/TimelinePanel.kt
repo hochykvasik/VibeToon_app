@@ -196,7 +196,8 @@ fun TimelinePanel(
     var clipGuard by remember { mutableStateOf(clipGuard0) }
     val clipGuardNow = rememberUpdatedState(clipGuard)
     // 0.8.40: постоянная настройка «Масштаб миниатюр таймлайна» (рядом с защитой плашек; меняет миниатюры и высоту строк)
-    var thumbScale by remember { mutableFloatStateOf(timelineThumbScalePref()) }
+    val thumbScale0 = timelineThumbScalePref()
+    var thumbScale by remember { mutableFloatStateOf(thumbScale0) }
     val writeThumbScale = timelineThumbScaleWriter()
     val symMarkers by vm.symMarkers.collectAsStateWithLifecycle()
     val waves by vm.waveforms.collectAsStateWithLifecycle()
