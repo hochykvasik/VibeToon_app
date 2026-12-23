@@ -787,7 +787,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             refreshSymbolState()
-            resetForms(drop = false)
+            resetForms(dropTextures = false)
             migrateSymbolLinks(regen = false)   // спринт 54: привязка участников символа к кости - на экземпляр (старые проекты)
             // Готовность View не означает готовность GL. Старые текстуры и очередь очищаются
             // на активном рендерере до загрузки изображений нового проекта.
@@ -13781,8 +13781,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!tiltActive() || tiltSettings.mode != com.vibetoon.domain.input.TiltMath.Mode.ANGLE) return p
         val allow = com.vibetoon.domain.input.TiltMath.allowsAngle(
             linked = com.vibetoon.domain.paint.GrainGl.linked(p),
-            trajectoryRotation = p.rotation == DabRotation.TRAJECTORY || (!com.vibetoon.domain.paint.BrushExtras.isPlain(p.ext) && p.ext.rotationFollow > 0f),
-            scattered = !com.vibetoon.domain.paint.BrushExtras.isPlain(p.ext) && p.ext.jitterVertical > 0f
+            trajectoryRotation = !com.vibetoon.domain.paint.BrushExtras.isPlain(p.ext) && p.ext.rotationFollow > 0f,   // как в DabStroker
+            scattered = !com.vibetoon.domain.paint.BrushExtras.isPlain(p.ext) && p.ext.jitterVertical >= 1f
         )
         return if (allow) p.copy(roundness = com.vibetoon.domain.input.TiltMath.roundness(tiltSettings, tiltNorm, p.roundness, true)) else p
     }
@@ -23877,7 +23877,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         playFormFactor = com.vibetoon.domain.render.PlaybackProxy.formFactor(playProxyMode)
         // 0.5.2: окна «Авто» - по времени, а не по числу vsync (90/120/144 Гц: Redmi Pad SE, K60 Ultra)
         val autoHz = runCatching { RenderHost.view?.display?.refreshRate }.getOrNull()?.takeIf { it >= 20f } ?: 60f
-        val grpIds = layers.asSequence().filter { it.kind == LayerKind.GROUP }.mapTo(HashSet()) { it.id }
+        val grpIds = layers.asSequence().filter { it.kind == LayerKind.GROUP_OPEN || it.kind == LayerKind.GROUP_CLOSED }.mapTo(HashSet()) { it.id }
         val heavyGrpFx = com.vibetoon.domain.render.FxBudget.heavyGroupIn(fxOn(), grpIds)
         playAuto = com.vibetoon.domain.render.PlaybackProxy.AutoScale(com.vibetoon.domain.render.PlaybackProxy.autoStart(viewW.toInt(), viewH.toInt()), autoHz)
         // 0.8.40: тяжёлый эффект на группе (Frame Echo / Motion Blur / Glow) на большом экране - старт сразу с меньшей ступени
