@@ -131,6 +131,34 @@ object KeyFollow {
         return out ?: tracks
     }
 
+    /**
+     * 0.8.37: край группы растянули/сжали ([GroupRescale]) - ключи вложенных слоёв [layerIds] переводятся той же формулой,
+     * что и границы плашек: f -> [GroupRescale.mapFrame] (отрезок [oldStart, oldEnd) -> [newStart, newEnd)). Все дорожки
+     * слоя ([TrackGroups.ids]: трансформация, вершины сеток, пины, Warp/Perspective, эффекты, путь, текст). Порядок ключей
+     * сохраняется (формула монотонна); при сжатии два ключа на одном кадре - остаётся последний по времени (как у
+     * [AnimationTrack.upsert]). Считается всегда от снимка начала протяжки - возврат края на место даёт исходные ключи.
+     * Кадры не меньше 0.
+     */
+    fun rescaleLayers(tracks: Map<Int, AnimationTrack>, layerIds: Collection<Int>, oldStart: Int, oldEnd: Int,
+                      newStart: Int, newEnd: Int): Map<Int, AnimationTrack> {
+        if (layerIds.isEmpty() || oldEnd - oldStart <= 0 || (oldStart == newStart && oldEnd == newEnd)) return tracks
+        var out: HashMap<Int, AnimationTrack>? = null
+        val done = HashSet<Int>()
+        for (layer in layerIds) for (id in TrackGroups.ids(layer, tracks)) {
+            if (!done.add(id)) continue
+            val tr = tracks[id] ?: continue
+            if (tr.keys.isEmpty()) continue
+            val byFrame = java.util.TreeMap<Int, Keyframe>()
+            for (k in tr.keys.sortedBy { it.frame }) {
+                val f = GroupRescale.mapFrame(k.frame, oldStart, oldEnd, newStart, newEnd).coerceAtLeast(0)
+                byFrame[f] = k.copy(frame = f)
+            }
+            if (out == null) out = HashMap(tracks)
+            out[id] = AnimationTrack(tr.layerId, byFrame.values.toList())
+        }
+        return out ?: tracks
+    }
+
     fun shiftVolume(keys: List<VolKey>, delta: Int): List<VolKey> =
         if (delta == 0 || keys.isEmpty()) keys else keys.map { it.copy(frame = it.frame + delta) }
 

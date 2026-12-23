@@ -312,13 +312,23 @@ object RasterMath {
             val ti = ((y - ay) * rw + (x - ax)) * 4
             val di = off + (y * w + x) * 4
             if (d >= 1f) { for (c in 0..3) tmp[ti + c] = dst[di + c]; continue }
-            val sx = (x - dx).coerceIn(0f, (w - 1).toFloat()).toInt()
-            val sy = (y - dy).coerceIn(0f, (h - 1).toFloat()).toInt()
-            val si = off + (sy * w + sx) * 4
+            // 0.8.34: источник - билинейно в дробной точке (x - dx, y - dy). Раньше координата обрезалась до целого
+            // ((x - dx).toInt()): при шаге меньше пикселя смаз вправо/вниз тянул ровно на 1 px, влево/вверх - на 0 px
+            // (краска не подхватывалась), и на быстрых и косых мазках шли полосы-«гребёнка». Пиксели слоя - с
+            // предумноженной альфой, поэтому каналы смешиваются напрямую (без тёмной каймы у прозрачного края).
+            val fx = (x - dx).coerceIn(0f, (w - 1).toFloat()); val fy = (y - dy).coerceIn(0f, (h - 1).toFloat())
+            val x0 = fx.toInt(); val y0 = fy.toInt()
+            val x1 = min(w - 1, x0 + 1); val y1 = min(h - 1, y0 + 1)
+            val tx = fx - x0; val ty = fy - y0
+            val s00 = off + (y0 * w + x0) * 4; val s10 = off + (y0 * w + x1) * 4
+            val s01 = off + (y1 * w + x0) * 4; val s11 = off + (y1 * w + x1) * 4
             val k = strength * (1f - d * d)
             for (c in 0..3) {
-                val a = dst[di + c].toInt() and 0xFF; val b = dst[si + c].toInt() and 0xFF
-                tmp[ti + c] = (a + (b - a) * k).toInt().coerceIn(0, 255).toByte()
+                val a = dst[di + c].toInt() and 0xFF
+                val top = (dst[s00 + c].toInt() and 0xFF) * (1f - tx) + (dst[s10 + c].toInt() and 0xFF) * tx
+                val bot = (dst[s01 + c].toInt() and 0xFF) * (1f - tx) + (dst[s11 + c].toInt() and 0xFF) * tx
+                val b = top * (1f - ty) + bot * ty
+                tmp[ti + c] = Math.round(a + (b - a) * k).coerceIn(0, 255).toByte()
             }
         }
         for (y in ay..by) for (x in ax..bx) {

@@ -367,14 +367,19 @@ object SceneBuilder {
          * трансформации слоя «Путь»). В отличие от [pathPlaces] опорная точка не встаёт в точку пути: слой едет от своего
          * места, сдвиг переводится в оси родителя (M_parent⁻¹), трансформация слоя «Путь» поворачивает его через привязку.
          */
-        pathShifts: Map<Int, FloatArray> = emptyMap()
+        pathShifts: Map<Int, FloatArray> = emptyMap(),
+        /** 0.8.32: кости с частичным наследованием поворота родителя -> доля угла (см. [com.vibetoon.domain.anim.BoneBranch]). */
+        boneRotInherit: Map<Int, Float> = emptyMap()
     ): SceneData {
+        // 0.8.40: жёсткий гейт камеры (enabled && visible): скрытая глазом (сама или с родительской группой), вне плашки/сцены
+        // или с нулевой непрозрачностью камера не двигает, не масштабирует, не поворачивает вид и не накладывает эффекты камеры.
+        val camVisible = cameraActive(roots, cameraId, transforms)
         // Камера: dx, dy - смещение центра кадра, scaleX - приближение, rotation - поворот вида
-        val cam = transforms[cameraId]
-        val camView = cameraView(cam, canvasWidth, canvasHeight)
+        val cam = if (camVisible) transforms[cameraId] else null
+        val camView = if (camVisible) cameraView(cam, canvasWidth, canvasHeight) else Affine2D.IDENTITY
         // Параллакс: слой с глубиной d видит камеру ослабленной в 1/(1+d) раз: сдвиг и приближение (z-1) меньше, дальние слои "стоят" почти на месте
         fun camViewFor(d: Float): Affine2D {
-            if (cam == null || d == 0f) return camView
+            if (!camVisible || cam == null || d == 0f) return camView
             val k = 1f / (1f + d)
             val cx = canvasWidth / 2f; val cy = canvasHeight / 2f
             val z = (1f + (cam.scaleX.coerceIn(LayerTransform.MIN_SCALE, LayerTransform.MAX_SCALE) - 1f) * k).coerceAtLeast(LayerTransform.MIN_SCALE)
@@ -532,11 +537,13 @@ object SceneBuilder {
             var up = links[id]?.let { delta(it) } ?: Affine2D.IDENTITY
             val parentId = links[id]
             val head = bones[id]
-            if (id in independentBones && parentId != null && parentId in bones && head != null) {
-                // позиция и масштаб родителя наследуются, угол - нет: из линейной части дельты вычитается её поворот
+            val share = if (id in independentBones) 0f else boneRotInherit[id]
+            if (share != null && parentId != null && parentId in bones && head != null) {
+                // позиция и масштаб родителя наследуются, угол - нет (0.8.32: или его доля): из линейной части дельты
+                // вычитается её поворот (или его часть)
                 val dp = delta(parentId)
                 val theta = Math.atan2(dp.b.toDouble(), dp.a.toDouble()).toFloat()
-                val lin = Affine2D(dp.a, dp.b, dp.c, dp.d, 0f, 0f) * Affine2D.rotate(-theta)
+                val lin = Affine2D(dp.a, dp.b, dp.c, dp.d, 0f, 0f) * Affine2D.rotate(-com.vibetoon.domain.anim.BoneBranch.dropAngle(theta, share))
                 up = Affine2D.translate(dp.applyX(head.first, head.second), dp.applyY(head.first, head.second)) * lin *
                     Affine2D.translate(-head.first, -head.second)
             }
@@ -757,6 +764,10 @@ object SceneBuilder {
         // раньше). Подряд идущие корни одного пространства и одной глубины обходятся вместе (цепочки обтравки не рвутся),
         // у каждой группы глубин своя матрица камеры.
         // На стыке PSD/медиа одной глубины цепочка обтравки продолжается: картинка с Clip над слоем PSD обтравливается по нему.
+        // 0.8.39: шейдерные эффекты слоя «Камера» (Motion Blur, размытие, виньетка, тряска, цвет...) применяются ко всему
+        // кадру камеры одной группой с FLAG_GROUP_FX (без лишнего FBO, когда эффектов на камере нет или камера скрыта).
+        val camHasFx = camVisible && (fx[cameraId]?.isNotEmpty() == true || turbs.containsKey(cameraId))
+        if (camHasFx) add(OP_BEGIN_GROUP, cameraId, BLEND_NORMAL, FLAG_GROUP_FX, Affine2D.IDENTITY, 1f)
         var ri = 0
         var prevDepth: Float? = null
         var clipState: Boolean? = null
@@ -770,6 +781,7 @@ object SceneBuilder {
             prevDepth = d
             ri = rj
         }
+        if (camHasFx) add(OP_END_GROUP, cameraId, BLEND_NORMAL, FLAG_GROUP_FX, Affine2D.IDENTITY, 1f)
         // Спринт 43: итоговые сетки. Каждый слой собирается отдельно (DeformStack) и кэшируется по своему id - новая
         // сетка не затирает соседние, а «неподдерживаемых» сочетаний больше нет: деформации складываются по порядку.
         val nativeWarps = LinkedHashMap(warps)
@@ -854,6 +866,25 @@ object SceneBuilder {
                 sd.textureQuads = texQuads
             }
         }
+    }
+
+    /**
+     * 0.8.40: активна ли камера [cameraId] в дереве [roots] с трансформациями [transforms]. Если узел камеры найден в
+     * дереве и скрыт глазом (сам или родительская группа), либо его непрозрачность <= 0 (включая выход за плашку/сцену),
+     * камера отключена: сцена рисуется в нейтральном виде без сдвига, зума, поворота и эффектов камеры.
+     */
+    fun cameraActive(roots: List<Node>, cameraId: Int, transforms: Map<Int, LayerTransform>): Boolean {
+        if (cameraId < 0) return false
+        if ((transforms[cameraId]?.opacity ?: 1f) <= 0f) return false
+        fun visOf(nodes: List<Node>, parentVis: Boolean): Boolean? {
+            for (n in nodes) {
+                val v = parentVis && n.visible
+                if (n.id == cameraId) return v
+                if (n is GroupNode) visOf(n.children, v)?.let { return it }
+            }
+            return null
+        }
+        return visOf(roots, true) != false
     }
 
     /** Углы матрицы единичного квадрата (по часовой с левого верхнего): 8 float. */

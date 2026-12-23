@@ -475,7 +475,7 @@ class Release0810Test {
 
     @Test fun versionStringsAndDocs() {
         val gradle = file("build.gradle.kts").readText()
-        assertTrue(Regex("versionName\\s*=\\s*\"0\\.(8\\.[12]\\d|9\\.\\d+)\"").containsMatchIn(gradle))
+        assertTrue(Regex("versionName\\s*=\\s*\"0\\.(8\\.[1-9]\\d|9\\.\\d+)\"").containsMatchIn(gradle))
         assertTrue(Regex("versionCode\\s*=\\s*(9\\d|1\\d\\d)").containsMatchIn(gradle))
         val table = kt("ui/i18n/I18nTable.kt")
         for (s in listOf("Ключ записан в новый узел между узлами: ", "Ключ записан в ближайший узел: ", "Слои с правкой привязаны к контроллеру: ",

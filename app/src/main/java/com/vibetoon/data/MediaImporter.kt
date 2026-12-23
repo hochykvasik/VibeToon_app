@@ -44,21 +44,24 @@ class MediaImporter(private val context: Context) {
     fun extension(name: String, fallback: String): String =
         name.substringAfterLast('.', "").lowercase().takeIf { it.length in 1..5 } ?: fallback
 
-    /** PNG/JPG/WebP: размеры считаются с учётом EXIF-поворота, длинная сторона не больше [MAX_SIDE]. */
-    fun decodeImage(file: File): DecodedMedia {
+    /**
+     * PNG/JPG/WebP: размеры считаются с учётом EXIF-поворота, длинная сторона не больше [maxSide] (по умолчанию [MAX_SIDE];
+     * 0.8.38: картинки-слои - [com.vibetoon.domain.render.ImageTextureSide], до длинной стороны холста).
+     */
+    fun decodeImage(file: File, maxSide: Int = MAX_SIDE): DecodedMedia {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Не удалось прочитать изображение")
 
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888   // premultiplied; не HARDWARE: C++ читает пиксели
         }
         var bmp = BitmapFactory.decodeFile(file.absolutePath, opts) ?: throw IOException("Не удалось декодировать изображение")
         bmp = applyExifRotation(file, bmp)
-        bmp = shrink(bmp)
+        bmp = shrink(bmp, maxSide)
         Log.i(TAG, "image ${file.name}: ${bounds.outWidth}x${bounds.outHeight} -> ${bmp.width}x${bmp.height} (sample $sample)")
         return DecodedMedia(bmp, bmp.width, bmp.height)
     }
@@ -127,10 +130,10 @@ class MediaImporter(private val context: Context) {
         }
     }
 
-    private fun shrink(bmp: Bitmap): Bitmap {
+    private fun shrink(bmp: Bitmap, maxSide: Int = MAX_SIDE): Bitmap {
         val longest = max(bmp.width, bmp.height)
-        if (longest <= MAX_SIDE) return bmp
-        val k = MAX_SIDE.toFloat() / longest
+        if (longest <= maxSide) return bmp
+        val k = maxSide.toFloat() / longest
         val out = areaScaled(bmp, (bmp.width * k).toInt().coerceAtLeast(1), (bmp.height * k).toInt().coerceAtLeast(1))
         if (out !== bmp) bmp.recycle()
         return out

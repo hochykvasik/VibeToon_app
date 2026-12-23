@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,13 +55,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import com.vibetoon.domain.paint.ColorPickerLayout
+import com.vibetoon.domain.paint.ColorWheelGeom
 import androidx.compose.runtime.rememberUpdatedState
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * Выбор цвета: круг HSV (угол - оттенок, радиус - насыщенность; яркость затемняет весь круг), палитра с «⋮»,
@@ -77,7 +78,10 @@ fun ColorPickerDialog(
     /** 0.8.22: содержимое без диалога - для плавающего окна цвета ([com.vibetoon.ui.ColorWindowOverlay]). */
     asWindow: Boolean = false,
     /** 0.8.22: кнопка «В окно» - открепить круг цвета в плавающее окно (null - кнопки нет). */
-    onDetach: (() -> Unit)? = null
+    onDetach: (() -> Unit)? = null,
+    /** 0.8.32: непрозрачность цвета 0..1 (кисть) и её запись; null - строки «Непрозрачность» нет. */
+    opacity: Float? = null,
+    onOpacity: ((Float) -> Unit)? = null
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = ctx.getSharedPreferences("vt_colors", android.content.Context.MODE_PRIVATE)
@@ -162,60 +166,68 @@ fun ColorPickerDialog(
         if ((initial and 0xFFFFFFL) != (current() and 0xFFFFFFL)) { setArgb(initial); hex = hexOf(current()) }
     }
 
-    // 0.3.1: раскладка по ширине окна (ColorPickerLayout): в портрете телефона круг и палитра сверху, вкладки
-    // HSV / RGB / HSB равными долями на всю ширину (раньше чипы в прокрутке обрезались и наезжали), ниже три ползунка
+    // 0.8.32: окно в духе ibisPaint - кольцо оттенка, внутри ромб насыщенности/яркости (ColorWheelGeom). Касание кольца
+    // меняет только оттенок, касание ромба - насыщенность и яркость; протяжка продолжает то, с чего началась.
     @Composable
     fun Wheel(sizeDp: Float) {
+        var zone by remember { mutableStateOf(ColorWheelGeom.Zone.NONE) }
+        fun pick(o: Offset, w: Float, h: Float, z: ColorWheelGeom.Zone) {
+            val side = min(w, h)
+            val dx = o.x - w / 2f; val dy = o.y - h / 2f
+            when (z) {
+                ColorWheelGeom.Zone.RING -> { applyMemo(ColorMemory.pickWheel(memo(), ColorWheelGeom.hueAt(dx, dy), sat)); push() }   // чёрный: яркость до обнуления (спринт 62)
+                ColorWheelGeom.Zone.SQUARE -> { val (sv, vv) = ColorWheelGeom.svAt(dx, dy, side); applyMemo(ColorMemory.withValue(ColorMemory.withSat(memo(), sv), vv)); push() }
+                ColorWheelGeom.Zone.NONE -> Unit
+            }
+        }
         Canvas(
             Modifier
                 .size(sizeDp.dp)
                 .pointerInput(Unit) {
-                    fun pick(o: Offset) {
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        val dx = o.x - c.x
-                        val dy = o.y - c.y
-                        val r = min(size.width, size.height) / 2f
-                        var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                        if (deg < 0) deg += 360f
-                        // чёрный нельзя "покрасить" без яркости: возвращается яркость до обнуления (спринт 62)
-                        applyMemo(ColorMemory.pickWheel(memo(), deg, (sqrt(dx * dx + dy * dy) / r).coerceIn(0f, 1f)))
-                        push()
+                    detectTapGestures { o ->
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        pick(o, w, h, ColorWheelGeom.zone(o.x - w / 2f, o.y - h / 2f, min(w, h)))
                     }
-                    detectTapGestures { pick(it) }
                 }
                 .pointerInput(Unit) {
-                    fun pick(o: Offset) {
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        val dx = o.x - c.x
-                        val dy = o.y - c.y
-                        val r = min(size.width, size.height) / 2f
-                        var deg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                        if (deg < 0) deg += 360f
-                        applyMemo(ColorMemory.pickWheel(memo(), deg, (sqrt(dx * dx + dy * dy) / r).coerceIn(0f, 1f)))
-                        push()
+                    detectDragGestures(onDragStart = { o ->
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        zone = ColorWheelGeom.zone(o.x - w / 2f, o.y - h / 2f, min(w, h))
+                        pick(o, w, h, zone)
+                    }, onDragEnd = { zone = ColorWheelGeom.Zone.NONE }) { change, _ ->
+                        if (zone != ColorWheelGeom.Zone.NONE) { change.consume(); pick(change.position, size.width.toFloat(), size.height.toFloat(), zone) }
                     }
-                    detectDragGestures(onDragStart = { pick(it) }) { change, _ -> change.consume(); pick(change.position) }
                 }
         ) {
             val c = center
-            val r = size.minDimension / 2f
+            val side = size.minDimension
+            val ro = ColorWheelGeom.outerR(side); val ri = ColorWheelGeom.innerR(side)
             val hues = (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }
-            drawCircle(Brush.sweepGradient(hues, c), r, c)
-            drawCircle(Brush.radialGradient(listOf(Color.White, Color.Transparent), c, r), r, c)
-            drawCircle(Color.Black.copy(alpha = 1f - value.coerceIn(0f, 1f)), r, c)   // яркость (V) затемняет весь круг
-            val rad = Math.toRadians(hue.toDouble())
-            val p = Offset(c.x + (cos(rad) * sat * r).toFloat(), c.y + (sin(rad) * sat * r).toFloat())
-            drawCircle(Color.White, 9.dp.toPx(), p, style = Stroke(3.dp.toPx()))
-            drawCircle(Color.Black, 9.dp.toPx() + 1.5.dp.toPx(), p, style = Stroke(1.dp.toPx()))
+            drawCircle(Brush.sweepGradient(hues, c), (ro + ri) / 2f, c, style = Stroke(ro - ri))
+            val sq = ColorWheelGeom.side(side)
+            val tl = Offset(c.x - sq / 2f, c.y - sq / 2f)
+            val box = androidx.compose.ui.geometry.Size(sq, sq)
+            rotate(45f, c) {
+                drawRect(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue.coerceIn(0f, 359.99f), 1f, 1f)), tl.x, tl.x + sq), tl, box)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), tl.y, tl.y + sq), tl, box)
+            }
+            val (hx, hy) = ColorWheelGeom.ringPoint(hue, side)
+            val mr = (ro - ri) * 0.42f
+            drawCircle(Color.White, mr, Offset(c.x + hx, c.y + hy), style = Stroke(3.dp.toPx()))
+            drawCircle(Color.Black, mr + 1.5.dp.toPx(), Offset(c.x + hx, c.y + hy), style = Stroke(1.dp.toPx()))
+            val (sx, sy) = ColorWheelGeom.svPoint(sat, value, side)
+            val p = Offset(c.x + sx, c.y + sy)
+            drawCircle(Color.White, 8.dp.toPx(), p, style = Stroke(3.dp.toPx()))
+            drawCircle(Color.Black, 8.dp.toPx() + 1.5.dp.toPx(), p, style = Stroke(1.dp.toPx()))
         }
     }
 
-    /** Вкладки режима: равные доли ширины, без прокрутки; выбор запоминается (спринт 37). */
+    /** Вкладки «Палитра / RGB / HSB» внизу окна: равные доли ширины, без прокрутки; выбор запоминается (спринт 37). */
     @Composable
     fun ModeTabs() {
         val shape = RoundedCornerShape(10.dp)
         Row(Modifier.fillMaxWidth().clip(shape).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shape)) {
-            for (m in ColorModels.MODES) {
+            for (m in ColorWheelGeom.TABS) {
                 val on = mode == m
                 Box(
                     Modifier.weight(1f).height(36.dp)
@@ -223,7 +235,7 @@ fun ColorPickerDialog(
                         .selectable(selected = on, role = Role.Tab, onClick = { mode = m; prefs.edit().putInt("mode", m).apply() }),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(ColorModels.modeLabel(m), fontSize = 13.sp, maxLines = 1, softWrap = false,
+                    Text(ColorWheelGeom.tabLabel(m), fontSize = 13.sp, maxLines = 1, softWrap = false,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Bold else null,
                         color = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
@@ -232,7 +244,7 @@ fun ColorPickerDialog(
         }
     }
 
-    /** Три ползунка с полями чисел (% у насыщенности и яркости, ° у оттенка). */
+    /** Ползунки вкладки RGB или HSB (с кнопками −/+ и полями чисел); на вкладке «Палитра» - палитра и образцы. */
     @Composable
     fun Sliders(fieldDp: Float) {
         val ch = ColorPickerLayout.channels(mode)
@@ -249,21 +261,25 @@ fun ColorPickerDialog(
                 ChannelSlider("S", si, 100, "%", listOf(Color.hsv(hue % 360f, 0f, value), Color.hsv(hue % 360f, 1f, value)), fieldDp) { sat = it / 100f; push() }
                 ChannelSlider("B", bi, 100, "%", listOf(Color.Black, Color.hsv(hue % 360f, sat, 1f)), fieldDp) { setValue(it / 100f); push() }
             }
-            else -> {
-                // HSV (круг): те же оттенок и насыщенность, что у круга, яркость V - как прежний ползунок «Яркость»
-                val (hi, si, vi) = ColorModels.hsbInts(ColorModels.Hsb(hue, sat, value))
-                ChannelSlider(ch[0].label, hi, ch[0].max, ch[0].suffix, (0..6).map { Color.hsv((it * 60f) % 360f, 1f, 1f) }, fieldDp) { hue = it.toFloat().coerceIn(0f, 360f); if (value < ColorMemory.DARK && sat > 0f) value = lit; push() }
-                ChannelSlider(ch[1].label, si, ch[1].max, ch[1].suffix, listOf(Color.hsv(hue % 360f, 0f, value), Color.hsv(hue % 360f, 1f, value)), fieldDp) { sat = it / 100f; push() }
-                ChannelSlider(ch[2].label, vi, ch[2].max, ch[2].suffix, listOf(Color.Black, Color.hsv(hue % 360f, sat, 1f)), fieldDp) { setValue(it / 100f); push() }
-            }
+            else -> Unit   // вкладка «Палитра» - см. TabContent
         }
     }
 
-    /** Превью [старый | новый]. */
+    /** 0.8.32: «Непрозрачность» в % - только там, где у цвета есть непрозрачность (кисть); иначе строки нет. */
+    @Composable
+    fun OpacityRow(fieldDp: Float) {
+        val o = opacity ?: return
+        val set = onOpacity ?: return
+        val pct = ColorWheelGeom.opacityPercent(o)
+        ChannelSlider("α", pct, 100, "%", listOf(Color(current().toInt()).copy(alpha = 0f), Color(current().toInt())), fieldDp) { set(ColorWheelGeom.opacityOf(it)) }
+    }
+
+    /** Превью [прежний | текущий] - справа сверху. */
     @Composable
     fun Preview() {
         Row(Modifier.clip(RoundedCornerShape(10.dp)).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), RoundedCornerShape(10.dp))) {
-            Box(Modifier.size(width = 34.dp, height = 40.dp).background(Color(initial.toInt() or 0xFF000000.toInt())))
+            Box(Modifier.size(width = 34.dp, height = 40.dp).background(Color(initial.toInt() or 0xFF000000.toInt()))
+                .pointerInput(initial) { detectTapGestures { setArgb(initial); push() } })
             Box(Modifier.size(width = 34.dp, height = 40.dp).background(Color(current().toInt())))
         }
     }
@@ -356,9 +372,25 @@ fun ColorPickerDialog(
         }
     }
 
+    /** 0.8.32: содержимое вкладки: «Палитра» - палитра и образцы, RGB / HSB - ползунки. */
+    @Composable
+    fun TabContent(fieldDp: Float) {
+        if (mode == ColorWheelGeom.TAB_PALETTE) { PaletteRow(); Swatches() } else Sliders(fieldDp)
+    }
+
+    /** 0.8.32: верхняя строка - пипетка слева, пара образцов «прежний | текущий» справа. */
+    @Composable
+    fun TopRow() {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            EyedropperIcon()
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            Preview()
+        }
+    }
+
     if (asWindow) {
-        // 0.8.22: плавающее окно - компактно: круг | образцы, пипетка и цвет; ниже три ползунка. Палитры, HEX и
-        // вкладки - в полном окне (кнопка цвета на панели, пока окно закрыто)
+        // 0.8.22: плавающее окно - компактно; 0.8.32: то же окно в духе ibisPaint - круг | образцы и HEX, ниже
+        // непрозрачность, содержимое вкладки и вкладки «Палитра / RGB / HSB»
         // 0.8.23: круг по ширине окна (узкий экран - окно уже, круг меньше, правая колонка не обрезается)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wheelDp = ColorPickerLayout.windowWheelDp(maxWidth.value - 16f)
@@ -370,10 +402,12 @@ fun ColorPickerDialog(
                         EyedropperIcon()
                         Preview()
                     }
-                    Swatches()
+                    Text(hex.ifEmpty { hexOf(current()) }, fontSize = 13.sp)
                 }
             }
-            Sliders(ColorPickerLayout.WINDOW_FIELD_DP)
+            OpacityRow(ColorPickerLayout.WINDOW_FIELD_DP)
+            TabContent(ColorPickerLayout.WINDOW_FIELD_DP)
+            ModeTabs()
         }
         }
         return
@@ -385,44 +419,34 @@ fun ColorPickerDialog(
         text = {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val spec = ColorPickerLayout.spec(maxWidth.value)
+                val wheelDp = ColorWheelGeom.dialogWheelDp(maxWidth.value, spec.wide)
                 if (!spec.wide) {
-                    // компактная (телефон, портрет): круг | палитра, образцы, пипетка + цвет, HEX; вкладки; ползунки
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ColorPickerLayout.GAP_DP.dp), verticalAlignment = Alignment.Top) {
-                            Wheel(spec.wheelDp)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                PaletteRow()
-                                Swatches()
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    EyedropperIcon()
-                                    Preview()
-                                }
-                                HexField(Modifier.fillMaxWidth())
-                            }
-                        }
+                    // компактная (телефон, портрет): пипетка | прежний-текущий; круг с ромбом; HEX; непрозрачность;
+                    // содержимое вкладки; вкладки «Палитра / RGB / HSB» внизу
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        TopRow()
+                        Wheel(wheelDp)
+                        HexField(Modifier.width(150.dp))
+                        OpacityRow(spec.fieldDp)
+                        TabContent(spec.fieldDp)
                         ModeTabs()
-                        Sliders(spec.fieldDp)
                     }
                 } else {
-                    // широкая (планшет, ландшафт): круг, превью, HEX и пипетка слева; палитра, вкладки и ползунки справа
+                    // широкая (планшет, ландшафт): круг и HEX слева; образцы, непрозрачность, вкладка и вкладки справа
                     Row(
                         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(ColorPickerLayout.GAP_DP.dp),
                         verticalAlignment = Alignment.Top
                     ) {
-                        Column(Modifier.width(spec.wheelDp.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Wheel(spec.wheelDp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                EyedropperIcon()
-                                Preview()
-                            }
+                        Column(Modifier.width(wheelDp.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Wheel(wheelDp)
                             HexField(Modifier.fillMaxWidth())
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PaletteRow()
-                            Swatches()
+                            TopRow()
+                            OpacityRow(spec.fieldDp)
+                            TabContent(spec.fieldDp)
                             ModeTabs()
-                            Sliders(spec.fieldDp)
                         }
                     }
                 }
@@ -446,8 +470,10 @@ private fun hexOf(argb: Long) = ColorModels.hex(argb)
 private fun ChannelSlider(label: String, value: Int, max: Int, suffix: String, track: List<Color>, fieldDp: Float = 72f, onValue: (Int) -> Unit) {
     val out by rememberUpdatedState(onValue)
     var text by remember(value) { mutableStateOf(value.toString()) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, fontSize = 13.sp, modifier = Modifier.width(16.dp))
+        // 0.8.32: кнопки −/+ - точный шаг 1 (как в ibisPaint)
+        StepButton("−", com.vibetoon.ui.i18n.L("Меньше")) { out(ColorWheelGeom.step(value, -1, max)) }
         Canvas(
             Modifier.weight(1f).height(26.dp)
                 .pointerInput(max) {
@@ -466,6 +492,7 @@ private fun ChannelSlider(label: String, value: Int, max: Int, suffix: String, t
             drawCircle(Color.White, h * 0.42f, Offset(x, h / 2f), style = Stroke(3.dp.toPx()))
             drawCircle(Color.Black, h * 0.42f + 1.5.dp.toPx(), Offset(x, h / 2f), style = Stroke(1.dp.toPx()))
         }
+        StepButton("+", com.vibetoon.ui.i18n.L("Больше")) { out(ColorWheelGeom.step(value, 1, max)) }
         OutlinedTextField(
             value = text,
             onValueChange = { v ->
@@ -481,3 +508,18 @@ private fun ChannelSlider(label: String, value: Int, max: Int, suffix: String, t
         Text(suffix, fontSize = 12.sp, modifier = Modifier.width(14.dp))
     }
 }
+
+/** 0.8.32: кнопка шага у ползунка канала (− / +). */
+@Composable
+private fun StepButton(sign: String, desc: String, onClick: () -> Unit) {
+    val click by rememberUpdatedState(onClick)   // шаг - от текущего значения (жест создаётся один раз)
+    Box(
+        Modifier.size(26.dp).clip(CircleShape).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline), CircleShape)
+            .stepSemantics(desc)
+            .pointerInput(Unit) { detectTapGestures { click() } },
+        contentAlignment = Alignment.Center
+    ) { androidx.compose.material3.Text(sign, fontSize = 15.sp) }
+}
+
+private fun Modifier.stepSemantics(desc: String): Modifier =
+    this.then(Modifier.semantics { contentDescription = desc; role = Role.Button })

@@ -35,7 +35,7 @@ class Sprint62WiringTest {
     // ---- 1. кружок размера ----
 
     @Test fun sizeFieldDrivesPreview() {
-        assertTrue(shell.contains("ScrubBox(\"Размер\", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,\n            onHold = vm::holdSizePreview, onStep = vm::pulseSizePreview)"))
+        assertTrue(shell.contains("ScrubBox(\"Размер\", p.size, 1f, 1500f, { v -> vm.updatePaint { it.copy(size = v) } }, log = true,\n            onHold = vm::holdSizePreview, onStep = vm::pulseSizePreview, battery = com.vibetoon.domain.ui.BatterySlider.Kind.SIZE)"))
         val hk = body(vm, "com.vibetoon.domain.HotkeyAction.BRUSH_SMALLER ->")
         assertTrue("клавиша [ показывает кружок", hk.contains("pulseSizePreview()"))
     }
@@ -90,8 +90,9 @@ class Sprint62WiringTest {
         assertTrue(picker.contains("putString(ColorMemory.PREF_KEY, ColorMemory.encode(memo()))"))
         assertFalse("тап по кругу больше не ставит яркость 100 %", picker.contains("if (value < 0.05f) value = 1f"))
         assertTrue(picker.contains("ColorMemory.pickWheel(memo()"))
-        // 0.3.1: прежний ползунок «Яркость» круга стал ползунком V вкладки HSV - тоже через setValue (память яркости)
-        assertTrue(Regex(Regex.escape("{ setValue(it / 100f); push() }")).findAll(picker).count() >= 2)
+        // 0.8.32: яркость - ползунок B вкладки HSB и ромб внутри кольца; оба - через память яркости
+        assertTrue(Regex(Regex.escape("{ setValue(it / 100f); push() }")).findAll(picker).count() >= 1)
+        assertTrue(picker.contains("ColorMemory.withValue(ColorMemory.withSat(memo(), sv), vv)"))
     }
 
     // ---- 4. поля «потяни» ----

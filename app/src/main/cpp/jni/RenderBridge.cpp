@@ -255,6 +255,18 @@ Java_com_vibetoon_nativebridge_RenderNative_setPlaybackScale(JNIEnv*, jobject, j
     R(h)->setPlaybackScale(static_cast<float>(scale));
 }
 
+// 0.8.37: протяжка таймлайна - уменьшенный буфер без бюджета загрузки Play (PlaybackScalePolicy.h: wanted).
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_setScrubPreview(JNIEnv*, jobject, jlong h, jboolean on) {
+    R(h)->setScrubPreview(on == JNI_TRUE);
+}
+
+// 0.8.39: бюджет эффектов превью (FxBudget.kt): 0 - полный, 1 - облегчённый, 2 - тяжёлые эффекты выключены на время Play.
+JNIEXPORT void JNICALL
+Java_com_vibetoon_nativebridge_RenderNative_setFxPreviewLevel(JNIEnv*, jobject, jlong h, jint level) {
+    R(h)->setFxPreviewLevel(static_cast<int>(level));
+}
+
 // Формы символов для экземпляров: применяется вместе со сценой (тот же кадр GL).
 JNIEXPORT void JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_setTextureAliases(JNIEnv* env, jobject, jlong h, jintArray ids, jintArray prim, jintArray fb, jfloatArray rects) {
@@ -727,9 +739,9 @@ Java_com_vibetoon_nativebridge_RenderNative_drawFrame(JNIEnv*, jobject, jlong h)
 JNIEXPORT jintArray JNICALL
 Java_com_vibetoon_nativebridge_RenderNative_frameStats(JNIEnv* env, jobject, jlong h) {
     const vt::FrameStats& s = R(h)->lastStats();
-    const jint v[7] = {s.drawn, s.culled, s.scissoredFx, s.fxPasses, s.fxCached, s.missing, s.groupCached};
-    jintArray out = env->NewIntArray(7);
-    if (out) env->SetIntArrayRegion(out, 0, 7, v);
+    const jint v[9] = {s.drawn, s.culled, s.scissoredFx, s.fxPasses, s.fxCached, s.missing, s.groupCached, s.groupFxPasses, s.scissoredGroups};
+    jintArray out = env->NewIntArray(9);
+    if (out) env->SetIntArrayRegion(out, 0, 9, v);
     return out;
 }
 

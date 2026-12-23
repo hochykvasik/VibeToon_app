@@ -64,6 +64,12 @@ int main() {
     assert(!onionGhost(100000) && !onionGhost(5) && !onionGhost(98999) && !onionGhost(99768) && !onionGhost(200001));
     assert(!onionGhost(1000000) && !onionGhost(-1));
 
+    // 0.8.40: копии «Отголосков кадров» на группах - временные слои, в fxCache_ не попадают; призраки кальки - отдельно.
+    assert(echoCopy(800000) && echoCopy(898999) && echoCopy(90000) && echoCopy(98999));
+    assert(!echoCopy(899000) && !echoCopy(99000) && !echoCopy(89999) && !echoCopy(799999) && !echoCopy(5));
+    assert(transientLayer(98999) && transientLayer(99000) && transientLayer(850000) && transientLayer(900000));
+    assert(!transientLayer(5) && !transientLayer(100000) && !transientLayer(1000000));
+
     std::puts("FxCachePolicyTest OK");
     return 0;
 }

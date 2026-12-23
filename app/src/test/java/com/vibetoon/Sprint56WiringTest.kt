@@ -39,8 +39,10 @@ class Sprint56WiringTest {
         val cfg = Regex("android:configChanges=\"([^\"]+)\"").find(manifest)?.groupValues?.get(1).orEmpty()
         for (c in listOf("orientation", "screenSize", "smallestScreenSize", "screenLayout", "keyboardHidden", "uiMode", "density"))
             assertTrue("configChanges без $c", cfg.split('|').contains(c))
-        // контекст языка пересобирается вместе с конфигурацией (тема, размер), иначе он устарел бы
-        assertTrue(activity.contains("remember(settings.effectiveLang, sysConfig)"))
+        // контекст языка пересобирается вместе с конфигурацией, от которой зависят ресурсы (язык, тема, шрифт, плотность),
+        // иначе он устарел бы; 0.8.35: поворот (ориентация и размер) его больше не пересоздаёт - см. LocaleContextKey
+        assertTrue(activity.contains("val locCtx = remember(locKey)"))
+        assertTrue(activity.contains("LocaleContextKey.of(settings.effectiveLang, sysConfig.locales.toLanguageTags(), sysConfig.uiMode, sysConfig.fontScale, sysConfig.densityDpi)"))
         assertTrue(manifest.contains("android.permission.WAKE_LOCK"))
     }
 

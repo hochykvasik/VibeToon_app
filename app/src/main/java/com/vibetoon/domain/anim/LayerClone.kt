@@ -61,4 +61,20 @@ object LayerClone {
         for ((id, t) in base) if (isDeformerId(id, layer) && (t.dx != 0f || t.dy != 0f)) return true
         return TrackGroups.ids(layer, tracks).any { isDeformerId(it, layer) }
     }
+
+    /** 0.8.39: выборочные параметры дублирования слоя (анимация, эффекты, деформеры). */
+    data class Options(
+        val withAnimation: Boolean = true,
+        val withEffects: Boolean = true,
+        val withDeformers: Boolean = true
+    ) {
+        companion object {
+            val ALL = Options(true, true, true)
+            val CLEAN = Options(false, false, false)
+        }
+    }
+
+    /** Есть ли у слоя что настраивать при дублировании (ключи анимации, эффекты или деформеры). */
+    fun shouldAsk(layer: Int, tracks: Map<Int, AnimationTrack>, hasEffects: Boolean, hasDeformers: Boolean): Boolean =
+        animated(layer, tracks) || hasEffects || hasDeformers
 }

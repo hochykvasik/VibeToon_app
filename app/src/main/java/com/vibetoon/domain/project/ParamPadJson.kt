@@ -10,6 +10,7 @@ import com.vibetoon.domain.anim.ParamPad
 import com.vibetoon.domain.anim.ParamPadMath
 import com.vibetoon.domain.anim.PadTarget
 import com.vibetoon.domain.anim.PadXf
+import com.vibetoon.domain.anim.PadDef
 
 /**
  * 0.8.8 (Бета): 2D-контроллеры в «.tsproj» - ключ «paramPads» (старые версии его пропускают). Хранится всё: имя,
@@ -29,6 +30,8 @@ object ParamPadJson {
                 linkedMapOf<String, Any?>("ly" to t.layer, "vc" to t.vertexCount, "s" to shapesJson(t.shapes, p.nodeCount)).also { m ->
                     // 0.8.12: трансформации узлов (Δx, Δy, ln sx, ln sy, Δθ) - только если есть (старые версии пропускают)
                     if (t.xfCount > 0) m["tr"] = shapesJson(t.xforms, p.nodeCount)
+                    // 0.8.26: деформации Warp/Perspective узлов (слои и группы) - только если есть (старые версии пропускают)
+                    if (t.defCount > 0) m["df"] = shapesJson(t.defs, p.nodeCount)
                 }
             }
         ).also { m ->
@@ -65,7 +68,18 @@ object ParamPadJson {
             xf[n] = PadXf.clean(FloatArray(vals.size) { i -> (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f })
             anyXf = true
         }
-        return PadTarget(ly, vc, shapes.toList(), if (anyXf) xf.toList() else emptyList())
+        // 0.8.26: деформации Warp/Perspective узлов; неверная длина пропускается, числа зажимаются (PadDef.clean)
+        val df = arrayOfNulls<FloatArray>(nodes)
+        var anyDf = false
+        (o["df"] as? Map<*, *>)?.forEach { (k, v) ->
+            val n = (k as? String)?.toIntOrNull() ?: return@forEach
+            if (n !in 0 until nodes) return@forEach
+            val vals = (v as? List<*>) ?: return@forEach
+            if (vals.size != PadDef.SIZE) return@forEach
+            df[n] = PadDef.clean(FloatArray(vals.size) { i -> (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f })
+            anyDf = true
+        }
+        return PadTarget(ly, vc, shapes.toList(), if (anyXf) xf.toList() else emptyList(), if (anyDf) df.toList() else emptyList())
     }
 
     private fun axis(a: PadAxis): Map<String, Any?> = linkedMapOf<String, Any?>("n" to a.name, "d" to a.divisions, "v" to a.value.toDouble()).also { m ->

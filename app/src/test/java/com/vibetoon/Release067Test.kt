@@ -153,7 +153,8 @@ class Release067Test {
         val vm = src("ui/MainViewModel.kt")
         assertTrue("echoMeshOffsets(c.src, m, c.frame, base, _animation.value, _fx.value, echoArap)" in vm)
         assertTrue("PuppetMath.addTo(m, v, ps, PuppetMath.offsets(c.src, ps.size, c.frame, baseCopy, anim, true), sz.first, sz.second, lt.scaleX, lt.scaleY)" in vm)
-        assertTrue("if (memo.size >= ECHO_ARAP_LIMIT) memo.clear()" in vm)
+        // 0.8.36: таблица решений - LRU (FrameLru), общая с живым слоем; не очищается целиком при переполнении
+        assertTrue("memo?.put(src, frame, ArapMemo(m, pins, v, poff, w, h, sx, sy, out))" in vm)
     }
 
     @Test fun customPathIsWiredOnCanvasExportAndDrawFlow() {

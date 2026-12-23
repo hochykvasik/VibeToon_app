@@ -1,5 +1,6 @@
 package com.vibetoon.ui.timeline
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -126,23 +127,56 @@ fun StaggerDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 @Composable
 fun DuplicateAnimationDialog(vm: MainViewModel) {
     val ask by vm.duplicateAsk.collectAsStateWithLifecycle()
-    if (ask == null) return
-    AlertDialog(
+    val target = ask ?: return
+    val info = androidx.compose.runtime.remember(target.first) { vm.duplicateLayerInfo(target.first) }
+    val layerTitle = androidx.compose.runtime.remember(target.first) { vm.layerNameOrNull(target.first) ?: "" }
+    var withAnim by androidx.compose.runtime.remember(target.first) { androidx.compose.runtime.mutableStateOf(info.first) }
+    var withFx by androidx.compose.runtime.remember(target.first) { androidx.compose.runtime.mutableStateOf(info.second) }
+    var withDef by androidx.compose.runtime.remember(target.first) { androidx.compose.runtime.mutableStateOf(info.third) }
+    com.vibetoon.ui.shell.AdaptiveDialog(
         onDismissRequest = { vm.answerDuplicate(null) },
-        title = { Text("Дублировать слой") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("У слоя есть ключи анимации. Как сделать копию?", fontSize = 13.sp)
-                Text("С анимацией - копия со всеми ключами (трансформация, деформеры, эффекты). Без анимации - чистый слой без ключей, стоит как на текущем кадре.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        title = "Дублировать слой",
+        buttons = {
+            TextButton({ vm.answerDuplicate(null) }) { Text("Отмена") }
+            TextButton({
+                vm.setPendingDuplicateOptions(com.vibetoon.domain.anim.LayerClone.Options.CLEAN)
+                vm.answerDuplicate(false)
+            }) { Text("Чистая копия") }
+            TextButton({
+                val a = info.first && withAnim
+                val f = info.second && withFx
+                val d = info.third && withDef
+                vm.setPendingDuplicateOptions(com.vibetoon.domain.anim.LayerClone.Options(a, f, d))
+                if (a && (!info.second || f) && (!info.third || d)) vm.answerDuplicate(true)
+                else vm.answerDuplicate(a)
+            }) { Text("Дублировать") }
+        }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Слой «$layerTitle» — выберите, что перенести на копию:", fontSize = 13.sp)
+            if (info.first) androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withAnim = !withAnim }
+            ) {
+                androidx.compose.material3.Checkbox(checked = withAnim, onCheckedChange = { withAnim = it })
+                Text("Ключи анимации", fontSize = 13.sp)
             }
-        },
-        dismissButton = {
-            Row {
-                TextButton({ vm.answerDuplicate(null) }) { Text("Отмена") }
-                TextButton({ vm.answerDuplicate(false) }) { Text("Без анимации") }
+            if (info.second) androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withFx = !withFx }
+            ) {
+                androidx.compose.material3.Checkbox(checked = withFx, onCheckedChange = { withFx = it })
+                Text("Эффекты слоя", fontSize = 13.sp)
             }
-        },
-        confirmButton = { TextButton({ vm.answerDuplicate(true) }) { Text("С анимацией") } }
-    )
+            if (info.third) androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withDef = !withDef }
+            ) {
+                androidx.compose.material3.Checkbox(checked = withDef, onCheckedChange = { withDef = it })
+                Text("Деформеры и скининг (Mesh / Warp / Пины / Кости)", fontSize = 13.sp)
+            }
+            Text("Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        }
+    }
 }

@@ -35,7 +35,9 @@ object EchoRig {
         /** Виртуальные кости с независимым поворотом. */
         val independent: Set<Int>,
         /** Виртуальные водители - узлы дерева (null-объект, слой-родитель): копия -> исходный узел. */
-        val virtualNodes: Map<Int, Int>
+        val virtualNodes: Map<Int, Int>,
+        /** 0.8.32: виртуальные кости с частичным наследованием поворота -> доля (как у исходной кости). */
+        val partial: Map<Int, Float> = emptyMap()
     ) {
         val isEmpty: Boolean get() = drivers.isEmpty() && links.isEmpty() && skins.isEmpty()
     }
@@ -56,7 +58,9 @@ object EchoRig {
     fun build(
         copies: List<FrameEcho.Copy>, links: Map<Int, Int>, skins: Map<Int, Map<Int, Float>>,
         heads: Map<Int, Pair<Float, Float>>, tails: Map<Int, Pair<Float, Float>>, independent: Set<Int>,
-        moves: (Int) -> Boolean, maxDrivers: Int = MAX_DRIVERS
+        moves: (Int) -> Boolean, maxDrivers: Int = MAX_DRIVERS,
+        /** 0.8.32: кости с частичным наследованием поворота -> доля ([BoneBranch.partialShares]). */
+        partial: Map<Int, Float> = emptyMap()
     ): Rig {
         if (copies.isEmpty() || (links.isEmpty() && skins.isEmpty())) return EMPTY
         // свободные id пулов - после узлов-копий групп этого кадра
@@ -84,6 +88,7 @@ object EchoRig {
         val outHeads = HashMap<Int, Pair<Float, Float>>()
         val outTails = HashMap<Int, Pair<Float, Float>>()
         val outIndep = HashSet<Int>()
+        val outPartial = HashMap<Int, Float>()
         val outVirtual = HashMap<Int, Int>()
         for ((key, map) in groups) {
             val srcs = map.keys.toList()
@@ -106,6 +111,7 @@ object EchoRig {
                             outHeads[vid] = h
                             tails[d]?.let { outTails[vid] = it }
                             if (d in independent) outIndep += vid
+                            partial[d]?.let { outPartial[vid] = it }
                         } else outVirtual[vid] = d
                     }
                 }
@@ -119,6 +125,6 @@ object EchoRig {
             }
         }
         if (drivers.isEmpty() && outLinks.isEmpty() && outSkins.isEmpty()) return EMPTY
-        return Rig(drivers, outLinks, outSkins, outHeads, outTails, outIndep, outVirtual)
+        return Rig(drivers, outLinks, outSkins, outHeads, outTails, outIndep, outVirtual, if (outPartial.isEmpty()) emptyMap() else outPartial)
     }
 }

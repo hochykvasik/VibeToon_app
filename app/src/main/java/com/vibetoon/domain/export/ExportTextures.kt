@@ -93,6 +93,14 @@ object ExportVideo {
     /** Ключ загрузки: файл и момент источника (одинаковый момент на соседних кадрах не декодируется повторно). */
     data class Key(val file: String, val timeMs: Long)
 
+    /**
+     * 0.8.34: длинная сторона кадров видео-слоёв для сессии экспорта. Раньше бралась длинная сторона ХОЛСТА: на холсте
+     * 1280×720 экспорт 1080p/1440p получал кадры видео не больше 1280 px и растягивал их в 1,5-2 раза (мыло, хуже 720p).
+     * Теперь - большая из сторон холста и кадра экспорта (декодирование всё равно не крупнее источника, см. [decodeSize]).
+     */
+    fun sessionLongSide(canvasW: Int, canvasH: Int, exportW: Int, exportH: Int): Int =
+        maxOf(canvasW, canvasH, exportW, exportH).coerceAtLeast(16)
+
     /** Размер декодирования: длинная сторона не больше длинной стороны кадра экспорта и не больше источника. */
     fun decodeSize(srcW: Int, srcH: Int, exportW: Int, exportH: Int): Pair<Int, Int> {
         val sw = srcW.coerceAtLeast(1); val sh = srcH.coerceAtLeast(1)

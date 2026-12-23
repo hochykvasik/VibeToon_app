@@ -218,7 +218,7 @@ class Release0813Test {
         assertFalse(kt("domain/anim/PadStudio.kt").contains("MeshFold"))
         // 0.8.12 сохранено: трансформации в ключах, правка при открытом контроллере без ключей таймлайна
         assertTrue(vm.contains("private fun padHoldMesh(): Boolean = _padBeta.value && _padPanel.value && padActiveNow() != null"))
-        assertTrue(vm.contains("com.vibetoon.domain.anim.PadXf.withPads(tt, padsExp, baseCopy, id, qf.toFloat())"))
+        assertTrue(vm.contains("com.vibetoon.domain.anim.PadXf.withPads(tt, padsExp, baseCopy, id, qf.toFloat(), "))
     }
 
     @Test fun versionAndDocs() {

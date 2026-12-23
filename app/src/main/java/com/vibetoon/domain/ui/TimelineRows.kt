@@ -9,9 +9,23 @@ package com.vibetoon.domain.ui
 object TimelineRows {
     const val ROW_DP = 28f
     const val CELL_ROW_DP = 84f
+    /** 0.8.40: постоянная настройка масштаба миниатюр и высоты строк таймлайна (рядом с защитой от случайных касаний). */
+    const val PREF_THUMB_SCALE = "timeline_thumb_scale"
+    const val THUMB_SCALE_DEFAULT = 1f
+    const val THUMB_SCALE_MIN = 0.75f
+    const val THUMB_SCALE_MAX = 1.75f
 
-    /** Высота строки в dp: покадровый слой - высокая. */
-    fun heightDp(cellLayer: Boolean): Float = if (cellLayer) CELL_ROW_DP else ROW_DP
+    fun clampScale(scale: Float): Float =
+        if (scale.isFinite()) scale.coerceIn(THUMB_SCALE_MIN, THUMB_SCALE_MAX) else THUMB_SCALE_DEFAULT
+
+    /** Высота строки в dp с учётом масштаба миниатюр [scale]: покадровый слой - высокая, обычная - пропорционально. */
+    fun heightDp(cellLayer: Boolean, scale: Float = THUMB_SCALE_DEFAULT): Float {
+        val s = clampScale(scale)
+        return (if (cellLayer) CELL_ROW_DP else ROW_DP) * s
+    }
+
+    /** Размер квадратной миниатюры слоя в левой колонке таймлайна (dp) с учётом масштаба [scale]. */
+    fun layerThumbDp(scale: Float = THUMB_SCALE_DEFAULT): Float = (22f * clampScale(scale)).coerceIn(16f, 40f)
 
     /** Верхние края строк и низ последней (размер n + 1); нечисловые и отрицательные высоты считаются нулём. */
     fun offsets(heights: FloatArray): FloatArray {

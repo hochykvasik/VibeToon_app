@@ -60,6 +60,22 @@ object PadKeyEdit {
         return out
     }
 
+    /**
+     * 0.8.35: «Все ключи контроллера» - все ключи контроллеров, чьи ключи сейчас выделены ([sel]); выделения нет - активного
+     * ([active]). Раньше кнопка брала только АКТИВНЫЙ контроллер: долгое нажатие на ключ другого контроллера выделяло
+     * его ключ, но не делало его активным - кнопка выбирала ключи чужого контроллера, а у контроллера без ключей
+     * выделение становилось пустым и строка действий 2D пропадала (выглядело как «окно таймлайна закрылось»).
+     * Выделенные ключи всегда остаются в результате: с одного ключа выделение только растёт, но не пустеет.
+     */
+    fun allOfSelection(pads: List<ParamPad>, sel: Set<PadKeyRef>, active: Int): Set<PadKeyRef> {
+        val ids = LinkedHashSet<Int>()
+        for (r in sel) ids += r.pad
+        if (ids.isEmpty()) ids += active
+        val out = LinkedHashSet<PadKeyRef>(sel)
+        for (id in ids) pads.firstOrNull { it.id == id }?.let { out += allOf(it) }
+        return prune(pads, out)
+    }
+
     /** Только существующие ключи (после Undo, удаления контроллера, смены осей выделение не указывает в пустоту). */
     fun prune(pads: List<ParamPad>, sel: Set<PadKeyRef>): Set<PadKeyRef> {
         if (sel.isEmpty()) return sel
@@ -85,6 +101,16 @@ object PadKeyEdit {
             all && sel.size == hit.size -> emptySet()
             else -> hit
         }
+    }
+
+    /**
+     * 0.8.40: долгое нажатие по ключу на главной строке «2D», строке контроллера или дочерней строке оси X / Y:
+     * аддитивно добавляет [hit] к текущему множеству выделенных ключей [sel], не сбрасывая ранее выделенные ключи
+     * других кадров, осей или контроллеров (позволяет набирать группу долгими нажатиями и сдвигать/копировать/циклить).
+     */
+    fun longPress(sel: Set<PadKeyRef>, hit: Set<PadKeyRef>): Set<PadKeyRef> {
+        if (hit.isEmpty() || sel.containsAll(hit)) return sel
+        return LinkedHashSet<PadKeyRef>(sel.size + hit.size).apply { addAll(sel); addAll(hit) }
     }
 
     /**
@@ -198,6 +224,118 @@ object PadKeyEdit {
         val ny = if (useY) p.y.withKey(frame, p.y.valueAt(ff)) else p.y
         return p.copy(x = nx, y = ny)
     }
+
+    /** 0.8.39: буфер обмена ключей 2D-контроллеров (сохраняет значения, сдвиги кадров и кривые переходов). */
+    data class ClipEntry(val pad: Int, val axis: Int, val offset: Int, val key: PadKey)
+    data class Clip(val entries: List<ClipEntry>) {
+        val isEmpty: Boolean get() = entries.isEmpty()
+        val size: Int get() = entries.size
+        val span: Int get() = if (entries.isEmpty()) 0 else (entries.maxOf { it.offset } - entries.minOf { it.offset })
+    }
+
+    /** Скопировать выделенные ключи 2D-контроллеров (относительно самого раннего кадра выделения). */
+    fun copy(pads: List<ParamPad>, refs: Set<PadKeyRef>): Clip? {
+        val live = prune(pads, refs)
+        if (live.isEmpty()) return null
+        val baseFrame = live.minOf { it.frame }
+        val list = ArrayList<ClipEntry>(live.size)
+        for (r in live.sortedWith(compareBy({ it.pad }, { it.axis }, { it.frame }))) {
+            val k = axisOf(pads, r)?.keyAt(r.frame) ?: continue
+            list += ClipEntry(r.pad, r.axis, r.frame - baseFrame, k)
+        }
+        return if (list.isEmpty()) null else Clip(list)
+    }
+
+    /**
+     * Вставить буфер [clip] начиная с кадра [atFrame] (одна запись Undo). Если скопирован один контроллер, а в сцене
+     * выбран другой существующий [activePadId], и исходного контроллера уже нет — вставляет в активный; иначе по своим ID.
+     */
+    fun paste(pads: List<ParamPad>, clip: Clip?, atFrame: Int, maxFrame: Int, activePadId: Int = -1): Pair<List<ParamPad>, Set<PadKeyRef>>? {
+        if (clip == null || clip.entries.isEmpty()) return null
+        val start = atFrame.coerceAtLeast(0)
+        val known = pads.mapTo(HashSet()) { it.id }
+        val srcPads = clip.entries.mapTo(HashSet()) { it.pad }
+        val remapTo = if (srcPads.size == 1 && srcPads.first() !in known && activePadId in known) activePadId else -1
+        val byPad = HashMap<Int, MutableList<ClipEntry>>()
+        val picked = LinkedHashSet<PadKeyRef>()
+        for (e in clip.entries) {
+            val pid = if (remapTo >= 0) remapTo else e.pad
+            if (pid !in known) continue
+            val f = start + e.offset
+            if (f !in 0..maxFrame) return null
+            byPad.getOrPut(pid) { ArrayList() }.add(e.copy(pad = pid, key = e.key.copy(frame = f)))
+            picked += PadKeyRef(pid, e.axis, f)
+        }
+        if (picked.isEmpty()) return null
+        val out = pads.map { p ->
+            val mine = byPad[p.id] ?: return@map p
+            fun put(a: PadAxis, axis: Int): PadAxis {
+                val add = mine.filter { it.axis == axis && (axis == 0 || p.y.divisions > 0) }.map { it.key }
+                if (add.isEmpty()) return a
+                val replaceAt = add.mapTo(HashSet()) { it.frame }
+                return a.copy(keys = (a.keys.filter { it.frame !in replaceAt } + add).sortedBy { it.frame })
+            }
+            p.copy(x = put(p.x, 0), y = put(p.y, 1))
+        }
+        return out to picked
+    }
+
+    /**
+     * 0.8.39: дублирование выделенных ключей 2D (1 ключ, пара или цикл из 3+ ключей) [copies] раз подряд без порчи буфера.
+     * Замкнутый цикл (первый и последний ключ каждой оси с >=2 ключами совпадают по значению, например A -> B -> A на
+     * 0, 6, 12) укладывается встык с шагом `span` (12, 18, 24...) и сохраняет исходящую кривую первого ключа на стыке —
+     * без двойного кадра-паузы. Разомкнутый набор укладывается сразу после последнего ключа с шагом минимального интервала.
+     */
+    fun duplicate(pads: List<ParamPad>, refs: Set<PadKeyRef>, maxFrame: Int, copies: Int = 1): Pair<List<ParamPad>, Set<PadKeyRef>>? {
+        if (copies <= 0) return null
+        val clip = copy(pads, refs) ?: return null
+        val live = prune(pads, refs)
+        val lo = live.minOf { it.frame }; val hi = live.maxOf { it.frame }
+        val span = hi - lo
+        val byAxis = clip.entries.groupBy { it.pad to it.axis }
+        val hasMulti = byAxis.values.any { it.size >= 2 }
+        val closedLoop = span > 0 && hasMulti && byAxis.values.all { es ->
+            es.size < 2 || kotlin.math.abs(es.first().key.value - es.last().key.value) <= 1e-4f
+        }
+        val gap = if (span == 0) 1 else byAxis.values.flatMap { es ->
+            es.zipWithNext { a, b -> (b.offset - a.offset).coerceAtLeast(1) }
+        }.minOrNull() ?: 1
+        val step = when {
+            span == 0 -> 1
+            closedLoop -> span
+            else -> span + gap
+        }
+        val lastNeeded = lo + copies * step + span
+        if (lastNeeded > maxFrame) return null
+        var curPads = pads
+        val allNew = LinkedHashSet<PadKeyRef>()
+        for (c in 1..copies) {
+            val start = lo + c * step
+            val res = paste(curPads, clip, start, maxFrame) ?: return null
+            curPads = res.first
+            allNew += res.second
+        }
+        return curPads to allNew
+    }
+
+    /** Потребный последний кадр для [duplicate], чтобы таймлайн при авто-длине мог расшириться в один Undo. */
+    fun duplicateLastFrame(pads: List<ParamPad>, refs: Set<PadKeyRef>, copies: Int = 1): Int? {
+        if (copies <= 0) return null
+        val clip = copy(pads, refs) ?: return null
+        val live = prune(pads, refs)
+        val lo = live.minOf { it.frame }; val hi = live.maxOf { it.frame }
+        val span = hi - lo
+        val byAxis = clip.entries.groupBy { it.pad to it.axis }
+        val hasMulti = byAxis.values.any { it.size >= 2 }
+        val closedLoop = span > 0 && hasMulti && byAxis.values.all { es ->
+            es.size < 2 || kotlin.math.abs(es.first().key.value - es.last().key.value) <= 1e-4f
+        }
+        val gap = if (span == 0) 1 else byAxis.values.flatMap { es ->
+            es.zipWithNext { a, b -> (b.offset - a.offset).coerceAtLeast(1) }
+        }.minOrNull() ?: 1
+        val step = if (span == 0) 1 else if (closedLoop) span else span + gap
+        return lo + copies * step + span
+    }
 }
 
 /**
@@ -276,13 +414,14 @@ object PadTlRows {
     }
 
     /** Выделен ли (хотя бы частично) ключ строки на кадре - для обводки метки. */
-    fun selectedAt(row: PadTlRow, sel: Set<PadKeyRef>, frame: Int): Boolean {
+    fun selectedAt(row: PadTlRow, sel: Set<PadKeyRef>, frame: Int, pads: List<ParamPad> = emptyList()): Boolean {
         if (sel.isEmpty()) return false
         for (r in sel) {
             if (r.frame != frame) continue
             when (row.kind) {
                 PadTlRow.PAD -> if (r.pad == row.pad) return true
                 PadTlRow.AXIS -> if (r.pad == row.pad && r.axis == row.axis) return true
+                PadTlRow.FOLDER -> if (pads.isEmpty() || pads.any { it.id == r.pad && it.folder == row.folder }) return true
                 else -> return true
             }
         }
@@ -438,5 +577,48 @@ object PadWin {
         val sx = if (x.isFinite()) x else MARGIN
         val sy = if (y.isFinite()) y else 0f
         return sx.coerceIn(0f, (areaW - w).coerceAtLeast(0f)) to sy.coerceIn(0f, (areaH - 40f).coerceAtLeast(0f))
+    }
+
+    // ---- 0.8.28: размер окна - ручками (0.8.29: цвет темы) на углу и краях (вместо строки «Размер окна − 100 % +» в меню)
+
+    /** Высота окна «по содержимому» (ручку низа ещё не тянули или вернули вниз до конца). */
+    const val AUTO_H = 0f
+    /** Меньшая высота окна (dp): шапка и один контроллер-ползунок - компактный режим. */
+    const val MIN_H = 110f
+    /** Отпущенное ниже этой высоты (dp) окно сворачивается в шапку - без диалогов. */
+    const val COLLAPSE_H = 70f
+    /** Толщина зоны касания ручки (dp) - пальцу удобно, рисунок ручки тоньше. */
+    const val GRIP_DP = 18f
+
+    /**
+     * Масштаб после протяжки правой ручки на [dxDp] от ширины [startW] (dp) при масштабе [start]: ширина окна идёт за
+     * пальцем, содержимое масштабируется вместе с ней (раскладка внутри не меняется).
+     */
+    fun dragScale(start: Float, startW: Float, dxDp: Float): Float {
+        if (!startW.isFinite() || startW <= 1f || !dxDp.isFinite()) return scale(start)
+        return scale(start * (startW + dxDp) / startW)
+    }
+
+    /**
+     * Высота во время протяжки нижней ручки: [startH] + [dyDp], не меньше [COLLAPSE_H] (ниже - знак «свернётся») и не
+     * больше [maxH] (до низа области). Дотянутое до [maxH] окно снова «по содержимому» ([AUTO_H]).
+     */
+    fun dragHeight(startH: Float, dyDp: Float, maxH: Float): Float {
+        val top = if (maxH.isFinite()) maxOf(MIN_H, maxH) else Float.MAX_VALUE
+        val h = (if (startH.isFinite()) startH else MIN_H) + (if (dyDp.isFinite()) dyDp else 0f)
+        return if (h >= top) AUTO_H else maxOf(COLLAPSE_H, h)
+    }
+
+    /** Отпущено так низко, что окно надо свернуть в шапку. */
+    fun collapses(h: Float): Boolean = h != AUTO_H && h < MIN_H
+
+    /** Высота, которую хранить после отпускания: свёрнутое - прежняя, иначе не меньше [MIN_H]. */
+    fun settle(h: Float, before: Float): Float = if (collapses(h)) before else if (h == AUTO_H) AUTO_H else maxOf(MIN_H, h)
+
+    /** Высота окна на экране: [h] (или по содержимому), не ниже низа области. */
+    fun shown(h: Float, areaH: Float, y: Float): Float? {
+        if (h == AUTO_H || !h.isFinite()) return null
+        val room = (areaH - y).coerceAtLeast(COLLAPSE_H)
+        return minOf(maxOf(COLLAPSE_H, h), room)
     }
 }

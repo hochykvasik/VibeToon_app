@@ -222,6 +222,8 @@ fun CoachOverlay(dialog: Boolean = false) {
     fun onScreen(id: String): Boolean {
         // 0.3.8: цели окна графика («curve:…») - только в слое этого окна (у диалога своё окно и свои координаты)
         if (com.vibetoon.domain.tutorial.CurveCoach.inDialog(id)) return dialog && Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
+        // 0.8.38: цели окна «Физика» («phys:…») - только в слое этого окна (раньше их не рисовал ни он, ни редактор)
+        if (com.vibetoon.domain.tutorial.CoachWindows.inPhysWindow(id)) return dialog && Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
         if (com.vibetoon.domain.ui.StudioLayout.inStudio(id) != dialog) return false
         if (com.vibetoon.domain.tutorial.CoachMenuTargets.inPopup(id)) return Coach.popupShown[id] == true
         return Coach.bounds[id]?.let { CoachGeometry.visible(it, origin, viewport) } != null
@@ -390,6 +392,15 @@ private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, 
         Column(Modifier.weight(1f, fill = false).padding(end = 6.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(step.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(step.text, fontSize = 13.sp, lineHeight = 18.sp)
+            // 0.8.36: телефон в портрете - инструменты под холстом, свойства в нижнем окне (CoachPortrait)
+            // 0.8.37: вместо общей сноски - направления со стрелками в тексте шага (тем же шрифтом), для каждой названной панели
+            val cfgNow = androidx.compose.ui.platform.LocalConfiguration.current
+            val bottomBar = remember(cfgNow.screenWidthDp, cfgNow.screenHeightDp) { com.vibetoon.domain.ui.EditorLayout.of(cfgNow.screenWidthDp.toFloat(), cfgNow.screenHeightDp.toFloat(), false).toolbarBottom }
+            val stepAll = step.text + " " + step.hints.values.joinToString(" ") { it.second }
+            com.vibetoon.domain.tutorial.CoachPortrait.noteFor(stepAll, bottomBar)?.let {
+                for (d in com.vibetoon.domain.tutorial.CoachPortrait.directions(stepAll, bottomBar))
+                    Text(d, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+            }
             // 0.3.6: у каждой скрытой кнопки - своя подсказка по геометрии: куда вести пальцем или как туда попасть;
             // общая фраза - только если у шага нет описаний мест
             if (targetHidden && hiddenHints.isEmpty())

@@ -325,8 +325,9 @@ object FrameEcho {
      * Копии на кадре [frame] для параметров [p]: k-я - на кадре frame - k·шаг (не раньше [first]), непрозрачность
      * p2·(1 - p3)^(k-1). Пустой список - эффект ничего не рисует (кадр в начале, нулевая непрозрачность).
      */
-    fun plan(p: List<Float>, frame: Int, first: Int = 0): List<Echo> {
-        val n = p.getOrElse(0) { 4f }.let { if (it.isFinite()) Math.round(it).coerceIn(1, MAX) else 4 }
+    fun plan(p: List<Float>, frame: Int, first: Int = 0, maxCopies: Int = MAX): List<Echo> {
+        // 0.8.39: [maxCopies] - бюджет превью Play (FxBudget.echoMax); экспорт и пауза - [MAX] (параметр эффекта не меняется)
+        val n = p.getOrElse(0) { 4f }.let { if (it.isFinite()) Math.round(it).coerceIn(1, MAX) else 4 }.coerceAtMost(maxCopies.coerceIn(1, MAX))
         val step = p.getOrElse(1) { 2f }.let { if (it.isFinite()) Math.round(it).coerceIn(1, 12) else 2 }
         val a0 = p.getOrElse(2) { 0.5f }.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
         val fade = p.getOrElse(3) { 0.5f }.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f }
@@ -398,7 +399,7 @@ object FrameEcho {
      * 0.6.5: [roots] - дерево сцены: группа (и слой PSD) получает копии всего поддерева из пулов; без дерева - как в
      * 0.6.4, только листья слоёв медиа.
      */
-    fun copies(fx: Map<Int, List<Effect>>, anim: Animation, frame: Int, first: Int = 0, roots: List<Node>? = null): List<Copy> {
+    fun copies(fx: Map<Int, List<Effect>>, anim: Animation, frame: Int, first: Int = 0, roots: List<Node>? = null, maxCopies: Int = MAX): List<Copy> {
         if (fx.isEmpty()) return emptyList()
         var out: ArrayList<Copy>? = null
         var media = 0; var psd = 0
@@ -407,7 +408,7 @@ object FrameEcho {
             val list = fx.getValue(owner)
             if (list.none { it.type == EffectMath.FRAME_ECHO && it.enabled }) continue   // 0.7.4: выключенные «глазиком» - без копий
             val e = EffectTracks.at(owner, list, anim, frame.toFloat()).firstOrNull { it.type == EffectMath.FRAME_ECHO && it.enabled } ?: continue
-            val plan = plan(e.p, frame, first)
+            val plan = plan(e.p, frame, first, maxCopies)
             if (plan.isEmpty()) continue
             val node = roots?.let { OnionTween.find(it, owner) }
             if (roots != null && node == null) continue   // слоя нет в сцене (скрыт символом, удалён)
@@ -484,6 +485,28 @@ object FrameEcho {
         var out: HashMap<Int, List<FloatArray>>? = null
         for (c in copies) { val t = c.tintRecord() ?: continue; (out ?: HashMap(records).also { out = it })[c.id] = listOf(t) }
         return out ?: records
+    }
+
+    /**
+     * 0.8.40: у копий групп ([top] && ![leaf]) переносит тонировку с каждого листа поддерева на один корневой узел
+     * копии группы: вместо 64×4=256 отдельных проходов FBO тонировки на 64-слойной группе выполняется по одному проходу
+     * на каждую копию группы в её ограниченной рамке (GroupFxBounds). Копии одиночных слоёв не меняются.
+     */
+    fun collapseGroupTints(out: MutableMap<Int, List<FloatArray>>, copies: List<Copy>) {
+        if (copies.isEmpty()) return
+        var groupEchoFrames: HashSet<Long>? = null
+        for (c in copies) {
+            if (c.top && !c.leaf && c.tint > 0.004f) {
+                (groupEchoFrames ?: HashSet<Long>().also { groupEchoFrames = it }).add((c.owner.toLong() shl 32) or (c.frame.toLong() and 0xffffffffL))
+                out[c.id] = listOf(floatArrayOf(TINT_MODE, c.r, c.g, c.b, c.tint, 0f, 0f, 0f, 0f, 0f))
+            }
+        }
+        val gf = groupEchoFrames ?: return
+        for (c in copies) {
+            if (!c.top && c.leaf && ((c.owner.toLong() shl 32) or (c.frame.toLong() and 0xffffffffL)) in gf) {
+                out.remove(c.id)
+            }
+        }
     }
 
     /** Исходный лист -> id копий (дальние первыми) для [insert]. */

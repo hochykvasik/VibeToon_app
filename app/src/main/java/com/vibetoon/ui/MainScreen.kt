@@ -113,10 +113,10 @@ private fun axisRatios(a: PointerInputChange, b: PointerInputChange): Pair<Float
 }
 
 @Composable
-fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri? = null, onBack: () -> Unit) {
+fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri? = null, pendingElement: String? = null, onBack: () -> Unit) {
     // Открываем проект при входе на экран; системная кнопка "назад" возвращает к списку проектов
     // (пакет 13: PSD, выбранный в «Импорте» на экране проектов, загружается сразу после открытия нового проекта)
-    LaunchedEffect(projectId) { vm.openProject(projectId, pendingPsd) }
+    LaunchedEffect(projectId) { vm.openProject(projectId, pendingPsd, pendingElement) }
     // системная «Назад» требует двойного нажатия, чтобы случайно не выйти из редактора (стрелка в шапке выходит сразу)
     var backAt by remember { mutableLongStateOf(0L) }
     val selectionExtractInProgress by vm.selectionExtractBusy.collectAsStateWithLifecycle()
@@ -181,7 +181,7 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
         if (uri != null) vm.loadReference(uri)
     }
     val addActions = AddActions(
-        psd = { openPsd.launch(arrayOf("*/*")) },
+        psd = { openPsdInsert.launch(arrayOf("*/*")) },   // 0.8.38: любой PSD из редактора - изолированная вставка
         image = { openImage.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) },
         video = { openVideo.launch(arrayOf("video/mp4", "video/*")) },
         audio = { openAudio.launch(arrayOf("audio/mpeg", "audio/wav", "audio/x-wav", "audio/*")) },
@@ -199,7 +199,35 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     SaveRecoveryDialog(vm)
     // спринт 56: плавающее окно референса - над редактором, под окнами и подсказками
     ReferenceWindowOverlay(vm, onReplace = addActions.reference)
+    // 0.8.38: уроки «2D-контроллер» и «Физика 2D-контроллера» открывают окно контроллера и окно «Физика» на шагах про
+    // них (как окно графика и конструктор кистей) и закрывают, если открыли сами. Раньше окна не открывались: в портрете
+    // окно контроллера часто было свёрнуто или спрятано у края - кнопки шага не подсвечивались
+    val padCoach = com.vibetoon.ui.shell.Coach.session?.steps?.getOrNull(com.vibetoon.ui.shell.Coach.index)?.targets
+    var padByCoach by remember { mutableStateOf(false) }
+    var physByCoach by remember { mutableStateOf(false) }
+    LaunchedEffect(padCoach) {
+        val needPad = com.vibetoon.domain.tutorial.CoachWindows.needsPadWindow(padCoach) || com.vibetoon.domain.tutorial.CoachWindows.needsPhysWindow(padCoach)
+        if (needPad && vm.padBeta.value) {
+            if (!vm.padPanel.value) { vm.setPadPanel(true); padByCoach = vm.padPanel.value }
+            if (com.vibetoon.domain.tutorial.CoachWindows.needsPadBody(padCoach)) {
+                if (vm.padWinCollapsed.value) vm.padToggleWinCollapsed()
+                if (vm.padDock.value != com.vibetoon.domain.anim.PadDock.NONE) vm.padSetDock(com.vibetoon.domain.anim.PadDock.NONE)
+            }
+        } else if (!needPad && padByCoach) {
+            if (com.vibetoon.ui.shell.Coach.session != null && vm.padPanel.value) vm.setPadPanel(false)
+            padByCoach = false
+        }
+        val needPhys = com.vibetoon.domain.tutorial.CoachWindows.needsPhysWindow(padCoach)
+        if (needPhys && !vm.padPhysOpen.value && vm.padBeta.value && vm.pads.value.isNotEmpty()) { vm.setPadPhysOpen(true); physByCoach = vm.padPhysOpen.value }
+        else if (!needPhys && physByCoach) {
+            if (com.vibetoon.ui.shell.Coach.session != null && vm.padPhysOpen.value) vm.setPadPhysOpen(false)
+            physByCoach = false
+        }
+    }
     ParamPadOverlay(vm)   // 0.8.8 (Бета): 2D-контроллер параметров - только при включённой «Бета» и открытой панели
+    // 0.8.25 (Бета): окно «Физика» 2D-контроллеров - на весь экран, как редактор графиков
+    val padPhysOpen by vm.padPhysOpen.collectAsStateWithLifecycle()
+    if (padPhysOpen) PadPhysicsDialog(vm) { vm.setPadPhysOpen(false) }
     com.vibetoon.ui.shell.CoachOverlay()
     // спринт 36: итог вставки SVG - что не перенесено
     val svgNotes by vm.svgNotes.collectAsStateWithLifecycle()
@@ -603,6 +631,7 @@ private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.pen
                     val pm = com.vibetoon.domain.input.StylusSample.pressure(c.pressure, true, lastP)
                     vm.paintTilt(tracker.tiltRadians, tracker.orientationRadians)
                     val hp = com.vibetoon.domain.input.StylusSample.historical(tracker.historyFor(c.uptimeMillis), lastP, pm, c.historical.size, true)
+                    vm.penEvent(c.uptimeMillis, c.historical.size + 1)   // 0.8.35: диагностика задержки пера
                     c.historical.forEachIndexed { i, h -> vm.paintMove(h.position.x, h.position.y, hp[i]) }
                     vm.paintMove(c.position.x, c.position.y, pm)
                     lastP = pm; lastPos = c.position
@@ -679,6 +708,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         val longPressEnabled = gs?.longPressPicker == true
         val touchFilter = remember { com.vibetoon.domain.input.StylusTouchFilter() }
         val stylusTracker = remember { StylusTracker() }
+        val hostView = androidx.compose.ui.platform.LocalView.current
         // 0.8.22: ладонь по размеру касания (TouchPaintPolicy.palmContact) - плотность экрана и настройка «Стилус»
         stylusTracker.density = androidx.compose.ui.platform.LocalDensity.current.density
         stylusTracker.palmFilter = gs?.palmContactFilter != false
@@ -686,7 +716,11 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         Box(
             modifier = Modifier.matchParentSize().onSizeChanged { vm.onViewSize(it.width.toFloat(), it.height.toFloat()) }
             // Stylus sprint: только наблюдение MotionEvent - нажим исторических точек, наклон, TOOL_TYPE_ERASER
-            .motionEventSpy { stylusTracker.onEvent(it) }
+            .motionEventSpy {
+                stylusTracker.onEvent(it)
+                // 0.8.32: перо - точки сразу, без ожидания кадра (StylusLatency)
+                if (com.vibetoon.domain.input.StylusLatency.wantsUnbuffered(it.actionMasked, it.getToolType(it.actionIndex))) hostView.requestUnbufferedDispatch(it)
+            }
             .pointerInput(hoverEnabled) {
                 awaitPointerEventScope {
                     while (true) {
@@ -715,7 +749,9 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
             .pointerInput(longPressEnabled, longPressMillis, slop) {
                 if (longPressEnabled) awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    if (touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, down.uptimeMillis) ||
+                    // 0.8.33: перо берёт пипетку удержанием только с настройкой «Пипетка удержанием и пером»
+                    if (!com.vibetoon.domain.input.LongPressPicker.pointerAllows(down.isPen(), gs?.longPressPickerStylus == true) ||
+                        touchFilter.blockTouch(gs?.touchDetection == true, down.type == PointerType.Touch, down.uptimeMillis) ||
                         !vm.canPickOnLongPress(down.position.x, down.position.y)) return@awaitEachGesture
                     val cancelled = withTimeoutOrNull(longPressMillis) {
                         while (true) {
@@ -850,7 +886,9 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                     // касания пальцем рядом с пером игнорируются (ладонь). Второй палец при рисовании пальцем отменяет штрих
                     // и превращается в жест камеры (щипок/сдвиг).
                     // 0.8.22: и после пера в этом сеансе («Пальцем не рисовать после пера», как в Krita), и касание ладонью
-                    if (vm.rasterToolActive() && down.type == PointerType.Touch && (vm.paintPalmBlocked() || vm.touchPaintBlocked(true) || stylusTracker.palmInGesture)) {
+                    // 0.8.33: палец на рамке трансформации выделения проходит и после пера (TransformTouch)
+                    if (vm.rasterToolActive() && down.type == PointerType.Touch && com.vibetoon.domain.input.TransformTouch.fingerBlocked(vm.paintPalmBlocked(), vm.touchPaintBlocked(true),
+                            stylusTracker.palmInGesture, vm.selectionGrabAt(down.position.x, down.position.y))) {
                         // спринт 44: ладонь рядом с пером не запускает растровый инструмент (как у кисти)
                         if (!handoff) {
                             down.consume()
@@ -1026,6 +1064,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
                                 val pm = com.vibetoon.domain.input.StylusSample.pressure(c.pressure, stylus, lastP)
                                 if (stylus) vm.paintTilt(stylusTracker.tiltRadians, stylusTracker.orientationRadians)
                                 val hp = com.vibetoon.domain.input.StylusSample.historical(stylusTracker.historyFor(c.uptimeMillis), lastP, pm, c.historical.size, stylus)
+                                vm.penEvent(c.uptimeMillis, c.historical.size + 1)   // 0.8.35: диагностика задержки пера
                                 c.historical.forEachIndexed { i, h -> vm.paintMove(h.position.x, h.position.y, hp[i]) }
                                 vm.paintMove(c.position.x, c.position.y, pm)
                                 lastP = pm; lastPos = c.position
