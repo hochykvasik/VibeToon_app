@@ -358,7 +358,7 @@ class Release088ParamPadTest {
         assertTrue(vm.contains("val pad = _padBeta.value && _pads.value.isNotEmpty()"))
         assertTrue(vm.contains("return if (pad) withPadDelta(id, m, frame, pinned) else pinned"))
         assertTrue(vm.contains("val padsExp = if (_padBeta.value) _pads.value else emptyList()"))
-        assertTrue(vm.contains("if (padsExp.isNotEmpty()) com.vibetoon.domain.anim.ParamPadRig.sumOf(padsExp, lid, m.count, mf.toFloat())"))
+        assertTrue(vm.contains("if (padsExp.isNotEmpty()) com.vibetoon.domain.anim.ParamPadRig.sumOf(padsExp, lid, m.count, mf.toFloat(), "))
         assertTrue(vm.contains("_padBeta.value && _pads.value.isNotEmpty() && padRig.delta("))
         val ui = kt("ui/ParamPadOverlay.kt")
         assertTrue(ui.contains("if (!beta || !open) return"))
@@ -405,7 +405,7 @@ class Release088ParamPadTest {
         assertTrue(doc("CHANGELOG_RU.md").contains("Резервная копия вручную"))
         val gradle = file("build.gradle.kts").readText()
         // 0.8.9 - исправления 2D-контроллера поверх 0.8.8: версия 0.8.8 или новее
-        assertTrue(Regex("versionName = \"0\\.(8\\.([89]|[12]\\d)|9\\.\\d+)\"").containsMatchIn(gradle))   // 0.8.8 или новее
+        assertTrue(Regex("versionName = \"0\\.(8\\.([89]|[1-9]\\d)|9\\.\\d+)\"").containsMatchIn(gradle))   // 0.8.8 или новее
         assertTrue(Regex("versionCode = (8[89]|9\\d|\\d{3,})\\b").containsMatchIn(gradle))
     }
 }

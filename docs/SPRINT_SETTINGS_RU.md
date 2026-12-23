@@ -233,6 +233,209 @@
 - **Финальная проверка:** `closeLiquifyStroke()` в начале `commitCellEdit` и `commitCells` (рисунок под плейхедом меняется через `updateCells` без `setFrame`); `_mergeGuard.value = null` в `resetEditor()`.
 - **Переводы:** +4 строки, всего 3170. **Тесты:** `Release056Test` (37).
 
+#### 0.8.39: GroupFxBounds, BlurTapPolicy, FxBudget, SymbolMeshAlpha.embedMany, TexAlias, ElementInsert, OnionPlayback, BoneBindings, ParamPad (кости) & PadKeyEdit, Camera FX & 1:1 drag, PadPhysics live, Portrait tablet sheet & SIDE_PANEL glass, LayerClone.Options, ImageTextureSide.forExport
+
+Новых ключей настроек нет (`storeCustomBrushes` и `storeBrushGroups` переведены на синхронный `commit()`). `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 119 / `versionName` "0.8.39".
+
+- **Эффекты и Play на 3K:** C++ `GroupFxBounds.h` (рамка поддерева с полями радиуса FX), `BlurTapPolicy.h` (`uTapCap`, `MAX_TAPS = 128` в экспорте), `Renderer.{h,cpp}` + JNI `setBlurTapCap`; Kotlin `domain/render/FxBudget` (`Step.NORMAL`/`LIGHT`/`SKIP`, гистерезис и баннер), `LayerFx.budgeted`, `VtGLSurfaceView` (передача времени кадра и в `FxBudget`, и в `GlassRuntime.onFrame`).
+- **Символы в перекладке:** `SymbolMeshAlpha.embedMany` — объединённый альфа-силуэт всех поз/детей символа; C++ `TexAlias.h` (`resolveTexId`) — разрешение алиаса формы символа в `OP_LAYER_MESH` и `VtGLSurfaceView.hitTest`.
+- **`.vtelem`:** `ElementInsert.merge` переносит `element.camera?.fx` и отрицательные дорожки `EffectTracks` камеры на `rootId`, нормализует слоты `EffectTracks` и очищает старые записи по `TrackGroups.ownerOf`; `MainViewModel.insertElement` включает `layerOwnedIds()` в `occupied`.
+- **Калька (Onion Skin):** `OnionPlayback.forPauseOrScrub`, `scrubEffective` (`SCRUB_MAX_DEPTH = 2`), `scrubDecodeSide` (`<= 1024`), отменяемая корутина `onionJob`, `ScrubPreview.targetWidth(..., isPhone)` (`0.65f` на телефоне), полный возврат в `endScrubPreview`.
+- **Кости и 2D-контроллеры:** `BoneBindings.eligibleLayerSelection` и `unbindSingle`; перенос мультивыбора в режим «Кости» (`Привязать (N)`), интерактивный список слоёв и `✕` в инспекторе кости; `ParamPad` + `PadXf` для костей вне `Bind Pose`; `PadKeyEdit` (`copy`, `paste`, `duplicate`, `cycle` `×3`); перетаскивание ключей на строке `"2D"` и `selectedAt` для папок.
+- **Камера, физика, портрет планшета, звук:** `CanvasBounds.cameraDragDelta` (1:1 за пальцем на холсте без изменения `SceneBuilder.cameraView`), `SceneBuilder.build` оборачивает сцену в группу камеры с `FLAG_GROUP_FX`, значок `Icons.Default.Videocam`; `PadPhysicsDialog` (`tuneKey` + пробное автокачание при `< 2` ключей + ведомые костями слои в `padPhysPreview`); `EditorLayout.Spec.bottomSheet = portrait`, `GlassSurfacePolicy.Preset.SIDE_PANEL`; переключатель «Без звука» и ползунок громкости для аудио/видео в `Sprint38LayerExtras`.
+- **Хвосты 0.8.38:** `LayerClone.Options` и чекбоксы в `DuplicateAnimationDialog` (анимация / эффекты / деформеры / «Чистая копия»); `ImageTextureSide.forExport` и `symbolExportDims` + `upgradeImagesForExport`/`restoreAfterExport` для резкого экспорта 1440p/4K с холста 1080p; `setClipSpeed` обновляет звук и кадр видео; `directUpload` проверяет `.getOrDefault(false)`.
+- **Переводы:** +23 строки (4180). **Тесты:** `Release0839Test`, C++ `GroupFxBoundsTest`.
+
+#### 0.8.38: SymbolClip, GlassSurfacePolicy.Auto (hold/sticky/warm-up), GlassNoticeHost, ImageTextureSide, CoachWindows, testPsdVisible
+
+Новых ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 118 / `versionName` "0.8.38".
+
+- **`domain/project/SymbolClip`:** `span(clips, duration)` (min start..max end, цикл → конец проекта, null = весь проект), `playStart(clip)` = `start - offset`, `splitParts(clip, cut)` (правая часть: `offset += cut - start`, без множителя скорости — скорость символа в ключах `ClipSpeed.symbolKeys`), `splitKeys(keys, cut)`. VM: `createSymbolChecked` — `selClips = sel.map { rowClip(it) }` до `groupSelected()`, `storeClip(iid, …)`; `splitSelected` — `MediaKind.SYMBOL` в видах; `applySplit` — `halves`, ключи частей, `refreshSymbolState()` + `updateSymbols` после `pushScene()`; `symbolStart` и экспорт — `SymbolClip.playStart`.
+- **`GlassSurfacePolicy.Auto`:** `SLOW_FOR_MS` 4000, `EMA_K` 1/60, `MIN_SAMPLES` 60, `SPIKE_CAP_MS` 60, `WARMUP_MS` 1000 (после перехода `glassOnScreen` false → true), `slowOffs`, `holdFor(reason, slowOffs)` (15 → 30 с), `SLOW_STICKY` 3. `noticeHere(hosts, index)`.
+- **`GlassRuntime.noticeHosts`, `GlassNoticeHost()`:** в `AdaptiveDialog` (после `overlay`) и `EffectLibrary`; `GlassNoticeBanner(inWindow)` в редакторе молчит, пока есть хосты.
+- **`domain/render/ImageTextureSide.forImage(maxTex, lowRam, canvasW, canvasH)`:** `BASE` 2048, `HIGH` 4096. `MediaImporter.decodeImage(file, maxSide = MAX_SIDE)`; VM `imageTextureSide()` — импорт, вставка из библиотеки, загрузка текстур картинок (`uploadImageFile`, общий путь). PSD (`MAX_TEX`), рисунки, Liquify — 2048.
+- **`domain/tutorial/CoachWindows`:** `inPhysWindow` (`phys:`), `inDialogWindow` (`studio:`, `phys:`), `PAD_WINDOW`, `PAD_BODY`, `needsPadWindow`, `needsPadBody`, `needsPhysWindow`, `physTabFor`. `Coach.onScreen` — `inPhysWindow(id)` → только `dialog = true` (строкой после правила окна графика; правило конструктора кистей не тронуто). `MainScreen` — открытие/закрытие окна контроллера и «Физики» уроком (`padByCoach`, `physByCoach`). `PadPhysicsDialog.GroupSettings` — раздел по шагу. `CoachMenuTargets.PAD_POPUP` (`pad:physics`) в `POPUP`; «Границы кадра», «Затемнение за камерой» в `ACTIONS_MENU`; `CoachMenuItem` подсвечивает любой пункт из целей шага.
+- **Меню PSD:** «PSD-файл» убран; `CoachMenuTargets.testPsdVisible(betaOn, coachTarget)`, пометка `badge = "β"`; `AddActions.psd` → `openPsdInsert`.
+- **Переводы:** +2 строки. **Тесты:** `Release0838Test` (15), `Sprint37WiringTest` (пин экспорта → `SymbolClip.playStart`).
+
+#### 0.8.37: PsdImportGuard, LayerIdSpace, ProjectIntegrity, setScrubPreview, GlassSurfacePolicy.Auto.onFrame(glassOnScreen), KeyFollow.rescaleLayers, CoachPortrait.directions
+
+Новых ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 117 / `versionName` "0.8.37".
+
+- **`domain/project/PsdImportGuard`:** `action(hasPsd, layers, tracks, pads)` → REPLACE только при пустом проекте, иначе INSERT; `replaceAllowed(...)`. VM: `psdReplaceAllowed()`; `loadUserPsd` в непустом проекте → `insertPsdFromUri(uri)`; `parseTestPsd` — сообщение; `loadPsd(keepState = false)` — отказ в непустом проекте (журнал `VT/Psd`).
+- **`domain/project/LayerIdSpace`:** `owner(id)` — `PadDef.isPendingId` → `PadDef.layerOf`, `PadXf.isId` → `PadXf.layerOf`, иначе `TrackGroups.ownerOf`; `owners(ids)`. VM: `layerOwnedIds()` (владельцы дорожек и `base`, ключи сеток, пинов, скининга, Turbulent, эффектов, Warp, Perspective, опорных точек, якорей, сеток Warp, порядок стопки, слои 2D-контроллеров) входит в занятые id `nextMediaId()`.
+- **`domain/project/ProjectIntegrity`:** `check(existing, trackIds, keyed)` → `Report(byKind)`: `total`, `isEmpty`, `missingLayers` (для `TRACKS` — слои дорожек), `summary()`. Кости (≥ `BONE_ID_BASE`) и пул «Отголосков» не считаются. VM: `checkProjectIntegrity(reason)` — "open" (проект без PSD — сразу; с PSD — в `psdLoaded` через `integrityAfterPsd`; PSD не разобран — пропуск), "backup" (после `exportProjectBackup`, только журнал). Ничего не удаляет.
+- **Протяжка:** `PlaybackScalePolicy.h` `wanted(playback, scrub)`; `Renderer::setScrubPreview` (`scrub_`), `proxyWanted` = `playscale::active(playback_, …) || playscale::active(scrub_, …)`; бюджет `uploadbudget::mayTakeMore(uploaded, playback_)` без изменений. JNI `RenderNative.setScrubPreview`, `FrameParams.scrubPreview`, `VtGLSurfaceView.setScrubPreview`. VM: `beginScrubPreview` → `setScrubPreview(true)`, `endScrubPreview` → `setScrubPreview(false)` (без `setPlayback`).
+- **`GlassSurfacePolicy.Auto.onFrame(ms, now, glassOnScreen)`:** при `false` — `slow` сбрасывается, кадр в порог не идёт. `GlassRuntime.blurredWindows` (`AtomicInteger`) — `GlassWindowSetup` увеличивает при `spec.blurred`.
+- **`KeyFollow.rescaleLayers(tracks, layerIds, oldStart, oldEnd, newStart, newEnd)`:** `GroupRescale.mapFrame` для всех дорожек слоя, совпадения — последний. VM `dragGroupEdge`: снимок `groupDragTracks` (начало, последний результат), слои с `cells` пропускаются; та же запись Undo `clip$id`.
+- **`CoachPortrait.directions(text, toolbarBottom)`**, `LEFT`, `RIGHT`; `Coach` выводит их под текстом шага тем же размером.
+- **Переводы:** +4 строки. **Тесты:** `Release0837Test` (15), `PlaybackScalePolicyTest` (+`wanted`).
+
+#### 0.8.36: GlassSurfacePolicy (+Auto), DeviceTier, ScrubPreview, FrameLru (ARAP), PortraitPanels.sheet*, CoachPortrait
+
+Новый ключ настроек `glass_auto_off` (Boolean, по умолчанию `true`, `GlassSurfacePolicy.PREF_AUTO`; пишется вместе с `glass_on`/`glass_radius` в `AppSettings.saveGlass`). `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 116 / `versionName` "0.8.36".
+
+- **`domain/ui/GlassSurfacePolicy`:** `Preset` DIALOG (0,92, окно) / BOTTOM_INSPECTOR (0,95) / FLOATING_PANEL (0,93); `panelAlpha(p, radius, active)` — от альфы пресета до 0,98 по радиусу `Glass.MIN_RADIUS..MAX_RADIUS`, выкл. — 1; `active(userOn, autoAllowed, degraded)`; `Auto(tier)`: `onFrame(ms, now)` (EMA k = 1/30, от 30 кадров, кадры > 250 мс и NaN не учитываются, SLOW 28 мс дольше 3 с, FAST 20 мс), `onSystem(thermal, powerSave, now)` (выкл. ≥ 3, обратно ≤ 1), `HOLD_MS` 15 с перед включением; `Reason` NONE/THERMAL/POWER_SAVE/LOW_TIER/SLOW_FRAMES; `noticeDue` — один раз на причину за сессию; `noticeText`.
+- **`ui/shell/GlassRuntime`:** `GlassRuntime.degraded/reason/notice`; `glassActive()`, `glassPanelColor(preset)`, `glassPanelBorder()`; `GlassAutoMonitor(activity)` — `Window.addOnFrameMetricsAvailableListener` (TOTAL_DURATION), опрос `PowerManager.currentThermalStatus` (API 29+) и `isPowerSaveMode` раз в 4 с; `GlassNoticeBanner()` — 7 с. Подключены в `MainActivity` после `ExportNoticeDialog`. `rememberGlassSpec` (AdaptiveDialog) учитывает автоотключение.
+- **`domain/perf/DeviceTier`:** `of(ramMb, cores, lowRam)` — LOW (lowRam, < 4000 МБ или < 6 ядер), HIGH (≥ 7500 МБ и ≥ 8 ядер), иначе MID; `largeScreen(w, h)` — > 3,5 Мп.
+- **`domain/perf/ScrubPreview`:** `scale(largeScreen, tier, thermal)` — перегрев 0,5, LOW или большой экран 0,6, иначе 1; `playStart(autoStart, thermal)`; `active(scrubbing, playing, painting, scale)`. VM: `beginScrubPreview()` из `scrubTo` (только при смене кадра), `endScrubPreview()` в `scheduleScrubSettle` после `ScrubSettle`; нативный путь — `setPlaybackScale` + `setPlayback(true)` (то же правило `playscale::active`: не экспорт, не снимок, не штрих).
+- **`domain/perf/FrameLru<V>`:** LRU по ключу (слой, кадр) на `LinkedHashMap(accessOrder)`; `get/put/dropLayer/clear`, `hits/misses`. VM: `echoArap = FrameLru<ArapMemo>(256)` вместо `HashMap` + `ECHO_ARAP_LIMIT` 96; `fullMeshOffsets` при промахе `arapMemo[id]` берёт решение `echoArap.get(id, frame)` (проверка `ArapMemo.fits`) и кладёт новое; `dropLayer` рядом с `arapMemo.remove` (сброс сетки, пересоздание сетки), `clear` при закрытии проекта и сбросе кэшей деформаций.
+- **`domain/ui/PortraitPanels`:** `SHEET_COLLAPSED` 0,30 / `SHEET_HALF` = `PANEL_FRACTION` 0,62 / `SHEET_EXPANDED` 0,86, `SHEET_FLING_CLOSE_DP_S` 1600; `sheetTopDp`, `sheetDrag`, `sheetSettle`. EditorShell: `SheetGrip`, перекрытие «тап закрывает» только вне портрета.
+- **`domain/tutorial/CoachPortrait`:** `mentionsSides(text)`, `noteFor(text, toolbarBottom)`, `NOTE`; `Coach` показывает пояснение под текстом шага.
+- **Переводы:** +8 строк. **Тесты:** `Release0836Test` (17); `Release067Test` — закреп LRU вместо очистки при 96.
+
+#### 0.8.35: Glass-контраст, LocaleContextKey, PadKeyEdit.allOfSelection, QuickReset.layerChanged, KICK_MAX_ACC, полнота MOV/GIF/PNG, BatterySlider.accent*, BrushMenuSpec, PenClock/PenLatency
+
+Новых полей `BrushExtras` и ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 115 / `versionName` "0.8.35".
+
+- **Стекло:** `Glass.GLASS_ALPHA` 0,92, `GLASS_DIM` 0,28; `MIN_TEXT_CONTRAST` 4,5, `MIN_HINT_CONTRAST` 3, `DISABLED_ALPHA` 0,38; `composite`, `luminance`, `contrast`, `worstContrast(text, fill, fillAlpha, textAlpha)` (худший из чёрного и белого фона). `AdaptiveDialog`: `contentColor = onSurface`. `VibeTheme`: `LocalContentColor provides scheme.onBackground`. `ui/motion/AlertDialog`: заливка `containerColor.copy(alpha = glass.fillAlpha)`, `GlassWindowSetup(glass)`.
+- **Поворот:** `domain/ui/LocaleContextKey.of(lang, locales, uiMode, fontScale, densityDpi)` (ночь по `UI_MODE_NIGHT_MASK`, шрифт в тысячных); `MainActivity`: `remember(locKey) { localizedContext(...) }`, `realCfg` — `Configuration(sysConfig)` с локалями контекста.
+- **2D:** `PadKeyEdit.allOfSelection(pads, sel, active)`; `MainViewModel.padSelectAllOfSelection()`; `PadTimelineRow` — долгое нажатие вызывает `padSelect(row.pad)`.
+- **Сброс:** `QuickReset.layerChanged(dx, dy, sxPct, syPct, rotDeg, opPct)`, `target(..., layerChanged, ...)` (6 аргументов); `QuickResetButton` — `Icons.Default.Refresh`.
+- **Физика:** `PhysMath.KICK_MAX_ACC` 120; `PhysCore.step` ограничивает толчок `±KICK_MAX_ACC·dt`.
+- **Экспорт:** `ExportCompleteness.CAPTURE_RETRY_MS` 40, `CHECKED_FORMATS`, `missingOf(frameStats)`; `VtGLSurfaceView.captureWithStats(scene, w, h, transparent, bg, (ByteArray?, Int))`, `lastCaptureMissing`; `MainViewModel.captureExportFrame(..., index, completeness)` + `captureNowStats` в `exportGif`/`exportPngZip`/`exportMov`, `completeness.note()` в итоге.
+- **Ползунки:** `BatterySlider.ACCENT_ALPHA_MIN/MAX` 0,28/0,45, `accentAlpha(t)`, `accentFill(accent, track, t)`; `textOn` считает контраст тёмной подписи с `#111111`. `ScrubBox` и `BatteryBar` — от `colorScheme.primary`.
+- **Кисти:** `domain/ui/BrushMenuSpec` (`PANEL_MAX_DP` 360, `PANEL_MIN_DP` 280, `SECTIONS_DP` 104, `PREVIEW_W/H_PX` 256/64, `PREVIEW_ASPECT`, `panelWidth`, `stretch`); превью карточки `aspectRatio` + `ContentScale.Fit`.
+- **Штрих:** `DabStroker.DabSink`, `addInto(x, y, p, t, sink)` (без копии, кроме хвоста с сужением и отложенного поворота); `domain/input/PenClock` (`event`, `next`, `reset`); `domain/input/PenLatency` (`LATE_MS` 16, `summary`) → `Log.i("VT/Pen")` в `paintUp`; `MainScreen` → `vm.penEvent(c.uptimeMillis, c.historical.size + 1)`.
+- **Тесты:** `Release0835Test`.
+
+#### 0.8.34: ElementInsert.fitClip и кости, PsdSplit, GroupRescale, BlockMove, смазка, кэш эффектов группы, ExportCompleteness
+
+Новых полей `BrushExtras` и ключей настроек нет. `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 114 / `versionName` "0.8.34".
+
+- **Элементы:** `ElementInsert.fitClip(c, srcDuration, dstDuration, extendable)` — плашка с `end == srcDuration` (не цикл, не видео/звук) продлевается до конца проекта, затем `Clip.clamped`; кости в `plan` сдвигаются на `(offX, offY)` корневой группы. `ElementInsertPerf.directUpload(w, h, MediaImporter.MAX_SIDE)`, `ElementInsertPerf.Timer` (`mark`, `report`). `insertElement`: `UiState.Rendering(i, n)`, отмена при `projectId != pid || closing`, `RenderNative.uploadBitmapIfCurrent` для запечённых PSD (id в `preUploaded`, при откате — `releaseTextures`).
+- **Таймлайн:** `domain/anim/PsdSplit` (`isPsdLeaf`, `unchanged`); `splitSelected` → асинхронное чтение пикселей (`readLayer`, `psdDupBusy`) → `applySplit` (одна `checkpoint("split", force = true)`, `cloneLayerState(..., psd = true)`). `domain/anim/GroupRescale` (`mapFrame`, `rescale`, `Origin`); `dragGroupEdge` с содержимым — `groupRescaleClips(id)` (потомки + ворота, без заблокированных), снимок `groupDrag`; пустая группа — `GroupSpan.trimGate`.
+- **Слои:** `domain/model/BlockMove.moves/result`; `MainViewModel.moveSelectionStep(up)`; `CompactLayersColumn` — `moveSelectionStep`, `groupSelected()`.
+- **Смазка:** `RasterMath.smudgeStep` — билинейная выборка, округление; `domain/raster/SmudgePreview` (`INTERVAL_MS` 16); `pxSmudgeDown` показывает `fresh` (участок с прошлого показа).
+- **Рендер:** `render/GroupFxCachePolicy.h` (`cacheable`, `minLayers` 1 с эффектами, `eligible`, `withEffects`); `Renderer::keepGroupEntry`; результат `runGroupEffects` хранится в `groupCache_`. `render/BlurTapPolicy.h`: выборок `clamp(ceil(r²·0,15625), 40, 160)`, шейдер `blurAt` — цикл до 160 с `break`.
+- **Экспорт:** `domain/export/ExportCompleteness` (`FRAME_WAIT_MS` 3000, `TOTAL_WAIT_MS` 30000, `SHORT_WAIT_MS` 250, `note()`); `VtGLSurfaceView.awaitComplete` по `frameStats[5]` в `readFrame`/`drawFrame`; `MainViewModel.onExportFrameMissing` → `reloadNonResident(includeSymbolMembers = true)`. `ExportVideo.sessionLongSide(canvasW, canvasH, exportW, exportH)` в `buildSceneAt` (GIF, PNG-zip, MOV, MP4).
+- **CI:** нативные `GroupFxCachePolicyTest`, `BlurTapPolicyTest` (64 и 32 бита). **Переводы:** +4 строки, всего 4143. **Тесты:** `Release0834Test`.
+
+#### 0.8.33: ElementInsertPerf, сглаживание ключей физики, пипетка и перо, рамка выделения пальцем, кадры, портретная раскладка, окно «Слои», стекло, каталог кистей
+
+Новых полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Новые ключи настроек: `long_press_picker_stylus` (по умолчанию `false`), `glass_on` (`Glass.PREF_ON`, `true`), `glass_radius` (`Glass.PREF_RADIUS`, 48) — в `AppSettings`, попадают в резервную копию; `vt_app`: `layers_win_detached`, `layers_win_frame` (`FloatPanel.PREF_*`, формат `v1;x;y;w;h;угол`). `ProjectJson.VERSION` 8 и `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 113 / `versionName` "0.8.33".
+
+- **Элементы:** `ElementInsert.Plan.skipped` = число `skippedNames` (видимые узлы дерева без файла/записи); `notDrawn` — камера, пустые слои PSD, узлы вне дерева. `domain/element/ElementInsertPerf` (`workers(cores)` = ядра − 1 в 1..3, `parallelUpload(m)` — обычная картинка с файлом). `MainViewModel.insertElement`: запекание PNG и `uploadImageFile` через `Semaphore(workers)`, ожидание `RenderNative.pendingUploadBytes() > RESTORE_QUEUE_LIMIT`; остальные слои — прежний `uploadTextureFor` по одному.
+- **Физика:** `PhysMath.KEY_SMOOTH_SEC` 0,125, `KEY_SMOOTH_TAPS` 8; `PhysEval.sctrl` — среднее `ctrl` по окну (с переходом через шов цикла `loopOf`), ось с < 2 ключами — сырое значение. `rootX/Y`, `loopRootX/Y` и опора запаздывания в `store()` берут `sctrl`.
+- **Ввод:** `LongPressPicker.pointerAllows(isPen, stylusAllowed)`; `domain/input/TransformTouch.fingerBlocked(palmNearPen, autoBlocked, palmInGesture, onTransformTarget)`; `MainViewModel.selectionGrabAt(sx, sy)` (только «Выделение», ручка поворота или `SelectionAutoFrame.outsideDistance` ≤ 24 dp).
+- **Кадры:** `domain/raster/SelectionFrameGuard` (`dropOnFrameChange`, `grab` → OK / EMPTY_FRAME / LOADING по `cellShown`/`cellBusy`), проводка в `setFrame` (снимается только рамка, `cancelSelectionTransform`) и `rasterDown` (SELECT). `EditorInputPolicy.tapTargetLevel(chain, currentChain, quick)` в `resolveSelection` (`tapTarget` оставлен). `domain/ui/ArmedAction` (`WINDOW_MS` 3000, ключ `слой:кадр`) — кнопка «Удалить кадр» в `TimelinePanel` после «Вставить рисунки».
+- **Сброс:** `domain/ui/QuickReset` (`target`, `SIZE_DP` 40, `BOTTOM_DP` 36); `EditorShell.QuickResetButton`; `MainViewModel.selBoxState()`, `resetSelectionBox()` (через `selBoxEdited` — Undo рамки). Кнопка `RestartAlt` в строке таймлайна и «Сбросить трансформацию» в `CoachMenuTargets.TIMELINE_TOOLS` убраны.
+- **Портрет:** `domain/ui/PortraitPanels` (`sidePanelTopDp`, `PANEL_FRACTION` 0,62, `MIN_PANEL_DP` 300, `iconsOnly` < 420 dp, `stripRows`/`dragStrip`/`settleStrip`/`splitRows`, `LayersStage`, `COMPACT_DP` 96). `EditorShell`: `stripOpen`/`stripDp` (rememberSaveable), `BottomToolStrip(open, heightDp, onToggle, onHeight, iconsOnly)`, `RailButton(iconsOnly)`, `layersCompact`, `CompactLayersColumn`; панель телефона в портрете — `BottomCenter`, `fillMaxWidth`, `slideInVertically`.
+- **Окно «Слои»:** `domain/ui/FloatPanel` (`initial`, `clamp`, `moveBy`, `resizeBy`, `cornerNear` — `SNAP` 28, `release`, `restore`, `chipAt`, `encode`/`decode`); `EditorShell.FloatingLayersWindow` (тот же `LayersTab`), `RightPanel(onDetach, layersDetached, onCompact)`.
+- **Стекло:** `domain/ui/Glass` (`MIN_API` 31, радиус 8–120, заливка 0,82, затемнение 0,18 / 0,32, `spec`, `needsApply`); `AdaptiveDialog`: `rememberGlassSpec()` (`WindowManager.isCrossWindowBlurEnabled`), `GlassWindowSetup` (`FLAG_BLUR_BEHIND`, `blurBehindRadius`, `dimAmount`; запись только при изменении), `Surface(color = surface.copy(alpha = fillAlpha))`.
+- **Кисти:** `domain/paint/BrushCatalog` (5 разделов × 5 встроенных кистей, `sections`, `entries`, `categoryOf`); `BrushMenu` — две колонки, `BrushGroupChips` сохранены.
+- **Ползунки:** `domain/ui/BatterySlider` (`hue`, `fillArgb`, `luminance`, `textOn`, `fraction`, `hsv`); `ui/shell/BatteryBar`; `ScrubBox(battery = …)`.
+- **Миниатюры элементов:** `domain/element/ElementThumbs` (`TARGET_PX` 160, `CACHE` 64, `sampleFor`, `key`, `show`); `MainViewModel.cachedElementThumb` / `elementThumbBitmap` (`LruCache`, `inSampleSize`).
+- **Переводы:** +36 строк, всего 4139. **Тесты:** `Release0833Test` (19).
+
+#### 0.8.32: элементы (группы VibeToon в PSD, превью), физика XY, единое окно цвета, кости, кадры, перо, автосетка символа
+
+Новых полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Новый ключ `vt_app`: `frame_dup_linked` (`FrameDupLink.PREF`, по умолчанию `false`) — попадает в резервную копию настроек. `ProjectJson.VERSION` 8 без изменений; у кости необязательное поле `ri` (доля наследования поворота, пишется при < 0,999; нет поля — 1). `.vtelem` `FORMAT_VERSION` 1 без изменений. `versionCode` 112 / `versionName` "0.8.32".
+
+- **Элементы:** `ElementInsert.plan` — узел с id < `MEDIA_ID_BASE`, у которого есть запись медиа (группа VibeToon, `groupSelected` выдаёт 99 999 и ниже), идёт по медиа-ветке (`ownItem = mediaById[l.id]`); вписывание PSD (`fromPsd`) для неё сохранено (группа живёт в координатах PSD). Счётчик `skipped` не считает такие узлы. `Bone.rotInherit` копируется.
+- **Превью:** `domain/element/ElementPreview` (`MAX_SIDE` 480, `STALE_MS` 60 000, `needsPreview`, `size`, `plan` по `SceneBuilder.buildTree`), `data/ElementPreviewRenderer` (PSD — `data.psd.file`, иначе `assets/source.psd`), `ElementStore(previewMaker)`: `previewFile`, `previewStale`, `ensurePreview(id, force)`, `staleIds`, `Info.previewStamp`; экспорт и дубль вызывают `ensurePreview`; `AppViewModel.fillElementPreviews()` (фон, `previewTried`).
+- **Физика:** `PhysMath.KICK_T` 0,045 с — скорость родителя для толчка звену сглажена фильтром первого порядка (`st[o+4..5]`), `MAX_GROUPS` 50, `MAX_CACHE_FLOATS` 3 200 000.
+- **Цвет:** `domain/paint/ColorWheelGeom` (`RING` 0,16, `SQUARE_FIT` 0,94, `zone`, `hueAt`, `svAt`/`svPoint` — ромб: белый сверху, чистый оттенок справа, чёрный снизу; `step`, `opacityPercent`/`opacityOf`, `TABS`, `dialogWheelDp`). `ColorPickerDialog(..., opacity, onOpacity)`, `ColorWindowOverlay(..., opacity, onOpacity)`; ключи `vt_colors` `mode`/`recent`/`memo` без изменений.
+- **Кости:** `domain/anim/BoneBranch` (`SNAP_SELECTED` 3, `SNAP_ANY` 12, `attach`, `children`, `Inherit` FULL/PARTIAL/NONE, `PARTIAL_DEFAULT` 0,5, `withMode`, `partialShare` 0,05–0,95, `partialShares`, `dropAngle`). `SceneBuilder.buildTree(boneRotInherit)`; `EchoRig.build(partial)` / `Rig.partial`; `MainViewModel.setBoneInherit` (Undo `bone-indep`), `createBone` через `attach`; холст (`tweenBoneShares`), экспорт.
+- **Перо:** `domain/input/StylusLatency.wantsUnbuffered(actionMasked, toolType)` — DOWN/POINTER_DOWN пером или ластиком; `MainScreen`: `motionEventSpy` → `hostView.requestUnbufferedDispatch(event)`.
+- **Кадры:** `FramePick.range(cells, a, b, base)`; `MainViewModel.pickCellRange`, `cellPickOf`, `transformCurrentFrame` (`selectAllPixels` + `beginSelectionTransform`), `frameDupLinked`/`setFrameDupLinked`; `duplicateFrame`, `duplicateFrameGroup`, `pasteFrames` при связи ставят файл исходника (`FrameDupLink.file`), без копирования. `TimelinePanel`: меню «⋮» строки кадров, `onTransformFrame`; в `cellDragGestures` при непустом выделении слоя долгое нажатие на невыделенный рисунок со сдвигом — выделение диапазона (`sweep`); без выделения — перенос, как раньше.
+- **Автосетка символа:** `domain/anim/SymbolMeshAlpha` (`size`, `embed` формы в под-прямоугольник `Entry.rect`, `withHeader`, `parse`); `MainViewModel.meshAlpha` — для экземпляра символа альфа формы из `formCache`, для слоя — `layerAlpha`.
+- **Переводы:** +16 строк, всего 4103. **Тесты:** `Release0832Test` (20).
+
+#### 0.8.31: библиотека «Элементы» (ElementStore, ElementArchive, ElementInsert), формат .vtelem
+
+Новых ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Новые ключи `vt_manager`: `main_tab` (0 — «Проекты», 1 — «Элементы») и `element_sort` (`DATE` / `NAME` / `SIZE`). Элементы лежат в `filesDir/elements/el_<id>/` (раскладка как у проекта; `ProjectRepository.dir` направляет туда id с префиксом `el_`, поэтому редактор правит элемент как проект). Формат `.tsproj`/`project.json` не менялся (`ProjectJson.VERSION` 8). `.vtelem` — `ElementArchive.FORMAT_VERSION` 1, вид `vibetoon-element`. Чистая логика — `domain/element` (`ElementManifest`, `ElementArchive`, `ElementStore`, `ElementInsert`, `ElementList`), Android — `data/ElementRepository`, `ui/projects/ElementsScreen.kt`, `AppViewModel` (операции библиотеки), `MainViewModel.insertElement` / `exportElementFile` / `shareElementFile`, `ExportDialog` (`ELEMENT`), `AssetLibraryDialog` (вкладка «Элементы»), intent-фильтры `ACTION_VIEW` для `.vtelem` в `AndroidManifest.xml`, `file_paths.xml` (`elements_share/`). `versionCode` 111 / `versionName` "0.8.31".
+
+#### 0.8.30 (Бета): PhysGroupList, меню группы, padPhysRename, MAX_GROUPS 32, «Дыхание» без шва (breathLoop), привязка выходов PhysEval
+
+Новых ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). В группе физики `.tsproj` — необязательный ключ `"bl": true` («Без шва на стыке цикла»; нет ключа — выкл., файлы 0.8.25–0.8.29 читаются как есть, старые версии ключ пропускают). `versionCode` 110 / `versionName` "0.8.30".
+
+- **`domain/ui/PhysGroupList`:** `CHIPS_MAX` 6 (`showChips(n)`), `showListButton(n)` (≥ 2), `ROW_DP` 52, `MIN_ROWS` 3, `SCREEN_SHARE` 0.6; `listHeightDp(n, screenDp)`, `visibleRows(h)`, `firstVisible(index, n, visible)` (активная посередине), `counter(groups, activeId)` («3 / 20»), `details(g)`.
+- **Окно (`PadPhysicsDialog.kt`):** `GroupBar` — чипы `GroupChip` (`combinedClickable(onClick, onLongClick)`) и кнопка списка или кнопка «имя · счётчик ▾»; `GroupMenu` («Переименовать», «Удалить»); `GroupNameDialog` (`take(MAX_NAME)`, «Готово» неактивна при пустом имени); `GroupListDialog` — `LazyColumn` с `rememberLazyListState(firstVisible(...))`, `items(key = id)`, подсветка `primaryContainer`; удаление из меню — `AlertDialog` «Удалить группу физики?», затем `PhysEdit.neighborAfterRemove`. `GroupSettings(vm, g, pads, loopSec)` — переключатель «Без шва на стыке цикла» (`edit("bl", false)`), период `breathPeriodFor(g, loopSec)`; `phys.loopSec = dur / fps`.
+- **`PhysEdit`:** `cleanName(raw)` (переводы строк и табуляция → пробел, `trim`, ≤ `MAX_NAME`, пустое → null), `rename(groups, id, raw)` (без изменений — тот же список), `neighborAfterRemove(groups, id)`. VM: `padPhysRename(id, name)` — `padPlayBlocked()`, `checkpoint("pad-phys-name-$id", force = true)`, `markDirty()` (без `pushScene`: движение не меняется).
+- **`PhysMath`:** `MAX_GROUPS` 32 (было 16; кэш при 32 группах ≤ `MAX_CACHE_FLOATS`, ≈ 10 400 кадров); `breathAtRate/breathVelRate(g, rate, tSec: Double, comp)` (фаза — дробная часть циклов в double); `breathCycles(g, loopSec)` (ближайшее целое, ≥ 1), `breathRateFor(g, loopSec)`, `breathPeriodFor`; `PREROLL_SEC` 8, `PREROLL_MAX_SEC` 30. `PhysGroup.breathLoop` (в `sameDynamics`, `clean`); `PhysMath.create` — `breathLoop = true`.
+- **`PhysEval`:** `loopFrames` (длина анимации; смена — пересчёт, `PhysFrames.at` тоже сравнивает); `brate[k]` — скорость дыхания с подгонкой; `preroll(k, sub, dt)` — у групп с `breathLoop` и дыханием цепочка считается тем же шагом с кадра −P до 0, вход и дыхание по кругу анимации (P = max(8 с, `settleSec` звеньев) ≤ 30 с); `sec(f)` в double. Привязка `bind(pads, list)`: `inPads`, `hasY`, `outIdx[k·MAX_OUTS + j]` — только при новом списке контроллеров или групп (`binds` для тестов); быстрый выход `prepare`, если списки, fps и длина те же; `drive` берёт контроллер выхода по номеру. VM: `padPhysLoop()` перед `padPhysFrames.at`, `eval.drive`, `eval.lagAt`; экспорт — `physFramesExp.eval.loopFrames`.
+- **`PhysLive`:** время пробы `t` — double, `lrate = breathRateFor(g, loopSec)` в `reset`/`retune`; `time` — `Float`.
+- **Переводы:** +10 строк, всего 4022. **Тесты:** `Release0830Test` (17).
+
+#### 0.8.29 (Бета): ResizeLook, PhysView, ручка высоты мини-холста, шаг маятника, PhysCore.resize, PhysLive.retune
+
+Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Формат групп физики — как в 0.8.27 (проекты 0.8.25–0.8.27 открываются как есть). `versionCode` 109 / `versionName` "0.8.29".
+
+- **`domain/ui/ResizeLook`:** `BAR_LEN_DP` 44, `BAR_THICK_DP` 4 (как хват таймлайна в `EditorShell`), `CORNER_DP` 12, `IDLE_ALPHA` 0.9, `ACTIVE_ALPHA` 1. `PadGrip` (`ParamPadOverlay.kt`) — `colorScheme.outline`, взятая — `colorScheme.primary`; без `Color.White` и тёмной обводки.
+- **`domain/ui/PhysView`:** `MIN_ZOOM` 1, `MAX_ZOOM` 6, `TAP_ZOOM` 2.5, `ZOOMED` 1.01; `zoom(z)`, `clampPan(pan, z, size)` (сдвиг в `size·(1−z)..0`), `pinch(pan, c, z0, z1, drag, size)` (неподвижная точка — центр щипка), `content(screen, pan, z)`. Окно: `detectTransformGestures` и `detectTapGestures(onDoubleTap)` на контейнере мини-холста, `graphicsLayer { transformOrigin = (0, 0); scale; translation }` у Canvas мини-холста; кнопка «1:1» по `derivedStateOf`.
+- **`PhysDialogLayout`:** `HANDLE_DP` 16, `USER_MIN_CANVAS_DP` 72, `USER_MIN_SETTINGS_DP` 64, `AUTO` 0; `userMax(h)`, `canvasHeight(userDp, graphDp, h)` (0 — `stackCanvas`), `dragCanvas(start, dy, h)`. VM: `padPhysCanvasH`, `padSetPhysCanvasH(dp)` (сессия; без `checkpoint`/`markDirty`/`pushScene`). `CanvasHeightHandle` — только в режиме STACK.
+- **`PhysMath`:** `MAX_SUB_TIMELINE` 60 (`substeps(fps)` — шаг ≤ `DT` при fps 1..240; было ≤ 8 подшагов), `STABLE_WDT` 1.2 (ω_max·DT ≈ 0.42); `freqHz`, `settleSec` (ln 20 / ζω, ≤ `SETTLE_MAX` 60), `delaySec` (τ).
+- **`PhysCore`:** `resize(st, base, nOld, nNew)` — новые звенья в покое на конце цепочки; `step` — испорченный фильтр родителя и скорость родителя NaN → с родителя / 0.
+- **`PhysLive`:** `retune` — другая группа (`id`) → `reset`; другое число звеньев → `resize`; другой корень (веса, «Типы», «Дыхание») → `reseat`; `tick` — вход NaN → прежняя точка.
+- **Окно:** `ChainView(frameOf, demoU, demoV, tickOf)` — лямбды, чтение в фазе рисования; `KeyStrip` — `remember(ids, pads)`; `SegInfo(s)` под ползунками звена.
+- **Переводы:** +8 строк, всего 4012. **Тесты:** `Release0829Test` (13); обновлены `Release0825Test` (`substeps(1)` = 60), `Release0828Test` (ручки без белого).
+
+#### 0.8.28 (Бета): меню и ручки окна 2D, порядок вкладок «Физики», SceneVisible, PhysDemo, PadPlayGuard, урок физики
+
+Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). Размер окна 2D — только вид. `versionCode` 108 / `versionName` "0.8.28".
+
+- **Окно 2D (`ParamPadOverlay.kt`):** из меню ≡ убраны «Переименовать…», «Цвет и папка…», строка «Размер окна»; окно 7 (имя, цвет, папка) — двойной тап/долгое нажатие на имя. Ручки `PadGrip` (`GripKind.RIGHT/BOTTOM/CORNER`), белые с тёмной обводкой, зона касания `PadWin.GRIP_DP` = 18 dp.
+- **`PadWin` (`PadKeys.kt`):** `AUTO_H` 0 (по содержимому), `MIN_H` 110 dp (компактно), `COLLAPSE_H` 70 dp (ниже — в шапку), `dragScale(start, startW, dxDp)`, `dragHeight(startH, dyDp, maxH)`, `collapses`, `settle`, `shown`. VM: `padWinH`, `padSetWinH(h)` (без Undo/`markDirty`).
+- **Окно «Физика» (`PadPhysicsDialog.kt`):** `PhysIo.TAB_ORDER` = [SEG, IN, OUT, BREATH], `TAB_FIRST` = SEG; `PhysIo.outTitle(word, index, count, padName)`; цели подсказок `phys:seg`, `phys:breath`; `overlay` с `CoachOverlay(dialog = true)`.
+- **Мини-холст:** `domain/render/SceneVisible` — `opacities(ops, params)` (итоговая прозрачность с группами; слои-маски `FLAG_MASK_SRC` и прозрачность 0 исключены), `clipped(ops)`, `shown(id, visibleOf, parents)`. `padPhysPreview` фильтрует по ним; `PhysPreviewLayer.alpha`, `clipped` — рисование `SRC_ATOP` в `saveLayer` основы.
+- **`PhysDemo`:** `SECONDS` 2.6, `AMP` 0.3, `DEBOUNCE_MS` 140, `offset(t)`, `dir(at)`, `segGap(stiffness)`, `segWidth(influence)`; толчок — через `PhysLive` окна (как «Проба пальцем»), проект не меняется.
+- **Play:** `domain/ui/PadPlayGuard` (`MESSAGE`, `shouldNotify` = `EffectPlayGuard`, 1500 мс); VM `padPlayBlocked()` во всех правках 2D и физики вместо тихого `if (_playing.value) return` (+ `padUnkeyFrame`, `padDeleteShape`, `padPhysAdd`, `padPhysDelete`, `padCreate`, `padDelete`, `padToggleLink`); `padPlayDrive(frame, out)` — значения осей с физикой в `PadBody` на Play.
+- **Обучение:** шаг «Дальше: физика» в уроке «2D-контроллер: живой глаз», урок «Физика 2D-контроллера» сразу после него (10 шагов, цели `pad:physics`, `phys:*`).
+- **Тексты:** сравнения «как в Live2D/Alight Motion» убраны из строк интерфейса (RU/EN/zh/ja).
+- **Переводы:** +40 строк, всего 4004. **Тесты:** `Release0828Test` (13); обновлены `Release0816Test` (ручка вместо ±10 %), `Release0827Test` (строка «Дыхания»).
+
+#### 0.8.27 (Бета): стабильная физика, PhysPreview — полный мини-холст, вход «Дыхание»
+
+Новые поля `.tsproj` у группы физики (`padPhysics`): `ixd`, `iyd` (тип осей входа), `b` (влияние «Дыхания», знак — отражение), `bd` (тип), `br` (циклов в минуту) — пишутся только не по умолчанию; `in` = −1 — группа только от «Дыхания». Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 107 / `versionName` "0.8.27".
+
+- **Модель (`PadPhysics.kt`):** `PhysGroup.inXDir`/`inYDir`, `breath`/`breathDir`/`breathRate`, `breathing`; `PhysMath.BREATH_MIN/MAX/DEF` (4/60/15), `ctrlRoot`, `breathAt`, `breathVel`, `breathPeriod`, `softAdd` (мягкий край, колено 0.7); корень цепочки = контроллер + дыхание, выход — отставание от корня контроллера; `PhysLive.ctrlX/ctrlY`; `PhysIo`: `TAB_SEG`, `TAB_BREATH`, `DEAD_OUT`, `NO_PAD`, `inType`/`withInType`, `breathEffect`/`withBreath`/`withBreathType`/`withBreathRate`, `BREATH_ON`, `BREATH_PACES`, `breathPace`, `driven`, `deadOut`, `fixDead`.
+- **VM:** `padPhysSkip()` — контроллер без физики только на паузе, при закрытом окне «Физика», открытой панели и незаписанной правке (`padHasPending`, раз на сборку сцены — `padSceneStamp`); `fullMeshOffsets(..., withPads)`; `padPhysPreview` — слои контроллеров группы и их потомки, цепочка уровней (`PhysPreviewXf` — трансформация контроллера относительно позы открытия, `PhysPreviewDef` — Warp/Perspective слоя и групп); экспорт — `physFramesExp.fresh` на каждом кадре.
+- **`PhysPreview.kt`:** `PhysPreviewLayer(id, mesh?, quad, v0?, def?, chain)`; слой без сетки под деформацией — `DeformStack.sharedGrid(8)`; `PhysPreviewMath` (`mul`, `invert`, `local`, `localPad`, `homography`); без выделений памяти в `update`.
+- **`PadDef.sumInto`** — сумма деформаций контроллеров слоя в готовый буфер.
+- **UI:** `domain/ui/PhysDialogLayout` (`stackCanvas`, `chainDp`); `PadPhysicsDialog` — `PhysTable`/`TRow`, вкладка «Дыхание», «Готово» в `headerActions`.
+
+#### 0.8.26 (Бета): PadDef — Warp/Perspective групп в ключах 2D-контроллера, вкладки окна «Физика»
+
+Новое поле `.tsproj` — `df` у привязанного слоя в `paramPads` (пишется только при деформациях; старые версии пропускают). Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 106 / `versionName` "0.8.26".
+
+- **Модель (`domain/anim/PadDeform.kt`, `PadDef`):**
+  - деформация узла — 40 чисел: Δ 16 точек Warp (`WarpMath.pointId`) и 4 углов Perspective (`PerspectiveMath.pointId`);
+  - `PadTarget.defs` / `def(n)` / `defCount` / `withDef`, `ParamPad.withDef` / `keyDefs`; `withoutNode`, `regrid`, `withRestLayer`, `equals` учитывают деформации;
+  - незаписанная правка — в `base` под `PadDef.pendingId(layer, slot)` = 1 000 000 000 + layer·20 + slot (свободный диапазон: `PadXf` 820–900 млн, текстуры Play с 1 400 млн);
+  - `PadDef.overlay` — таблица только для чтения поверх `base` (без копирования); нечего прибавлять — тот же объект `base`.
+- **ADD KEY (`PadStudio.bake`):** параметры `defPending`, `extraBind` (выделенные группы → ключ «как сейчас»); `PadBake.defKeyed` / `defCleared`; `restore` убирает незаписанную деформацию.
+- **VM:** `padKindOk` (слой и группы) в `padHoldXf` и `padXfPendingMap`; `padDefPendingMap`, `padSelectedGroups`, `deformBase` (сцена редактора, ручки, наклон), `deformPlace` (перетаскивание точек Warp, углов и сторон Perspective, наклон); экспорт — `PadDef.overlay` на своём потоке; сброс Warp/Perspective убирает незаписанную правку.
+- **Физика (`PhysIo`):** вкладки `TAB_IN` / `TAB_OUT`; «Влияние» = модуль веса/множителя, «Отражение» = знак (модель `PhysGroup` не менялась); `fixOut` (ось Y у ползунка), `issue` (NO_INPUT, NO_OUTPUT, NO_EFFECT, SAME_AXIS).
+- **UI:** `LayerDeselect.show`, `vm.deselectLayers()`; `PadPresetCards` (2 в ряд, схема узлов, начальная точка).
+
+#### 0.8.25 (Бета): PadPhysics — физика 2D-контроллеров, окно «Физика»
+
+Новый ключ `.tsproj` — `padPhysics` (`PadPhysicsJson.KEY`, пишется только если групп больше 0; старые версии пропускают). Новое поле `ProjectData.padPhysics`. Ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21). `versionCode` 105 / `versionName` "0.8.25".
+
+- **Модель (`domain/anim/PadPhysics.kt`):**
+  - `PhysGroup` (id, name, input, segs, outs, inX, inY, enabled), `PhysSeg` (stiffness, damping, influence, response), `PhysOut` (pad, axis, comp, seg, scale);
+  - `clean()` зажимает значения, лимиты `PhysMath.MAX_GROUPS` 16, `MAX_SEGS` 3, `MAX_OUTS` 8.
+- **Расчёт (`PhysCore`):**
+  - корень `root = (axis − 0.5)·2·weight`, +Y — вверх (v = 1 — верх, как `PadArea`);
+  - звено: фильтр «Отклик» (τ = (1 − response)·0.25 с), затем пружина x'' = −ω²x − 2ζωx' − g·A'' (ω = 2π·(0.4..4 Гц), ζ = 0.02..1); полунеявный Эйлер, предел отставания ±`LAG_MAX`, NaN обнуляется;
+  - выход: `axis + 0.5·scale·lag` в 0..1.
+- **Таймлайн (`PhysEval`):**
+  - кадр N — расчёт с кадра 0, `DT` 1/60, `substeps(fps)` ≤ 8, вход на дробном кадре;
+  - кэш отставаний всех кадров (≤ `MAX_CACHE_FLOATS` 2 000 000); сброс — только при смене движения (`sameDynamics`, ссылки осей входа, fps); выходы, имя и формы кэш не сбрасывают;
+  - входы берутся без физики — петель между группами нет.
+- **Холст (`PhysFrames`, `PadDrive`):**
+  - одна запись осей на кадр; `skip` — активный контроллер панели при `padHoldMesh()`, если окно «Физика» закрыто;
+  - `ParamPadRig.delta/xform/xformSum/sumOf` и `PadXf.withPads` принимают `drive: PadDrive?` (null — как раньше);
+  - VM: `padDrive(frame)` в `withPadDelta`, `padXfNow`, `padShiftAt`, `padTouches`; экспорт — `physFramesExp.fresh(..., qf/mf)`.
+- **Живой предпросмотр (`PhysLive`):** dt ≤ `LIVE_MAX_DT` 1/15 с; пауза дольше `LIVE_GAP` 0.25 с или неверный dt — `PhysCore.reseat` (цепочка к новому корню без толчка).
+- **Мини-холст (`domain/anim/PhysPreview.kt`):**
+  - `PhysPreviewLayer` — сетка, рамка `texQuad`, V0 на кадре открытия, координаты миниатюры с учётом вписывания `layerThumb`;
+  - `PhysPreview.update` — вершины в заранее выделенные массивы.
+- **UI (`ui/PadPhysicsDialog.kt`):** `AdaptiveDialog(maxWidth = 1040.dp, scrollable = false)` + `CurveEditorLayout.plan`; `drawVertices` с `BitmapShader` (миниатюры 256 px через `padPhysThumb`); свой кадр окна (основной холст не перестраивается при Play окна); вход — пункт «Физика…» в меню ≡ (`ParamPadOverlay`), флаг `padPhysOpen` в `MainScreen`.
+- **Undo:** `Snapshot.physics` (null — старая запись), `withPhysics`; `padPhysEdit(id, key, merge)` → `checkpoint("pad-phys-$id-$key", force = !merge)`; `padPhysAdd`/`padPhysDelete` — `force = true`; `padDelete` → `PhysEdit.prune`.
+- **Переводы:** +35 строк, всего 3929. **Тесты:** `Release0825Test` (24); в `Release0812/0813/0824Test`, `Release088ParamPadTest` строки вызова экспорта дополнены новым аргументом (кадр тот же).
+
 #### 0.8.24 (Бета): проверка экспорта, слоёв, сеток и GL без изменений кода
 
 Новых полей `.tsproj`, ключей настроек и полей `BrushExtras` нет (44; `BrushGpu.COUNT` 21, штамп 9 чисел). Изменены только `versionCode` 104 / `versionName` "0.8.24".

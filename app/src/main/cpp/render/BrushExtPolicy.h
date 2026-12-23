@@ -125,15 +125,16 @@ inline int linkMode(int grainMode, int type, int mode) {
 }
 
 // b - следующий штамп после a в том же штрихе: путь вырос примерно на расстояние между ними (у зеркальных штрихов
-// симметрии и у нового штриха - нет). Слишком большой скачок пути - не продолжение.
+// симметрии и у нового штриха - нет). 0.8.40: на крутых виражах пера хорда d короче дуги da (до 0.35*da), поэтому
+// связка ленты/капсулы не рвётся на поворотах, но скачок в сторону (d > 1.25*da + 1.5) по-прежнему отсекается.
 inline bool dabContinues(const float* a, const float* b) {
     const float da = b[kFieldArc] - a[kFieldArc];
     if (!std::isfinite(da) || !(da > 1e-3f)) return false;
     const float rr = a[2] > b[2] ? a[2] : b[2];
-    if (!std::isfinite(rr) || da > 4.f * rr + 16.f) return false;
+    if (!std::isfinite(rr) || da > 5.f * rr + 20.f) return false;
     const float dx = b[0] - a[0], dy = b[1] - a[1];
     const float d = std::sqrt(dx * dx + dy * dy);
-    return std::isfinite(d) && std::fabs(d - da) <= 0.25f * da + 0.75f;
+    return std::isfinite(d) && d <= 1.25f * da + 1.5f && d >= 0.35f * da - 1.5f;
 }
 
 // Концы штрихов, которые ещё могут продолжиться (по одному на штрих: зеркала симметрии - до 8 сразу).

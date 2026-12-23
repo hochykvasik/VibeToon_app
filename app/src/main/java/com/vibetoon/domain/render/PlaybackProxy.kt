@@ -57,9 +57,22 @@ object PlaybackProxy {
     fun loadHintDue(scale: Float, project: String?, shownFor: String?): Boolean =
         project != null && project != shownFor && scale <= MIN_SCALE + 1e-3f
 
-    /** Начальная ступень «Авто»: огромный экран (планшет > 3.5 Мп) сразу 75%, иначе 100%. */
-    fun autoStart(viewW: Int, viewH: Int): Float =
-        if (viewW.toLong().coerceAtLeast(0) * viewH.toLong().coerceAtLeast(0) > 3_500_000L) 0.75f else 1f
+    /**
+     * Начальная ступень «Авто»:
+     * - 0.8.40: если на группе включён тяжёлый эффект (Frame Echo, Motion Blur, Blur, Glow...) на экране > 1,8 Мп
+     *   (например, Xiaomi Pad 7 3K), Play стартует сразу в 50% (вчетверо меньше пикселей FBO, без рывка на старте);
+     * - огромный экран (> 3,5 Мп) без тяжёлых групповых эффектов - 75%; иначе 100%.
+     * Пауза и экспорт всегда рисуются в 100%.
+     */
+    fun autoStart(viewW: Int, viewH: Int, heavyGroupFx: Boolean = false): Float {
+        val px = viewW.toLong().coerceAtLeast(0) * viewH.toLong().coerceAtLeast(0)
+        return when {
+            heavyGroupFx && px > 1_800_000L -> MIN_SCALE
+            heavyGroupFx && px > 700_000L -> 0.75f
+            px > 3_500_000L -> 0.75f
+            else -> 1f
+        }
+    }
 
     /** Байты текстуры рисунка [w]x[h] в масштабе [scale], с mip-уровнями (как считает рендерер). */
     fun cellBytes(w: Int, h: Int, scale: Float): Long {

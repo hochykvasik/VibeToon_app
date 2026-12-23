@@ -304,6 +304,11 @@ fun ProjectsScreen(app: AppViewModel) {
         containerColor = MaterialTheme.colorScheme.background
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            // 2-й этап: разделы главного экрана «Проекты» и «Элементы» (глобальная библиотека)
+            val mainTab by app.mainTab.collectAsStateWithLifecycle()
+            MainTabRow(mainTab) { app.setMainTab(it); selected = emptySet() }
+            if (mainTab == com.vibetoon.domain.element.MainTabs.ELEMENTS) ElementsPane(app, allProjects)
+            else Column(Modifier.fillMaxSize()) {
             // спринт 61: строка действий не сжимает кнопки - они полного размера в полосе с прокруткой (ActionBarLayout)
             val leftHanded = com.vibetoon.ui.theme.LocalAppSettings.current?.leftHanded == true
             val barFade = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
@@ -491,9 +496,11 @@ fun ProjectsScreen(app: AppViewModel) {
                         sizeText = sizes[p.id]?.let { com.vibetoon.domain.project.ProjectListMath.sizeLabel(it) },
                         selected = p.id in selected, selectionMode = selected.isNotEmpty(),
                         modifier = itemMod, cardModifier = dragHandlers(p.id),
-                        showFolder = searching && folder.isEmpty()
+                        showFolder = searching && folder.isEmpty(),
+                        onMakeElement = { app.makeElement(p.id) }
                     )
                 }
+            }
             }
         }
     }
@@ -592,7 +599,8 @@ private fun ProjectCard(
     onOpen: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit,
     onMove: () -> Unit = {}, onBackup: () -> Unit = {}, sizeText: String? = null, onUnfolder: (() -> Unit)? = null,
     selected: Boolean = false, selectionMode: Boolean = false,
-    modifier: Modifier = Modifier, cardModifier: Modifier = Modifier, showFolder: Boolean = false
+    modifier: Modifier = Modifier, cardModifier: Modifier = Modifier, showFolder: Boolean = false,
+    onMakeElement: () -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
     // Декодирование и обращение к диску не должны задерживать открытие списка на UI-потоке.
@@ -663,6 +671,8 @@ private fun ProjectCard(
                             DropdownMenuItem(text = { Text("В папку") }, onClick = { menu = false; onMove() })
                             if (onUnfolder != null) DropdownMenuItem(text = { Text("Убрать из папки") }, onClick = { menu = false; onUnfolder() })   // спринт 47
                             DropdownMenuItem(text = { Text("Резервная копия .tsproj") }, onClick = { menu = false; onBackup() })
+                            // 2-й этап: копия проекта в библиотеку «Элементы» (исходный проект не меняется)
+                            DropdownMenuItem(text = { Text("Сделать элементом") }, onClick = { menu = false; onMakeElement() })
                             DropdownMenuItem(text = { Text("Удалить") }, onClick = { menu = false; onDelete() })
                         }
                     }

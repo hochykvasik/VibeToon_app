@@ -323,7 +323,7 @@ class Release0812Test {
         val vm = kt("ui/MainViewModel.kt")
         assertFalse("0.8.13: без скрытой защиты от складок", vm.contains("MeshFold"))
         assertTrue(vm.contains("val t = padXfNow(id, fxOf(id, fr)"))
-        assertTrue(vm.contains("com.vibetoon.domain.anim.PadXf.withPads(tt, padsExp, baseCopy, id, qf.toFloat())"))
+        assertTrue(vm.contains("com.vibetoon.domain.anim.PadXf.withPads(tt, padsExp, baseCopy, id, qf.toFloat(), "))
         assertTrue(vm.contains("com.vibetoon.domain.anim.PadXf.applyPending(r, base[com.vibetoon.domain.anim.PadXf.id(id)])"))
         // выключенная «Бета» - как в 0.8.7: без трансформаций контроллера
         assertTrue(vm.contains("if (!_padBeta.value) return t"))

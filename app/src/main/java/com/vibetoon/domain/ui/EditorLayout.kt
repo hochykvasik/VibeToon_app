@@ -49,7 +49,9 @@ object EditorLayout {
         /** Индикатор инструмента у левого края (режим левши): не над колонкой/строкой инструментов и не по центру. */
         val indicatorAtStart: Boolean,
         /** Длина подписей (инструмент, символ) до сокращения. */
-        val labelMaxChars: Int
+        val labelMaxChars: Int,
+        /** 0.8.39: нижнее окно слоёв/свойств с ручкой высоты (в портрете на телефонах и на планшетах). */
+        val bottomSheet: Boolean = false
     )
 
     /**
@@ -96,7 +98,8 @@ object EditorLayout {
             else -> min(w * 0.42f, 280f)
         }
         val (frac, tMin, tMaxCap) = when {
-            !phone -> Triple(0.4f, 150f, 340f)
+            // 0.8.40: на планшете в ландшафте потолок ручной высоты таймлайна поднят с 340 до 720 dp (ограничен room с запасом 30 % холста)
+            !phone -> Triple(0.4f, 150f, if (!portrait) 720f else 560f)
             portrait -> Triple(0.28f, 104f, 300f)
             else -> Triple(0.34f, 88f, 200f)
         }
@@ -112,7 +115,8 @@ object EditorLayout {
             railDp = if (wide) 60f else if (phone) 48f else 52f,
             timelineFraction = frac, timelineMinDp = min(tMin, tMax), timelineMaxDp = tMax,
             toolsAtEnd = leftHanded, indicatorAtStart = leftHanded,
-            labelMaxChars = if (phone) (if (portrait) 18 else 24) else 40
+            labelMaxChars = if (phone) (if (portrait) 18 else 24) else 40,
+            bottomSheet = portrait
         )
     }
 

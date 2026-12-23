@@ -19,7 +19,7 @@ import java.io.File
 sealed interface Screen {
     data object Projects : Screen
     /** [psd] - пакет 13: PSD из импорта на экране проектов, загружается сразу после открытия нового проекта. */
-    data class Editor(val id: String, val psd: android.net.Uri? = null) : Screen
+    data class Editor(val id: String, val psd: android.net.Uri? = null, val element: String? = null) : Screen
 }
 
 /** Пакет 13: состояние импорта проекта для окна на экране проектов. */
@@ -32,6 +32,19 @@ sealed interface ImportUi {
         val app: String = "", val notes: List<String> = emptyList()
     ) : ImportUi
     data class Failed(val message: String) : ImportUi
+}
+
+/** 2-й этап: долгая операция библиотеки элементов (упаковка, распаковка, проверка) и её ход (-1 - неизвестен). */
+data class ElementBusy(val title: String, val progress: Float = -1f)
+
+/** 2-й этап: итог операции с элементом для окна на экране элементов. */
+sealed interface ElementResult {
+    /** «Сделать элементом»: создан элемент и итог проверки целостности (расхождения показываются, не скрываются). */
+    data class Made(val id: String, val name: String, val integrity: com.vibetoon.domain.element.Integrity,
+                    val stats: com.vibetoon.domain.element.ElementStats, val absent: List<String>) : ElementResult
+    data class Imported(val id: String, val name: String, val integrity: com.vibetoon.domain.element.Integrity,
+                        val stats: com.vibetoon.domain.element.ElementStats, val renamed: Boolean) : ElementResult
+    data class Failed(val message: String, val detail: List<String> = emptyList()) : ElementResult
 }
 
 /** Спринт 52: бюджет кэша превью экрана проектов (~40 карточек 480 px). */
@@ -81,6 +94,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Спринт 52: записи на диск экрана проектов (перенос, имя, удаление) идут по очереди, без гонок одного проекта. */
     private val diskLock = kotlinx.coroutines.sync.Mutex()
 
+    // ---------------------------------------------------------------- 2-й этап: глобальная библиотека «Элементы»
+    private val elementRepo = com.vibetoon.data.ElementRepository(app)
+    private val _mainTab = MutableStateFlow(com.vibetoon.domain.element.MainTabs.of(prefs.getInt("main_tab", 0)))
+    /** Вкладка главного экрана: «Проекты» или «Элементы» (сохраняется). */
+    val mainTab: StateFlow<Int> = _mainTab.asStateFlow()
+    private val _elements = MutableStateFlow<List<com.vibetoon.domain.element.ElementStore.Info>>(emptyList())
+    val elements: StateFlow<List<com.vibetoon.domain.element.ElementStore.Info>> = _elements.asStateFlow()
+    private val _elementsLoaded = MutableStateFlow(false)
+    val elementsLoaded: StateFlow<Boolean> = _elementsLoaded.asStateFlow()
+    private val _elementSort = MutableStateFlow(com.vibetoon.domain.element.ElementSort.of(prefs.getString("element_sort", null)))
+    val elementSort: StateFlow<com.vibetoon.domain.element.ElementSort> = _elementSort.asStateFlow()
+    private val _elementBusy = MutableStateFlow<ElementBusy?>(null)
+    val elementBusy: StateFlow<ElementBusy?> = _elementBusy.asStateFlow()
+    private val _elementResult = MutableStateFlow<ElementResult?>(null)
+    val elementResult: StateFlow<ElementResult?> = _elementResult.asStateFlow()
+    private val _shareFile = MutableStateFlow<File?>(null)
+    /** Готовый .vtelem для системного «Поделиться» (экран открывает выбор приложения и сбрасывает). */
+    val shareFile: StateFlow<File?> = _shareFile.asStateFlow()
+    private var elementJob: kotlinx.coroutines.Job? = null
+
     private val thumbs = com.vibetoon.domain.perf.BudgetLru<String, androidx.compose.ui.graphics.ImageBitmap>(THUMB_BUDGET, { it.width.toLong() * it.height * 4L })
 
     // Спринт 41: init стоит ПОСЛЕ всех полей. Раньше он был выше _sizes/_folders/prefs, и refresh(), успевший
@@ -88,6 +121,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         repo.cleanStaleImports()   // пакет 13: остатки прерванного импорта
         refresh()
+        viewModelScope.launch(Dispatchers.IO) { runCatching { elementRepo.store.cleanStale() } }   // 2-й этап
+        refreshElements()
     }
 
     fun setSort(s: com.vibetoon.domain.project.ProjectSort) {
@@ -294,6 +329,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         thumbs.resize(THUMB_BUDGET)
         _screen.value = Screen.Projects
         refresh()
+        refreshElements()   // 2-й этап: превью и состав элемента после правки в редакторе
     }
 
     /**
@@ -387,4 +423,202 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun thumbnailFile(id: String): File = repo.thumbnailFile(id)
+
+    // ---------------------------------------------------------------- 2-й этап: библиотека «Элементы»
+
+    fun setMainTab(tab: Int) {
+        val t = com.vibetoon.domain.element.MainTabs.of(tab)
+        _mainTab.value = t
+        prefs.edit().putInt("main_tab", t).apply()
+        if (t == com.vibetoon.domain.element.MainTabs.ELEMENTS) refreshElements()
+    }
+
+    fun setElementSort(s: com.vibetoon.domain.element.ElementSort) {
+        _elementSort.value = s
+        prefs.edit().putString("element_sort", s.name).apply()
+    }
+
+    fun refreshElements() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { runCatching { elementRepo.store.list() }.getOrDefault(emptyList()) }
+            _elements.value = list
+            _elementsLoaded.value = true
+            fillElementPreviews()
+        }
+    }
+
+    /** 0.8.32: элементы без превью или с устаревшим превью - дорисовываются в фоне по одному (неудачная попытка - не чаще раза за запуск). */
+    private val previewTried = java.util.Collections.synchronizedSet(HashSet<String>())
+    private var previewJob: kotlinx.coroutines.Job? = null
+    private fun fillElementPreviews() {
+        if (previewJob?.isActive == true) return
+        previewJob = viewModelScope.launch {
+            val ids = withContext(Dispatchers.IO) { runCatching { elementRepo.store.staleIds() }.getOrDefault(emptyList()) }.filter { previewTried.add(it) }
+            if (ids.isEmpty()) return@launch
+            var any = false
+            for (id in ids) {
+                val ok = withContext(Dispatchers.IO) { runCatching { elementRepo.store.ensurePreview(id) }.getOrDefault(false) }
+                any = any || ok
+                if (ok) previewTried.remove(id)   // удалось - снова устаревшее (после правки) дорисуется; не удалось - не повторяем до перезапуска
+            }
+            if (any) _elements.value = withContext(Dispatchers.IO) { runCatching { elementRepo.store.list() }.getOrDefault(_elements.value) }
+        }
+    }
+
+    fun dismissElementResult() { _elementResult.value = null }
+    fun consumeShare() { _shareFile.value = null }
+
+    private fun newElementId() = com.vibetoon.domain.element.ElementIds.newId(java.util.UUID.randomUUID().toString())
+
+    /** Операция с ходом: одна за раз; ошибки - понятное сообщение (диск, повреждённый архив, версия). */
+    private fun elementTask(title: String, block: suspend (com.vibetoon.domain.element.ElementProgress) -> Unit) {
+        if (elementJob?.isActive == true) return
+        _elementBusy.value = ElementBusy(title)
+        elementJob = viewModelScope.launch {
+            // ход публикуется не чаще чем на 1 % - без лишних перерисовок и объектов
+            var last = -1
+            val progress = com.vibetoon.domain.element.ElementProgress { done, total ->
+                if (total > 0) {
+                    val pct = ((done * 100) / total).toInt().coerceIn(0, 100)
+                    if (pct != last) { last = pct; _elementBusy.value = ElementBusy(title, pct / 100f) }
+                }
+            }
+            try {
+                block(progress)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                android.util.Log.w("VT/Element", "element task failed: $title", t)
+                val ee = t as? com.vibetoon.domain.element.ElementArchive.ElementException
+                _elementResult.value = ElementResult.Failed(
+                    ee?.reason?.message ?: if (t is OutOfMemoryError) com.vibetoon.domain.element.ElementArchive.Reason.TOO_LARGE.message
+                        else com.vibetoon.domain.element.ElementArchive.Reason.READ_FAILED.message,
+                    ee?.detail.orEmpty()
+                )
+            } finally {
+                _elementBusy.value = null
+                refreshElements()
+            }
+        }
+    }
+
+    /** Новый пустой элемент: холст, fps и фон - как у нового проекта; сразу открывается в редакторе. */
+    fun createElement(spec: NewProjectSpec) {
+        viewModelScope.launch {
+            val meta = withContext(Dispatchers.IO) {
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val names = elementRepo.store.names()
+                    elementRepo.store.create(ProjectMeta(id = newElementId(),
+                        name = com.vibetoon.domain.project.ProjectArchive.uniqueName(spec.name.ifBlank { com.vibetoon.ui.i18n.defaultName(getApplication(), "Элемент") }, names),
+                        width = spec.width, height = spec.height, fps = com.vibetoon.domain.anim.FrameRates.clamp(spec.fps),
+                        background = spec.background, createdAt = now, updatedAt = now))
+                }.getOrNull()
+            }
+            if (meta == null) _note.tryEmit("Не удалось создать элемент") else { refreshElements(); open(meta.id) }
+        }
+    }
+
+    /** «Сделать элементом»: копия проекта в библиотеку; исходный проект не меняется. Итог - с проверкой целостности. */
+    fun makeElement(projectId: String) {
+        val name = _projects.value.firstOrNull { it.id == projectId }?.name ?: "Элемент"
+        elementTask("Создание элемента…") {
+            val (made, absent) = diskLock.withLock {
+                withContext(Dispatchers.IO) {
+                    val dir = repo.projectDir(projectId)
+                    val absent = elementRepo.store.absentInProject(dir)
+                    elementRepo.store.fromProject(dir, newElementId(), name, System.currentTimeMillis()) to absent
+                }
+            }
+            _elementResult.value = ElementResult.Made(made.meta.id, made.meta.name, made.integrity, made.actual, absent)
+        }
+    }
+
+    fun renameElement(id: String, name: String) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { elementRepo.store.rename(id, name) }.getOrNull() != null }
+            if (!ok) _note.tryEmit("Не удалось переименовать элемент")
+            refreshElements()
+        }
+    }
+
+    fun duplicateElement(id: String) {
+        elementTask("Копирование элемента…") {
+            withContext(Dispatchers.IO) { elementRepo.store.duplicate(id, newElementId(), com.vibetoon.ui.i18n.defaultName(getApplication(), "(копия)")) }
+        }
+    }
+
+    fun deleteElement(id: String) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { elementRepo.store.delete(id) }.isSuccess }
+            if (!ok) _note.tryEmit("Не удалось удалить элемент")
+            refreshElements()
+        }
+    }
+
+    /** Экспорт .vtelem в выбранный файл (потоком, с ходом); оборванная запись не оставляет битый файл. */
+    fun exportElement(id: String, uri: android.net.Uri) {
+        val cr = getApplication<Application>().contentResolver
+        elementTask("Упаковка элемента…") { progress ->
+            val outcome = withContext(Dispatchers.IO) {
+                com.vibetoon.domain.project.SafeFiles.writeDocument(
+                    open = { com.vibetoon.data.DocumentOut.open(cr, uri) },
+                    cleanup = { com.vibetoon.data.DocumentOut.discard(cr, uri) }
+                ) { elementRepo.store.export(id, com.vibetoon.BuildConfig.VERSION_NAME, it, progress) }
+            }
+            _note.tryEmit(when (outcome) {
+                com.vibetoon.domain.project.SafeFiles.Outcome.OK -> "Элемент сохранён (.vtelem)"
+                com.vibetoon.domain.project.SafeFiles.Outcome.NO_SPACE -> com.vibetoon.domain.element.ElementArchive.Reason.NO_SPACE.message
+                else -> "Не удалось сохранить элемент"
+            })
+        }
+    }
+
+    /** «Поделиться»: .vtelem во временной папке и системный выбор приложения. */
+    fun shareElement(id: String) {
+        val name = _elements.value.firstOrNull { it.meta.id == id }?.meta?.name ?: "element"
+        elementTask("Упаковка элемента…") { progress ->
+            val file = withContext(Dispatchers.IO) {
+                val dir = File(getApplication<Application>().cacheDir, "elements_share").apply { deleteRecursively(); mkdirs() }
+                val f = File(dir, com.vibetoon.domain.element.ElementArchive.fileName(name))
+                try {
+                    f.outputStream().use { elementRepo.store.export(id, com.vibetoon.BuildConfig.VERSION_NAME, it, progress) }
+                } catch (t: Throwable) { f.delete(); throw t }
+                f
+            }
+            _shareFile.value = file
+        }
+    }
+
+    /** Импорт .vtelem (кнопка или открытие файла из другого приложения): копия во временный файл, проверка, распаковка. */
+    fun importElement(uri: android.net.Uri) {
+        setMainTab(com.vibetoon.domain.element.MainTabs.ELEMENTS)
+        val cr = getApplication<Application>().contentResolver
+        elementTask("Импорт элемента…") { progress ->
+            val r = withContext(Dispatchers.IO) {
+                val tmp = elementRepo.tempFile("import_${System.nanoTime()}.vtelem")
+                try {
+                    val input = runCatching { cr.openInputStream(uri) }.getOrNull()
+                        ?: throw com.vibetoon.domain.element.ElementArchive.ElementException(com.vibetoon.domain.element.ElementArchive.Reason.READ_FAILED)
+                    try {
+                        input.use { i -> tmp.outputStream().use { o -> i.copyTo(o, 64 * 1024) } }
+                    } catch (e: java.io.IOException) {
+                        throw com.vibetoon.domain.element.ElementArchive.ElementException(
+                            if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(e)) com.vibetoon.domain.element.ElementArchive.Reason.NO_SPACE
+                            else com.vibetoon.domain.element.ElementArchive.Reason.READ_FAILED, e)
+                    }
+                    elementRepo.store.import(tmp, newElementId(), System.currentTimeMillis(), progress)
+                } finally { tmp.delete() }
+            }
+            _elementResult.value = ElementResult.Imported(r.meta.id, r.meta.name, r.integrity, r.stats, r.renamed)
+        }
+    }
+
+    /** «Вставить в проект» из библиотеки: проект открывается, элемент вставляется одной записью Undo. */
+    fun insertElementInto(projectId: String, elementId: String) {
+        thumbs.resize(THUMB_BUDGET / 4)
+        _screen.value = Screen.Editor(projectId, element = elementId)
+    }
+
+    fun elementThumbFile(id: String): File = File(elementRepo.store.dir(id), "thumbnail.png")
 }

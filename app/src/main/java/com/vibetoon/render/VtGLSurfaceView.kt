@@ -26,7 +26,11 @@ data class FrameParams(
     /** 0.4.0: идёт Play - загрузки рисунков кадра не делятся между кадрами GL. */
     val playback: Boolean = false,
     /** 0.5.0: «Разрешение при Play» - доля стороны буфера сцены во время Play (PlaybackScalePolicy.h); вне Play не действует. */
-    val playbackScale: Float = 1f
+    val playbackScale: Float = 1f,
+    /** 0.8.37: идёт протяжка таймлайна (ScrubPreview) - уменьшенный буфер, бюджет загрузки как на паузе. */
+    val scrubPreview: Boolean = false,
+    /** 0.8.39: бюджет эффектов превью (FxBudget): 0 - полный, 1 - облегчённый, 2 - тяжёлые выключены (только Play). */
+    val fxPreviewLevel: Int = 0
 )
 
 /** Адаптер колбэков GLSurfaceView -> C++. Работает на GL-потоке. */
@@ -114,6 +118,8 @@ class VtRenderer(
         RenderNative.setInteractive(handle, p.interactive || p.viewRectMoving)
         RenderNative.setPlayback(handle, p.playback)
         RenderNative.setPlaybackScale(handle, p.playbackScale)
+        RenderNative.setScrubPreview(handle, p.scrubPreview)
+        RenderNative.setFxPreviewLevel(handle, p.fxPreviewLevel)
         RenderNative.setSelection(handle, p.selectionQuad)
         RenderNative.setBackground(handle, lastScene?.backgroundOverride ?: p.background)
         val t0 = if (RenderMetrics.enabled) System.nanoTime() else 0L
@@ -124,9 +130,10 @@ class VtRenderer(
                 if (st.size >= 4) { RenderMetrics.drawn = st[0]; RenderMetrics.culled = st[1]; RenderMetrics.scissoredFx = st[2]; RenderMetrics.fxPasses = st[3] }
                 if (st.size >= 5) RenderMetrics.fxCached = st[4]
                 if (st.size >= 7) RenderMetrics.groupCached = st[6]
+                if (st.size >= 9) { RenderMetrics.groupFxPasses = st[7]; RenderMetrics.scissoredGroups = st[8] }
             }
         }
-        pollTextureEvents()
+        pollTextureEvents(forceMemSync = more || RenderMetrics.enabled)
         sampleReq?.let { (x, y, cb) ->
             sampleReq = null
             val (bx, by) = com.vibetoon.domain.render.ViewRectFit.toBuffer(x.toFloat(), y.toFloat(), p.viewRect, bufW, bufH)
@@ -163,21 +170,31 @@ class VtRenderer(
         if (handle != 0L) RenderNative.setEvictable(handle, ids)
     }
 
-    /** Забрать события памяти текстур после кадра и отдать ViewModel (только GL-поток). */
-    private fun pollTextureEvents() {
+    /** Забрать события памяти текстур и актуальную сводку занятости GPU после кадра (только GL-поток). */
+    private var texMemTick = 0
+    private fun pollTextureEvents(forceMemSync: Boolean = false) {
         if (handle == 0L) return
-        val ev = RenderNative.takeTextureEvents(handle) ?: return
-        RenderNative.textureMemory(handle)?.let { if (it.size >= 2) { TextureMemoryHost.usedBytes = it[0]; TextureMemoryHost.budgetBytes = it[1] } }
-        runCatching { onTextureEvents(ev) }
+        val ev = RenderNative.takeTextureEvents(handle)
+        if (ev != null || forceMemSync || (++texMemTick and 15) == 0) {
+            RenderNative.textureMemory(handle)?.let { if (it.size >= 2) { TextureMemoryHost.usedBytes = it[0]; TextureMemoryHost.budgetBytes = it[1] } }
+        }
+        if (ev != null) runCatching { onTextureEvents(ev) }
     }
 
     /** Снимок кадра: при [scene] != null временно подставляет её, потом возвращает прежнюю. Только из GL-потока. */
+    /** 0.8.35: число видимых слоёв без текстуры в последнем снимке [capture] (только GL-поток). */
+    var lastCaptureMissing = 0
+        private set
+
     fun capture(scene: SceneData?, width: Int, height: Int, transparent: Boolean, background: Int, flags: Int = 0): ByteArray? {
+        lastCaptureMissing = 0
         if (handle == 0L || exportJob != null) return null   // посреди экспорта MP4 сцена и вид заняты им
         if (scene != null) { applyScene(scene); scene.beforeDraw?.invoke() } else ensureEditorScene()
         // 0.3.9: прозрачный фон проекта в снимке без альфы - определённая заливка, а не серый цвет подложки редактора
         RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.forCapture(scene?.backgroundOverride ?: background, transparent, background))
         val r = RenderNative.captureFrame(handle, width, height, transparent, flags)
+        // 0.8.35: видимых слоёв без текстуры в этом снимке (полнота кадров GIF/PNG/MOV, как у MP4 в 0.8.34)
+        lastCaptureMissing = com.vibetoon.domain.export.ExportCompleteness.missingOf(RenderNative.frameStats(handle))
         pollTextureEvents()
         // спринт 55: сцена редактора возвращается лениво - перед следующим кадром или hit-test. Снимки форм во время
         // Play идут подряд: раньше после каждого вся сцена редактора заново уходила через JNI
@@ -303,11 +320,12 @@ class VtRenderer(
     /** Начинает экспорт MP4 (только из GL-потока). Дальше VtGLSurfaceView вызывает [exportStep] по задаче на кадр. */
     fun startExport(
         spec: ExportSpec, background: Int, sceneAt: (Int) -> SceneData, onProgress: (Int) -> Unit,
-        cancel: java.util.concurrent.atomic.AtomicBoolean, interrupted: () -> Boolean, onDone: (Result<Unit>) -> Unit
+        cancel: java.util.concurrent.atomic.AtomicBoolean, interrupted: () -> Boolean,
+        completeness: com.vibetoon.domain.export.ExportCompleteness, onMissing: (Int) -> Unit, onDone: (Result<Unit>) -> Unit
     ) {
         if (handle == 0L || exportJob != null) { onDone(Result.failure(IllegalStateException("Рендерер не готов"))); return }
         exportJob = Mp4ExportJob(spec, sceneAt, onProgress, cancel, { r -> finishExport(); onDone(r) }) { job, yuv ->
-            VideoExporter.sink(spec, exportHooks(job, background, interrupted), cancel, interrupted, yuv)
+            VideoExporter.sink(spec, exportHooks(job, background, interrupted, completeness, onMissing), cancel, interrupted, yuv)
         }
     }
 
@@ -320,7 +338,38 @@ class VtRenderer(
         deferredViewport = null
     }
 
-    private fun exportHooks(job: Mp4ExportJob, background: Int, interrupted: () -> Boolean) = object : ExportHooks {
+    /**
+     * 0.8.34: кадр нарисован - у видимых слоёв есть текстуры? Нет - ViewModel догружает вытесненные ([onMissing]), кадр
+     * рисуется заново ([redraw]) до [com.vibetoon.domain.export.ExportCompleteness.frameWaitMs]; не дождались - кадр
+     * записывается неполным и попадает в итог экспорта. false - пауза/отмена (кадр не записывается и повторится).
+     */
+    private inline fun awaitComplete(
+        index: Int, job: Mp4ExportJob, interrupted: () -> Boolean,
+        completeness: com.vibetoon.domain.export.ExportCompleteness, onMissing: (Int) -> Unit, redraw: () -> Unit
+    ): Boolean {
+        val gate = com.vibetoon.domain.export.ExportCompleteness
+        var asked = false
+        while (true) {
+            val missing = gate.missingOf(RenderNative.frameStats(handle))
+            when (completeness.onFrame(index, missing, android.os.SystemClock.uptimeMillis())) {
+                com.vibetoon.domain.export.ExportCompleteness.Decision.ACCEPT -> return true
+                com.vibetoon.domain.export.ExportCompleteness.Decision.ACCEPT_INCOMPLETE -> {
+                    Log.w("VT/Export", "export frame $index: $missing visible layers without texture (GPU memory) - written incomplete")
+                    return true
+                }
+                com.vibetoon.domain.export.ExportCompleteness.Decision.RETRY -> {
+                    if (!asked) { asked = true; onMissing(missing) }
+                    pollTextureEvents()
+                    if (job.cancel.get() || interrupted()) return false
+                    Thread.sleep(gate.RETRY_SLEEP_MS)
+                    redraw()
+                }
+            }
+        }
+    }
+
+    private fun exportHooks(job: Mp4ExportJob, background: Int, interrupted: () -> Boolean,
+                            completeness: com.vibetoon.domain.export.ExportCompleteness, onMissing: (Int) -> Unit) = object : ExportHooks {
         override fun begin(width: Int, height: Int) {
             RenderNative.beginExport(handle, width, height)
             RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.opaque(background))
@@ -334,7 +383,12 @@ class VtRenderer(
             s.beforeDraw?.invoke()   // пакет 29: картинки именно этого кадра - прямо перед его отрисовкой
             RenderNative.setBackground(handle, com.vibetoon.domain.export.ExportBackground.opaque(s.backgroundOverride ?: background, background))
             RenderNative.setSelection(handle, null)
-            return RenderNative.captureFrame(handle, width, height, false, 0).also { pollTextureEvents() }
+            var frame = RenderNative.captureFrame(handle, width, height, false, 0).also { pollTextureEvents() }
+            // 0.8.34: снимок с недостающими слоями (нехватка памяти GPU) - догрузка и повтор, затем явная строка в итоге
+            if (frame != null && !awaitComplete(index, job, interrupted, completeness, onMissing) {
+                    frame = RenderNative.captureFrame(handle, width, height, false, 0) ?: frame
+                }) return null
+            return frame
         }
 
         override fun drawFrame(index: Int): Boolean {
@@ -349,7 +403,11 @@ class VtRenderer(
                 if (job.cancel.get() || interrupted()) { pollTextureEvents(); return false }
             }
             pollTextureEvents()
-            return true
+            // 0.8.34: видимый слой без текстуры (вытеснен при нехватке памяти GPU) больше не пропадает из файла молча
+            return awaitComplete(index, job, interrupted, completeness, onMissing) {
+                var g = 0
+                while (RenderNative.drawFrame(handle) && g++ < 500) { if (job.cancel.get() || interrupted()) break }
+            }
         }
 
         override fun end() {
@@ -607,6 +665,18 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         if (prev.playbackScale != scale) requestRender()
     }
 
+    /** 0.8.37: протяжка таймлайна - уменьшенный буфер сцены (масштаб - [setPlaybackScale]), без бюджета загрузки Play. */
+    fun setScrubPreview(on: Boolean) {
+        val prev = params.getAndUpdate { it.copy(scrubPreview = on) }
+        if (prev.scrubPreview != on) requestRender()
+    }
+
+    /** 0.8.39: бюджет эффектов превью (FxBudget) - предел выборок размытия в кадрах редактора; экспорт - всегда полный. */
+    fun setFxPreviewLevel(level: Int) {
+        val prev = params.getAndUpdate { it.copy(fxPreviewLevel = level) }
+        if (prev.fxPreviewLevel != level) requestRender()
+    }
+
     /** Из любого потока: новая сцена применится на ближайшем кадре. */
     fun setScene(scene: SceneData) {
         pendingScene.set(scene)
@@ -656,6 +726,16 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     /** Карта прозрачности слоя (см. RenderNative.layerAlpha); callback вызывается ИЗ GL-потока. */
     fun layerAlpha(layerId: Int, callback: (ByteArray?) -> Unit) {
         queueEvent { callback(vtRenderer.layerAlpha(layerId)) }
+    }
+
+    /** 0.8.39: чтение альфы нескольких форм символа за одно событие GL-потока. */
+    fun layerAlphas(layerIds: List<Int>, callback: (Map<Int, ByteArray?>) -> Unit) {
+        val uniq = layerIds.distinct()
+        queueEvent {
+            val out = LinkedHashMap<Int, ByteArray?>(uniq.size)
+            for (id in uniq) out[id] = vtRenderer.layerAlpha(id)
+            callback(out)
+        }
     }
 
     /** Миниатюра слоя (см. RenderNative.layerThumb); callback вызывается ИЗ GL-потока. */
@@ -902,6 +982,20 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         }
     }
 
+    /**
+     * 0.8.35: снимок для экспорта GIF/PNG/MOV: байты и число видимых слоёв без текстуры в этом же снимке (вытеснены при
+     * нехватке памяти GPU) - ViewModel догружает их и снимает кадр заново (ExportCompleteness), как экспорт MP4.
+     */
+    fun captureWithStats(scene: SceneData?, width: Int, height: Int, transparent: Boolean, background: Int, callback: (ByteArray?, Int) -> Unit) {
+        if (mustPark()) { callback(null, 0); return }
+        queueEvent {
+            if (mustPark() || (surfacePaused && !ensureBackgroundCurrent())) { callback(null, 0); return@queueEvent }
+            if (!surfacePaused) rememberEgl()
+            val r = vtRenderer.capture(scene, width, height, transparent, background, 0)
+            callback(r, vtRenderer.lastCaptureMissing); requestRender()
+        }
+    }
+
     /** Пакет 29: снимок в текстуру [id] в GL-потоке; результат (1/0/-1/-2) придёт в callback ИЗ GL-потока. */
     fun captureToTexture(scene: SceneData, id: Int, width: Int, height: Int, transparent: Boolean, background: Int, flags: Int, callback: (Int) -> Unit) {
         if (surfacePaused) { callback(-1); return }
@@ -922,7 +1016,9 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
      */
     fun exportVideo(
         spec: ExportSpec, background: Int, sceneAt: (Int) -> SceneData,
-        onProgress: (Int) -> Unit, cancel: java.util.concurrent.atomic.AtomicBoolean, onDone: (Result<Unit>) -> Unit
+        onProgress: (Int) -> Unit, cancel: java.util.concurrent.atomic.AtomicBoolean,
+        completeness: com.vibetoon.domain.export.ExportCompleteness = com.vibetoon.domain.export.ExportCompleteness(),
+        onMissing: (Int) -> Unit, onDone: (Result<Unit>) -> Unit
     ) {
         exportActive = true
         // спринт 56: итог доставляется ровно один раз - из GL-потока (готово/ошибка/отмена) или при закрытии вида
@@ -937,7 +1033,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
         }
         queueEvent {
             if (!surfacePaused) rememberEgl()   // спринт 41: контекст для продолжения в фоне
-            vtRenderer.startExport(spec, background, sceneAt, onProgress, cancel, { exportInterrupted() }) { r ->
+            vtRenderer.startExport(spec, background, sceneAt, onProgress, cancel, { exportInterrupted() }, completeness, onMissing) { r ->
                 exportActive = false
                 exportAbandon = null
                 setParked(false)

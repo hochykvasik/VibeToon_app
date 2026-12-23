@@ -306,6 +306,15 @@ int main() {
         assert(std::fabs(o1[0] - o2[0]) + std::fabs(o1[1] - o2[1]) > 1.f);
         for (uint32_t s = 1; s < 200; ++s) { float o[2]; grainOffset(s, o); assert(o[0] >= 0.f && o[0] < 512.f && o[1] >= 0.f && o[1] < 512.f); }
     }
+    // 0.8.40: на крутом вираже хорда короче дуги (до 0.35 дуги) - связка не рвётся; скачок в сторону - рвётся
+    {
+        std::vector<float> a(kDabFields, 0.f), b(kDabFields, 0.f);
+        a[2] = b[2] = 6.f; a[kFieldArc] = 100.f; b[kFieldArc] = 120.f;   // дуга 20 px
+        b[0] = 10.f; assert(dabContinues(a.data(), b.data()));          // хорда 10 px (вираж)
+        b[0] = 20.f; assert(dabContinues(a.data(), b.data()));          // прямая
+        b[0] = 4.f;  assert(!dabContinues(a.data(), b.data()));         // хорда < 0.35*дуги - 1.5: новый штрих
+        b[0] = 30.f; assert(!dabContinues(a.data(), b.data()));         // скачок в сторону
+    }
     std::puts("BrushExtPolicyTest OK");
     return 0;
 }

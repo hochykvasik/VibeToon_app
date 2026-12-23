@@ -11,6 +11,26 @@ object EditorInputPolicy {
         val i = if (current == null) -1 else chain.indexOf(current)
         return if (i < 0) chain.first() else chain[minOf(i + 1, chain.lastIndex)]
     }
+    /**
+     * 0.8.33: тап по холсту с учётом уровня текущего выделения. [chain] - цепочка от верхней группы к слою под пальцем,
+     * [currentChain] - такая же цепочка выделенного сейчас слоя. Если выделенный слой лежит в той же верхней группе
+     * (лесенка покадровых слоёв, части персонажа), тап сразу выбирает слой под пальцем на том же уровне вложенности -
+     * без возврата к верхней группе и повторных тапов. Иначе - как [tapTarget].
+     */
+    fun tapTargetLevel(chain: List<Int>, currentChain: List<Int>, quick: Boolean): Int? {
+        if (chain.isEmpty()) return null
+        if (quick) return chain.last()
+        val current = currentChain.lastOrNull()
+        val i = if (current == null) -1 else chain.indexOf(current)
+        if (i >= 0) return chain[minOf(i + 1, chain.lastIndex)]
+        val depth = currentChain.size - 1
+        if (depth >= 1) {
+            var p = 0
+            while (p < depth && p < chain.size && chain[p] == currentChain[p]) p++
+            if (p >= 1) return chain[minOf(depth, chain.lastIndex)]
+        }
+        return chain.first()
+    }
     /** До порога движения мультитап не должен сдвигать камеру/слой и создавать ключи. */
     fun transformGestureStarted(maxDistance: Float, touchSlop: Float): Boolean = maxDistance > touchSlop
     /** Спринт 62 (аудит): NaN/бесконечность (вырожденный слой, испорченный пресет) - минимальный кружок, не NaN. */

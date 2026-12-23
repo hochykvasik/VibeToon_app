@@ -3503,13 +3503,13 @@ Reset property curves|プロパティのカーブをリセット
 An edit keys only the changed property; “f(x)” means the property has its own curve (choose it in the “Graph…” window)|編集すると変更したプロパティだけにキーが付きます。「f(x)」はそのプロパティ専用のカーブがあることを示します（「グラフ…」ウィンドウで選択）
 Tap a property to add it to the key or remove it; “Separate keys” makes an edit key only the changed property|プロパティをタップするとキーに追加・削除できます。「個別キー」では編集したプロパティだけにキーが付きます
 Linked handles and node shape|連動ハンドルと節点の形
-“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first, as in Alight Motion: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|「ベジェ」タブの X・Y 欄の下。「連動ハンドル」がオンのとき、なめらかな節点のもう一方のハンドルが Alight Motion と同じく一緒に回ります：折れのない S 字カーブになります。「なめらか」は節点のハンドルを一直線に、「コーナー」はハンドルを消して節点で鋭く折れ、「フラット」はハンドルを水平にして値が一瞬止まります（波の頂点）。
+“Bezier” tab, under the X and Y fields. With “Linked handles” on, the second handle of a smooth node turns along with the first: an S-curve without a kink. “Smooth” puts the node's handles on one straight line, “Corner” removes them - a sharp kink at the node, “Flat” lays them horizontally - the value pauses for a moment (a wave peak).|「ベジェ」タブの X・Y 欄の下。「連動ハンドル」がオンのとき、なめらかな節点のもう一方のハンドルが一緒に回ります：折れのない S 字カーブになります。「なめらか」は節点のハンドルを一直線に、「コーナー」はハンドルを消して節点で鋭く折れ、「フラット」はハンドルを水平にして値が一瞬止まります（波の頂点）。
 “Smooth” is available for inner nodes; the end nodes only move their handles.|「なめらか」は内側の節点にあります。両端の節点はハンドルだけ動かせます。
 Cycle settings|サイクルの設定
 Under the loop mode are fine settings. “Phase shift” starts the cycle from another point of the wave - identical motions on different layers stop matching. “Balance” 50 % is a symmetric wave; less - a fast rise and slow fall, more - the opposite. “Reverse” plays the cycle backwards, “Mirror shape” flips the wave. “Reset cycle settings” restores the default.|ループモードの下に細かな設定があります。「位相のずれ」は波の別の位置からサイクルを始めます――別レイヤーの同じ動きがそろわなくなります。「バランス」50 % は対称な波、小さいと速く上がってゆっくり下がり、大きいとその逆です。「反転」はサイクルを逆再生し、「形を反転」は波を裏返します。「サイクル設定をリセット」で元に戻ります。
 If the motion starts or ends off the key value, the window warns about the jump.|動きがキーの値から始まらない・終わらない場合、ウィンドウがジャンプを警告します。
 A curve for each property|プロパティごとのカーブ
-For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, like separate graphs in Alight Motion. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります――X はなめらかに、Y はバウンドで、Alight Motion の個別グラフと同じです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
+For a transform key, chips at the top of the window: “All properties”, “Position X”, “Position Y”, “Rotation”, “Scale”, “Opacity”. Pick a property: only its curve changes - X smooth, Y with a bounce, each with its own graph. The f(x) mark means the property has its own curve. “All properties” edits the key's shared curve.|変形キーではウィンドウ上部にチップがあります：「すべてのプロパティ」「位置 X」「位置 Y」「回転」「スケール」「不透明度」。プロパティを選ぶとそのカーブだけが変わります――X はなめらかに、Y はバウンドで、それぞれ専用のグラフです。f(x) の印はそのプロパティに専用カーブがあることを示します。「すべてのプロパティ」はキーの共通カーブを編集します。
 graph window, above the overshoot line|グラフウィンドウ、オーバーシュート行の上
 In “Key properties” (“Properties” tab), “Separate keys” keys only the changed property; “Reset property curves” brings back the shared curve.|「キーのプロパティ」（「プロパティ」タブ）の「個別キー」は変更したプロパティだけにキーを打ちます。「プロパティのカーブをリセット」で共通カーブに戻ります。
 Deform|デフォーム
@@ -3620,7 +3620,7 @@ The controller layer was deleted: the controller is inactive. ≡ → “Mesh la
 The layer mesh changed: the shapes don't fit and are inactive. ADD KEY records new ones|レイヤーのメッシュが変更されました：シェイプが合わず無効です。ADD KEY で新しく記録します
 Put the point on a node, edit the mesh with the Mesh tools, then ADD KEY|ポイントをノードに置き、Mesh ツールでメッシュを編集してから ADD KEY
 2D Parameter Controller (Beta)|2D パラメーターコントローラー（ベータ）
-Experimental: a panel with a 2D pad (like in Live2D) moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|実験的機能：2D パッド付きのパネル（Live2D のように）がシェイプキーで Mesh を動かします。Mesh モードの「2D コントローラー β」ボタンで開きます。オフにすると従来どおりで、プロジェクトのコントローラーは保持されます
+Experimental: a panel with a 2D pad moves the Mesh by shape keys. Open it in Mesh mode with the “2D controller β” button. When off, everything works as before and the project's controllers are kept|実験的機能：2D パッド付きのパネルがシェイプキーで Mesh を動かします。Mesh モードの「2D コントローラー β」ボタンで開きます。オフにすると従来どおりで、プロジェクトのコントローラーは保持されます
 2D controller β|2D コントローラー β
 Close the 2D controller|2D コントローラーを閉じる
 2D controller|2D コントローラー
@@ -3743,7 +3743,7 @@ Transition presets|遷移プリセット
 Transition: Graph…|遷移：グラフ…
 Centred slider: −1..0..1|中央付きスライダー：−1..0..1
 Centred slider|中央付きスライダー
-Neutral in the centre, shapes to the left (−1) and right (+1) - like HEART_EYES or brows in Live2D|中央がニュートラル、形は左（−1）と右（+1）へ――Live2D の HEART_EYES や眉のように
+Neutral in the centre, shapes to the left (−1) and right (+1) - for example, brows or a tilt|中央がニュートラル、形は左（−1）と右（+1）へ――たとえば眉や傾き
 Splatter|スプラッター
 Select 2 or more keys on the timeline|タイムラインでキーを2つ以上選択してください
 There are already 60 brush groups: delete the ones you don't need|ブラシグループはすでに60個です。不要なものを削除してください
@@ -3847,6 +3847,307 @@ After hold|長押し後
 Drag to scroll the panel|ドラッグでパネルをスクロール
 Expanding layer|レイヤーを拡張中
 Immediately|すぐに
+(none)|（なし）
++ output|+ 出力
++ segment|+ 節
+X weight|X の重み
+Y weight|Y の重み
+Influence|影響
+Input|入力
+Output|出力
+Outputs|出力先
+Physics group deleted|物理グループを削除しました
+Segment|節
+Segments|節の一覧
+Multiplier|倍率
+Axis|軸
+Response|反応
+Finger test|指でテスト
+Heavy|重い
+Delete output|出力を削除
+Springy|弾む
+Physics…|物理演算…
+Physics {}|物理 {}
+up-down|上下
+left-right|左右
+Delete physics group|物理グループを削除
+Create a physics group on the right|右側で物理グループを作成してください
+The group's controllers have no mesh layers|グループのコントローラーにメッシュレイヤーがありません
+Physics: create a 2D controller first|物理演算: 先に 2D コントローラーを作成してください
+Physics: no input controller|物理演算: 入力コントローラーがありません
+Physics: no more than {} groups|物理演算: グループは {} 個まで
+Top of the pad = up (+Y), a corner = sum of the axes; minus = mirror|パッドの上 = 上 (+Y)、角 = 両軸の和、マイナス = 反転
+A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing|物理グループは入力コントローラー（例:「頭」）と出力（例:「髪 X/Y」）をつなぎます。入力が動くと節が遅れて揺れます
+Warp/Perspective recorded into the node key: layers and groups {}|ワープ/パースをノードキーに記録しました：レイヤーとグループ {}
+Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node|未記録のワープ/パース：{}。ADD KEY でポイントのノードに記録します
+Warp/Perspective and transform|ワープ/パースと変形
+Choose the input controller on the “Input” tab|「入力」タブで入力コントローラーを選んでください
+Add an output on the “Output” tab: without an output the physics moves nothing|「出力」タブで出力を追加してください：出力がないと物理は何も動かしません
+The input has zero effect on every axis: the chain does not swing|入力の影響がすべての軸でゼロです：チェーンは揺れません
+An output writes to the input controller: better choose another controller (for example hair)|出力が入力コントローラーに書き込んでいます：別のコントローラー（例：髪）を選ぶのがおすすめです
+What swings the chain: the controller and its axes|チェーンを揺らすもの：コントローラーとその軸
+Reflect|反転
+The controller has one axis|このコントローラーは軸が1つです
+What the chain moves: a controller axis (for example hair)|チェーンが動かすもの：コントローラーの軸（例：髪）
+No outputs|出力がありません
+Pendulum|振り子
+Preset set|プリセット
+Remove segment|節を削除
+Deselect ({})|選択解除 ({})
+Type of motion|動きの種類
+Create a physics group|物理グループを作成してください
+The group's controllers have no layers|グループのコントローラーにレイヤーがありません
+Drag your finger over the diagram|図の上で指をドラッグしてください
+Breath|呼吸
+An output stands still: nothing swings this side of the chain|出力が止まっています：チェーンのこの方向を揺らすものがありません
+Fix|修正
+cycles/min|回/分
+off|オフ
+Chain segments: each next one lags behind the previous|チェーンの節：次の節は前の節より遅れて動きます
+Nothing swings this side of the chain: change the “Type”|チェーンのこの方向を揺らすものがありません：「種類」を変えてください
+Reflect - the output moves the opposite way|反転 - 出力が逆方向に動きます
+A smooth inhale-exhale cycle on its own, without keys|キーなしで自動的に続く滑らかな吸う・吐くのサイクル
+s|秒
+Pace|テンポ
+Slowly|ゆっくり
+Normal pace|ふつう
+Quickly|速く
+2D controllers and physics can't be changed during playback: pause first|再生中は 2D コントローラーと物理を変更できません：一時停止してください
+Window width: drag the edge|ウィンドウの幅：端をドラッグ
+Window height: drag down or up|ウィンドウの高さ：上下にドラッグ
+Window size: drag the corner|ウィンドウのサイズ：角をドラッグ
+Test swing with the new settings|新しい設定でテストの揺れ
+Next: physics|次は物理
+When the eye or the head moves by keys, hair, earrings and clothes can sway on their own, without keys. Controller physics does this - see the next lesson “2D controller physics”.|目や頭がキーで動くとき、髪・イヤリング・服はキーなしで自然に揺れます。これはコントローラーの物理の役目です――次のレッスン「2D コントローラーの物理」をご覧ください。
+2D controller window menu|2D コントローラーウィンドウのメニュー
+2D controller physics|2D コントローラーの物理
+Hair and earrings sway on their own: input, pendulum, output, breath|髪やイヤリングが自然に揺れる：入力・振り子・出力・呼吸
+What physics does|物理の役割
+Physics adds motion you don't have to key. The head turns - the hair catches up with a delay and sways until it settles. One controller leads (input), another sways after it (output).|物理はキーを打たなくてよい動きを加えます。頭が向きを変えると、髪は遅れて追いつき、落ち着くまで揺れます。一方のコントローラーが動かし（入力）、もう一方がそれに続いて揺れます（出力）。
+Two controllers|2 つのコントローラー
+You need two ready 2D controllers with shape keys (as in the lesson “2D controller: a living eye”). You move the first by keys, e.g. the head. The second is what sways, e.g. the hair: a slider whose shape keys are strands to the left and right.|シェイプキーのある 2D コントローラーが 2 つ必要です（レッスン「2D コントローラー：生きた目」のように）。1 つ目はキーで動かします（例：「頭」）。2 つ目は揺れるもの（例：「髪」）：左右の毛束をシェイプキーにしたスライダーです。
+Turn physics on|物理をオンにする
+Make the leading controller active, open the 2D controller window menu → “Physics…” and tap “Group”. The group at once links the active controller (input) to another controller (output). The “On” switch turns the group on and off without deleting its settings. A project can have up to 50 groups.|動かす側のコントローラーをアクティブにし、2D コントローラーウィンドウのメニュー →「物理演算…」を開いて「グループ」をタップします。グループはアクティブなコントローラー（入力）を別のコントローラー（出力）にすぐつなぎます。「オン」スイッチで設定を消さずにグループをオン・オフできます。1 つのプロジェクトに最大 50 グループまで作れます。
+Pendulum: segments|振り子：節
+The “Pendulum” section opens first. A chain is 1-3 segments: the first catches up with the input, each next one catches up with the previous one, so the tip of a strand bends like a wave. “+ segment” adds a segment, “Remove” deletes the selected one, “Preset” sets “Soft”, “Springy” or “Heavy” at once. After each change the chain diagram shows a test swing.|「振り子」セクションが最初に開きます。チェーンは 1〜3 個の節です：1 つ目は入力を追い、次の節は前の節を追うので、毛先は波のようにしなります。「+ 節」で追加、「削除」で選択中のものを削除、「プリセット」で「弱」「弾む」「重い」を一度に設定します。変更するたびにチェーンの図がテストの揺れを見せます。
+Stiffness and damping|硬さと減衰
+Influence and response|影響と反応
+“Physics” window|「物理」ウィンドウ
+“Stiffness” - how often the segment swings: low - slow and wide, like a long strand; high - fast and small, like short bangs. “Damping” - how soon the swing settles: 0 - swings for a long time, 1 - stops without overshoot.|「硬さ」――節が揺れる速さ：小さい――ゆっくり大きく（長い毛束のように）、大きい――速く小さく（短い前髪のように）。「減衰」――揺れが収まる早さ：0――長く揺れる、1――行き過ぎずに止まる。
+“Influence” - how strongly the input's motion swings the segment: 0 - no swing, 2 - twice as strong. “Response” - how fast the segment notices motion: 1 - at once, less - with a delay.|「影響」――入力の動きでどれだけ強く揺れるか：0――揺れない、2――2 倍の強さ。「反応」――動きに気づく速さ：1――すぐ、小さいほど遅れる。
+On the diagram a soft segment is longer.|図では柔らかい節ほど長く表示されます。
+On the diagram a segment with more influence is thicker.|図では影響が大きい節ほど太く表示されます。
+Input: what swings the chain|入力：揺らす側
+The “Input” section: which controller swings the chain and with which axes. “Type” - which way the axis pushes (left-right or up-down), “Influence” - how strongly, “Reflect” - the opposite way.|「入力」セクション：どのコントローラーがどの軸でチェーンを揺らすか。「動きの種類」――軸が押す向き（左右または上下）、「影響」――強さ、「反転」――逆向き。
+Output: what sways|出力：揺れる側
+The “Output” section: “+ output” and the controller that sways (e.g. the hair), its axis and “Type”. “Segment” - which segment the swing is taken from: the last one swings the most. “Influence” and “Reflect” - the range and direction of the output's motion.|「出力」セクション：「+ 出力」と揺れるコントローラー（例：「髪」）、その軸と「動きの種類」。「節」――どの節の揺れを使うか：最後のものがいちばん大きく揺れます。「影響」と「反転」――出力の動きの幅と向き。
+“Breath” is a smooth inhale-exhale cycle on its own, with no keys and no input. Turn the switch on and set “Influence”, “Type” and “Speed” (or “Pace”: “Slowly”, “Normal pace”, “Quickly”). Good for shoulders, the chest, a light sway of bangs.|「呼吸」はキーも入力もなしに自動で続く滑らかな吸う・吐くのサイクルです。スイッチをオンにし、「影響」「動きの種類」「速度」（または「テンポ」：「ゆっくり」「ふつう」「速く」）を設定します。肩や胸、前髪の軽い揺れに向いています。
+Checking and Play|確認と再生
+“Play” in the window shows physics by keys; in “Finger test” drag the point on the diagram and the segments lag behind. In project Play, physics works on the canvas and the output controller's point sways along with the picture. Controllers and physics can't be changed during playback - pause first.|ウィンドウの「再生」はキーに沿って物理を見せます。「指でテスト」では図の点をドラッグすると、節が遅れてついてきます。プロジェクトの再生中は物理がキャンバスで働き、出力コントローラーの点も絵と一緒に揺れます。再生中はコントローラーと物理を変更できません――一時停止してください。
+Physics is computed from the input's keys: on pause with no motion the chain hangs still - check it with “Play” or the “Finger test”.|物理は入力のキーから計算されます：一時停止中で動きがなければチェーンは静止しています――「再生」か「指でテスト」で確認してください。
+The window's mini canvas shows only visible layers: layers hidden in the layers panel don't appear there.|ウィンドウのミニキャンバスには表示中のレイヤーだけが出ます：レイヤーパネルで非表示にしたレイヤーは表示されません。
+“Physics” window, above the sections|「物理」ウィンドウ、セクションの上
+“Physics” window, first tab|「物理」ウィンドウ、最初のタブ
+“Physics” window, tab next to “Output”|「物理」ウィンドウ、「出力」の隣のタブ
+“Physics” window, tab next to “Input”|「物理」ウィンドウ、「入力」の隣のタブ
+“Physics” window, last tab|「物理」ウィンドウ、最後のタブ
+“Physics” window, under the mini canvas|「物理」ウィンドウ、ミニキャンバスの下
+Two fingers - zoom, double tap - reset|2本指でズーム、ダブルタップでリセット
+Reset zoom|ズームをリセット
+Mini canvas height: drag up or down, double tap - default|ミニキャンバスの高さ：上下にドラッグ、ダブルタップで元に戻す
+Hz|Hz
+settles in|収まるまで
+no delay|遅れなし
+delay|遅れ
+amplitude|振幅
+Physics group list|物理グループの一覧
+Physics groups|物理グループ
+Physics group name|物理グループ名
+Delete physics group?|物理グループを削除しますか？
+The group's segments, outputs and “Breath” will be deleted. You can revert this with Undo.|このグループの節、出力先、「呼吸」が削除されます。「取り消し」で元に戻せます。
+Group menu|グループメニュー
+Seamless loop|ループのつなぎ目をなめらかに
+Cycles per animation|アニメーションあたりのサイクル数
+Speed as set|速度は設定どおり
+Elements|エレメント
+Element|エレメント
+Element library|エレメントライブラリ
+Create element|エレメントを作成
+Import (.vtelem)|インポート (.vtelem)
+An element is a ready-made build (character, rig, prop) with all its layers, deformers, controllers and physics. You can insert it into any project as many times as you like.|エレメントは、すべてのレイヤー・変形・コントローラー・物理を含む完成した組み立て（キャラクター、リグ、小物）です。どのプロジェクトにも何度でも挿入できます。
+No elements yet. Create one (+), import a .vtelem file or choose “Make element” in a project's menu.|エレメントはまだありません。新規作成 (+)、.vtelem のインポート、またはプロジェクトのメニューで「エレメントにする」を選んでください。
+Working in the background. Projects and other elements are not changed.|バックグラウンドで処理中です。プロジェクトと他のエレメントは変更されません。
+Rename element|エレメント名を変更
+Delete element?|エレメントを削除しますか？
+“{}” will be removed from the library. Projects it was already inserted into will not change.|「{}」はライブラリから削除されます。すでに挿入されたプロジェクトは変わりません。
+Insert into project|プロジェクトに挿入
+Operation failed|操作を完了できませんでした
+Projects and the library were not changed.|プロジェクトとライブラリは変更されていません。
+Element created|エレメントを作成しました
+Element imported|エレメントをインポートしました
+The original project is unchanged: the element is a copy of it.|元のプロジェクトは変更されていません。エレメントはそのコピーです。
+An element with this name already exists - the imported one got a different name.|同じ名前のエレメントがあるため、インポートしたものは別の名前になりました。
+Meshes|メッシュ
+Pins|ピン
+2D controllers|2D コントローラー
+Controller folders|コントローラーフォルダー
+Textures|テクスチャ
+Integrity check passed: all layers, groups, meshes, controllers, physics groups and textures are in place.|整合性チェックに合格しました。すべてのレイヤー、グループ、メッシュ、コントローラー、物理グループ、テクスチャがそろっています。
+Integrity check: mismatches found|整合性チェック：不一致があります
+expected {}, got {}|期待値 {}、結果 {}
+Missing textures: {}|テクスチャがありません：{}
+Files missing in the original project: {}. These layers are empty in the project too.|元のプロジェクトにないファイル：{}。これらのレイヤーはプロジェクトでも空です。
+Edit|編集
+Controllers: {}|コントローラー：{}
+Physics: {}|物理：{}
+Export (.vtelem)|エクスポート (.vtelem)
+Share (.vtelem)|共有 (.vtelem)
+Creating element…|エレメントを作成中…
+Copying element…|エレメントをコピー中…
+Packing element…|エレメントをパッケージ中…
+Importing element…|エレメントをインポート中…
+This file is not an element: a .vtelem file is required|このファイルはエレメントではありません。.vtelem ファイルが必要です
+The element was made in a newer VibeToon version: update the app and import again|このエレメントは新しいバージョンの VibeToon で作成されています。アプリを更新してからもう一度インポートしてください
+The element file is damaged or truncated|エレメントファイルが破損しているか、途中で切れています
+The element is missing textures: the operation was cancelled, nothing was changed|エレメントにテクスチャが不足しています。操作は取り消され、何も変更されていません
+Not enough storage on the device|端末の空き容量が不足しています
+The project has no room for new layers|プロジェクトに新しいレイヤーを追加する余地がありません
+Too many 2D controllers: the element does not fit into the project (limit 32)|2D コントローラーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
+Too many 2D controller folders: the element does not fit into the project (limit 32)|2D コントローラーのフォルダーが多すぎます。エレメントはプロジェクトに収まりません（上限 32）
+Too many physics groups: the element does not fit into the project (limit 50)|物理グループが多すぎます。エレメントはプロジェクトに収まりません（上限 50）
+Could not create the element|エレメントを作成できませんでした
+Could not rename the element|エレメント名を変更できませんでした
+Could not delete the element|エレメントを削除できませんでした
+Element saved (.vtelem)|エレメントを保存しました (.vtelem)
+Could not save the element|エレメントを保存できませんでした
+Leave the editor to import the element|エレメントをインポートするにはエディターを閉じてください
+Make element|エレメントにする
+An element is inserted as its own group with new ids; inserting again gives an independent copy. One Undo reverts it.|エレメントは新しい ID を持つ独立したグループとして挿入されます。もう一度挿入すると独立したコピーになります。1 回の「取り消し」で元に戻せます。
+No elements yet: create them on the main screen, “Elements” section|エレメントはまだありません。メイン画面の「エレメント」で作成してください
+An element cannot be inserted into itself|エレメントをそれ自体に挿入することはできません
+The project changed during insertion: try again|挿入中にプロジェクトが変更されました。もう一度お試しください
+Element inserted: {}. Layers skipped: {}|エレメントを挿入しました：{}。スキップしたレイヤー：{}
+Element inserted: {}|エレメントを挿入しました：{}
+The element is too large to insert|エレメントが大きすぎて挿入できません
+Could not insert the element|エレメントを挿入できませんでした
+Could not prepare the element|エレメントを準備できませんでした
+Element (.vtelem)|エレメント (.vtelem)
+A .vtelem file is the complete element: all layers, groups, deformers, bones, 2D controllers, physics, keys and textures in original quality. It can be imported into the “Elements” library on another device.|.vtelem ファイルは完全なエレメントです。すべてのレイヤー、グループ、変形、ボーン、2D コントローラー、物理、キー、元の画質のテクスチャを含みます。別の端末の「エレメント」ライブラリにインポートできます。
+(copy)|(コピー)
+Drawings pasted, linked to the originals: {} from frame {}|描画を貼り付けました（元の描画とリンク）：{} 枚、フレーム {} から
+Group duplicated, linked to the original: {} drawings from frame {}|グループを複製しました（元とリンク）：{} 枚の描画、フレーム {} から
+Duplicated and pasted frames are separate copies of the drawings|複製・貼り付けしたフレームは描画の独立したコピーです
+Duplicated and pasted frames are linked to the original drawings|複製・貼り付けしたフレームは元の描画とリンクしています
+Frame duplicated, linked to the original: {}|フレームを複製しました（元とリンク）：{}
+Frame menu|フレームメニュー
+None|なし
+Parent rotation|親の回転
+Parent position and scale are always inherited; rotation - fully, partially or not at all|親の位置とスケールは常に継承されます。回転は完全・部分的・なしから選べます
+Full|完全
+Partial|部分的
+Link duplicates to the original|複製を元にリンク
+Transform this frame only|このフレームのみ変形
+The symbol shape is not ready yet: try again in a second|シンボルの形状がまだ準備できていません。少し待ってからもう一度お試しください
+“Parent rotation” in the bone properties: “None” keeps its angle while the parent rotates, “Partial” takes a share of its rotation. A new bone started at the head or tip of the selected bone becomes its branch: several bones can grow from one point.|ボーンのプロパティの「親の回転」：「なし」は親が回転しても角度を保ち、「部分的」は回転の一部だけを受け継ぎます。選択したボーンの根元または先端から始めた新しいボーンはその枝になり、1 点から複数のボーンを伸ばせます。
+Pasting and cutting are undone with a single “Undo”. Drawings are pasted as copies unless “Link duplicates to the original” is on in the “⋮” menu of the drawings row. When a drawing is already selected, a long press on another one and a drag select all drawings up to the finger.|貼り付けと切り取りは「元に戻す」1 回で取り消せます。描画行の「⋮」メニューで「複製を元にリンク」がオンでない限り、描画はコピーとして貼り付けられます。描画を選択済みのとき、別の描画を長押ししてドラッグすると、指の位置までのすべての描画を選択できます。
+Long-press Color Picker with stylus|長押しスポイトをペンでも使う
+Off: only a finger triggers the long-press Color Picker - holding the stylus while drawing does not change the color|オフ：長押しスポイトは指だけで反応し、描画中にペンを止めても色は変わりません
+Delete for sure?|本当に削除しますか？
+Tap again to delete this frame's drawing|もう一度タップするとこのフレームの絵を削除します
+Reset selection frame|選択枠をリセット
+Frosted glass windows|すりガラスのウィンドウ
+Glass blur radius|すりガラスのぼかし半径
+Android 12 and newer: the background behind windows is blurred and the window is translucent. Below Android 12 or when the system turns blur off - an opaque window|Android 12 以降：ウィンドウの背後がぼかされ、ウィンドウは半透明になります。Android 12 未満やシステムがぼかしをオフにしている場合は不透明なウィンドウです
+Inks and lines|インクと線
+Painting|ペイント
+Comics and tone|コミックとトーン
+Dry media and effects|ドライ画材とエフェクト
+Compact layers|コンパクトなレイヤー
+Detach layers|レイヤーを切り離す
+Layers are open in a separate window|レイヤーは別ウィンドウで開いています
+Return to the panel|パネルに戻す
+All layer settings|すべてのレイヤー設定
+Layers window|レイヤーウィンドウ
+Collapse to the corner|隅に折りたたむ
+Collapse tools|ツールを折りたたむ
+Expand tools|ツールを展開
+Tools row|ツール列
+“Duplicate frame” copies the drawing under the playhead right after it, with the same length - handy for tweaking a pose. “Delete frame” stands apart, after “Paste drawings”: the first tap asks “Delete for sure?”, a second tap within 3 seconds removes the drawing under the playhead. The last drawing of a layer cannot be deleted.|「フレームを複製」は再生ヘッド位置の絵を同じ長さですぐ後ろに複製します。ポーズの微調整に便利です。「フレームを削除」は「絵を貼り付け」の後ろに離して置かれています。1 回目のタップで「本当に削除しますか？」と確認し、3 秒以内の 2 回目のタップで再生ヘッド位置の絵を削除します。レイヤーの最後の絵は削除できません。
+drawings row, before “Delete frame”|絵の列、「フレームを削除」の前
+The “Detach layers” icon to the right of the tabs moves the layer list into a floating window. Drag the window by its header, resize it with the bottom-right corner. A window released near a screen corner collapses into a round icon; tap the icon to bring the window back. The cross returns the layers to the panel. The layer selection is kept.|タブの右にある「レイヤーを切り離す」アイコンでレイヤー一覧がフローティングウィンドウに移ります。ヘッダーをドラッグして移動、右下の角でサイズ変更します。画面の隅で離したウィンドウは丸いアイコンに折りたたまれ、アイコンをタップすると元に戻ります。×でレイヤーをパネルに戻します。レイヤーの選択は保持されます。
+right panel, to the right of the tabs|右パネル、タブの右
+Compact layers on a phone|スマホのコンパクトなレイヤー
+On a phone, “Layers” in the tools row opens a compact panel with thumbnails: a tap selects a layer, a long press adds it to the selection, the arrows move the selected layers up or down. “All layer settings” opens the full panel, and its “Compact layers” icon goes back to thumbnails.|スマホではツール列の「レイヤー」でサムネイル付きのコンパクトなパネルが開きます。タップでレイヤーを選択、長押しで選択に追加、矢印で選択したレイヤーを上下に移動します。「すべてのレイヤー設定」でフルパネルが開き、その中の「コンパクトなレイヤー」アイコンでサムネイルに戻ります。
+compact layers panel, at the top|コンパクトなレイヤーパネルの上部
+full panel on a phone, to the right of the tabs|スマホのフルパネル、タブの右
+Phone in portrait|縦向きのスマホ
+The tools row under the canvas and the timeline are adjusted separately: the row has its own handle (one or two rows) and its own “Collapse tools” arrow, the timeline has its own handle and button. In portrait the right panel opens from the bottom, so the top of the canvas stays visible. On a narrow screen the tools show icons only.|キャンバス下のツール列とタイムラインは別々に調整します。ツール列には専用のハンドル（1 行または 2 行）と「ツールを折りたたむ」矢印があり、タイムラインにも専用のハンドルとボタンがあります。縦向きでは右パネルが下から開き、キャンバスの上部は見えたままです。幅の狭い画面ではツールはアイコンのみになります。
+under the canvas, phone in portrait|キャンバスの下、縦向きのスマホ
+under the canvas|キャンバスの下
+compact layers panel|コンパクトなレイヤーパネル
+full panel on a phone|スマホのフルパネル
+Not enough GPU memory: in {} frames (from frame {}) up to {} layers were not shown. Hide unneeded layers or lower the resolution and export again|GPU メモリが不足しています：{} フレーム（フレーム {} から）で最大 {} 枚のレイヤーが表示されませんでした。不要なレイヤーを非表示にするか解像度を下げて、もう一度書き出してください
+You can split images, video, text, audio and PSD layers|分割できるのは画像、動画、テキスト、音声、PSD レイヤーです
+The PSD layer is not loaded yet or has changed - try again|PSD レイヤーがまだ読み込まれていないか変更されました - もう一度お試しください
+Combine into a group|グループにまとめる
+Turn off glass under load|高負荷時にすりガラスをオフ
+Overheating, battery saver, a low-end device or a lasting drop in smoothness - windows become opaque, without blur; glass comes back by itself. Off - glass always, as set above|過熱、省電力モード、低性能の端末、または滑らかさの低下が続くと、ウィンドウはぼかしなしの不透明表示になります。自動で元に戻ります。オフ - 上の設定どおり常にすりガラス
+The device is hot - window blur is temporarily off to keep things smooth. You can change this in Settings|端末が熱くなっています - 滑らかさを保つため、ウィンドウのぼかしを一時的にオフにしました。設定で変更できます
+Battery saver is on - window blur is temporarily off. You can change this in Settings|省電力モードがオンです - ウィンドウのぼかしを一時的にオフにしました。設定で変更できます
+The device is running in a simplified mode - window blur is temporarily off to keep things smooth. You can change this in Settings|端末は簡易モードで動作中です - 滑らかさを保つため、ウィンドウのぼかしを一時的にオフにしました。設定で変更できます
+Keep glass|すりガラスを維持
+Window height: drag up or down, a quick swipe down closes it|ウィンドウの高さ：上下にドラッグ、素早く下にスワイプすると閉じます
+On a phone in portrait: tools are in the row below the canvas, layers and properties are in the bottom window (the Layers button; the window can be detached)|スマートフォンの縦向き：ツールはキャンバス下の列、レイヤーとプロパティは下部ウィンドウにあります（「レイヤー」ボタン、ウィンドウは切り離せます）
+The test PSD opens only in an empty project. In this project, insert a PSD with “PSD into current project”|テスト用 PSD は空のプロジェクトでのみ開けます。このプロジェクトには「現在のプロジェクトに PSD」で挿入してください
+Project check: {} records without a layer (keys, meshes, bindings). Nothing was deleted or changed|プロジェクトの確認：レイヤーのないレコードが {} 件（キー、メッシュ、バインド）。データは削除・変更されていません
+↓ The left panel is here: the tool row below the canvas|↓ 左パネルはここ：キャンバス下のツール列
+↓ The right panel is here: the bottom sheet. Tap “Layers” below the canvas and drag the handle up ↑|↓ 右パネルはここ：下部ウィンドウ。キャンバス下の「レイヤー」をタップし、ハンドルを上へ ↑ ドラッグ
+The menu is open and the “Test PSD” (β) item is highlighted. The sample opens only in an empty project. Add your own PSD with “PSD into current project”: it comes in as a separate group, existing layers and animation stay unchanged.|メニューが開き、「テスト用 PSD」(β) がハイライトされています。サンプルは空のプロジェクトでのみ開きます。自分の PSD は「現在のプロジェクトに PSD」で追加します。別のグループとして入り、既存のレイヤーとアニメーションは変わりません。
+You can split images, video, text, audio, symbols and PSD layers|分割できるのは画像、動画、テキスト、オーディオ、シンボル、PSD レイヤーです
+Playback is heavy for this device: blur and “Frame Echo” are temporarily simplified. Keys and effect settings are unchanged; pause and export stay at full quality|端末への再生負荷が高いため、ぼかしと「フレーム残像」を一時的に簡略化しています。キーとエフェクト設定は変わらず、一時停止と書き出しは最高品質のままです
+Playback is heavy for this device: blur and “Frame Echo” are temporarily hidden during playback. Keys and effect settings are unchanged; pause and export stay at full quality|端末への再生負荷が高いため、再生中はぼかしと「フレーム残像」を一時的に非表示にしています。キーとエフェクト設定は変わらず、一時停止と書き出しは最高品質のままです
+Copied 2D keys: {}|2D キーをコピーしました：{}
+2D keys were not pasted: out of timeline bounds or controller deleted|2D キーを貼り付けできませんでした：タイムラインの範囲外、またはコントローラーが削除されています
+Pasted 2D keys: {}|2D キーを貼り付けました：{}
+Not enough room on the timeline to duplicate 2D keys|タイムラインの空きが足りず、2D キーを複製できません
+2D key cycle repeated ×{} ({})|2D キーのサイクルを ×{} 繰り返しました（{}）
+Duplicated 2D keys: {}|2D キーを複製しました：{}
+No new mesh layers or bones among the selected items|選択項目に新しいメッシュレイヤーまたはボーンがありません
+Bound bones: {}|バインドしたボーン：{}
+Bones on controller: {}. In Animation mode, rotate or move the bone at the dot node and tap ADD KEY|コントローラーのボーン：{}。Animation モードでドットの位置のノードに合わせてボーンを回転・移動し、ADD KEY をタップします
+Layer “{}” unbound from “{}”|レイヤー「{}」の「{}」へのバインドを解除しました
+Preview sway (input has no motion keys yet)|テスト揺れ（入力にまだ動きのキーがありません）
+Skeleton bones (rotate and move in Animation mode):|スケルトンのボーン（Animation モードで回転・移動）：
+“Auto bind” binds layers automatically. For manual binding, select layers in the layer list, on the timeline, with “Lasso” or point select - the methods can be combined. Then tap a bone and press “Bind (…)”. In bone properties you can highlight a layer or unbind it with ✕.|「自動バインド」はレイヤーを自動で結び付けます。手動バインドでは、レイヤー一覧、タイムライン、「投げなわ」またはポイント選択でレイヤーを選びます（方法は組み合わせ可能）。次にボーンをタップして「バインド（…）」を押します。ボーンのプロパティでレイヤーをハイライトしたり、✕ でバインドを解除したりできます。
+This video has no audio track|この動画には音声トラックがありません
+Unbind layer|レイヤーのバインドを解除
+Choose what to include in the layer copy:|レイヤーのコピーに含める項目を選択：
+Animation keys|アニメーションキー
+Deformers (Mesh / Warp / Pins)|デフォーマー（メッシュ / ワープ / ピン）
+Clean copy keeps only the image on the current frame without keys, effects or deformers.|クリーンコピーは現在のフレームの画像のみを残し、キー・エフェクト・デフォーマーを含めません。
+Clean copy|クリーンコピー
+Cycle ×3|サイクル ×3
+ · max {} px| · 最大 {} px
+{} / {} MB ({}%, ceiling {} MB · forms up to {} MB · Play up to {} MB{})|{} / {} MB（{}%、上限 {} MB · フォーム最大 {} MB · 再生最大 {} MB{}）
+device overheating|端末の発熱
+battery saver|省電力モード
+light memory profile|軽量メモリプロファイル
+slow window composition|ウィンドウ合成の遅延
+Now: turned off manually|現在：手動でオフ
+Now: temporarily off ({})|現在：一時的にオフ（{}）
+Now: active (last auto-off: {})|現在：有効（前回の自動オフ：{}）
+Now: active|現在：有効
+Select layers to bind first|先にバインドするレイヤーを選択してください
+X–Y axis link|X–Y 軸のリンク
+Axis snap|軸スナップ
+X only|X のみ
+Y only|Y のみ
+Drag here to move the layer|ここをドラッグしてレイヤーを移動
+GPU texture memory|GPU テクスチャメモリ
+Timeline thumbnail scale|タイムラインのサムネイル倍率
+Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|タイムラインのサムネイルと行の高さを比例して拡大・縮小し、スクロール位置とタップ範囲を維持します
+Layer “{}” - choose what to carry over to the copy:|レイヤー「{}」 - コピーに引き継ぐ内容を選択：
+Deformers and skinning (Mesh / Warp / Pins / Bones)|デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）
 """
 
 JA_BY_RU = r"""

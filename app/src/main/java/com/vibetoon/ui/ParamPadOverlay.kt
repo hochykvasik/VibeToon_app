@@ -61,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -124,6 +126,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
     val winCollapsed by vm.padWinCollapsed.collectAsStateWithLifecycle()
     val dock by vm.padDock.collectAsStateWithLifecycle()
     val winScale by vm.padWinScale.collectAsStateWithLifecycle()   // 0.8.16: размер окна (только вид)
+    val winH by vm.padWinH.collectAsStateWithLifecycle()   // 0.8.28: высота окна нижней ручкой (только вид)
     // 0.8.15: лимит открытых контроллеров по экрану (поворот экрана пересчитывает)
     val sw = LocalConfiguration.current.smallestScreenWidthDp
     LaunchedEffect(sw) { vm.padSetOpenLimit(PadOpen.limit(sw)) }
@@ -171,9 +174,21 @@ fun ParamPadOverlay(vm: MainViewModel) {
         // окно можно утянуть за край (до 60 % ширины) - отпущенное за краем прячется во вкладку
         val x = pos.x.coerceIn(-w * 0.6f, (areaW - w * 0.4f).coerceAtLeast(0f)); val y = pos.y.coerceIn(0f, (areaH - 40f).coerceAtLeast(0f))
         val cur by rememberUpdatedState(Offset(x, y))
+        // 0.8.28: высота во время протяжки нижней ручки (-1 - не тянут); измеренная высота - начало протяжки «по содержимому»
+        var dragH by remember { mutableStateOf(-1f) }
+        var measuredH by remember { mutableStateOf(0f) }
+        val hShown = if (winCollapsed) null else com.vibetoon.domain.anim.PadWin.shown(if (dragH >= 0f) dragH else winH, areaH, y)
+        // окно и ручки размера (0.8.29: цвет темы): поле [GRIP] справа и снизу - ручки наполовину снаружи окна, пальцу удобно
+        val grip = com.vibetoon.domain.anim.PadWin.GRIP_DP / 2
+        Box(Modifier.offset(x.dp, y.dp).width((w + grip).dp)) {
         Surface(
-            modifier = Modifier.offset(x.dp, y.dp).width(w.dp).heightIn(max = (areaH - y).coerceAtLeast(60f).dp),
-            shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface
+            modifier = Modifier.padding(end = grip.dp, bottom = grip.dp).width(w.dp)
+                .then(if (hShown != null) Modifier.height(hShown.dp) else Modifier.heightIn(max = (areaH - y).coerceAtLeast(60f).dp))
+                .onSizeChanged { measuredH = it.height / density },
+            // 0.8.36: панель-стекло (GlassSurfacePolicy.FLOATING_PANEL): заливка темы, рамка, текст onSurface
+            shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp,
+            color = com.vibetoon.ui.shell.glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL),
+            contentColor = MaterialTheme.colorScheme.onSurface, border = com.vibetoon.ui.shell.glassPanelBorder()
         ) {
             val scaled = remember(outerDensity, fitScale) { androidx.compose.ui.unit.Density(outerDensity.density * fitScale, outerDensity.fontScale) }
             androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaled) {
@@ -223,24 +238,18 @@ fun ParamPadOverlay(vm: MainViewModel) {
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 5 })
                             DropdownMenuItem(text = { Text("Новая папка…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 10 })
+                            // 0.8.25 (Бета): физика контроллеров - полноэкранное окно (как редактор графиков)
+                            DropdownMenuItem(text = { Text("Физика…", fontSize = 13.sp) }, onClick = { menu = false; vm.setPadPhysOpen(true) },
+                                modifier = Modifier.coachTarget("pad:physics"))
                             // 0.8.11: порядок в длинном списке (рот, глаза, гласные): свернуть остальные / развернуть все
                             if (pads.size > 1) {
                                 DropdownMenuItem(text = { Text("Свернуть остальные", fontSize = 13.sp) }, onClick = { menu = false; vm.padFoldOthers() })
                                 DropdownMenuItem(text = { Text("Развернуть все", fontSize = 13.sp) }, onClick = { menu = false; vm.padUnfoldAll() })
                             }
-                            // 0.8.16: размер окна - шаг 10 %, 80..130 %
-                            DropdownMenuItem(text = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Размер окна", fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    TextButton({ vm.padSetWinScale(winScale - 0.1f) }, enabled = winScale > 0.85f) { Text("−", fontSize = 16.sp) }
-                                    Text("${kotlin.math.round(winScale * 100f).toInt()} %", fontSize = 12.sp)
-                                    TextButton({ vm.padSetWinScale(winScale + 0.1f) }, enabled = winScale < 1.25f) { Text("+", fontSize = 16.sp) }
-                                }
-                            }, onClick = { })
+                            // 0.8.28: размер окна - ручками на углу и краях окна (строка «Размер окна» убрана из меню)
                             DropdownMenuItem(text = { Text("Спрятать у края", fontSize = 13.sp) }, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
+                            // 0.8.28: имя, цвет и папка - двойным тапом или долгим нажатием на имя (в шапке и в списке), не в меню
                             if (p != null) {
-                                DropdownMenuItem(text = { Text("Переименовать…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 1 })
-                                DropdownMenuItem(text = { Text("Цвет и папка…", fontSize = 13.sp) }, onClick = { menu = false; onDialog(7, p.id, 0) })
                                 DropdownMenuItem(text = { Text("Оси и деления…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 2 })
                                 val node = vm.padNodeNow(p)
                                 DropdownMenuItem(text = { Text("Подпись узла…", fontSize = 13.sp) }, enabled = node >= 0, onClick = { menu = false; dialog = 6 })
@@ -272,6 +281,23 @@ fun ParamPadOverlay(vm: MainViewModel) {
                 }
             }
             }
+        }
+        // 0.8.28: правый край - ширина (содержимое масштабируется), низ - высота (до одного контроллера; ниже - в шапку),
+        // угол - то и другое. У свёрнутого в шапку окна ручек нет (стрелка в шапке разворачивает его).
+        // начало протяжки запоминается при касании: размер окна меняется на ходу, а сдвиг считается от начала
+        var s0 by remember { mutableStateOf(1f) }
+        var w0 by remember { mutableStateOf(0f) }
+        var h0 by remember { mutableStateOf(0f) }
+        val maxH = (areaH - y).coerceAtLeast(com.vibetoon.domain.anim.PadWin.MIN_H)
+        val onStart: () -> Unit = { s0 = fitScale; w0 = w; h0 = hShown ?: measuredH }
+        val onWidth: (Float) -> Unit = { dx -> vm.padSetWinScale(com.vibetoon.domain.anim.PadWin.dragScale(s0, w0, dx)) }
+        val onHeight: (Float) -> Unit = { dy -> dragH = com.vibetoon.domain.anim.PadWin.dragHeight(h0, dy, maxH) }
+        val onEnd: () -> Unit = { if (dragH >= 0f) { vm.padSetWinH(dragH); dragH = -1f } }
+        if (!winCollapsed) {
+            PadGrip(Modifier.align(Alignment.CenterEnd).padding(bottom = grip.dp), GripKind.RIGHT, density, onStart, { onWidth(it.x) }, onEnd)
+            PadGrip(Modifier.align(Alignment.BottomCenter).padding(end = grip.dp), GripKind.BOTTOM, density, onStart, { onHeight(it.y) }, onEnd)
+            PadGrip(Modifier.align(Alignment.BottomEnd), GripKind.CORNER, density, onStart, { onWidth(it.x); onHeight(it.y) }, onEnd)
+        }
         }
         }
     }
@@ -321,7 +347,11 @@ private fun PadBody(vm: MainViewModel, p: ParamPad, frame: Int, dur: Int, selLay
     val meshOv by vm.meshOverlay.collectAsStateWithLifecycle()
     val ready = remember(p, rev, meshOv, selLayer) { vm.padReady(p) }
     val ff = frame.toFloat()
-    val u = p.x.valueAt(ff); val v = p.y.valueAt(ff)
+    // 0.8.28: во время Play точка и ползунок показывают значения с физикой (выход качается вместе с картинкой)
+    val playing by vm.playing.collectAsStateWithLifecycle()
+    val drv = remember { com.vibetoon.domain.anim.PadDrive() }
+    val withPhys = playing && vm.padPlayDrive(frame, drv)
+    val u = if (withPhys) drv.u(p, ff) else p.x.valueAt(ff); val v = if (withPhys) drv.v(p, ff) else p.y.valueAt(ff)
     val node = ParamPadMath.nodeAt(p, u, v)
     val color = Color(PadColors.of(p))
     if (p.linked && p.y.divisions > 0) {
@@ -589,35 +619,65 @@ private fun LayerChips(vm: MainViewModel, p: ParamPad, sel: Int?, node: Int) {
                 contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.clickable { vm.padEditLayer(t.layer) }
             ) {
-                Text((if (keyedHere) "● " else "") + (if (t.xfCount > 0) "⤢ " else "") + name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text((if (keyedHere) "● " else "") + (if (t.xfCount > 0) "⤢ " else "") + (if (t.defCount > 0) "▦ " else "") + name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = 120.dp).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
     }
 }
 
-/** 0.8.9: новый контроллер - готовый набор параметров (как в Live2D) или свой 2D. Имена потом свободно меняются. */
+/**
+ * 0.8.9: новый контроллер - готовый набор параметров (как в Live2D) или свой 2D. Имена потом свободно меняются.
+ * 0.8.26: варианты - карточки-кнопки создания со схемой (площадка X × Y или ползунок), по две в ряд; без подписей под
+ * названиями.
+ */
 @Composable
 private fun PresetDialog(onDismiss: () -> Unit, onPick: (PadPreset) -> Unit) {
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новый контроллер") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Выделенные слои с сеткой привяжутся к контроллеру. Имена осей и узлов можно поменять позже.", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                for (pr in PadPreset.values()) {
-                    Column(Modifier.fillMaxWidth().clickable { onPick(pr) }.padding(vertical = 10.dp)) {
-                        Text(pr.title, fontSize = 14.sp)
-                        // 0.8.16: ползунок с центром - пояснение, чем он отличается от обычного (как параметры Live2D)
-                        if (pr == PadPreset.SLIDER_CENTER) Text("Нейтраль в центре, формы влево (−1) и вправо (+1) - как HEART_EYES или брови в Live2D",
-                            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                for (row in com.vibetoon.domain.anim.PadPresetCards.grid()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (pr in row) PresetCard(pr, Modifier.weight(1f)) { onPick(pr) }
+                    repeat(com.vibetoon.domain.anim.PadPresetCards.COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text("Отмена") } }
     )
+}
+
+/** 0.8.26: карточка набора: схема узлов и название; касание создаёт контроллер. */
+@Composable
+private fun PresetCard(pr: PadPreset, modifier: Modifier, onClick: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+    ) {
+        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val (nx, ny) = com.vibetoon.domain.anim.PadPresetCards.nodes(pr)
+            val (sx, sy) = com.vibetoon.domain.anim.PadPresetCards.start(pr)
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(if (ny > 1) 56.dp else 28.dp)) {
+                val h = size.height; val w = size.width
+                val side = if (ny > 1) h else w * 0.8f
+                val x0 = (w - side) / 2f
+                fun px(i: Int) = x0 + if (nx <= 1) side / 2f else side * i / (nx - 1)
+                fun py(j: Int) = if (ny <= 1) h / 2f else h - h * j / (ny - 1)
+                for (j in 0 until ny) drawLine(line.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(px(0), py(j)), androidx.compose.ui.geometry.Offset(px(nx - 1), py(j)), 2f)
+                if (ny > 1) for (i in 0 until nx) drawLine(line.copy(alpha = 0.5f), androidx.compose.ui.geometry.Offset(px(i), py(0)), androidx.compose.ui.geometry.Offset(px(i), py(ny - 1)), 2f)
+                for (j in 0 until ny) for (i in 0 until nx) drawCircle(line, 3.5f, androidx.compose.ui.geometry.Offset(px(i), py(j)))
+                drawCircle(accent, 7f, androidx.compose.ui.geometry.Offset(px(sx), py(sy)))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(pr.title, fontSize = 13.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
 }
 
 /** 0.8.9: подпись узла под точкой (имя формы): по X и по Y, например «0» и «open». Пусто - номер узла. */
@@ -843,8 +903,10 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
     val pads by vm.pads.collectAsStateWithLifecycle()
     val p = pads.firstOrNull { it.id == p0.id } ?: p0
     val list = remember { vm.padMeshLayers() }
+    val bones = remember { vm.padBones() }
     val bound = vm.padBoundLayers(p)
     val meshIds = remember(list) { list.mapTo(HashSet()) { it.first } }
+    val boneIds = remember(bones) { bones.mapTo(HashSet()) { it.first } }
     com.vibetoon.ui.motion.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Слои с сеткой") },
@@ -854,7 +916,7 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Сдвиг, масштаб и поворот слоя инструментом «Трансформация» при открытом контроллере тоже записываются в ключ (слой привяжется сам, сетка не нужна).", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (list.isEmpty()) Text("В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).", fontSize = 13.sp)
+                if (list.isEmpty() && bones.isEmpty()) Text("В проекте нет слоёв с сеткой: выберите слой, включите режим Mesh и нажмите «Авто-сетка» (или «Кисть сетки», «Точки и линии»).", fontSize = 13.sp)
                 for ((id, name) in list) {
                     val on = p.target(id) != null
                     Row(Modifier.fillMaxWidth().clickable { vm.padToggleLayer(p.id, id) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -862,13 +924,26 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
                         Text(name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 }
-                // привязанные слои, которых нет среди слоёв с сеткой: удалены или без сетки - не действуют
-                for ((id, name, _) in bound) if (id !in meshIds) {
+                if (bones.isNotEmpty()) {
+                    Text("Кости скелета (поворот и сдвиг в режиме Animation):", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                    for ((id, name) in bones) {
+                        val on = p.target(id) != null
+                        Row(Modifier.fillMaxWidth().clickable { vm.padToggleLayer(p.id, id) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(checked = on, onCheckedChange = { vm.padToggleLayer(p.id, id) })
+                            Text(com.vibetoon.ui.i18n.boneDisplayName(name), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                // привязанные слои, которых нет среди слоёв с сеткой и костей: удалены или без сетки
+                for ((id, name, _) in bound) if (id !in meshIds && id !in boneIds) {
                     // 0.8.12: слой без сетки с трансформациями в ключах действует (сдвиг, масштаб, поворот)
                     val xfOnly = name != null && (p.target(id)?.xfCount ?: 0) > 0
+                    // 0.8.26: группа (или слой без сетки) с Warp/Perspective в ключах
+                    val defOnly = name != null && (p.target(id)?.defCount ?: 0) > 0
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text((name ?: L("Слой удалён")) + " — " + (if (xfOnly) L("только трансформация") else L("не действует")), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (xfOnly) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                        Text((name ?: L("Слой удалён")) + " — " + (if (defOnly) L("Warp/Perspective и трансформация") else if (xfOnly) L("только трансформация") else L("не действует")), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = if (xfOnly || defOnly) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                         TextButton({ vm.padToggleLayer(p.id, id) }) { Text("Отвязать") }
                     }
                 }
@@ -879,4 +954,55 @@ private fun LayerDialog(vm: MainViewModel, p0: ParamPad, onDismiss: () -> Unit) 
         confirmButton = { TextButton(onDismiss) { Text("Готово") } },
         dismissButton = { TextButton({ vm.padBindSelection(p.id) }) { Text("Привязать выделенные") } }
     )
+}
+
+/**
+ * 0.8.28: ручка размера окна 2D-контроллера: [kind] - правый край, низ или угол. [onDrag] получает сдвиг от начала
+ * протяжки в dp (x, y), [onEnd] - палец отпущен. 0.8.29: цвет темы (`outline`, как хват над нижним таймлайном) и те же
+ * размеры полоски ([com.vibetoon.domain.ui.ResizeLook]) - без ярко-белого и тёмной обводки; взятая ручка - цвет `primary`.
+ */
+@Composable
+private fun PadGrip(modifier: Modifier, kind: Int, density: Float, onStart: () -> Unit, onDrag: (Offset) -> Unit, onEnd: () -> Unit) {
+    val desc = L(when (kind) { GripKind.RIGHT -> "Ширина окна: потяните за край"; GripKind.BOTTOM -> "Высота окна: потяните вниз или вверх"; else -> "Размер окна: потяните за угол" })
+    val g = com.vibetoon.domain.anim.PadWin.GRIP_DP
+    val look = com.vibetoon.domain.ui.ResizeLook
+    val box = when (kind) { GripKind.RIGHT -> Modifier.width(g.dp).height((look.BAR_LEN_DP + 20f).dp); GripKind.BOTTOM -> Modifier.width((look.BAR_LEN_DP + 28f).dp).height(g.dp); else -> Modifier.size((g + 10f).dp) }
+    val start by rememberUpdatedState(onStart)
+    val drag by rememberUpdatedState(onDrag)
+    val end by rememberUpdatedState(onEnd)
+    var held by remember { mutableStateOf(false) }
+    val tone = if (held) MaterialTheme.colorScheme.primary.copy(alpha = look.ACTIVE_ALPHA) else MaterialTheme.colorScheme.outline.copy(alpha = look.IDLE_ALPHA)
+    Canvas(modifier.then(box).semantics { contentDescription = desc }.pointerInput(kind) {
+        var acc = Offset.Zero
+        detectDragGestures(onDragStart = { acc = Offset.Zero; held = true; start() }, onDragEnd = { held = false; end() }, onDragCancel = { held = false; end() }) { ch, d ->
+            ch.consume()
+            acc += Offset(d.x / density, d.y / density)
+            drag(acc)
+        }
+    }) {
+        val t = look.BAR_THICK_DP.dp.toPx()
+        val len = look.BAR_LEN_DP.dp.toPx()
+        when (kind) {
+            GripKind.RIGHT -> {
+                val top = (size.height - len) / 2; val cx = size.width / 2
+                drawLine(tone, Offset(cx, top), Offset(cx, top + len), t, StrokeCap.Round)
+            }
+            GripKind.BOTTOM -> {
+                val left = (size.width - len) / 2; val cy = size.height / 2
+                drawLine(tone, Offset(left, cy), Offset(left + len, cy), t, StrokeCap.Round)
+            }
+            else -> {
+                // уголок «⌟»: две полоски цвета темы по краям угла окна
+                val r = look.CORNER_DP.dp.toPx(); val cx = size.width - g.dp.toPx() / 2; val cy = size.height - g.dp.toPx() / 2
+                drawLine(tone, Offset(cx, cy - r), Offset(cx, cy), t, StrokeCap.Round)
+                drawLine(tone, Offset(cx - r, cy), Offset(cx, cy), t, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+private object GripKind {
+    const val RIGHT = 0
+    const val BOTTOM = 1
+    const val CORNER = 2
 }

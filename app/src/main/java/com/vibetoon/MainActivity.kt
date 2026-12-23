@@ -88,6 +88,22 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWorkIntent(intent)
+        handleElementIntent(intent)
+    }
+
+    /**
+     * 2-й этап: открытие файла .vtelem из другого приложения (файловый менеджер, мессенджер) - импорт в библиотеку
+     * «Элементы». В редакторе файл не импортируется поверх работы: сначала нужно выйти к библиотеке.
+     */
+    private fun handleElementIntent(intent: android.content.Intent?) {
+        if (intent?.action != android.content.Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        intent.data = null
+        if (app.screen.value is Screen.Editor) {
+            android.widget.Toast.makeText(this, com.vibetoon.ui.i18n.translate(this, settings.effectiveLang, "Выйдите из редактора, чтобы импортировать элемент"), android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        app.importElement(uri)
     }
 
     /** Спринт 56: из уведомления: если редактор этого проекта уже закрыт, открыть проект (там же окно итога). */
@@ -162,16 +178,20 @@ class MainActivity : ComponentActivity() {
         settings = AppSettings(this)
         // спринт 56: прошлый запуск закончился посреди экспорта (процесс убит) - сказать об этом; уведомление - открыть проект
         com.vibetoon.work.ExportNotices.recoverAfterRestart(applicationContext)
-        if (savedInstanceState == null) handleWorkIntent(intent)
+        if (savedInstanceState == null) { handleWorkIntent(intent); handleElementIntent(intent) }
         setContent {
-            // спринт 56: экран больше не пересоздаётся при смене конфигурации - контекст языка пересобирается с ней
+            // спринт 56: экран больше не пересоздаётся при смене конфигурации - контекст языка пересобирается с ней.
+            // 0.8.35: только при смене языка, ночного режима, масштаба шрифта или плотности (LocaleContextKey): поворот
+            // экрана больше не создаёт новый Resources и новый LocalContext для всего дерева (задержка при повороте)
             val sysConfig = LocalConfiguration.current
-            val locCtx = remember(settings.effectiveLang, sysConfig) { localizedContext(this@MainActivity, settings.effectiveLang) }
+            val locKey = com.vibetoon.domain.ui.LocaleContextKey.of(settings.effectiveLang, sysConfig.locales.toLanguageTags(), sysConfig.uiMode, sysConfig.fontScale, sysConfig.densityDpi)
+            val locCtx = remember(locKey) { localizedContext(this@MainActivity, settings.effectiveLang) }
             // Спринт 31: анимации панелей и окон - настройка приложения + системный масштаб анимаций
             val motion = com.vibetoon.ui.motion.rememberMotion(settings.uiAnimations)
             // 0.3.0: масштаб интерфейса - плотность и размер окна в dp пересчитываются вместе (раскладки видят меньше места),
             // минимальная область касания растёт обратно масштабу (на экране не меньше 48 dp)
-            val realCfg = locCtx.resources.configuration
+            // 0.8.35: размеры окна - из текущей конфигурации (меняются при повороте), локаль - из контекста языка
+            val realCfg = remember(sysConfig, locCtx) { android.content.res.Configuration(sysConfig).apply { setLocales(locCtx.resources.configuration.locales) } }
             val uiScale = com.vibetoon.domain.ui.UiScale.effective(settings.uiScalePercent, realCfg.screenWidthDp, realCfg.screenHeightDp)
             val scaledCfg = remember(realCfg, uiScale) {
                 if (uiScale == 1f) realCfg else android.content.res.Configuration(realCfg).apply {
@@ -211,7 +231,7 @@ class MainActivity : ComponentActivity() {
                 when (val s = screen) {
                     // Сначала список проектов; рабочий экран открывается для выбранного проекта
                     Screen.Projects -> ProjectsScreen(app)
-                    is Screen.Editor -> MainScreen(editor, s.id, s.psd) {
+                    is Screen.Editor -> MainScreen(editor, s.id, s.psd, s.element) {
                         // выход: сохранить проект, снять миниатюру, вернуться к списку
                         editor.closeProject { app.goProjects() }
                     }
@@ -223,6 +243,9 @@ class MainActivity : ComponentActivity() {
                 // спринт 56: экспорт прерван, а окна экспорта уже нет (экран был закрыт) - итог окном поверх любого экрана
                 val screenNow by app.screen.collectAsStateWithLifecycle()
                 com.vibetoon.ui.ExportNoticeDialog(onOpenProject = { id -> app.openIfExists(id) }, canOpen = screenNow is Screen.Projects)
+                // 0.8.36: автоотключение стекла при нагрузке и уведомление об этом (один раз на причину за сессию)
+                com.vibetoon.ui.shell.GlassAutoMonitor(this@MainActivity)
+                com.vibetoon.ui.shell.GlassNoticeBanner()
                 // Прошлый запуск закончился падением: показываем причину
                 var report by remember { mutableStateOf(lastCrash) }
                 report?.let { text ->

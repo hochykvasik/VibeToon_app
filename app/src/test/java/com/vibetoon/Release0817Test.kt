@@ -225,10 +225,11 @@ class Release0817Test {
         assertTrue("группы из резервной копии", vm.contains("BrushLibrary.PREF_GROUPS"))
         for (f in listOf("ui/shell/EditorShell.kt", "ui/shell/CleanBrushPicker.kt")) {
             val s = kt(f)
-            assertTrue(f, s.contains("BrushLibrary.menu("))
+            // 0.8.33: окно кистей редактора - каталог в две колонки (BrushCatalog: «Недавние», разделы, группы)
+            assertTrue(f, s.contains("BrushLibrary.menu(") || s.contains("BrushCatalog.entries("))
             assertTrue(f, s.contains("BrushGroupChips("))
             assertTrue(f, s.contains("BrushGroupButton(vm, pr.id)"))
-            assertTrue(f, s.contains("BrushSectionHeader("))
+            assertTrue(f, s.contains("BrushSectionHeader(") || s.contains("BrushCatalog.sections("))
         }
         val ui = kt("ui/shell/BrushLibraryUi.kt")
         assertTrue("переименование - долгим нажатием", ui.contains("onLongClick = onLong"))

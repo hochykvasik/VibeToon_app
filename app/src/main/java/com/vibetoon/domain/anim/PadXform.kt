@@ -138,10 +138,10 @@ object PadXf {
      * Вид слоя на кадре вне редактора (экспорт, проверка): T0 ⊕ незаписанная трансформация ⊕ Σ трансформаций
      * контроллеров. Без контроллеров и правок - тот же [t0].
      */
-    fun withPads(t0: LayerTransform, pads: List<ParamPad>, base: Map<Int, LayerTransform>, layer: Int, frame: Float): LayerTransform {
+    fun withPads(t0: LayerTransform, pads: List<ParamPad>, base: Map<Int, LayerTransform>, layer: Int, frame: Float, drive: PadDrive? = null): LayerTransform {
         val t = applyPending(t0, base[id(layer)])
         if (pads.isEmpty()) return t
-        return apply(t, ParamPadRig.xformSum(pads, layer, frame))
+        return apply(t, ParamPadRig.xformSum(pads, layer, frame, drive))
     }
 }
 

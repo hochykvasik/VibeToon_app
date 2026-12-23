@@ -107,4 +107,18 @@ object CanvasBounds {
         }
         return true
     }
+
+    /**
+     * 0.8.39: сдвиг пальца по холсту ([cx], [cy]) для слоя «Камера» переводится в приращение (Δdx, Δdy) камеры так, чтобы
+     * видимая сцена ехала ровно за пальцем 1:1 при любом приближении [scale] и повороте [rotation] (SceneBuilder.cameraView:
+     * S(P) = C + z·R(-θ)·(P - C - d) => ΔS = -z·R(-θ)·Δd = (cx, cy) => Δd = -(1/z)·R(+θ)·(cx, cy)).
+     */
+    fun cameraDragDelta(cx: Float, cy: Float, scale: Float, rotation: Float): Pair<Float, Float> {
+        val z = scale.coerceIn(LayerTransform.MIN_SCALE, LayerTransform.MAX_SCALE)
+        val c = kotlin.math.cos(rotation)
+        val s = kotlin.math.sin(rotation)
+        val rx = c * cx - s * cy
+        val ry = s * cx + c * cy
+        return (-rx / z) to (-ry / z)
+    }
 }

@@ -41,6 +41,8 @@ import java.io.File
 
 /** Варианты экспорта: MP4 (H.264/HEVC), MOV с альфой (спринт 32), GIF, изображение, последовательность, PSD, проект, звук. */
 private enum class ExportMode(val title: String, val ready: Boolean) {
+    /** 2-й этап: открыт элемент библиотеки - его основной формат .vtelem (стоит первым и выбран сразу). */
+    ELEMENT("Элемент (.vtelem)", true),
     VIDEO("MP4", true),
     MOV("MOV (альфа)", true),
     GIF("GIF", true),
@@ -60,7 +62,12 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
     val shareTitle = com.vibetoon.ui.i18n.L("Поделиться")
     when (val s = state) {
         ExportUi.Idle -> if (visible) {
-            var mode by remember { mutableStateOf(ExportMode.VIDEO) }
+            val isElement = remember { vm.isElement.value }
+            var mode by remember { mutableStateOf(if (isElement) ExportMode.ELEMENT else ExportMode.VIDEO) }
+            val elementProgress by vm.elementProgress.collectAsStateWithLifecycle()
+            val elementLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument(com.vibetoon.domain.element.ElementArchive.MIME)) { uri ->
+                if (uri != null) vm.exportElementFile(uri, ctx)
+            }
             // спринт 32: частота по умолчанию - как в проекте (1–120), GIF - не выше 50
             val projectFps = remember { vm.animation.value.settings.fps }
             var videoQuality by remember { mutableIntStateOf(720) }
@@ -124,7 +131,7 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                         // Что экспортировать (MP4 готов; остальное будет следующими шагами)
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            for (m in ExportMode.values().filter { it.ready }) {
+                            for (m in ExportMode.values().filter { it.ready && (it != ExportMode.ELEMENT || isElement) }) {
                                 androidx.compose.material3.FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.title) })
                             }
                         }
@@ -235,6 +242,12 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                         if (mode == ExportMode.VIDEO) Text("Кодек: {}, {}×{}, {} fps".replaceFirst("{}", plan.codec.label).replaceFirst("{}", "${plan.width}").replaceFirst("{}", "${plan.height}").replaceFirst("{}", "${plan.fps}"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
                         if (mode == ExportMode.VIDEO && audio.hasTracks) Text(com.vibetoon.domain.export.ExportAudio.label(audio, withAudio), fontSize = 12.sp,
                             color = if (hasSound) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        if (mode == ExportMode.ELEMENT) {
+                            Text("Файл .vtelem - полный элемент: все слои, группы, деформации, кости, 2D-контроллеры, физика, ключи и текстуры в исходном качестве. Его можно импортировать в библиотеку «Элементы» на другом устройстве.",
+                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                            if (elementProgress >= 0f) LinearProgressIndicator(progress = { elementProgress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                            TextButton({ vm.shareElementFile(ctx) }, enabled = elementProgress < 0f) { Text("Поделиться (.vtelem)") }
+                        }
                         // пакет 14: какая сборка установлена (хеш коммита CI) - для сверки при проверке на телефоне
                         Text("Сборка ${com.vibetoon.BuildConfig.BUILD_ID}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.padding(top = 6.dp))
                     }
@@ -248,10 +261,11 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                             ExportMode.AUDIO -> vm.exportAudioOnly()
                             ExportMode.PSD -> vm.exportPsd()
                             ExportMode.PROJECT -> backupLauncher.launch("${vm.projectName.value}.tsproj")
+                            ExportMode.ELEMENT -> elementLauncher.launch(com.vibetoon.domain.element.ElementArchive.fileName(vm.projectName.value))
                             ExportMode.IMAGE -> vm.exportStill(jpeg, !jpeg && stillAlpha)
                             else -> { vm.setMp4Fill(mp4Fill); vm.startExport(videoQuality, fps, hasSound && withAudio, codec) }
                         }
-                    }, enabled = mode.ready && (mode != ExportMode.VIDEO || plan.possible)) { Text("Экспорт") }
+                    }, enabled = mode.ready && (mode != ExportMode.VIDEO || plan.possible) && (mode != ExportMode.ELEMENT || elementProgress < 0f)) { Text("Экспорт") }
                 },
                 dismissButton = { TextButton(onHide) { Text("Отмена") } }
             )
