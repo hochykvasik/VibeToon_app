@@ -22475,7 +22475,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _curveEditor.value = true
     }
 
-    private fun nextBoneId(): Int = maxOf(BONE_ID_BASE, (_bones.value.maxOfOrNull { it.id } ?: 0) + 1)
+    /** Id новой кости выше всех ссылок (кости, связи, таргеты контроллеров, дорожки, base): удалённый id не переиспользуется. */
+    private fun nextBoneId(): Int = com.vibetoon.domain.anim.BoneIds.next(
+        _bones.value.map { it.id }, _links.value,
+        _pads.value.flatMap { p -> p.targets.map { it.layer } },
+        _animation.value.tracks.keys, base.keys,
+    )
 
     private fun createBone(x0: Float, y0: Float, x1: Float, y1: Float) {
         checkpoint("bone-new", force = true)
@@ -22553,6 +22558,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         all += ids.flatMap { linkDescendants(it) }.filter { it >= BONE_ID_BASE }
         _bones.value = _bones.value.filter { it.id !in all }
         _links.value = _links.value.filter { (c, p) -> c !in all && p !in all }   // привязанные слои возвращаются в исходное положение
+        // таргеты удалённых костей снимаются с контроллеров (как при отвязке слоя): иначе новая кость с тем же id унаследует их формы
+        _pads.value = _pads.value.map { p -> all.fold(p) { acc, id -> acc.withoutLayer(id) } }
+        if (padEditRef != null) padRecapture()
         skinLayers = com.vibetoon.domain.anim.BoneLayers.withoutSkinBones(skinLayers, all)   // 0.4.9: и из скининга слоёв
         for (id in all) { base.remove(id); override.remove(id) }
         val anim = _animation.value
