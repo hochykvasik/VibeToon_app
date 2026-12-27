@@ -4204,4 +4204,12 @@
     <string name="ui_deformers_and_skinning_mesh_warp_pin">Деформеры и скининг (Mesh / Warp / Пины / Кости)</string>
     <string name="ui_keys_follow_folder">Ключи вместе с папкой</string>
     <string name="ui_moving_and_stretching_a_folder_also_">Перенос и растяжка папки двигают ключи её слоёв. Выкл.: ключи остаются на своих кадрах, двигаются только плашки</string>
+    <string name="ui_duplicate_folder">Дублировать папку</string>
+    <string name="ui_the_folder_and_all_its_contents_nest">Папка и всё её содержимое: вложенные папки, слои, рисунки и PSD-дети. Выберите вариант копии:</string>
+    <string name="ui_layers_only">Только слои</string>
+    <string name="ui_keep_animation_and_physics">Сохранять анимацию и физику</string>
+    <string name="ui_folder_duplicated">Папка продублирована</string>
+    <string name="ui_folder_duplicated_without_animation">Папка продублирована без анимации</string>
+    <string name="ui_psd_layers_of_the_folder_copy_added">PSD-слои папки-копии добавлены</string>
+    <string name="ui_some_psd_layers_of_the_folder_were_n">Часть PSD-слоёв папки не скопирована</string>
 </resources>

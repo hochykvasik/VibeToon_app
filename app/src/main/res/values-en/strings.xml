@@ -4204,4 +4204,12 @@
     <string name="ui_deformers_and_skinning_mesh_warp_pin">Deformers and skinning (Mesh / Warp / Pins / Bones)</string>
     <string name="ui_keys_follow_folder">Keys Follow Folder</string>
     <string name="ui_moving_and_stretching_a_folder_also_">Moving and stretching a folder also move its layers\' keys. Off: keys stay on their frames, only the clips move</string>
+    <string name="ui_duplicate_folder">Duplicate folder</string>
+    <string name="ui_the_folder_and_all_its_contents_nest">The folder and all its contents: nested folders, layers, drawings and PSD children. Choose a copy option:</string>
+    <string name="ui_layers_only">Layers only</string>
+    <string name="ui_keep_animation_and_physics">Keep animation and physics</string>
+    <string name="ui_folder_duplicated">Folder duplicated</string>
+    <string name="ui_folder_duplicated_without_animation">Folder duplicated without animation</string>
+    <string name="ui_psd_layers_of_the_folder_copy_added">PSD layers of the folder copy added</string>
+    <string name="ui_some_psd_layers_of_the_folder_were_n">Some PSD layers of the folder were not copied</string>
 </resources>

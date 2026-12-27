@@ -4204,4 +4204,12 @@
     <string name="ui_deformers_and_skinning_mesh_warp_pin">变形器和蒙皮（Mesh / 网格变形 / 图钉 / 骨骼）</string>
     <string name="ui_keys_follow_folder">关键帧跟随文件夹</string>
     <string name="ui_moving_and_stretching_a_folder_also_">移动或拉伸文件夹时，同时移动其图层的关键帧。关闭：关键帧保持原位，只移动片段</string>
+    <string name="ui_duplicate_folder">复制文件夹</string>
+    <string name="ui_the_folder_and_all_its_contents_nest">文件夹及其全部内容：子文件夹、图层、绘图和 PSD 子图层。请选择复制方式：</string>
+    <string name="ui_layers_only">仅图层</string>
+    <string name="ui_keep_animation_and_physics">保留动画和物理</string>
+    <string name="ui_folder_duplicated">文件夹已复制</string>
+    <string name="ui_folder_duplicated_without_animation">文件夹已复制（不含动画）</string>
+    <string name="ui_psd_layers_of_the_folder_copy_added">文件夹副本的 PSD 图层已添加</string>
+    <string name="ui_some_psd_layers_of_the_folder_were_n">部分 PSD 图层未能复制</string>
 </resources>

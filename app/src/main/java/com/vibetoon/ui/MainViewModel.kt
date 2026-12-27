@@ -6500,11 +6500,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Перетаскивание клипа за середину полоски: начало меняется, длительность остаётся. */
+    /** Потомки папки [id] без костей (вложенные слои и папки); пусто, если [id] не папка. */
+    private fun folderKids(id: Int): Set<Int> {
+        if (!isGroupLayer(id)) return emptySet()
+        val nodes = layers.map { com.vibetoon.domain.project.GroupSubtree.Node(it.id, it.parentId, false) }
+        return com.vibetoon.domain.project.GroupSubtree.expand(listOf(id), nodes).filterTo(LinkedHashSet()) { it != id && it < BONE_ID_BASE }
+    }
+
     fun moveClipTo(id: Int, newStart: Int) {
         // выделено несколько слоёв: все их клипы двигаются на одинаковое число кадров
         // 0.8.7: плашка группы считается по вложенным слоям - группа без своих ворот не переносится (её плашка едет за
         // содержимым); ворота группы (обрезка) переносятся вместе с выделенными слоями. Сдвиг - от показанной плашки.
-        val group = (if (id in _selection.value && _selection.value.size > 1) _selection.value else setOf(id))
+        // Спринт 1: папка переносится вместе с содержимым (вложенные слои и папки), даже когда выбрана одна она
+        val kids = folderKids(id)
+        val group = (if (id in _selection.value && _selection.value.size > 1) _selection.value else setOf(id)).plus(kids)
             .filterTo(LinkedHashSet()) { !isGroupLayer(it) || _clips.value.containsKey(it) }
         if (group.isEmpty()) return
         checkpoint("clipmove$id")
@@ -6523,7 +6532,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (d != d0) applyContentDuration(d)   // плашки у конца тянутся за ним - ниже двигаемые ставятся из снимка [before]
         }
         for ((g, gc) in before) storeClip(g, gc.copy(start = gc.start + delta, end = gc.end + delta))
-        followClipKeys(before.keys, delta)   // 0.7.7: ключи слоя едут вместе с плашкой (та же запись Undo «clipmove»)
+        // «Ключи вместе с папкой» выключено: вложенные слои папки переезжают без ключей, их ключи стоят на кадрах
+        followClipKeys(if (groupKeysFollow()) before.keys else before.keys - kids, delta)   // 0.7.7: ключи слоя едут вместе с плашкой (та же запись Undo «clipmove»)
         pushScene()
         markDirty()
     }
@@ -6645,9 +6655,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 splitCells(pid, m, picked); return
             }
         }
-        val ids = _selection.value.ifEmpty { _selected.value?.let { setOf(it) }.orEmpty() }
-        if (ids.isEmpty()) return
-        if (ids.any { isLockedId(it) }) { lockedNotice(); return }
+        val picked = _selection.value.ifEmpty { _selected.value?.let { setOf(it) }.orEmpty() }
+        if (picked.isEmpty()) return
+        if (picked.any { isLockedId(it) }) { lockedNotice(); return }
+        // Спринт 1: выбранная папка режет всё своё содержимое одной записью Undo; заблокированные вложенные слои не трогаем
+        val ids: Set<Int> = picked + picked.flatMap { folderKids(it) }.filterNot { isLockedId(it) }
         val frame = _frame.value
         // 0.8.4: ножницы по выделению - режутся все плашки, внутри которых плейхед, одной записью Undo; остальные
         // выделенные слои (плейхед вне плашки) не меняются и перечислены в подсказке. Раньше - всё или ничего.
@@ -6838,6 +6850,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Спринт 51 / 0.8.39: «Дублировать» - у слоя с ключами, эффектами или деформерами сначала выбор параметров копии. */
     fun requestDuplicate(id: Int, above: Int?) {
         if (_playing.value) return
+        if (isGroupItem(id)) { _duplicateAsk.value = id to above; return }   // Спринт 1: папка - выбор «с анимацией / только слои»
         val info = duplicateLayerInfo(id)
         if (com.vibetoon.domain.anim.LayerClone.animated(id, _animation.value.tracks) || com.vibetoon.domain.anim.LayerClone.shouldAsk(id, _animation.value.tracks, info.second, info.third)) {
             _duplicateAsk.value = id to above
@@ -6852,22 +6865,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         duplicateLayer(ask.first, ask.second, withAnimation)
     }
 
-    /** Копия слоя-медиа; [above] - слой, на место которого встаёт копия (null - наверх); [withAnimation] = false - без ключей. */
-    fun duplicateLayer(id: Int, above: Int?, withAnimation: Boolean = true) {
-        val pid = projectId ?: run { pendingDupOpts = null; return }
-        if (_playing.value) { pendingDupOpts = null; return }
-        val opts = pendingDupOpts.also { pendingDupOpts = null }
-        val copyFx = opts?.withEffects ?: true
-        val copyDef = opts?.withDeformers ?: true
-        val item = media.firstOrNull { it.id == id }
-        // спринт 50: слой PSD дублируется копией его пикселей (с правками кистью) в новый слой-картинку
-        if (item == null && id < MEDIA_ID_BASE && layers.any { it.id == id && it.kind == LayerKind.LAYER && !it.isEmpty }) { psdDupOpts = opts; duplicatePsdLayer(id, above, withAnimation); return }
-        // Папка (GROUP) раньше копировалась как медиа: появлялась пустая папка без детей, ключей и regroup-связей.
-        // До полного поддерева-дубля папка отказывается с тем же сообщением, что и для неподдерживаемых слоёв.
-        if (item == null || !item.isVisual || item.kind == MediaKind.GROUP) { _state.value = UiState.Message("Дублировать можно картинки, видео, текст, рисунки и слои PSD"); return }
-        if (item.kind == MediaKind.BONES) { _state.value = UiState.Message("Слой костей не дублируется: создайте новый и нарисуйте кости"); return }
-        checkpoint("dup", force = true)
-        val newId = nextMediaId()
+    /**
+     * Копия медиа-слоя [item] под id [newId] (Спринт 1: общая часть одиночного дубля и дубля поддерева): файлы и рисунки,
+     * текст, ключи, эффекты, деформеры, путь. Без Undo, выбора и вида - это делает вызывающий.
+     */
+    private fun copyMediaLayer(item: MediaItem, id: Int, newId: Int, withAnimation: Boolean, copyFx: Boolean, copyDef: Boolean, pid: String): MediaItem {
         var copy = item.copy(id = newId, name = dn("${item.name} копия"))
         if (!item.isText && item.file.isNotEmpty()) {
             val ext = item.file.substringAfterLast('.', "png")
@@ -6912,6 +6914,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else base[pTo] = _animation.value.evaluate(pFrom, _frame.value, base[pFrom])
             _links.value[id]?.let { _links.value = _links.value + (newId to it) }
         }
+        return copy
+    }
+
+    /** Копия слоя-медиа; [above] - слой, на место которого встаёт копия (null - наверх); [withAnimation] = false - без ключей. */
+    fun duplicateLayer(id: Int, above: Int?, withAnimation: Boolean = true) {
+        val pid = projectId ?: run { pendingDupOpts = null; return }
+        if (_playing.value) { pendingDupOpts = null; return }
+        val opts = pendingDupOpts.also { pendingDupOpts = null }
+        val copyFx = opts?.withEffects ?: true
+        val copyDef = opts?.withDeformers ?: true
+        val item = media.firstOrNull { it.id == id }
+        // спринт 50: слой PSD дублируется копией его пикселей (с правками кистью) в новый слой-картинку
+        if (item == null && id < MEDIA_ID_BASE && layers.any { it.id == id && it.kind == LayerKind.LAYER && !it.isEmpty }) { psdDupOpts = opts; duplicatePsdLayer(id, above, withAnimation); return }
+        // Папка (GROUP) раньше копировалась как медиа: появлялась пустая папка без детей, ключей и regroup-связей.
+        // Спринт 1: папка копируется поддеревом (duplicateGroup), а не пустой папкой.
+        if (item != null && item.kind == MediaKind.GROUP) { duplicateGroup(item.id, above, withAnimation); return }
+        if (item == null || !item.isVisual) { _state.value = UiState.Message("Дублировать можно картинки, видео, текст, рисунки и слои PSD"); return }
+        if (item.kind == MediaKind.BONES) { _state.value = UiState.Message("Слой костей не дублируется: создайте новый и нарисуйте кости"); return }
+        checkpoint("dup", force = true)
+        val newId = nextMediaId()
+        val copy = copyMediaLayer(item, id, newId, withAnimation, copyFx, copyDef, pid)
         rebuildLayers()
         pushScene()
         viewModelScope.launch {
@@ -6969,6 +6992,104 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     private var psdDupBusy = false
+
+    fun isGroupItem(id: Int): Boolean = media.firstOrNull { it.id == id }?.kind == MediaKind.GROUP
+
+    /**
+     * Спринт 1 / дубль поддерева: папка [id] копируется со всем содержимым - вложенными папками, слоями, рисунками и
+     * PSD-детьми (план - [GroupSubtree.plan]). Медиа, плашки, ключи, эффекты, деформеры и структура ([regroup])
+     * копируются синхронно, одной записью Undo. PSD-дети читаются и декодируются по очереди ([runPsdGroupQueue]).
+     * Пустых папок нет: папка-копия сразу содержит все не-PSD дети, PSD-дети появляются по мере готовности.
+     * [withAnimation] = false - «только слои» (без ключей). Длина папки и слоёв сохраняется: плашки копируются с теми же кадрами.
+     */
+    private fun duplicateGroup(id: Int, above: Int?, withAnimation: Boolean) {
+        val pid = projectId ?: return
+        if (psdDupBusy) { _state.value = UiState.Message("Подождите завершения операции"); return }
+        val root = media.firstOrNull { it.id == id } ?: return
+        val parentOf = regroup.toMap()
+        val layerById = layers.associateBy { it.id }
+        val mediaById = media.associateBy { it.id }
+        val all = LinkedHashSet<Int>()
+        all += mediaById.keys; all += layerById.keys; all += parentOf.keys
+        val nodes = all.map { nid ->
+            GroupSubtree.Node(nid, parentOf[nid] ?: layerById[nid]?.parentId ?: -1, isPsd = nid < MEDIA_ID_BASE && nid in layerById)
+        }
+        // nextMediaId монотонен (MediaIdAllocator.last), поэтому подряд идущие вызовы дают разные id
+        val plan = GroupSubtree.plan(id, nodes) { nextMediaId() } ?: return
+        psdDupOpts = null
+        checkpoint("dup", force = true)
+        val fitAt = fit
+        val rootNew = plan.root
+        val skipped = HashSet<Int>()
+        val copies = ArrayList<MediaItem>()
+        copies += copyMediaLayer(root, id, rootNew, withAnimation, true, true, pid)
+        for (old in plan.plainIds) {
+            val newId = plan.idMap.getValue(old)
+            val item = mediaById[old]
+            if (item == null || item.kind == MediaKind.BONES || !item.isVisual) { skipped += newId; continue }
+            copies += copyMediaLayer(item, old, newId, withAnimation, true, true, pid)
+        }
+        val newIds = plan.idMap.values.toHashSet()
+        val psdNew = plan.psdIds.mapTo(HashSet()) { plan.idMap.getValue(it) }
+        val planParent = plan.regroup.toMap()
+        regroup = regroup.filter { it.first !in newIds } + plan.regroup.filter { it.first !in psdNew && it.first !in skipped }
+        (parentOf[id] ?: -1).takeIf { it != -1 }?.let { regroup = regroup + (rootNew to it) }
+        val jobs = plan.psdIds.map { old -> Triple(old, plan.idMap.getValue(old), planParent[plan.idMap.getValue(old)] ?: -1) }
+        rebuildLayers()
+        pushScene()
+        viewModelScope.launch {
+            withContext(decodeDispatcher) {
+                copies.filter { it.kind != MediaKind.GROUP }.forEach { c -> runCatching { uploadTextureFor(pid, c) } }
+            }
+            if (copies.any { it.cells.isNotEmpty() }) updateCells(_frame.value)
+            RenderHost.view?.requestRender()
+        }
+        if (above != null) dropLayer(rootNew, above)
+        selectLayer(rootNew)
+        markDirty()
+        _state.value = UiState.Message(if (withAnimation) "Папка продублирована" else "Папка продублирована без анимации")
+        if (jobs.isNotEmpty()) runPsdGroupQueue(pid, jobs, withAnimation, fitAt)
+    }
+
+    /** Очередь PSD-детей дубля папки: по одному слою за раз, общий флаг [psdDupBusy] блокирует параллельные дубли. */
+    private fun runPsdGroupQueue(pid: String, jobs: List<Triple<Int, Int, Int>>, withAnimation: Boolean, fitAt: Affine2D) {
+        psdDupBusy = true
+        viewModelScope.launch {
+            var done = 0
+            try {
+                for ((old, newId, parent) in jobs) {
+                    if (projectId != pid) break
+                    if (copyPsdLayerInto(pid, old, newId, parent, withAnimation, fitAt)) done++
+                }
+            } finally { psdDupBusy = false }
+            _state.value = UiState.Message(if (done == jobs.size) "PSD-слои папки-копии добавлены" else "Часть PSD-слоёв папки не скопирована")
+        }
+    }
+
+    /** Один PSD-слой копии папки: пиксели из PSD -> слой-картинка с id [newId] внутри [parent]. false - слой не скопирован. */
+    private suspend fun copyPsdLayerInto(pid: String, id: Int, newId: Int, parent: Int, withAnimation: Boolean, fitAt: Affine2D): Boolean {
+        val info = layers.firstOrNull { it.id == id } ?: return false
+        val lp = readLayer(id) ?: return false
+        val name = "dup_${java.util.UUID.randomUUID()}.png"
+        val saved = withContext(decodeDispatcher) {
+            val argb = com.vibetoon.domain.raster.LayerDetach.toArgb(lp.bytes, 8, lp.w, lp.h) ?: return@withContext false
+            val bmp = android.graphics.Bitmap.createBitmap(argb, lp.w, lp.h, android.graphics.Bitmap.Config.ARGB_8888)
+            val ok = try { projects.mediaFile(pid, name).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } finally { bmp.recycle() }
+            ok
+        }
+        if (!saved || projectId != pid || layers.none { it.id == id }) { runCatching { projects.mediaFile(pid, name).delete() }; return false }
+        val r = com.vibetoon.domain.raster.LayerDetach.mediaRect(fitAt, info.x.toFloat(), info.y.toFloat(), info.width.toFloat(), info.height.toFloat())
+        val item = MediaItem(newId, MediaKind.IMAGE, dn("${layerName(id)} копия"), "assets/$name", lp.w, lp.h, r[0], r[1], r[2], r[3])
+        media += item
+        if (parent != -1) regroup = regroup.filter { it.first != newId } + (newId to parent)
+        cloneLayerState(id, newId, psd = true, fitAt = fitAt, animated = withAnimation)
+        rebuildLayers()
+        com.vibetoon.domain.model.StackOrder.place(layers, stackOrder, newId, id, above = true)?.let { stackOrder = it; rebuildLayers() }
+        pushScene()
+        withContext(decodeDispatcher) { runCatching { uploadTextureFor(pid, item) } }
+        RenderHost.view?.requestRender()
+        return true
+    }
 
     // ---- глаз, замок, имя, копирование, очистка (контекстное меню слоя) ----
 

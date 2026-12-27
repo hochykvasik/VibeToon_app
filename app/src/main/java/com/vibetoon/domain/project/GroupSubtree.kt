@@ -61,6 +61,22 @@ object GroupSubtree {
         return Plan(idMap.getValue(root), idMap, regroup, psd, plain)
     }
 
+    /**
+     * [roots] плюс все их потомки по [nodes] (вложенные папки и слои). Нужен перемещению, растяжке и разрезке папки, когда
+     * выбрана сама папка. Циклы в данных не зацикливают обход; id вне дерева не добавляются.
+     */
+    fun expand(roots: Collection<Int>, nodes: List<Node>): Set<Int> {
+        val children = HashMap<Int, MutableList<Int>>()
+        for (n in nodes) if (n.parent >= 0) children.getOrPut(n.parent) { ArrayList() } += n.id
+        val out = LinkedHashSet<Int>(roots)
+        val stack = ArrayDeque<Int>(roots)
+        while (stack.isNotEmpty()) {
+            val p = stack.removeLast()
+            for (c in children[p].orEmpty()) if (out.add(c)) stack.addLast(c)
+        }
+        return out
+    }
+
     /** Плашки оригиналов [clips] перенесены на новые id по [idMap]; начало и конец сохраняются (длина та же). */
     fun remapClips(clips: Map<Int, Clip>, idMap: Map<Int, Int>): Map<Int, Clip> {
         val out = LinkedHashMap<Int, Clip>()

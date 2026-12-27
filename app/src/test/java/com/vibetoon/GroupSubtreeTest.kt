@@ -67,4 +67,19 @@ class GroupSubtreeTest {
         assertEquals(Clip(5, 9), out[23])
         assertNull(out[7])
     }
+
+    @Test
+    fun expandAddsAllDescendantsOfSelectedFolder() {
+        // папка 1: слой 2, папка 3 (слой 4, PSD 5), PSD 6; 7 вне папки
+        val all = GroupSubtree.expand(listOf(1), tree)
+        assertEquals(setOf(1, 2, 3, 4, 5, 6), all)
+        assertEquals(setOf(3, 4, 5), GroupSubtree.expand(listOf(3), tree))
+    }
+
+    @Test
+    fun expandKeepsOutsideLayersOutAndSurvivesCycles() {
+        assertEquals(setOf(7), GroupSubtree.expand(listOf(7), tree))
+        val cyclic = listOf(Node(1, 2, false), Node(2, 1, false), Node(3, -1, false))
+        assertEquals(setOf(1, 2), GroupSubtree.expand(listOf(1), cyclic))
+    }
 }
