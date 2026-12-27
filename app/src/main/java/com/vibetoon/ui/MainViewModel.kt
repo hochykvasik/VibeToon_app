@@ -659,7 +659,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * false при импорте нового PSD: id слоёв другие, прежняя анимация потеряла бы смысл.
      */
     private fun loadPsd(keepState: Boolean, source: suspend () -> Result<ParseSummary>) {
-        if (importJob?.isActive == true || _state.value == UiState.Loading || _state.value is UiState.Rendering) { psdLoaded(); return }
+        if (importJob?.isActive == true || _state.value == UiState.Loading || _state.value is UiState.Rendering) {
+            // раньше пропуск был беззвучным: PSD оставался без слоёв и без строк в логе
+            Log.w("VT/Psd", "PSD load skipped: busy state=${_state.value}, import=${importJob?.isActive == true}")
+            psdLoaded()
+            return
+        }
         // 0.8.37: вторая линия защиты - замена PSD (файл перезаписывается до разбора, история очищается) только в пустом проекте
         if (!keepState && !psdReplaceAllowed()) { Log.e("VT/Psd", "refused to replace PSD of a non-empty project"); psdLoaded(); return }
         pause()  // Choreographer - только с главного потока
@@ -826,7 +831,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (openToken == token) { _opening.value = false; _openProgress.value = -1f }   // спринт 47: проект на холсте
                 }
             )
-            if (RenderHost.view !== view || projectId != id || closing) return@launch
+            // PSD грузится по идентичности проекта, а не View: возврат из меню создаёт новый GLSurfaceView, и прежний
+            // ранний выход оставлял PSD неразобранным - слои без текстур и без строк в логе (log_C, 18:25-18:29).
+            if (projectId != id || closing) return@launch
             val ref = data.psd
             if (ref != null) {
                 psdW = ref.width
@@ -835,7 +842,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 psdStarted = true
                 integrityAfterPsd = true   // 0.8.37: проверка ссылок - когда записи PSD уже в списке слоёв
                 loadPsd(keepState = true) { repo.parseFile(projects.assetFile(id), ref.name) }
-            } else checkProjectIntegrity("open")
+            } else if (RenderHost.view === view) checkProjectIntegrity("open")
+            if (RenderHost.view !== view) {
+                // холст сменился во время открытия: PSD уже загружается, а вот подсказки и вставки ждут следующего открытия
+                Log.w("VT/Psd", "open: view replaced during open, lesson/element-after-open skipped")
+                return@launch
+            }
             if (com.vibetoon.ui.shell.Lesson.pending) {
                 com.vibetoon.ui.shell.Lesson.pending = false
                 addLessonShapes()
@@ -1441,10 +1453,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val scale = minOf(1f, PREVIEW_HEIGHT / psdH)   // превью считается от размера PSD
             var bytes = 0L
             var loaded = 0
+            var dropped = 0   // -1: очередь отбросила текстуру (смена GL-контекста во время загрузки)
             val psdTextureIds = scene.textureIds.filter { it < MEDIA_ID_BASE }   // у медиа свой путь загрузки
             for ((i, id) in psdTextureIds.withIndex()) {
                 val b = PsdNative.loadTexture(doc, id, scale, MAX_TEX)
-                if (b > 0) { bytes += b; loaded++ }
+                if (b > 0) { bytes += b; loaded++ } else if (b < 0) dropped++
                 RenderHost.view?.requestRender()
                 _state.value = UiState.Rendering(i + 1, psdTextureIds.size)
             }
@@ -1462,6 +1475,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             Log.i("VT/Psd", "textures queued: $loaded of ${psdTextureIds.size}, ${bytes / 1048576f} MB RGBA")
+            if (com.vibetoon.domain.render.PsdReload.retryNeeded(psdTextureIds.size, dropped)) {
+                // часть слоёв не дошла до GPU: восстановление повторяется по текущей сцене (один повтор, без цикла)
+                Log.w("VT/Psd", "textures dropped: $dropped, restoring PSD textures again")
+                projectId?.let { pid -> viewModelScope.launch { restorePsdTextures(pid) } }
+            }
             val note = psdExtrasNote.also { psdExtrasNote = null }
             _state.value = if (note != null) UiState.Message(note) else UiState.Success(summary.layers.size, summary.millis, loaded, bytes / 1048576f)
             psdRef = PsdRef("assets/source.psd", summary.name, psdW, psdH)
@@ -4086,10 +4104,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * assets/source.psd, масштаб от высоты документа). Без этого слои PSD оставались пустыми до переоткрытия проекта.
      */
     private suspend fun restorePsdTextures(pid: String) {
-        // Каждый ранний выход пишет причину: в логе после возврата из recents раньше не было ни одной строки VT/Psd
-        val sc = scene ?: run { Log.w("VT/Psd", "PSD restore skipped: no scene"); return }
-        val ids = com.vibetoon.domain.render.PsdTextureRestore.ids(sc.textureIds, MEDIA_ID_BASE)
-        if (ids.isEmpty()) { Log.i("VT/Psd", "PSD restore skipped: no PSD layers in scene (${sc.textureIds.size} ids)"); return }
+        val sc = scene
+        // В сцене нет PSD-слоёв (загрузка PSD не дошла до сцены): восстанавливать нечего - грузим PSD целиком, как при открытии
+        if (com.vibetoon.domain.render.PsdReload.needsFullLoad(psdRef != null, sc?.textureIds, MEDIA_ID_BASE)) {
+            val ref = psdRef
+            if (ref != null && projectId == pid) {
+                Log.w("VT/Psd", "PSD restore: no PSD layers in scene, full PSD load")
+                loadPsd(keepState = true) { repo.parseFile(projects.assetFile(pid), ref.name) }
+            }
+            return
+        }
+        val ids = com.vibetoon.domain.render.PsdTextureRestore.ids(sc?.textureIds ?: IntArray(0), MEDIA_ID_BASE)
+        if (ids.isEmpty()) return   // проекта без PSD
         val file = projects.assetFile(pid)
         if (!file.isFile) { Log.w("VT/Psd", "PSD restore skipped: no source.psd"); return }
         withContext(decodeDispatcher) {
