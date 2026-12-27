@@ -641,7 +641,7 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
             requestRender()
             if (kotlinx.coroutines.withTimeoutOrNull(CLEAR_TEXTURES_WAIT_MS) { done.await() } != null) return
         }
-        throw IllegalStateException("GL-поток не очистил текстуры")
+        throw IllegalStateException("GL thread did not clear textures")   // текст не показывается: MainViewModel подменяет его
     }
 
     init {
