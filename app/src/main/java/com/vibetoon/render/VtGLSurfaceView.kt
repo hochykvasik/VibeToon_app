@@ -424,6 +424,9 @@ class VtRenderer(
     }
 }
 
+/** Ожидание барьера очистки текстур на GL-потоке (возврат из recents): не дольше этого на одну попытку. */
+private const val CLEAR_TEXTURES_WAIT_MS = 3_000L
+
 class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     private val pendingScene = AtomicReference<SceneData?>(null)
     private val params = AtomicReference(FrameParams())
@@ -627,13 +630,18 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
 
     /** Барьер на GL-потоке: старые текстуры удалены до постановки новых в глобальную очередь. */
     suspend fun clearTexturesAndWait() {
-        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
-        queueEvent {
-            try { vtRenderer.clearTextures(); paintReads.abandon().forEach { it() }; done.complete(Unit) }
-            catch (t: Throwable) { done.completeExceptionally(t) }
+        // После возврата из recents GL-поток может не обработать очередь сразу: одна повторная постановка
+        // вместо вечного ожидания. Если и она не отработала - ошибка, которую покажет MainViewModel.
+        repeat(2) {
+            val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+            queueEvent {
+                try { vtRenderer.clearTextures(); paintReads.abandon().forEach { it() }; done.complete(Unit) }
+                catch (t: Throwable) { done.completeExceptionally(t) }
+            }
+            requestRender()
+            if (kotlinx.coroutines.withTimeoutOrNull(CLEAR_TEXTURES_WAIT_MS) { done.await() } != null) return
         }
-        requestRender()
-        done.await()
+        throw IllegalStateException("GL-поток не очистил текстуры")
     }
 
     init {
