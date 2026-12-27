@@ -12864,6 +12864,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBrushColor(argb: Int) { _brush.value = _brush.value.copy(color = argb) }
 
+    /**
+     * Записать активную кисть в настройки сразу, без 400 мс задержки автозаписи: иначе смена цвета, сделанная перед
+     * выходом из проекта или приложения, терялась (viewModelScope отменялся раньше записи). Вызывается при выходе.
+     */
+    fun flushActiveBrushPrefs() {
+        runCatching {
+            val json = com.vibetoon.domain.paint.ActiveBrush.encode(_brush.value)
+            ownActiveBrush = json
+            appPrefs().edit().putString(com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH, json).apply()
+        }
+    }
+
     // ---- библиотека кистей: выезжающая панель с превью ----
     private val _brushMenu = MutableStateFlow(false)
     val brushMenu: StateFlow<Boolean> = _brushMenu.asStateFlow()
@@ -12978,7 +12990,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (!customBrushesLoaded) reloadCustomBrushes()
             val custom = _customBrushes.value
             val b = com.vibetoon.domain.paint.ActiveBrush.decode(prefs.getString(com.vibetoon.domain.paint.ActiveBrush.PREF_BRUSH, null), eraser = false)
+            // Первый запуск (кисти в настройках ещё нет): стартовый красный, как раньше задавал редактор; сохранённый цвет не трогаем.
             if (b != null) _brush.value = com.vibetoon.domain.paint.ActiveBrush.resolve(b, custom, BrushPresets.allBrushes(), BrushParams())
+            else _brush.value = _brush.value.copy(color = 0xFFE53935.toInt())
             val e = com.vibetoon.domain.paint.ActiveBrush.decode(prefs.getString(com.vibetoon.domain.paint.ActiveBrush.PREF_ERASER, null), eraser = true)
             if (e != null) _eraser.value = com.vibetoon.domain.paint.ActiveBrush.resolve(e, custom, BrushPresets.erasers, _eraser.value.copy(presetId = "e_hard"))
         }.onFailure { Log.w("VT/Brush", "active brush not restored: ${it.message}") }
@@ -24739,6 +24753,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun safeName(n: String) = n.replace(Regex("""[^\p{L}\p{N}_-]+"""), "_").trim('_').ifEmpty { "video" }.take(40)
 
     override fun onCleared() {
+        flushActiveBrushPrefs()
         finishExportOnClear()
         runCatching { appPrefs().unregisterOnSharedPreferenceChangeListener(appPrefsListener) }
         pause()
