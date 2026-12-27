@@ -1238,6 +1238,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             residency.clear(); lastEvictable = null   // пакет 29: всё загружается заново
             for (m in media) if (m.kind == MediaKind.VIDEO) videoFrames.forget(m.id)
             runCatching { restoreMediaTextures(pid) }
+            // PSD-слои (id < MEDIA_ID_BASE) живут только в GPU: после пересоздания контекста их перечитываем из source.psd
+            runCatching { restorePsdTextures(pid) }.onFailure { Log.w("VT/Psd", "PSD textures not restored: ${it.message}") }
             if (projectId != pid) return@launch
             updateCells(_frame.value); updateTextFx(_frame.value); updateSymbols(_frame.value); updateVideoFrames(_frame.value)
             pushEvictable()
@@ -4079,6 +4081,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** При открытии проекта текстуры картинок и кадров видео создаются заново из файлов проекта. */
+    /**
+     * Текстуры PSD-слоёв сцены после пересоздания GL-контекста: тот же путь, что у открытия (loadTexture по
+     * assets/source.psd, масштаб от высоты документа). Без этого слои PSD оставались пустыми до переоткрытия проекта.
+     */
+    private suspend fun restorePsdTextures(pid: String) {
+        val sc = scene ?: return
+        val ids = com.vibetoon.domain.render.PsdTextureRestore.ids(sc.textureIds, MEDIA_ID_BASE)
+        if (ids.isEmpty()) return
+        val file = projects.assetFile(pid)
+        if (!file.isFile) return
+        withContext(decodeDispatcher) {
+            val doc = PsdNative.openDocument(file.absolutePath)
+            if (doc == 0L) { Log.w("VT/Psd", "PSD restore: document not opened"); return@withContext }
+            try {
+                val size = PsdNative.documentSize(doc)
+                val scale = minOf(1f, PREVIEW_HEIGHT / size[1].coerceAtLeast(1))
+                var loaded = 0
+                for (id in ids) if (PsdNative.loadTexture(doc, id, scale, MAX_TEX) > 0) loaded++
+                Log.i("VT/Psd", "PSD textures restored: $loaded of ${ids.size}")
+            } finally {
+                PsdNative.closeDocument(doc)
+            }
+        }
+        RenderHost.view?.requestRender()
+    }
+
     private suspend fun restoreMediaTextures(pid: String) = withContext(decodeDispatcher) {
         val measured = HashMap<Int, Pair<Float, Float>>()
         val visual = media.toList().filter { it.isVisual }
