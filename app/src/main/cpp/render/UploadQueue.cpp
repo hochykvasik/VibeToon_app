@@ -50,15 +50,15 @@ uint64_t ticket(int layerId) {
 bool pushIfCurrent(PendingUpload&& item, uint64_t t) {
     std::lock_guard<std::mutex> l(g_mu);
     if (currentTicket(item.layerId) != t) return false;
+    g_bytes += item.rgba.size();
     g_queue.push_back(std::move(item));
-    g_bytes += g_queue.back().rgba.size();
     return true;
 }
 
 void push(PendingUpload&& item) {
     std::lock_guard<std::mutex> l(g_mu);
+    g_bytes += item.rgba.size();
     g_queue.push_back(std::move(item));
-    g_bytes += g_queue.back().rgba.size();
 }
 
 bool pop(PendingUpload& out) {
@@ -84,8 +84,8 @@ bool popExcept(PendingUpload& out, int skipLayer) {
 
 void pushShadow(PendingUpload&& item) {
     std::lock_guard<std::mutex> l(g_mu);
+    g_bytes += item.rgba.size();
     g_shadow.push_back(std::move(item));
-    g_bytes += g_shadow.back().rgba.size();
 }
 
 bool popShadow(PendingUpload& out) {
