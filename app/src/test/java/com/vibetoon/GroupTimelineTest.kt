@@ -84,7 +84,9 @@ class GroupTimelineTest {
     }
 
     @Test
-    fun cutOnEdgeDoesNothing() {
-        assertTrue(GroupTimeline.cut(clips, listOf(2, 3), 30).isEmpty())
+    fun cutOnEdgeSkipsClipsWhereFrameIsOnBoundary() {
+        // кадр 30 - край плашки 2 (10..30): её не режем; внутри плашки 3 (20..40) - режем
+        val parts = GroupTimeline.cut(clips, listOf(2, 3), 30)
+        assertEquals(setOf(3), parts.keys)
     }
 }
