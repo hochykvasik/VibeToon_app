@@ -145,7 +145,8 @@ class Release0837Test {
         assertFalse(chk.contains(" -= "))
         assertFalse(chk.contains(".remove("))
         assertTrue(vm.contains("checkProjectIntegrity(\"backup\")"))
-        assertTrue(vm.contains("} else checkProjectIntegrity(\"open\")"))
+        // 4dad659: проверка на открытии - только если холст не сменился во время открытия (иначе данные чужие)
+        assertTrue(vm.contains("} else if (RenderHost.view === view) checkProjectIntegrity(\"open\")"))
     }
 
     @Test fun nextMediaIdSeesLayerOwnedData() {
