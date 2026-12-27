@@ -4202,4 +4202,6 @@
     <string name="ui_scales_timeline_thumbnails_and_row_h">按比例放大或缩小时间轴缩略图和行高，保留滚动位置和触控区域</string>
     <string name="ui_layer_choose_what_to_carry_over_to_t">图层“{}”——选择要带到副本中的内容：</string>
     <string name="ui_deformers_and_skinning_mesh_warp_pin">变形器和蒙皮（Mesh / 网格变形 / 图钉 / 骨骼）</string>
+    <string name="ui_keys_follow_folder">关键帧跟随文件夹</string>
+    <string name="ui_moving_and_stretching_a_folder_also_">移动或拉伸文件夹时，同时移动其图层的关键帧。关闭：关键帧保持原位，只移动片段</string>
 </resources>

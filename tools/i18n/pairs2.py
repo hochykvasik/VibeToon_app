@@ -3879,4 +3879,6 @@ Play тяжёлый для устройства: размытие и «Отго�
 Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем|Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets
 Слой «{}» — выберите, что перенести на копию:|Layer “{}” - choose what to carry over to the copy:
 Деформеры и скининг (Mesh / Warp / Пины / Кости)|Deformers and skinning (Mesh / Warp / Pins / Bones)
+Ключи вместе с папкой|Keys Follow Folder
+Перенос и растяжка папки двигают ключи её слоёв. Выкл.: ключи остаются на своих кадрах, двигаются только плашки|Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move
 """

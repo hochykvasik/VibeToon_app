@@ -4202,4 +4202,6 @@
     <string name="ui_scales_timeline_thumbnails_and_row_h">タイムラインのサムネイルと行の高さを比例して拡大・縮小し、スクロール位置とタップ範囲を維持します</string>
     <string name="ui_layer_choose_what_to_carry_over_to_t">レイヤー「{}」 - コピーに引き継ぐ内容を選択：</string>
     <string name="ui_deformers_and_skinning_mesh_warp_pin">デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）</string>
+    <string name="ui_keys_follow_folder">フォルダーに合わせてキーを移動</string>
+    <string name="ui_moving_and_stretching_a_folder_also_">フォルダーを移動・伸縮すると、中のレイヤーのキーも一緒に動きます。オフ：キーは元のフレームに残り、クリップだけ動きます</string>
 </resources>

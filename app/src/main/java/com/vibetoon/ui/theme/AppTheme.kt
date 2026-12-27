@@ -103,6 +103,9 @@ class AppSettings(context: Context) {
     fun savePlaybackAndDisplay() { p.edit().putBoolean("reset_frame_after_pause", resetFrameAfterPause).putBoolean("checker_thumbnails", checkerThumbnails).putBoolean("audio_while_scrubbing", audioWhileScrubbing).apply() }
     // Значения по умолчанию сохраняют прежнее поведение редактора.
     var autoKeyframes by mutableStateOf(p.getBoolean("auto_keyframes", false))
+    /** Таймлайн групп: перенос и растяжка папки двигают ключи её слоёв (по умолчанию - да, как раньше). */
+    var groupKeysFollow by mutableStateOf(p.getBoolean(com.vibetoon.domain.anim.GroupTimeline.KEYS_FOLLOW_PREF, com.vibetoon.domain.anim.GroupTimeline.KEYS_FOLLOW_DEFAULT))
+    fun saveGroupKeys() { p.edit().putBoolean(com.vibetoon.domain.anim.GroupTimeline.KEYS_FOLLOW_PREF, groupKeysFollow).apply() }
     var shapeAssist by mutableStateOf(p.getBoolean("shape_assist", false))
     var touchDetection by mutableStateOf(p.getBoolean("touch_detection", false))
     var doubleTapMultiSelect by mutableStateOf(p.getBoolean("double_tap_multi_select", false))
