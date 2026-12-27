@@ -4151,6 +4151,8 @@ Timeline thumbnail scale|时间轴缩略图比例
 Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|按比例放大或缩小时间轴缩略图和行高，保留滚动位置和触控区域
 Layer “{}” - choose what to carry over to the copy:|图层“{}”——选择要带到副本中的内容：
 Deformers and skinning (Mesh / Warp / Pins / Bones)|变形器和蒙皮（Mesh / 网格变形 / 图钉 / 骨骼）
+Keys Follow Folder|关键帧跟随文件夹
+Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move|移动或拉伸文件夹时，同时移动其图层的关键帧。关闭：关键帧保持原位，只移动片段
 """
 
 ZH_BY_RU = r"""

@@ -6416,6 +6416,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * показа всей группы с этой стороны. Край, отпущенный за содержимое, ворот не ставит; ворота, открытые с обеих
      * сторон, снимаются. Вся протяжка - одна запись Undo.
      */
+    /** Настройка таймлайна «Ключи вместе с папкой» (см. [com.vibetoon.domain.anim.GroupTimeline]). */
+    private fun groupKeysFollow(): Boolean = getApplication<Application>()
+        .getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
+        .getBoolean(com.vibetoon.domain.anim.GroupTimeline.KEYS_FOLLOW_PREF, com.vibetoon.domain.anim.GroupTimeline.KEYS_FOLLOW_DEFAULT)
+
     private fun dragGroupEdge(id: Int, start: Int, end: Int) {
         val (bars, content) = groupBarState()
         val shown = bars[id] ?: return
@@ -6437,10 +6442,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 origin.remember(groupRescaleClips(id))
                 // 0.8.37: ключи вложенных слоёв сдвигаются и масштабируются вместе с плашками (покадровые - по рисункам, не трогаются)
                 val keyLayers = scaled.keys.filter { k -> !isGroupLayer(k) && media.firstOrNull { it.id == k }?.cells.isNullOrEmpty() }
-                val snap = groupDragTracks?.first ?: tracksNow
-                val retimed = com.vibetoon.domain.anim.KeyFollow.rescaleLayers(snap, keyLayers, origin.start, origin.end, t[0], t[1])
-                if (retimed !== _animation.value.tracks) _animation.value = _animation.value.copy(tracks = retimed)
-                groupDragTracks = snap to _animation.value.tracks
+                // настройка «Ключи вместе с папкой» выключена: плашки меняются, ключи остаются на своих кадрах
+                if (groupKeysFollow()) {
+                    val snap = groupDragTracks?.first ?: tracksNow
+                    val retimed = com.vibetoon.domain.anim.KeyFollow.rescaleLayers(snap, keyLayers, origin.start, origin.end, t[0], t[1])
+                    if (retimed !== _animation.value.tracks) _animation.value = _animation.value.copy(tracks = retimed)
+                    groupDragTracks = snap to _animation.value.tracks
+                }
                 pushScene()
                 markDirty()
                 return

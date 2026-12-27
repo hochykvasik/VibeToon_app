@@ -4148,6 +4148,8 @@ Timeline thumbnail scale|タイムラインのサムネイル倍率
 Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|タイムラインのサムネイルと行の高さを比例して拡大・縮小し、スクロール位置とタップ範囲を維持します
 Layer “{}” - choose what to carry over to the copy:|レイヤー「{}」 - コピーに引き継ぐ内容を選択：
 Deformers and skinning (Mesh / Warp / Pins / Bones)|デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）
+Keys Follow Folder|フォルダーに合わせてキーを移動
+Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move|フォルダーを移動・伸縮すると、中のレイヤーのキーも一緒に動きます。オフ：キーは元のフレームに残り、クリップだけ動きます
 """
 
 JA_BY_RU = r"""

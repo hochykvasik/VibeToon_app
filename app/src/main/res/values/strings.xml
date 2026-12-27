@@ -4202,4 +4202,6 @@
     <string name="ui_scales_timeline_thumbnails_and_row_h">Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем</string>
     <string name="ui_layer_choose_what_to_carry_over_to_t">Слой «{}» — выберите, что перенести на копию:</string>
     <string name="ui_deformers_and_skinning_mesh_warp_pin">Деформеры и скининг (Mesh / Warp / Пины / Кости)</string>
+    <string name="ui_keys_follow_folder">Ключи вместе с папкой</string>
+    <string name="ui_moving_and_stretching_a_folder_also_">Перенос и растяжка папки двигают ключи её слоёв. Выкл.: ключи остаются на своих кадрах, двигаются только плашки</string>
 </resources>

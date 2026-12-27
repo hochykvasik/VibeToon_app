@@ -4202,4 +4202,6 @@
     <string name="ui_scales_timeline_thumbnails_and_row_h">Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets</string>
     <string name="ui_layer_choose_what_to_carry_over_to_t">Layer “{}” - choose what to carry over to the copy:</string>
     <string name="ui_deformers_and_skinning_mesh_warp_pin">Deformers and skinning (Mesh / Warp / Pins / Bones)</string>
+    <string name="ui_keys_follow_folder">Keys Follow Folder</string>
+    <string name="ui_moving_and_stretching_a_folder_also_">Moving and stretching a folder also move its layers\' keys. Off: keys stay on their frames, only the clips move</string>
 </resources>
