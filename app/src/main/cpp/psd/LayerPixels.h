@@ -40,11 +40,15 @@ inline void boxFilter(const uint8_t* const ch[4], int w, int h, int tw, int th, 
 inline void packLayer(const uint8_t* const ch[4], int w, int h, int tw, int th, uint8_t* rgba) {
     if (tw == w && th == h) {
         const size_t count = static_cast<size_t>(w) * h;
+        const uint8_t* r = ch[0];
+        const uint8_t* g = ch[1];
+        const uint8_t* b = ch[2];
+        const uint8_t* alpha = ch[3];
         for (size_t i = 0; i < count; ++i) {
-            const unsigned a = ch[3] ? ch[3][i] : 255u;
-            rgba[4 * i]     = static_cast<uint8_t>(ch[0][i] * a / 255u);
-            rgba[4 * i + 1] = static_cast<uint8_t>(ch[1][i] * a / 255u);
-            rgba[4 * i + 2] = static_cast<uint8_t>(ch[2][i] * a / 255u);
+            const unsigned a = alpha ? alpha[i] : 255u;
+            rgba[4 * i]     = static_cast<uint8_t>(r[i] * a / 255u);
+            rgba[4 * i + 1] = static_cast<uint8_t>(g[i] * a / 255u);
+            rgba[4 * i + 2] = static_cast<uint8_t>(b[i] * a / 255u);
             rgba[4 * i + 3] = static_cast<uint8_t>(a);
         }
         return;
