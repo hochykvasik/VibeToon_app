@@ -45,6 +45,21 @@ class PsdReloadTest {
         assertTrue(restore.contains("PsdReload.needsFullLoad(psdRef != null"))
     }
 
+    /** Выход из проекта во время PSD не оставляет «занято» для нового открытия; отменённый PSD не трогает сцену. */
+    @Test fun stalePsdJobIsCancelledNotSkipped() {
+        val vm = java.io.File("src/main/java/com/vibetoon/ui/MainViewModel.kt").readText()
+        val load = body(vm, "private fun loadPsd(")
+        assertTrue(load.contains("val ownBusy = psdJob?.isActive == true"))
+        assertTrue(load.contains("psdJob?.cancel()"))
+        assertTrue(load.contains("if (token == psdToken) psdLoaded()"))
+        val render = body(vm, "private suspend fun renderPsd(")
+        assertTrue(render.contains("ensureActive()"))
+        assertTrue(render.contains("catch (c: kotlinx.coroutines.CancellationException)"))
+        val restore = body(vm, "private suspend fun restorePsdTextures(")
+        assertTrue(restore.contains("if (projectId != pid) return"))
+        assertTrue(restore.contains("PsdReload.retryNeeded(ids.size, failed.size)"))
+    }
+
     private fun body(text: String, start: String): String {
         val s = text.substring(text.indexOf(start))
         return s.substring(0, s.indexOf("\n    }\n").let { if (it < 0) s.length else it })

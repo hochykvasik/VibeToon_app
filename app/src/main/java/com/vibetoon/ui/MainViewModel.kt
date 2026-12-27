@@ -659,26 +659,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * false при импорте нового PSD: id слоёв другие, прежняя анимация потеряла бы смысл.
      */
     private fun loadPsd(keepState: Boolean, source: suspend () -> Result<ParseSummary>) {
-        if (importJob?.isActive == true || _state.value == UiState.Loading || _state.value is UiState.Rendering) {
+        if (importJob?.isActive == true) {
+            Log.w("VT/Psd", "PSD load skipped: busy state=${_state.value}, import=true")
+            psdLoaded()
+            return
+        }
+        // Занятость от прежней PSD-задачи (выход в меню, повторный вход) не пропускает новый PSD: прежняя отменяется ниже.
+        // Раньше старый renderPsd продолжал писать Rendering после выхода, и открытие того же проекта молча оставалось без слоёв.
+        val ownBusy = psdJob?.isActive == true
+        if (!ownBusy && (_state.value == UiState.Loading || _state.value is UiState.Rendering)) {
             // раньше пропуск был беззвучным: PSD оставался без слоёв и без строк в логе
-            Log.w("VT/Psd", "PSD load skipped: busy state=${_state.value}, import=${importJob?.isActive == true}")
+            Log.w("VT/Psd", "PSD load skipped: busy state=${_state.value}, import=false")
             psdLoaded()
             return
         }
         // 0.8.37: вторая линия защиты - замена PSD (файл перезаписывается до разбора, история очищается) только в пустом проекте
         if (!keepState && !psdReplaceAllowed()) { Log.e("VT/Psd", "refused to replace PSD of a non-empty project"); psdLoaded(); return }
         pause()  // Choreographer - только с главного потока
+        psdJob?.cancel()   // прежний PSD (другой проект или повтор) уступает место новому
+        val token = ++psdToken
         _state.value = UiState.Loading
-        viewModelScope.launch {
+        psdJob = viewModelScope.launch {
             try {
                 source()
                     .onSuccess { renderPsd(it, keepState) }
-                    .onFailure { _state.value = UiState.Error(it.message ?: it.javaClass.simpleName) }
+                    .onFailure { if (token == psdToken) _state.value = UiState.Error(it.message ?: it.javaClass.simpleName) }
             } finally {
-                psdLoaded()
+                if (token == psdToken) psdLoaded()   // отменённый прежний PSD не сбрасывает состояние нового
             }
         }
     }
+
+    /** Задача разбора и загрузки PSD (см. [loadPsd]); [psdToken] отличает актуальный запрос от отменённого. */
+    private var psdJob: Job? = null
+    private var psdToken = 0
 
     /**
      * Спринт 48: PSD разобран (или не разобрался). Слои PSD - участники символов - теперь в списке слоёв: формы, снятые
@@ -1412,6 +1426,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun renderPsd(summary: ParseSummary, keepState: Boolean) = withContext(decodeDispatcher) {
         var doc = 0L
         try {
+            ensureActive()   // прежний проект закрыт или PSD заменён: сцену не трогаем
             doc = PsdNative.openDocument(summary.path)
             val size = PsdNative.documentSize(doc)
             psdW = size[0]
@@ -1456,6 +1471,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var dropped = 0   // -1: очередь отбросила текстуру (смена GL-контекста во время загрузки)
             val psdTextureIds = scene.textureIds.filter { it < MEDIA_ID_BASE }   // у медиа свой путь загрузки
             for ((i, id) in psdTextureIds.withIndex()) {
+                ensureActive()
                 val b = PsdNative.loadTexture(doc, id, scale, MAX_TEX)
                 if (b > 0) { bytes += b; loaded++ } else if (b < 0) dropped++
                 RenderHost.view?.requestRender()
@@ -1480,10 +1496,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Log.w("VT/Psd", "textures dropped: $dropped, restoring PSD textures again")
                 projectId?.let { pid -> viewModelScope.launch { restorePsdTextures(pid) } }
             }
+            ensureActive()
             val note = psdExtrasNote.also { psdExtrasNote = null }
             _state.value = if (note != null) UiState.Message(note) else UiState.Success(summary.layers.size, summary.millis, loaded, bytes / 1048576f)
             psdRef = PsdRef("assets/source.psd", summary.name, psdW, psdH)
             markDirty()
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c   // отмена (выход, новый PSD) - не ошибка
         } catch (t: Throwable) {
             Log.e("VT/Psd", "render failed", t)
             _state.value = UiState.Error(t.message ?: t.javaClass.simpleName)
@@ -4116,6 +4135,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val ids = com.vibetoon.domain.render.PsdTextureRestore.ids(sc?.textureIds ?: IntArray(0), MEDIA_ID_BASE)
         if (ids.isEmpty()) return   // проекта без PSD
+        if (projectId != pid) return   // проект сменился, пока шло восстановление
         val file = projects.assetFile(pid)
         if (!file.isFile) { Log.w("VT/Psd", "PSD restore skipped: no source.psd"); return }
         withContext(decodeDispatcher) {
@@ -4125,7 +4145,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val size = PsdNative.documentSize(doc)
                 val scale = minOf(1f, PREVIEW_HEIGHT / size[1].coerceAtLeast(1))
                 var loaded = 0
-                for (id in ids) if (PsdNative.loadTexture(doc, id, scale, MAX_TEX) > 0) loaded++
+                val failed = ArrayList<Int>()
+                for (id in ids) {
+                    val b = PsdNative.loadTexture(doc, id, scale, MAX_TEX)
+                    if (b > 0) loaded++ else if (b < 0) failed += id
+                }
+                // отброшенные очередью (смена контекста во время загрузки) - один повтор по тем же слоям, пока проект на месте
+                if (com.vibetoon.domain.render.PsdReload.retryNeeded(ids.size, failed.size) && projectId == pid) {
+                    Log.w("VT/Psd", "PSD restore: dropped ${failed.size}, retrying")
+                    for (id in failed) if (PsdNative.loadTexture(doc, id, scale, MAX_TEX) > 0) loaded++
+                }
                 Log.i("VT/Psd", "PSD textures restored: $loaded of ${ids.size}")
             } finally {
                 PsdNative.closeDocument(doc)
