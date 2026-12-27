@@ -40,6 +40,8 @@ jobs:
         run: |
           g++ -std=c++17 -pthread -I app/src/main/cpp app/src/test/cpp/UploadQueueTest.cpp app/src/main/cpp/render/UploadQueue.cpp -o /tmp/vibetoon-upload-queue-test
           /tmp/vibetoon-upload-queue-test
+          g++ -std=c++17 -Wall -Wextra -I app/src/main/cpp app/src/test/cpp/LayerPixelsTest.cpp -o /tmp/vibetoon-layer-pixels-test
+          /tmp/vibetoon-layer-pixels-test
           g++ -std=c++17 -I app/src/main/cpp app/src/test/cpp/LayerBoundsTest.cpp -o /tmp/vibetoon-layer-bounds-test
           /tmp/vibetoon-layer-bounds-test
           g++ -std=c++17 -I app/src/main/cpp app/src/test/cpp/FxCachePolicyTest.cpp -o /tmp/vibetoon-fx-cache-test
