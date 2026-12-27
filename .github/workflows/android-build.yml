@@ -11,6 +11,7 @@ on:
       - arena/a484ecf8-vibetoon-app
       - arena/7cc6e9ee-vibetoon-app
       - arena/c8a12f61-vibetoon-app
+      - arena/7ca37d15-vibetoon-app
       - main
     # спринт 58: тег vX.Y.Z[-суффикс] на коммите main - сборка, тесты и GitHub Release с APK
     tags:
@@ -108,7 +109,7 @@ jobs:
           for i in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends g++-multilib > /dev/null && break; sleep 10; done
           F32="-m32 -msse2 -mfpmath=sse -std=c++17 -Wall -Wextra -I app/src/main/cpp"
           fail=0
-          for t in SamplingPolicyTest TextureBudgetPolicyTest PlaybackScalePolicyTest PaintBackupPolicyTest UploadBufferPolicyTest LivePatchPolicyTest PackPolicyTest MeshPackPolicyTest UploadVerifyPolicyTest CropPolicyTest MeshUploadPolicyTest LayerBoundsTest PaintClipPolicyTest BrushExtPolicyTest UploadBudgetPolicyTest; do
+          for t in SamplingPolicyTest TextureBudgetPolicyTest PlaybackScalePolicyTest PaintBackupPolicyTest UploadBufferPolicyTest LivePatchPolicyTest PackPolicyTest MeshPackPolicyTest UploadVerifyPolicyTest CropPolicyTest MeshUploadPolicyTest LayerBoundsTest PaintClipPolicyTest BrushExtPolicyTest UploadBudgetPolicyTest LayerPixelsTest; do
             g++ $F32 app/src/test/cpp/$t.cpp -o /tmp/vt32-$t || { echo "::error::32-bit build failed: $t"; fail=1; continue; }
             out=$(/tmp/vt32-$t 2>&1) || { echo "::error::32-bit test failed: $t: $(echo "$out" | tail -2 | tr '\n' ' ')"; fail=1; }
           done

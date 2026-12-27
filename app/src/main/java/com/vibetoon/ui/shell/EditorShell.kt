@@ -189,7 +189,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
         if (placeImage != null) { if (drawOn) tool = ToolId.TRANSFORM.name; vm.consumePlaceImage() }
     }
     var showExportChooser by remember { mutableStateOf(false) }
-    var color by remember { mutableStateOf(0xFFE53935L) }
+    // Цвет берётся из активной кисти (восстановлена из настроек), а не из красного по умолчанию: иначе на входе в редактор
+    // LaunchedEffect(color) ставил красный и через 400 мс записывал его в настройки поверх сохранённого цвета.
+    var color by remember { mutableStateOf(vm.brush.value.color.toLong() and 0xFFFFFFFFL) }
     var frameXfPending by remember { mutableStateOf(false) }   // 0.8.32: рамка кадра - после смены инструмента на «Выделение»
     // 0.8.32: непрозрачность кисти - в окне цвета (строка «α %»), как в ibisPaint
     val brushForColor by vm.brush.collectAsStateWithLifecycle()

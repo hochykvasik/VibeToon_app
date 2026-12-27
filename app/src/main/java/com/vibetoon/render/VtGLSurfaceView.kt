@@ -536,6 +536,8 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
             synchronized(exportLock) { surfacePaused = false }
             backgroundUnavailable = false
         }
+        // RENDERMODE_WHEN_DIRTY: без запроса после возврата (recents) кадр не перерисуется до первого касания - застывшая картинка.
+        requestRender()
     }
 
     override fun surfaceCreated(holder: android.view.SurfaceHolder) = transition { super.surfaceCreated(holder) }
