@@ -1366,7 +1366,7 @@ fun TimelinePanel(
                                           liveDuration = r?.takeIf { it.size >= 6 }?.let { vm.previewCellResizeDuration(it[0], it[1], it[4], it[5]) }
                                       },
                                           onLong = { cellLongAt[0] = android.os.SystemClock.uptimeMillis(); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }) { cellDrag = it })
-                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, movable = !r.isGroup, cellOwns = if (cellDragOn) spansNow else null, guard = clipGuardNow, onArm = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
+                                .clipGestures(l.id, frameWPx, clipNow, isSelNow, vm, movable = true, cellOwns = if (cellDragOn) spansNow else null, guard = clipGuardNow, onArm = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }, scope = keyScope, hScroll = hScroll, viewportPx = { viewportPx })
                                 .background(
                                     when {
                                         isSel -> accent.copy(alpha = 0.12f)

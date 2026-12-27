@@ -4153,6 +4153,14 @@ Layer “{}” - choose what to carry over to the copy:|图层“{}”——选�
 Deformers and skinning (Mesh / Warp / Pins / Bones)|变形器和蒙皮（Mesh / 网格变形 / 图钉 / 骨骼）
 Keys Follow Folder|关键帧跟随文件夹
 Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move|移动或拉伸文件夹时，同时移动其图层的关键帧。关闭：关键帧保持原位，只移动片段
+Duplicate folder|复制文件夹
+The folder and all its contents: nested folders, layers, drawings and PSD children. Choose a copy option:|文件夹及其全部内容：子文件夹、图层、绘图和 PSD 子图层。请选择复制方式：
+Layers only|仅图层
+Keep animation and physics|保留动画和物理
+Folder duplicated|文件夹已复制
+Folder duplicated without animation|文件夹已复制（不含动画）
+PSD layers of the folder copy added|文件夹副本的 PSD 图层已添加
+Some PSD layers of the folder were not copied|部分 PSD 图层未能复制
 """
 
 ZH_BY_RU = r"""

@@ -4204,4 +4204,12 @@
     <string name="ui_deformers_and_skinning_mesh_warp_pin">デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）</string>
     <string name="ui_keys_follow_folder">フォルダーに合わせてキーを移動</string>
     <string name="ui_moving_and_stretching_a_folder_also_">フォルダーを移動・伸縮すると、中のレイヤーのキーも一緒に動きます。オフ：キーは元のフレームに残り、クリップだけ動きます</string>
+    <string name="ui_duplicate_folder">フォルダを複製</string>
+    <string name="ui_the_folder_and_all_its_contents_nest">フォルダとその中身すべて（サブフォルダ、レイヤー、ドローイング、PSDの子レイヤー）。複製方法を選んでください:</string>
+    <string name="ui_layers_only">レイヤーのみ</string>
+    <string name="ui_keep_animation_and_physics">アニメーションと物理を保持</string>
+    <string name="ui_folder_duplicated">フォルダを複製しました</string>
+    <string name="ui_folder_duplicated_without_animation">フォルダを複製しました（アニメーションなし）</string>
+    <string name="ui_psd_layers_of_the_folder_copy_added">フォルダ複製のPSDレイヤーを追加しました</string>
+    <string name="ui_some_psd_layers_of_the_folder_were_n">一部のPSDレイヤーをコピーできませんでした</string>
 </resources>

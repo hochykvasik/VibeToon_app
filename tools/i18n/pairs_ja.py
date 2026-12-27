@@ -4150,6 +4150,14 @@ Layer “{}” - choose what to carry over to the copy:|レイヤー「{}」 - �
 Deformers and skinning (Mesh / Warp / Pins / Bones)|デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）
 Keys Follow Folder|フォルダーに合わせてキーを移動
 Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move|フォルダーを移動・伸縮すると、中のレイヤーのキーも一緒に動きます。オフ：キーは元のフレームに残り、クリップだけ動きます
+Duplicate folder|フォルダを複製
+The folder and all its contents: nested folders, layers, drawings and PSD children. Choose a copy option:|フォルダとその中身すべて（サブフォルダ、レイヤー、ドローイング、PSDの子レイヤー）。複製方法を選んでください:
+Layers only|レイヤーのみ
+Keep animation and physics|アニメーションと物理を保持
+Folder duplicated|フォルダを複製しました
+Folder duplicated without animation|フォルダを複製しました（アニメーションなし）
+PSD layers of the folder copy added|フォルダ複製のPSDレイヤーを追加しました
+Some PSD layers of the folder were not copied|一部のPSDレイヤーをコピーできませんでした
 """
 
 JA_BY_RU = r"""

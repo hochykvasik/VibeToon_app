@@ -3881,4 +3881,12 @@ Play тяжёлый для устройства: размытие и «Отго�
 Деформеры и скининг (Mesh / Warp / Пины / Кости)|Deformers and skinning (Mesh / Warp / Pins / Bones)
 Ключи вместе с папкой|Keys Follow Folder
 Перенос и растяжка папки двигают ключи её слоёв. Выкл.: ключи остаются на своих кадрах, двигаются только плашки|Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move
+Дублировать папку|Duplicate folder
+Папка и всё её содержимое: вложенные папки, слои, рисунки и PSD-дети. Выберите вариант копии:|The folder and all its contents: nested folders, layers, drawings and PSD children. Choose a copy option:
+Только слои|Layers only
+Сохранять анимацию и физику|Keep animation and physics
+Папка продублирована|Folder duplicated
+Папка продублирована без анимации|Folder duplicated without animation
+PSD-слои папки-копии добавлены|PSD layers of the folder copy added
+Часть PSD-слоёв папки не скопирована|Some PSD layers of the folder were not copied
 """
