@@ -4086,11 +4086,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * assets/source.psd, масштаб от высоты документа). Без этого слои PSD оставались пустыми до переоткрытия проекта.
      */
     private suspend fun restorePsdTextures(pid: String) {
-        val sc = scene ?: return
+        // Каждый ранний выход пишет причину: в логе после возврата из recents раньше не было ни одной строки VT/Psd
+        val sc = scene ?: run { Log.w("VT/Psd", "PSD restore skipped: no scene"); return }
         val ids = com.vibetoon.domain.render.PsdTextureRestore.ids(sc.textureIds, MEDIA_ID_BASE)
-        if (ids.isEmpty()) return
+        if (ids.isEmpty()) { Log.i("VT/Psd", "PSD restore skipped: no PSD layers in scene (${sc.textureIds.size} ids)"); return }
         val file = projects.assetFile(pid)
-        if (!file.isFile) return
+        if (!file.isFile) { Log.w("VT/Psd", "PSD restore skipped: no source.psd"); return }
         withContext(decodeDispatcher) {
             val doc = PsdNative.openDocument(file.absolutePath)
             if (doc == 0L) { Log.w("VT/Psd", "PSD restore: document not opened"); return@withContext }
@@ -4509,11 +4510,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleSelect(id: Int) {
         multiMode = true
         val cur = _selection.value
+        // Папка выделяется вместе со всем содержимым (как в Krita), раскрыта она или свёрнута
+        val unit = com.vibetoon.domain.model.GroupSelection.withContents(id, layers.associate { it.id to it.parentId }, BONE_ID_BASE)
         if (id in cur) {
-            val next = cur - id
+            val next = LinkedHashSet(cur).apply { removeAll(unit) }
             applySelection(next, next.lastOrNull())
         } else {
-            applySelection(cur + id, id)
+            applySelection(cur + unit, id)
         }
     }
 
@@ -6796,7 +6799,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val item = media.firstOrNull { it.id == id }
         // спринт 50: слой PSD дублируется копией его пикселей (с правками кистью) в новый слой-картинку
         if (item == null && id < MEDIA_ID_BASE && layers.any { it.id == id && it.kind == LayerKind.LAYER && !it.isEmpty }) { psdDupOpts = opts; duplicatePsdLayer(id, above, withAnimation); return }
-        if (item == null || !item.isVisual) { _state.value = UiState.Message("Дублировать можно картинки, видео, текст, рисунки и слои PSD"); return }
+        // Папка (GROUP) раньше копировалась как медиа: появлялась пустая папка без детей, ключей и regroup-связей.
+        // До полного поддерева-дубля папка отказывается с тем же сообщением, что и для неподдерживаемых слоёв.
+        if (item == null || !item.isVisual || item.kind == MediaKind.GROUP) { _state.value = UiState.Message("Дублировать можно картинки, видео, текст, рисунки и слои PSD"); return }
         if (item.kind == MediaKind.BONES) { _state.value = UiState.Message("Слой костей не дублируется: создайте новый и нарисуйте кости"); return }
         checkpoint("dup", force = true)
         val newId = nextMediaId()
