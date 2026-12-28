@@ -4161,6 +4161,9 @@ Folder duplicated|文件夹已复制
 Folder duplicated without animation|文件夹已复制（不含动画）
 PSD layers of the folder copy added|文件夹副本的 PSD 图层已添加
 Some PSD layers of the folder were not copied|部分 PSD 图层未能复制
+What the controller records|2D 控制器记录的内容
+One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale and rotation of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Opacity is not recorded into the key yet: set it with ordinary layer keys. Physics is in the next lesson.|一次「ADD KEY」会记录所有绑定到控制器的内容：网格形状和图钉，图层或骨骼在画布上的位置、缩放和旋转（控制器打开时使用“变换”工具），以及图层和组的 Warp 与透视。不透明度暂时不会记录到关键帧中：请使用普通的图层关键帧设置。物理将在下一课介绍。
+Warp/Perspective: select one layer. A bone or several layers at once are not supported|Warp/透视：请选择一个图层。不支持骨骼或同时选择多个图层
 """
 
 ZH_BY_RU = r"""

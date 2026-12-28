@@ -527,11 +527,26 @@ private:
     int snapCreated_ = 0;
     GLuint snapBackdropTex_ = 0, snapBackdropFbo_ = 0;
     int snapW_ = 0, snapH_ = 0;                  // размер, для которого отложены цели снимка
+    // P1 (экспорт в Surface): пул FBO редактора откладывается на время экспорта (без пересоздания 3200x2136 при входе и
+    // выходе), пул экспорта одного размера переживает экспорт и переиспользуется следующим. Группы и кэш эффектов не
+    // откладываются: их содержимое относится к сцене экспорта.
+    std::vector<Fbo> edPool_;                    // пул редактора, отложенный на время экспорта
+    int edCreated_ = 0;
+    GLuint edBackdropTex_ = 0, edBackdropFbo_ = 0;
+    bool edStashed_ = false;                     // пул редактора сейчас отложен (между beginExport и endExport)
+    std::vector<Fbo> expPool_;                   // пул экспорта, оставленный до следующего экспорта того же размера
+    int expCreated_ = 0;
+    GLuint expBackdropTex_ = 0, expBackdropFbo_ = 0;
+    int expW_ = 0, expH_ = 0;                    // размер, для которого оставлен пул экспорта
+    bool exportSizing_ = false;                  // setViewport из beginExport/endExport: цели экспорта не освобождаются
     GLuint readTex_ = 0, readFbo_ = 0;           // цель readback (текстура + FBO) размера readW_ x readH_
     int readW_ = 0, readH_ = 0;
     bool ensureReadTarget(int w, int h);         // false - цель неполная, освобождена
     void releaseReadTarget();
     void releaseSnapCache();                     // удалить отложенные цели снимка (конец экспорта, смена размера, release)
+    void stashEditorTargets(int w, int h);       // P1: пул редактора - в сторону, пул экспорта нужного размера - в работу
+    void storeExportTargets();                   // P1: пул экспорта - в кэш, пул редактора - обратно
+    void releaseExportCache();                   // удалить кэш пула экспорта (смена размера, release, потеря контекста)
     // Кадр редактора рисуется сюда и в конце копируется на окно (из оконной поверхности ничего не читаем).
     GLuint editorTex_ = 0, editorFbo_ = 0;
     int editorW_ = 0, editorH_ = 0;

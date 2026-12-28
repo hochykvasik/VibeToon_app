@@ -924,6 +924,9 @@ int Renderer::initGL() {
     fboCreated_ = 0;
     backdropTex_ = backdropFbo_ = 0;
     snapPool_.clear(); snapCreated_ = 0; snapBackdropTex_ = snapBackdropFbo_ = 0;   // P1: цели снимка - чужие id, не удаляем
+    // P1 экспорт: отложенные пулы редактора и экспорта - тоже чужие id (контекст потерян), не удаляем
+    edPool_.clear(); edCreated_ = 0; edBackdropTex_ = edBackdropFbo_ = 0; edStashed_ = false;
+    expPool_.clear(); expCreated_ = 0; expBackdropTex_ = expBackdropFbo_ = 0; expW_ = expH_ = 0;
     readTex_ = readFbo_ = 0; readW_ = readH_ = 0; snapW_ = snapH_ = 0; snapshotActive_ = false;
     // рисование: id объектов прошлого контекста недействительны
     progDab_ = dabVao_ = dabVbo_ = dabLinkVao_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
@@ -950,7 +953,7 @@ void Renderer::setViewport(int width, int height) {
     const int h = height > 0 ? height : 1;
     // FBO привязаны к размеру экрана. Кэш эффектов сбрасываем при ЛЮБОМ вызове (и том же размере):
     // поверхность пересоздана, старые экранные рамки кэша могут не соответствовать новому кадру.
-    if (w != width_ || h != height_) { if (!snapshotActive_) releaseTargets(); releaseEditorTarget(); }
+    if (w != width_ || h != height_) { if (!snapshotActive_ && !exportSizing_) releaseTargets(); releaseEditorTarget(); }
     dropFxCache();
     bumpEpoch();
     width_ = w;
@@ -966,8 +969,12 @@ void Renderer::beginExport(int width, int height) {
     savedRotDeg_ = rotDeg_; savedFlipX_ = flipX_; savedFlipY_ = flipY_;
     exportMode_ = true;
     zoom_ = 1.f; panX_ = panY_ = 0.f; rotDeg_ = 0.f; flipX_ = flipY_ = false;
-    if (!snapshotActive_) releaseTargets();  // свежие FBO/подложка под размер экспорта: никаких stale-целей редактора
+    // P1: пул редактора откладывается (без пересоздания FBO редактора на входе и выходе), пул экспорта нужного размера
+    // переиспользуется; группы и эффекты редактора по-прежнему сбрасываются - их содержимое относится к сцене редактора.
+    if (!snapshotActive_) stashEditorTargets(width, height);
+    exportSizing_ = true;
     setViewport(width, height);
+    exportSizing_ = false;
     // Экспорт в Surface кодека: рисуем в FBO (blit FBO->FBO надёжен), затем blit на поверхность.
     // Blit ИЗ window surface ненадёжен на части драйверов и давал артефакт «мини-копия холста».
     if (screenFbo_ == 0 && width > 0 && height > 0) {
@@ -1213,7 +1220,11 @@ void Renderer::endExport() {
     }
     zoom_ = savedZoom_; panX_ = savedPanX_; panY_ = savedPanY_;
     rotDeg_ = savedRotDeg_; flipX_ = savedFlipX_; flipY_ = savedFlipY_;
+    // P1: пул экспорта (размер width_ до возврата) остаётся для следующего экспорта, пул редактора возвращается
+    if (!snapshotActive_) storeExportTargets();
+    exportSizing_ = true;
     setViewport(savedW_, savedH_);
+    exportSizing_ = false;
 }
 
 void Renderer::setCanvas(int width, int height) {
@@ -2173,6 +2184,15 @@ void Renderer::releaseFbo(const Fbo& f) { fboPool_.push_back(f); }
 
 void Renderer::releaseTargets() {
     dropGroupCache();   // FBO кэша групп - экранного размера, как и пул
+    releaseExportCache();
+    if (edStashed_) {   // редактор отложил пул на время экспорта, экспорт прерван освобождением целей
+        for (const Fbo& f : edPool_) { glDeleteFramebuffers(1, &f.fbo); glDeleteTextures(1, &f.tex); }
+        edPool_.clear(); edCreated_ = 0;
+        if (edBackdropFbo_) glDeleteFramebuffers(1, &edBackdropFbo_);
+        if (edBackdropTex_) glDeleteTextures(1, &edBackdropTex_);
+        edBackdropFbo_ = edBackdropTex_ = 0;
+        edStashed_ = false;
+    }
     for (const Fbo& f : fboPool_) {
         glDeleteFramebuffers(1, &f.fbo);
         glDeleteTextures(1, &f.tex);
@@ -2204,6 +2224,51 @@ bool Renderer::ensureReadTarget(int w, int h) {
     readW_ = w; readH_ = h;
     LOGI("readback target created %dx%d (reused for later captures of this size)", w, h);
     return true;
+}
+
+// P1 экспорт: пул редактора уходит в сторону на время экспорта. Пул экспорта нужного размера (оставленный прошлым
+// экспортом) становится рабочим пулом; при другом размере он удаляется. Группы редактора сбрасываются как и раньше.
+void Renderer::stashEditorTargets(int w, int h) {
+    if (edStashed_) return;
+    dropGroupCache();
+    edPool_ = std::move(fboPool_); fboPool_.clear();
+    edCreated_ = fboCreated_;
+    edBackdropTex_ = backdropTex_; edBackdropFbo_ = backdropFbo_;
+    fboPool_.clear(); fboCreated_ = 0; backdropTex_ = backdropFbo_ = 0;
+    if (expW_ == w && expH_ == h) {
+        fboPool_ = std::move(expPool_); expPool_.clear();
+        fboCreated_ = expCreated_;
+        backdropTex_ = expBackdropTex_; backdropFbo_ = expBackdropFbo_;
+        expCreated_ = 0; expBackdropTex_ = expBackdropFbo_ = 0;
+    } else {
+        releaseExportCache();
+    }
+    edStashed_ = true;
+}
+
+void Renderer::storeExportTargets() {
+    if (!edStashed_) return;   // редактор не отложен (экспорт прерван освобождением целей) - пул не сохраняем
+    dropGroupCache();          // группы экспорта не переиспользуются (их содержимое относится к кадру экспорта)
+    releaseExportCache();      // старый кэш уже пуст (его пул взят в работу), но размеры могли измениться
+    expPool_ = std::move(fboPool_); fboPool_.clear();
+    expCreated_ = fboCreated_;
+    expBackdropTex_ = backdropTex_; expBackdropFbo_ = backdropFbo_;
+    expW_ = width_; expH_ = height_;
+    fboCreated_ = edCreated_;
+    fboPool_ = std::move(edPool_); edPool_.clear();
+    backdropTex_ = edBackdropTex_; backdropFbo_ = edBackdropFbo_;
+    edBackdropTex_ = edBackdropFbo_ = 0; edCreated_ = 0;
+    edStashed_ = false;
+}
+
+void Renderer::releaseExportCache() {
+    for (const Fbo& f : expPool_) { glDeleteFramebuffers(1, &f.fbo); glDeleteTextures(1, &f.tex); }
+    expPool_.clear();
+    expCreated_ = 0;
+    if (expBackdropFbo_) glDeleteFramebuffers(1, &expBackdropFbo_);
+    if (expBackdropTex_) glDeleteTextures(1, &expBackdropTex_);
+    expBackdropFbo_ = expBackdropTex_ = 0;
+    expW_ = expH_ = 0;
 }
 
 void Renderer::releaseSnapCache() {
