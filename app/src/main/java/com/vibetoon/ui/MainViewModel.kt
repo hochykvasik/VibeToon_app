@@ -17321,6 +17321,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (animated) copyEffectTracks(from, to)
         }
         if (copyDef) cloneDeformers(from, to, animated)
+        // 0.9.0: незаписанная трансформация и Warp/Perspective контроллера переходят на копию (вид как у источника)
+        if (copyDef) base.putAll(com.vibetoon.domain.anim.LayerClone.pending(from, to, base, k))
         val props = (if (psd) layerPropsOf(from) else layerProps[from])
             ?.copy(name = null, mask = -1, maskInvert = false, maskOff = false, path = -1, pathOrient = false, locked = false)
         if (props != null && props != LayerProps()) setProps(layerProps + (to to props))
@@ -21824,7 +21826,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun padAddKey(only: Int? = null) {
         val p0 = padActiveNow() ?: run { Log.i("VT/Pad", "padAddKey: exit - no active mesh/controller (only=$only)"); padMsg(padStatus(null)); return }
-        if (padPlayBlocked()) { Log.i("VT/Pad", "padAddKey: exit - Play running"); return }
+        if (padPlayBlocked()) { Log.i("VT/Pad", "padAddKey: exit - Play running"); padMsg("Остановите воспроизведение: ключ пишется при остановке"); return }
         closeMeshGesture()
         val ctx = padCtx()
         // 0.8.15: первый ключ - сразу, без правки сетки: нет привязанных слоёв с сеткой - привязываются выделенные
@@ -21846,7 +21848,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else com.vibetoon.domain.anim.PadStudio.bake(p, set, ctx, base, _animation.value, f, _fx.value, only, xfPending = xfp, defPending = dfp, extraBind = grp)
         if (b == null) {
             Log.w("VT/Pad", "padAddKey: bake returned null (ctx=${ctx.size}, xf=${xfp.size}, def=${dfp.size}, grp=${grp.size}, only=$only, status=${padStatus(p)})")
-            padMsg(padStatus(p)); return
+            // 0.9.0: причина отказа, а не старый баннер «ADD KEY запишет» - незаписанная правка остаётся, но её видно, куда ставить точку
+            padMsg(if (com.vibetoon.domain.anim.PadStudio.keySpot(p, f) == null) PAD_OFF_NODE else PAD_NOWHERE); return
         }
         val had = !b.refined && !b.snapped && p.isKeyed(b.node)
         checkpoint("pad-key", force = true)
@@ -21912,11 +21915,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         padMsg("Ключ формы удалён")
     }
 
+    /** 0.9.0: тексты отказа ADD KEY (переводятся через tools/i18n). */
+    private val PAD_OFF_NODE = "Точка не стоит на узле: сдвиньте её на узел, и ADD KEY запишет правку"
+    private val PAD_NOWHERE = "Некуда записать: нет привязанного слоя с сеткой или правкой"
+
     /** Подсказка панели: что мешает контроллеру работать или что делать дальше. */
     fun padStatus(p: com.vibetoon.domain.anim.ParamPad?): String {
         if (p == null) return if (_pads.value.isEmpty()) "Нет контроллеров: ≡ → «Новый контроллер»" else "Выберите контроллер"
         // 0.8.12: слой сдвинут/повёрнут «Трансформацией» при открытом контроллере - ADD KEY запишет (и привяжет слой сам)
         val defLoose = padDefPendingMap().keys
+        val xfLooseAny = padXfPendingMap().isNotEmpty()
+        // 0.9.0: баннер «Незаписанные…» обещает запись, которой нет, пока точка не на узле - говорим об этом
+        if ((defLoose.isNotEmpty() || xfLooseAny) && com.vibetoon.domain.anim.PadStudio.keySpot(p, _frame.value) == null) return PAD_OFF_NODE
         if (defLoose.isNotEmpty()) return "Незаписанные Warp/Perspective: ${defLoose.joinToString(", ") { "«${layerName(it)}»" }}. ADD KEY запишет их в узел точки"
         val xfLoose = padXfPendingMap().keys
         if (xfLoose.isNotEmpty()) return "Незаписанная трансформация слоёв: ${xfLoose.joinToString(", ") { "«${layerName(it)}»" }}. ADD KEY запишет её в узел точки"

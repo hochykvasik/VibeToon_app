@@ -3535,6 +3535,13 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Физика: нет входного контроллера" to R.string.ui_physics_no_input_controller,
     "Верх площадки = вверх (+Y), угол = сумма осей; минус - отражение" to R.string.ui_top_of_the_pad_up_y_a_corner_sum_of_,
     "Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются" to R.string.ui_a_physics_group_links_an_input_contr,
+    "Остановите воспроизведение: ключ пишется при остановке" to R.string.ui_stop_playback_first_the_key_is_recor,
+    "Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб, поворот и прозрачность (opacity) слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Физика ключей не пишет: она качает уже записанное." to R.string.ui_one_add_key_records_everything_bound,
+    "Куда пишется правка" to R.string.ui_where_the_edit_is_recorded,
+    "Пока окно 2D-контроллера открыто, любая правка - кости, сетка, Warp, перспектива, трансформация - копится в контроллере и ждёт «ADD KEY». Когда окно полностью закрыто (не свёрнуто и не спрятано у края экрана), та же правка сразу пишется на таймлайн в выбранный кадр." to R.string.ui_while_the_2d_controller_window_is_op,
+    "Баннер «Незаписанные…» значит, что правка ждёт «ADD KEY». Если ключ не записался, точка стоит не на узле: сдвиньте её на узел." to R.string.ui_the_unrecorded_banner_means_the_edit,
+    "Точка не стоит на узле: сдвиньте её на узел, и ADD KEY запишет правку" to R.string.ui_the_point_is_not_on_a_node_move_it_o,
+    "Некуда записать: нет привязанного слоя с сеткой или правкой" to R.string.ui_nothing_to_record_to_no_bound_layer_,
     "Warp/Perspective и трансформация" to R.string.ui_warp_perspective_and_transform,
     "Звеньев" to R.string.ui_segments_2,
     "Выберите контроллер входа на вкладке «Вход»" to R.string.ui_choose_the_input_controller_on_the_i,
@@ -3620,6 +3627,9 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Имя группы физики" to R.string.ui_physics_group_name,
     "Удалить группу физики?" to R.string.ui_delete_physics_group_2,
     "Звенья, выходы и «Дыхание» группы будут удалены. Отменить можно через Undo." to R.string.ui_the_group_s_segments_outputs_and_bre,
+)
+
+private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Меню группы" to R.string.ui_group_menu,
     "Выходов" to R.string.ui_outputs_2,
     "Без шва на стыке цикла" to R.string.ui_seamless_loop,
@@ -3627,9 +3637,6 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Скорость - как задана" to R.string.ui_speed_as_set,
     "Элементы" to R.string.ui_elements,
     "Элемент" to R.string.ui_element,
-)
-
-private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Библиотека элементов" to R.string.ui_element_library,
     "Создать элемент" to R.string.ui_create_element,
     "Импорт (.vtelem)" to R.string.ui_import_vtelem,
@@ -3793,7 +3800,7 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "PSD-слои папки-копии добавлены" to R.string.ui_psd_layers_of_the_folder_copy_added,
     "Часть PSD-слоёв папки не скопирована" to R.string.ui_some_psd_layers_of_the_folder_were_n,
     "Что записывает контроллер" to R.string.ui_what_the_controller_records,
-    "Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб и поворот слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Прозрачность в ключ пока не пишется: задавайте её обычными ключами слоя. Физика - в следующем уроке." to R.string.ui_one_add_key_records_everything_bound,
+    "Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб и поворот слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Прозрачность в ключ пока не пишется: задавайте её обычными ключами слоя. Физика - в следующем уроке." to R.string.ui_one_add_key_records_everything_bound_2,
     "Деформация: выделите один слой. Кость и несколько слоёв сразу не поддерживаются" to R.string.ui_warp_perspective_select_one_layer_a_,
 )
 
@@ -4253,7 +4260,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7530).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7544).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

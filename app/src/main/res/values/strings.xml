@@ -3932,6 +3932,13 @@
     <string name="ui_a_physics_group_links_an_input_contr">Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются</string>
     <string name="ui_warp_perspective_recorded_into_the_n">Warp/Perspective записаны в ключ узла: слоёв и групп {}</string>
     <string name="ui_unrecorded_warp_perspective_add_key_">Незаписанные Warp/Perspective: {}. ADD KEY запишет их в узел точки</string>
+    <string name="ui_stop_playback_first_the_key_is_recor">Остановите воспроизведение: ключ пишется при остановке</string>
+    <string name="ui_one_add_key_records_everything_bound">Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб, поворот и прозрачность (opacity) слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Физика ключей не пишет: она качает уже записанное.</string>
+    <string name="ui_where_the_edit_is_recorded">Куда пишется правка</string>
+    <string name="ui_while_the_2d_controller_window_is_op">Пока окно 2D-контроллера открыто, любая правка - кости, сетка, Warp, перспектива, трансформация - копится в контроллере и ждёт «ADD KEY». Когда окно полностью закрыто (не свёрнуто и не спрятано у края экрана), та же правка сразу пишется на таймлайн в выбранный кадр.</string>
+    <string name="ui_the_unrecorded_banner_means_the_edit">Баннер «Незаписанные…» значит, что правка ждёт «ADD KEY». Если ключ не записался, точка стоит не на узле: сдвиньте её на узел.</string>
+    <string name="ui_the_point_is_not_on_a_node_move_it_o">Точка не стоит на узле: сдвиньте её на узел, и ADD KEY запишет правку</string>
+    <string name="ui_nothing_to_record_to_no_bound_layer_">Некуда записать: нет привязанного слоя с сеткой или правкой</string>
     <string name="ui_warp_perspective_and_transform">Warp/Perspective и трансформация</string>
     <string name="ui_segments_2">Звеньев</string>
     <string name="ui_choose_the_input_controller_on_the_i">Выберите контроллер входа на вкладке «Вход»</string>
@@ -4213,6 +4220,6 @@
     <string name="ui_psd_layers_of_the_folder_copy_added">PSD-слои папки-копии добавлены</string>
     <string name="ui_some_psd_layers_of_the_folder_were_n">Часть PSD-слоёв папки не скопирована</string>
     <string name="ui_what_the_controller_records">Что записывает контроллер</string>
-    <string name="ui_one_add_key_records_everything_bound">Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб и поворот слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Прозрачность в ключ пока не пишется: задавайте её обычными ключами слоя. Физика - в следующем уроке.</string>
+    <string name="ui_one_add_key_records_everything_bound_2">Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб и поворот слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Прозрачность в ключ пока не пишется: задавайте её обычными ключами слоя. Физика - в следующем уроке.</string>
     <string name="ui_warp_perspective_select_one_layer_a_">Деформация: выделите один слой. Кость и несколько слоёв сразу не поддерживаются</string>
 </resources>

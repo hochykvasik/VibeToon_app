@@ -3932,6 +3932,13 @@
     <string name="ui_a_physics_group_links_an_input_contr">A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing</string>
     <string name="ui_warp_perspective_recorded_into_the_n">Warp/Perspective recorded into the node key: layers and groups {}</string>
     <string name="ui_unrecorded_warp_perspective_add_key_">Unrecorded Warp/Perspective: {}. ADD KEY records them into the point\'s node</string>
+    <string name="ui_stop_playback_first_the_key_is_recor">Stop playback first: the key is recorded when playback stops</string>
+    <string name="ui_one_add_key_records_everything_bound">One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.</string>
+    <string name="ui_where_the_edit_is_recorded">Where the edit is recorded</string>
+    <string name="ui_while_the_2d_controller_window_is_op">While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.</string>
+    <string name="ui_the_unrecorded_banner_means_the_edit">The “Unrecorded…” banner means the edit waits for “ADD KEY”. If the key was not recorded, the point is not on a node: move it onto a node.</string>
+    <string name="ui_the_point_is_not_on_a_node_move_it_o">The point is not on a node: move it onto a node, then ADD KEY records the edit</string>
+    <string name="ui_nothing_to_record_to_no_bound_layer_">Nothing to record to: no bound layer with a mesh or an edit</string>
     <string name="ui_warp_perspective_and_transform">Warp/Perspective and transform</string>
     <string name="ui_segments_2">Segments</string>
     <string name="ui_choose_the_input_controller_on_the_i">Choose the input controller on the “Input” tab</string>
@@ -4213,6 +4220,6 @@
     <string name="ui_psd_layers_of_the_folder_copy_added">PSD layers of the folder copy added</string>
     <string name="ui_some_psd_layers_of_the_folder_were_n">Some PSD layers of the folder were not copied</string>
     <string name="ui_what_the_controller_records">What the controller records</string>
-    <string name="ui_one_add_key_records_everything_bound">One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale and rotation of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Opacity is not recorded into the key yet: set it with ordinary layer keys. Physics is in the next lesson.</string>
+    <string name="ui_one_add_key_records_everything_bound_2">One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale and rotation of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Opacity is not recorded into the key yet: set it with ordinary layer keys. Physics is in the next lesson.</string>
     <string name="ui_warp_perspective_select_one_layer_a_">Warp/Perspective: select one layer. A bone or several layers at once are not supported</string>
 </resources>

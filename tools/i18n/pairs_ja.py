@@ -4161,6 +4161,13 @@ Some PSD layers of the folder were not copied|一部のPSDレイヤーをコピ�
 What the controller records|2D コントローラーが記録する内容
 One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale and rotation of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Opacity is not recorded into the key yet: set it with ordinary layer keys. Physics is in the next lesson.|「ADD KEY」1回で、コントローラーに紐づくものがすべて記録されます。メッシュの形とピン、レイヤーまたはボーンのキャンバス上の位置・拡大縮小・回転（コントローラーを開いている間は「変形」ツール）、およびレイヤーとグループのワープ・パースペクティブ。不透明度はまだキーに記録されません。通常のレイヤーキーで設定してください。物理は次のレッスンで。
 Warp/Perspective: select one layer. A bone or several layers at once are not supported|ワープ／パースペクティブ：レイヤーを1つ選択してください。ボーンや複数レイヤーの同時選択は未対応です
+Stop playback first: the key is recorded when playback stops|先に再生を停止してください：キーは停止時に記録されます
+The point is not on a node: move it onto a node, then ADD KEY records the edit|点がノード上にありません：ノードに移動してから ADD KEY を押すと記録されます
+Nothing to record to: no bound layer with a mesh or an edit|記録先がありません：メッシュや編集のあるバインド済みレイヤーがありません
+One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.|「ADD KEY」を1回押すと、コントローラーに紐づくものがすべて記録されます。レイヤーまたはボーンのキャンバス上のメッシュ形状とピン、位置、拡大縮小、回転、不透明度（opacity）、さらにレイヤーとグループのワープとパースペクティブです。物理はキーを記録せず、記録済みの動きを揺らすだけです。
+Where the edit is recorded|編集の記録先
+While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.|2D コントローラーのウィンドウが開いている間は、ボーン・メッシュ・ワープ・パースペクティブ・変形などの編集はコントローラーに溜まり、「ADD KEY」を待ちます。ウィンドウを完全に閉じている時（折りたたみや画面端への格納は含みません）は、同じ編集が選択フレームのタイムラインに直接書き込まれます。
+The “Unrecorded…” banner means the edit waits for “ADD KEY”. If the key was not recorded, the point is not on a node: move it onto a node.|「未記録…」のバナーは、編集が「ADD KEY」を待っていることを示します。キーが記録されなかった場合は、点がノード上にありません。ノードに移動してください。
 """
 
 JA_BY_RU = r"""
