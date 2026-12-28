@@ -256,7 +256,7 @@ class Release0834Test {
     @Test
     fun exportSessionUsesExportSizeNotCanvas() {
         // холст 1280x720, экспорт 1080p/1440p - текстуры сеанса по стороне кадра, а не 1280
-        assertEquals(1920, ExportVideo.sessionLongSide(1280, 720, 1920, 1072))
+        assertEquals(1920, ExportVideo.sessionLongSide(1280, 720, 1920, 1080))
         assertEquals(2560, ExportVideo.sessionLongSide(1280, 720, 2560, 1440))
         assertEquals(1280, ExportVideo.sessionLongSide(1280, 720, 1280, 720))
         assertEquals(1280, ExportVideo.sessionLongSide(1280, 720, 0, 0))
