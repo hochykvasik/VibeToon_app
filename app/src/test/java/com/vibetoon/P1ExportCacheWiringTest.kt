@@ -38,10 +38,11 @@ class P1ExportCacheWiringTest {
 
     @Test fun exportAndViewportKeepSnapshotTargetsInsideCapture() {
         val begin = cppBody("void Renderer::beginExport(")
-        assertTrue(begin.contains("if (!snapshotActive_) releaseTargets();"))
+        // экспорт: пул редактора откладывается (stash), а не удаляется; смена размера экспорта цели не трогает
+        assertTrue(begin.contains("if (!snapshotActive_) stashEditorTargets(width, height);"))
         assertFalse(begin.contains("\n    releaseTargets();"))
         val viewport = cppBody("void Renderer::setViewport(")
-        assertTrue(viewport.contains("if (!snapshotActive_) releaseTargets();"))
+        assertTrue(viewport.contains("if (!snapshotActive_ && !exportSizing_) releaseTargets();"))
     }
 
     @Test fun endOfExportFreesSnapshotCacheAndReleaseFreesAll() {

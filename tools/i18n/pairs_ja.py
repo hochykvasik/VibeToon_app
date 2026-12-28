@@ -4158,6 +4158,9 @@ Folder duplicated|フォルダを複製しました
 Folder duplicated without animation|フォルダを複製しました（アニメーションなし）
 PSD layers of the folder copy added|フォルダ複製のPSDレイヤーを追加しました
 Some PSD layers of the folder were not copied|一部のPSDレイヤーをコピーできませんでした
+What the controller records|2D コントローラーが記録する内容
+One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale and rotation of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Opacity is not recorded into the key yet: set it with ordinary layer keys. Physics is in the next lesson.|「ADD KEY」1回で、コントローラーに紐づくものがすべて記録されます。メッシュの形とピン、レイヤーまたはボーンのキャンバス上の位置・拡大縮小・回転（コントローラーを開いている間は「変形」ツール）、およびレイヤーとグループの Warp・パースペクティブ。不透明度はまだキーに記録されません。通常のレイヤーキーで設定してください。物理は次のレッスンで。
+Warp/Perspective: select one layer. A bone or several layers at once are not supported|ワープ／パースペクティブ：レイヤーを1つ選択してください。ボーンや複数レイヤーの同時選択は未対応です
 """
 
 JA_BY_RU = r"""

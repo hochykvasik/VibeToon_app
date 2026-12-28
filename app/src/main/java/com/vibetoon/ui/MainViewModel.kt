@@ -6913,8 +6913,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 base[pFrom]?.let { base[pTo] = it }
                 _animation.value.tracks[pFrom]?.let { tr -> _animation.value = _animation.value.copy(tracks = _animation.value.tracks + (pTo to AnimationTrack(pTo, tr.keys))) }
             } else base[pTo] = _animation.value.evaluate(pFrom, _frame.value, base[pFrom])
-            _links.value[id]?.let { _links.value = _links.value + (newId to it) }
         }
+        // привязка к костям и точка вращения - у копии те же (раньше привязка копировалась только у слоёв на пути)
+        _links.value[id]?.let { _links.value = _links.value + (newId to it) }
+        pivotOverrides[id]?.let { pivotOverrides = pivotOverrides + (newId to it) }
         return copy
     }
 
@@ -11824,7 +11826,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setWarpTool(on: Boolean) {
         if (_warpTool.value == on) return
         _warpTool.value = on
-        if (on) ensureWarp()
+        if (on) { if (deformerTarget() == null) padMsg(DEFORM_TARGET_HINT); ensureWarp() }
         refreshWarpOverlay()
     }
 
@@ -12148,9 +12150,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setPerspTool(on: Boolean) {
         if (_perspTool.value == on) return
         _perspTool.value = on
-        if (on) ensurePersp()
+        if (on) { if (deformerTarget() == null) padMsg(DEFORM_TARGET_HINT); ensurePersp() }
         refreshPerspOverlay()
     }
+
+    /** Warp/Perspective работают с одним слоем или группой с рамкой: кость и мультивыделение им не подходят. */
+    private val DEFORM_TARGET_HINT = "Деформация: выделите один слой. Кость и несколько слоёв сразу не поддерживаются"
 
     private fun ensurePersp() {
         val t = warpTarget() ?: return
@@ -17355,6 +17360,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (meshCopied || from !in meshLayers) pinLayers[from]?.let { pinLayers = pinLayers + (to to it) }
         if (meshCopied || from !in meshLayers) skinLayers[from]?.let { skinLayers = skinLayers + (to to it) }
         turbLayers[from]?.let { turbLayers = turbLayers + (to to it) }
+        // дубль 2D-контроллера: привязка слоя к контроллерам (формы, трансформации, деформации узлов) переходит на копию
+        if (_pads.value.isNotEmpty()) _pads.value = com.vibetoon.domain.anim.PadBindings.cloned(_pads.value, from, to)
     }
 
     /** Спринт 51: слой действительно деформирован (включённый, но не тронутый деформер рисует слой как есть). */
@@ -21758,7 +21765,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * палец отпущен: точка примагничивается к ближайшему узлу.
      */
     fun padDrag(u: Float?, v: Float?, end: Boolean) {
-        val p = padActiveNow() ?: return
+        val p = padActiveNow() ?: run { if (end) padMsg(padStatus(null)); return }   // без активного контроллера жест раньше пропадал молча
         if (padPlayBlocked()) return
         val f = _frame.value
         fun axis(a: com.vibetoon.domain.anim.PadAxis, nv: Float?): com.vibetoon.domain.anim.PadAxis {
@@ -21816,7 +21823,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      *  - правка переносится в ключ, вершины и пины возвращаются к началу (V = V0 + ΔV, без удвоения). Одна запись Undo.
      */
     fun padAddKey(only: Int? = null) {
-        val p0 = padActiveNow() ?: run { Log.i("VT/Pad", "padAddKey: exit - no active mesh/controller (only=$only)"); return }
+        val p0 = padActiveNow() ?: run { Log.i("VT/Pad", "padAddKey: exit - no active mesh/controller (only=$only)"); padMsg(padStatus(null)); return }
         if (padPlayBlocked()) { Log.i("VT/Pad", "padAddKey: exit - Play running"); return }
         closeMeshGesture()
         val ctx = padCtx()

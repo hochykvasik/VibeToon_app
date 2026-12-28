@@ -3792,6 +3792,9 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Папка продублирована без анимации" to R.string.ui_folder_duplicated_without_animation,
     "PSD-слои папки-копии добавлены" to R.string.ui_psd_layers_of_the_folder_copy_added,
     "Часть PSD-слоёв папки не скопирована" to R.string.ui_some_psd_layers_of_the_folder_were_n,
+    "Что записывает контроллер" to R.string.ui_what_the_controller_records,
+    "Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб и поворот слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Прозрачность в ключ пока не пишется: задавайте её обычными ключами слоя. Физика - в следующем уроке." to R.string.ui_one_add_key_records_everything_bound,
+    "Деформация: выделите один слой. Кость и несколько слоёв сразу не поддерживаются" to R.string.ui_warp_perspective_select_one_layer_a_,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4250,7 +4253,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7524).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7530).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
