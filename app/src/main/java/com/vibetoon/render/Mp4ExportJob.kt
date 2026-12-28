@@ -40,6 +40,7 @@ internal class Mp4ExportJob(
             ExportTaskMachine.Step.Abort -> { abort(); false }
             is ExportTaskMachine.Step.Start -> guarded {
                 VideoExporter.validate(spec)?.let { throw IllegalArgumentException(it) }
+                Log.i(TAG_EXPORT, "start ${machine.mode} ${spec.codec} ${spec.width}x${spec.height} fps=${spec.fps} frames=${spec.frames}")
                 val created = newSink(this, s.mode == ExportTaskMachine.Mode.YUV)
                 sink = created
                 created.start()

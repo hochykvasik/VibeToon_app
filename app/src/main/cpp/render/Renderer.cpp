@@ -1099,7 +1099,13 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbuffer);
     const int limit = std::min(8192, std::min(maxTexture, maxRenderbuffer));
-    if (w < 1 || h < 1 || w > limit || h > limit || exportMode_) return false;
+    if (w < 1 || h < 1 || w > limit || h > limit || exportMode_) {
+        if (exportMode_) LOGW("captureFrame refused: export mode active (%dx%d)", w, h);
+        return false;
+    }
+    // Диагностика P1 (VT/Native): число снимков. Пересоздание FBO видно по строке «FBO #N created».
+    static int captureCalls = 0;
+    if (++captureCalls <= 3 || captureCalls % 100 == 0) LOGI("captureFrame #%d %dx%d flags=%d", captureCalls, w, h, flags);
     GlState glState;
     // Never resize/reuse the editor's blend backdrop or group/effect targets.
     // A capture may have exactly the viewport size, so size checks alone aren't isolation.

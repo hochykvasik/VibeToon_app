@@ -12174,13 +12174,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = UiState.Message("Перспектива слоя сброшена")
     }
 
+    /** Последняя причина пустого оверлея перспективы: журнал VT/Persp пишет только смену причины. */
+    private var perspWhy = ""
+
     private fun refreshPerspOverlay() {
         val t = deformerTarget()
         val q = if (t != null) deformerQuad(t) else null
         if (!_perspTool.value || _boneMode.value || t == null || t !in perspLayers || q == null) {
+            val why = "tool=${_perspTool.value} bone=${_boneMode.value} target=$t inPerspLayers=${t != null && t in perspLayers} " +
+                "quad=${q != null} sel=${selectedDeformerGroup()} warpTarget=${warpTarget()}"
+            if (why != perspWhy) { perspWhy = why; Log.i("VT/Persp", "оверлей пуст: $why") }
             if (_perspOverlay.value.isNotEmpty()) _perspOverlay.value = FloatArray(0)
             return
         }
+        if (perspWhy.isNotEmpty()) { perspWhy = ""; Log.i("VT/Persp", "оверлей: цель $t, квад ${q.size} координат") }
         val off = PerspectiveMath.offsets(t, _frame.value, deformBase(), _animation.value, _fx.value)
         val ex = q[2] - q[0]; val ey = q[3] - q[1]
         val fx = q[6] - q[0]; val fy = q[7] - q[1]
@@ -21808,8 +21815,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      *  - правка переносится в ключ, вершины и пины возвращаются к началу (V = V0 + ΔV, без удвоения). Одна запись Undo.
      */
     fun padAddKey(only: Int? = null) {
-        val p0 = padActiveNow() ?: return
-        if (padPlayBlocked()) return
+        val p0 = padActiveNow() ?: run { Log.i("VT/Pad", "padAddKey: выход - нет активной сетки/контроллера (only=$only)"); return }
+        if (padPlayBlocked()) { Log.i("VT/Pad", "padAddKey: выход - идёт Play"); return }
         closeMeshGesture()
         val ctx = padCtx()
         // 0.8.15: первый ключ - сразу, без правки сетки: нет привязанных слоёв с сеткой - привязываются выделенные
@@ -21820,13 +21827,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.8.26: незаписанные Warp/Perspective слоёв и групп и выделенные группы (ключ «как сейчас») - тоже
         val dfp = padDefPendingMap()
         val grp = padSelectedGroups(p0)
-        if (ctx.isEmpty() && xfp.isEmpty() && dfp.isEmpty() && grp.isEmpty() && p.targets.none { it.xfCount > 0 || it.defCount > 0 }) { padMsg(padStatus(p)); return }
+        if (ctx.isEmpty() && xfp.isEmpty() && dfp.isEmpty() && grp.isEmpty() && p.targets.none { it.xfCount > 0 || it.defCount > 0 }) {
+            Log.i("VT/Pad", "padAddKey: выход - нечего писать (ctx=${ctx.size}, xf=${xfp.size}, def=${dfp.size}, grp=${grp.size}, only=$only)")
+            padMsg(padStatus(p)); return
+        }
         if (padEditRef == null) padRecapture(force = true) else padSyncEdit()
         val set = padEditRef
         val f = _frame.value
         val b = if (xfp.isEmpty() && dfp.isEmpty() && grp.isEmpty()) com.vibetoon.domain.anim.PadStudio.bake(p, set, ctx, base, _animation.value, f, _fx.value, only)
             else com.vibetoon.domain.anim.PadStudio.bake(p, set, ctx, base, _animation.value, f, _fx.value, only, xfPending = xfp, defPending = dfp, extraBind = grp)
-        if (b == null) { padMsg(padStatus(p)); return }
+        if (b == null) {
+            Log.w("VT/Pad", "padAddKey: bake вернул null (ctx=${ctx.size}, xf=${xfp.size}, def=${dfp.size}, grp=${grp.size}, only=$only, status=${padStatus(p)})")
+            padMsg(padStatus(p)); return
+        }
         val had = !b.refined && !b.snapped && p.isKeyed(b.node)
         checkpoint("pad-key", force = true)
         // правки переносятся в ключ - вершины и пины записанных слоёв возвращаются к началу правки

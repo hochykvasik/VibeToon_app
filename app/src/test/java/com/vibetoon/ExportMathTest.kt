@@ -36,12 +36,16 @@ class ExportMathTest {
         assertTrue(w % 2 == 0 && h % 2 == 0)
     }
 
-    @Test fun videoSizeIsMultipleOf16() {
+    @Test fun videoSizeKeepsFullShortSideAndEvenSides() {
+        // P1: 1080 не режется до 1072; стороны чётные, пропорции холста сохраняются
         val (w, h) = ExportMath.videoSize(1920, 1080, 1080)
-        assertEquals(1920, w); assertEquals(1072, h)
-        assertTrue(w % 16 == 0 && h % 16 == 0)
+        assertEquals(1920, w); assertEquals(1080, h)
+        val (cw, ch) = ExportMath.videoSize(3200, 2136, 1080)
+        assertEquals(1080, ch); assertEquals(1618, cw)
+        assertTrue(cw % 2 == 0 && ch % 2 == 0)
+        assertEquals(ExportMath.size(3200, 2136, 1080), ExportMath.videoSize(3200, 2136, 1080))
         val (pw, ph) = ExportMath.videoSize(880, 1280, 720)
-        assertEquals(720, pw); assertTrue(ph % 16 == 0)
+        assertEquals(720, pw); assertEquals(1047 / 2 * 2, ph)
     }
 
     @Test fun frameCountFollowsDuration() {
