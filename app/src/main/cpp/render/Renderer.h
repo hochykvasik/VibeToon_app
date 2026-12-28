@@ -521,6 +521,17 @@ private:
     std::vector<Fbo> fboPool_;                   // свободные FBO
     int fboCreated_ = 0;
     GLuint backdropTex_ = 0, backdropFbo_ = 0;
+    // P1 (экспорт снимками): цели снимка одного размера живут между кадрами, а не пересоздаются на каждом кадре.
+    bool snapshotActive_ = false;                // внутри captureFrame: beginExport/setViewport/endExport не освобождают пул
+    std::vector<Fbo> snapPool_;                  // FBO пула, отложенные до следующего снимка того же размера
+    int snapCreated_ = 0;
+    GLuint snapBackdropTex_ = 0, snapBackdropFbo_ = 0;
+    int snapW_ = 0, snapH_ = 0;                  // размер, для которого отложены цели снимка
+    GLuint readTex_ = 0, readFbo_ = 0;           // цель readback (текстура + FBO) размера readW_ x readH_
+    int readW_ = 0, readH_ = 0;
+    bool ensureReadTarget(int w, int h);         // false - цель неполная, освобождена
+    void releaseReadTarget();
+    void releaseSnapCache();                     // удалить отложенные цели снимка (конец экспорта, смена размера, release)
     // Кадр редактора рисуется сюда и в конце копируется на окно (из оконной поверхности ничего не читаем).
     GLuint editorTex_ = 0, editorFbo_ = 0;
     int editorW_ = 0, editorH_ = 0;

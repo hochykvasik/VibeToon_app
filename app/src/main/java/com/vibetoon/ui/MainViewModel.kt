@@ -65,6 +65,7 @@ import com.vibetoon.domain.project.FontKeys
 import com.vibetoon.domain.project.FrameCell
 import com.vibetoon.domain.project.FrameMath
 import com.vibetoon.domain.project.FrameMarker
+import com.vibetoon.domain.project.GroupSubtree
 import com.vibetoon.domain.project.MAX_SYMBOL_DEPTH
 import com.vibetoon.domain.project.SymbolFormCache
 import com.vibetoon.domain.project.SymbolForms

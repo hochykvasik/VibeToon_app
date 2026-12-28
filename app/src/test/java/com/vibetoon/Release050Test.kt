@@ -357,7 +357,7 @@ class Release050Test {
         assertTrue(cap.contains("auto editorGroups = std::move(groupCache_);"))
         assertTrue(cap.contains("auto editorFx = std::move(fxCache_);"))
         assertTrue(cap.indexOf("std::move(groupCache_)") < cap.indexOf("beginExport(w, h)"))
-        assertTrue(cap.indexOf("releaseTargets();\n    dropFxCache();") < cap.indexOf("groupCache_ = std::move(editorGroups);"))
+        assertTrue(cap.indexOf("snapPool_ = std::move(fboPool_)") < cap.indexOf("groupCache_ = std::move(editorGroups);"))   // P1: цели снимка - в кэш до возврата кэша редактора
         val al = body(renderer, "void Renderer::setTextureAliases(")
         assertTrue(al.contains("for (int id : changed) dropFxEntry(id);"))
         assertFalse(al.contains("for (int i = 0; i < n; ++i) dropFxEntry(ids[i]);"))

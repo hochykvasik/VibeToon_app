@@ -923,6 +923,8 @@ int Renderer::initGL() {
     fboPool_.clear();
     fboCreated_ = 0;
     backdropTex_ = backdropFbo_ = 0;
+    snapPool_.clear(); snapCreated_ = 0; snapBackdropTex_ = snapBackdropFbo_ = 0;   // P1: цели снимка - чужие id, не удаляем
+    readTex_ = readFbo_ = 0; readW_ = readH_ = 0; snapW_ = snapH_ = 0; snapshotActive_ = false;
     // рисование: id объектов прошлого контекста недействительны
     progDab_ = dabVao_ = dabVbo_ = dabLinkVao_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
@@ -948,7 +950,7 @@ void Renderer::setViewport(int width, int height) {
     const int h = height > 0 ? height : 1;
     // FBO привязаны к размеру экрана. Кэш эффектов сбрасываем при ЛЮБОМ вызове (и том же размере):
     // поверхность пересоздана, старые экранные рамки кэша могут не соответствовать новому кадру.
-    if (w != width_ || h != height_) { releaseTargets(); releaseEditorTarget(); }
+    if (w != width_ || h != height_) { if (!snapshotActive_) releaseTargets(); releaseEditorTarget(); }
     dropFxCache();
     bumpEpoch();
     width_ = w;
@@ -964,7 +966,7 @@ void Renderer::beginExport(int width, int height) {
     savedRotDeg_ = rotDeg_; savedFlipX_ = flipX_; savedFlipY_ = flipY_;
     exportMode_ = true;
     zoom_ = 1.f; panX_ = panY_ = 0.f; rotDeg_ = 0.f; flipX_ = flipY_ = false;
-    releaseTargets();  // свежие FBO/подложка под размер экспорта: никаких stale-целей редактора
+    if (!snapshotActive_) releaseTargets();  // свежие FBO/подложка под размер экспорта: никаких stale-целей редактора
     setViewport(width, height);
     // Экспорт в Surface кодека: рисуем в FBO (blit FBO->FBO надёжен), затем blit на поверхность.
     // Blit ИЗ window surface ненадёжен на части драйверов и давал артефакт «мини-копия холста».
@@ -1113,7 +1115,13 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     const GLuint editorBackdropTex = backdropTex_, editorBackdropFbo = backdropFbo_;
     const GLuint editorCurrent = curFbo_, editorScreen = screenFbo_;
     const int editorCreated = fboCreated_;
-    fboPool_.clear(); backdropTex_ = backdropFbo_ = 0; fboCreated_ = 0;
+    // P1: цели снимка одного размера переиспользуются между кадрами; при другом размере - освобождаются заново
+    if (snapW_ != w || snapH_ != h) releaseSnapCache();
+    snapshotActive_ = true;
+    fboPool_ = std::move(snapPool_); snapPool_.clear();
+    fboCreated_ = snapCreated_;
+    backdropTex_ = snapBackdropTex_; backdropFbo_ = snapBackdropFbo_;
+    snapBackdropTex_ = snapBackdropFbo_ = 0;
     // 0.5.0: кэш групп и кэш эффектов редактора тоже откладываются (раньше каждый снимок формы символа сбрасывал их
     // через releaseTargets/setViewport - после каждой готовой формы в Play весь кадр пересчитывался заново)
     auto editorGroups = std::move(groupCache_);
@@ -1127,14 +1135,10 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
         glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
         glDisable(GL_SCISSOR_TEST);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glGenTextures(1, &tex);
-        glBindTexture(GL_TEXTURE_2D, tex);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
-        glGenFramebuffers(1, &fbo);
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
-        ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        ok = ensureReadTarget(w, h);   // P1: без пересоздания текстуры и FBO на каждом кадре
         if (ok) {
+            tex = readTex_; fbo = readFbo_;
+            glBindFramebuffer(GL_FRAMEBUFFER, fbo);
             screenFbo_ = fbo;  // до beginExport: снимок, не Surface-экспорт (без внутреннего FBO)
             beginExport(w, h);
             transparentCapture_ = transparent;
@@ -1177,22 +1181,26 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     useShadows_ = false;
     if (flags & kCaptureShadow) clearShadows();   // теневые текстуры живут ровно один снимок
     screenFbo_ = editorScreen;
-    endExport();
-    releaseTargets();
+    endExport();                 // snapshotActive_: пул снимка не освобождается
+    // P1: цели снимка откладываются до следующего снимка того же размера (readback - в readTex_, без удаления)
+    dropGroupCache();
+    snapPool_ = std::move(fboPool_); snapCreated_ = fboCreated_;
+    snapBackdropTex_ = backdropTex_; snapBackdropFbo_ = backdropFbo_;
+    snapW_ = w; snapH_ = h;
+    snapshotActive_ = false;
     dropFxCache();   // записи снимка (их не должно быть: в снимке кэш эффектов выключен)
     groupCache_ = std::move(editorGroups);
     fxCache_ = std::move(editorFx); fxCacheBytes_ = editorFxBytes;
     fboPool_ = std::move(editorPool);
     backdropTex_ = editorBackdropTex; backdropFbo_ = editorBackdropFbo;
     curFbo_ = editorCurrent; fboCreated_ = editorCreated;
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteTextures(1, &tex);
     bumpEpoch();
     if (!ok) out.clear();
     return ok;
 }
 
 void Renderer::endExport() {
+    if (!snapshotActive_) releaseSnapCache();   // P1: конец экспорта - отложенные цели снимка освобождаются
     if (!exportMode_) return;
     bumpEpoch();
     exportMode_ = false;
@@ -2174,6 +2182,42 @@ void Renderer::releaseTargets() {
     if (backdropFbo_) glDeleteFramebuffers(1, &backdropFbo_);
     if (backdropTex_) glDeleteTextures(1, &backdropTex_);
     backdropFbo_ = backdropTex_ = 0;
+}
+
+void Renderer::releaseReadTarget() {
+    if (readFbo_) glDeleteFramebuffers(1, &readFbo_);
+    if (readTex_) glDeleteTextures(1, &readTex_);
+    readFbo_ = readTex_ = 0;
+    readW_ = readH_ = 0;
+}
+
+bool Renderer::ensureReadTarget(int w, int h) {
+    if (readTex_ && readFbo_ && readW_ == w && readH_ == h) return true;
+    releaseReadTarget();
+    glGenTextures(1, &readTex_);
+    glBindTexture(GL_TEXTURE_2D, readTex_);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
+    glGenFramebuffers(1, &readFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, readFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, readTex_, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { releaseReadTarget(); return false; }
+    readW_ = w; readH_ = h;
+    LOGI("readback target created %dx%d (reused for later captures of this size)", w, h);
+    return true;
+}
+
+void Renderer::releaseSnapCache() {
+    for (const Fbo& f : snapPool_) {
+        glDeleteFramebuffers(1, &f.fbo);
+        glDeleteTextures(1, &f.tex);
+    }
+    snapPool_.clear();
+    snapCreated_ = 0;
+    if (snapBackdropFbo_) glDeleteFramebuffers(1, &snapBackdropFbo_);
+    if (snapBackdropTex_) glDeleteTextures(1, &snapBackdropTex_);
+    snapBackdropFbo_ = snapBackdropTex_ = 0;
+    releaseReadTarget();
+    snapW_ = snapH_ = 0;
 }
 
 void Renderer::ensureBackdrop() {
@@ -3340,6 +3384,7 @@ void Renderer::release() {
     dropFxCache();
     textureBytes_ = 0;
     releaseTargets();
+    releaseSnapCache();   // P1
     releaseEditorTarget();
     releaseProxy();   // 0.5.0
     paintFreeTargets();
