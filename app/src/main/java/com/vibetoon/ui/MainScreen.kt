@@ -680,6 +680,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
     Box(modifier) {
         if (com.vibetoon.ui.theme.LocalAppSettings.current?.showGrid == true) CanvasGridLayer(vm)
         FrameBoundsLayer(vm)   // 0.8.4: постоянные границы кадра (как рамка камеры в ToonSquid)
+        PaintOutsideDimLayer(vm)   // 0.9.0: затемнение вне холста во время рисования
         MotionPathLayer(vm)
         BoneOverlayLayer(vm)
         PathOverlayLayer(vm)   // спринт 38: путь слоя-пути
@@ -1575,6 +1576,31 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCameraFrame(vie
     val w = com.vibetoon.domain.render.CanvasBounds.FRAME_DP.dp.toPx()
     drawPath(border, Color.Black.copy(alpha = 0.55f), style = Stroke(w * 2.2f))
     drawPath(border, Color.White.copy(alpha = 0.95f), style = Stroke(w))
+}
+
+/**
+ * 0.9.0: во время рисования (открыт инструмент кисти/ластика) всё вне прямоугольника холста равномерно затемняется,
+ * чтобы было видно, что попадёт на холст. Только отрисовка: касания проходят к холсту и к перемещению за холстом.
+ */
+@Composable
+private fun PaintOutsideDimLayer(vm: MainViewModel) {
+    val on by vm.paintDim.collectAsStateWithLifecycle()
+    val painting by vm.paintTool.collectAsStateWithLifecycle()
+    val cam by vm.hasCamera.collectAsStateWithLifecycle()
+    val view by vm.gridView.collectAsStateWithLifecycle()
+    if (!com.vibetoon.domain.render.CanvasBounds.paintDimShown(on, painting != null, cam)) return
+    if (view.width <= 1f || view.canvasWidth <= 1) return
+    Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        val q = com.vibetoon.domain.render.CanvasBounds.screenQuad(view.camera, view.width, view.height, view.canvasWidth, view.canvasHeight) ?: return@Canvas
+        val border = Path().apply { moveTo(q[0], q[1]); lineTo(q[2], q[3]); lineTo(q[4], q[5]); lineTo(q[6], q[7]); close() }
+        val outside = Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+            addPath(border)
+        }
+        val g = com.vibetoon.domain.render.CanvasBounds.OUTSIDE_GRAY
+        drawPath(outside, Color(g, g, g).copy(alpha = com.vibetoon.domain.render.CanvasBounds.PAINT_DIM_ALPHA))
+    }
 }
 
 /**

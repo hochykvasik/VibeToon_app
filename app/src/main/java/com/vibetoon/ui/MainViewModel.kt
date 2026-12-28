@@ -2870,6 +2870,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cameraOverlayNotice(on)
     }
 
+    /** 0.9.0: затемнение вне холста во время рисования (CanvasBounds.PREF_PAINT_DIM, по умолчанию вкл.). */
+    private val _paintDim = MutableStateFlow(runCatching { appPrefs().getBoolean(com.vibetoon.domain.render.CanvasBounds.PREF_PAINT_DIM, true) }.getOrDefault(true))
+    val paintDim: StateFlow<Boolean> = _paintDim.asStateFlow()
+    fun togglePaintDim() {
+        val on = !_paintDim.value
+        _paintDim.value = on
+        runCatching { appPrefs().edit().putBoolean(com.vibetoon.domain.render.CanvasBounds.PREF_PAINT_DIM, on).apply() }
+    }
+
     /** 0.8.6: без камеры в сцене рамки и затемнения нет - подсказка, почему переключатель ничего не показал. */
     private fun cameraOverlayNotice(on: Boolean) {
         if (on && !_hasCamera.value) _state.value = UiState.Message("Рамка и затемнение видны, когда в сцене есть слой «Камера»")
@@ -14043,7 +14052,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         strokeCurve = com.vibetoon.domain.input.PressureCurve.decode(prefs?.getString("pressure_curve", null))
         // 0.8.1: круг курсора по нажиму - настройка читается раз в начале штриха
         cursorByPressure = prefs?.getBoolean(com.vibetoon.domain.input.PressureCursor.PREF, com.vibetoon.domain.input.PressureCursor.DEFAULT) ?: com.vibetoon.domain.input.PressureCursor.DEFAULT
-        val level = prefs?.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL) ?: com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
+        // 0.9.0: сглаживание самой кисти (BrushParams.smoothing); 0 - общий уровень из настроек «Стилус» как раньше
+        val globalLevel = prefs?.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL) ?: com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
+        val level = com.vibetoon.domain.input.StrokeStabilizer.levelFor(paintParams().smoothing, globalLevel)
         val density = getApplication<Application>().resources.displayMetrics.density
         val p = curvedPressure(pressure)
         val ok = paintDownCore(sx, sy, p)

@@ -4220,6 +4220,9 @@
     <string name="ui_psd_layers_of_the_folder_copy_added">PSD-слои папки-копии добавлены</string>
     <string name="ui_some_psd_layers_of_the_folder_were_n">Часть PSD-слоёв папки не скопирована</string>
     <string name="ui_what_the_controller_records">Что записывает контроллер</string>
-    <string name="ui_one_add_key_records_everything_bound_2">Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб и поворот слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Прозрачность в ключ пока не пишется: задавайте её обычными ключами слоя. Физика - в следующем уроке.</string>
     <string name="ui_warp_perspective_select_one_layer_a_">Деформация: выделите один слой. Кость и несколько слоёв сразу не поддерживаются</string>
+    <string name="ui_stroke_smoothing">Сглаживание штриха</string>
+    <string name="ui_as_in_stylus_settings">Как в настройках стилуса</string>
+    <string name="ui_smoothing_higher_is_smoother_and_the">Сглаживание: чем больше, тем плавнее линия и тем позже она догоняет перо. «Как в настройках стилуса» - общий уровень из «Стилус»</string>
+    <string name="ui_dim_outside_the_canvas_while_drawing">Затемнение вне холста при рисовании</string>
 </resources>

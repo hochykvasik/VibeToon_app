@@ -69,7 +69,11 @@ object BrushExchange {
         "grain" to p.grain.name, "grainMode" to p.grainMode.name, "grainScale" to p.grainScale.toDouble(), "grainContrast" to p.grainContrast.toDouble(),
         "roundness" to p.roundness.toDouble(), "curve" to p.curve, "rotation" to p.rotation.name,
         "taper" to p.taperPx.toDouble(), "pixelSnap" to p.pixelSnap
-    ).also { m -> if (p.ext != BrushExtras.DEFAULT) m["ext"] = extToMap(p.ext) }
+    ).also { m ->
+        if (p.ext != BrushExtras.DEFAULT) m["ext"] = extToMap(p.ext)
+        // 0.9.0: сглаживание кисти пишется только когда задано (0 - как в настройках, без поля в файле)
+        if (p.smoothing != 0) m["smoothing"] = p.smoothing
+    }
 
     /** 0.3.0: расширенные параметры; записываются только отличные от значений по умолчанию. */
     fun extToMap(e: BrushExtras): Map<String, Any?> {
@@ -205,7 +209,9 @@ object BrushExchange {
             rotation = enumOf(o["rotation"], d.rotation) ?: return null,
             taperPx = num(o, "taper", d.taperPx, 0f, 2000f) ?: return null,
             pixelSnap = (o["pixelSnap"] ?: false) as? Boolean ?: return null,
-            presetId = presetId
+            presetId = presetId,
+            // 0.9.0: старые файлы без поля - 0 (как в настройках стилуса)
+            smoothing = Math.round(num(o, "smoothing", 0f, 0f, 10f) ?: return null)
         )
         // 0.3.0: файл версии 1 - без «ext» (миграция: значения по умолчанию, штрих как раньше)
         val em = o["ext"] ?: return base

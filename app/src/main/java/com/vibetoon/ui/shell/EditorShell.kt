@@ -1082,6 +1082,9 @@ private fun TopBar(
                     // 0.8.6: равномерное серое затемнение за кадром камеры (как в ToonSquid); действует, когда в сцене есть камера
                     val cameraDimOn by vm.cameraDim.collectAsStateWithLifecycle()
                     CoachMenuItem("Затемнение за камерой", highlight = coachTarget == "Затемнение за камерой", trailing = if (cameraDimOn) Icons.Default.Check else null) { vm.toggleCameraDim() }
+                    // 0.9.0: объекты вне холста затемняются, пока открыт инструмент рисования (касания не перехватываются)
+                    val paintDimOn by vm.paintDim.collectAsStateWithLifecycle()
+                    CoachMenuItem("Затемнение вне холста при рисовании", highlight = coachTarget == "Затемнение вне холста при рисовании", trailing = if (paintDimOn) Icons.Default.Check else null) { vm.togglePaintDim() }
                     DropdownMenuItem(text = { Text("Повернуть холст на 90°") }, onClick = { actions = false; vm.rotateCamera90() })
                     DropdownMenuItem(text = { Text("Сбросить поворот холста (0°)") }, onClick = { actions = false; vm.resetCameraRotation() })
                     DropdownMenuItem(text = { Text("Отразить холст по горизонтали") }, onClick = { actions = false; vm.flipCameraX() })
