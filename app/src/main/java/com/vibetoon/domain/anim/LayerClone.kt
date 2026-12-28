@@ -21,6 +21,20 @@ object LayerClone {
         return out
     }
 
+    /**
+     * 0.9.0: незаписанные трансформации 2D-контроллера ([PadXf], id слоя) и незаписанные Warp/Perspective ([PadDef],
+     * ID_BASE + слой) слоя [from] переходят на [to]: копия выглядит как источник, пока правка не записана через ADD KEY.
+     * [k] - масштаб PSD-копии (как у базы: сдвиг умножается, доли слоя и поворот не меняются).
+     */
+    fun pending(from: Int, to: Int, base: Map<Int, LayerTransform>, k: Float = 1f): Map<Int, LayerTransform> {
+        val out = HashMap<Int, LayerTransform>()
+        for ((id, t) in base) {
+            if (PadXf.isId(id) && PadXf.layerOf(id) == from) out[PadXf.id(to)] = com.vibetoon.domain.raster.LayerDetach.transform(t, k)
+            else if (PadDef.isPendingId(id) && PadDef.layerOf(id) == from) out[PadDef.pendingId(to, (id - PadDef.ID_BASE) % PadDef.SLOTS)] = t
+        }
+        return out
+    }
+
     /** Дорожки (ключи) деформеров [from], переведённые на [to]. */
     fun tracks(from: Int, to: Int, tracks: Map<Int, AnimationTrack>): Map<Int, AnimationTrack> {
         val out = HashMap<Int, AnimationTrack>()

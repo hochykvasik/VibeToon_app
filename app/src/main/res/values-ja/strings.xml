@@ -3932,6 +3932,13 @@
     <string name="ui_a_physics_group_links_an_input_contr">物理グループは入力コントローラー（例:「頭」）と出力（例:「髪 X/Y」）をつなぎます。入力が動くと節が遅れて揺れます</string>
     <string name="ui_warp_perspective_recorded_into_the_n">ワープ/パースをノードキーに記録しました：レイヤーとグループ {}</string>
     <string name="ui_unrecorded_warp_perspective_add_key_">未記録のワープ/パース：{}。ADD KEY でポイントのノードに記録します</string>
+    <string name="ui_stop_playback_first_the_key_is_recor">先に再生を停止してください：キーは停止時に記録されます</string>
+    <string name="ui_one_add_key_records_everything_bound">「ADD KEY」を1回押すと、コントローラーに紐づくものがすべて記録されます。レイヤーまたはボーンのキャンバス上のメッシュ形状とピン、位置、拡大縮小、回転、不透明度（opacity）、さらにレイヤーとグループのワープとパースペクティブです。物理はキーを記録せず、記録済みの動きを揺らすだけです。</string>
+    <string name="ui_where_the_edit_is_recorded">編集の記録先</string>
+    <string name="ui_while_the_2d_controller_window_is_op">2D コントローラーのウィンドウが開いている間は、ボーン・メッシュ・ワープ・パースペクティブ・変形などの編集はコントローラーに溜まり、「ADD KEY」を待ちます。ウィンドウを完全に閉じている時（折りたたみや画面端への格納は含みません）は、同じ編集が選択フレームのタイムラインに直接書き込まれます。</string>
+    <string name="ui_the_unrecorded_banner_means_the_edit">「未記録…」のバナーは、編集が「ADD KEY」を待っていることを示します。キーが記録されなかった場合は、点がノード上にありません。ノードに移動してください。</string>
+    <string name="ui_the_point_is_not_on_a_node_move_it_o">点がノード上にありません：ノードに移動してから ADD KEY を押すと記録されます</string>
+    <string name="ui_nothing_to_record_to_no_bound_layer_">記録先がありません：メッシュや編集のあるバインド済みレイヤーがありません</string>
     <string name="ui_warp_perspective_and_transform">ワープ/パースと変形</string>
     <string name="ui_segments_2">節の一覧</string>
     <string name="ui_choose_the_input_controller_on_the_i">「入力」タブで入力コントローラーを選んでください</string>
@@ -4213,6 +4220,6 @@
     <string name="ui_psd_layers_of_the_folder_copy_added">フォルダ複製のPSDレイヤーを追加しました</string>
     <string name="ui_some_psd_layers_of_the_folder_were_n">一部のPSDレイヤーをコピーできませんでした</string>
     <string name="ui_what_the_controller_records">2D コントローラーが記録する内容</string>
-    <string name="ui_one_add_key_records_everything_bound">「ADD KEY」1回で、コントローラーに紐づくものがすべて記録されます。メッシュの形とピン、レイヤーまたはボーンのキャンバス上の位置・拡大縮小・回転（コントローラーを開いている間は「変形」ツール）、およびレイヤーとグループのワープ・パースペクティブ。不透明度はまだキーに記録されません。通常のレイヤーキーで設定してください。物理は次のレッスンで。</string>
+    <string name="ui_one_add_key_records_everything_bound_2">「ADD KEY」1回で、コントローラーに紐づくものがすべて記録されます。メッシュの形とピン、レイヤーまたはボーンのキャンバス上の位置・拡大縮小・回転（コントローラーを開いている間は「変形」ツール）、およびレイヤーとグループのワープ・パースペクティブ。不透明度はまだキーに記録されません。通常のレイヤーキーで設定してください。物理は次のレッスンで。</string>
     <string name="ui_warp_perspective_select_one_layer_a_">ワープ／パースペクティブ：レイヤーを1つ選択してください。ボーンや複数レイヤーの同時選択は未対応です</string>
 </resources>

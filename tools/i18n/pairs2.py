@@ -3609,6 +3609,13 @@ G-перо|G-Pen
 Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются|A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing
 Warp/Perspective записаны в ключ узла: слоёв и групп {}|Warp/Perspective recorded into the node key: layers and groups {}
 Незаписанные Warp/Perspective: {}. ADD KEY запишет их в узел точки|Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node
+Остановите воспроизведение: ключ пишется при остановке|Stop playback first: the key is recorded when playback stops
+Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб, поворот и прозрачность (opacity) слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Физика ключей не пишет: она качает уже записанное.|One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.
+Куда пишется правка|Where the edit is recorded
+Пока окно 2D-контроллера открыто, любая правка - кости, сетка, Warp, перспектива, трансформация - копится в контроллере и ждёт «ADD KEY». Когда окно полностью закрыто (не свёрнуто и не спрятано у края экрана), та же правка сразу пишется на таймлайн в выбранный кадр.|While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.
+Баннер «Незаписанные…» значит, что правка ждёт «ADD KEY». Если ключ не записался, точка стоит не на узле: сдвиньте её на узел.|The “Unrecorded…” banner means the edit waits for “ADD KEY”. If the key was not recorded, the point is not on a node: move it onto a node.
+Точка не стоит на узле: сдвиньте её на узел, и ADD KEY запишет правку|The point is not on a node: move it onto a node, then ADD KEY records the edit
+Некуда записать: нет привязанного слоя с сеткой или правкой|Nothing to record to: no bound layer with a mesh or an edit
 Warp/Perspective и трансформация|Warp/Perspective and transform
 Звеньев|Segments
 Выберите контроллер входа на вкладке «Вход»|Choose the input controller on the “Input” tab
