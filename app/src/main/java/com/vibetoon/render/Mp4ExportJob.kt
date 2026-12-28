@@ -1,5 +1,6 @@
 package com.vibetoon.render
 
+import com.vibetoon.VtLog
 import android.util.Log
 import com.vibetoon.domain.export.ExportTaskMachine
 import com.vibetoon.domain.export.FramePrefetch
@@ -40,7 +41,7 @@ internal class Mp4ExportJob(
             ExportTaskMachine.Step.Abort -> { abort(); false }
             is ExportTaskMachine.Step.Start -> guarded {
                 VideoExporter.validate(spec)?.let { throw IllegalArgumentException(it) }
-                Log.i(TAG_EXPORT, "start ${machine.mode} ${spec.codec} ${spec.width}x${spec.height} fps=${spec.fps} frames=${spec.frames}")
+                VtLog.i(TAG_EXPORT, "start ${machine.mode} ${spec.codec} ${spec.width}x${spec.height} fps=${spec.fps} frames=${spec.frames}")
                 val created = newSink(this, s.mode == ExportTaskMachine.Mode.YUV)
                 sink = created
                 created.start()
@@ -104,7 +105,7 @@ internal class Mp4ExportJob(
         completed = true
         prefetch.close()
         if (machine.interrupted > 0 || prefetch.prefetchHits > 0)
-            Log.i(TAG_EXPORT, "export ${machine.phase}: ${machine.next}/${spec.frames} frames, prefetched ${prefetch.prefetchHits}, interrupted ${machine.interrupted}")
+            VtLog.i(TAG_EXPORT, "export ${machine.phase}: ${machine.next}/${spec.frames} frames, prefetched ${prefetch.prefetchHits}, interrupted ${machine.interrupted}")
         onDone(r)
     }
 }

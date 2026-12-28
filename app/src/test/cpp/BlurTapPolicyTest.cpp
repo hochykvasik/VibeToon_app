@@ -16,6 +16,9 @@ int main() {
     for (float r = 1.f; r <= 32.f; r += 0.25f) assert(r / std::sqrt(static_cast<double>(taps(r))) <= ref * 1.0001);
     // число выборок не убывает с радиусом
     for (float r = 0.5f; r < 100.f; r += 0.5f) assert(taps(r + 0.5f) >= taps(r));
+    // 0.9.0: LOD Motion/Zoom только в редакторе; экспорт и снимки - полный предел (0)
+    assert(motionZoomCap(true, false) == 0 && motionZoomCap(false, true) == 0 && motionZoomCap(true, true) == 0);
+    assert(motionZoomCap(false, false) == kMotionZoomPreview && kMotionZoomPreview < kMotionZoomFull);
     std::puts("BlurTapPolicyTest OK");
     return 0;
 }

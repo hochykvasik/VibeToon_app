@@ -1,5 +1,6 @@
 package com.vibetoon.render
 
+import com.vibetoon.VtLog
 import android.media.MediaCodec
 import android.util.Log
 import com.vibetoon.domain.export.VideoPixels
@@ -123,7 +124,7 @@ object VideoExporter {
     internal fun logEncoder(path: String, c: MediaCodec, format: MediaFormat, spec: ExportSpec) {
         val info = runCatching { c.codecInfo }.getOrNull()
         val caps = runCatching { info?.getCapabilitiesForType(spec.codec.mime)?.videoCapabilities }.getOrNull()
-        Log.i(TAG_VIDEO, "$path: codec=${info?.name} ${spec.codec.mime} ${spec.width}x${spec.height} fps=${spec.fps} " +
+        VtLog.i(TAG_VIDEO, "$path: codec=${info?.name} ${spec.codec.mime} ${spec.width}x${spec.height} fps=${spec.fps} " +
             "hint=${spec.frameRateHint} bitrate=${spec.bitrate} cap=${spec.bitrateCap} " +
             "rc=${format.getInteger(MediaFormat.KEY_BITRATE_MODE, -1)} profile=${format.getInteger(MediaFormat.KEY_PROFILE, -1)} " +
             "level=${format.getInteger(MediaFormat.KEY_LEVEL, -1)} color=${format.getInteger(MediaFormat.KEY_COLOR_FORMAT, -1)} " +
@@ -152,7 +153,7 @@ object VideoExporter {
             val v = IntArray(1)
             if (EGL14.eglGetConfigAttrib(display, configs[0], a, v, 0)) "0x%x=%d".format(a, v[0]) else "0x%x=?".format(a)
         }
-        Log.i(TAG_VIDEO, "createWindowSurface: config id=${id[0]} $dump")
+        VtLog.i(TAG_VIDEO, "createWindowSurface: config id=${id[0]} $dump")
         check(EGL14.eglGetConfigAttrib(display, configs[0], EGL_RECORDABLE_ANDROID, recordable, 0) && recordable[0] == 1) { "EGL config is not recordable" }
         val result = EGL14.eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
         check(result != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface: ${EGL14.eglGetError()}" }
