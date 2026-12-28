@@ -81,8 +81,10 @@ object PadXf {
     fun add(a: FloatArray?, b: FloatArray?): FloatArray = FloatArray(SIZE) { c -> (a?.getOrNull(c) ?: 0f) + (b?.getOrNull(c) ?: 0f) }.let(::clean)
 
     /** T ⊕ d: сдвиг прибавляется, масштаб умножается на e^(ln s), поворот прибавляется. null/ноль - тот же [t]. */
-    fun apply(t: LayerTransform, d: FloatArray?): LayerTransform {
-        if (d == null || d.size < SIZE || isZero(d)) return t
+    fun apply(t: LayerTransform, d0: FloatArray?): LayerTransform {
+        if (d0 == null || isZero(d0)) return t
+        // 0.9.0: короткий массив (проект до прозрачности, 5 чисел) дополняется нулями, а не пропускается
+        val d = if (d0.size < SIZE) clean(d0) else d0
         val sx = t.scaleX * kotlin.math.exp(fin(d[LSX], LN_MAX)); val sy = t.scaleY * kotlin.math.exp(fin(d[LSY], LN_MAX))
         return t.copy(dx = t.dx + fin(d[DX], MOVE_MAX), dy = t.dy + fin(d[DY], MOVE_MAX),
             scaleX = if (sx.isFinite()) sx else t.scaleX, scaleY = if (sy.isFinite()) sy else t.scaleY,

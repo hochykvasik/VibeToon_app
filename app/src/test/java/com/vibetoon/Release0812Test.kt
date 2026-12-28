@@ -215,7 +215,7 @@ class Release0812Test {
         val broken = t.map { m -> LinkedHashMap(m).also { it["tr"] = mapOf("0" to listOf(1, 2), "1" to listOf(Double.NaN, 1, 1, 1, 1), "99" to listOf(1, 1, 1, 1, 1)) } }
         val rb = com.vibetoon.domain.project.ParamPadJson.fromJson(listOf(LinkedHashMap(json[0]).also { it["t"] = broken })).single()
         assertNull(rb.target(TEETH)!!.xform(0))
-        assertArrayEquals(floatArrayOf(0f, 1f, 1f, 1f, 1f), rb.target(TEETH)!!.xform(1), 0f)
+        assertArrayEquals(floatArrayOf(0f, 1f, 1f, 1f, 1f, 0f), rb.target(TEETH)!!.xform(1), 0f)
     }
 
     @Test fun onlyForLayerAndRestNeutralForLaterLayers() {

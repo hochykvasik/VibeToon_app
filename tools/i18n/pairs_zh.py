@@ -4167,9 +4167,9 @@ Warp/Perspective: select one layer. A bone or several layers at once are not sup
 Stop playback first: the key is recorded when playback stops|请先停止播放：停止时才会记录关键帧
 The point is not on a node: move it onto a node, then ADD KEY records the edit|控制点不在节点上：把它移到节点上，再点击 ADD KEY 记录编辑
 Nothing to record to: no bound layer with a mesh or an edit|无处可记录：没有绑定了网格或编辑的图层
-One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.|一次“ADD KEY”会记录绑定到控制器的所有内容：图层或骨骼在画布上的网格形状和图钉、位置、缩放、旋转和不透明度（opacity），以及图层和组的 Warp 与透视。物理不记录关键帧，只让已记录的内容摆动。
+One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.|一次“ADD KEY”会记录绑定到控制器的所有内容：图层或骨骼在画布上的网格形状和图钉、位置、缩放、旋转和不透明度（opacity），以及图层和组的网格变形（Warp）与透视。物理不记录关键帧，只让已记录的内容摆动。
 Where the edit is recorded|修改记录到哪里
-While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.|2D 控制器窗口打开时，任何编辑（骨骼、网格、Warp、透视、变换）都会先存入控制器，等待“ADD KEY”。窗口完全关闭（不是收起，也不是贴边隐藏）时，同样的编辑会直接写入时间线的所选帧。
+While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.|2D 控制器窗口打开时，任何编辑（骨骼、网格、网格变形、透视、变换）都会先存入控制器，等待“ADD KEY”。窗口完全关闭（不是收起，也不是贴边隐藏）时，同样的编辑会直接写入时间线的所选帧。
 The “Unrecorded…” banner means the edit waits for “ADD KEY”. If the key was not recorded, the point is not on a node: move it onto a node.|“未记录…”横幅表示编辑在等待“ADD KEY”。如果关键帧没有记录，说明控制点不在节点上：把它移到节点上。
 """
 
