@@ -4220,6 +4220,9 @@
     <string name="ui_psd_layers_of_the_folder_copy_added">文件夹副本的 PSD 图层已添加</string>
     <string name="ui_some_psd_layers_of_the_folder_were_n">部分 PSD 图层未能复制</string>
     <string name="ui_what_the_controller_records">2D 控制器记录的内容</string>
-    <string name="ui_one_add_key_records_everything_bound_2">一次「ADD KEY」会记录所有绑定到控制器的内容：网格形状和图钉，图层或骨骼在画布上的位置、缩放和旋转（控制器打开时使用“变换”工具），以及图层和组的网格变形（Warp）与透视。不透明度暂时不会记录到关键帧中：请使用普通的图层关键帧设置。物理将在下一课介绍。</string>
     <string name="ui_warp_perspective_select_one_layer_a_">网格变形（Warp）/透视：请选择一个图层。不支持骨骼或同时选择多个图层</string>
+    <string name="ui_stroke_smoothing">笔触平滑</string>
+    <string name="ui_as_in_stylus_settings">与触控笔设置相同</string>
+    <string name="ui_smoothing_higher_is_smoother_and_the">平滑：数值越大线条越顺滑，线条也会更晚跟上笔尖。“与触控笔设置相同”使用“触控笔”中的通用等级</string>
+    <string name="ui_dim_outside_the_canvas_while_drawing">绘制时淡化画布外的区域</string>
 </resources>

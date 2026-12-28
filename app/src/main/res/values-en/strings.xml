@@ -4220,6 +4220,9 @@
     <string name="ui_psd_layers_of_the_folder_copy_added">PSD layers of the folder copy added</string>
     <string name="ui_some_psd_layers_of_the_folder_were_n">Some PSD layers of the folder were not copied</string>
     <string name="ui_what_the_controller_records">What the controller records</string>
-    <string name="ui_one_add_key_records_everything_bound_2">One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale and rotation of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Opacity is not recorded into the key yet: set it with ordinary layer keys. Physics is in the next lesson.</string>
     <string name="ui_warp_perspective_select_one_layer_a_">Warp/Perspective: select one layer. A bone or several layers at once are not supported</string>
+    <string name="ui_stroke_smoothing">Stroke smoothing</string>
+    <string name="ui_as_in_stylus_settings">As in stylus settings</string>
+    <string name="ui_smoothing_higher_is_smoother_and_the">Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus</string>
+    <string name="ui_dim_outside_the_canvas_while_drawing">Dim outside the canvas while drawing</string>
 </resources>

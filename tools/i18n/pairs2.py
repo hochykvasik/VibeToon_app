@@ -3897,6 +3897,9 @@ Play тяжёлый для устройства: размытие и «Отго�
 PSD-слои папки-копии добавлены|PSD layers of the folder copy added
 Часть PSD-слоёв папки не скопирована|Some PSD layers of the folder were not copied
 Что записывает контроллер|What the controller records
-Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб и поворот слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Прозрачность в ключ пока не пишется: задавайте её обычными ключами слоя. Физика - в следующем уроке.|One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale and rotation of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Opacity is not recorded into the key yet: set it with ordinary layer keys. Physics is in the next lesson.
 Деформация: выделите один слой. Кость и несколько слоёв сразу не поддерживаются|Warp/Perspective: select one layer. A bone or several layers at once are not supported
+Сглаживание штриха|Stroke smoothing
+Как в настройках стилуса|As in stylus settings
+Сглаживание: чем больше, тем плавнее линия и тем позже она догоняет перо. «Как в настройках стилуса» - общий уровень из «Стилус»|Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus
+Затемнение вне холста при рисовании|Dim outside the canvas while drawing
 """

@@ -4220,6 +4220,9 @@
     <string name="ui_psd_layers_of_the_folder_copy_added">フォルダ複製のPSDレイヤーを追加しました</string>
     <string name="ui_some_psd_layers_of_the_folder_were_n">一部のPSDレイヤーをコピーできませんでした</string>
     <string name="ui_what_the_controller_records">2D コントローラーが記録する内容</string>
-    <string name="ui_one_add_key_records_everything_bound_2">「ADD KEY」1回で、コントローラーに紐づくものがすべて記録されます。メッシュの形とピン、レイヤーまたはボーンのキャンバス上の位置・拡大縮小・回転（コントローラーを開いている間は「変形」ツール）、およびレイヤーとグループのワープ・パースペクティブ。不透明度はまだキーに記録されません。通常のレイヤーキーで設定してください。物理は次のレッスンで。</string>
     <string name="ui_warp_perspective_select_one_layer_a_">ワープ／パースペクティブ：レイヤーを1つ選択してください。ボーンや複数レイヤーの同時選択は未対応です</string>
+    <string name="ui_stroke_smoothing">ストロークの補正</string>
+    <string name="ui_as_in_stylus_settings">スタイラス設定に従う</string>
+    <string name="ui_smoothing_higher_is_smoother_and_the">補正：値が大きいほど線が滑らかになり、ペン先への追従は遅れます。「スタイラス設定に従う」は「スタイラス」の共通レベルです</string>
+    <string name="ui_dim_outside_the_canvas_while_drawing">描画中はキャンバス外を暗くする</string>
 </resources>
