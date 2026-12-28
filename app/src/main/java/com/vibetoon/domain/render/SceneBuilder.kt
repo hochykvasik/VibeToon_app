@@ -225,7 +225,8 @@ object SceneBuilder {
     private fun skinnedOffsets(
         id: Int, m: com.vibetoon.domain.anim.Mesh, off0: FloatArray, skinRest: Map<Int, Affine2D>, skins: Map<Int, Map<Int, Float>>,
         bones: Map<Int, Pair<Float, Float>>, boneTails: Map<Int, Pair<Float, Float>>, delta: (Int) -> Affine2D,
-        affOut: MutableMap<Int, FloatArray>? = null
+        affOut: MutableMap<Int, FloatArray>? = null,
+        bonePersp: Map<Int, FloatArray> = emptyMap()   // 0.9.0: перспектива костей (BonePerspective); пусто - как раньше
     ): FloatArray {
         val rest = skinRest[id] ?: return off0
         val inv = rest.inverse() ?: return off0
@@ -238,8 +239,12 @@ object SceneBuilder {
             deltas += delta(bid)
         }
         if (segs.isEmpty()) return off0
+        // 0.9.0: перспектива кости в покое - до позы кости; у костей без перспективы смещения не заданы (null)
+        val persp: Array<FloatArray?> = Array(segs.size) { i -> bonePersp[segs[i].id]?.takeIf { !com.vibetoon.domain.anim.BonePerspective.isIdentity(it) } }
+        val hasPersp = persp.any { it != null }
         val off = off0.copyOf()
         // спринт 49: матрицы скининга вершин (без весов - единичная) для правки сетки на кости
+        // 0.9.0: матрицы SkinEdit пока не учитывают перспективу кости (только смещения вершин, см. BonePerspective)
         val aff = if (affOut != null) FloatArray(m.count * com.vibetoon.domain.anim.SkinEdit.STRIDE).also {
             for (k in 0 until m.count) com.vibetoon.domain.anim.SkinEdit.write(it, k, Affine2D.IDENTITY)
             affOut[id] = it
@@ -253,7 +258,11 @@ object SceneBuilder {
             if (w.isEmpty()) continue
             if (aff != null) com.vibetoon.domain.anim.SkinEdit.local(rest, SkinMath.blend(w, deltas))?.let { com.vibetoon.domain.anim.SkinEdit.write(aff, k, it) }
             var sx = 0f; var sy = 0f
-            for ((bi, wi) in w) { sx += wi * deltas[bi].applyX(px, py); sy += wi * deltas[bi].applyY(px, py) }
+            for ((bi, wi) in w) {
+                var qx = px; var qy = py
+                if (hasPersp && persp[bi] != null) { val pq = com.vibetoon.domain.anim.BonePerspective.map(px, py, segs[bi], persp[bi]); qx = pq.first; qy = pq.second }
+                sx += wi * deltas[bi].applyX(qx, qy); sy += wi * deltas[bi].applyY(qx, qy)
+            }
             off[k * 2] = inv.applyX(sx, sy) - m.u(k)
             off[k * 2 + 1] = inv.applyY(sx, sy) - m.v(k)
         }
