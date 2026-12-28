@@ -40,9 +40,9 @@ class VideoExportPolicyTest {
     @Test fun uhdFallsBackToLargestSupportedSizeWithNote() {
         val p = VideoExportPolicy.plan(1920, 1080, 2160, 30, VideoCodec.AVC, midrange)
         assertEquals(1080, p.shortSide)
-        assertEquals(1920, p.width); assertEquals(1072, p.height)   // 1080 -> кратно 16
+        assertEquals(1920, p.width); assertEquals(1080, p.height)   // P1: короткая сторона 1080 сохраняется (чётная)
         assertEquals(1, p.notes.size)
-        assertTrue(p.notes[0], p.notes[0].startsWith("Устройство не кодирует 3840×2160 (H.264): видео будет 1920×1072"))
+        assertTrue(p.notes[0], p.notes[0].startsWith("Устройство не кодирует 3840×2160 (H.264): видео будет 1920×1080"))
     }
 
     @Test fun hevcMissingFallsBackToAvcSameSize() {
