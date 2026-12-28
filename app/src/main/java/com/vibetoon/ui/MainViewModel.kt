@@ -1,5 +1,6 @@
 package com.vibetoon.ui
 
+import com.vibetoon.VtLog
 import com.vibetoon.domain.anim.TimelineFlags
 import androidx.compose.ui.graphics.asImageBitmap
 import android.app.Application
@@ -7794,7 +7795,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * загрузка повторяется сразу, кадр перерисовывается (ExportCompleteness). Вызывается из GL-потока.
      */
     fun onExportFrameMissing(missing: Int) {
-        Log.i("VT/Export", "frame waits for $missing textures")
+        VtLog.i("VT/Export", "frame waits for $missing textures")
         viewModelScope.launch(Dispatchers.Main) { runCatching { reloadNonResident(includeSymbolMembers = true) } }
     }
 
@@ -8739,7 +8740,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var waited = 0
             while (RenderNative.pendingUploadBytes() > 0L && waited < 600) { RenderHost.view?.requestRender(); delay(15); waited++ }
         }
-        Log.i("VT/Export", "symbol forms: editor $editorForms, gpu $gpuForms, png $pngForms, blends $blendForms")
+        VtLog.i("VT/Export", "symbol forms: editor $editorForms, gpu $gpuForms, png $pngForms, blends $blendForms")
         exportOwnedForms.addAll(owned)
         exportPinnedForms = pinned
         pushEvictable()
@@ -9730,7 +9731,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .filter { (it.kind == MediaKind.IMAGE && it.cells.isEmpty()) || (it.isText && !textAnimated(it)) }
         for (id in ids) if (media.firstOrNull { it.id == id }?.cells?.isNotEmpty() == true) cellShown.remove(id)
         if (statics.isEmpty()) return
-        Log.i("VT/Export", "reloading ${statics.size} evicted textures before export")
+        VtLog.i("VT/Export", "reloading ${statics.size} evicted textures before export")
         withContext(decodeDispatcher) {
             for (m in statics) {
                 var waited = 0
@@ -9764,7 +9765,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (b in batches) textures.discard(b)   // кадры, которые так и не нарисовали (отмена)
             batches.clear()
             video.close()
-            if (video.decoded + video.failed > 0) Log.i("VT/Export", "video frames: ${video.decoded} decoded, ${video.failed} failed; uploads ${textures.uploads}, late ${textures.lateLoads}")
+            if (video.decoded + video.failed > 0) VtLog.i("VT/Export", "video frames: ${video.decoded} decoded, ${video.failed} failed; uploads ${textures.uploads}, late ${textures.lateLoads}")
         }
     }
 
@@ -12189,11 +12190,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!_perspTool.value || _boneMode.value || t == null || t !in perspLayers || q == null) {
             val why = "tool=${_perspTool.value} bone=${_boneMode.value} target=$t inPerspLayers=${t != null && t in perspLayers} " +
                 "quad=${q != null} sel=${selectedDeformerGroup()} warpTarget=${warpTarget()}"
-            if (why != perspWhy) { perspWhy = why; Log.i("VT/Persp", "overlay empty: $why") }
+            if (why != perspWhy) { perspWhy = why; VtLog.i("VT/Persp", "overlay empty: $why") }
             if (_perspOverlay.value.isNotEmpty()) _perspOverlay.value = FloatArray(0)
             return
         }
-        if (perspWhy.isNotEmpty()) { perspWhy = ""; Log.i("VT/Persp", "overlay: target $t, quad ${q.size} points") }
+        if (perspWhy.isNotEmpty()) { perspWhy = ""; VtLog.i("VT/Persp", "overlay: target $t, quad ${q.size} points") }
         val off = PerspectiveMath.offsets(t, _frame.value, deformBase(), _animation.value, _fx.value)
         val ex = q[2] - q[0]; val ey = q[3] - q[1]
         val fx = q[6] - q[0]; val fy = q[7] - q[1]
@@ -21825,8 +21826,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      *  - правка переносится в ключ, вершины и пины возвращаются к началу (V = V0 + ΔV, без удвоения). Одна запись Undo.
      */
     fun padAddKey(only: Int? = null) {
-        val p0 = padActiveNow() ?: run { Log.i("VT/Pad", "padAddKey: exit - no active mesh/controller (only=$only)"); padMsg(padStatus(null)); return }
-        if (padPlayBlocked()) { Log.i("VT/Pad", "padAddKey: exit - Play running"); padMsg("Остановите воспроизведение: ключ пишется при остановке"); return }
+        val p0 = padActiveNow() ?: run { VtLog.i("VT/Pad", "padAddKey: exit - no active mesh/controller (only=$only)"); padMsg(padStatus(null)); return }
+        if (padPlayBlocked()) { VtLog.i("VT/Pad", "padAddKey: exit - Play running"); padMsg("Остановите воспроизведение: ключ пишется при остановке"); return }
         closeMeshGesture()
         val ctx = padCtx()
         // 0.8.15: первый ключ - сразу, без правки сетки: нет привязанных слоёв с сеткой - привязываются выделенные
@@ -21838,7 +21839,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val dfp = padDefPendingMap()
         val grp = padSelectedGroups(p0)
         if (ctx.isEmpty() && xfp.isEmpty() && dfp.isEmpty() && grp.isEmpty() && p.targets.none { it.xfCount > 0 || it.defCount > 0 }) {
-            Log.i("VT/Pad", "padAddKey: exit - nothing to write (ctx=${ctx.size}, xf=${xfp.size}, def=${dfp.size}, grp=${grp.size}, only=$only)")
+            VtLog.i("VT/Pad", "padAddKey: exit - nothing to write (ctx=${ctx.size}, xf=${xfp.size}, def=${dfp.size}, grp=${grp.size}, only=$only)")
             padMsg(padStatus(p)); return
         }
         if (padEditRef == null) padRecapture(force = true) else padSyncEdit()
@@ -24819,7 +24820,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     note = if (added.isSuccess) "Со звуком: AAC, стерео 44,1 кГц" else "Звук добавить не удалось - видео сохранено без звука"
                                 }
                                 val gallerySaved = withContext(Dispatchers.IO) { saveToGallery(file, "video/mp4") }
-                                if (completeness.retriedFrames > 0) Log.i("VT/Export", "frames redrawn for textures: ${completeness.retriedFrames}, incomplete: ${completeness.incompleteFrames}, waited ${completeness.waitedMs} ms")
+                                if (completeness.retriedFrames > 0) VtLog.i("VT/Export", "frames redrawn for textures: ${completeness.retriedFrames}, incomplete: ${completeness.incompleteFrames}, waited ${completeness.waitedMs} ms")
                                 _export.value = ExportUi.Done(file, gallerySaved, exportGpuNote(listOfNotNull(codecNote, planNote, note, completeness.note()).joinToString("\n")))
                             } catch (t: kotlinx.coroutines.CancellationException) {
                                 _export.value = ExportUi.Idle; throw t
@@ -24907,7 +24908,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pushAudioMix()
         audioEngine.awaitDecoded(status.audibleIds.mapNotNull { all[it] })
         val src = audioEngine.exportSources(::clipOf, status.audibleIds)
-        Log.i("VT/Export", "export audio: ${src.size}/${status.audibleCount} tracks ready")
+        VtLog.i("VT/Export", "export audio: ${src.size}/${status.audibleCount} tracks ready")
         return src
     }
 

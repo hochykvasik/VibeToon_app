@@ -258,6 +258,7 @@ uniform vec4 uP1;
 uniform vec4 uP2;          // 0.7.3: расширение записи x0..x3 (Contour Gradient: сторона, течение, число цветов, цвет 1)
 uniform vec4 uP3;          // 0.7.3: x4..x7 (свои цвета 2..5)
 uniform int uTapCap;       // 0.8.39: предел выборок размытия превью (0 - без предела; BlurTapPolicy.h: previewCap)
+uniform int uFxSampleCap;  // 0.9.0: выборки Motion/Zoom Blur (0 - полные 24; BlurTapPolicy.h: motionZoomCap)
 in vec2 vUv;
 out vec4 outColor;
 
@@ -520,20 +521,26 @@ void main() {
         float seed = floor(uView.w * max(uP0.y, 0.1));
         vec2 d = (vec2(hash(vec2(seed, 1.0)), hash(vec2(seed, 7.0))) - 0.5) * 2.0 * uP0.x * k;
         o = tx(uv - vec2(d.x, -d.y) / uSize);
-    } else if (uMode == 14) {                       // Motion Blur: длина, угол (градусы)
+    } else if (uMode == 14) {                       // Motion Blur: длина, угол (градусы); 0.9.0: uFxSampleCap - LOD превью
         float a = radians(uP0.y);
         vec2 dir = vec2(cos(a), -sin(a)) * uP0.x * k / uSize;
-        vec4 acc = vec4(0.0);
-        for (int i = 0; i < 24; ++i) acc += tx(uv + dir * (float(i) / 23.0 - 0.5));
-        o = acc / 24.0;
-    } else if (uMode == 15) {                       // Zoom Blur: сила
-        vec2 ctr = vec2(uView.y + uCanvas.x * k * 0.5, uSize.y - (uView.z + uCanvas.y * k * 0.5)) / uSize;
+        int nm = uFxSampleCap > 0 ? min(uFxSampleCap, 24) : 24;
         vec4 acc = vec4(0.0);
         for (int i = 0; i < 24; ++i) {
-            float s = 1.0 - uP0.x * (float(i) / 23.0);
+            if (i >= nm) break;
+            acc += tx(uv + dir * (float(i) / float(nm - 1) - 0.5));
+        }
+        o = acc / float(nm);
+    } else if (uMode == 15) {                       // Zoom Blur: сила; 0.9.0: uFxSampleCap - LOD превью
+        vec2 ctr = vec2(uView.y + uCanvas.x * k * 0.5, uSize.y - (uView.z + uCanvas.y * k * 0.5)) / uSize;
+        int nz = uFxSampleCap > 0 ? min(uFxSampleCap, 24) : 24;
+        vec4 acc = vec4(0.0);
+        for (int i = 0; i < 24; ++i) {
+            if (i >= nz) break;
+            float s = 1.0 - uP0.x * (float(i) / float(nz - 1));
             acc += tx(ctr + (uv - ctr) * s);
         }
-        o = acc / 24.0;
+        o = acc / float(nz);
     } else if (uMode == 17) {                       // RGB Split / Glitch: сдвиг X, сдвиг Y (px), глитч-дёрганье (px), частота
         vec2 sh = vec2(uP0.x, -uP0.y) * k / uSize;
         float seed = floor(uView.w * max(uP1.x, 0.1));
@@ -813,6 +820,7 @@ int Renderer::initGL() {
         uFxP2_ = glGetUniformLocation(progFx_, "uP2");   // 0.7.3: расширение записи (x0..x3)
         uFxP3_ = glGetUniformLocation(progFx_, "uP3");   // 0.7.3: x4..x7
         uFxTapCap_ = glGetUniformLocation(progFx_, "uTapCap");   // 0.8.39: предел выборок размытия превью
+        uFxSampleCap_ = glGetUniformLocation(progFx_, "uFxSampleCap");   // 0.9.0: LOD Motion/Zoom
     }
     if (!progSolid_ || !progTex_ || !progBlend_) return -1;
     uSolidMvp_ = glGetUniformLocation(progSolid_, "uMvp");
@@ -2555,6 +2563,7 @@ void Renderer::runEffect(GLuint srcTex, const float* e) {
     glUniform4f(uFxP2_, e[10], e[11], e[12], e[13]);   // 0.7.3: сторона, течение, число своих цветов, цвет 1
     glUniform4f(uFxP3_, e[14], e[15], e[16], e[17]);   // 0.7.3: свои цвета 2..5 (0xRRGGBB целым числом)
     glUniform1i(uFxTapCap_, blurtaps::previewCap(fxPreviewLevel_, exportMode_, screenFbo_ != 0));   // 0.8.39
+    glUniform1i(uFxSampleCap_, blurtaps::motionZoomCap(exportMode_, screenFbo_ != 0));   // 0.9.0
     glDrawArrays(GL_TRIANGLES, 0, 6);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
