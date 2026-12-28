@@ -28,7 +28,7 @@ class Release0901ExportPoolTest {
         val store = end.indexOf("storeExportTargets();")
         val vp = end.indexOf("setViewport(savedW_, savedH_);")
         assertTrue(store > 0 && vp > store)
-        assertTrue(end.substring(0, store).contains("if (!snapshotActive_) storeExportTargets();"))
+        assertTrue(end.substring(0, store + "storeExportTargets();".length).contains("if (!snapshotActive_) storeExportTargets();"))
         assertTrue(end.substring(vp - 60, vp + 40).contains("exportSizing_ = true;"))
     }
 
