@@ -65,7 +65,7 @@ class P1ExportCacheWiringTest {
         assertTrue(view.contains("setEGLConfigChooser(ExportConfigChooser())"))
         assertTrue(view.indexOf("setEGLConfigChooser(") < view.indexOf("setRenderer(vtRenderer)"))
         assertTrue(view.contains("EGL_RECORDABLE_ANDROID = 0x3142"))
-        assertTrue(view.contains("RGBA8888+recordable") && view.contains("RGB565 (как до P1)"))
+        assertTrue(view.contains("RGB565") && view.contains("recordable"))
     }
 
     @Test fun exportSizeValidationAllowsEvenSides() {

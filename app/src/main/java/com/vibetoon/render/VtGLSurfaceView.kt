@@ -442,7 +442,7 @@ internal class ExportConfigChooser : GLSurfaceView.EGLConfigChooser {
     private val attempts = listOf(
         Attempt("RGBA8888+recordable", 8, 8, 8, 8, true),
         Attempt("RGB888+recordable", 8, 8, 8, 0, true),
-        Attempt("RGB565 (как до P1)", 5, 6, 5, 0, false),
+        Attempt("RGB565", 5, 6, 5, 0, false),
     )
 
     private fun attribs(a: Attempt): IntArray {
@@ -462,17 +462,17 @@ internal class ExportConfigChooser : GLSurfaceView.EGLConfigChooser {
             val attr = attribs(a)
             val count = IntArray(1)
             if (!egl.eglChooseConfig(display, attr, null, 0, count) || count[0] <= 0) {
-                Log.i(TAG_CONFIG, "EGL config: ${a.name} - нет подходящих (${count[0]})")
+                Log.i(TAG_CONFIG, "EGL config: ${a.name} - no match (${count[0]})")
                 continue
             }
             val configs = arrayOfNulls<EGLConfig>(count[0])
             egl.eglChooseConfig(display, attr, configs, configs.size, count)
-            val chosen = checkNotNull(configs[0]) { "EGL: пустой список конфигов" }
-            Log.i(TAG_CONFIG, "EGL config: ${a.name} выбран, recordable=${a.recordable}, найдено ${count[0]}")
-            if (!a.recordable) Log.w(TAG_CONFIG, "EGL config без recordable: прямой Surface-экспорт недоступен, пойдёт readback")
+            val chosen = checkNotNull(configs[0]) { "EGL: empty config list" }
+            Log.i(TAG_CONFIG, "EGL config: ${a.name} chosen, recordable=${a.recordable}, matches ${count[0]}")
+            if (!a.recordable) Log.w(TAG_CONFIG, "EGL config is not recordable: direct Surface export unavailable, readback path will be used")
             return chosen
         }
-        error("EGL: нет подходящего конфига ни в одной из попыток")
+        error("EGL: no suitable config in any attempt")
     }
 
     private companion object {
