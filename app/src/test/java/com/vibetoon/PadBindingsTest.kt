@@ -22,7 +22,7 @@ class PadBindingsTest {
         ParamPad(id, "p$id", targets.toList(), PadAxis("X", 2), PadAxis("Y", 0))
 
     private val shape = floatArrayOf(1f, 2f, 3f, 4f, 5f, 6f)
-    private val xf = floatArrayOf(10f, 0f, 0f, 0f, 0.5f)
+    private val xf = floatArrayOf(10f, 0f, 0f, 0f, 0.5f, 0f)
 
     @Test fun copyGetsTheSameBindingAndKeepsTheOriginal() {
         val src = pad(1, PadTarget(10, 3, listOf(null, shape, null), listOf(xf, null, null), emptyList()))
