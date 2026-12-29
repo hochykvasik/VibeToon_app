@@ -4225,4 +4225,7 @@
     <string name="ui_as_in_stylus_settings">As in stylus settings</string>
     <string name="ui_smoothing_higher_is_smoother_and_the">Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus</string>
     <string name="ui_dim_outside_the_canvas_while_drawing">Dim outside the canvas while drawing</string>
+    <string name="ui_group_areas_are_damaged_these_entrie">Group areas are damaged - these entries were skipped, the rest of the project is open</string>
+    <string name="ui_warp_grid_sizes_are_damaged_these_en">Warp grid sizes are damaged - these entries were skipped, the rest of the project is open</string>
+    <string name="ui_a_dense_warp_grid_is_damaged_these_e">A dense Warp grid is damaged - these entries were skipped, the rest of the project is open</string>
 </resources>

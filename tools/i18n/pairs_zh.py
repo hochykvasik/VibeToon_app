@@ -4174,6 +4174,9 @@ Stroke smoothing|笔触平滑
 As in stylus settings|与触控笔设置相同
 Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus|平滑：数值越大线条越顺滑，线条也会更晚跟上笔尖。“与触控笔设置相同”使用“触控笔”中的通用等级
 Dim outside the canvas while drawing|绘制时淡化画布外的区域
+Group areas are damaged - these entries were skipped, the rest of the project is open|图层组的变形区域已损坏——已跳过这些记录，项目其余部分已打开
+Warp grid sizes are damaged - these entries were skipped, the rest of the project is open|网格变形（Warp）的网格尺寸已损坏——已跳过这些记录，项目其余部分已打开
+A dense Warp grid is damaged - these entries were skipped, the rest of the project is open|密集网格变形（Warp）已损坏——已跳过这些记录，项目其余部分已打开
 """
 
 ZH_BY_RU = r"""

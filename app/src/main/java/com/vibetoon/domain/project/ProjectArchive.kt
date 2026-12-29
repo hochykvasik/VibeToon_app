@@ -306,7 +306,8 @@ object ProjectArchive {
     fun prepareJson(text: String, newId: String, now: Long, existingNames: Collection<String>, exists: (String) -> Boolean): Report {
         val version = versionOf(text) ?: throw ImportException(Reason.DAMAGED)
         if (version > ProjectJson.VERSION) throw ImportException(Reason.NEWER_VERSION)
-        val data = ProjectJson.decode(text).getOrElse { throw ImportException(Reason.DAMAGED, it) }
+        val skipped = ArrayList<String>()
+        val data = ProjectJson.decode(text, skipped).getOrElse { throw ImportException(Reason.DAMAGED, it) }
         val name = uniqueName(data.meta.name, existingNames)
         val meta = data.meta.copy(
             id = newId, name = name,
@@ -319,7 +320,7 @@ object ProjectArchive {
         // пакет 28: картинку векторного слоя редактор перерисовывает из примитивов - её отсутствие не потеря данных
         val regenerable = fixed.media.filter { it.vector && it.vectors.isNotEmpty() && it.cells.isEmpty() }.mapTo(HashSet()) { it.file }
         val missing = referencedFiles(fixed).filterNot { exists(it) || it in regenerable }
-        return Report(fixed, version, missing, renamed = name != data.meta.name.trim().ifEmpty { "Проект" })
+        return Report(fixed, version, missing, renamed = name != data.meta.name.trim().ifEmpty { "Проект" }, notes = skipped.distinct())
     }
 
     /**

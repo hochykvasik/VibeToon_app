@@ -14,6 +14,11 @@ import com.vibetoon.domain.render.LayerTransform
  */
 object ProjectJson {
     const val VERSION = 8
+
+    /** 0.9.0: пометки об отброшенных повреждённых записях (ключи переводов, см. tools/i18n). */
+    const val NOTE_ANCHORS = "Области групп повреждены - пропущены эти записи, остальной проект открыт"
+    const val NOTE_WARP_SIZES = "Размеры сетки Warp повреждены - пропущены эти записи, остальной проект открыт"
+    const val NOTE_DENSE_WARP = "Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт"
     private const val LEGACY_VERSION = 1
     const val FORMAT = "vibetoon-project"
 
@@ -246,7 +251,11 @@ object ProjectJson {
         } catch (e: JsonException) { null }
     }
 
-    fun decode(text: String): Result<ProjectData> = try {
+    /**
+     * [notes] - сюда попадают пропущенные при чтении повреждённые записи необязательных разделов (0.9.0), чтобы импорт
+     * показал их пользователю; проект при этом открывается.
+     */
+    fun decode(text: String, notes: MutableList<String>? = null): Result<ProjectData> = try {
         @Suppress("UNCHECKED_CAST")
         val root = MiniJson.parse(text, decodeReviver) as? Map<String, Any?> ?: throw JsonException("Ожидался объект")
         val version = root.int("version", 1)
@@ -315,51 +324,60 @@ object ProjectJson {
                 val b = (l.getOrNull(1) as? Number)?.toInt() ?: return@mapNotNull null
                 a to b
             }
+            // 0.9.0: необязательные расширения (области групп, размеры и плотные сетки Warp) читаются построчно:
+            // одна повреждённая или незнакомая запись пропускается, остальной проект открывается. Раньше любая
+            // такая запись отменяла импорт всего .tsproj (DAMAGED). Валидные записи читаются как прежде.
             val groupAnchors = HashMap<Int, GroupDeformationAnchor>()
-            if (root.containsKey("groupDeformationAnchors")) {
-                if (version < 2) throw JsonException("Области деформации требуют формат версии 2")
-                val entries = root.obj("groupDeformationAnchors") ?: throw JsonException("Некорректные области групп")
+            if (root.containsKey("groupDeformationAnchors") && version >= 2) {
+                val entries = root.obj("groupDeformationAnchors") ?: emptyMap<String, Any?>().also { notes?.add(NOTE_ANCHORS) }
                 for ((key, value) in entries) {
-                    val id = key.toIntOrNull()?.takeIf { it >= 0 } ?: throw JsonException("Некорректный id группы")
-                    val values = value as? List<*> ?: throw JsonException("Некорректная область группы")
-                    if (values.size != 4) throw JsonException("Некорректная область группы")
-                    val numbers = values.map { (it as? Number)?.toFloat() ?: throw JsonException("Некорректная координата области") }
+                    val id = key.toIntOrNull()?.takeIf { it >= 0 } ?: continue
+                    val values = value as? List<*> ?: continue
+                    if (values.size != 4) continue
+                    val numbers = values.map { (it as? Number)?.toFloat() ?: Float.NaN }
+                    if (numbers.any { !it.isFinite() }) continue
                     val anchor = GroupDeformationAnchor(numbers[0], numbers[1], numbers[2], numbers[3])
-                    if (!anchor.valid() || groupAnchors.put(id, anchor) != null) throw JsonException("Некорректная область группы")
+                    if (!anchor.valid() || groupAnchors.containsKey(id)) continue
+                    groupAnchors[id] = anchor
                 }
+                if (entries.size > groupAnchors.size) notes?.add(NOTE_ANCHORS)
             }
             val warps = (root["warps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet()
             val warpSizes = HashMap<Int, com.vibetoon.domain.anim.CubicWarpGrid.Size>()
-            if (root.containsKey("warpGridSizes")) {
-                if (version < 3) throw JsonException("Размер сетки Warp требует формат версии 3")
-                val entries = root.obj("warpGridSizes") ?: throw JsonException("Некорректные размеры сетки Warp")
+            if (root.containsKey("warpGridSizes") && version >= 3) {
+                val entries = root.obj("warpGridSizes") ?: emptyMap<String, Any?>().also { notes?.add(NOTE_WARP_SIZES) }
                 for ((key, value) in entries) {
-                    val id = key.toIntOrNull()?.takeIf { it >= 0 && it in warps } ?: throw JsonException("Некорректный id Warp")
-                    val v = value as? List<*> ?: throw JsonException("Некорректный размер Warp")
-                    if (v.size != 2 || v.any { it !is Number || it.toDouble() != it.toInt().toDouble() }) throw JsonException("Некорректный размер Warp")
+                    val id = key.toIntOrNull()?.takeIf { it >= 0 && it in warps } ?: continue
+                    val v = value as? List<*> ?: continue
+                    if (v.size != 2 || v.any { it !is Number || it.toDouble() != it.toInt().toDouble() }) continue
                     val size = com.vibetoon.domain.anim.CubicWarpGrid.Size((v[0] as Number).toInt(), (v[1] as Number).toInt())
-                    if (!size.valid() || size == com.vibetoon.domain.anim.CubicWarpGrid.DEFAULT || warpSizes.put(id, size) != null) throw JsonException("Некорректный размер Warp")
+                    if (!size.valid() || size == com.vibetoon.domain.anim.CubicWarpGrid.DEFAULT || warpSizes.containsKey(id)) continue
+                    warpSizes[id] = size
                 }
+                if (entries.size > warpSizes.size) notes?.add(NOTE_WARP_SIZES)
             }
             val dense = HashMap<Int, com.vibetoon.domain.anim.DenseWarpGrid>()
-            if (root.containsKey("denseWarps")) {
-                if (version < 4) throw JsonException("Плотный Warp требует формат версии 4")
-                val entries = root.obj("denseWarps") ?: throw JsonException("Некорректная сетка Warp")
+            if (root.containsKey("denseWarps") && version >= 4) {
+                val entries = root.obj("denseWarps") ?: emptyMap<String, Any?>().also { notes?.add(NOTE_DENSE_WARP) }
                 for ((key, value) in entries) {
-                    val id = key.toIntOrNull()?.takeIf { it >= 0 && it in warps && it !in groupAnchors } ?: throw JsonException("Некорректный id Warp")
-                    val m = value as? Map<*, *> ?: throw JsonException("Некорректная сетка Warp")
-                    fun dimension(k: String): Int {
-                        val n = m[k] as? Number ?: throw JsonException("Некорректный размер Warp")
-                        if (n.toDouble() != n.toInt().toDouble()) throw JsonException("Некорректный размер Warp")
-                        return n.toInt()
+                    val id = key.toIntOrNull()?.takeIf { it >= 0 && it in warps && it !in groupAnchors } ?: continue
+                    val m = value as? Map<*, *> ?: continue
+                    fun dimension(k: String): Int? {
+                        val d = (m[k] as? Number)?.toDouble() ?: return null
+                        return if (d == d.toInt().toDouble()) d.toInt() else null
                     }
-                    val w = dimension("w"); val h = dimension("h")
-                    if (w !in 2..33 || h !in 2..33) throw JsonException("Некорректный размер Warp")
-                    val points = m["p"] as? List<*> ?: throw JsonException("Нет точек Warp")
-                    if (points.size != w * h * 2) throw JsonException("Некорректное число точек Warp")
-                    val grid = com.vibetoon.domain.anim.DenseWarpGrid(w, h, points.map { (it as? Number)?.toFloat() ?: throw JsonException("Некорректная точка Warp") })
-                    if (!grid.valid() || dense.put(id, grid) != null) throw JsonException("Некорректная сетка Warp")
+                    val w = dimension("w") ?: continue
+                    val h = dimension("h") ?: continue
+                    if (w !in 2..33 || h !in 2..33) continue
+                    val points = m["p"] as? List<*> ?: continue
+                    if (points.size != w * h * 2) continue
+                    val coords = points.map { (it as? Number)?.toFloat() ?: Float.NaN }
+                    if (coords.any { !it.isFinite() }) continue
+                    val grid = com.vibetoon.domain.anim.DenseWarpGrid(w, h, coords)
+                    if (!grid.valid() || dense.containsKey(id)) continue
+                    dense[id] = grid
                 }
+                if (entries.size > dense.size) notes?.add(NOTE_DENSE_WARP)
             }
             val meshes = HashMap<Int, com.vibetoon.domain.anim.Mesh>()
             val meshCells = HashMap<Int, String>()   // 0.5.9: старые проекты - без «cell» (сетка на все рисунки до первой правки)

@@ -3902,4 +3902,7 @@ PSD-слои папки-копии добавлены|PSD layers of the folder c
 Как в настройках стилуса|As in stylus settings
 Сглаживание: чем больше, тем плавнее линия и тем позже она догоняет перо. «Как в настройках стилуса» - общий уровень из «Стилус»|Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus
 Затемнение вне холста при рисовании|Dim outside the canvas while drawing
+Области групп повреждены - пропущены эти записи, остальной проект открыт|Group areas are damaged - these entries were skipped, the rest of the project is open
+Размеры сетки Warp повреждены - пропущены эти записи, остальной проект открыт|Warp grid sizes are damaged - these entries were skipped, the rest of the project is open
+Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт|A dense Warp grid is damaged - these entries were skipped, the rest of the project is open
 """

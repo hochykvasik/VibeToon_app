@@ -4171,6 +4171,9 @@ Stroke smoothing|ストロークの補正
 As in stylus settings|スタイラス設定に従う
 Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus|補正：値が大きいほど線が滑らかになり、ペン先への追従は遅れます。「スタイラス設定に従う」は「スタイラス」の共通レベルです
 Dim outside the canvas while drawing|描画中はキャンバス外を暗くする
+Group areas are damaged - these entries were skipped, the rest of the project is open|グループの変形範囲が破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
+Warp grid sizes are damaged - these entries were skipped, the rest of the project is open|ワープのグリッドサイズが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
+A dense Warp grid is damaged - these entries were skipped, the rest of the project is open|高密度ワープのグリッドが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
 """
 
 JA_BY_RU = r"""
