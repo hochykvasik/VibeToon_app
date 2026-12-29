@@ -240,9 +240,10 @@ object SceneBuilder {
         }
         if (segs.isEmpty()) return off0
         // 0.9.0: перспектива кости в покое - до позы кости; у костей без перспективы смещения не заданы (null)
-        val persp: Array<FloatArray?> = Array(segs.size) { i -> bonePersp[segs[i].id]
-            ?.takeIf { it.size >= 8 && !com.vibetoon.domain.anim.BonePerspective.isIdentity(it) }
-            ?.let { com.vibetoon.domain.anim.PerspectiveMath.matrix(it) } }
+        // GroupSceneInputs already converted the four offsets into a 3x3 matrix.
+        val persp: Array<FloatArray?> = Array(segs.size) { i ->
+            bonePersp[segs[i].id]?.takeIf { it.size == 9 }
+        }
         val hasPersp = persp.any { it != null }
         val off = off0.copyOf()
         // спринт 49: матрицы скининга вершин (без весов - единичная) для правки сетки на кости
@@ -797,7 +798,7 @@ object SceneBuilder {
         // сетка не затирает соседние, а «неподдерживаемых» сочетаний больше нет: деформации складываются по порядку.
         val nativeWarps = LinkedHashMap(warps)
         val nativePersp = LinkedHashMap(persp)
-        for (bone in bones.keys) nativePersp.remove(bone)
+        if (nativePersp.isNotEmpty()) nativePersp.keys.removeAll(bones.keys)
         val order = LinkedHashSet<Int>()
         order += meshes.keys; order += preparedGroupMeshes.keys; order += denseLeaves; order += leafStacks.keys
         val skinAff = HashMap<Int, FloatArray>()   // спринт 49: матрицы скининга вершин (SkinEdit)

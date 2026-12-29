@@ -31,7 +31,7 @@ class Release035WiringTest {
 
     @Test fun sceneBuildComputesTweenGhostsOncePerScene() {
         val raw = body(vm, "private fun buildEditorSceneRaw(")
-        assertTrue(raw.indexOf("updateTweenGhosts()") in 0 until raw.indexOf("transformsNow()"))
+        assertTrue(raw.indexOf("updateTweenGhosts()") in 0 until raw.indexOf("transformsNow(cel)"))
         assertTrue(raw.contains("leafPivots = withTweenGhosts(pivotOverrides)") && raw.contains("crops = cropTable()"))
         assertTrue(body(vm, "private fun cropTable(").contains("withTweenGhosts("))
         assertTrue(raw.contains("tweenLinks()") && raw.contains("withTweenGhosts(options.depths)") && raw.contains("+ tweenPathPlaces(options)"))

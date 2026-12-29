@@ -5300,7 +5300,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Трансформации всех изменённых слоёв на текущем кадре - вход для SceneBuilder. */
-    private fun transformsNow(): Map<Int, LayerTransform> {
+    private fun transformsNow(cel: List<CelRender.Copy> = celCopiesNow()): Map<Int, LayerTransform> {
         // Спринт 43: только узлы сцены (слои, группы, кости, призраки). Раньше сюда попадали id ВСЕХ вершин сеток, точек
         // Warp и пинов из base и дорожек - десятки тысяч лишних вычислений трансформации на каждом кадре Play/скраббинга.
         val node = com.vibetoon.domain.render.SceneHotPath::isNodeId
@@ -5317,7 +5317,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); for (g in ghosts) add(g.id)   // 0.7.8: без промежуточного списка
             addAll(tweenGhostNodes.keys)   // 0.3.5: узлы призраков твиннинга
             addAll(echoById.keys)   // 0.6.4: копии «Отголосков кадров»
-            for (c in celCopiesNow()) add(c.owner)   // 0.9.0: владельцы копий слоёв кадра
+            for (c in cel) add(c.owner)   // 0.9.0: владельцы копий слоёв кадра
         }
         val tq = quantFrames(_frame.value)   // 0.6.4: «Квантование времени» - ступенчатый кадр слоёв
         val look = sceneLookNow()   // пакет 24: свои слои сцен и переходы
@@ -5345,12 +5345,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else if (id in symHidden) t.copy(opacity = 0f)
             else withSceneLook(id, t, look, canvasW, fit)
         }
-        return withCelTransforms(out0)
+        return withCelTransforms(out0, cel)
     }
 
     /** 0.9.0: копия слоя кадра ведёт себя как её владелец на этом кадре (та же трансформация). */
-    private fun withCelTransforms(m: Map<Int, LayerTransform>): Map<Int, LayerTransform> {
-        val cel = celCopiesNow()
+    private fun withCelTransforms(m: Map<Int, LayerTransform>, cel: List<CelRender.Copy>): Map<Int, LayerTransform> {
         if (cel.isEmpty()) return m
         val out = HashMap(m)
         for (c in cel) out[c.id] = m[c.owner] ?: LayerTransform()
@@ -5429,7 +5428,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val rig = echoRig   // 0.6.6: водители копий «Отголосков» (кости, привязки, скининг)
         val shifts = fxPathShifts(options)   // 0.6.8: один расчёт своего пути на сборку
         val cel = celCopiesNow()   // 0.9.0: копии слоёв кадра получают карты деформаций своего владельца
-        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenLinks(), rig.links), cel),
+        return SceneBuilder.buildTree(sceneRoots(cel), canvasW, canvasH, transformsNow(cel), fit, textIds, CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenLinks(), rig.links), cel),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneHeads()), rig.heads), CelRender.alias(inputs.warps, cel),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBoneSet(independentBones()), rig.independent), CelRender.alias(tweenMeshes(meshesNow()), cel), CelRender.alias(inputs.perspectives, cel),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), cel), CelRender.alias(turbNow(), cel), fxNow(), cameraIdNow(),
@@ -9299,10 +9298,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun ghostBase(owner: Int) = GHOST_BASE + (owner - MEDIA_ID_BASE).coerceAtLeast(0) * com.vibetoon.domain.project.OnionSkin.SLOTS_PER_LAYER
 
     /** Корни сцены: слои проекта и (если включена калька) призраки соседних рисунков выбранного покадрового слоя. */
-    private fun sceneRoots(): List<com.vibetoon.domain.model.Node> {
+    private fun sceneRoots(cel: List<CelRender.Copy>): List<com.vibetoon.domain.model.Node> {
         val roots0 = withTweenRoots(this.roots)   // 0.3.5: калька твиннинга - копии слоя под ним
             .let { rs -> if (echoCopies.isEmpty()) rs else com.vibetoon.domain.anim.FrameEcho.insertCopies(rs, echoCopies, this.roots) }   // 0.6.4: отголоски кадров (0.6.5: и группы)
-        val cel = celCopiesNow()
         val roots = if (cel.isEmpty()) roots0 else CelRender.insert(roots0, cel)   // 0.9.0: слои кадра над своим слоем
         if (ghosts.isEmpty()) return roots
         val extra = ghosts.mapNotNull { g ->
@@ -25163,8 +25161,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 },
-                groupInputs.perspectives, com.vibetoon.domain.anim.EchoRig.merge(btl, rigExp.tails), com.vibetoon.domain.anim.EchoRig.merge(sk, rigExp.skins), tl.mapValues { (id, t) -> com.vibetoon.domain.anim.TimeQuant.deformFrame(id, pf, tqExp).let { tf -> TurbMath.params(TurbMath.at(id, t, tf, anim), tf) } },
-                com.vibetoon.domain.anim.FrameEcho.withTints(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), echoExp).let { m -> if (echoExp.none { it.top && !it.leaf && it.tint > 0.004f }) m else HashMap(m).also { com.vibetoon.domain.anim.FrameEcho.collapseGroupTints(it, echoExp) } }, camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = denseExp, leafPivots = com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp),
+                CelRender.alias(groupInputs.perspectives, celExp), com.vibetoon.domain.anim.EchoRig.merge(btl, rigExp.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(sk, rigExp.skins), celExp), CelRender.alias(tl.mapValues { (id, t) -> com.vibetoon.domain.anim.TimeQuant.deformFrame(id, pf, tqExp).let { tf -> TurbMath.params(TurbMath.at(id, t, tf, anim), tf) } }, celExp),
+                com.vibetoon.domain.anim.FrameEcho.withTints(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), echoExp).let { m -> if (echoExp.none { it.top && !it.leaf && it.tint > 0.004f }) m else HashMap(m).also { com.vibetoon.domain.anim.FrameEcho.collapseGroupTints(it, echoExp) } }, camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = CelRender.alias(denseExp, celExp), leafPivots = CelRender.alias(com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp), celExp),
                 stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxf, anim, pf),
                 stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxf, anim, pf),
                 layerMasks = sceneOptions.layerMasks, maskSources = sceneOptions.maskSources,

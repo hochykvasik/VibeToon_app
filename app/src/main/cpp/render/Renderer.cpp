@@ -3395,6 +3395,7 @@ bool Renderer::drawFrame() {
     stack.clear();
     masks.clear();
     const size_t n = scene_.size();
+    size_t indexedUntil = 0;
     for (size_t i = 0; i < n; ++i) {
         const Item& it = scene_[i];
 
@@ -3409,11 +3410,30 @@ bool Renderer::drawFrame() {
             f.begin = i;   // 0.8.39: рамка содержимого для проходов эффектов группы
             size_t e = i;
             if (isolated) {
-                for (int depth = 0; e < n; ++e) {
-                    if (scene_[e].op == kBeginGroup) ++depth;
-                    else if (scene_[e].op == kEndGroup && --depth == 0) break;
+                if (i >= indexedUntil) {
+                    // Index nested groups during the outer scan. Open slots link to the parent
+                    // until the matching end arrives. An incomplete subtree ends at n.
+                    groupEnds_.resize(n);
+                    size_t open = n;
+                    for (size_t j = i; j < n; ++j) {
+                        if (scene_[j].op == kBeginGroup) {
+                            groupEnds_[j] = open;
+                            open = j;
+                        } else if (scene_[j].op == kEndGroup) {
+                            const size_t parent = groupEnds_[open];
+                            groupEnds_[open] = j;
+                            open = parent;
+                            if (open == n) break;
+                        }
+                    }
+                    while (open != n) {
+                        const size_t parent = groupEnds_[open];
+                        groupEnds_[open] = n;
+                        open = parent;
+                    }
+                    indexedUntil = groupEnds_[i];
                 }
-                f.end = e;
+                f.end = e = groupEnds_[i];
             }
             // ключ - у каждой группы, чтобы номера появлений одинаковых id не зависели от того, что взято из кэша
             const uint64_t key = groupCacheOn ? groupKey(it.layerId) : 0;
