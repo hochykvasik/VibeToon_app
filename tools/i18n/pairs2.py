@@ -3940,4 +3940,6 @@ PSD-слои папки-копии добавлены|PSD layers of the folder c
 Области групп повреждены - пропущены эти записи, остальной проект открыт|Group areas are damaged - these entries were skipped, the rest of the project is open
 Размеры сетки Warp повреждены - пропущены эти записи, остальной проект открыт|Warp grid sizes are damaged - these entries were skipped, the rest of the project is open
 Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт|A dense Warp grid is damaged - these entries were skipped, the rest of the project is open
+Свой|Custom
+Свой цвет осадков|Custom precipitation color
 """

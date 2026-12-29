@@ -4263,4 +4263,6 @@
     <string name="ui_group_areas_are_damaged_these_entrie">Group areas are damaged - these entries were skipped, the rest of the project is open</string>
     <string name="ui_warp_grid_sizes_are_damaged_these_en">Warp grid sizes are damaged - these entries were skipped, the rest of the project is open</string>
     <string name="ui_a_dense_warp_grid_is_damaged_these_e">A dense Warp grid is damaged - these entries were skipped, the rest of the project is open</string>
+    <string name="ui_custom_3">Custom</string>
+    <string name="ui_custom_precipitation_color">Custom precipitation color</string>
 </resources>

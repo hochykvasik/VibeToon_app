@@ -4215,4 +4215,6 @@ A dense Warp grid is damaged - these entries were skipped, the rest of the proje
 ZH_BY_RU = r"""
 Alpha|锁透明
 Clip|剪贴
+Свой|自定义
+Свой цвет осадков|自定义降水颜色
 """

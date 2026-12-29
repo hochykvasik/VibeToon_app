@@ -439,16 +439,23 @@ vec4 blurAt(vec2 uv, float rpx) {
     return acc / wsum;
 }
 
-// 0.9.0: осадки (uMode 34): Дождь / Снег / Град над слоем. Частицы - ячейки сетки на трёх глубинах (в превью -
-// две, uTapCap > 0); в ячейке не больше одной частицы, её положение - функция времени и хэша ячейки, поэтому пауза,
-// протяжка и экспорт дают один и тот же кадр. Частица не выходит за свою ячейку (размер плюс колебание не больше
-// ячейки), поэтому хватает 3x3 соседних ячеек. Константы - как в domain/anim/Precipitation.kt (PrecipMath).
+// 0.9.1: осадки (uMode 34) - непрерывное падение. Частица - пара (столбец cx, индекс k) с положением по вертикали
+// p = k + u + h (в ячейках), где u = t*v/cs - время, h - хэш. Индекс k целый: частица переходит из ячейки в ячейку
+// без вспышек и без сброса фазы. Шаг ячейки зависит только от вида и глубины: «Длина» меняет штрих, а не сетку и
+// не скорость, поэтому при росте длины частицы не «бегут». Период индекса PRECIP_WRAP держит u в пределах float без
+// скачка набора частиц (хэш берёт k mod период). Константы - как в domain/anim/Precipitation.kt (PrecipMath).
+const float PRECIP_WRAP = 256.0;
 vec3 hash33(vec3 p3) {
     p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
     p3 += dot(p3, p3.yxz + 33.33);
     return fract((p3.xxy + p3.yxx) * p3.zyx);
 }
-vec4 precip(vec4 base, vec2 q, float k, float t) {
+// цвет осадков: 0 белый, 1 голубой, 2 серый, 3 свой (uP2.xyz, флаг uP2.w; без флага - #7DD0FF как в PrecipStyle)
+vec3 precipColor(int colI) {
+    if (colI == 3) return uP2.w > 0.5 ? clamp(uP2.xyz, 0.0, 1.0) : vec3(0.49, 0.82, 1.0);
+    return colI == 1 ? vec3(0.70, 0.85, 1.0) : (colI == 2 ? vec3(0.75, 0.77, 0.80) : vec3(1.0));
+}
+vec4 precip(vec4 base, vec2 q, float k0, float t) {
     int mode = int(clamp(floor(uP0.x + 0.5), 0.0, 2.0));
     float spd = clamp(uP0.y, 0.0, 100.0) * 0.01;
     float amt = clamp(uP0.z, 0.0, 100.0) * 0.01;
@@ -456,12 +463,13 @@ vec4 precip(vec4 base, vec2 q, float k, float t) {
     float wind = radians(clamp(uP1.x, -45.0, 45.0));
     float op = clamp(uP1.y, 0.0, 100.0) * 0.01;
     float seed = floor(uP1.z + 0.5);
-    int colI = int(clamp(floor(uP1.w + 0.5), 0.0, 2.0));
-    vec3 pc = colI == 1 ? vec3(0.70, 0.85, 1.0) : (colI == 2 ? vec3(0.75, 0.77, 0.80) : vec3(1.0));
+    int colI = int(clamp(floor(uP1.w + 0.5), 0.0, 3.0));
+    vec3 pc = precipColor(colI);
     vec2 dir = vec2(sin(wind), cos(wind));
-    float aa = 1.0 / max(k, 1e-4);                  // 1 px экрана в единицах холста
+    float aa = 1.0 / max(k0, 1e-4);                 // 1 px экрана в единицах холста
     int layers = uTapCap > 0 ? 2 : 3;               // превью при нехватке бюджета - без дальней глубины
     float vmax = mode == 1 ? 240.0 : (mode == 2 ? 2600.0 : 1500.0);
+    float cell0 = mode == 1 ? 56.0 : (mode == 2 ? 44.0 : 84.0);
     vec3 acc = vec3(0.0);
     float accA = 0.0;
     for (int d = 0; d < 3; ++d) {
@@ -471,35 +479,53 @@ vec4 precip(vec4 base, vec2 q, float k, float t) {
         float cm = d == 0 ? 1.0 : (d == 1 ? 1.4 : 2.0);
         float sp = d == 0 ? 1.0 : (d == 1 ? 0.7 : 0.45);
         float pr = amt * (d == 0 ? 1.0 : (d == 1 ? 0.85 : 0.7));
+        float cs = cell0 * cm;                      // шаг ячейки: без «Длины»
         float vel = vmax * spd * sp;
-        float sz = mode == 0 ? (6.0 + 174.0 * len) * sc : (mode == 1 ? (1.2 + 8.8 * len) * sc : (1.0 + 5.0 * len) * sc);
-        float sw = mode == 1 ? 14.0 * sc : 0.0;
-        float cs = max(56.0 * cm, sz + sw);
+        float u = t * vel / cs;
+        u = u - PRECIP_WRAP * floor(u / PRECIP_WRAP);
+        float fu = floor(u);
         vec2 g = floor(q / cs);
-        for (int j = -1; j <= 1; ++j) {
-            for (int i = -1; i <= 1; ++i) {
-                vec2 cell = g + vec2(float(i), float(j));
-                vec3 h = hash33(vec3(cell + vec2(seed * 61.0, seed * 17.0), fd * 7.0 + 1.0));
+        float rad = mode == 1 ? (1.2 + 6.0 * len) * sc : (2.5 + 7.0 * len) * sc;   // радиус снега / града
+        float slen = cell0 * (0.12 + 0.76 * len) * sc;                              // длина штриха дождя
+        for (int dx = -1; dx <= 1; ++dx) {
+            float cx = g.x + float(dx);
+            for (int m = 0; m < 4; ++m) {
+                float kk = g.y - fu - 2.0 + float(m);
+                vec3 h = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 1.0));
                 if (h.z > pr) continue;
-                float ph = fract(h.y + t * vel / cs);
-                float fade = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.9, 1.0, ph));
-                vec2 head = (cell + vec2(0.12 + 0.76 * h.x, ph)) * cs;
+                float py = kk + u + h.y;             // вертикаль головы частицы, в ячейках
+                vec2 head = vec2((cx + 0.12 + 0.76 * h.x) * cs, py * cs);
                 float a;
                 if (mode == 0) {
-                    vec2 tail = head - vec2(sin(wind), cos(wind)) * sz;
+                    // дождь: капля - яркая головка и хвост, который тает вверх по штриху
+                    vec2 tail = head - dir * slen;
                     vec2 ba = head - tail;
                     float hh = clamp(dot(q - tail, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
                     float dist = length(q - tail - ba * hh);
-                    float wpx = (0.8 + 1.2 * len) * sc;
-                    a = (1.0 - smoothstep(wpx - aa, wpx + aa, dist)) * mix(0.35, 1.0, hh);
-                } else {
-                    vec3 h2 = hash33(vec3(cell + vec2(seed * 61.0, seed * 17.0), fd * 7.0 + 2.0));
-                    vec2 cen = head;
-                    if (mode == 1) cen.x += sw * sin(6.2831853 * (t * (0.25 + 0.5 * h2.x) + h2.y));
+                    float wl = mix(0.45, 1.1, hh) * sc;
+                    float aline = (1.0 - smoothstep(wl - aa, wl + aa, dist)) * mix(0.15, 1.0, hh);
+                    float rh = 1.4 * sc;
+                    float ah = 1.0 - smoothstep(rh - aa, rh + aa, length(q - head));
+                    a = max(aline, ah);
+                } else if (mode == 1) {
+                    // снег: мягкое пятно, колеблется только по горизонтали
+                    vec3 h2 = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 2.0));
+                    vec2 cen = head + vec2(14.0 * sc * sin(6.2831853 * (t * (0.25 + 0.5 * h2.x) + h2.y)), 0.0);
                     float dist = length(q - cen);
-                    a = mode == 1 ? 1.0 - smoothstep(sz * 0.35, sz, dist) : 1.0 - smoothstep(sz - aa, sz + aa, dist);
+                    a = 1.0 - smoothstep(rad * 0.35, rad, dist);
+                } else {
+                    // град: жёсткая льдинка-эллипс под своим углом, при падении слегка подпрыгивает у низа ячейки
+                    vec3 h2 = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 2.0));
+                    float fy = fract(py);
+                    float hop = 3.0 * sc * smoothstep(0.9, 0.97, fy) * (1.0 - smoothstep(0.97, 1.0, fy));
+                    vec2 r = q - (head - vec2(0.0, hop));
+                    float th = wind + (h2.x - 0.5) * 0.6;
+                    float c = cos(th), s = sin(th);
+                    vec2 e = vec2(c * r.x + s * r.y, (-s * r.x + c * r.y) * 1.6);
+                    float dist = length(e);
+                    a = 1.0 - smoothstep(rad - aa, rad + aa, dist);
                 }
-                a *= fade * op;
+                a *= op;
                 acc = pc * a + acc * (1.0 - a);     // premultiplied «поверх»
                 accA = a + accA * (1.0 - a);
             }

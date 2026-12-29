@@ -282,6 +282,8 @@ private fun EffectsTab(vm: MainViewModel) {
                     if (e.type == com.vibetoon.domain.anim.EffectMath.MOVE_PATH) MovePathTools(vm, e, selectedId)
                     // 0.7.3: сторона контура, течение и свои цвета «Контурного градиента»
                     if (e.type == com.vibetoon.domain.anim.EffectMath.CONTOUR_GRADIENT) ContourStyleTools(vm, idx, e)
+                    // 0.9.1: свой цвет осадков (пункт «Свой» в «Цвет») - кружок и палитра
+                    if (e.type == com.vibetoon.domain.anim.EffectMath.PRECIPITATION) PrecipColorTools(vm, idx, e)
                     }
                 }
             }
@@ -295,6 +297,24 @@ private fun EffectsTab(vm: MainViewModel) {
  * «Свои цвета», до 5 цветов: касание кружка - круг цветов с пипеткой, «+ Цвет» / «Убрать цвет». Без ключей: одна запись
  * Undo, действует на холсте, в Play, при протяжке и в экспорте.
  */
+@Composable
+private fun PrecipColorTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain.anim.Effect) {
+    if (!com.vibetoon.domain.anim.PrecipStyle.isCustom(e)) return
+    val rgb = com.vibetoon.domain.anim.PrecipStyle.rgb(e)
+    var open by remember(idx) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Свой цвет осадков", fontSize = 12.sp)
+        Box(Modifier.size(24.dp).background(Color(0xFF000000.toInt() or rgb), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clickable { open = true })
+    }
+    if (open) ColorPickerDialog(
+        initial = 0xFF000000L or rgb.toLong(),
+        onColor = { c -> vm.setPrecipColor(idx, c) },
+        onEyedropper = {},
+        onDismiss = { open = false }
+    )
+}
+
 @Composable
 private fun ContourStyleTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain.anim.Effect) {
     val cs = com.vibetoon.domain.anim.ContourStyle

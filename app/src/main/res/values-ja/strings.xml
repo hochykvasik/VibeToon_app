@@ -4263,4 +4263,6 @@
     <string name="ui_group_areas_are_damaged_these_entrie">グループの変形範囲が破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました</string>
     <string name="ui_warp_grid_sizes_are_damaged_these_en">ワープのグリッドサイズが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました</string>
     <string name="ui_a_dense_warp_grid_is_damaged_these_e">高密度ワープのグリッドが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました</string>
+    <string name="ui_custom_3">カスタム</string>
+    <string name="ui_custom_precipitation_color">降水のカスタムカラー</string>
 </resources>
