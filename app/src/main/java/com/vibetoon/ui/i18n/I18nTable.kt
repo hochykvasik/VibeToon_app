@@ -3848,6 +3848,7 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Удалить выбранные" to R.string.ui_delete_selected_2,
     "Выделите рисунки, чтобы удалить группу" to R.string.ui_select_drawings_to_delete_the_group,
     "Нельзя удалить все рисунки слоя: у слоя должен остаться хотя бы один" to R.string.ui_you_can_t_delete_all_drawings_of_the,
+    "Откройте вкладку «Кадр» между «Слои» и «Свойства». Она видна только у покадрового слоя на существующем кадре. Здесь можно менять видимость, порядок, Clip, Blend и непрозрачность изолированных слоёв кадра; общие слои трека применяются ко всем кадрам." to R.string.ui_open_the_frame_tab_between_layers_an,
     "Удалить группу" to R.string.ui_delete_group,
     "Нажмите ещё раз, чтобы удалить выделенную группу" to R.string.ui_tap_again_to_delete_the_selected_gro,
     "Не удалось загрузить PNG-спрайт" to R.string.ui_could_not_load_the_png_sprite,
@@ -4322,7 +4323,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7664).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7666).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

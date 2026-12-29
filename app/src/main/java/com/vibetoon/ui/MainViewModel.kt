@@ -278,6 +278,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Все выделенные узлы (слои, группы, аудио); [selected] - главный (последний выбранный). */
     private val _selection = MutableStateFlow<Set<Int>>(emptySet())
     val selection: StateFlow<Set<Int>> = _selection.asStateFlow()
+    private val _selectionScope = MutableStateFlow(com.vibetoon.domain.project.SelectionScope.PROJECT)
+    val selectionScope: StateFlow<com.vibetoon.domain.project.SelectionScope> = _selectionScope.asStateFlow()
+    private val _celSelection = MutableStateFlow<Set<Int>>(emptySet())
+    val celSelection: StateFlow<Set<Int>> = _celSelection.asStateFlow()
     /** Режим мультивыделения: тап по слою добавляет его в выделение или убирает. */
     private val _multi = MutableStateFlow(false)
     val multiSelect: StateFlow<Boolean> = _multi.asStateFlow()
@@ -4595,8 +4599,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Обычное выделение одного узла (или снятие выделения при null); выходит из мультивыделения. */
     fun selectLayer(id: Int?) {
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.PROJECT
+        _celSelection.value = emptySet()
         multiMode = false
         applySelection(if (id == null) emptySet() else setOf(id), id)
+    }
+
+    fun selectCelLayer(id: Int, selected: Boolean) {
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.CEL
+        _celSelection.value = if (selected) _celSelection.value + id else _celSelection.value - id
+    }
+
+    fun clearCelSelection() {
+        _celSelection.value = emptySet()
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.PROJECT
     }
 
     /** Долгое нажатие на слой: добавить в выделение или убрать из него. */
@@ -9606,7 +9622,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         for (m in media) {
             if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) continue
             val cell = FrameMath.active(m.cells, _frame.value) ?: continue
-            for (l in cell.layers) {
+            for (l in com.vibetoon.domain.project.CelTrackStack.effective(m.celLayers, cell)) {
                 if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
                 val rid = CelRender.id(m.id, l.id) ?: continue
                 if (celRenderFiles[rid] == l.file) out += CelRender.Copy(rid, m.id, l)
@@ -9627,7 +9643,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) continue
             val cell = FrameMath.active(m.cells, f) ?: continue
             val size = paintSizes[m.id]
-            for (l in cell.layers) {
+            for (l in com.vibetoon.domain.project.CelTrackStack.effective(m.celLayers, cell)) {
                 if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
                 val rid = CelRender.id(m.id, l.id) ?: continue
                 live += rid
@@ -10383,6 +10399,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Добавить на текущий кадр новый прозрачный слой сверху стека. */
     fun celAddLayer() {
         if (_playing.value) return
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.CEL
         val (m, cell) = activeCel() ?: return
         val pid = projectId ?: return
         if (com.vibetoon.domain.project.CelStack.count(cell) >= com.vibetoon.domain.project.CelStack.MAX_LAYERS) {
@@ -10408,6 +10425,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Удалить дополнительный слой кадра (файл остаётся до очистки, чтобы Undo вернул слой). */
     fun celRemoveLayer(id: Int) {
         if (_playing.value || id == com.vibetoon.domain.project.CelStack.BASE_ID) return
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.CEL
         val (m, cell) = activeCel() ?: return
         val next = com.vibetoon.domain.project.CelStack.removed(cell, id)
         if (next == cell) return
@@ -10417,6 +10435,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.9.1: удалить выбранные дополнительные слои кадра одной записью Undo (слой 0 не удаляется). Файлы - до очистки. */
     fun celRemoveLayers(ids: Set<Int>) {
         if (_playing.value) return
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.CEL
         val (m, cell) = activeCel() ?: return
         val next = ids.filter { it != com.vibetoon.domain.project.CelStack.BASE_ID }.fold(cell) { c, id -> com.vibetoon.domain.project.CelStack.removed(c, id) }
         val gone = com.vibetoon.domain.project.CelStack.count(cell) - com.vibetoon.domain.project.CelStack.count(next)
@@ -10465,6 +10484,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Поменять режим, непрозрачность, видимость или обтравку слоя кадра; переданные null не меняются. */
     fun celSetLayer(id: Int, blend: Int? = null, opacity: Float? = null, visible: Boolean? = null, clip: Boolean? = null) {
         if (_playing.value) return
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.CEL
         val (m, cell) = activeCel() ?: return
         val next = com.vibetoon.domain.project.CelStack.updated(cell, id) { l ->
             l.copy(blend = blend ?: l.blend, opacity = opacity ?: l.opacity, visible = visible ?: l.visible, clip = clip ?: l.clip)
@@ -10477,6 +10497,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Сдвинуть дополнительный слой кадра вверх или вниз. */
     fun celMoveLayer(id: Int, up: Boolean) {
         if (_playing.value) return
+        _selectionScope.value = com.vibetoon.domain.project.SelectionScope.CEL
         val (m, cell) = activeCel() ?: return
         val next = com.vibetoon.domain.project.CelStack.moved(cell, id, up)
         if (next == cell) return
@@ -24299,6 +24320,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         closeLiquifyStroke()   // 0.5.5: мазок Liquify - по рисунку ЭТОГО кадра, до подмены рисунка слоя
         closeMeshGesture()   // 0.5.9: жест сетки/пина - по рисунку ЭТОГО кадра (ключи не уходят на кадр другого рисунка)
+        clearCelSelection()
         override.clear()
         _frame.value = f
         // 0.5.2: призраки кальки этого кадра - до сборки его сцены (раньше считались после показа - призрак опаздывал на кадр)

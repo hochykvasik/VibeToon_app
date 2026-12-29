@@ -1027,7 +1027,7 @@
     <string name="ui_blur">ぼかし</string>
     <string name="ui_opacity_2">不透明度</string>
     <string name="ui_weather">天候</string>
-    <string name="ui_frame_layers">フレームのレイヤー</string>
+    <string name="ui_frame_layers">フレームレイヤー</string>
     <string name="ui_layer_on_frame">+ フレームにレイヤー</string>
     <string name="ui_frame_drawing">フレームの絵</string>
     <string name="ui_clipping_on">クリッピング：オン</string>
@@ -4270,6 +4270,7 @@
     <string name="ui_select_drawings_to_delete_the_group">グループを削除するには描画を選択してください</string>
     <string name="ui_you_can_t_delete_all_drawings_of_the">レイヤーのすべての描画は削除できません。少なくとも1つ残してください</string>
     <string name="ui_group_deleted_drawings">グループを削除しました：描画 {} 件</string>
+    <string name="ui_open_the_frame_tab_between_layers_an">「レイヤー」と「プロパティ」の間にある「フレーム」タブを開きます。コマ撮りレイヤーの有効なフレームでのみ表示されます。フレーム内の独立レイヤーの表示、順序、Clip、Blend、不透明度を変更できます。トラック共通レイヤーはすべてのフレームに適用されます。</string>
     <string name="ui_delete_group">グループを削除</string>
     <string name="ui_tap_again_to_delete_the_selected_gro">もう一度タップして選択したグループを削除</string>
     <string name="ui_could_not_load_the_png_sprite">PNG スプライトを読み込めません</string>

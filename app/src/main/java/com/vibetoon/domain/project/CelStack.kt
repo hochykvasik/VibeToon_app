@@ -72,6 +72,12 @@ object CelStack {
     /** Имя поля в .tsproj; пишется только если стек непустой - старые файлы не меняются. */
     const val JSON_KEY = "ls"
 
+    /** Ключ CPU/GPU-композита кадра. Трансформации живого рига сюда намеренно не входят. */
+    data class CompositeCacheKey(val trackId: Int, val frameId: Int, val celStackHash: Long, val renderScale: Int)
+
+    fun compositeKey(trackId: Int, frameId: Int, cell: FrameCell, renderScale: Float): CompositeCacheKey =
+        CompositeCacheKey(trackId, frameId, hash(cell), (renderScale.coerceAtLeast(0f) * 1000f).roundToInt())
+
     /** Слои кадра снизу вверх; файлы разрешены: у слоя 0 - файл самого кадра. */
     fun effective(cell: FrameCell): List<CelLayer> {
         val src = if (cell.layers.isEmpty()) listOf(CelLayer(BASE_ID)) else cell.layers

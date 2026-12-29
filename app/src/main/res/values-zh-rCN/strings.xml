@@ -4270,6 +4270,7 @@
     <string name="ui_select_drawings_to_delete_the_group">选择要删除组的绘图</string>
     <string name="ui_you_can_t_delete_all_drawings_of_the">不能删除图层的全部绘图：至少保留一张</string>
     <string name="ui_group_deleted_drawings">已删除组：{} 张绘图</string>
+    <string name="ui_open_the_frame_tab_between_layers_an">打开“帧”标签，它位于“图层”和“属性”之间。只有在逐帧图层的有效帧上才会显示。这里可以修改帧内独立图层的可见性、顺序、Clip、Blend 和不透明度；轨道公共图层会应用到每一帧。</string>
     <string name="ui_delete_group">删除组</string>
     <string name="ui_tap_again_to_delete_the_selected_gro">再点一次以删除所选组</string>
     <string name="ui_could_not_load_the_png_sprite">无法加载 PNG 精灵</string>

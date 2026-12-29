@@ -4270,6 +4270,7 @@
     <string name="ui_select_drawings_to_delete_the_group">Select drawings to delete the group</string>
     <string name="ui_you_can_t_delete_all_drawings_of_the">You can\'t delete all drawings of the layer: at least one must remain</string>
     <string name="ui_group_deleted_drawings">Group deleted: {} drawings</string>
+    <string name="ui_open_the_frame_tab_between_layers_an">Open the “Frame” tab between “Layers” and “Properties”. It is visible only for a frame-by-frame layer on a valid frame. Here you can change visibility, order, Clip, Blend and opacity of isolated frame layers; shared track layers apply to every frame.</string>
     <string name="ui_delete_group">Delete group</string>
     <string name="ui_tap_again_to_delete_the_selected_gro">Tap again to delete the selected group</string>
     <string name="ui_could_not_load_the_png_sprite">Could not load the PNG sprite</string>
