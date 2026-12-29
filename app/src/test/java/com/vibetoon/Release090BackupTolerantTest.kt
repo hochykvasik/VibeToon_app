@@ -35,9 +35,11 @@ class Release090BackupTolerantTest {
 
     @Test fun oldVersionIgnoresExtensionSections() {
         // версия 1 с полем групп - такого файла приложение не пишет: секция не читается, проект открывается
-        val r = ProjectJson.decode(json("\"groupDeformationAnchors\":{\"1\":[0,0,10,10]}", version = 1))
+        val notes = ArrayList<String>()
+        val r = ProjectJson.decode(json("\"groupDeformationAnchors\":{\"1\":[0,0,10,10]}", version = 1), notes)
         assertTrue(r.isSuccess)
         assertTrue(r.getOrThrow().groupDeformationAnchors.isEmpty())
+        assertEquals(listOf(ProjectJson.NOTE_ANCHORS), notes)
     }
 
     @Test fun newerSchemaIsStillRejectedAndGarbageStillDamaged() {
