@@ -704,6 +704,21 @@ Transform Layer (null)|Transform Layer (null)
 Размытие|Blur
 Непрозрачность|Opacity
 Погода|Weather
+Слои кадра|Frame layers
++ Слой на кадр|+ Layer on frame
+Рисунок кадра|Frame drawing
+Обтравка: вкл|Clipping: on
+Обтравка: выкл|Clipping: off
+Экранирование|Screen
+Наложение|Overlay
+Затемнение|Darken
+На кадре уже максимум слоёв|The frame already has the maximum number of layers
+Не удалось создать слой кадра|Could not create the frame layer
+Кадр изменился: слой не добавлен|The frame changed: layer not added
+Слой добавлен на кадр|Layer added to frame
+Слой удалён с кадра|Layer removed from frame
+Слой кадра изменён|Frame layer changed
+Порядок слоёв кадра изменён|Frame layer order changed
 Осадки: дождь, снег, град|Precipitation: rain, snow, hail
 Дождь, снег и град над слоем без отрисовки вручную|Rain, snow and hail over a layer without drawing them by hand
 Где осадки|Where to find precipitation

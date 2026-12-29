@@ -916,6 +916,21 @@ private fun ids2(): Array<Pair<String, Int>> = arrayOf(
     "Размытие" to R.string.ui_blur,
     "Непрозрачность" to R.string.ui_opacity_2,
     "Погода" to R.string.ui_weather,
+    "Слои кадра" to R.string.ui_frame_layers,
+    "+ Слой на кадр" to R.string.ui_layer_on_frame,
+    "Рисунок кадра" to R.string.ui_frame_drawing,
+    "Обтравка: вкл" to R.string.ui_clipping_on,
+    "Обтравка: выкл" to R.string.ui_clipping_off,
+    "Экранирование" to R.string.ui_screen,
+    "Наложение" to R.string.ui_overlay,
+    "Затемнение" to R.string.ui_darken,
+    "На кадре уже максимум слоёв" to R.string.ui_the_frame_already_has_the_maximum_nu,
+    "Не удалось создать слой кадра" to R.string.ui_could_not_create_the_frame_layer,
+    "Кадр изменился: слой не добавлен" to R.string.ui_the_frame_changed_layer_not_added,
+    "Слой добавлен на кадр" to R.string.ui_layer_added_to_frame,
+    "Слой удалён с кадра" to R.string.ui_layer_removed_from_frame,
+    "Слой кадра изменён" to R.string.ui_frame_layer_changed,
+    "Порядок слоёв кадра изменён" to R.string.ui_frame_layer_order_changed,
     "Осадки: дождь, снег, град" to R.string.ui_precipitation_rain_snow_hail,
     "Дождь, снег и град над слоем без отрисовки вручную" to R.string.ui_rain_snow_and_hail_over_a_layer_with,
     "Где осадки" to R.string.ui_where_to_find_precipitation,
@@ -1194,6 +1209,9 @@ private fun ids2(): Array<Pair<String, Int>> = arrayOf(
     "Показан весь таймлайн" to R.string.ui_showing_the_whole_timeline,
     "Режим ключей: показаны только слои с ключами" to R.string.ui_key_mode_only_layers_with_keys_are_s,
     "Режим ключей выключен" to R.string.ui_key_mode_off,
+)
+
+private fun ids3(): Array<Pair<String, Int>> = arrayOf(
     "Ключей в этом направлении нет" to R.string.ui_no_keys_in_this_direction,
     "На этом кадре ключей нет" to R.string.ui_no_keys_on_this_frame,
     "Ключей нет" to R.string.ui_no_keys,
@@ -1209,9 +1227,6 @@ private fun ids2(): Array<Pair<String, Int>> = arrayOf(
     "Привязанный слой повторяет сдвиг, поворот и масштаб родителя поверх своей трансформации; группы тоже передают трансформацию вложенным слоям." to R.string.ui_a_linked_layer_repeats_its_parent_s_,
     "Выбран слой" to R.string.ui_selected_layer,
     "нет" to R.string.ui_none,
-)
-
-private fun ids3(): Array<Pair<String, Int>> = arrayOf(
     "Выбрать…" to R.string.ui_choose,
     "Цепочка привязок" to R.string.ui_link_chain,
     "Ведёт слоёв" to R.string.ui_drives_layers,
@@ -1578,7 +1593,7 @@ private fun ids3(): Array<Pair<String, Int>> = arrayOf(
     "Режим" to R.string.ui_mode,
     "Инверсия (от центра)" to R.string.ui_invert_from_center,
     "Обычный" to R.string.ui_normal,
-    "Экран (наложение)" to R.string.ui_screen,
+    "Экран (наложение)" to R.string.ui_screen_2,
     "Добавление" to R.string.ui_add_2,
     "Умножение" to R.string.ui_multiply,
     "Размер ячейки" to R.string.ui_cell_size,
@@ -1597,6 +1612,9 @@ private fun ids3(): Array<Pair<String, Int>> = arrayOf(
     "Зернистый" to R.string.ui_grainy,
     "Волнистый" to R.string.ui_wavy,
     "Свечение внутри контура: не выходит за альфу рисунка" to R.string.ui_glow_inside_the_outline_never_spills,
+)
+
+private fun ids4(): Array<Pair<String, Int>> = arrayOf(
     "Полутон: точки в координатах холста, сетка не плывёт при сдвиге вида" to R.string.ui_halftone_dots_live_in_canvas_coordin,
     "Живая линия: рисунок меняется с частотой дрожания, а не с fps проекта" to R.string.ui_line_boil_the_drawing_changes_at_the,
     "Файл не похож на SVG: нет элемента <svg>" to R.string.ui_the_file_doesn_t_look_like_svg_there,
@@ -1612,9 +1630,6 @@ private fun ids3(): Array<Pair<String, Int>> = arrayOf(
     "Анимация SVG (SMIL) не переносится" to R.string.ui_svg_animation_smil_isn_t_imported,
     "Маркеры линий (стрелки на концах) не переносятся" to R.string.ui_line_markers_arrowheads_aren_t_impor,
     "Концы и углы обводки всегда скруглены" to R.string.ui_stroke_caps_and_joins_are_always_rou,
-)
-
-private fun ids4(): Array<Pair<String, Int>> = arrayOf(
     "Сложные CSS-селекторы SVG не поддерживаются" to R.string.ui_complex_svg_css_selectors_aren_t_sup,
     "Сущности DOCTYPE в SVG не поддерживаются" to R.string.ui_doctype_entities_in_svg_aren_t_suppo,
     "Слишком много групп верхнего уровня: все фигуры в одном слое" to R.string.ui_too_many_top_level_groups_all_shapes,
@@ -2000,6 +2015,9 @@ private fun ids4(): Array<Pair<String, Int>> = arrayOf(
     "«Играть»: рисунки сменяются со своими длинами, пустые промежутки пусты. Калька в Play видна, если включена «Калька во время воспроизведения». Экспорт GIF и MP4 показывает те же отрезки." to R.string.ui_play_drawings_change_with_their_own_,
     "На двойках (длина 2) при 24 fps - 12 рисунков в секунду: классика рисованной анимации." to R.string.ui_on_twos_length_2_at_24_fps_means_12_,
     "Сначала нарисуйте ключевые позы, потом добавляйте промежуточные фазы между ними, глядя на кальку." to R.string.ui_draw_the_key_poses_first_then_add_in,
+)
+
+private fun ids5(): Array<Pair<String, Int>> = arrayOf(
     "Рисунки старых проектов без длины держатся до следующего рисунка, как раньше." to R.string.ui_drawings_from_older_projects_without,
     "В редакторе откройте «Действия» (сверху слева) и выберите тип файла. Картинка встанет по центру холста." to R.string.ui_in_the_editor_open_actions_top_left_,
     "Если ничего не выделено, два пальца двигают и масштабируют вид. Вернуть вид: «Сбросить вид холста» в «Действиях» или двойное касание кнопки фокуса на верхней панели." to R.string.ui_if_nothing_is_selected_two_fingers_p,
@@ -2015,9 +2033,6 @@ private fun ids4(): Array<Pair<String, Int>> = arrayOf(
     "левая панель в режиме «Сетка»" to R.string.ui_left_panel_in_the_mesh_mode,
     "«Перспектива» наклоняет слой за 4 угла. «Свойства» → «Эффекты» → Turbulent Displace добавляет волнистость и Line Boil. «Liquify» двигает пиксели картинки пальцем." to R.string.ui_perspective_tilts_a_layer_by_its_4_c,
     "Порядок, группы, свайпы, мультивыбор" to R.string.ui_order_groups_swipes_multi_select,
-)
-
-private fun ids5(): Array<Pair<String, Int>> = arrayOf(
     "Порядок и группы" to R.string.ui_order_and_groups,
     "Потяните строку за ручку ≡ справа: вверх-вниз меняет порядок, на группу - слой станет её дочерним, на слой в корне - выйдет из группы. Долгое нажатие на саму строку открывает меню слоя (переименовать, дублировать, слить вниз, создать символ…)." to R.string.ui_drag_a_row_by_the_handle_on_the_righ,
     "Свайпы и мультивыбор" to R.string.ui_swipes_and_multi_select,
@@ -2278,7 +2293,7 @@ private fun ids5(): Array<Pair<String, Int>> = arrayOf(
     "Позади" to R.string.ui_behind,
     "Выбрать картинку…" to R.string.ui_choose_image,
     "Текстура не найдена: кисть рисует без неё" to R.string.ui_texture_not_found_the_brush_draws_wi,
-    "Экран (смешивание)" to R.string.ui_screen_2,
+    "Экран (смешивание)" to R.string.ui_screen_3,
     "Текстура кисти повреждена: это не PNG" to R.string.ui_brush_texture_is_damaged_not_a_png,
     "Текстура кисти: неподдерживаемый PNG (нужен 8-битный, без чересстрочности)" to R.string.ui_brush_texture_unsupported_png_8_bit_,
     "Текстура кисти слишком маленькая (нужно не меньше 4×4 px)" to R.string.ui_brush_texture_is_too_small_at_least_,
@@ -2403,6 +2418,9 @@ private fun ids5(): Array<Pair<String, Int>> = arrayOf(
     "Частота (колебаний)" to R.string.ui_frequency_oscillations,
     "Затухание" to R.string.ui_damping,
     "Сбросить параметры" to R.string.ui_reset_parameters,
+)
+
+private fun ids6(): Array<Pair<String, Int>> = arrayOf(
     "Liquify: выберите слой и проведите пальцем; мазок отменяется кнопкой Undo" to R.string.ui_liquify_pick_a_layer_and_drag_undo_a,
     "Перелёт и физика" to R.string.ui_overshoot_and_physics,
     "Значение может уйти выше 100 % и ниже 0 % - это перелёт и замах, сетка подписана в процентах. Вкладка «Пресеты» - группы готовых форм, «Физика» - отскок, упругость, пружина и колебания между двумя ключами: амплитуда, частота и затухание настраиваются ползунками, ключи дублировать не нужно." to R.string.ui_the_value_can_go_above_100_and_below,
@@ -2418,9 +2436,6 @@ private fun ids5(): Array<Pair<String, Int>> = arrayOf(
     "Смазка и пипетка" to R.string.ui_smudge_and_color_picker,
     "«Смазка» размазывает краску по ходу пальца, как мокрую. «Пипетка» берёт цвет с холста касанием - он сразу становится цветом кисти." to R.string.ui_smudge_drags_paint_along_your_finger,
     "Готовые и свои кисти" to R.string.ui_ready_made_and_custom_brushes,
-)
-
-private fun ids6(): Array<Pair<String, Int>> = arrayOf(
     "Кнопка «Кисти» с превью мазка на панели кисти открывает готовые кисти и ваши собственные. Как собрать свою кисть с формой, текстурой и динамикой - в отдельном уроке „Своя кисть“." to R.string.ui_the_brushes_button_with_a_stroke_pre,
     "Симметрия по осям" to R.string.ui_axis_symmetry,
     "На панели кисти «Направляющие» открывают меню (урок раскроет его сам). «Симметрия: вертикальная ось» повторяет штрих зеркально слева и справа, «Симметрия: горизонтальная ось» - сверху и снизу, «Симметрия: обе оси» - на четыре стороны." to R.string.ui_on_the_brush_panel_guides_opens_a_me,
@@ -2682,8 +2697,8 @@ private fun ids6(): Array<Pair<String, Int>> = arrayOf(
     "Линии и фигуры остаются гладкими при любом увеличении" to R.string.ui_lines_and_shapes_stay_smooth_at_any_,
     "Замок слоя" to R.string.ui_layer_lock,
     "Режим наложения" to R.string.ui_blend_mode_2,
-    "Перекрытие" to R.string.ui_overlay,
-    "Затенение" to R.string.ui_darken,
+    "Перекрытие" to R.string.ui_overlay_2,
+    "Затенение" to R.string.ui_darken_2,
     "Осветление" to R.string.ui_lighten,
     "Мягкий свет" to R.string.ui_soft_light,
     "Осветление основы" to R.string.ui_color_dodge,
@@ -2806,6 +2821,9 @@ private fun ids6(): Array<Pair<String, Int>> = arrayOf(
     "правая панель «Слои»" to R.string.ui_right_panel_layers,
     "Разрешение при Play" to R.string.ui_playback_resolution,
     "Во время Play кадр рисуется в уменьшенный буфер и растягивается на экран - плавнее на больших холстах и слабых устройствах. «Авто» снижает до 75% и 50%, только если Play отстаёт. Пауза, рисование и экспорт - всегда 100%" to R.string.ui_during_play_the_frame_is_drawn_into_,
+)
+
+private fun ids7(): Array<Pair<String, Int>> = arrayOf(
     "Плавный Play: разрешение при Play" to R.string.ui_smooth_play_playback_resolution,
     "Каждый рисунок попадает в память GPU один раз за Play, поэтому новые кадры не тормозят проигрывание. Если Play всё же дёргается, в «Настройках» на вкладке «Общие» есть «Разрешение при Play»: «Авто» (по умолчанию) снижает до 75% и 50%, только если Play отстаёт. Пауза, рисование и экспорт всегда в 100%." to R.string.ui_each_drawing_goes_into_gpu_memory_on,
     "Слой не готов к рисованию: штрих отменён, повторите" to R.string.ui_the_layer_isn_t_ready_for_drawing_st,
@@ -2821,9 +2839,6 @@ private fun ids6(): Array<Pair<String, Int>> = arrayOf(
     "«Играть»: рисунки сменяются со своими длинами, пустые промежутки пусты. Калька в Play видна, если включена «Калька во время воспроизведения»: призраки идут точно со своим кадром, без лишней подгрузки, а с «Облегчённо при Play…» - по одному рисунку до и после. На паузе калька снова полная. Экспорт GIF и MP4 показывает те же отрезки." to R.string.ui_play_drawings_change_with_their_own__2,
     "Тяните окно за шапку со словом «Референс» - оно не уходит за край экрана. Размер меняется за левую, правую или нижнюю сторону и за нижние уголки. Положите окно туда, где оно не мешает рисовать." to R.string.ui_drag_the_window_by_the_header_labele_2,
     "Приблизьте и поверните образец" to R.string.ui_zoom_and_rotate_the_reference,
-)
-
-private fun ids7(): Array<Pair<String, Int>> = arrayOf(
     "Внутри окна картинку двигают одним пальцем или пером, двумя пальцами - масштабируют и поворачивают, как холст. Кнопка-прицел «Сбросить вид» в шапке возвращает картинку целиком на место." to R.string.ui_inside_the_window_move_the_picture_w,
     "Цвет с референса" to R.string.ui_color_from_the_reference,
     "Выберите «Пипетка» и коснитесь картинки в окне или просто задержите палец на ней: над пальцем появится капля с цветом. Ведите - цвет меняется на лету, отпустите - он станет цветом кисти. Прозрачные места цвет не меняют." to R.string.ui_select_color_picker_and_touch_the_pi,
@@ -3209,6 +3224,9 @@ private fun ids7(): Array<Pair<String, Int>> = arrayOf(
     "Настройка цикла" to R.string.ui_cycle_settings,
     "Под режимом цикла - тонкая настройка. «Сдвиг фазы» начинает цикл с другого места волны - одинаковые движения разных слоёв не совпадают. «Баланс» 50 % - симметричная волна; меньше - быстрый подъём и медленный спад, больше - наоборот. «Обратный ход» проигрывает цикл назад, «Отразить форму» переворачивает волну. «Сбросить настройки цикла» вернёт как было." to R.string.ui_under_the_loop_mode_are_fine_setting,
     "Если движение начнётся или закончится не на значении ключа, окно предупредит о скачке." to R.string.ui_if_the_motion_starts_or_ends_off_the,
+)
+
+private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Кривая каждого свойства" to R.string.ui_a_curve_for_each_property,
     "У ключа трансформации вверху окна - чипы «Все свойства», «Положение X», «Положение Y», «Поворот», «Масштаб», «Прозрачность». Выберите свойство: кривая меняется только у него - X плавно, Y с отскоком, у каждого свой график. Отметка f(x) - у свойства своя кривая. «Все свойства» правят общую кривую ключа." to R.string.ui_for_a_transform_key_chips_at_the_top,
     "окно графика, над строкой перелёта" to R.string.ui_graph_window_above_the_overshoot_lin,
@@ -3224,9 +3242,6 @@ private fun ids7(): Array<Pair<String, Int>> = arrayOf(
     "Рамка по выделенному: внутри - перенос, углы и стороны - размер, кружок над рамкой - поворот; «Применить» или «Отмена». Касание вдали - новое выделение" to R.string.ui_frame_around_the_selection_inside_mo,
     "Выделение пустое: обведите область чуть крупнее или приблизьте холст" to R.string.ui_the_selection_is_empty_outline_a_sli,
     "Круг курсора по нажиму" to R.string.ui_cursor_circle_follows_pressure,
-)
-
-private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера" to R.string.ui_lighter_pressure_smaller_circle_hard,
     "Защита плашек от случайного касания" to R.string.ui_protect_clips_from_accidental_touche,
     "Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях" to R.string.ui_clip_edges_and_clip_moving_respond_o,
@@ -3612,6 +3627,9 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Сделайте ведущий контроллер активным, откройте меню окна 2D-контроллера → «Физика…» и нажмите «Группа». Группа сразу связывает активный контроллер (вход) с другим контроллером (выход). Переключатель «Вкл.» включает и выключает группу, не удаляя настройки. В проекте - до 50 групп." to R.string.ui_make_the_leading_controller_active_o,
     "Маятник: звенья" to R.string.ui_pendulum_segments,
     "Раздел «Маятник» открыт первым. Цепочка - это 1-3 звена: первое догоняет вход, каждое следующее догоняет предыдущее, поэтому конец пряди гнётся волной. «+ звено» добавляет звено, «Убрать» удаляет выбранное, «Набор» сразу задаёт «Мягко», «Упруго» или «Тяжело». После каждой правки схема цепочки показывает пробное качание." to R.string.ui_the_pendulum_section_opens_first_a_c,
+)
+
+private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Жёсткость и затухание" to R.string.ui_stiffness_and_damping,
     "Влияние и отклик" to R.string.ui_influence_and_response,
     "окно «Физика»" to R.string.ui_physics_window,
@@ -3627,9 +3645,6 @@ private fun ids8(): Array<Pair<String, Int>> = arrayOf(
     "Проверка и Play" to R.string.ui_checking_and_play,
     "«Проиграть» в окне показывает физику по ключам, «Проба пальцем» - ведите точку по схеме, звенья отстают. В Play проекта физика работает на холсте, а точка выходного контроллера качается вместе с картинкой. Во время воспроизведения контроллеры и физику менять нельзя - поставьте на паузу." to R.string.ui_play_in_the_window_shows_physics_by_,
     "Физика считается от ключей входа: на паузе без движения цепочка висит спокойно - проверяйте кнопкой «Проиграть» или в режиме «Проба пальцем»." to R.string.ui_physics_is_computed_from_the_input_s,
-)
-
-private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Мини-холст окна показывает только видимые слои: скрытые в панели слоёв туда не попадают." to R.string.ui_the_window_s_mini_canvas_shows_only_,
     "окно «Физика», над разделами" to R.string.ui_physics_window_above_the_sections,
     "окно «Физика», первая вкладка" to R.string.ui_physics_window_first_tab,
@@ -4286,7 +4301,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7596).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7626).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
