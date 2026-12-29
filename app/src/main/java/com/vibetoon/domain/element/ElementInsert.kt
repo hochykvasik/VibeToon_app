@@ -123,7 +123,7 @@ object ElementInsert {
             PathLayerMath.isProgressId(id) && id < TextFxTracks.ID_BASE -> map(PathLayerMath.layerOf(id))?.let { PathLayerMath.progressId(it) }
             TextFxTracks.isId(id) && id < PadXf.ID_BASE -> sub(id, TextFxTracks.ID_BASE, TextFxTracks.PARAMS, map)
             PadXf.isId(id) -> map(PadXf.layerOf(id))?.let { PadXf.id(it) }
-            PadDef.isPendingId(id) -> sub(id, PadDef.ID_BASE, PadDef.SLOTS, map)
+            PadDef.isPendingId(id) -> map(PadDef.layerOf(id))?.let { PadDef.storageId(it, PadDef.slotOf(id)) }
             else -> null
         }
     }
@@ -432,7 +432,10 @@ object ElementInsert {
     private fun remapMedia(item: MediaItem, nid: Int, m: (Int) -> Int?, file: (String, Boolean) -> String): MediaItem {
         val regenerable = item.vector && item.vectors.isNotEmpty() && item.cells.isEmpty()
         val needsFile = item.kind == MediaKind.IMAGE || item.kind == MediaKind.VIDEO || item.kind == MediaKind.AUDIO
-        val cells = item.cells.map { c -> c.copy(file = file(c.file, true)) }
+        val cells = item.cells.map { c ->
+            c.copy(file = file(c.file, true), layers = com.vibetoon.domain.project.CelStack.remapped(c.layers) { file(it, true) })
+        }
+        val shared = item.celLayers.map { if (it.file.isEmpty()) it else it.copy(file = file(it.file, true)) }
         val f = when {
             item.file.isEmpty() -> item.file
             // у покадрового слоя файл слоя - обычно его первый рисунок (уже переведён выше)
@@ -443,7 +446,7 @@ object ElementInsert {
             PathLayerMath.pathOfCached(item.vectors)?.let { PathLayerMath.bounds(it, 8f) }
         } else null
         return item.copy(
-            id = nid, file = f, cells = cells,
+            id = nid, file = f, cells = cells, celLayers = shared,
             x = pathBounds?.get(0) ?: item.x,
             y = pathBounds?.get(1) ?: item.y,
             w = pathBounds?.get(2) ?: item.w,

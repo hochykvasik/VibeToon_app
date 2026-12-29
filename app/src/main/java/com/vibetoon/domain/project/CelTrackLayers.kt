@@ -29,6 +29,7 @@ object CelTrackStack {
     /** Общие слои снизу, затем изолированные слои кадра. При совпадении id кадр переопределяет общий слой. */
     fun effective(common: List<CelTrackLayer>, cell: FrameCell): List<CelLayer> {
         val local = CelStack.effective(cell)
+        if (common.isEmpty()) return local
         val byId = LinkedHashMap<Int, CelLayer>()
         for (l in normalized(common).map { CelLayer(COMMON_BASE_ID + it.id, it.file, it.blend, it.opacity, it.visible, it.clip, it.name) }) byId[l.id] = l
         for (l in local) byId[l.id] = l

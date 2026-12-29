@@ -17,6 +17,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CelTrackLayersTest {
+    @Test fun bonePerspectivePendingSurvivesLegacyReadCloneAndClear() {
+        val bone = com.vibetoon.domain.project.BONE_ID_BASE
+        val pad = com.vibetoon.domain.anim.PadDef
+        val slot = pad.perspSlot(3)
+        val old = pad.pendingId(bone, slot)
+        val base = hashMapOf(old to com.vibetoon.domain.render.LayerTransform(dx = 0.25f))
+        assertEquals(0.25f, pad.pending(base, bone)!![slot * 2], 0f)
+        pad.storePending(base, bone, slot, 0.5f, 0f)
+        assertFalse(old in base)
+        assertEquals(1_900_000_003, base.keys.single())
+        assertFalse(pad.isPendingId(2_050_000_000))
+        assertFalse(com.vibetoon.domain.project.CelRender.isId(pad.BONE_START))
+        val copy = com.vibetoon.domain.anim.LayerClone.pending(bone, bone + 1, base)
+        assertEquals(0.5f, pad.pending(copy, bone + 1)!![slot * 2], 0f)
+        pad.clearPending(base, bone)
+        assertTrue(base.isEmpty())
+    }
+
     @Test fun legacyCellStillHasOnlyBaseLayer() {
         val cell = FrameCell(0, "assets/a.png")
         assertTrue(CelStack.isLegacy(cell))
@@ -52,5 +70,28 @@ class CelTrackLayersTest {
         assertEquals(listOf(0, 1), decoded.media.single().cells.single().layers.map { it.id })
         val report = com.vibetoon.domain.project.ProjectArchive.prepareJson(second, "copy", 10L, emptyList()) { it == "assets/base.png" }
         assertEquals(setOf("assets/color.png", "assets/line.png"), report.missing.toSet())
+        val archive = com.vibetoon.domain.project.ProjectArchive
+        val bytes = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bytes).use { zip ->
+            fun put(name: String, payload: ByteArray) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                zip.write(payload)
+                zip.closeEntry()
+            }
+            put("project.json", second.toByteArray())
+            put("tsproj.json", archive.manifest(ProjectJson.VERSION, "P").toByteArray())
+            for (file in archive.referencedFiles(decoded)) put(file, file.toByteArray())
+        }
+        val dir = java.nio.file.Files.createTempDirectory("cel-backup").toFile()
+        try {
+            archive.unzip(bytes.toByteArray().inputStream(), dir)
+            val restored = archive.prepare(dir, "restored", 20L, emptyList())
+            assertTrue(restored.missing.isEmpty())
+            assertEquals(decoded.media.single().cells, restored.data.media.single().cells)
+            assertEquals(common, restored.data.media.single().celLayers)
+            for (file in archive.referencedFiles(decoded)) assertEquals(file, java.io.File(dir, file).readText())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }
