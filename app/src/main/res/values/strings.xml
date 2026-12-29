@@ -4290,4 +4290,8 @@
     <string name="ui_shared_track_layers">Общие слои трека</string>
     <string name="ui_shared_layers_apply_to_every_frame_l">Они применяются к каждому кадру, локальные слои имеют приоритет</string>
     <string name="ui_shared_track_layer">+ Общий слой трека</string>
+    <string name="ui_merge_visible_undeformed_layers_over">Для слияния нужны видимые слои без деформации и обычный нижний слой</string>
+    <string name="ui_ungroup">Разгруппировать</string>
+    <string name="ui_merge_down_2">Объединить вниз</string>
+    <string name="ui_merge_layers">Объединить слои</string>
 </resources>

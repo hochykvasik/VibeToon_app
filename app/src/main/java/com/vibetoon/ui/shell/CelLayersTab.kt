@@ -1,36 +1,18 @@
 package com.vibetoon.ui.shell
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibetoon.domain.project.BlendMode
@@ -40,103 +22,120 @@ import com.vibetoon.ui.MainViewModel
 import com.vibetoon.ui.i18n.L
 import com.vibetoon.ui.i18n.Text
 
-/**
- * 0.9.0 (Блок 2): 3-я вкладка правой панели «Кадр» - слои выбранного кадра покадрового слоя.
- * Показывается только при активном покадровом слое и валидном кадре (см. MainViewModel.celPanel).
- * Слой 0 - рисунок кадра: его можно скрыть, сменить режим и непрозрачность, но не удалить и не переместить.
- */
 @Composable
-fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
-    val playing by vm.playing.collectAsState()
-    val picked by vm.celSelection.collectAsState()
-    val live = cel.layers.mapTo(HashSet()) { it.id }
-    val chosen = picked.filterTo(HashSet()) { it in live && it != CelStack.BASE_ID }
-    Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Слои кадра", fontSize = 13.sp, modifier = Modifier.weight(1f))
-            OutlinedButton(onClick = { vm.celAddLayer() }, enabled = !playing) {
-                Text("+ Слой на кадр", fontSize = 12.sp)
+private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<CelLayer>, live: Boolean, playing: Boolean, modifier: Modifier) {
+    val revision by vm.frameThumbVersion.collectAsState()
+    Box(modifier.drawBehind {
+        val step = size.width / 8
+        for (i in 0 until 8) for (j in 0 until 8)
+            drawRect(if ((i+j)%2 == 0) Color.White else Color(0xffdedede),
+                Offset(i*step,j*step), Size(step+1,step+1))
+    }) {
+        for (row in rows) {
+            if (rows.size > 1 && !row.visible) continue
+            val rid = if (live) vm.celThumbId(owner, row) else null
+            val image = rid?.let { vm.thumbs[it] }
+            LaunchedEffect(rid, image, playing, start) {
+                if (rid != null && image == null && !playing) vm.requestThumb(rid)
             }
-        }
-        if (cel.sharedLayers.isNotEmpty()) {
-            Text("Общие слои трека", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-            Text("Они применяются к каждому кадру, локальные слои имеют приоритет", fontSize = 11.sp)
-            for (shared in cel.sharedLayers) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                IconButton(onClick = { vm.celSetSharedLayer(shared.id, visible = !shared.visible) }, enabled = !playing, modifier = Modifier.size(32.dp)) {
-                    Icon(if (shared.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"), Modifier.size(18.dp))
-                }
-                Text(shared.name.ifEmpty { "Track ${shared.id}" }, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                IconButton(onClick = { vm.celRemoveSharedLayer(shared.id) }, enabled = !playing, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Delete, L("Удалить"), Modifier.size(18.dp)) }
+            val bitmap = image ?: remember(revision, start, owner, row.file, playing) {
+                if (row.id == 0) vm.frameThumb(owner, start, !playing) else vm.celFileThumb(row.file)
             }
+            if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), alpha = if (rows.size > 1) row.opacity else 1f)
         }
-        OutlinedButton(onClick = { vm.celAddSharedLayer() }, enabled = !playing) { Text("+ Общий слой трека", fontSize = 12.sp) }
-        if (chosen.isNotEmpty()) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { vm.celRemoveLayers(chosen); vm.clearCelSelection() }, enabled = !playing) {
-                    Text(com.vibetoon.ui.i18n.L("Удалить выбранные") + " (${chosen.size})", fontSize = 12.sp)
-                }
-                TextButton(onClick = { vm.clearCelSelection() }) {
-                    Text(com.vibetoon.ui.i18n.L("Снять выделение"), fontSize = 12.sp)
-                }
-            }
-        }
-        // сверху - верхний слой, как в панели слоёв
-        for ((idx, l) in cel.layers.withIndex().reversed()) CelLayerRow(
-            vm, l, canUp = idx < cel.layers.lastIndex, canDown = idx > 1, playing = playing,
-            checked = l.id in chosen,
-            onCheck = { on -> vm.selectCelLayer(l.id, on) }
-        )
     }
 }
 
 @Composable
-private fun CelLayerRow(vm: MainViewModel, l: CelLayer, canUp: Boolean, canDown: Boolean, playing: Boolean, checked: Boolean, onCheck: (Boolean) -> Unit) {
-    val base = l.id == CelStack.BASE_ID
-    Surface(tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                if (!base) Checkbox(checked = checked, onCheckedChange = onCheck, enabled = !playing, modifier = Modifier.size(32.dp))
-                IconButton(onClick = { vm.celSetLayer(l.id, visible = !l.visible) }, enabled = !playing, modifier = Modifier.size(32.dp)) {
-                    Icon(if (l.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"), Modifier.size(18.dp))
+fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
+    val playing by vm.playing.collectAsState()
+    val picked by vm.celSelection.collectAsState()
+    val index = cel.frames.indexOfFirst { it.start == cel.frame }
+    if (index < 0) return
+    val strip = rememberLazyListState()
+    val shared = cel.sharedLayers.map { it.asLayer() }
+    val rows = cel.layers.asReversed() + shared.asReversed()
+    val active = rows.find { it.id == picked.lastOrNull() }
+    LaunchedEffect(cel.layerId, cel.frame, playing) {
+        if (!playing && picked.isEmpty()) vm.focusCel(0)
+        if (!playing && strip.layoutInfo.visibleItemsInfo.none { it.index == index }) strip.scrollToItem(index)
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(40.dp)) {
+            IconButton({ vm.setFrame(cel.frames[index-1].start) }, Modifier.size(36.dp), !playing && index > 0) {
+                Icon(Icons.Default.ArrowBack, L("Предыдущий кадр"))
+            }
+            Text("${index+1}/${cel.frames.size}", fontSize = 12.sp)
+            IconButton({ vm.setFrame(cel.frames[index+1].start) }, Modifier.size(36.dp), !playing && index < cel.frames.lastIndex) {
+                Icon(Icons.Default.ArrowForward, L("Следующий кадр"))
+            }
+            IconButton({ vm.duplicateCurrentCel() }, Modifier.size(36.dp), !playing) {
+                Icon(Icons.Default.ContentCopy, L("Дублировать кадр"))
+            }
+            LazyRow(Modifier.weight(1f), state = strip, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                itemsIndexed(cel.frames, key = { _, frame -> frame.start }) { i, frame ->
+                    PreviewTile(vm, cel.layerId, frame.start, shared + CelStack.effective(frame), i == index, playing,
+                        Modifier.size(36.dp).clickable(!playing) { vm.setFrame(frame.start) }
+                            .border(2.dp, if (i == index) accent else Color.Transparent).padding(2.dp))
                 }
-                Text(if (base) "Рисунок кадра" else L("Слой") + " ${l.id}", fontSize = 13.sp, modifier = Modifier.weight(1f))
-                if (!base) {
-                    IconButton(onClick = { vm.celMoveLayer(l.id, up = true) }, enabled = !playing && canUp, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.ArrowUpward, L("Выше"), Modifier.size(18.dp))
+            }
+        }
+        LazyColumn(Modifier.weight(1f)) {
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()).height(40.dp)) {
+                    TextButton({ vm.celAddLayer() }, enabled = !playing) { Text("+ Слой на кадр", fontSize = 12.sp) }
+                    TextButton({ vm.celAddSharedLayer() }, enabled = !playing) { Text("+ Общий слой трека", fontSize = 12.sp) }
+                }
+            }
+            items(rows, key = { it.id }) { row ->
+                if (row == shared.lastOrNull()) Text("Общие слои трека", fontSize = 12.sp, color = accent)
+                Row(Modifier.fillMaxWidth().height(48.dp)
+                    .background(if (row.id in picked) accent.copy(alpha = if (row == active) .27f else .12f) else Color.Transparent)
+                    .clickable(!playing) { vm.focusCel(row.id) }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(row.id in picked, { vm.selectCelLayer(row.id, it) }, Modifier.size(34.dp), !playing)
+                    PreviewTile(vm, cel.layerId, cel.frame, listOf(row), true, playing, Modifier.size(40.dp))
+                    Column(Modifier.weight(1f).padding(start = 5.dp)) {
+                        val label = if (row.name.isNotEmpty()) row.name else if (row.id == 0) L("Рисунок кадра") else L("Слой") + " " + row.id
+                        Text((if (row.clip) "↳ " else "") + label, maxLines = 1, fontSize = 13.sp)
+                        Text("${(row.opacity * 100).toInt()}%  " + L(BlendMode.NAMES[row.blend]), maxLines = 1, fontSize = 11.sp)
                     }
-                    IconButton(onClick = { vm.celMoveLayer(l.id, up = false) }, enabled = !playing && canDown, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.ArrowDownward, L("Ниже"), Modifier.size(18.dp))
+                    if (row.group > 0) TextButton({ vm.celGroupVisible(row.id, row.group, !row.visible) }, Modifier.width(46.dp), enabled = !playing) {
+                        Text("▣${row.group}", fontSize = 11.sp)
                     }
-                    IconButton(onClick = { vm.celRemoveLayer(l.id) }, enabled = !playing, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Delete, L("Удалить"), Modifier.size(18.dp))
+                    IconButton({ vm.celSetLayer(row.id, visible = !row.visible) }, Modifier.size(36.dp), !playing) {
+                        Icon(if (row.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"))
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                for (mode in 0 until BlendMode.COUNT) {
-                    FilterChip(
-                        selected = l.blend == mode,
-                        onClick = { vm.celSetLayer(l.id, blend = mode) },
-                        enabled = !playing,
-                        label = { Text(BlendMode.NAMES[mode], fontSize = 11.sp) },
-                        modifier = Modifier.padding(end = 4.dp)
-                    )
+        }
+        if (active != null) {
+            var menu by remember(active.id, cel.frame) { mutableStateOf(false) }
+            Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    TextButton({ menu = true }, enabled = !playing, modifier = Modifier.widthIn(max = 112.dp)) {
+                        Text(BlendMode.NAMES[active.blend], fontSize = 12.sp, maxLines = 1)
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        for (mode in 0 until BlendMode.COUNT) DropdownMenuItem(
+                            text = { Text(BlendMode.NAMES[mode]) },
+                            onClick = { vm.celSetLayer(active.id, blend = mode); menu = false })
+                        DropdownMenuItem(text = { Text(if (active.clip) "Обтравка: вкл" else "Обтравка: выкл") },
+                            onClick = { vm.celSetLayer(active.id, clip = !active.clip); menu = false })
+                        DropdownMenuItem(text = { Text("Группа") }, enabled = picked.size > 1,
+                            onClick = { vm.celGroup(picked); menu = false })
+                        DropdownMenuItem(text = { Text("Разгруппировать") }, enabled = active.group > 0,
+                            onClick = { vm.celGroup(picked, true); menu = false })
+                        DropdownMenuItem(text = { Text("Дублировать") }, enabled = picked.size == 1,
+                            onClick = { vm.celCopyOrMerge(picked, true); menu = false })
+                        DropdownMenuItem(text = { Text(if (picked.size == 1) "Объединить вниз" else "Объединить слои") },
+                            onClick = { vm.celCopyOrMerge(picked, false); menu = false })
+                    }
                 }
-            }
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("Непрозрачность", fontSize = 12.sp, modifier = Modifier.width(96.dp))
-                Slider(
-                    value = l.opacity,
-                    onValueChange = { vm.celSetLayer(l.id, opacity = it) },
-                    enabled = !playing,
-                    modifier = Modifier.weight(1f)
-                )
-                Text("${(l.opacity * 100f).toInt()}%", fontSize = 12.sp, modifier = Modifier.width(44.dp))
-            }
-            if (!base) {
-                OutlinedButton(onClick = { vm.celSetLayer(l.id, clip = !l.clip) }, enabled = !playing) {
-                    Text(if (l.clip) "Обтравка: вкл" else "Обтравка: выкл", fontSize = 12.sp)
-                }
+                Slider(active.opacity, { vm.celSetLayer(active.id, opacity = it) }, Modifier.weight(1f), enabled = !playing)
+                IconButton({ vm.celMoveLayer(active.id, true) }, Modifier.size(32.dp), !playing) { Icon(Icons.Default.ArrowUpward, L("Выше")) }
+                IconButton({ vm.celMoveLayer(active.id, false) }, Modifier.size(32.dp), !playing) { Icon(Icons.Default.ArrowDownward, L("Ниже")) }
+                IconButton({ vm.celDelete(picked) }, Modifier.size(32.dp), !playing && picked.any { it != 0 }) { Icon(Icons.Default.Delete, L("Удалить")) }
             }
         }
     }

@@ -8,8 +8,13 @@ data class CelTrackLayer(
     val opacity: Float = 1f,
     val visible: Boolean = true,
     val clip: Boolean = false,
-    val name: String = ""
-)
+    val name: String = "",
+    val group: Int = 0,
+    val warp: List<Float> = emptyList(),
+    val perspective: List<Float> = emptyList()
+) {
+    fun asLayer() = CelLayer(CelTrackStack.COMMON_BASE_ID + id, file, blend, opacity, visible, clip, name, group, warp, perspective)
+}
 
 /** Чистая модель гибридного стека. Старые проекты с пустым cls дают пустой список и работают по-старому. */
 object CelTrackStack {
@@ -31,7 +36,7 @@ object CelTrackStack {
         val local = CelStack.effective(cell)
         if (common.isEmpty()) return local
         val byId = LinkedHashMap<Int, CelLayer>()
-        for (l in normalized(common).map { CelLayer(COMMON_BASE_ID + it.id, it.file, it.blend, it.opacity, it.visible, it.clip, it.name) }) byId[l.id] = l
+        for (l in normalized(common).map { it.asLayer() }) byId[l.id] = l
         for (l in local) byId[l.id] = l
         return byId.values.toList()
     }
@@ -43,12 +48,18 @@ object CelTrackStack {
         if (!layer.visible) o["v"] = false
         if (layer.clip) o["c"] = true
         if (layer.name.isNotEmpty()) o["n"] = layer.name
+        if (layer.group > 0) o["g"] = layer.group
+        if (layer.warp.isNotEmpty()) o["w"] = layer.warp.map { it.toDouble() }
+        if (layer.perspective.isNotEmpty()) o["p"] = layer.perspective.map { it.toDouble() }
     }
 
     fun parse(raw: List<*>): List<CelTrackLayer> = normalized(raw.mapNotNull { item ->
         val m = item as? Map<*, *> ?: return@mapNotNull null
         val id = (m["id"] as? Number)?.toInt() ?: return@mapNotNull null
         CelTrackLayer(id, m["f"] as? String ?: "", BlendMode.coerce((m["b"] as? Number)?.toInt() ?: 0),
-            (m["o"] as? Number)?.toFloat() ?: 1f, m["v"] != false, m["c"] == true, m["n"] as? String ?: "")
+            (m["o"] as? Number)?.toFloat() ?: 1f, m["v"] != false, m["c"] == true, m["n"] as? String ?: "",
+            (m["g"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
+            CelStack.offsets((m["w"] as? List<*>).orEmpty(), 32),
+            CelStack.offsets((m["p"] as? List<*>).orEmpty(), 8))
     })
 }

@@ -3967,4 +3967,8 @@ PNG-спрайт|PNG sprite
 Общие слои трека|Shared track layers
 Они применяются к каждому кадру, локальные слои имеют приоритет|Shared layers apply to every frame. Local layers take priority.
 + Общий слой трека|+ Shared track layer
+Для слияния нужны видимые слои без деформации и обычный нижний слой|Merge visible, undeformed layers over a normal, unclipped layer
+Разгруппировать|Ungroup
+Объединить вниз|Merge down
+Объединить слои|Merge layers
 """

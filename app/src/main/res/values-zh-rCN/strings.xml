@@ -4290,4 +4290,8 @@
     <string name="ui_shared_track_layers">轨道共享图层</string>
     <string name="ui_shared_layers_apply_to_every_frame_l">共享图层应用于每一帧，局部图层优先。</string>
     <string name="ui_shared_track_layer">+ 轨道共享图层</string>
+    <string name="ui_merge_visible_undeformed_layers_over">合并需要可见且未变形的图层，底层必须为普通模式且未剪贴</string>
+    <string name="ui_ungroup">取消编组</string>
+    <string name="ui_merge_down_2">向下合并</string>
+    <string name="ui_merge_layers">合并图层</string>
 </resources>

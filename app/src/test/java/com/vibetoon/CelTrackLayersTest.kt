@@ -17,6 +17,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CelTrackLayersTest {
+    @Test fun deformationRoundTripAndIsolation() {
+        val warp = List(32) { if (it == 2) .25f else 0f }
+        val corners = List(8) { if (it == 0) .1f else 0f }
+        val local = CelLayer(1, "assets/color.png", group = 2, warp = warp, perspective = corners)
+        val common = CelTrackLayer(1, "assets/ink.png", group = 2, warp = warp, perspective = corners)
+        assertEquals(local, CelStack.parse(listOf(CelStack.toMap(CelLayer(0)), CelStack.toMap(local))).last())
+        assertEquals(common, CelTrackStack.parse(listOf(CelTrackStack.toMap(common))).single())
+        val owner = FloatArray(32) { .5f }
+        val copy = com.vibetoon.domain.project.CelRender.Copy(123, 1, local)
+        val out = com.vibetoon.domain.project.CelRender.deformation(mapOf(1 to owner), listOf(copy), emptyMap(), false)
+        assertEquals(.75f, out.getValue(123)[2], .0001f)
+        assertEquals(.5f, owner[2], .0001f)
+    }
+
     @Test fun bonePerspectivePendingSurvivesLegacyReadCloneAndClear() {
         val bone = com.vibetoon.domain.project.BONE_ID_BASE
         val pad = com.vibetoon.domain.anim.PadDef
