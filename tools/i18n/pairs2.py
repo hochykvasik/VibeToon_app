@@ -3947,6 +3947,7 @@ PSD-слои папки-копии добавлены|PSD layers of the folder c
 Выделите рисунки, чтобы удалить группу|Select drawings to delete the group
 Нельзя удалить все рисунки слоя: у слоя должен остаться хотя бы один|You can't delete all drawings of the layer: at least one must remain
 Группа удалена: рисунков {}|Group deleted: {} drawings
+Откройте вкладку «Кадр» между «Слои» и «Свойства». Она видна только у покадрового слоя на существующем кадре. Здесь можно менять видимость, порядок, Clip, Blend и непрозрачность изолированных слоёв кадра; общие слои трека применяются ко всем кадрам.|Open the “Frame” tab between “Layers” and “Properties”. It is visible only for a frame-by-frame layer on a valid frame. Here you can change visibility, order, Clip, Blend and opacity of isolated frame layers; shared track layers apply to every frame.
 Удалить группу|Delete group
 Нажмите ещё раз, чтобы удалить выделенную группу|Tap again to delete the selected group
 Не удалось загрузить PNG-спрайт|Could not load the PNG sprite

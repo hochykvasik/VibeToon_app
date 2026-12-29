@@ -6,6 +6,11 @@ import com.vibetoon.domain.project.CelStack
 import com.vibetoon.domain.project.CelTrackLayer
 import com.vibetoon.domain.project.CelTrackStack
 import com.vibetoon.domain.project.FrameCell
+import com.vibetoon.domain.project.MediaItem
+import com.vibetoon.domain.project.MediaKind
+import com.vibetoon.domain.project.ProjectData
+import com.vibetoon.domain.project.ProjectJson
+import com.vibetoon.domain.project.ProjectMeta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,5 +37,18 @@ class CelTrackLayersTest {
         val now = gate.next()
         assertFalse(gate.isCurrent(old))
         assertTrue(gate.isCurrent(now))
+    }
+
+    @Test fun fullTsprojRoundTripKeepsLegacyAndHybridCellsIdempotent() {
+        val common = listOf(CelTrackLayer(0, "assets/line.png", name = "Line"))
+        val media = MediaItem(7, MediaKind.IMAGE, "draw", "assets/base.png", 32, 32,
+            cells = listOf(FrameCell(0, "assets/base.png", 3, listOf(CelLayer(1, "assets/color.png")))), celLayers = common)
+        val data = ProjectData(ProjectMeta("p", "P", 32, 32), media = listOf(media))
+        val first = ProjectJson.encode(data)
+        val decoded = ProjectJson.decode(first).getOrThrow()
+        val second = ProjectJson.encode(decoded)
+        assertEquals(first, second)
+        assertEquals(common, decoded.media.single().celLayers)
+        assertEquals(1, decoded.media.single().cells.single().layers.single().id)
     }
 }

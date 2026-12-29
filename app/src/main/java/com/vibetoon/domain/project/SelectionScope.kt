@@ -1,6 +1,6 @@
 package com.vibetoon.domain.project
 
-/** Область выбора редактора. Смена кадра всегда сбрасывает CE L_SELECTION. */
+/** Область выбора редактора. Смена кадра всегда сбрасывает CEL_SELECTION. */
 enum class SelectionScope { PROJECT, CEL }
 
 data class ScopedSelection(val scope: SelectionScope = SelectionScope.PROJECT, val ids: Set<Int> = emptySet()) {

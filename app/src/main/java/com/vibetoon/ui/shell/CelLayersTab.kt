@@ -48,8 +48,7 @@ import com.vibetoon.ui.i18n.Text
 @Composable
 fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
     val playing by vm.playing.collectAsState()
-    // 0.9.1: мультивыбор дополнительных слоёв; выделение сбрасывается при смене слоя или кадра
-    var picked by remember(cel.layerId, cel.frame) { mutableStateOf(emptySet<Int>()) }
+    val picked by vm.celSelection.collectAsState()
     val live = cel.layers.mapTo(HashSet()) { it.id }
     val chosen = picked.filterTo(HashSet()) { it in live && it != CelStack.BASE_ID }
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -65,10 +64,10 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
         }
         if (chosen.isNotEmpty()) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { vm.celRemoveLayers(chosen); picked = emptySet() }, enabled = !playing) {
+                OutlinedButton(onClick = { vm.celRemoveLayers(chosen); vm.clearCelSelection() }, enabled = !playing) {
                     Text(com.vibetoon.ui.i18n.L("Удалить выбранные") + " (${chosen.size})", fontSize = 12.sp)
                 }
-                TextButton(onClick = { picked = emptySet() }) {
+                TextButton(onClick = { vm.clearCelSelection() }) {
                     Text(com.vibetoon.ui.i18n.L("Снять выделение"), fontSize = 12.sp)
                 }
             }
@@ -77,7 +76,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
         for ((idx, l) in cel.layers.withIndex().reversed()) CelLayerRow(
             vm, l, canUp = idx < cel.layers.lastIndex, canDown = idx > 1, playing = playing,
             checked = l.id in chosen,
-            onCheck = { on -> picked = if (on) picked + l.id else picked - l.id }
+            onCheck = { on -> vm.selectCelLayer(l.id, on) }
         )
     }
 }

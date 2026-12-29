@@ -435,6 +435,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 // спринт 60: высота таймлайна по классу окна; холсту всегда остаётся не меньше 30 % высоты (EditorLayout)
                 val timelineH = com.vibetoon.domain.ui.EditorLayout.timelineHeight(spec, maxHdp, userTimelineDp).dp
                 val tlRange = com.vibetoon.domain.ui.EditorLayout.timelineDragRange(spec)
+                // Нижний лист получает отдельный бюджет. При открытом таймлайне его низ находится выше
+                // таймлайна, поэтому активная строка и ещё 2-3 строки не перекрываются оверлеем листа.
+                val timelineBudget = if (timelineOpen && !full) timelineH else 0.dp
                 // выбор инструмента - один для колонки у края и для строки под холстом (телефон в портрете)
                 val pickTool: (ToolId) -> Unit = pick@{ t ->
                     val again = tool == t.name && !boneMode && !mesh
@@ -815,7 +818,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     else com.vibetoon.domain.ui.PortraitPanels.sidePanelTopDp(maxHdp, portraitSheet)
                 if (phone || portraitSheet) androidx.compose.animation.AnimatedVisibility(
                     visible = rightOpen && !full && !layersCompact,
-                    modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd).padding(top = sheetTop.dp),
+                    modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
+                        .padding(top = sheetTop.dp, bottom = timelineBudget),
                     enter = if (portraitSheet) androidx.compose.animation.slideInVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelEnter(fromEnd = !leftHanded),
                     exit = if (portraitSheet) androidx.compose.animation.slideOutVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
                 ) {
@@ -840,7 +844,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 if (phone && rightOpen && !full && layersCompact) CompactLayersColumn(
                     vm, onFull = { layersCompact = false }, onClose = { rightOpen = false },
                     modifier = Modifier.align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                        .padding(top = sheetTop.dp, bottom = 8.dp, start = 4.dp, end = 4.dp)
+                        .padding(top = sheetTop.dp, bottom = timelineBudget + 8.dp, start = 4.dp, end = 4.dp)
                         .width(com.vibetoon.domain.ui.PortraitPanels.COMPACT_DP.dp).fillMaxHeight()
                 )
                 // 0.8.33: открепленное окно «Слои» - поверх редактора, выделение слоёв то же

@@ -18,7 +18,7 @@ object CelRender {
     /** Нижняя граница id копий слоёв кадра. */
     const val BASE = 1_700_000_000
     /** Ёмкость под один слой-владельца: id слоёв кадра 1..[MAX_LAYER]. */
-    const val SLOT = 128
+    const val SLOT = 256
     /** Верхняя граница id владельцев (id слоёв проекта): выше - копии не выдаются. */
     const val MAX_OWNER = 1_000_000
     private const val SPAN = SLOT * MAX_OWNER

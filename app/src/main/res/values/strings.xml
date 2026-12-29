@@ -4270,6 +4270,7 @@
     <string name="ui_select_drawings_to_delete_the_group">Выделите рисунки, чтобы удалить группу</string>
     <string name="ui_you_can_t_delete_all_drawings_of_the">Нельзя удалить все рисунки слоя: у слоя должен остаться хотя бы один</string>
     <string name="ui_group_deleted_drawings">Группа удалена: рисунков {}</string>
+    <string name="ui_open_the_frame_tab_between_layers_an">Откройте вкладку «Кадр» между «Слои» и «Свойства». Она видна только у покадрового слоя на существующем кадре. Здесь можно менять видимость, порядок, Clip, Blend и непрозрачность изолированных слоёв кадра; общие слои трека применяются ко всем кадрам.</string>
     <string name="ui_delete_group">Удалить группу</string>
     <string name="ui_tap_again_to_delete_the_selected_gro">Нажмите ещё раз, чтобы удалить выделенную группу</string>
     <string name="ui_could_not_load_the_png_sprite">Не удалось загрузить PNG-спрайт</string>

@@ -11,12 +11,13 @@ data class CelTrackLayer(
     val name: String = ""
 )
 
-/** Чистая модель гибридного стека. Старые проекты с пустым tls дают пустой список и работают по-старому. */
+/** Чистая модель гибридного стека. Старые проекты с пустым cls дают пустой список и работают по-старому. */
 object CelTrackStack {
     // Не «tls»: этот ключ уже занят lineSpacing в текстовых слоях.
     const val JSON_KEY = "cls"
-    const val MAX_LAYERS = 128
-    const val COMMON_BASE_ID = 100_000
+    const val MAX_LAYERS = 127
+    /** IDs 0..127 remain available to per-frame layers. Common track layers use 128..254. */
+    const val COMMON_BASE_ID = 128
 
     fun normalized(raw: List<CelTrackLayer>): List<CelTrackLayer> {
         val seen = HashSet<Int>()
