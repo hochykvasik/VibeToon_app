@@ -34,7 +34,7 @@ class Release055AuditTest {
         return src.substring(i)
     }
 
-    private val hint = "Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки"
+    private val hint = "Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Воспроизводить только текущую сцену» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки"
 
     // ---------- 1. кэш сцен Play по классу устройства ----------
 
@@ -178,7 +178,7 @@ class Release055AuditTest {
         assertTrue(File(tools, "pairs_zh.py").readText().lines().any { it.startsWith("$en|") })
         assertTrue(File(tools, "pairs_ja.py").readText().lines().any { it.startsWith("$en|") })
         // подписи в подсказке - настоящие
-        assertTrue(kt("ui/timeline/ScenesUi.kt").contains("Text(\"Play только в текущей сцене\""))
+        assertTrue(kt("ui/timeline/ScenesUi.kt").contains("StudioSwitchRow(\"Воспроизводить только текущую сцену\""))
         assertTrue(ru.contains("\nОблегчённо при Play: по 1 рисунку до и после|"))
         assertTrue(file("src/main/res/values-ja/strings.xml").readText().contains("この端末では再生が重いため"))
         assertTrue(file("src/main/res/values-zh-rCN/strings.xml").readText().contains("播放对此设备负担较重"))

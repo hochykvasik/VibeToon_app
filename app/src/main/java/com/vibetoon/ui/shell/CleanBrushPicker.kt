@@ -88,16 +88,15 @@ internal fun CleanBrushPicker(vm: MainViewModel, tool: String, onTool: (ToolId) 
         }
         // затемнение: тап мимо окна закрывает его и не рисует на холсте
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { onClose() } })
-        Surface(
-            color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp), tonalElevation = 6.dp, shadowElevation = 12.dp,
+        StudioFloatingSurface(
             modifier = Modifier.align(Alignment.Center)
                 .padding(top = (lay.topInsetDp - BrushPickerSpec.EDGE_DP).coerceAtLeast(0f).dp)
                 .width(lay.widthDp.dp).heightIn(max = lay.maxHeightDp.dp)
                 .pointerInput(Unit) { detectTapGestures { } }.coachTarget("clean:picker")
         ) {
-            Column(Modifier.padding(10.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = BrushPickerSpec.MIN_TOUCH_DP.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Кисти", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+                    Text("Кисти", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(selected = !isEraser, onClick = { onTool(ToolId.BRUSH) }, label = { Text(ToolId.BRUSH.title, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                         FilterChip(selected = isEraser, onClick = { onTool(ToolId.ERASER) }, label = { Text(ToolId.ERASER.title, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) })
@@ -106,6 +105,7 @@ internal fun CleanBrushPicker(vm: MainViewModel, tool: String, onTool: (ToolId) 
                         Icon(Icons.Default.Close, L("Закрыть"), Modifier.size(22.dp))
                     }
                 }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 val list: @Composable (Modifier) -> Unit = { m ->
                     Column(m) {
                         BrushGroupChips(vm, groupFilter, { groupFilter = it }, Modifier.fillMaxWidth())

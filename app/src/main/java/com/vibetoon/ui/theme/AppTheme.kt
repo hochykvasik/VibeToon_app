@@ -389,13 +389,31 @@ val LocalRealScreenDp = compositionLocalOf { 0 to 0 }
 
 private fun mix(a: Color, b: Color, t: Float) = lerp(a, b, t)
 
+/** Keep accent labels and selected controls readable on tinted panels in either theme. */
+private fun readableAccent(accent: Color, backgrounds: List<Color>, dark: Boolean): Color {
+    val endpoint = if (dark) Color.White else Color.Black
+    fun readable(color: Color): Boolean = backgrounds.all { background ->
+        val lighter = maxOf(color.luminance(), background.luminance())
+        val darker = minOf(color.luminance(), background.luminance())
+        (lighter + 0.05f) / (darker + 0.05f) >= 4.6f
+    }
+    if (readable(accent)) return accent
+    var low = 0f
+    var high = 1f
+    repeat(12) {
+        val middle = (low + high) / 2f
+        if (readable(mix(accent, endpoint, middle))) high = middle else low = middle
+    }
+    return mix(accent, endpoint, high)
+}
+
 /** Цветовая схема M3 из акцентного цвета: светлая (светлые панели, тёмный текст) или тёмная (глубокие серые панели, светлый текст). */
 fun schemeFor(accent: Color, dark: Boolean): ColorScheme {
     val white = Color.White
     val black = Color.Black
-    return if (!dark) lightColorScheme(
+    val scheme = if (!dark) lightColorScheme(
         primary = accent,
-        onPrimary = if (accent.luminance() > 0.55f) black else white,
+        onPrimary = white,
         primaryContainer = mix(accent, white, 0.82f),
         onPrimaryContainer = mix(accent, black, 0.55f),
         secondary = mix(accent, Color(0xFF5F6368), 0.55f),
@@ -403,6 +421,7 @@ fun schemeFor(accent: Color, dark: Boolean): ColorScheme {
         secondaryContainer = mix(accent, white, 0.88f),
         onSecondaryContainer = mix(accent, black, 0.6f),
         tertiary = mix(accent, Color(0xFF6D4C41), 0.4f),
+        onTertiary = white,
         background = mix(white, accent, 0.025f),
         onBackground = Color(0xFF1B1B1F),
         surface = mix(white, accent, 0.03f),
@@ -427,6 +446,12 @@ fun schemeFor(accent: Color, dark: Boolean): ColorScheme {
         surfaceVariant = mix(Color(0xFF2A2A2F), accent, 0.08f),
         onSurfaceVariant = Color(0xFFC6C6D0),
         outline = Color(0xFF8E8E98)
+    )
+    val panels = listOf(scheme.background, scheme.surface, scheme.surfaceVariant, scheme.primaryContainer)
+    return scheme.copy(
+        primary = readableAccent(scheme.primary, panels, dark),
+        secondary = readableAccent(scheme.secondary, panels, dark),
+        tertiary = readableAccent(scheme.tertiary, panels, dark)
     )
 }
 

@@ -3,6 +3,11 @@ package com.vibetoon.ui.timeline
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.vibetoon.ui.shell.StudioSection
+import com.vibetoon.ui.shell.StudioHint
+import com.vibetoon.ui.shell.StudioSwitchRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +43,7 @@ import com.vibetoon.ui.motion.AlertDialog
  * Любое поле можно править: правка начала или длительности держит длительность/начало, правка конца - начало.
  * Конец - граница (не включая): плашка 2с - 5с видна с кадра 2·fps по кадр 5·fps - 1.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExactTimeDialog(vm: MainViewModel, id: Int, onDismiss: () -> Unit) {
     val fps = vm.fps()
@@ -64,19 +70,21 @@ fun ExactTimeDialog(vm: MainViewModel, id: Int, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Точное время") },
         text = {
-            Column(Modifier.widthIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = seconds, onClick = { vm.setTimeInSeconds(true) }, label = { Text("Секунды") })
                     FilterChip(selected = !seconds, onClick = { vm.setTimeInSeconds(false) }, label = { Text("Кадры") })
                 }
-                val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                OutlinedTextField(tStart, { tStart = it; apply(0) }, label = { Text("Начало") }, singleLine = true, keyboardOptions = kb, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(tEnd, { tEnd = it; apply(1) }, label = { Text("Конец") }, singleLine = true, keyboardOptions = kb, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(tLen, { tLen = it; apply(2) }, label = { Text("Длительность") }, singleLine = true, keyboardOptions = kb, modifier = Modifier.fillMaxWidth())
-                Text("Кадры ${start + 1}–$end, длительность ${end - start} кадр. при $fps fps", fontSize = 12.sp)
+                StudioSection("Границы клипа") {
+                    val kb = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    OutlinedTextField(tStart, { tStart = it; apply(0) }, label = { Text("Начало") }, singleLine = true, keyboardOptions = kb, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(tEnd, { tEnd = it; apply(1) }, label = { Text("Конец") }, singleLine = true, keyboardOptions = kb, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(tLen, { tLen = it; apply(2) }, label = { Text("Длительность") }, singleLine = true, keyboardOptions = kb, modifier = Modifier.fillMaxWidth())
+                }
+                StudioHint("Кадры ${start + 1}–$end, длительность ${end - start} кадр. при $fps fps")
                 if (bad) Text("Введите число: 2.5, 2с, 48к или 1:05", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                 Text("Суффиксы: с / s - секунды, к / f - кадры; запятая или точка. Конец - граница: плашка 2–5 с видна до кадра перед 5 с.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } },
@@ -85,6 +93,7 @@ fun ExactTimeDialog(vm: MainViewModel, id: Int, onDismiss: () -> Unit) {
 }
 
 /** Спринт 51: настройки «Лесенки» (долгое нажатие на кнопку): встык с промежутком или каскад с шагом, направление. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StaggerDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     val s0 by vm.staggerSettings.collectAsStateWithLifecycle()
@@ -95,22 +104,24 @@ fun StaggerDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Лесенка") },
         text = {
-            Column(Modifier.widthIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(selected = chain, onClick = { chain = true; step = 0 }, label = { Text("Встык") })
                     FilterChip(selected = !chain, onClick = { chain = false; step = maxOf(1, step) }, label = { Text("Каскад со сдвигом") })
                 }
-                Text(if (chain) "Промежуток между плашками: $step кадр." else "Сдвиг начала каждой следующей: $step кадр.", fontSize = 12.sp)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val options = if (chain) listOf(-2, -1, 0, 1, 2, 4, 8, 12) else listOf(1, 2, 3, 4, 6, 8, 12, 24)
-                    for (o in options) FilterChip(selected = step == o, onClick = { step = o }, label = { Text("$o") })
+                StudioSection("Интервал") {
+                    Text(if (chain) "Промежуток между плашками: $step кадр." else "Сдвиг начала каждой следующей: $step кадр.", style = MaterialTheme.typography.bodyMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val options = if (chain) listOf(-2, -1, 0, 1, 2, 4, 8, 12) else listOf(1, 2, 3, 4, 6, 8, 12, 24)
+                        for (o in options) FilterChip(selected = step == o, onClick = { step = o }, label = { Text("$o") })
+                    }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Switch(checked = reverse, onCheckedChange = { reverse = it })
-                    Text(if (reverse) "Направление: снизу вверх (с последнего выбранного)" else "Направление: сверху вниз (по порядку выбора)", fontSize = 12.sp, modifier = Modifier.weight(1f))
-                }
+                StudioSwitchRow(
+                    title = if (reverse) "Направление: снизу вверх (с последнего выбранного)" else "Направление: сверху вниз (по порядку выбора)",
+                    checked = reverse, onCheckedChange = { reverse = it }
+                )
                 Text("Встык: следующая плашка начинается там, где кончилась предыдущая (+ промежуток, минус - нахлёст). Каскад: начала сдвигаются на шаг, длины не меняются.",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } },
@@ -152,31 +163,13 @@ fun DuplicateAnimationDialog(vm: MainViewModel) {
             }) { Text("Дублировать") }
         }
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Слой «$layerTitle» — выберите, что перенести на копию:", fontSize = 13.sp)
-            if (info.first) androidx.compose.foundation.layout.Row(
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withAnim = !withAnim }
-            ) {
-                androidx.compose.material3.Checkbox(checked = withAnim, onCheckedChange = { withAnim = it })
-                Text("Ключи анимации", fontSize = 13.sp)
-            }
-            if (info.second) androidx.compose.foundation.layout.Row(
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withFx = !withFx }
-            ) {
-                androidx.compose.material3.Checkbox(checked = withFx, onCheckedChange = { withFx = it })
-                Text("Эффекты слоя", fontSize = 13.sp)
-            }
-            if (info.third) androidx.compose.foundation.layout.Row(
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                modifier = androidx.compose.ui.Modifier.fillMaxWidth().clickable { withDef = !withDef }
-            ) {
-                androidx.compose.material3.Checkbox(checked = withDef, onCheckedChange = { withDef = it })
-                Text("Деформеры и скининг (Mesh / Warp / Пины / Кости)", fontSize = 13.sp)
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Слой «$layerTitle» — выберите, что перенести на копию:", style = MaterialTheme.typography.bodyMedium)
+            if (info.first) StudioSwitchRow("Ключи анимации", checked = withAnim, onCheckedChange = { withAnim = it })
+            if (info.second) StudioSwitchRow("Эффекты слоя", checked = withFx, onCheckedChange = { withFx = it })
+            if (info.third) StudioSwitchRow("Деформеры и скининг (Mesh / Warp / Пины / Кости)", checked = withDef, onCheckedChange = { withDef = it })
             Text("Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

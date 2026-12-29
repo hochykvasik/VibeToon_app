@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -51,7 +52,9 @@ import androidx.compose.ui.unit.sp
 import com.vibetoon.domain.ui.XyPadMath
 import com.vibetoon.ui.i18n.L
 
-private val XyTeal = Color(0xFF26A69A)
+/** Semantic axis-link color remains distinct from scale locking in both brightness modes. */
+internal fun xyPadAccent(surface: Color): Color =
+    if (surface.luminance() < 0.5f) Color(0xFF65D8CC) else Color(0xFF00665E)
 
 /**
  * 0.8.40: кнопка-цепочка связки осей X и Y между полями X и Y. Оформлена отдельно от замка пропорций Scale («Пропорции»):
@@ -65,9 +68,10 @@ fun XyAxisChainButton(
     modifier: Modifier = Modifier
 ) {
     val desc = L("Связь осей X–Y")
-    val border = if (linked) XyTeal else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-    val bg = if (linked) XyTeal.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-    val fg = if (linked) XyTeal else MaterialTheme.colorScheme.onSurfaceVariant
+    val teal = xyPadAccent(MaterialTheme.colorScheme.surface)
+    val border = if (linked) teal else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    val bg = if (linked) teal.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    val fg = if (linked) teal else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         modifier = modifier
             .height(34.dp)
@@ -103,6 +107,7 @@ fun XyPad(
     onDragDelta: (dx: Float, dy: Float, strokeId: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val teal = xyPadAccent(MaterialTheme.colorScheme.surface)
     var axisMode by remember { mutableStateOf(XyPadMath.AxisMode.SNAP) }
     var dragging by remember { mutableStateOf(false) }
     var accumX by remember { mutableFloatStateOf(0f) }
@@ -141,9 +146,9 @@ fun XyPad(
 
         val shape = RoundedCornerShape(12.dp)
         val frameBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f)
-        val frameBorder = if (dragging) XyTeal.copy(alpha = 0.75f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+        val frameBorder = if (dragging) teal.copy(alpha = 0.75f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
         val guideIdle = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
-        val bracketColor = if (dragging) XyTeal else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        val bracketColor = if (dragging) teal else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
         val hintColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
 
         Box(
@@ -213,8 +218,8 @@ fun XyPad(
                 val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()), 0f)
 
                 // Осевые направляющие (подсвечиваются бирюзовым при прилипании к X или Y)
-                val xGuide = if (dragging && (snappedAxis == 1 || linkedXY)) XyTeal.copy(alpha = 0.72f) else guideIdle
-                val yGuide = if (dragging && (snappedAxis == 2 || linkedXY)) XyTeal.copy(alpha = 0.72f) else guideIdle
+                val xGuide = if (dragging && (snappedAxis == 1 || linkedXY)) teal.copy(alpha = 0.72f) else guideIdle
+                val yGuide = if (dragging && (snappedAxis == 2 || linkedXY)) teal.copy(alpha = 0.72f) else guideIdle
                 drawLine(xGuide, Offset(pad, cy), Offset(w - pad, cy), strokeWidth = 1.2.dp.toPx(), pathEffect = dash)
                 drawLine(yGuide, Offset(cx, pad), Offset(cx, h - pad), strokeWidth = 1.2.dp.toPx(), pathEffect = dash)
 
@@ -240,10 +245,10 @@ fun XyPad(
                     val maxR = (minOf(w, h) * 0.36f).coerceAtLeast(16f)
                     val (rx, ry) = XyPadMath.reticleOffset(accumX, accumY, maxR)
                     val target = Offset(cx + rx, cy + ry)
-                    drawLine(XyTeal.copy(alpha = 0.45f), Offset(cx, cy), target, strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(XyTeal.copy(alpha = 0.22f), radius = 13.dp.toPx(), center = target)
-                    drawCircle(XyTeal, radius = 6.dp.toPx(), center = target, style = Stroke(width = 2.dp.toPx()))
-                    drawCircle(XyTeal, radius = 2.5.dp.toPx(), center = target)
+                    drawLine(teal.copy(alpha = 0.45f), Offset(cx, cy), target, strokeWidth = 1.5.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(teal.copy(alpha = 0.22f), radius = 13.dp.toPx(), center = target)
+                    drawCircle(teal, radius = 6.dp.toPx(), center = target, style = Stroke(width = 2.dp.toPx()))
+                    drawCircle(teal, radius = 2.5.dp.toPx(), center = target)
                 }
             }
 

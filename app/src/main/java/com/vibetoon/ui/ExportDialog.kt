@@ -1,6 +1,11 @@
 package com.vibetoon.ui
 
 import androidx.compose.foundation.horizontalScroll
+import com.vibetoon.ui.shell.StudioSection
+import com.vibetoon.ui.shell.StudioHint
+import com.vibetoon.ui.shell.StudioSwitchRow
+import com.vibetoon.ui.shell.StudioMenuItem
+import com.vibetoon.ui.shell.StudioMenuHeading
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -18,8 +23,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.vibetoon.ui.motion.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -76,6 +81,7 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
             var movQuality by remember { mutableIntStateOf(1080) }
             var fps by remember { mutableIntStateOf(com.vibetoon.domain.anim.FrameRates.defaultExport(projectFps)) }
             var qMenu by remember { mutableStateOf(false) }
+            var modeMenu by remember { mutableStateOf(false) }
             var fMenu by remember { mutableStateOf(false) }
             var gifFps by remember { mutableIntStateOf(com.vibetoon.domain.anim.FrameRates.defaultExport(projectFps, gif = true)) }
             var sequenceFps by remember { mutableIntStateOf(com.vibetoon.domain.anim.FrameRates.defaultExport(projectFps)) }
@@ -128,128 +134,125 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
                 shape = RoundedCornerShape(24.dp),
                 title = { Text("Экспорт", fontWeight = FontWeight.Bold) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                        // Что экспортировать (MP4 готов; остальное будет следующими шагами)
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            for (m in ExportMode.values().filter { it.ready && (it != ExportMode.ELEMENT || isElement) }) {
-                                androidx.compose.material3.FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(m.title) })
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                        StudioSection("Формат") {
+                            Box(Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick = { modeMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                    com.vibetoon.ui.DropText(mode.title, 14.sp)
+                                }
+                                DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
+                                    val groups = listOf(
+                                        "Видео и анимация" to listOf(ExportMode.VIDEO, ExportMode.MOV, ExportMode.GIF, ExportMode.SEQUENCE),
+                                        "Изображения" to listOf(ExportMode.IMAGE, ExportMode.PSD),
+                                        "Файлы проекта" to listOf(ExportMode.ELEMENT, ExportMode.PROJECT, ExportMode.AUDIO)
+                                    )
+                                    for ((group, modes) in groups) {
+                                        StudioMenuHeading(group)
+                                        for (m in modes.filter { it.ready && (it != ExportMode.ELEMENT || isElement) }) {
+                                            StudioMenuItem(label = m.title, selected = mode == m, onClick = { mode = m; modeMenu = false })
+                                        }
+                                    }
+                                }
                             }
                         }
                         if (scene != null && (mode == ExportMode.VIDEO || mode == ExportMode.MOV || mode == ExportMode.GIF || mode == ExportMode.SEQUENCE || mode == ExportMode.AUDIO))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                                androidx.compose.material3.Switch(checked = sceneOnly, onCheckedChange = { sceneOnly = it })
-                                Text(com.vibetoon.ui.i18n.L("Только сцена") + " «" + com.vibetoon.ui.timeline.sceneDisplayName(scene.name) + "»", fontSize = 13.sp)
+                            StudioSwitchRow(com.vibetoon.ui.i18n.L("Только сцена") + " «" + com.vibetoon.ui.timeline.sceneDisplayName(scene.name) + "»", checked = sceneOnly, onCheckedChange = { sceneOnly = it })
+                        if (mode != ExportMode.ELEMENT) StudioSection("Параметры") {
+                            if (mode == ExportMode.IMAGE) {
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    androidx.compose.material3.FilterChip(selected = !jpeg, onClick = { jpeg = false }, label = { Text("PNG (с прозрачностью)") })
+                                    androidx.compose.material3.FilterChip(selected = jpeg, onClick = { jpeg = true }, label = { Text("JPEG") })
+                                }
+                                if (!jpeg) StudioSwitchRow("Прозрачный фон", checked = stillAlpha, onCheckedChange = { stillAlpha = it })
+                                if (jpeg && projectTransparent) Text("JPEG не хранит прозрачность: фон будет белым. Для прозрачности выберите PNG.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                Text("Кадр на плейхеде, полное разрешение холста. Копия сохраняется и в галерею (Pictures/VibeToon).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else if (mode == ExportMode.MOV) {
+                                Text("Видео QuickTime с альфа-каналом: кадры PNG без потерь, звук PCM. Открывается в After Effects, Premiere, Final Cut и DaVinci Resolve. ProRes 4444 Android не кодирует, файл крупнее MP4.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (q in ExportMath.QUALITIES) androidx.compose.material3.FilterChip(selected = movQuality == q, onClick = { movQuality = q }, label = { Text(ExportMath.qualityLabel(q), maxLines = 1, softWrap = false) })
+                                }
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (f in fpsOptions) androidx.compose.material3.FilterChip(selected = movFps == f, onClick = { movFps = f }, label = { Text(fpsLabel(f), maxLines = 1, softWrap = false) })
+                                }
+                                StudioSwitchRow("Прозрачный фон", checked = movAlpha, onCheckedChange = { movAlpha = it })
+                                if (audio.hasTracks) ExportSwitchRow("Звук в видео", hasSound && withAudio, hasSound) { withAudio = it }
+                                if (quality >= ExportMath.UHD) Text("4K в MOV: каждый кадр - PNG в несколько мегабайт, экспорт долгий и файл большой", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                            } else if (mode == ExportMode.SEQUENCE) {
+                                Text("Каждый кадр - PNG (с прозрачным фоном, если он включён), всё в одном ZIP. Для видео с альфой выберите «MOV (альфа)».", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (q in ExportMath.QUALITIES) androidx.compose.material3.FilterChip(selected = sequenceQuality == q, onClick = { sequenceQuality = q }, label = { Text(ExportMath.qualityLabel(q), maxLines = 1, softWrap = false) })
+                                }
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (f in fpsOptions) androidx.compose.material3.FilterChip(selected = sequenceFps == f, onClick = { sequenceFps = f }, label = { Text(fpsLabel(f), maxLines = 1, softWrap = false) })
+                                }
+                                StudioSwitchRow("Прозрачный фон", checked = sequenceAlpha, onCheckedChange = { sequenceAlpha = it })
+                            } else if (mode == ExportMode.PSD) {
+                                Text("Многослойный PSD текущего кадра: слои и группы сохраняются, режимы наложения тоже. Текст, видео, символы и вектор идут как растр; прозрачность слоя запекается в пиксели.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                            } else if (mode == ExportMode.AUDIO) {
+                                Text("Все дорожки проекта (и звук видео-слоёв) сводятся в один WAV (стерео 44,1 кГц) на всю длительность проекта или сцены. Дорожки «Без звука» пропускаются.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                            } else if (mode == ExportMode.PROJECT) {
+                                Text("Резервная копия проекта со всеми файлами. Её можно импортировать на экране проектов.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                            } else if (mode == ExportMode.GIF) {
+                                Text("Размер и частота кадров GIF", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (f in gifFpsOptions) androidx.compose.material3.FilterChip(selected = gifFps == f, onClick = { gifFps = f }, label = { Text(fpsLabel(f), maxLines = 1, softWrap = false) })
+                                    for (q in ExportMath.GIF_QUALITIES) androidx.compose.material3.FilterChip(selected = gifQuality == q, onClick = { gifQuality = q }, label = { Text("${q}p", maxLines = 1, softWrap = false) })
+                                }
+                                StudioSwitchRow("Прозрачный фон", checked = gifAlpha, onCheckedChange = { gifAlpha = it })
+                                if (projectFps > com.vibetoon.domain.anim.FrameRates.GIF_MAX) Text("GIF показывает не больше {} fps: кадры проекта прорежены".replace("{}", com.vibetoon.domain.anim.FrameRates.GIF_MAX.toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                             }
-                        if (mode == ExportMode.IMAGE) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                                androidx.compose.material3.FilterChip(selected = !jpeg, onClick = { jpeg = false }, label = { Text("PNG (с прозрачностью)") })
-                                androidx.compose.material3.FilterChip(selected = jpeg, onClick = { jpeg = true }, label = { Text("JPEG") })
-                            }
-                            if (!jpeg) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.Switch(checked = stillAlpha, onCheckedChange = { stillAlpha = it })
-                                Text("Прозрачный фон", fontSize = 13.sp)
-                            }
-                            if (jpeg && projectTransparent) Text("JPEG не хранит прозрачность: фон будет белым. Для прозрачности выберите PNG.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                            Text("Кадр на плейхеде, полное разрешение холста. Копия сохраняется и в галерею (Pictures/VibeToon).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        } else if (mode == ExportMode.MOV) {
-                            Text("Видео QuickTime с альфа-каналом: кадры PNG без потерь, звук PCM. Открывается в After Effects, Premiere, Final Cut и DaVinci Resolve. ProRes 4444 Android не кодирует, файл крупнее MP4.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (q in ExportMath.QUALITIES) androidx.compose.material3.FilterChip(selected = movQuality == q, onClick = { movQuality = q }, label = { Text(ExportMath.qualityLabel(q), maxLines = 1, softWrap = false) })
-                            }
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (f in fpsOptions) androidx.compose.material3.FilterChip(selected = movFps == f, onClick = { movFps = f }, label = { Text(fpsLabel(f), maxLines = 1, softWrap = false) })
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.Switch(checked = movAlpha, onCheckedChange = { movAlpha = it })
-                                Text("Прозрачный фон", fontSize = 13.sp)
-                            }
-                            if (audio.hasTracks) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.Switch(checked = hasSound && withAudio, enabled = hasSound, onCheckedChange = { withAudio = it })
-                                Text("Звук в видео", fontSize = 13.sp)
-                            }
-                            Text("MOV ${evenSize.first}×${evenSize.second}, $frames кадров", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                            if (quality >= ExportMath.UHD) Text("4K в MOV: каждый кадр - PNG в несколько мегабайт, экспорт долгий и файл большой", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                        } else if (mode == ExportMode.SEQUENCE) {
-                            Text("Каждый кадр - PNG (с прозрачным фоном, если он включён), всё в одном ZIP. Для видео с альфой выберите «MOV (альфа)».", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (q in ExportMath.QUALITIES) androidx.compose.material3.FilterChip(selected = sequenceQuality == q, onClick = { sequenceQuality = q }, label = { Text(ExportMath.qualityLabel(q), maxLines = 1, softWrap = false) })
-                            }
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (f in fpsOptions) androidx.compose.material3.FilterChip(selected = sequenceFps == f, onClick = { sequenceFps = f }, label = { Text(fpsLabel(f), maxLines = 1, softWrap = false) })
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.Switch(checked = sequenceAlpha, onCheckedChange = { sequenceAlpha = it })
-                                Text("Прозрачный фон", fontSize = 13.sp)
-                            }
-                            Text("${w}×$h, $frames кадров", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        } else if (mode == ExportMode.PSD) {
-                            Text("Многослойный PSD текущего кадра: слои и группы сохраняются, режимы наложения тоже. Текст, видео, символы и вектор идут как растр; прозрачность слоя запекается в пиксели.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
-                        } else if (mode == ExportMode.AUDIO) {
-                            Text("Все дорожки проекта (и звук видео-слоёв) сводятся в один WAV (стерео 44,1 кГц) на всю длительность проекта или сцены. Дорожки «Без звука» пропускаются.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
-                        } else if (mode == ExportMode.PROJECT) {
-                            Text("Резервная копия проекта со всеми файлами. Её можно импортировать на экране проектов.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
-                        } else if (mode == ExportMode.GIF) {
-                            Text("Размер и частота кадров GIF", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (f in gifFpsOptions) androidx.compose.material3.FilterChip(selected = gifFps == f, onClick = { gifFps = f }, label = { Text(fpsLabel(f), maxLines = 1, softWrap = false) })
-                                for (q in ExportMath.GIF_QUALITIES) androidx.compose.material3.FilterChip(selected = gifQuality == q, onClick = { gifQuality = q }, label = { Text("${q}p", maxLines = 1, softWrap = false) })
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                androidx.compose.material3.Switch(checked = gifAlpha, onCheckedChange = { gifAlpha = it })
-                                Text("Прозрачный фон", fontSize = 13.sp)
-                            }
-                            Text("GIF ${w}×$h, $frames кадров", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                            if (projectFps > com.vibetoon.domain.anim.FrameRates.GIF_MAX) Text("GIF показывает не больше {} fps: кадры проекта прорежены".replace("{}", com.vibetoon.domain.anim.FrameRates.GIF_MAX.toString()), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                        }
-                        if (mode == ExportMode.VIDEO && projectTransparent) {
-                            Text("MP4 не хранит прозрачность: прозрачный фон проекта будет залит выбранным цветом. Для прозрачного видео выберите «MOV (альфа)», для анимации - GIF или PNG-последовательность.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
-                            Text("Заливка фона MP4", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (f in com.vibetoon.domain.export.ExportBackground.Fill.values()) androidx.compose.material3.FilterChip(selected = mp4Fill == f, onClick = { mp4Fill = f }, label = { Text(f.label, maxLines = 1, softWrap = false) })
-                            }
-                        }
-                        if (mode == ExportMode.VIDEO) Text("Настройки видео: кодек, разрешение и FPS", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
-                        if (mode == ExportMode.VIDEO) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (c in com.vibetoon.domain.export.VideoCodec.values()) {
-                                val enabled = c == com.vibetoon.domain.export.VideoCodec.AVC || hevcOk
-                                androidx.compose.material3.FilterChip(selected = codec == c, enabled = enabled, onClick = { codec = c }, label = { Text(c.label, maxLines = 1, softWrap = false) })
-                            }
-                        }
-                        if (mode == ExportMode.VIDEO && !hevcOk) Text("На устройстве нет кодировщика HEVC: доступен только H.264", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        if (mode == ExportMode.VIDEO && codec == com.vibetoon.domain.export.VideoCodec.HEVC) Text("HEVC: файл примерно вдвое меньше при том же качестве, но старые телефоны и Windows без расширения его могут не открыть", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        if (mode == ExportMode.VIDEO) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            Box(Modifier.weight(1f)) {
-                                OutlinedButton(onClick = { qMenu = true }, modifier = Modifier.fillMaxWidth()) { com.vibetoon.ui.DropText(ExportMath.qualityLabel(videoQuality), 14.sp) }
-                                DropdownMenu(expanded = qMenu, onDismissRequest = { qMenu = false }) {
-                                    ExportMath.QUALITIES.forEach { q -> DropdownMenuItem(text = { Text(ExportMath.qualityLabel(q)) }, onClick = { videoQuality = q; qMenu = false }) }
+                            if (mode == ExportMode.VIDEO && projectTransparent) {
+                                Text("MP4 не хранит прозрачность: прозрачный фон проекта будет залит выбранным цветом. Для прозрачного видео выберите «MOV (альфа)», для анимации - GIF или PNG-последовательность.", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                                Text("Заливка фона MP4", style = MaterialTheme.typography.titleSmall)
+                                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (f in com.vibetoon.domain.export.ExportBackground.Fill.values()) androidx.compose.material3.FilterChip(selected = mp4Fill == f, onClick = { mp4Fill = f }, label = { Text(f.label, maxLines = 1, softWrap = false) })
                                 }
                             }
-                            Box(Modifier.weight(1f)) {
-                                OutlinedButton(onClick = { fMenu = true }, modifier = Modifier.fillMaxWidth()) { com.vibetoon.ui.DropText(fpsLabel(fps), 14.sp) }
-                                DropdownMenu(expanded = fMenu, onDismissRequest = { fMenu = false }) {
-                                    fpsOptions.forEach { f -> DropdownMenuItem(text = { Text(fpsLabel(f)) }, onClick = { fps = f; fMenu = false }) }
+                            if (mode == ExportMode.VIDEO) Text("Настройки видео: кодек, разрешение и FPS", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                            if (mode == ExportMode.VIDEO) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (c in com.vibetoon.domain.export.VideoCodec.values()) {
+                                    val enabled = c == com.vibetoon.domain.export.VideoCodec.AVC || hevcOk
+                                    androidx.compose.material3.FilterChip(selected = codec == c, enabled = enabled, onClick = { codec = c }, label = { Text(c.label, maxLines = 1, softWrap = false) })
                                 }
                             }
+                            if (mode == ExportMode.VIDEO && !hevcOk) Text("На устройстве нет кодировщика HEVC: доступен только H.264", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (mode == ExportMode.VIDEO && codec == com.vibetoon.domain.export.VideoCodec.HEVC) Text("HEVC: файл примерно вдвое меньше при том же качестве, но старые телефоны и Windows без расширения его могут не открыть", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (mode == ExportMode.VIDEO) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Box(Modifier.weight(1f)) {
+                                    OutlinedButton(onClick = { qMenu = true }, modifier = Modifier.fillMaxWidth()) { com.vibetoon.ui.DropText(ExportMath.qualityLabel(videoQuality), 14.sp) }
+                                    DropdownMenu(expanded = qMenu, onDismissRequest = { qMenu = false }) {
+                                        ExportMath.QUALITIES.forEach { q -> StudioMenuItem(label = ExportMath.qualityLabel(q), selected = videoQuality == q, onClick = { videoQuality = q; qMenu = false }) }
+                                    }
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    OutlinedButton(onClick = { fMenu = true }, modifier = Modifier.fillMaxWidth()) { com.vibetoon.ui.DropText(fpsLabel(fps), 14.sp) }
+                                    DropdownMenu(expanded = fMenu, onDismissRequest = { fMenu = false }) {
+                                        fpsOptions.forEach { f -> StudioMenuItem(label = fpsLabel(f), selected = fps == f, onClick = { fps = f; fMenu = false }) }
+                                    }
+                                }
+                            }
+                            // спринт 32: ограничения устройства - заранее и простыми словами (4K/HEVC/частота)
+                            if (mode == ExportMode.VIDEO) for (n in plan.notes) Text(n, fontSize = 12.sp, color = if (plan.possible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                            // пакет 14: переключатель виден, если в проекте есть звуковые дорожки; недоступен, когда звучать нечему
+                            if (mode == ExportMode.VIDEO && audio.hasTracks) ExportSwitchRow("Звук в видео", hasSound && withAudio, hasSound) { withAudio = it }
                         }
-                        // спринт 32: ограничения устройства - заранее и простыми словами (4K/HEVC/частота)
-                        if (mode == ExportMode.VIDEO) for (n in plan.notes) Text(n, fontSize = 12.sp, color = if (plan.possible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                        // пакет 14: переключатель виден, если в проекте есть звуковые дорожки; недоступен, когда звучать нечему
-                        if (mode == ExportMode.VIDEO && audio.hasTracks) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                            androidx.compose.material3.Switch(checked = hasSound && withAudio, enabled = hasSound, onCheckedChange = { withAudio = it })
-                            Text("Звук в видео", fontSize = 13.sp)
+                        if (mode == ExportMode.VIDEO || mode == ExportMode.MOV || mode == ExportMode.GIF || mode == ExportMode.SEQUENCE) StudioSection("Результат") {
+                            if (mode == ExportMode.MOV) Text("MOV ${evenSize.first}×${evenSize.second}, $frames кадров", style = MaterialTheme.typography.bodyMedium)
+                            if (mode == ExportMode.GIF) Text("GIF ${w}×$h, $frames кадров", style = MaterialTheme.typography.bodyMedium)
+                            if (mode == ExportMode.SEQUENCE) Text("${w}×$h, $frames кадров", style = MaterialTheme.typography.bodyMedium)
+                            if (mode == ExportMode.VIDEO) Text(if (hasSound && withAudio) "Видео ${w}×$h, $frames кадров, со звуком (AAC, стерео 44,1 кГц)" else "Видео ${w}×$h, $frames кадров, без звука", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (mode == ExportMode.VIDEO) Text("Кодек: {}, {}×{}, {} fps".replaceFirst("{}", plan.codec.label).replaceFirst("{}", "${plan.width}").replaceFirst("{}", "${plan.height}").replaceFirst("{}", "${plan.fps}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (mode == ExportMode.VIDEO && audio.hasTracks) Text(com.vibetoon.domain.export.ExportAudio.label(audio, withAudio), fontSize = 12.sp,
+                                color = if (hasSound) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                         }
-                        if (mode == ExportMode.VIDEO) Text(if (hasSound && withAudio) "Видео ${w}×$h, $frames кадров, со звуком (AAC, стерео 44,1 кГц)" else "Видео ${w}×$h, $frames кадров, без звука", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        if (mode == ExportMode.VIDEO) Text("Кодек: {}, {}×{}, {} fps".replaceFirst("{}", plan.codec.label).replaceFirst("{}", "${plan.width}").replaceFirst("{}", "${plan.height}").replaceFirst("{}", "${plan.fps}"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                        if (mode == ExportMode.VIDEO && audio.hasTracks) Text(com.vibetoon.domain.export.ExportAudio.label(audio, withAudio), fontSize = 12.sp,
-                            color = if (hasSound) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-                        if (mode == ExportMode.ELEMENT) {
+                        if (mode == ExportMode.ELEMENT) StudioSection("Элемент (.vtelem)") {
                             Text("Файл .vtelem - полный элемент: все слои, группы, деформации, кости, 2D-контроллеры, физика, ключи и текстуры в исходном качестве. Его можно импортировать в библиотеку «Элементы» на другом устройстве.",
-                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (elementProgress >= 0f) LinearProgressIndicator(progress = { elementProgress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                             TextButton({ vm.shareElementFile(ctx) }, enabled = elementProgress < 0f) { Text("Поделиться (.vtelem)") }
                         }
                         // пакет 14: какая сборка установлена (хеш коммита CI) - для сверки при проверке на телефоне
-                        Text("Сборка ${com.vibetoon.BuildConfig.BUILD_ID}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), modifier = Modifier.padding(top = 6.dp))
+                        Text("Сборка ${com.vibetoon.BuildConfig.BUILD_ID}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     }
                 },
                 confirmButton = {
@@ -302,6 +305,18 @@ fun ExportDialog(vm: MainViewModel, visible: Boolean, onHide: () -> Unit) {
             text = { Text(com.vibetoon.ui.i18n.localizeDiagnostic(s.message)) },
             confirmButton = { TextButton({ vm.dismissExport(); onHide() }) { Text("Закрыть") } }
         )
+    }
+}
+
+@Composable
+private fun ExportSwitchRow(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    if (enabled) {
+        StudioSwitchRow(label, checked = checked, onCheckedChange = onCheckedChange)
+    } else {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = false)
+        }
     }
 }
 

@@ -2842,8 +2842,8 @@ Liquify: рисунок слоя сменился во время мазка, п
 Слить с потерей анимации (Undo вернёт)|Merge and lose the animation (Undo restores)
 Кадр запечён в новый слой «{}». Исходные слои скрыты, но не изменены: анимация и остальные кадры сохранены (Undo уберёт копию)|Frame baked into the new layer “{}”. The source layers are hidden but unchanged: the animation and other frames are kept (Undo removes the copy)
 Слито слоёв: {}. Эти слои нельзя слить в пиксели нижнего, поэтому анимация застыла на текущем кадре (Undo вернёт слои)|Layers merged: {}. These layers cannot be merged into the pixels of the lower one, so the animation froze on the current frame (Undo restores the layers)
-Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки|Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin
-Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки|Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin
+Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Воспроизводить только текущую сцену» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки|Play is heavy for this device: the preview is lowered to 50%, pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin
+Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Воспроизводить только текущую сцену» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки|Play still lags even with a reduced “Playback resolution”: pause and export stay at full quality. Faster: “Play only the current scene” (the “Scenes” window), fewer layers with effects, “Light during Play” for the onion skin
 Подтягивать следующие рисунки при укорочении|Pull up following drawings when shortening
 Укоротили рисунок покадрового слоя («−», ручка рамки, группа) - следующие рисунки сдвигаются влево на освободившиеся кадры, промежутки между ними сохраняются. Выкл. - остаётся пустой промежуток, как раньше. Undo отменяет одним шагом|When a drawing of a frame-by-frame layer gets shorter (“−”, the frame handle, a group), the following drawings move left into the freed frames; gaps between them are kept. Off: an empty gap stays, as before. Undo reverts it in one step
 Длина рисунка: {} · следующие рисунки подтянуты ({})|Drawing length: {} · following drawings pulled up ({})
@@ -3879,4 +3879,72 @@ Play тяжёлый для устройства: размытие и «Отго�
 Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем|Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets
 Слой «{}» — выберите, что перенести на копию:|Layer “{}” - choose what to carry over to the copy:
 Деформеры и скининг (Mesh / Warp / Пины / Кости)|Deformers and skinning (Mesh / Warp / Pins / Bones)
+Мои проекты|My projects
+Поиск проектов|Search projects
+Сначала новые|Newest first
+Сначала старые|Oldest first
+Формат холста|Canvas format
+Горизонтальный|Landscape
+Вертикальный|Portrait
+Дополнительные настройки|Advanced settings
+Проверьте размер и частоту кадров|Check the size and frame rate
+Поиск элементов|Search elements
+Элементов пока нет|No elements yet
+Попробуйте изменить поисковый запрос.|Try a different search.
+Сохраняйте персонажей и объекты здесь, чтобы использовать их в разных проектах.|Save characters and objects here to reuse them across projects.
+Сбросить поиск|Clear search
+Библиотека проектов|Project library
+Добавить в проект|Add to project
+Символы|Symbols
+Вид холста|Canvas view
+Файлы проекта и готовые элементы. Нажмите на объект, чтобы добавить его на холст.|Project files and reusable elements. Tap an item to add it to the canvas.
+Поиск файлов и элементов|Search files and elements
+Создайте элемент в разделе «Элементы» на главном экране.|Create an element in Elements on the home screen.
+Здесь пока пусто|Nothing here yet
+Импортированные картинки, видео и аудио появятся здесь.|Imported images, video and audio will appear here.
+Переместить в папку|Move to folder
+Разделите анимацию на сцены, чтобы удобнее переходить между частями и экспортировать их отдельно.|Organize your animation into scenes to navigate and export each part separately.
+Первая сцена|Your first scene
+Новая сцена объединит текущий таймлайн. Рисунки и ключи сохранятся.|The first scene will contain the current timeline. Drawings and keys are preserved.
+Сцены проекта|Project scenes
+Воспроизведение и экспорт|Playback and export
+Воспроизводить только текущую сцену|Play only the current scene
+Дочерний слой повторяет движение, поворот и масштаб родителя. Его собственную анимацию можно менять отдельно.|A child layer follows the movement, rotation and scale of its parent. Its own animation can be edited independently.
+Нет доступных слоёв|No available layers
+Выберите слой и укажите родителя, чтобы связать их движение.|Select a layer and choose a parent to link their movement.
+Время и FPS|Timing and FPS
+Редактирование|Editing
+Параметры проекта|Project parameters
+При смене FPS длительность по времени сохраняется.|Changing FPS preserves the duration in seconds.
+Изменения на этой вкладке применяются сразу.|Changes on this tab apply immediately.
+Поведение таймлайна|Timeline behavior
+Подстраивает длину проекта под последний рисунок или слой.|Adjusts project length to the last drawing or layer.
+Сдвигает следующие рисунки влево, сохраняя промежутки между ними.|Shifts following drawings left while preserving the gaps between them.
+Для переноса слоя или изменения его длины сначала удерживайте плашку.|Press and hold a clip before moving it or changing its length.
+Миниатюры и высота строк масштабируются вместе.|Thumbnails and row heights scale together.
+Новая сцена|New scene
+Видео и анимация|Video and animation
+Границы клипа|Clip bounds
+Границы клипа можно менять на таймлайне. Реверс доступен для звука и видео, цикл повторяет клип до конца проекта или сцены.|Clip bounds can be changed on the timeline. Reverse is available for audio and video. Loop repeats the clip to the end of the project or scene.
+Изображения|Images
+Кадр {}|Frame {}
+Начало: {}|Start: {}
+Новые слои|New layers
+Область обрезки|Crop area
+Организация сцены|Scene organization
+Отображение|Display
+Параметры|Parameters
+Перемещение|Positioning
+Поведение|Behavior
+Показывать обводку|Show stroke
+Положение|Position
+Порядок и объединение|Order and merge
+Размер холста|Canvas size
+Результат|Output summary
+Рисование и анимация|Drawing and animation
+Симметрия|Symmetry
+Файлы проекта|Project files
+Формат|Format
+Цветокоррекция применяется перед остальными эффектами и сохраняется в проекте.|Color correction is applied before other effects and saved with the project.
+Эффектов пока нет. Добавьте эффект из библиотеки.|No effects yet. Add an effect from the library.
 """

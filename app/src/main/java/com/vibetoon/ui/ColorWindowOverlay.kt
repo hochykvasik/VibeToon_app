@@ -81,15 +81,14 @@ fun ColorWindowOverlay(
                     Icon(if (f.side == ColorWindow.Side.LEFT) Icons.Default.ChevronRight else Icons.Default.ChevronLeft, L("Показать окно цвета"), Modifier.size(18.dp))
                 }
             }
-        } else Surface(
+        } else com.vibetoon.ui.shell.StudioFloatingSurface(
             modifier = Modifier.offset(f.x.dp, f.y.dp).width(ColorWindow.width(areaW).dp).heightIn(max = (areaH - f.y).coerceAtLeast(ColorWindow.BAR).dp)
                 // касания по пустому месту окна не проваливаются на холст
-                .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume() } },
-            shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface
+                .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume() } }
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.fillMaxWidth().height(ColorWindow.BAR.dp).background(MaterialTheme.colorScheme.surfaceVariant)
+                    Modifier.fillMaxWidth().height(ColorWindow.BAR.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                         .pointerInput(areaW, areaH) {
                             // рамка копится внутри жеста: между перерисовками приходит несколько сдвигов
                             var acc = current
@@ -106,13 +105,14 @@ fun ColorWindowOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.DragIndicator, L("Перетащите, чтобы передвинуть окно"), modifier = Modifier.padding(start = 4.dp).size(18.dp))
-                    Text("Цвет", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+                    Text("Цвет", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
                     IconButton({ onFrame(ColorWindow.hide(current, areaW, areaH)) }, Modifier.size(28.dp)) {
                         val toLeft = f.x + ColorWindow.width(areaW) / 2f < areaW / 2f
                         Icon(if (toLeft) Icons.Default.ChevronLeft else Icons.Default.ChevronRight, L("Задвинуть к краю"), Modifier.size(18.dp))
                     }
                     IconButton(onClose, Modifier.size(28.dp)) { Icon(Icons.Default.Close, L("Закрыть окно цвета"), Modifier.size(18.dp)) }
                 }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 com.vibetoon.ui.inspector.ColorPickerDialog(
                     initial = color, onColor = onColor, onEyedropper = onEyedropper, onDismiss = onClose, asWindow = true,
                     opacity = opacity, onOpacity = onOpacity

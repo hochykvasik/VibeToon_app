@@ -145,7 +145,7 @@ class Release043Test {
         assertNull("открыл пользователь - урок не трогает", CoachMenuTargets.openAction(false, false))
         for (id in listOf("Камера (Pan & Zoom)", "Сбросить вид холста", "Настройки")) {
             assertTrue(id, CoachMenuTargets.inActionsMenu(id))
-            assertTrue(id, shell.contains("CoachMenuItem(\"$id\", highlight = coachTarget == \"$id\")"))
+            assertTrue(id, shell.contains("CoachMenuItem(\"$id\", highlight = coachTarget == \"$id\""))
         }
         assertTrue(shell.contains("CoachMenuTargets.needsSidePanel(Coach.session?.steps?.getOrNull(Coach.index)?.targets)"))
         assertTrue(shell.contains("CoachMenuTargets.sideTabFor(Coach.session?.steps?.getOrNull(Coach.index)?.targets)"))

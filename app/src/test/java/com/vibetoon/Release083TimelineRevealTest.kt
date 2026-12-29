@@ -290,7 +290,7 @@ class Release083TimelineRevealTest {
         assertFalse("край больше не тянется с первого события", clipG.contains("var dragging = mode != 3"))
         assertTrue(tl.contains("guard = clipGuardNow, onArm ="))
         assertTrue(tl.contains("ClipEdgeGate.verticalFirst(c.position.x - down.position.x, c.position.y - down.position.y, slop)"))
-        assertTrue(tl.contains("Text(\"Защита плашек от случайного касания\""))
+        assertTrue(tl.contains("StudioSwitchRow(\"Защита плашек от случайного касания\""))
         assertTrue(kt("ui/inspector/InspectorPanel.kt").contains("ClipEdgeGate.verticalFirst(c.position.x - down.position.x"))
     }
 

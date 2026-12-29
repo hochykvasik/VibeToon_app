@@ -109,7 +109,8 @@ class Sprint56WiringTest {
         val main = kt("ui/MainScreen.kt")
         assertTrue(main.contains("ReferenceWindowOverlay(vm, onReplace = addActions.reference)"))
         // спринт 57: пункт меню стал CoachMenuItem - его подсвечивает урок «Окно референса»
-        assertTrue(kt("ui/shell/EditorShell.kt").contains("CoachMenuItem(\"Окно референса…\", highlight = coachTarget == \"Окно референса…\") { actions = false; add.reference() }"))
+        assertTrue(kt("ui/shell/EditorShell.kt").contains("CoachMenuItem(\"Окно референса…\", highlight = coachTarget == \"Окно референса…\""))
+        assertTrue(kt("ui/shell/EditorShell.kt").contains("actions = false; add.reference()"))
         val load = body(vm, "fun loadReference(uri: android.net.Uri)")
         assertTrue(load.contains("ReferenceWindow.sampleSize("))
         assertTrue(load.contains("Dispatchers.IO"))

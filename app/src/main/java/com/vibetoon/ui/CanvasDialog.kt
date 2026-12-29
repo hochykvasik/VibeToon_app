@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import com.vibetoon.ui.shell.StudioSection
+import com.vibetoon.ui.shell.StudioHint
+import com.vibetoon.ui.shell.StudioSwitchRow
 import androidx.compose.foundation.text.KeyboardOptions
 import com.vibetoon.ui.motion.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -38,21 +43,20 @@ fun CanvasDialog(vm: MainViewModel, crop: Boolean, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(if (crop) "Обрезать холст (Crop)" else "Изменить размер холста (Resize)") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Сейчас: $cw × $ch px", fontSize = 12.sp)
-                if (crop) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(x, { x = it.filter(Char::isDigit) }, label = { Text("X") }, singleLine = true, keyboardOptions = num, modifier = Modifier.width(110.dp))
-                    OutlinedTextField(y, { y = it.filter(Char::isDigit) }, label = { Text("Y") }, singleLine = true, keyboardOptions = num, modifier = Modifier.width(110.dp))
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StudioHint("Сейчас: $cw × $ch px")
+                StudioSection(if (crop) "Область обрезки" else "Размер холста") {
+                    if (crop) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(x, { x = it.filter(Char::isDigit) }, label = { Text("X") }, singleLine = true, keyboardOptions = num, modifier = Modifier.weight(1f))
+                        OutlinedTextField(y, { y = it.filter(Char::isDigit) }, label = { Text("Y") }, singleLine = true, keyboardOptions = num, modifier = Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(w, { v -> w = v.filter(Char::isDigit); if (!crop && keep) w.toIntOrNull()?.let { h = CanvasMap.keepRatio(cw, ch, it).toString() } }, label = { Text("Ширина") }, singleLine = true, keyboardOptions = num, modifier = Modifier.weight(1f))
+                        OutlinedTextField(h, { v -> h = v.filter(Char::isDigit); if (!crop && keep) h.toIntOrNull()?.let { w = Math.round(it.toFloat() * cw / ch).toString() } }, label = { Text("Высота") }, singleLine = true, keyboardOptions = num, modifier = Modifier.weight(1f))
+                    }
+                    if (!crop) StudioSwitchRow("Сохранять пропорции", checked = keep, onCheckedChange = { keep = it })
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(w, { v -> w = v.filter(Char::isDigit); if (!crop && keep) w.toIntOrNull()?.let { h = CanvasMap.keepRatio(cw, ch, it).toString() } }, label = { Text("Ширина") }, singleLine = true, keyboardOptions = num, modifier = Modifier.width(110.dp))
-                    OutlinedTextField(h, { v -> h = v.filter(Char::isDigit); if (!crop && keep) h.toIntOrNull()?.let { w = Math.round(it.toFloat() * cw / ch).toString() } }, label = { Text("Высота") }, singleLine = true, keyboardOptions = num, modifier = Modifier.width(110.dp))
-                }
-                if (!crop) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Switch(checked = keep, onCheckedChange = { keep = it })
-                    Text("Сохранять пропорции", fontSize = 13.sp)
-                }
-                Text("Допустимо от 64 до 4096 px. Действие нельзя отменить через Undo.", fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                StudioHint("Допустимо от 64 до 4096 px. Действие нельзя отменить через Undo.")
             }
         },
         confirmButton = {

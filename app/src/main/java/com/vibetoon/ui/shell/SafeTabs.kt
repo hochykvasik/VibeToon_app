@@ -2,6 +2,9 @@ package com.vibetoon.ui.shell
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.ScrollableTabRow
@@ -18,7 +21,9 @@ import com.vibetoon.domain.ui.TabIndex
 fun SafeScrollableTabRow(selectedTabIndex: Int, tabCount: Int, modifier: Modifier = Modifier, edgePadding: Dp = 0.dp, tabs: @Composable () -> Unit) {
     val index = TabIndex.clamp(selectedTabIndex, tabCount)
     ScrollableTabRow(
-        selectedTabIndex = index, modifier = modifier, edgePadding = edgePadding,
+        selectedTabIndex = index, modifier = modifier.clip(RoundedCornerShape(12.dp)), edgePadding = edgePadding,
+        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant, divider = {},
         indicator = { positions -> TabIndex.positionOrNull(positions, index)?.let { TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(it)) } },
         tabs = tabs
     )
@@ -28,7 +33,9 @@ fun SafeScrollableTabRow(selectedTabIndex: Int, tabCount: Int, modifier: Modifie
 fun SafeTabRow(selectedTabIndex: Int, tabCount: Int, modifier: Modifier = Modifier, tabs: @Composable () -> Unit) {
     val index = TabIndex.clamp(selectedTabIndex, tabCount)
     TabRow(
-        selectedTabIndex = index, modifier = modifier,
+        selectedTabIndex = index, modifier = modifier.clip(RoundedCornerShape(12.dp)),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant, divider = {},
         indicator = { positions -> TabIndex.positionOrNull(positions, index)?.let { TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(it)) } },
         tabs = tabs
     )

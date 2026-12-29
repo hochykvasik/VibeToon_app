@@ -2,6 +2,11 @@ package com.vibetoon.ui.inspector
 
 import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
+import com.vibetoon.ui.shell.StudioMenuItem
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -317,35 +322,39 @@ fun ColorPickerDialog(
     fun PaletteRow() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { palMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp).fillMaxWidth()) {
+                OutlinedButton(onClick = { palMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(40.dp).fillMaxWidth()) {
                     com.vibetoon.ui.DropText(palettes.getOrNull(palIndex)?.name ?: "Последние цвета", 12.sp)
                 }
-                androidx.compose.material3.DropdownMenu(expanded = palMenu, onDismissRequest = { palMenu = false }) {
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("Последние цвета") }, onClick = { palMenu = false; palIndex = -1 })
+                com.vibetoon.ui.motion.DropdownMenu(expanded = palMenu, onDismissRequest = { palMenu = false }) {
+                    StudioMenuItem("Последние цвета", selected = palIndex < 0, onClick = { palMenu = false; palIndex = -1 })
                     for ((i, pal) in palettes.withIndex())
-                        androidx.compose.material3.DropdownMenuItem(text = { Text("${pal.name} (${pal.colors.size})") }, onClick = { palMenu = false; palIndex = i })
+                        StudioMenuItem("${pal.name} (${pal.colors.size})", selected = palIndex == i, onClick = { palMenu = false; palIndex = i })
                 }
             }
             Box {
-                androidx.compose.material3.IconButton(onClick = { palMore = true }, modifier = Modifier.size(30.dp)) {
+                androidx.compose.material3.IconButton(onClick = { palMore = true }, modifier = Modifier.size(40.dp)) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Палитры"))
                 }
-                androidx.compose.material3.DropdownMenu(expanded = palMore, onDismissRequest = { palMore = false }) {
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("Новая палитра из последних цветов") }, enabled = palette.isNotEmpty() && palettes.size < PaletteExchange.MAX_PALETTES, onClick = {
+                com.vibetoon.ui.motion.DropdownMenu(expanded = palMore, onDismissRequest = { palMore = false }) {
+                    StudioMenuItem("Новая палитра из последних цветов", androidx.compose.material.icons.Icons.Default.Add, enabled = palette.isNotEmpty() && palettes.size < PaletteExchange.MAX_PALETTES, onClick = {
                         palMore = false
                         val name = com.vibetoon.ui.i18n.translate(ctx, appSt?.effectiveLang, "Палитра") + " ${palettes.size + 1}"
                         storePalettes(PaletteExchange.merge(palettes, listOf(UserPalette(name, palette))))
                         palIndex = palettes.size - 1
                         notify("Палитра сохранена")
                     })
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("Импорт палитры…") }, onClick = { palMore = false; palIn.launch(arrayOf("*/*")) })
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("Экспорт палитр…") }, onClick = { palMore = false; palOut.launch("vibetoon-palettes.json") })
-                    if (palIndex >= 0) androidx.compose.material3.DropdownMenuItem(text = { Text("Удалить палитру") }, onClick = {
+                    androidx.compose.material3.HorizontalDivider()
+                    StudioMenuItem("Импорт палитры…", androidx.compose.material.icons.Icons.Default.FileDownload, onClick = { palMore = false; palIn.launch(arrayOf("*/*")) })
+                    StudioMenuItem("Экспорт палитр…", androidx.compose.material.icons.Icons.Default.FileUpload, onClick = { palMore = false; palOut.launch("vibetoon-palettes.json") })
+                    if (palIndex >= 0) {
+                        androidx.compose.material3.HorizontalDivider()
+                        StudioMenuItem("Удалить палитру", androidx.compose.material.icons.Icons.Default.Delete, destructive = true, onClick = {
                         palMore = false
                         storePalettes(palettes.filterIndexed { i, _ -> i != palIndex })
                         palIndex = -1
                         notify("Палитра удалена")
-                    })
+                        })
+                    }
                 }
             }
         }

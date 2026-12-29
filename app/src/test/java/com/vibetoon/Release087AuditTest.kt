@@ -205,7 +205,7 @@ class Release087AuditTest {
     @Test fun frameDurationsSheetIsLazyForLongFrameByFrame() {
         val tl = kt("ui/timeline/TimelinePanel.kt")
         val dlg = between(tl, "private fun FrameDurationsDialog(", "\n}\n")
-        assertTrue(dlg.contains("LazyColumn(Modifier.heightIn(max = 420.dp)"))
+        assertTrue(dlg.contains("LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)"))
         assertTrue(dlg.contains("items(rows.size) { i ->"))
         assertFalse(dlg.contains("for ((i, r) in rows.withIndex())"))
         // строки пересчитываются только при смене рисунков слоя

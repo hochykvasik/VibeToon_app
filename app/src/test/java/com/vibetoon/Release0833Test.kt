@@ -324,7 +324,7 @@ class Release0833Test {
         val dlg = src("ui/shell/AdaptiveDialog.kt")
         assertTrue(dlg.contains("isCrossWindowBlurEnabled"))
         assertTrue(dlg.contains("FLAG_BLUR_BEHIND"))
-        assertTrue(dlg.contains("color = MaterialTheme.colorScheme.surface.copy(alpha = glass.fillAlpha)"))
+        assertTrue(dlg.contains("containerColor = MaterialTheme.colorScheme.surface.copy(alpha = maxOf(0.97f, glass.fillAlpha))"))
         // рамки у краёв холста, Warp и Liquify стекло не трогает
         for (f in listOf("ui/MainScreen.kt", "ui/shell/CanvasTopBands.kt")) assertFalse(f, src(f).contains("Glass."))
     }

@@ -73,7 +73,7 @@ fun MarkerEditDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     for (p in PHONEME_MARKERS) AssistChip(onClick = { vm.addFrameMarker(p) }, label = { Text(p) })
                 }
                 OutlinedButton(onClick = { vm.addFrameMarker(name); name = "" }, enabled = name.isNotBlank()) { Text("Поставить на текущий кадр") }
-                if (markers.isEmpty()) Text("Маркеров пока нет. Перейдите на нужный кадр символа и выберите имя.", fontSize = 11.sp)
+                if (markers.isEmpty()) Text("Маркеров пока нет. Перейдите на нужный кадр символа и выберите имя.", fontSize = 12.sp)
                 for (m in markers) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (m.isAlias) "${m.frame + 1}: ${m.name} → ${m.form + 1}" else "${m.frame + 1}: ${m.name}", Modifier.width(140.dp), fontSize = 13.sp)
                     TextButton(onClick = { vm.setFrame(m.frame) }) { Text("Перейти") }
@@ -115,15 +115,13 @@ fun MarkerPanel(vm: MainViewModel, instId: Int, onClose: () -> Unit) {
         val shownX = pos.x.coerceIn(0f, maxXpx)
         val hiddenX = if (nearRight) with(density) { (maxWidth - strip).toPx() } else with(density) { (strip - panelW).toPx() }
         val x = if (hidden) hiddenX else shownX
-        Surface(
+        com.vibetoon.ui.shell.StudioFloatingSurface(
             modifier = Modifier
                 .offset { IntOffset(x.roundToInt(), pos.y.coerceIn(0f, maxYpx).roundToInt()) }
                 .width(panelW)
-                .then(if (hidden) Modifier.clickable { hidden = false } else Modifier),
-            shape = RoundedCornerShape(12.dp), shadowElevation = 10.dp, tonalElevation = 3.dp,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)
+                .then(if (hidden) Modifier.clickable { hidden = false } else Modifier)
         ) {
-            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     Modifier.fillMaxWidth().pointerInput(Unit) {
                         detectDragGestures { c, d -> c.consume(); pos = Offset(pos.x + d.x, pos.y + d.y); hidden = false }
@@ -131,20 +129,21 @@ fun MarkerPanel(vm: MainViewModel, instId: Int, onClose: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.DragHandle, com.vibetoon.ui.i18n.L("Двигать"), Modifier.size(20.dp))
-                    Text("  Маркеры  кадр ${frame + 1}", fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text("  Маркеры  кадр ${frame + 1}", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1)
                     IconButton({ hidden = true }, Modifier.size(32.dp)) { Icon(Icons.Default.VisibilityOff, com.vibetoon.ui.i18n.L("Спрятать к краю"), Modifier.size(18.dp)) }
                     IconButton(onClose, Modifier.size(32.dp)) { Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Закрыть"), Modifier.size(18.dp)) }
                 }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 Column(Modifier.heightIn(max = 250.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (markers.isEmpty()) Text("У символа нет маркеров", fontSize = 12.sp)
                     if (twins > 0) Text("На том же месте ещё экземпляров этого символа: $twins. Каждый показывает свою форму - лишний удалите или скройте, иначе видны две формы сразу.",
-                        fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     for (rowItems in markers.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (m in rowItems) {
                             val isActive = active == m.target
                             Column(
-                                Modifier.width(84.dp).clip(RoundedCornerShape(8.dp))
-                                    .border(if (isActive) 3.dp else 1.dp, if (isActive) Color(0xFF7E57C2) else MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                                Modifier.width(80.dp).clip(RoundedCornerShape(10.dp))
+                                    .border(if (isActive) 3.dp else 1.dp, if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
                                     .clickable { vm.pickMarker(instId, m) }.padding(3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
@@ -163,7 +162,7 @@ fun MarkerPanel(vm: MainViewModel, instId: Int, onClose: () -> Unit) {
                     }
                     TextButton({ vm.removeTimeKey(instId) }) { Text("Убрать", fontSize = 12.sp) }
                     Spacer(Modifier.weight(1f))
-                    Text("Hold", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Text("Hold", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                 }
             }
         }
@@ -179,7 +178,7 @@ fun SymbolTimeTab(vm: MainViewModel, instId: Int) {
     val cur = if (keys.containsKey(instId)) vm.currentMarkerName(instId, frame) else null
     var playMode by remember(instId) { mutableStateOf(vm.symbolPlayback(instId)) }
     val ease = if (keys.containsKey(instId)) vm.timeKeyEaseAt(instId, frame) else null
-    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Символ: ${vm.symbolName(vm.symbolRefOf(instId))}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Время:", fontSize = 13.sp)
@@ -190,34 +189,34 @@ fun SymbolTimeTab(vm: MainViewModel, instId: Int) {
             OutlinedButton({ vm.openMarkerPanel(instId) }, enabled = markers.isNotEmpty()) { Text("Выбрать маркер", fontSize = 12.sp) }
             OutlinedButton({ vm.addTimeKeyHere(instId) }) { Icon(Icons.Default.Key, com.vibetoon.ui.i18n.L("Добавить ключ времени"), Modifier.size(16.dp)) }
         }
-        if (markers.isEmpty()) Text("У символа нет маркеров. Двойной тап по символу открывает его: кнопка «Маркеры» ставит имя на кадр.", fontSize = 11.sp)
-        Text("Ключей: ${keys[instId]?.size ?: 0}. Новый ключ из маркера - Hold: символ мгновенно переключается на форму и держит её до следующего ключа. Без ключей символ стоит на первом кадре.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        if (markers.isEmpty()) Text("У символа нет маркеров. Двойной тап по символу открывает его: кнопка «Маркеры» ставит имя на кадр.", fontSize = 12.sp)
+        Text("Ключей: ${keys[instId]?.size ?: 0}. Новый ключ из маркера - Hold: символ мгновенно переключается на форму и держит её до следующего ключа. Без ключей символ стоит на первом кадре.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         if (ease != null) {
             Text("Переход к следующему ключу: ${vm.timeEaseName(ease)}", fontSize = 12.sp)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (e in listOf(com.vibetoon.domain.project.TimeEase.HOLD, com.vibetoon.domain.project.TimeEase.SMOOTH, com.vibetoon.domain.project.TimeEase.LINEAR,
                         com.vibetoon.domain.project.TimeEase.EASE_IN, com.vibetoon.domain.project.TimeEase.EASE_OUT))
-                    AssistChip(onClick = { vm.setTimeKeyEase(instId, e) }, label = { Text(vm.timeEaseName(e), fontSize = 11.sp) },
-                        border = if (e == ease) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF7E57C2)) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
+                    AssistChip(onClick = { vm.setTimeKeyEase(instId, e) }, label = { Text(vm.timeEaseName(e), fontSize = 12.sp) },
+                        border = if (e == ease) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
                 // спринт 46: своя кривая (редактор f(x)), как у обычных ключей
-                AssistChip(onClick = { vm.openTimeKeysCurveEditor(instId) }, label = { Text("График…", fontSize = 11.sp) },
-                    border = if (ease == com.vibetoon.domain.project.TimeEase.CUSTOM) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF7E57C2)) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
+                AssistChip(onClick = { vm.openTimeKeysCurveEditor(instId) }, label = { Text("График…", fontSize = 12.sp) },
+                    border = if (ease == com.vibetoon.domain.project.TimeEase.CUSTOM) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
             }
-            Text("Hold - резкая смена формы. Остальные переходы и своя кривая плавно растворяют форму в форму следующего ключа (чужие формы не появляются); внутри одной формы ведут её кадры.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+            Text("Hold - резкая смена формы. Остальные переходы и своя кривая плавно растворяют форму в форму следующего ключа (чужие формы не появляются); внутри одной формы ведут её кадры.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         }
         // Спринт 37: режим без ключей времени - Hold / Цикл / Один раз (Play Once)
         Text("Без ключей времени:", fontSize = 12.sp)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (mode in com.vibetoon.domain.project.SymbolPlayback.ALL)
                 AssistChip(onClick = { playMode = mode; vm.setSymbolPlayback(instId, mode) },
-                    label = { Text(com.vibetoon.domain.project.SymbolPlayback.label(mode), fontSize = 11.sp) },
-                    border = if (mode == playMode) androidx.compose.foundation.BorderStroke(2.dp, Color(0xFF7E57C2)) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
+                    label = { Text(com.vibetoon.domain.project.SymbolPlayback.label(mode), fontSize = 12.sp) },
+                    border = if (mode == playMode) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline))
         }
         Text(when (playMode) {
             com.vibetoon.domain.project.SymbolPlayback.LOOP -> "Цикл: внутренняя анимация символа повторяется по кругу."
             com.vibetoon.domain.project.SymbolPlayback.ONCE -> "Один раз: анимация символа идёт с начала его плашки на таймлайне и замирает на последнем кадре - на холсте, при Play и в экспорте."
             else -> "Hold: символ стоит на первом кадре."
-        }, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton({ vm.removeTimeKey(instId) }) { Text("Убрать ключ", fontSize = 12.sp) }
             TextButton({ vm.clearTimeKeys(instId) }) { Text("Очистить", fontSize = 12.sp) }

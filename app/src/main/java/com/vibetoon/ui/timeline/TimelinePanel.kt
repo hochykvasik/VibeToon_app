@@ -25,6 +25,9 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.size
+import com.vibetoon.ui.shell.StudioMenuHeading
+import com.vibetoon.ui.shell.StudioMenuItem
+import com.vibetoon.ui.shell.StudioHint
 import com.vibetoon.ui.shell.LocalStub
 import com.vibetoon.ui.thumbnailChecker
 import androidx.compose.foundation.background
@@ -65,8 +68,8 @@ import com.vibetoon.ui.motion.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -86,6 +89,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -595,17 +599,21 @@ fun TimelinePanel(
                 )
                 DropdownMenu(expanded = holdMenu, onDismissRequest = { holdMenu = false }) {
                     var sv by remember(holdMenu) { mutableStateOf(hold.toFloat()) }
-                    Text("Длина нового кадра: ${sv.roundToInt()}", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    StudioMenuHeading("Длина нового кадра: ${sv.roundToInt()}")
                     androidx.compose.material3.Slider(
                         value = sv, onValueChange = { sv = it }, onValueChangeFinished = { vm.setFrameHold(sv.roundToInt()) },
                         valueRange = 1f..com.vibetoon.ui.MAX_FRAME_HOLD.toFloat(), steps = com.vibetoon.ui.MAX_FRAME_HOLD - 2,
                         modifier = Modifier.width(260.dp).padding(horizontal = 16.dp)
                     )
-                    for (n in listOf(1, 2, 3, 4, 6, 8, 12, 24, 48)) DropdownMenuItem(
-                        text = { Text("Длина нового кадра: $n") },
-                        leadingIcon = { if (n == hold) Icon(Icons.Default.Check, null) },
-                        onClick = { vm.setFrameHold(n); holdMenu = false }
-                    )
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (presets in listOf(listOf(1, 2, 3), listOf(4, 6, 8), listOf(12, 24, 48))) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (n in presets) FilterChip(selected = n == hold,
+                                    onClick = { vm.setFrameHold(n); holdMenu = false },
+                                    label = { Text("$n", modifier = Modifier.width(38.dp), textAlign = TextAlign.Center) })
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -645,18 +653,28 @@ fun TimelinePanel(
                 var clipMenu by remember { mutableStateOf(false) }
                 TlIcon(Icons.Default.Straighten, "Плашка: флажки и плейхед", enabled = selected != null && !playing) { clipMenu = true }
                 DropdownMenu(expanded = clipMenu, onDismissRequest = { clipMenu = false }) {
-                    for ((op, title) in CLIP_OPS) DropdownMenuItem(text = { Text(title) }, enabled = !com.vibetoon.domain.anim.ClipTiming.needsMarker(op) || markers.isNotEmpty(),
-                        onClick = { vm.clipTool(op); clipMenu = false })
-                    DropdownMenuItem(text = { Text("Точное время…") }, onClick = { clipMenu = false; showExactTime = true })
-                    DropdownMenuItem(text = { Text("Магнит (прилипание краёв)") }, leadingIcon = { if (magnet) Icon(Icons.Default.Check, null) }, onClick = { vm.toggleMagnet() })
-                    // 0.8.6: начальная длина нового слоя-рисунка (настройка проекта, .tsproj; по умолчанию - умная)
+                    StudioMenuHeading("Перемещение")
+                    for ((op, title) in CLIP_OPS.filter { !it.first.name.startsWith("TRIM_") })
+                        StudioMenuItem(title, Icons.Default.SwapHoriz, enabled = !com.vibetoon.domain.anim.ClipTiming.needsMarker(op) || markers.isNotEmpty()) {
+                            vm.clipTool(op); clipMenu = false
+                        }
                     HorizontalDivider()
-                    DropdownMenuItem(text = { Text("Новый слой: умная длина (по окну)") },
-                        leadingIcon = { if (layerLength == com.vibetoon.domain.anim.NewLayerLength.Mode.SMART) Icon(Icons.Default.Check, null) },
-                        onClick = { vm.setLayerLength(com.vibetoon.domain.anim.NewLayerLength.Mode.SMART); clipMenu = false })
-                    DropdownMenuItem(text = { Text("Новый слой: на весь таймлайн") },
-                        leadingIcon = { if (layerLength == com.vibetoon.domain.anim.NewLayerLength.Mode.FULL) Icon(Icons.Default.Check, null) },
-                        onClick = { vm.setLayerLength(com.vibetoon.domain.anim.NewLayerLength.Mode.FULL); clipMenu = false })
+                    StudioMenuHeading("Обрезка")
+                    for ((op, title) in CLIP_OPS.filter { it.first.name.startsWith("TRIM_") })
+                        StudioMenuItem(title, Icons.Default.ContentCut, enabled = !com.vibetoon.domain.anim.ClipTiming.needsMarker(op) || markers.isNotEmpty()) {
+                            vm.clipTool(op); clipMenu = false
+                        }
+                    HorizontalDivider()
+                    StudioMenuItem("Точное время…", Icons.Default.Schedule) { clipMenu = false; showExactTime = true }
+                    StudioMenuItem("Магнит (прилипание краёв)", Icons.Default.Adjust, selected = magnet) { vm.toggleMagnet() }
+                    HorizontalDivider()
+                    StudioMenuHeading("Новые слои")
+                    StudioMenuItem("Новый слой: умная длина (по окну)", selected = layerLength == com.vibetoon.domain.anim.NewLayerLength.Mode.SMART) {
+                        vm.setLayerLength(com.vibetoon.domain.anim.NewLayerLength.Mode.SMART); clipMenu = false
+                    }
+                    StudioMenuItem("Новый слой: на весь таймлайн", selected = layerLength == com.vibetoon.domain.anim.NewLayerLength.Mode.FULL) {
+                        vm.setLayerLength(com.vibetoon.domain.anim.NewLayerLength.Mode.FULL); clipMenu = false
+                    }
                 }
             }
             TlIcon(Icons.Default.OpenInFull, "Расширить клип", enabled = selected != null && !playing) { vm.extendSelectedClips() }
@@ -715,6 +733,8 @@ fun TimelinePanel(
         val measurer = rememberTextMeasurer()
         val lineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
         val textColor = MaterialTheme.colorScheme.onSurface
+        val rulerTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+        val rulerTickColor = rulerTextColor.copy(alpha = 0.65f)
         val accent = MaterialTheme.colorScheme.primary
         val playheadColor = Color(0xFFE53935)
         val markerColor = Color(0xFFFB8C00)
@@ -834,13 +854,11 @@ fun TimelinePanel(
                         val x = f * frameWPx
                         val major = f % fps == 0
                         if (!major && frameDp < 5f) continue
-                        drawLine(lineColor, Offset(x, size.height * if (major) 0.4f else 0.75f), Offset(x, size.height))
+                        drawLine(rulerTickColor, Offset(x, size.height * if (major) 0.4f else 0.75f), Offset(x, size.height))
                         if (major && (f / fps) % labelEvery == 0) {
-                            drawText(
-                                measurer, TimeFormat.formatSeconds(f, fps),
-                                topLeft = Offset(x + 3f, 0f),
-                                style = TextStyle(fontSize = 10.sp, color = textColor)
-                            )
+                            // TextMeasurer caches geometry independently of paint. Always draw with the current theme color.
+                            val label = measurer.measure(TimeFormat.formatSeconds(f, fps), TextStyle(fontSize = 10.sp))
+                            drawText(label, color = rulerTextColor, topLeft = Offset(x + 3f, 0f))
                         }
                     }
                     // Плейхед рисуется ПОД маркерами: раньше красная линия закрывала линию маркера, и был виден только
@@ -1013,10 +1031,13 @@ fun TimelinePanel(
                         // подпись не длиннее расстояния до следующего маркера (с многоточием), иначе текст наезжал на соседей
                         val nextX = sorted.getOrNull(mi + 1)?.let { it.frame * frameWPx } ?: size.width
                         val room = nextX - x - 6.dp.toPx()
-                        if (room > 10.dp.toPx()) drawText(measurer, if (mk.isAlias) "↪$nm" else nm, topLeft = Offset(x + 4.dp.toPx(), size.height * 0.45f),
-                            style = TextStyle(fontSize = 9.sp, color = textColor), maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            size = androidx.compose.ui.geometry.Size(room, size.height * 0.55f))
+                        if (room > 10.dp.toPx()) {
+                            val label = measurer.measure(if (mk.isAlias) "↪$nm" else nm, TextStyle(fontSize = 9.sp), maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                constraints = androidx.compose.ui.unit.Constraints(maxWidth = room.toInt().coerceAtLeast(1),
+                                    maxHeight = (size.height * 0.55f).toInt().coerceAtLeast(1)))
+                            drawText(label, color = textColor, topLeft = Offset(x + 4.dp.toPx(), size.height * 0.45f))
+                        }
                     }
                 }
             }
@@ -1592,10 +1613,13 @@ fun TimelinePanel(
                                     val full = com.vibetoon.domain.project.SymbolForms.labelFor(names, run.value)?.name
                                     val label = full?.let { short[it] ?: it } ?: "${run.value + 1}"
                                     val room = (x1 - x0) - 8.dp.toPx()
-                                    if (room > 12.dp.toPx()) drawText(measurer, label, topLeft = Offset(x0 + 5.dp.toPx(), top - 1.dp.toPx()),
-                                        style = TextStyle(fontSize = 8.sp, color = textColor.copy(alpha = 0.85f)), maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                        size = androidx.compose.ui.geometry.Size(room, size.height * 0.4f))
+                                    if (room > 12.dp.toPx()) {
+                                        val labelLayout = measurer.measure(label, TextStyle(fontSize = 8.sp), maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = room.toInt().coerceAtLeast(1),
+                                                maxHeight = (size.height * 0.4f).toInt().coerceAtLeast(1)))
+                                        drawText(labelLayout, color = textColor.copy(alpha = 0.85f), topLeft = Offset(x0 + 5.dp.toPx(), top - 1.dp.toPx()))
+                                    }
                                 }
                                 for (tk in tks) {
                                     val picked = (l.id to tk.frame) in keySel
@@ -1816,17 +1840,17 @@ private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) 
     var guard by remember { mutableStateOf(guard0) }
     var rate by remember { mutableStateOf(fps.toString()) }
     var time by remember { mutableStateOf(TimeFormat.durationText(duration, fps)) }
+    var tab by remember { mutableStateOf(0) }
+    var tScale by remember(thumbScale0) { mutableFloatStateOf(com.vibetoon.domain.ui.TimelineRows.clampScale(thumbScale0)) }
     val f = com.vibetoon.domain.anim.FrameRates.parse(rate)
     val d = frames.trim().toIntOrNull()?.takeIf { it in 1..TimeFormat.MAX_DURATION_FRAMES }
     val timeOk = f != null && TimeFormat.parseDuration(time, f)?.let { it in 1..TimeFormat.MAX_DURATION_FRAMES } == true
-    // частота экрана: при fps выше неё просмотр пропускает кадры (воспроизведение идёт по времени), экспорт - нет
     val view = androidx.compose.ui.platform.LocalView.current
     val refresh = remember(view) { runCatching { view.display?.refreshRate }.getOrNull() ?: 60f }
     fun setRate(text: String) {
         val old = com.vibetoon.domain.anim.FrameRates.parse(rate)
         rate = text
         val now = com.vibetoon.domain.anim.FrameRates.parse(text) ?: return
-        // длительность по времени остаётся прежней: пересчитываем число кадров
         val cur = frames.trim().toIntOrNull() ?: return
         if (old != null && old != now) {
             val n = TimeFormat.reframe(cur, old, now)
@@ -1834,106 +1858,84 @@ private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) 
         }
     }
     com.vibetoon.ui.shell.AdaptiveDialog(
-        onDismissRequest = onDismiss, title = "Настройки таймлайна", maxWidth = 520.dp,
+        onDismissRequest = onDismiss, title = "Настройки таймлайна", maxWidth = 640.dp,
         buttons = {
             TextButton(onClick = onDismiss) { Text("Отмена") }
-            TextButton(onClick = { if (d != null && f != null) { onApply(d, f); onDismiss() } }, enabled = d != null && f != null) { Text("Применить") }
+            androidx.compose.material3.Button(onClick = { if (d != null && f != null && timeOk) { onApply(d, f); onDismiss() } },
+                enabled = d != null && f != null && timeOk) { Text("Применить") }
         }
     ) {
-        OutlinedTextField(
-            value = time,
-            onValueChange = { t ->
-                time = t.filter { it.isDigit() || it == ':' || it == '.' || it == ',' }.take(12)
-                val n = f?.let { TimeFormat.parseDuration(time, it) }
-                if (n != null) frames = n.toString()
-            },
-            label = { Text("Длительность (мин:сек)") }, singleLine = true, isError = !timeOk,
-            supportingText = { Text("Например 1:30 или 0:05:12 (мин:сек:кадры)", fontSize = 11.sp) },
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
-        )
-        OutlinedTextField(
-            value = frames,
-            onValueChange = { t ->
-                frames = t.filter(Char::isDigit).take(6)
-                val n = frames.toIntOrNull()
-                if (n != null && f != null && n >= 1) time = TimeFormat.durationText(n, f)
-            },
-            label = { Text("Всего кадров") }, singleLine = true, isError = d == null,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-        )
-        OutlinedTextField(
-            value = rate, onValueChange = { setRate(it.filter(Char::isDigit).take(3)) },
-            label = { Text("FPS (1-${TimeFormat.MAX_FPS})") }, singleLine = true,
-            isError = f == null, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-        )
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            for (o in com.vibetoon.domain.anim.FrameRates.PROJECT_PRESETS) {
-                FilterChip(selected = rate == o.toString(), onClick = { setRate(o.toString()) }, label = { Text("$o", maxLines = 1, softWrap = false) })
-            }
+        com.vibetoon.ui.shell.SafeTabRow(selectedTabIndex = tab, tabCount = 2) {
+            androidx.compose.material3.Tab(selected = tab == 0, onClick = { tab = 0 }, selectedContentColor = MaterialTheme.colorScheme.primary, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text("Время и FPS") })
+            androidx.compose.material3.Tab(selected = tab == 1, onClick = { tab = 1 }, selectedContentColor = MaterialTheme.colorScheme.primary, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant, text = { Text("Редактирование") })
         }
-        Text(
-            if (d != null && f != null) "Длительность: ${TimeFormat.format(d, f)} (мин:сек:кадры)" else "Введите числа",
-            fontSize = 12.sp
-        )
-        if (f != null) Text("Наибольшая длительность при этой частоте: {}".replace("{}", TimeFormat.formatDuration(TimeFormat.MAX_DURATION_FRAMES, f)),
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-        // 0.4.1: авто-длина таймлайна - переключатель здесь же, где задают длительность
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Авто-длина таймлайна", fontSize = 14.sp)
-                Text("Длина проекта следует за последним рисунком или слоем: удлинили его за конец - проект растёт, укоротили у конца - сжимается. Undo отменяет и то, и другое",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-            }
-            androidx.compose.material3.Switch(checked = autoLength, onCheckedChange = { autoLength = it; onAutoLength(it) })
-        }
-        // 0.5.6: подтяжка следующих рисунков при укорочении (как авто-длина - применяется сразу)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Подтягивать следующие рисунки при укорочении", fontSize = 14.sp)
-                Text("Укоротили рисунок покадрового слоя («−», ручка рамки, группа) - следующие рисунки сдвигаются влево на освободившиеся кадры, промежутки между ними сохраняются. Выкл. - остаётся пустой промежуток, как раньше. Undo отменяет одним шагом",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-            }
-            androidx.compose.material3.Switch(checked = pull, onCheckedChange = { pull = it; onPull(it) })
-        }
-        // 0.8.3: защита плашек от случайного касания (как подтяжка - применяется сразу)
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Защита плашек от случайного касания", fontSize = 14.sp)
-                Text("Край и перенос плашки слоя - только после короткого удержания пальца на месте (отклик вибрацией); быстрый свайп листает таймлайн и длину не меняет. Выкл. - край тянется сразу горизонтальным сдвигом. Вертикальная прокрутка длину не меняет в обоих случаях",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-            }
-            androidx.compose.material3.Switch(checked = guard, onCheckedChange = { guard = it; onGuard(it) })
-        }
-        // 0.8.40: масштаб миниатюр и строк таймлайна (сохраняется постоянно рядом с защитой плашек)
-        var tScale by remember(thumbScale0) { mutableFloatStateOf(com.vibetoon.domain.ui.TimelineRows.clampScale(thumbScale0)) }
-        Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Масштаб миниатюр таймлайна", fontSize = 14.sp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${(tScale * 100f).roundToInt()} %", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
-                    if (abs(tScale - 1f) > 0.01f) TextButton(onClick = { tScale = 1f; onThumbScale(1f) }) { Text("100 %", fontSize = 11.sp) }
+        if (tab == 0) {
+            com.vibetoon.ui.shell.StudioSection("Параметры проекта") {
+                OutlinedTextField(
+                    value = time,
+                    onValueChange = { t ->
+                        time = t.filter { it.isDigit() || it == ':' || it == '.' || it == ',' }.take(12)
+                        val n = f?.let { TimeFormat.parseDuration(time, it) }
+                        if (n != null) frames = n.toString()
+                    },
+                    label = { Text("Длительность (мин:сек)") }, singleLine = true, isError = !timeOk,
+                    supportingText = { Text("Например 1:30 или 0:05:12 (мин:сек:кадры)") },
+                    modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(value = frames, onValueChange = { t ->
+                        frames = t.filter(Char::isDigit).take(6)
+                        val n = frames.toIntOrNull()
+                        if (n != null && f != null && n >= 1) time = TimeFormat.durationText(n, f)
+                    }, label = { Text("Всего кадров") }, singleLine = true, isError = d == null,
+                        modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(value = rate, onValueChange = { setRate(it.filter(Char::isDigit).take(3)) },
+                        label = { Text("FPS (1-${TimeFormat.MAX_FPS})") }, singleLine = true, isError = f == null,
+                        modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
             }
-            Text("Пропорционально увеличивает или уменьшает миниатюры и высоту строк таймлайна, сохраняя прокрутку и попадание пальцем",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-            androidx.compose.material3.Slider(
-                value = tScale,
-                valueRange = com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_MIN..com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_MAX,
-                onValueChange = { val v = com.vibetoon.domain.ui.TimelineRows.clampScale(it); tScale = v; onThumbScale(v) },
-                modifier = Modifier.fillMaxWidth()
-            )
+            com.vibetoon.ui.shell.StudioSection("Частота кадров") {
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (o in com.vibetoon.domain.anim.FrameRates.PROJECT_PRESETS) {
+                        FilterChip(selected = rate == o.toString(), onClick = { setRate(o.toString()) },
+                            label = { Text("$o", maxLines = 1, softWrap = false) })
+                    }
+                }
+                com.vibetoon.ui.shell.StudioHint("При смене FPS длительность по времени сохраняется.")
+            }
+            if (d != null && f != null) Text("Длительность: ${TimeFormat.format(d, f)} (мин:сек:кадры)", style = MaterialTheme.typography.bodyMedium)
+            if (f != null) com.vibetoon.ui.shell.StudioHint("Наибольшая длительность при этой частоте: {}".replace("{}", TimeFormat.formatDuration(TimeFormat.MAX_DURATION_FRAMES, f)))
+            if (f != null && com.vibetoon.domain.anim.FrameRates.exceedsDisplay(f, refresh))
+                com.vibetoon.ui.shell.StudioHint("Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все"
+                    .replace("{}", com.vibetoon.domain.anim.FrameRates.shownPerSecond(f, refresh).toString()))
+            com.vibetoon.ui.shell.StudioHint("Ключи остаются на своих номерах кадров.")
+        } else {
+            com.vibetoon.ui.shell.StudioHint("Изменения на этой вкладке применяются сразу.")
+            com.vibetoon.ui.shell.StudioSection("Поведение таймлайна") {
+                com.vibetoon.ui.shell.StudioSwitchRow("Авто-длина таймлайна", "Подстраивает длину проекта под последний рисунок или слой.", autoLength) {
+                    autoLength = it; onAutoLength(it)
+                }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                com.vibetoon.ui.shell.StudioSwitchRow("Подтягивать следующие рисунки при укорочении", "Сдвигает следующие рисунки влево, сохраняя промежутки между ними.", pull) {
+                    pull = it; onPull(it)
+                }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+                com.vibetoon.ui.shell.StudioSwitchRow("Защита плашек от случайного касания", "Для переноса слоя или изменения его длины сначала удерживайте плашку.", guard) {
+                    guard = it; onGuard(it)
+                }
+            }
+            com.vibetoon.ui.shell.StudioSection("Масштаб миниатюр таймлайна") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${(tScale * 100f).roundToInt()} %", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    TextButton(onClick = { tScale = 1f; onThumbScale(1f) }, enabled = abs(tScale - 1f) > 0.01f) { Text("Сбросить") }
+                }
+                androidx.compose.material3.Slider(value = tScale,
+                    valueRange = com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_MIN..com.vibetoon.domain.ui.TimelineRows.THUMB_SCALE_MAX,
+                    onValueChange = { val v = com.vibetoon.domain.ui.TimelineRows.clampScale(it); tScale = v; onThumbScale(v) }, modifier = Modifier.fillMaxWidth())
+                com.vibetoon.ui.shell.StudioHint("Миниатюры и высота строк масштабируются вместе.")
+            }
         }
-        if (f != null && com.vibetoon.domain.anim.FrameRates.exceedsDisplay(f, refresh))
-            Text("Экран показывает до {} кадров в секунду: при просмотре часть кадров пропускается, в экспорт попадают все"
-                .replace("{}", com.vibetoon.domain.anim.FrameRates.shownPerSecond(f, refresh).toString()),
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-        Text("Ключи остаются на своих номерах кадров.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
     }
 }
 
@@ -2578,7 +2580,7 @@ private fun FrameCycleDialog(vm: MainViewModel, onClose: () -> Unit) {
                     Text("Повторов: $repeats · итого $total кадров (${fc.secondsText(total, fps)} с)", fontSize = 13.sp)
                     if (total != frames) Text("Длина округляется до целых циклов: стык конца и начала совпадает", fontSize = 12.sp,
                         color = LocalContentColor.current.copy(alpha = 0.7f))
-                } else Text("Введите длину больше нуля (не больше ${fc.MAX_REPEATS + 1} циклов)", fontSize = 12.sp, color = Color(0xFFE57373))
+                } else Text("Введите длину больше нуля (не больше ${fc.MAX_REPEATS + 1} циклов)", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = { TextButton(onClick = { frames?.let { vm.makeFrameCycleLength(it) }; onClose() }, enabled = repeats != null) { Text("Зациклить") } },
@@ -2792,14 +2794,14 @@ private fun FrameDurationsDialog(vm: MainViewModel, layerId: Int, onClose: () ->
         text = {
             // финальный аудит 0.8.7: ленивый список - на длинной покадровой (сотни и тысячи рисунков) строятся только
             // видимые строки, а смена кадра на Play/протяжке перерисовывает только их
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                item { Text("Следующие кадры сдвигаются, рисунки и остальные длины сохраняются", fontSize = 12.sp) }
-                item { Text("Всем кадрам:", fontSize = 12.sp) }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { StudioHint("Следующие кадры сдвигаются, рисунки и остальные длины сохраняются") }
+                item { Text("Всем кадрам:", style = MaterialTheme.typography.titleSmall) }
                 item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (n in listOf(1, 2, 3, 4, 6, 8, 12)) OutlinedButton(onClick = { vm.setFrameCellLength(layerId, null, n) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) {
-                        androidx.compose.material3.Text("$n", fontSize = 12.sp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 40.dp)) {
+                        androidx.compose.material3.Text("$n", style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 }
@@ -2813,10 +2815,14 @@ private fun FrameDurationsDialog(vm: MainViewModel, layerId: Int, onClose: () ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
-                            .background(if (here) SELECTED_CELL_COLOR.copy(alpha = 0.12f) else Color.Transparent)
-                            .clickable { vm.scrubTo(start) }
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .background(if (here) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                            .clickable { vm.scrubTo(start) }.padding(horizontal = 8.dp, vertical = 6.dp)
                     ) {
-                        Text("Кадр ${i + 1} · с ${start + 1}", fontSize = 13.sp, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Кадр ${i + 1}", style = MaterialTheme.typography.bodyMedium)
+                            Text("Начало: ${start + 1}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         RepeatIcon(Icons.Default.Remove, "Короче на кадр (удерживайте)", enabled = len > 1) { step ->
                             vm.frameDurationRows(layerId).firstOrNull { it[0] == start }?.let { cur -> vm.setFrameCellLength(layerId, start, (cur[1] - step).coerceAtLeast(1)) }
                         }
@@ -3034,4 +3040,3 @@ private fun PadGroupHeaderRow(
         }
     }
 }
-

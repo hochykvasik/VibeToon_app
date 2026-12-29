@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -1141,6 +1142,9 @@ private fun TipsBlock(t: Tutorial) {
     }
 }
 
+internal fun tutorialStepInk(color: Color): Color =
+    if (color.luminance() > 0.179f) Color.Black else Color.White
+
 /**
  * Шаг урока. Спринт 62: без вложенной карточки - номер слева, текст на всю ширину, плашки кнопок под текстом; шаги
  * разделены тонкой линией, а не рамками (на узком экране текст не зажат двумя отступами карточек).
@@ -1150,7 +1154,7 @@ private fun StepCard(n: Int, step: TutorialStep, color: Color, plateStacked: Boo
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                Text("$n", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("$n", color = tutorialStepInk(color), fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
             Text(step.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         }

@@ -80,8 +80,8 @@ class Release041CleanLayersTest {
         // и в быстром меню ⊕ обычной вкладки «Слои»
         val shell = kt("ui/shell/EditorShell.kt")
         assertFalse(shell.contains("Text(\"Пиксельный\")"))
-        val menu = shell.indexOf("Text(\"Слой для рисования\") }, onClick = { addMenu = false; vm.addPaintLayer() }")
-        assertTrue(menu > 0 && menu < shell.indexOf("Text(\"Покадровая анимация (лесенка)\")"))
+        val menu = shell.indexOf("StudioMenuItem(\"Слой для рисования\", Icons.Default.Brush) { addMenu = false; vm.addPaintLayer() }")
+        assertTrue(menu > 0 && menu < shell.indexOf("StudioMenuItem(\"Покадровая анимация (лесенка)\""))
     }
 
     @Test fun groupsHaveNoMergeOrClear() {

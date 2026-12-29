@@ -4148,7 +4148,69 @@ Timeline thumbnail scale|タイムラインのサムネイル倍率
 Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|タイムラインのサムネイルと行の高さを比例して拡大・縮小し、スクロール位置とタップ範囲を維持します
 Layer “{}” - choose what to carry over to the copy:|レイヤー「{}」 - コピーに引き継ぐ内容を選択：
 Deformers and skinning (Mesh / Warp / Pins / Bones)|デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）
+Search projects|プロジェクトを検索
+Newest first|新しい順
+Oldest first|古い順
+Canvas format|キャンバスの形式
+Advanced settings|詳細設定
+Check the size and frame rate|サイズとフレームレートを確認してください
+Search elements|エレメントを検索
+No elements yet|エレメントはまだありません
+Try a different search.|検索条件を変えてみてください。
+Save characters and objects here to reuse them across projects.|キャラクターやオブジェクトを保存して、別のプロジェクトでも使えます。
+Project library|プロジェクトライブラリ
+Add to project|プロジェクトに追加
+Canvas view|キャンバス表示
+Project files and reusable elements. Tap an item to add it to the canvas.|プロジェクト内のファイルと保存済みエレメントです。タップするとキャンバスに追加できます。
+Search files and elements|ファイルとエレメントを検索
+Create an element in Elements on the home screen.|ホーム画面の「エレメント」から作成できます。
+Nothing here yet|まだ何もありません
+Imported images, video and audio will appear here.|読み込んだ画像、動画、音声がここに表示されます。
+Organize your animation into scenes to navigate and export each part separately.|アニメーションをシーンに分けると、部分ごとの移動や書き出しが簡単になります。
+Your first scene|最初のシーン
+The first scene will contain the current timeline. Drawings and keys are preserved.|最初のシーンには現在のタイムラインが含まれます。描画とキーは保持されます。
+Project scenes|プロジェクトのシーン
+Playback and export|再生と書き出し
+A child layer follows the movement, rotation and scale of its parent. Its own animation can be edited independently.|子レイヤーは親の移動・回転・拡大縮小に追従します。子レイヤー自身のアニメーションは個別に編集できます。
+No available layers|選択できるレイヤーがありません
+Select a layer and choose a parent to link their movement.|レイヤーを選び、親を指定すると動きを連動させられます。
+Timing and FPS|時間とFPS
+Project parameters|プロジェクトのパラメータ
+Changing FPS preserves the duration in seconds.|FPSを変更しても秒数は保持されます。
+Changes on this tab apply immediately.|このタブの変更はすぐに適用されます。
+Timeline behavior|タイムラインの動作
+Adjusts project length to the last drawing or layer.|最後の描画やレイヤーに合わせてプロジェクトの長さを調整します。
+Shifts following drawings left while preserving the gaps between them.|後続の描画を左に移動し、描画同士の間隔は保持します。
+Press and hold a clip before moving it or changing its length.|クリップを長押ししてから移動や長さの変更を行います。
+Thumbnails and row heights scale together.|サムネイルと行の高さを同時に拡大縮小します。
+Symbols|シンボル
+New scene|新しいシーン
+Editing|編集
 """
 
 JA_BY_RU = r"""
+Видео и анимация|動画とアニメーション
+Границы клипа|クリップの範囲
+Границы клипа можно менять на таймлайне. Реверс доступен для звука и видео, цикл повторяет клип до конца проекта или сцены.|クリップの範囲はタイムラインで変更できます。音声と動画は逆再生に対応しています。ループはプロジェクトまたはシーンの終わりまでクリップを繰り返します。
+Изображения|画像
+Кадр {}|フレーム {}
+Начало: {}|開始位置：{}
+Новые слои|新しいレイヤー
+Область обрезки|切り抜き範囲
+Организация сцены|シーンの構成
+Отображение|表示
+Параметры|パラメーター
+Перемещение|移動
+Поведение|動作
+Показывать обводку|線を表示
+Положение|位置
+Порядок и объединение|順序と結合
+Размер холста|キャンバスサイズ
+Результат|出力の概要
+Рисование и анимация|描画とアニメーション
+Симметрия|対称
+Файлы проекта|プロジェクトファイル
+Формат|形式
+Цветокоррекция применяется перед остальными эффектами и сохраняется в проекте.|色補正は他のエフェクトより先に適用され、プロジェクトに保存されます。
+Эффектов пока нет. Добавьте эффект из библиотеки.|エフェクトはまだありません。ライブラリから追加してください。
 """

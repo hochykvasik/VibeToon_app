@@ -1,52 +1,48 @@
 package com.vibetoon.ui
 
 import android.graphics.Bitmap
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
-import android.view.PixelCopy
-import com.vibetoon.render.VtGLSurfaceView
+import com.vibetoon.domain.element.ElementPreview
+import com.vibetoon.domain.export.ExportPixels
+import com.vibetoon.domain.project.SafeFiles
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayOutputStream
 import java.io.File
-import kotlin.coroutines.resume
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
-/** Миниатюра проекта для списка: снимок GL-вида (PixelCopy), обрезанный по границам холста. */
+/** Миниатюра строится по размеру холста. Поворот экрана и раскладка панелей на неё не влияют. */
 object ThumbnailCapture {
-    private const val MAX_WIDTH = 480
+    private const val TIMEOUT_MS = 1500L
 
-    suspend fun capture(view: VtGLSurfaceView?, canvasW: Int, canvasH: Int, out: File): Boolean {
-        if (view == null || view.width <= 0 || view.height <= 0) return false
-        val w = view.width
-        val h = view.height
-        val full = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val ok = suspendCancellableCoroutine { cont ->
-            try {
-                PixelCopy.request(view, full, { result -> cont.resume(result == PixelCopy.SUCCESS) }, Handler(Looper.getMainLooper()))
-            } catch (e: Exception) {
-                Log.w("VT/Project", "PixelCopy failed: ${e.message}")
-                cont.resume(false)
+    suspend fun capture(
+        canvasW: Int, canvasH: Int, out: File,
+        render: suspend (width: Int, height: Int) -> Pair<ByteArray, Int>?
+    ): Boolean {
+        if (canvasW <= 0 || canvasH <= 0) return false
+        val (w, h) = ElementPreview.size(canvasW, canvasH)
+        try {
+            // Если поверхность пересоздаётся или не хватает текстур, оставляем прошлую миниатюру.
+            val (rgba, missing) = withTimeoutOrNull(TIMEOUT_MS) { render(w, h) } ?: return false
+            if (missing != 0 || rgba.size != w * h * 4) return false
+            return withContext(Dispatchers.IO) {
+                val pixels = ExportPixels.argbFromGl(rgba, w, h)
+                val thumb = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+                val png = ByteArrayOutputStream()
+                try {
+                    if (!thumb.compress(Bitmap.CompressFormat.PNG, 100, png)) return@withContext false
+                } finally {
+                    thumb.recycle()
+                }
+                SafeFiles.writeAtomically(out, File(out.parentFile, out.name + ".tmp"), png.toByteArray(), sync = false)
+                true
             }
-        }
-        if (!ok) return false
-        // Холст вписан в вид с полями 5% (камера сброшена): вырезаем его прямоугольник
-        val fit = 0.95f * min(w.toFloat() / canvasW, h.toFloat() / canvasH)
-        val cw = (canvasW * fit).roundToInt().coerceIn(1, w)
-        val ch = (canvasH * fit).roundToInt().coerceIn(1, h)
-        val left = max(0, ((w - cw) / 2f).roundToInt()).coerceAtMost(w - cw)
-        val top = max(0, ((h - ch) / 2f).roundToInt()).coerceAtMost(h - ch)
-        val cropped = Bitmap.createBitmap(full, left, top, cw, ch)
-        val scale = min(1f, MAX_WIDTH.toFloat() / cw)
-        val thumb = if (scale < 1f) Bitmap.createScaledBitmap(cropped, (cw * scale).roundToInt().coerceAtLeast(1), (ch * scale).roundToInt().coerceAtLeast(1), true) else cropped
-        return withContext(Dispatchers.IO) {
-            out.parentFile?.mkdirs()
-            out.outputStream().use { thumb.compress(Bitmap.CompressFormat.PNG, 90, it) }
-            Log.i("VT/Project", "thumbnail ${thumb.width}x${thumb.height} -> ${out.name}")
-            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("VT/Project", "Thumbnail unavailable", e)
+            return false
         }
     }
 }

@@ -326,9 +326,7 @@ fun CoachOverlay(dialog: Boolean = false) {
         val pos = CoachWindow.place(Coach.customPos, w.toFloat(), cardH.toFloat(), viewport.width, viewport.height, margin, cardOnTop)
         geo.pos = pos; geo.w = w.toFloat(); geo.h = cardH.toFloat(); geo.areaW = viewport.width; geo.areaH = viewport.height
         CoachTopLayer(ox + pos.x.roundToInt(), oy + pos.y.roundToInt(), w, com.vibetoon.domain.tutorial.CoachLayer.WRAP, touchable = true) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, shadowElevation = 8.dp,
-                shape = RoundedCornerShape(14.dp),
+            StudioFloatingSurface(
                 modifier = Modifier.width(with(density) { w.toDp() }).heightIn(max = with(density) { maxH.toDp() })
                     .onSizeChanged { if (it.height != cardH) cardH = it.height }
             ) {
@@ -346,10 +344,7 @@ fun CoachOverlay(dialog: Boolean = false) {
         // прокручивается); положение - авторазмещение или куда его перетащили, всегда целиком в области
         Layout(
             content = {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp, shadowElevation = 8.dp,
-                    shape = RoundedCornerShape(14.dp)
-                ) {
+                StudioFloatingSurface {
                     if (compact) CoachCompactBar(s, step, geo) else CoachCard(s, step, targetHidden, geo, hiddenHints)
                 }
             },
@@ -374,19 +369,20 @@ fun CoachOverlay(dialog: Boolean = false) {
 /** Развёрнутое окно: шапка (перетаскивание, свернуть, закрыть), текст шага с прокруткой, «Пропустить / Назад / Далее». */
 @Composable
 private fun CoachCard(s: Coach.Session, step: CoachStep, targetHidden: Boolean, geo: CoachGeo, hiddenHints: List<CoachHint> = emptyList(), raw: Boolean = false) {
-    Column(Modifier.padding(start = 12.dp, end = 6.dp, top = 2.dp, bottom = 10.dp)) {
+    Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             // ручка перетаскивания - значок и заголовок (кнопки «свернуть» и «закрыть» нажимаются отдельно)
             Row(Modifier.weight(1f).fillMaxHeight().then(if (raw) Modifier.coachDragRaw(geo) else Modifier.coachDrag(geo)), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.DragIndicator, L("Перетащите, чтобы передвинуть подсказку"), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
                 Text(
-                    "${L(s.title)} · шаг ${Coach.index + 1} из ${s.steps.size}", fontSize = 11.sp, color = s.color,
+                    "${L(s.title)} · шаг ${Coach.index + 1} из ${s.steps.size}", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp)
                 )
             }
             IconButton(Coach::toggleCompact, Modifier.size(34.dp)) { Icon(Icons.Default.Remove, L("Свернуть подсказку"), Modifier.size(18.dp)) }
             IconButton(Coach::stop, Modifier.size(34.dp)) { Icon(Icons.Default.Close, L("Закрыть урок"), Modifier.size(18.dp)) }
         }
+        androidx.compose.material3.HorizontalDivider(Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         // новый шаг - текст снова с начала
         val scroll: ScrollState = remember(s, Coach.index) { ScrollState(0) }
         Column(Modifier.weight(1f, fill = false).padding(end = 6.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {

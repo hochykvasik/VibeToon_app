@@ -27,8 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.vibetoon.ui.motion.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -78,6 +78,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.RestartAlt
+import com.vibetoon.ui.shell.StudioMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -211,11 +216,12 @@ fun CurveEditorDialog(
                 IconButton(onClick = { menu = true }, modifier = Modifier.coachTarget("curve:menu")) { Icon(Icons.Default.MoreVert, L("Действия с кривой")) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (onCopy != null) {
-                        DropdownMenuItem(text = { Text("Копировать") }, onClick = { menu = false; onCopy(curve.looped(loop)) })
-                        DropdownMenuItem(text = { Text("Вставить") }, enabled = pasted != null, onClick = { menu = false; pasted?.let { choose(it, exact = true); tab = if (it.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER } })
+                        StudioMenuItem("Копировать", Icons.Default.ContentCopy, onClick = { menu = false; onCopy(curve.looped(loop)) })
+                        StudioMenuItem("Вставить", Icons.Default.ContentPaste, enabled = pasted != null, onClick = { menu = false; pasted?.let { choose(it, exact = true); tab = if (it.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER } })
                     }
-                    if (onSaveUser != null) DropdownMenuItem(text = { Text("Сохранить…") }, onClick = { menu = false; saveOpen = true })
-                    DropdownMenuItem(text = { Text("Сбросить") }, onClick = { menu = false; loop = null; choose(Curve.LINEAR); tab = CurveTab.BEZIER })
+                    if (onSaveUser != null) StudioMenuItem("Сохранить…", Icons.Default.Save, onClick = { menu = false; saveOpen = true })
+                    HorizontalDivider()
+                    StudioMenuItem("Сбросить", Icons.Default.RestartAlt, destructive = true, onClick = { menu = false; loop = null; choose(Curve.LINEAR); tab = CurveTab.BEZIER })
                 }
             }
         },

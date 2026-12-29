@@ -43,7 +43,7 @@ class Sprint52WiringTest {
     @Test fun newFrameChipDragsLikeASlider() {
         for (s in listOf("detectHorizontalDragGestures(", "StepGestures.dragValue(start, acc, stepPx, 1, com.vibetoon.ui.MAX_FRAME_HOLD)",
             "onDragEnd = { dragHold?.let { vm.setFrameHold(it) }; dragHold = null }", "val shownHold = dragHold ?: hold", "Text(\"Новый кадр: \$shownHold\"",
-            "androidx.compose.material3.Slider(", "onValueChangeFinished = { vm.setFrameHold(sv.roundToInt()) }", "listOf(1, 2, 3, 4, 6, 8, 12, 24, 48)"))
+            "androidx.compose.material3.Slider(", "onValueChangeFinished = { vm.setFrameHold(sv.roundToInt()) }", "listOf(listOf(1, 2, 3), listOf(4, 6, 8), listOf(12, 24, 48))"))
             assertTrue(s, timeline.contains(s))
         assertTrue(vm.contains("const val MAX_FRAME_HOLD = 48"))
     }

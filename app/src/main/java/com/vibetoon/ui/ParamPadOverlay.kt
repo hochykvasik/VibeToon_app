@@ -42,9 +42,13 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.*
+import com.vibetoon.ui.shell.StudioMenuItem
+import com.vibetoon.ui.shell.StudioMenuHeading
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -181,21 +185,17 @@ fun ParamPadOverlay(vm: MainViewModel) {
         // окно и ручки размера (0.8.29: цвет темы): поле [GRIP] справа и снизу - ручки наполовину снаружи окна, пальцу удобно
         val grip = com.vibetoon.domain.anim.PadWin.GRIP_DP / 2
         Box(Modifier.offset(x.dp, y.dp).width((w + grip).dp)) {
-        Surface(
+        com.vibetoon.ui.shell.StudioFloatingSurface(
             modifier = Modifier.padding(end = grip.dp, bottom = grip.dp).width(w.dp)
                 .then(if (hShown != null) Modifier.height(hShown.dp) else Modifier.heightIn(max = (areaH - y).coerceAtLeast(60f).dp))
-                .onSizeChanged { measuredH = it.height / density },
-            // 0.8.36: панель-стекло (GlassSurfacePolicy.FLOATING_PANEL): заливка темы, рамка, текст onSurface
-            shape = RoundedCornerShape(10.dp), tonalElevation = 6.dp, shadowElevation = 8.dp,
-            color = com.vibetoon.ui.shell.glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL),
-            contentColor = MaterialTheme.colorScheme.onSurface, border = com.vibetoon.ui.shell.glassPanelBorder()
+                .onSizeChanged { measuredH = it.height / density }
         ) {
             val scaled = remember(outerDensity, fitScale) { androidx.compose.ui.unit.Density(outerDensity.density * fitScale, outerDensity.fontScale) }
             androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides scaled) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = if (winCollapsed) 0.dp else 6.dp)) {
                 // шапка: ×, перетаскивание, имя (выбор контроллера), цепочка, свернуть, меню
                 Row(
-                    Modifier.fillMaxWidth().height(34.dp).background(MaterialTheme.colorScheme.surfaceVariant)
+                    Modifier.fillMaxWidth().height(38.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                         .pointerInput(areaW, areaH) {
                             var o = cur
                             detectDragGestures(onDragStart = { o = cur }, onDragEnd = {
@@ -214,13 +214,14 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     Icon(Icons.Default.DragIndicator, L("Перетащите, чтобы передвинуть окно"), modifier = Modifier.size(16.dp))
                     var pick by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
-                        Text(p?.name ?: "2D-контроллер", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(p?.name ?: "2D-контроллер", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth().combinedClickable(onClick = { pick = true },
                                 onDoubleClick = { if (p != null) onDialog(7, p.id, 0) }, onLongClick = { if (p != null) onDialog(7, p.id, 0) })
                                 .padding(horizontal = 4.dp, vertical = 6.dp))
                         DropdownMenu(pick, { pick = false }) {
-                            for (q in pads) DropdownMenuItem(text = { Text((if (q.id == activeId) "● " else "") + q.name, fontSize = 13.sp) }, onClick = { pick = false; vm.padSelect(q.id) })
-                            DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { pick = false; dialog = 5 })
+                            for (q in pads) StudioMenuItem(q.name, selected = q.id == activeId, onClick = { pick = false; vm.padSelect(q.id) })
+                            HorizontalDivider()
+                            StudioMenuItem("Новый контроллер…", Icons.Default.Add, onClick = { pick = false; dialog = 5 })
                         }
                     }
                     if (p != null) IconButton({ vm.padToggleLink(p.id) }, Modifier.size(30.dp)) {
@@ -236,35 +237,41 @@ fun ParamPadOverlay(vm: MainViewModel) {
                     Box {
                         IconButton({ menu = true }, Modifier.size(30.dp).coachTarget("pad:menu")) { Icon(Icons.Default.Menu, L("Меню контроллера"), Modifier.size(18.dp)) }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(text = { Text("Новый контроллер…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 5 })
-                            DropdownMenuItem(text = { Text("Новая папка…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 10 })
+                            StudioMenuHeading("2D-контроллер")
+                            StudioMenuItem("Новый контроллер…", Icons.Default.Add, onClick = { menu = false; dialog = 5 })
+                            StudioMenuItem("Новая папка…", Icons.Default.CreateNewFolder, onClick = { menu = false; dialog = 10 })
+                            HorizontalDivider()
                             // 0.8.25 (Бета): физика контроллеров - полноэкранное окно (как редактор графиков)
-                            DropdownMenuItem(text = { Text("Физика…", fontSize = 13.sp) }, onClick = { menu = false; vm.setPadPhysOpen(true) },
+                            DropdownMenuItem(text = { Text("Физика…", fontSize = 14.sp) }, leadingIcon = { Icon(Icons.Default.Science, null) }, onClick = { menu = false; vm.setPadPhysOpen(true) },
                                 modifier = Modifier.coachTarget("pad:physics"))
                             // 0.8.11: порядок в длинном списке (рот, глаза, гласные): свернуть остальные / развернуть все
                             if (pads.size > 1) {
-                                DropdownMenuItem(text = { Text("Свернуть остальные", fontSize = 13.sp) }, onClick = { menu = false; vm.padFoldOthers() })
-                                DropdownMenuItem(text = { Text("Развернуть все", fontSize = 13.sp) }, onClick = { menu = false; vm.padUnfoldAll() })
+                                HorizontalDivider()
+                                StudioMenuItem("Свернуть остальные", Icons.Default.UnfoldLess, onClick = { menu = false; vm.padFoldOthers() })
+                                StudioMenuItem("Развернуть все", Icons.Default.UnfoldMore, onClick = { menu = false; vm.padUnfoldAll() })
                             }
                             // 0.8.28: размер окна - ручками на углу и краях окна (строка «Размер окна» убрана из меню)
-                            DropdownMenuItem(text = { Text("Спрятать у края", fontSize = 13.sp) }, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
+                            StudioMenuItem("Спрятать у края", Icons.Default.ChevronRight, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
                             // 0.8.28: имя, цвет и папка - двойным тапом или долгим нажатием на имя (в шапке и в списке), не в меню
                             if (p != null) {
-                                DropdownMenuItem(text = { Text("Оси и деления…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 2 })
+                                HorizontalDivider()
+                                StudioMenuItem("Оси и деления…", Icons.Default.Tune, onClick = { menu = false; dialog = 2 })
                                 val node = vm.padNodeNow(p)
-                                DropdownMenuItem(text = { Text("Подпись узла…", fontSize = 13.sp) }, enabled = node >= 0, onClick = { menu = false; dialog = 6 })
-                                DropdownMenuItem(text = { Text("Слои с сеткой…", fontSize = 13.sp) }, onClick = { menu = false; dialog = 3 })
+                                StudioMenuItem("Подпись узла…", Icons.Default.Label, enabled = node >= 0, onClick = { menu = false; dialog = 6 })
+                                StudioMenuItem("Слои с сеткой…", Icons.Default.Layers, onClick = { menu = false; dialog = 3 })
                                 // 0.8.9: ключ только для выбранного слоя - поправить одну сетку, не трогая формы остальных
                                 val only = selLayer?.takeIf { p.targets.size > 1 && p.target(it) != null }
                                 val readyOnly = remember(p, rev, meshOv) { vm.padReady(p) }
                                 if (only != null) DropdownMenuItem(text = { Text(L("ADD KEY только для слоя") + " «" + vm.layerName(only) + "»", fontSize = 13.sp) },
                                     enabled = readyOnly, onClick = { menu = false; vm.padAddKey(only) })
-                                DropdownMenuItem(text = { Text("Удалить ключ", fontSize = 13.sp) }, enabled = node >= 0 && p.isKeyed(node), onClick = { menu = false; vm.padDeleteShape() })
-                                DropdownMenuItem(text = { Text("Удалить контроллер", fontSize = 13.sp) }, onClick = { menu = false; dialog = 4 })
+                                HorizontalDivider()
+                                StudioMenuItem("Удалить ключ", Icons.Default.Key, destructive = true, enabled = node >= 0 && p.isKeyed(node), onClick = { menu = false; vm.padDeleteShape() })
+                                StudioMenuItem("Удалить контроллер", Icons.Default.Delete, destructive = true, onClick = { menu = false; dialog = 4 })
                             }
                         }
                     }
                 }
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 if (!winCollapsed) {
                     Text(status, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     // 0.8.11: список контроллеров со стрелками ▸/▾ (как группы параметров в Live2D). 0.8.15: папки и несколько

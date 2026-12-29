@@ -73,8 +73,8 @@ import androidx.compose.material.icons.Icons
 import com.vibetoon.domain.model.LayerBlend
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -970,7 +970,7 @@ private fun EdgeHandle(open: Boolean, leftHanded: Boolean, phone: Boolean, onCli
 /** Рамка находится в том же Popup и layout, что и пункт меню: скролл/поворот не меняет её систему координат. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun CoachMenuItem(label: String, highlight: Boolean, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, badge: String? = null, onClick: () -> Unit) {
+private fun CoachMenuItem(label: String, highlight: Boolean, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, badge: String? = null, icon: ImageVector? = null, onClick: () -> Unit) {
     // 0.8.38: подсвечиваются все пункты шага (раньше - только первая цель шага: «Затемнение за камерой» и «Сбросить вид
     // холста» в шаге «Кадр и его границы» не подсвечивались)
     val lit = highlight || Coach.session?.steps?.getOrNull(Coach.index)?.targets?.contains(label) == true
@@ -989,7 +989,8 @@ private fun CoachMenuItem(label: String, highlight: Boolean, trailing: androidx.
         animationSpec = androidx.compose.animation.core.infiniteRepeatable(
             androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "popup-coach-alpha")
     DropdownMenuItem(
-        text = { Text(label) }, onClick = onClick,
+        text = { Text(label, style = MaterialTheme.typography.bodyMedium) }, onClick = onClick,
+        leadingIcon = icon?.let { { Icon(it, null, Modifier.size(20.dp)) } },
         trailingIcon = trailing?.let { ic -> { Icon(ic, null) } }
             ?: badge?.let { b -> { Text(b, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) } },   // 0.8.4: галочка переключателя; 0.8.38: пометка «β»
         modifier = Modifier.bringIntoViewRequester(requester).onGloballyPositioned { coordinates ->
@@ -1019,10 +1020,12 @@ private fun TopBar(
     val playing by vm.playing.collectAsStateWithLifecycle()
     val fxOn by vm.fx.collectAsStateWithLifecycle()
     var actions by remember { mutableStateOf(false) }
+    var actionsPage by remember { mutableStateOf("main") }
     val coachTarget = Coach.session?.steps?.getOrNull(Coach.index)?.target
     // спринт 57: урок открывает меню «Действия» на шаге с его пунктом и закрывает, когда шаг сменился
     var coachMenu by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(coachTarget) {
+        actionsPage = com.vibetoon.domain.tutorial.CoachMenuTargets.actionPageFor(coachTarget)
         when (com.vibetoon.domain.tutorial.CoachMenuTargets.menuAction(coachTarget, coachMenu)) {
             true -> { actions = true; coachMenu = true }
             false -> { actions = false; coachMenu = false }
@@ -1051,43 +1054,58 @@ private fun TopBar(
             if (!compact) BarIcon(Icons.Default.PhotoLibrary, "Библиотека") { showLibrary = true }
             if (showLibrary) AssetLibraryDialog(vm) { showLibrary = false }
             Box {
-                BarIcon(Icons.Default.Menu, "Действия") { actions = true }
-                DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
-                    DropdownMenuItem(text = { Text("Экспорт…") }, onClick = { actions = false; onExport() })
-                    CoachMenuItem("Настройки", highlight = coachTarget == "Настройки") { actions = false; onSettings() }   // 0.4.3: цель урока «Ключи и траектория»
-                    HorizontalDivider()
-                    // 0.8.38: одна кнопка PSD - всегда изолированная вставка в текущий проект (новые id, своя группа, один Undo).
-                    // Прежняя «PSD-файл» (замена PSD проекта) убрана из меню: путь замены остаётся только для нового пустого
-                    // проекта с экрана проектов и закрыт PsdImportGuard при любом прямом вызове.
-                    DropdownMenuItem(text = { Text("PSD в текущий проект") }, onClick = { actions = false; add.psdInsert() })
-                    CoachMenuItem("SVG в текущий проект (векторные слои)", highlight = coachTarget == "SVG в текущий проект (векторные слои)") { actions = false; add.svgInsert() }   // 0.4.6: цель урока «Векторы»
-                    DropdownMenuItem(text = { Text("Изображение (PNG, JPG)") }, onClick = { actions = false; add.image() })
-                    DropdownMenuItem(text = { Text("Изображение как символ") }, onClick = { actions = false; add.imageAsSymbol() })
-                    DropdownMenuItem(text = { Text("Секвенция картинок (покадровый слой)") }, onClick = { actions = false; add.sequence(false) })
-                    DropdownMenuItem(text = { Text("Секвенция картинок как символ") }, onClick = { actions = false; add.sequence(true) })
-                    DropdownMenuItem(text = { Text("Видео (MP4)") }, onClick = { actions = false; add.video() })
-                    DropdownMenuItem(text = { Text("Видео как символ") }, onClick = { actions = false; add.videoAsSymbol() })
-                    DropdownMenuItem(text = { Text("Аудио (MP3, WAV)") }, onClick = { actions = false; add.audio() })
-                    DropdownMenuItem(text = { Text("Текст") }, onClick = { actions = false; add.text() })
-                    CoachMenuItem("Камера (Pan & Zoom)", highlight = coachTarget == "Камера (Pan & Zoom)") { actions = false; vm.addCameraLayer() }   // 0.4.3: цель урока «Камера: Pan и Zoom»
-                    // спринт 56: картинка-образец в плавающем окне (в проект и экспорт не попадает)
-                    CoachMenuItem("Окно референса…", highlight = coachTarget == "Окно референса…") { actions = false; add.reference() }
-                    HorizontalDivider()
-                    CoachMenuItem("Сбросить вид холста", highlight = coachTarget == "Сбросить вид холста") { actions = false; vm.resetCamera() }   // 0.4.3: цель урока о холсте
-                    // 0.8.4: постоянные границы кадра (обводка и затемнение за кадром), как рамка камеры в ToonSquid
-                    val frameBoundsOn by vm.frameBounds.collectAsStateWithLifecycle()
-                    CoachMenuItem("Границы кадра", highlight = coachTarget == "Границы кадра", trailing = if (frameBoundsOn) Icons.Default.Check else null) { vm.toggleFrameBounds() }
-                    // 0.8.6: равномерное серое затемнение за кадром камеры (как в ToonSquid); действует, когда в сцене есть камера
-                    val cameraDimOn by vm.cameraDim.collectAsStateWithLifecycle()
-                    CoachMenuItem("Затемнение за камерой", highlight = coachTarget == "Затемнение за камерой", trailing = if (cameraDimOn) Icons.Default.Check else null) { vm.toggleCameraDim() }
-                    DropdownMenuItem(text = { Text("Повернуть холст на 90°") }, onClick = { actions = false; vm.rotateCamera90() })
-                    DropdownMenuItem(text = { Text("Сбросить поворот холста (0°)") }, onClick = { actions = false; vm.resetCameraRotation() })
-                    DropdownMenuItem(text = { Text("Отразить холст по горизонтали") }, onClick = { actions = false; vm.flipCameraX() })
-                    DropdownMenuItem(text = { Text("Отразить холст по вертикали") }, onClick = { actions = false; vm.flipCameraY() })
-                    // 0.8.38: отладочный «Тестовый PSD» - только при включённой «Бета» или на шаге урока, который его подсвечивает; пометка β
-                    val betaOn by vm.padBeta.collectAsStateWithLifecycle()
-                    if (com.vibetoon.domain.tutorial.CoachMenuTargets.testPsdVisible(betaOn, coachTarget))
-                        CoachMenuItem("Тестовый PSD", highlight = coachTarget == "Тестовый PSD", badge = "β") { actions = false; vm.parseTestPsd() }
+                BarIcon(Icons.Default.Menu, "Действия") { actionsPage = "main"; actions = true }
+                DropdownMenu(expanded = actions, onDismissRequest = { actions = false }, modifier = Modifier.widthIn(min = 280.dp, max = 330.dp)) {
+                    if (actionsPage != "main") {
+                        StudioMenuItem("Назад", Icons.Default.ArrowBack) { actionsPage = "main" }
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    }
+                    when (actionsPage) {
+                        "add" -> {
+                            StudioMenuHeading("Добавить в проект")
+                            StudioMenuItem("Изображение (PNG, JPG)", Icons.Default.Image) { actions = false; add.image() }
+                            StudioMenuItem("Видео (MP4)", Icons.Default.Videocam) { actions = false; add.video() }
+                            StudioMenuItem("Аудио (MP3, WAV)", Icons.Default.MusicNote) { actions = false; add.audio() }
+                            StudioMenuItem("Текст", Icons.Default.TextFields) { actions = false; add.text() }
+                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                            StudioMenuItem("PSD в текущий проект", Icons.Default.Layers) { actions = false; add.psdInsert() }
+                            CoachMenuItem("SVG в текущий проект (векторные слои)", highlight = coachTarget == "SVG в текущий проект (векторные слои)", icon = Icons.Default.Polyline) { actions = false; add.svgInsert() }
+                            StudioMenuItem("Секвенция картинок (покадровый слой)", Icons.Default.Collections) { actions = false; add.sequence(false) }
+                            CoachMenuItem("Камера (Pan & Zoom)", highlight = coachTarget == "Камера (Pan & Zoom)", icon = Icons.Default.CameraAlt) { actions = false; vm.addCameraLayer() }
+                        }
+                        "symbols" -> {
+                            StudioMenuHeading("Символы")
+                            StudioMenuItem("Изображение как символ", Icons.Default.Image) { actions = false; add.imageAsSymbol() }
+                            StudioMenuItem("Секвенция картинок как символ", Icons.Default.Collections) { actions = false; add.sequence(true) }
+                            StudioMenuItem("Видео как символ", Icons.Default.Videocam) { actions = false; add.videoAsSymbol() }
+                        }
+                        "canvas" -> {
+                            StudioMenuHeading("Вид холста")
+                            CoachMenuItem("Сбросить вид холста", highlight = coachTarget == "Сбросить вид холста", icon = Icons.Default.CenterFocusStrong) { actions = false; vm.resetCamera() }
+                            val frameBoundsOn by vm.frameBounds.collectAsStateWithLifecycle()
+                            CoachMenuItem("Границы кадра", highlight = coachTarget == "Границы кадра", trailing = if (frameBoundsOn) Icons.Default.Check else null, icon = Icons.Default.CropFree) { vm.toggleFrameBounds() }
+                            val cameraDimOn by vm.cameraDim.collectAsStateWithLifecycle()
+                            CoachMenuItem("Затемнение за камерой", highlight = coachTarget == "Затемнение за камерой", trailing = if (cameraDimOn) Icons.Default.Check else null, icon = Icons.Default.Contrast) { vm.toggleCameraDim() }
+                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                            StudioMenuItem("Повернуть холст на 90°", Icons.Default.Rotate90DegreesCw) { actions = false; vm.rotateCamera90() }
+                            StudioMenuItem("Сбросить поворот холста (0°)", Icons.Default.Restore) { actions = false; vm.resetCameraRotation() }
+                            StudioMenuItem("Отразить холст по горизонтали", Icons.Default.Flip) { actions = false; vm.flipCameraX() }
+                            StudioMenuItem("Отразить холст по вертикали", Icons.Default.Flip) { actions = false; vm.flipCameraY() }
+                        }
+                        else -> {
+                            StudioMenuHeading("Действия")
+                            StudioMenuItem("Добавить в проект", Icons.Default.Add, submenu = true) { actionsPage = "add" }
+                            StudioMenuItem("Символы", Icons.Default.Widgets, submenu = true) { actionsPage = "symbols" }
+                            StudioMenuItem("Вид холста", Icons.Default.CropFree, submenu = true) { actionsPage = "canvas" }
+                            CoachMenuItem("Окно референса…", highlight = coachTarget == "Окно референса…", icon = Icons.Default.PhotoLibrary) { actions = false; add.reference() }
+                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                            StudioMenuItem("Экспорт…", Icons.Default.FileUpload) { actions = false; onExport() }
+                            CoachMenuItem("Настройки", highlight = coachTarget == "Настройки", icon = Icons.Default.Settings) { actions = false; onSettings() }
+                            val betaOn by vm.padBeta.collectAsStateWithLifecycle()
+                            if (com.vibetoon.domain.tutorial.CoachMenuTargets.testPsdVisible(betaOn, coachTarget))
+                                CoachMenuItem("Тестовый PSD", highlight = coachTarget == "Тестовый PSD", badge = "β", icon = Icons.Default.Science) { actions = false; vm.parseTestPsd() }
+                        }
+                    }
                 }
             }
             // спринт 59: на низком экране режимы в этой строке; свободное место правее них снимает выделение по тапу
@@ -1322,14 +1340,11 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
     // 0.3.2: урок «Своя кисть» раскрывает «⋮» на шаге с пунктом «Конструктор кистей…»
     val coachTargets = Coach.session?.steps?.getOrNull(Coach.index)?.targets
     androidx.compose.runtime.LaunchedEffect(coachTargets) { if (com.vibetoon.domain.tutorial.CoachMenuTargets.needsBrushMore(coachTargets)) more = true }
-    Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), shape = RoundedCornerShape(12.dp),
-        // 0.8.35: окно уже (BrushMenuSpec), превью мазка - в своих пропорциях
-        tonalElevation = 6.dp, shadowElevation = 6.dp, modifier = Modifier.width(com.vibetoon.domain.ui.BrushMenuSpec.panelWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp).dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp)
+    StudioFloatingSurface(
+        modifier = Modifier.width(com.vibetoon.domain.ui.BrushMenuSpec.panelWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp).dp).heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp)
     ) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (tool == MainViewModel.PaintTool.ERASER) "Ластики" else "Кисти", fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.weight(1f))
+            StudioFloatingHeader(if (tool == MainViewModel.PaintTool.ERASER) "Ластики" else "Кисти", actions = {
                 // спринт 39: свои кисти - сохранить текущую, импорт и экспорт файлом (.json)
                 Box {
                     Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Свои кисти"), modifier = Modifier.coachTarget("brush:more").clickable { more = true }.padding(6.dp).size(22.dp))
@@ -1341,10 +1356,8 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                         DropdownMenuItem(text = { Text("Экспорт кистей…") }, leadingIcon = { Icon(Icons.Default.Save, null) }, onClick = { more = false; onExport() })
                     }
                 }
-                Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Закрыть"), modifier = Modifier.clickable { vm.closeBrushMenu() }.padding(6.dp).size(22.dp))
-            }
-            if (own.isEmpty()) Text("Свои кисти: «⋮» → «Сохранить текущую как свою» или «Импорт кистей…»", fontSize = 10.sp, modifier = Modifier.padding(horizontal = 12.dp),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                IconButton(onClick = { vm.closeBrushMenu() }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.Close, L("Закрыть"), Modifier.size(20.dp)) }
+            })
             // группы: создать / переименовать / удалить (долгое касание) - выбор группы открывает её раздел
             BrushGroupChips(vm, if (sectionNow.startsWith("g:")) sectionNow.removePrefix("g:") else if (sectionNow == com.vibetoon.domain.paint.BrushCatalog.ALL) com.vibetoon.domain.paint.BrushLibrary.ALL else "\u0000",
                 { g -> section = if (g == com.vibetoon.domain.paint.BrushLibrary.ALL) com.vibetoon.domain.paint.BrushCatalog.ALL else "g:$g" }, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
@@ -1362,7 +1375,7 @@ private fun BrushMenu(vm: MainViewModel, onImport: () -> Unit, onExport: () -> U
                         ) {
                             Text(sc.title, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                                 fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
-                            Text("${sc.count}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                            Text("${sc.count}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1492,10 +1505,25 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0x
                 Box {
                     OutlinedButton(onClick = { anchorMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { com.vibetoon.ui.DropText("Опорная точка") }
                     DropdownMenu(expanded = anchorMenu, onDismissRequest = { anchorMenu = false }) {
-                        for ((a, t) in listOf(
-                            (1 to 1) to "Центр", (0 to 0) to "Левый верхний угол", (1 to 0) to "Верхний край", (2 to 0) to "Правый верхний угол",
-                            (0 to 1) to "Левый край", (2 to 1) to "Правый край", (0 to 2) to "Левый нижний угол", (1 to 2) to "Нижний край", (2 to 2) to "Правый нижний угол"
-                        )) DropdownMenuItem(text = { Text(t) }, onClick = { anchorMenu = false; vm.setSelTransformAnchor(a.first, a.second) })
+                        StudioMenuHeading("Опорная точка")
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val labels = listOf("Левый верхний угол", "Верхний край", "Правый верхний угол", "Левый край", "Центр", "Правый край", "Левый нижний угол", "Нижний край", "Правый нижний угол")
+                            for (y in 0..2) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (x in 0..2) androidx.compose.material3.OutlinedIconButton(
+                                    onClick = { anchorMenu = false; vm.setSelTransformAnchor(x, y) },
+                                    modifier = Modifier.size(52.dp)
+                                ) {
+                                    Box(Modifier.size(28.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))) {
+                                        Icon(Icons.Default.Circle, L(labels[y * 3 + x]), Modifier.size(10.dp).align(
+                                            when (y * 3 + x) {
+                                                0 -> Alignment.TopStart; 1 -> Alignment.TopCenter; 2 -> Alignment.TopEnd
+                                                3 -> Alignment.CenterStart; 4 -> Alignment.Center; 5 -> Alignment.CenterEnd
+                                                6 -> Alignment.BottomStart; 7 -> Alignment.BottomCenter; else -> Alignment.BottomEnd
+                                            }), tint = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 OutlinedButton(onClick = { numericOpen = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) { Text("Числа…", fontSize = 12.sp, maxLines = 1, softWrap = false) }
@@ -1648,12 +1676,12 @@ private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor:
             OutlinedButton(onClick = { rulerMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp)) {
                 com.vibetoon.ui.DropText("Линейка")
             }
-            androidx.compose.material3.DropdownMenu(expanded = rulerMenu, onDismissRequest = { rulerMenu = false }) {
+            com.vibetoon.ui.motion.DropdownMenu(expanded = rulerMenu, onDismissRequest = { rulerMenu = false }) {
                 for ((mode, title) in listOf(
                     com.vibetoon.domain.paint.RulerPath.Mode.OFF to "Выкл",
                     com.vibetoon.domain.paint.RulerPath.Mode.LINE to "Обычная линейка",
                     com.vibetoon.domain.paint.RulerPath.Mode.COMPASS to "Циркуль"
-                )) androidx.compose.material3.DropdownMenuItem(text = { Text((if (ruler == mode) "✓ " else "") + com.vibetoon.ui.i18n.L(title)) }, onClick = { rulerMenu = false; vm.setRulerMode(mode) })
+                )) StudioMenuItem(title, selected = ruler == mode) { rulerMenu = false; vm.setRulerMode(mode) }
             }
         }
         // Sprint 33: направляющие рисования и симметрия
@@ -1663,7 +1691,8 @@ private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor:
             OutlinedButton(onClick = { guideMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("paint:guides")) {
                 com.vibetoon.ui.DropText("Направляющие")
             }
-            androidx.compose.material3.DropdownMenu(expanded = guideMenu, onDismissRequest = { guideMenu = false }) {
+            com.vibetoon.ui.motion.DropdownMenu(expanded = guideMenu, onDismissRequest = { guideMenu = false }) {
+                StudioMenuHeading("Направляющие")
                 for ((kind, title) in listOf(
                     com.vibetoon.domain.paint.DrawingGuides.Kind.OFF to "Без направляющих",
                     com.vibetoon.domain.paint.DrawingGuides.Kind.ISOMETRIC to "Изометрическая сетка",
@@ -1671,15 +1700,16 @@ private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor:
                     com.vibetoon.domain.paint.DrawingGuides.Kind.PERSPECTIVE_2 to "Перспектива: 2 точки",
                     com.vibetoon.domain.paint.DrawingGuides.Kind.PERSPECTIVE_3 to "Перспектива: 3 точки",
                     com.vibetoon.domain.paint.DrawingGuides.Kind.ELLIPSE to "Эллипс и круг"
-                )) androidx.compose.material3.DropdownMenuItem(text = { Text((if (guides.kind == kind) "✓ " else "") + com.vibetoon.ui.i18n.L(title)) }, onClick = { guideMenu = false; vm.setGuideKind(kind) })
+                )) StudioMenuItem(title, selected = guides.kind == kind) { guideMenu = false; vm.setGuideKind(kind) }
                 HorizontalDivider()
+                StudioMenuHeading("Симметрия")
                 for ((symmetry, title) in listOf(
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.OFF to "Без симметрии",
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.VERTICAL to "Симметрия: вертикальная ось",
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.HORIZONTAL to "Симметрия: горизонтальная ось",
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.BOTH to "Симметрия: обе оси",
                     com.vibetoon.domain.paint.DrawingGuides.Symmetry.RADIAL to "Симметрия: радиальная"
-                )) androidx.compose.material3.DropdownMenuItem(text = { Text((if (guides.symmetry == symmetry) "✓ " else "") + com.vibetoon.ui.i18n.L(title)) }, onClick = { guideMenu = false; vm.setSymmetry(symmetry) },
+                )) StudioMenuItem(label = title, selected = guides.symmetry == symmetry, onClick = { guideMenu = false; vm.setSymmetry(symmetry) },
                     // 0.3.4: пункты осей - цели урока «Рисование» (рамка рисуется в самом пункте меню)
                     modifier = when (symmetry) {
                         com.vibetoon.domain.paint.DrawingGuides.Symmetry.VERTICAL -> Modifier.coachTarget("guides:sym:v")
@@ -1713,9 +1743,9 @@ private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor:
             OutlinedButton(onClick = { shapeMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("vec:shapes")) {
                 com.vibetoon.ui.DropText("Фигуры")
             }
-            androidx.compose.material3.DropdownMenu(expanded = shapeMenu, onDismissRequest = { shapeMenu = false }) {
+            com.vibetoon.ui.motion.DropdownMenu(expanded = shapeMenu, onDismissRequest = { shapeMenu = false }) {
                 for (k in com.vibetoon.domain.paint.ShapeKind.values()) {
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(k.title) }, onClick = { shapeMenu = false; vm.addShape(k) })
+                    com.vibetoon.ui.motion.DropdownMenuItem(text = { Text(k.title) }, onClick = { shapeMenu = false; vm.addShape(k) })
                 }
             }
         }
@@ -1786,7 +1816,7 @@ private fun PaintToolRow(vm: MainViewModel, colorOnBar: Boolean = true, onColor:
                 OutlinedButton(onClick = { penMenu = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(32.dp).coachTarget("paint:pen")) {
                     com.vibetoon.ui.DropText("Стилус")
                 }
-                androidx.compose.material3.DropdownMenu(expanded = penMenu, onDismissRequest = { penMenu = false }) {
+                com.vibetoon.ui.motion.DropdownMenu(expanded = penMenu, onDismissRequest = { penMenu = false }) {
                     Box(Modifier.width(320.dp).padding(horizontal = 12.dp, vertical = 4.dp)) { StylusQuickSettings(st, showStabilizer = true) }
                 }
             }
@@ -2567,21 +2597,25 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
             Box {
                 IconButton(onClick = { addMenu = true }, modifier = Modifier.size(36.dp).coachTarget("Добавить слой")) { Icon(Icons.Default.AddCircle, com.vibetoon.ui.i18n.L("Добавить слой")) }
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                    // 0.4.1: понятные новичку названия вместо «Пиксельный» / «Анимационный (покадровый)»
-                    DropdownMenuItem(text = { Text("Слой для рисования") }, onClick = { addMenu = false; vm.addPaintLayer() })
-                    DropdownMenuItem(text = { Text("Покадровая анимация (лесенка)") }, onClick = { addMenu = false; vm.addAnimationLayer() })
-                    DropdownMenuItem(text = { Text("Векторный") }, onClick = { addMenu = false; vm.addVectorLayer() })
-                    DropdownMenuItem(text = { Text("Группа") }, onClick = { addMenu = false; vm.addEmptyGroup() })
-                    DropdownMenuItem(text = { Text("Фон") }, onClick = { addMenu = false; vm.addBackgroundLayer() })
-                    DropdownMenuItem(text = { Text("Аудио") }, onClick = { addMenu = false; add.audio() })
-                    DropdownMenuItem(text = { Text("Видео") }, onClick = { addMenu = false; add.video() })
-                    DropdownMenuItem(text = { Text("Изображение") }, onClick = { addMenu = false; add.image() })
-                    DropdownMenuItem(text = { Text("Секвенция картинок") }, onClick = { addMenu = false; add.sequence(false) })
-                    DropdownMenuItem(text = { Text("Текст") }, onClick = { addMenu = false; add.text() })
-                    DropdownMenuItem(text = { Text("Камера (Pan & Zoom)") }, onClick = { addMenu = false; vm.addCameraLayer() })
-                    DropdownMenuItem(text = { Text("Transform Layer (null)") }, onClick = { addMenu = false; vm.addNullLayer() })
-                    DropdownMenuItem(text = { Text("Слой-путь (Path)") }, onClick = { addMenu = false; vm.addPathLayer() })      // спринт 38
-                    DropdownMenuItem(text = { Text("Слой костей (Bones)") }, onClick = { addMenu = false; vm.addBoneLayer() })
+                    StudioMenuHeading("Рисование и анимация")
+                    StudioMenuItem("Слой для рисования", Icons.Default.Brush) { addMenu = false; vm.addPaintLayer() }
+                    StudioMenuItem("Покадровая анимация (лесенка)", Icons.Default.Animation) { addMenu = false; vm.addAnimationLayer() }
+                    StudioMenuItem("Векторный", Icons.Default.Gesture) { addMenu = false; vm.addVectorLayer() }
+                    StudioMenuItem("Текст", Icons.Default.TextFields) { addMenu = false; add.text() }
+                    HorizontalDivider()
+                    StudioMenuHeading("Медиа")
+                    StudioMenuItem("Изображение", Icons.Default.Image) { addMenu = false; add.image() }
+                    StudioMenuItem("Видео", Icons.Default.Movie) { addMenu = false; add.video() }
+                    StudioMenuItem("Аудио", Icons.Default.MusicNote) { addMenu = false; add.audio() }
+                    StudioMenuItem("Секвенция картинок", Icons.Default.Collections) { addMenu = false; add.sequence(false) }
+                    HorizontalDivider()
+                    StudioMenuHeading("Организация сцены")
+                    StudioMenuItem("Группа", Icons.Default.Folder) { addMenu = false; vm.addEmptyGroup() }
+                    StudioMenuItem("Фон", Icons.Default.Wallpaper) { addMenu = false; vm.addBackgroundLayer() }
+                    StudioMenuItem("Камера (Pan & Zoom)", Icons.Default.Videocam) { addMenu = false; vm.addCameraLayer() }
+                    StudioMenuItem("Transform Layer (null)", Icons.Default.OpenWith) { addMenu = false; vm.addNullLayer() }
+                    StudioMenuItem("Слой-путь (Path)", Icons.Default.Timeline) { addMenu = false; vm.addPathLayer() }
+                    StudioMenuItem("Слой костей (Bones)", Icons.Default.AccountTree) { addMenu = false; vm.addBoneLayer() }
                 }
             }
         }
@@ -3016,39 +3050,67 @@ private fun LayerContextMenu(
     vm: MainViewModel, l: com.vibetoon.nativebridge.LayerInfo, expanded: Boolean, selection: Set<Int>, stub: (String) -> Unit,
     onClose: () -> Unit, onMulti: () -> Unit, onRename: (Int) -> Unit, onSymbolMode: (Int) -> Unit
 ) {
+    var page by remember(expanded, l.id) { mutableStateOf("main") }
     DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
-        for (title in listOf(
-            "Выбрать несколько", "Переименовать", "Заблокировать / разблокировать", "Копировать", "Вставить выше",
-            "Дублировать", "Наверх группы", "Вниз группы", "Удалить", "Очистить", "Маска вкл/выкл",
-            "Растрировать", "Слить вниз", "Слить все видимые", "Создать символ"
-        ) + (if (vm.isSymbolInstance(l.id)) listOf("Редактировать символ", "Выбрать маркер (фонему)") else emptyList())
-          + (if (vm.maskOf(l.id) == null && vm.maskTargetOf(l.id) == null && vm.mediaKindOf(l.id).let { it == null || it == com.vibetoon.domain.project.MediaKind.IMAGE || it == com.vibetoon.domain.project.MediaKind.TEXT || it == com.vibetoon.domain.project.MediaKind.VIDEO || it == com.vibetoon.domain.project.MediaKind.GROUP || it == com.vibetoon.domain.project.MediaKind.SYMBOL }) listOf("Добавить маску слоя") else emptyList())
-          + (if (vm.maskOf(l.id) != null) listOf("Удалить маску слоя") else emptyList())) {
-            DropdownMenuItem(text = { Text(title) }, onClick = {
-                onClose()
-                when (title) {
-                    "Выбрать несколько" -> { onMulti(); if (l.id !in selection) vm.toggleSelect(l.id) }
-                    "Переименовать" -> onRename(l.id)
-                    "Заблокировать / разблокировать" -> vm.toggleLocked(l.id)
-                    "Копировать" -> vm.copyLayer(l.id)
-                    "Вставить выше" -> vm.pasteAbove(l.id)
-                    "Дублировать" -> { vm.selectLayer(l.id); vm.duplicateSelected() }
-                    "Наверх группы" -> vm.moveLayerToEdge(l.id, top = true)   // пакет 25: PSD и медиа вперемешку
-                    "Вниз группы" -> vm.moveLayerToEdge(l.id, top = false)
-                    "Удалить" -> { vm.selectLayer(l.id); vm.deleteSelected() }
-                    "Очистить" -> vm.clearLayer(l.id)
-                    "Маска вкл/выкл" -> vm.toggleClipMask(l.id)
-                    "Растрировать" -> vm.rasterizeLayer(l.id)
-                    "Слить вниз" -> vm.mergeDown(l.id)
-                    "Слить все видимые" -> vm.mergeVisible()
-                    "Создать символ" -> if (selection.size >= 2 && l.id in selection) onSymbolMode(l.id) else vm.createSymbol(l.id)
-                    "Редактировать символ" -> vm.enterSymbol(l.id)
-                    "Выбрать маркер (фонему)" -> vm.openMarkerPanel(l.id)
-                    "Добавить маску слоя" -> vm.addLayerMask(l.id)
-                    "Удалить маску слоя" -> vm.deleteMask(l.id)
-                    else -> stub(title)
+        if (page != "main") StudioMenuItem("Назад", Icons.Default.ChevronLeft) { page = "main" }
+        StudioMenuHeading(if (page == "main") vm.layerName(l.id) else page)
+        val titles = when (page) {
+            "Порядок и объединение" -> listOf("Наверх группы", "Вниз группы", "Растрировать", "Слить вниз", "Слить все видимые")
+            "Маски" -> listOf("Маска вкл/выкл") +
+                (if (vm.maskOf(l.id) == null && vm.maskTargetOf(l.id) == null && vm.mediaKindOf(l.id).let { it == null || it == com.vibetoon.domain.project.MediaKind.IMAGE || it == com.vibetoon.domain.project.MediaKind.TEXT || it == com.vibetoon.domain.project.MediaKind.VIDEO || it == com.vibetoon.domain.project.MediaKind.GROUP || it == com.vibetoon.domain.project.MediaKind.SYMBOL }) listOf("Добавить маску слоя") else emptyList()) +
+                (if (vm.maskOf(l.id) != null) listOf("Удалить маску слоя") else emptyList())
+            "Символы" -> listOf("Создать символ") + (if (vm.isSymbolInstance(l.id)) listOf("Редактировать символ", "Выбрать маркер (фонему)") else emptyList())
+            else -> listOf("Переименовать", "Дублировать", "Копировать", "Вставить выше", "Выбрать несколько", "Заблокировать / разблокировать", "Порядок и объединение", "Маски", "Символы", "Очистить", "Удалить")
+        }
+        for (title in titles) {
+            if ((page == "main" && title in listOf("Выбрать несколько", "Порядок и объединение", "Очистить")) ||
+                (page == "Порядок и объединение" && title == "Растрировать") || title == "Удалить маску слоя") HorizontalDivider()
+            val icon = when (title) {
+                "Переименовать" -> Icons.Default.Edit
+                "Копировать" -> Icons.Default.ContentCopy
+                "Вставить выше" -> Icons.Default.ContentPaste
+                "Дублировать" -> Icons.Default.CopyAll
+                "Выбрать несколько" -> Icons.Default.Checklist
+                "Заблокировать / разблокировать" -> Icons.Default.Lock
+                "Наверх группы" -> Icons.Default.VerticalAlignTop
+                "Вниз группы" -> Icons.Default.VerticalAlignBottom
+                "Порядок и объединение", "Слить вниз", "Слить все видимые" -> Icons.Default.MergeType
+                "Растрировать" -> Icons.Default.Image
+                "Очистить" -> Icons.Default.CleaningServices
+                "Удалить", "Удалить маску слоя" -> Icons.Default.DeleteOutline
+                "Маски", "Маска вкл/выкл", "Добавить маску слоя" -> Icons.Default.Layers
+                "Выбрать маркер (фонему)" -> Icons.Default.Flag
+                else -> Icons.Default.Widgets
+            }
+            StudioMenuItem(title, icon, submenu = title in listOf("Порядок и объединение", "Маски", "Символы"),
+                destructive = title in listOf("Удалить", "Очистить", "Удалить маску слоя")) {
+                if (title in listOf("Порядок и объединение", "Маски", "Символы")) page = title
+                else {
+                    onClose()
+                    when (title) {
+                        "Выбрать несколько" -> { onMulti(); if (l.id !in selection) vm.toggleSelect(l.id) }
+                        "Переименовать" -> onRename(l.id)
+                        "Заблокировать / разблокировать" -> vm.toggleLocked(l.id)
+                        "Копировать" -> vm.copyLayer(l.id)
+                        "Вставить выше" -> vm.pasteAbove(l.id)
+                        "Дублировать" -> { vm.selectLayer(l.id); vm.duplicateSelected() }
+                        "Наверх группы" -> vm.moveLayerToEdge(l.id, top = true)
+                        "Вниз группы" -> vm.moveLayerToEdge(l.id, top = false)
+                        "Удалить" -> { vm.selectLayer(l.id); vm.deleteSelected() }
+                        "Очистить" -> vm.clearLayer(l.id)
+                        "Маска вкл/выкл" -> vm.toggleClipMask(l.id)
+                        "Растрировать" -> vm.rasterizeLayer(l.id)
+                        "Слить вниз" -> vm.mergeDown(l.id)
+                        "Слить все видимые" -> vm.mergeVisible()
+                        "Создать символ" -> if (selection.size >= 2 && l.id in selection) onSymbolMode(l.id) else vm.createSymbol(l.id)
+                        "Редактировать символ" -> vm.enterSymbol(l.id)
+                        "Выбрать маркер (фонему)" -> vm.openMarkerPanel(l.id)
+                        "Добавить маску слоя" -> vm.addLayerMask(l.id)
+                        "Удалить маску слоя" -> vm.deleteMask(l.id)
+                        else -> stub(title)
+                    }
                 }
-            })
+            }
         }
     }
 }
@@ -3061,40 +3123,37 @@ private fun LayerContextMenu(
 private fun LayerPropsPanel(vm: MainViewModel, id: Int, isGroup: Boolean, all: Map<Int, com.vibetoon.domain.model.LayerProps>) {
     val p = all[id] ?: vm.layerPropsOf(id)
     var blendMenu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        // 0.4.3: цели уроков («Непр.», режим наложения, «Alpha», «Clip») - урок сам открывает правую панель на вкладке «Слои»
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.coachTarget("layer:opacity")) {
-            Text("Непр.", fontSize = 11.sp, modifier = Modifier.width(38.dp))
-            androidx.compose.material3.Slider(
-                value = p.opacity, onValueChange = { v -> vm.updateLayerProps(id) { it.copy(opacity = v) } },
-                valueRange = 0f..1f, modifier = Modifier.weight(1f).height(28.dp)
-            )
-            Text("${(p.opacity * 100).toInt()}%", fontSize = 11.sp, modifier = Modifier.width(34.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text("Непрозрачность", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            Text("${(p.opacity * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box {
-                OutlinedButton(onClick = { blendMenu = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp), modifier = Modifier.height(30.dp).coachTarget("layer:blend")) {
-                    Text(com.vibetoon.domain.ui.CleanLayersSpec.blendTitle(p.blend), fontSize = 11.sp, maxLines = 1)
+        androidx.compose.material3.Slider(
+            value = p.opacity, onValueChange = { v -> vm.updateLayerProps(id) { it.copy(opacity = v) } },
+            valueRange = 0f..1f, modifier = Modifier.fillMaxWidth().height(32.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { blendMenu = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).coachTarget("layer:blend")) {
+                    Text(com.vibetoon.domain.ui.CleanLayersSpec.blendTitle(p.blend), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
                 }
-                // 0.4.2: те же режимы и порядок, что в панели слоёв чистого холста (названия переводятся на RU/EN/zh-CN)
                 DropdownMenu(expanded = blendMenu, onDismissRequest = { blendMenu = false }) {
+                    StudioMenuHeading("Режим наложения")
                     for ((key, title) in com.vibetoon.domain.ui.CleanLayersSpec.BLEND_MODES)
-                        DropdownMenuItem(text = { Text(title) }, onClick = { blendMenu = false; vm.updateLayerProps(id) { it.copy(blend = key) } })
+                        StudioMenuItem(title, selected = p.blend == key) { blendMenu = false; vm.updateLayerProps(id) { it.copy(blend = key) } }
                 }
             }
             if (!isGroup) {
-                FilterChip(
-                    selected = p.alphaLock, onClick = { vm.updateLayerProps(id) { it.copy(alphaLock = !it.alphaLock) } },
-                    label = { Text("Alpha", fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Default.GridOn, com.vibetoon.ui.i18n.L("Замок прозрачности"), modifier = Modifier.size(14.dp)) },
-                    modifier = Modifier.height(30.dp).coachTarget("layer:alpha")
-                )
-                FilterChip(
-                    selected = p.clip, onClick = { vm.updateLayerProps(id) { it.copy(clip = !it.clip) } },
-                    label = { Text("Clip", fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Default.SubdirectoryArrowRight, com.vibetoon.ui.i18n.L("Обтравочная маска"), modifier = Modifier.size(14.dp)) },
-                    modifier = Modifier.height(30.dp).coachTarget("layer:clip")
-                )
+                FilterChip(selected = p.alphaLock, onClick = { vm.updateLayerProps(id) { it.copy(alphaLock = !it.alphaLock) } },
+                    label = { Text("Alpha", style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = { Icon(Icons.Default.GridOn, L("Замок прозрачности"), Modifier.size(16.dp)) },
+                    modifier = Modifier.heightIn(min = 40.dp).coachTarget("layer:alpha"))
+                FilterChip(selected = p.clip, onClick = { vm.updateLayerProps(id) { it.copy(clip = !it.clip) } },
+                    label = { Text("Clip", style = MaterialTheme.typography.labelMedium) },
+                    leadingIcon = { Icon(Icons.Default.SubdirectoryArrowRight, L("Обтравочная маска"), Modifier.size(16.dp)) },
+                    modifier = Modifier.heightIn(min = 40.dp).coachTarget("layer:clip"))
             }
         }
         Sprint38LayerExtras(vm, id, isGroup, p)
@@ -3125,13 +3184,13 @@ private fun Sprint38LayerExtras(vm: MainViewModel, id: Int, isGroup: Boolean, p:
                 selected = muted,
                 enabled = !playing,
                 onClick = { vm.setMuted(id, !muted) },
-                label = { Text("Без звука", fontSize = 11.sp) },
-                modifier = Modifier.height(30.dp)
+                label = { Text("Без звука", fontSize = 12.sp) },
+                modifier = Modifier.heightIn(min = 36.dp)
             )
-            if (vm.videoWithoutSound(id)) Text("В видео нет звуковой дорожки", fontSize = 10.sp, color = hint)
+            if (vm.videoWithoutSound(id)) Text("В видео нет звуковой дорожки", fontSize = 12.sp, color = hint)
         }
         if (!vm.videoWithoutSound(id)) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Громкость", fontSize = 11.sp, modifier = Modifier.width(68.dp))
+            Text("Громкость", fontSize = 12.sp, modifier = Modifier.width(68.dp))
             androidx.compose.material3.Slider(
                 value = vol.coerceIn(0f, 1f),
                 onValueChange = { vol = it; vm.setVolumeKey(id, it) },
@@ -3139,28 +3198,28 @@ private fun Sprint38LayerExtras(vm: MainViewModel, id: Int, isGroup: Boolean, p:
                 valueRange = 0f..1f,
                 modifier = Modifier.weight(1f).height(28.dp)
             )
-            Text("${(vol * 100f).roundToInt()}%", fontSize = 11.sp, modifier = Modifier.width(38.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+            Text("${(vol * 100f).roundToInt()}%", fontSize = 12.sp, modifier = Modifier.width(38.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
         }
         if (kind == com.vibetoon.domain.project.MediaKind.AUDIO) return
     }
     when (kind) {
         com.vibetoon.domain.project.MediaKind.PATH -> {
-            Text("Слой-путь: не рисуется и не экспортируется. Прикрепите слои к пути в их свойствах; трансформация пути двигает их вместе с ним.", fontSize = 10.sp, color = hint)
+            Text("Слой-путь: не рисуется и не экспортируется. Прикрепите слои к пути в их свойствах; трансформация пути двигает их вместе с ним.", fontSize = 12.sp, color = hint)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = pathDraw, enabled = !playing, onClick = { vm.setPathDraw(!pathDraw) }, label = { Text("Нарисовать путь", fontSize = 11.sp) },
-                    leadingIcon = { Icon(Icons.Default.Gesture, null, modifier = Modifier.size(14.dp)) }, modifier = Modifier.height(30.dp))
+                FilterChip(selected = pathDraw, enabled = !playing, onClick = { vm.setPathDraw(!pathDraw) }, label = { Text("Нарисовать путь", fontSize = 12.sp) },
+                    leadingIcon = { Icon(Icons.Default.Gesture, null, modifier = Modifier.size(14.dp)) }, modifier = Modifier.heightIn(min = 36.dp))
                 for ((key, title) in listOf("line" to "Линия", "arc" to "Дуга", "wave" to "Волна", "circle" to "Круг"))
-                    OutlinedButton(onClick = { vm.setPathPreset(key) }, enabled = !playing, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text(title, fontSize = 11.sp) }
+                    OutlinedButton(onClick = { vm.setPathPreset(key) }, enabled = !playing, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text(title, fontSize = 12.sp) }
             }
             return
         }
         com.vibetoon.domain.project.MediaKind.BONES -> {
             val (own, free) = remember(bones, id) { vm.boneLayerCounts(id) }
-            Text("Слой костей: хозяин скелета. Сдвиг, поворот и масштаб слоя двигают все его кости и привязанные к ним слои; глаз скрывает кости на холсте.", fontSize = 10.sp, color = hint)
-            Text("Костей в слое: $own", fontSize = 11.sp)
+            Text("Слой костей: хозяин скелета. Сдвиг, поворот и масштаб слоя двигают все его кости и привязанные к ним слои; глаз скрывает кости на холсте.", fontSize = 12.sp, color = hint)
+            Text("Костей в слое: $own", fontSize = 12.sp)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.editBoneLayer(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("Кости этого слоя", fontSize = 11.sp) }
-                if (free > 0) OutlinedButton(onClick = { vm.adoptFreeBones(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("Собрать свободные кости ($free)", fontSize = 11.sp) }
+                OutlinedButton(onClick = { vm.editBoneLayer(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("Кости этого слоя", fontSize = 12.sp) }
+                if (free > 0) OutlinedButton(onClick = { vm.adoptFreeBones(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("Собрать свободные кости ($free)", fontSize = 12.sp) }
             }
             return
         }
@@ -3170,22 +3229,22 @@ private fun Sprint38LayerExtras(vm: MainViewModel, id: Int, isGroup: Boolean, p:
     // слой-маска: подсказка и переход к цели
     val target = vm.maskTargetOf(id)
     if (target != null) {
-        Text("Маска слоя «${vm.layerName(target)}»: сама не рисуется. Ластик скрывает слой, кисть возвращает (с инверсией - наоборот).", fontSize = 10.sp, color = hint)
-        OutlinedButton(onClick = { vm.selectLayer(target) }, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("К слою", fontSize = 11.sp) }
+        Text("Маска слоя «${vm.layerName(target)}»: сама не рисуется. Ластик скрывает слой, кисть возвращает (с инверсией - наоборот).", fontSize = 12.sp, color = hint)
+        OutlinedButton(onClick = { vm.selectLayer(target) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("К слою", fontSize = 12.sp) }
         return
     }
     // маска слоя
     val mask = if (p.mask >= 0) p.mask else null
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (mask == null) {
-            OutlinedButton(onClick = { vm.addLayerMask(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("Добавить маску слоя", fontSize = 11.sp) }
-            OutlinedButton(onClick = { vm.maskFromLayerAbove(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("Маска из слоя выше", fontSize = 11.sp) }
+            OutlinedButton(onClick = { vm.addLayerMask(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("Добавить маску слоя", fontSize = 12.sp) }
+            OutlinedButton(onClick = { vm.maskFromLayerAbove(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("Маска из слоя выше", fontSize = 12.sp) }
         } else {
-            FilterChip(selected = !p.maskOff, enabled = !playing, onClick = { vm.setMaskEnabled(id, p.maskOff) }, label = { Text("Маска", fontSize = 11.sp) }, modifier = Modifier.height(30.dp))
-            FilterChip(selected = p.maskInvert, enabled = !playing, onClick = { vm.setMaskInvert(id, !p.maskInvert) }, label = { Text("Инверсия", fontSize = 11.sp) }, modifier = Modifier.height(30.dp))
-            OutlinedButton(onClick = { vm.selectLayer(mask) }, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("Править маску", fontSize = 11.sp) }
-            OutlinedButton(onClick = { vm.unlinkMask(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("Отвязать", fontSize = 11.sp) }
-            OutlinedButton(onClick = { vm.deleteMask(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("Удалить маску слоя", fontSize = 11.sp) }
+            FilterChip(selected = !p.maskOff, enabled = !playing, onClick = { vm.setMaskEnabled(id, p.maskOff) }, label = { Text("Маска", fontSize = 12.sp) }, modifier = Modifier.heightIn(min = 36.dp))
+            FilterChip(selected = p.maskInvert, enabled = !playing, onClick = { vm.setMaskInvert(id, !p.maskInvert) }, label = { Text("Инверсия", fontSize = 12.sp) }, modifier = Modifier.heightIn(min = 36.dp))
+            OutlinedButton(onClick = { vm.selectLayer(mask) }, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("Править маску", fontSize = 12.sp) }
+            OutlinedButton(onClick = { vm.unlinkMask(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("Отвязать", fontSize = 12.sp) }
+            OutlinedButton(onClick = { vm.deleteMask(id) }, enabled = !playing, contentPadding = pad, modifier = Modifier.heightIn(min = 36.dp)) { Text("Удалить маску слоя", fontSize = 12.sp) }
         }
     }
     if (isGroup) return
@@ -3378,7 +3437,7 @@ private fun BoneInspector(vm: MainViewModel, bone: com.vibetoon.domain.project.B
 @Composable
 private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     val all = remember { vm.assetLibrary() }
-    val hidden = remember { vm.assetServiceCount() }
+    var query by remember { mutableStateOf("") }
     var folders by remember { mutableStateOf(vm.libraryFolders()) }
     var showUnused by remember { mutableStateOf(false) }
     var folder by remember { mutableStateOf<com.vibetoon.domain.project.AssetCatalog.Type?>(null) }
@@ -3390,11 +3449,11 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     fun toast(ru: String) = android.widget.Toast.makeText(ctx, com.vibetoon.ui.i18n.translate(ctx, lang, ru), android.widget.Toast.LENGTH_SHORT).show()
     fun save(next: com.vibetoon.domain.project.LibraryFolders) { if (vm.saveLibraryFolders(next)) folders = next else toast("Не удалось сохранить папки библиотеки") }
     val uf = userFolder
-    val assets = when {
+    val assets = (when {
         uf != null -> folders.filesIn(uf).toSet().let { inF -> all.filter { it.file in inF } }
         folder == null -> all
         else -> com.vibetoon.domain.project.AssetCatalog.folder(all, folder!!)
-    }
+    }).filter { com.vibetoon.domain.project.ProjectListMath.matches(query, it.title) }
     val inProject = assets.filter { it.kind == com.vibetoon.domain.project.AssetCatalog.Kind.IN_PROJECT }
     val unused = assets.filter { it.kind == com.vibetoon.domain.project.AssetCatalog.Kind.UNUSED }
     val typeFolders = listOf(
@@ -3410,11 +3469,18 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     var elementsTab by remember { mutableStateOf(false) }
     val elements by vm.elementList.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshElementList() }
-    com.vibetoon.ui.motion.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Библиотека ассетов") },
-        text = {
-            androidx.compose.foundation.lazy.LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val shownElements = elements.filter { com.vibetoon.domain.project.ProjectListMath.matches(query, it.meta.name) }
+    val columns = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 2 else 3
+    AdaptiveDialog(onDismissRequest = onDismiss, title = "Библиотека ассетов", maxWidth = 760.dp, scrollable = false,
+        buttons = { Button(onClick = onDismiss) { Text("Готово") } }
+    ) {
+        StudioHint("Файлы проекта и готовые элементы. Нажмите на объект, чтобы добавить его на холст.")
+        androidx.compose.material3.OutlinedTextField(query, { query = it }, singleLine = true,
+            placeholder = { Text("Поиск файлов и элементов") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Default.Close, L("Закрыть")) } },
+            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item {
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for ((t, title) in typeFolders) {
@@ -3428,14 +3494,16 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                         for (name in folders.names) {
                             val n = folders.filesIn(name).count { f -> all.any { it.file == f } }
                             Box {
-                                androidx.compose.material3.FilterChip(selected = userFolder == name, onClick = { userFolder = name; folder = null },
+                                androidx.compose.material3.FilterChip(selected = userFolder == name, onClick = { userFolder = name; folder = null; elementsTab = false },
                                     leadingIcon = { Icon(Icons.Default.Folder, null, Modifier.size(16.dp)) },
-                                    label = { Text("$name ($n)", fontSize = 12.sp, maxLines = 1, modifier = Modifier.combinedClickable(onClick = { userFolder = name; folder = null }, onLongClick = { folderMenu = name })) })
+                                    label = { Text("$name ($n)", fontSize = 12.sp, maxLines = 1, modifier = Modifier.combinedClickable(onClick = { userFolder = name; folder = null; elementsTab = false }, onLongClick = { folderMenu = name })) })
                                 DropdownMenu(expanded = folderMenu == name, onDismissRequest = { folderMenu = null }) {
-                                    DropdownMenuItem(text = { Text("Переименовать") }, onClick = { folderMenu = null; nameDialog = name })
-                                    DropdownMenuItem(text = { Text("Удалить папку (файлы останутся)") }, onClick = {
+                                    StudioMenuHeading(name)
+                                    StudioMenuItem("Переименовать", Icons.Default.Edit) { folderMenu = null; nameDialog = name }
+                                    HorizontalDivider()
+                                    StudioMenuItem("Удалить папку (файлы останутся)", Icons.Default.DeleteOutline, destructive = true) {
                                         folderMenu = null; save(folders.delete(name)); if (userFolder == name) userFolder = null
-                                    })
+                                    }
                                 }
                             }
                         }
@@ -3443,10 +3511,9 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     }
                 }
                 if (elementsTab) {
-                    item { Text("Элемент вставляется отдельной группой с новыми id; повторная вставка даёт независимую копию. Отмена - одним Undo.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    if (elements.isEmpty()) item { Text("Элементов пока нет: создайте их на главном экране, раздел «Элементы»") }
-                    items(elements.size) { i ->
-                        val e = elements[i]
+                    if (shownElements.isEmpty()) item { StudioEmptyState(Icons.Default.Layers, if (query.isBlank()) "Элементов пока нет" else "Ничего не найдено", "Создайте элемент в разделе «Элементы» на главном экране.") }
+                    items(shownElements.size) { i ->
+                        val e = shownElements[i]
                         Row(Modifier.fillMaxWidth().clickable { vm.insertElement(e.meta.id); onDismiss() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             // 0.8.33: превью элемента (уменьшенное, из кэша); заглушка - только если файла превью нет
                             val thumbKey = com.vibetoon.domain.element.ElementThumbs.key(e.meta.id, e.previewStamp)
@@ -3472,23 +3539,20 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                 } else {
                 if (uf != null) item { Text("Долгое нажатие на папку - переименовать или удалить; на файл - переложить", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else if (folders.names.isNotEmpty()) item { Text("Долгое нажатие на файл - положить в папку", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (assets.isEmpty()) item { Text(if (uf != null) "Папка пуста: долгое нажатие на файл в другой папке кладёт его сюда" else "Пока пусто: импортированные картинки, видео, аудио и рисунки слоёв появятся здесь") }
+                if (assets.isEmpty()) item { StudioEmptyState(Icons.Default.PhotoLibrary, if (query.isNotBlank()) "Ничего не найдено" else "Здесь пока пусто", if (uf != null) "Папка пуста: долгое нажатие на файл в другой папке кладёт его сюда" else "Импортированные картинки, видео и аудио появятся здесь.") }
                 if (inProject.isNotEmpty()) item { Text("В проекте", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
                 // спринт 55: строки по 3 считаются один раз, а не заново для каждой строки (было O(n²) на прокрутке)
-                val projectRows = inProject.chunked(3)
-                items(projectRows.size) { i -> AssetRow(vm, projectRows[i], folders, pick, move) }
+                val projectRows = inProject.chunked(columns)
+                items(projectRows.size) { i -> AssetRow(vm, projectRows[i], folders, pick, move, columns) }
                 if (unused.isNotEmpty()) item {
                     androidx.compose.material3.TextButton(onClick = { showUnused = !showUnused }) {
                         Text(if (showUnused) "Скрыть файлы удалённых слоёв (${unused.size})" else "Файлы удалённых слоёв (${unused.size})", fontSize = 12.sp)
                     }
                 }
-                if (showUnused) { val unusedRows = unused.chunked(3); items(unusedRows.size) { i -> AssetRow(vm, unusedRows[i], folders, pick, move) } }
-                if (hidden > 0) item { Text("Скрыто служебных файлов (кэш миниатюр, Liquify, кадры анимации): $hidden", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (showUnused) { val unusedRows = unused.chunked(columns); items(unusedRows.size) { i -> AssetRow(vm, unusedRows[i], folders, pick, move, columns) } }
                 }
-            }
-        },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Закрыть") } }
-    )
+        }
+    }
     nameDialog?.let { old ->
         var text by remember(old) { mutableStateOf(old) }
         com.vibetoon.ui.motion.AlertDialog(
@@ -3501,7 +3565,7 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                     if (next == null) toast("Пустое название или такая папка уже есть")
                     else {
                         save(next); nameDialog = null
-                        if (old.isEmpty()) { userFolder = next.names.last(); folder = null }
+                        if (old.isEmpty()) { userFolder = next.names.last(); folder = null; elementsTab = false }
                         else if (userFolder == old) userFolder = com.vibetoon.domain.project.LibraryFolders.clean(text)
                     }
                 }) { Text("Готово") }
@@ -3515,38 +3579,49 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun AssetRow(
     vm: MainViewModel, row: List<com.vibetoon.domain.project.AssetCatalog.Entry>, folders: com.vibetoon.domain.project.LibraryFolders,
-    onPick: (String) -> Unit, onMove: (String, String?) -> Unit
+    onPick: (String) -> Unit, onMove: (String, String?) -> Unit, columns: Int = 3
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         for (e in row) {
             val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, e.rel) { value = vm.assetThumb(e.rel) }
             var menu by remember(e.file) { mutableStateOf(false) }
             val inFolder = folders.folderOf(e.file)
-            Column(
-                Modifier.width(84.dp).clip(RoundedCornerShape(8.dp)).combinedClickable(onClick = { onPick(e.rel) }, onLongClick = { menu = true }).padding(2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(Modifier.size(76.dp).background(androidx.compose.ui.graphics.Color(0xFFEFEFEF), RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
-                    val t = thumb
-                    if (t != null) androidx.compose.foundation.Image(t, com.vibetoon.ui.i18n.L(e.title), Modifier.size(72.dp))
-                    else when (e.type) {
-                        com.vibetoon.domain.project.AssetCatalog.Type.AUDIO -> Icon(Icons.Default.MusicNote, L("Аудио"), Modifier.size(36.dp))
-                        com.vibetoon.domain.project.AssetCatalog.Type.PSD -> Text("PSD", fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                        else -> Text("…", fontSize = 12.sp)
+            Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))) {
+                Column(Modifier.combinedClickable(onClick = { onPick(e.rel) }, onLongClick = { menu = true })) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                        val t = thumb
+                        if (t != null) androidx.compose.foundation.Image(t, null, Modifier.fillMaxSize().padding(8.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                        else when (e.type) {
+                            com.vibetoon.domain.project.AssetCatalog.Type.AUDIO -> Icon(Icons.Default.MusicNote, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                            com.vibetoon.domain.project.AssetCatalog.Type.PSD -> Text("PSD", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            else -> Icon(Icons.Default.Image, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (e.type == com.vibetoon.domain.project.AssetCatalog.Type.VIDEO) Icon(Icons.Default.PlayArrow, L("Видео"), Modifier.align(Alignment.BottomEnd).padding(8.dp).size(20.dp))
+                        if (inFolder != null) Icon(Icons.Default.Folder, L(inFolder), Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp))
                     }
-                    if (e.type == com.vibetoon.domain.project.AssetCatalog.Type.VIDEO) Icon(Icons.Default.PlayArrow, L("Видео"), Modifier.align(Alignment.BottomEnd).size(18.dp))
-                    if (inFolder != null) Icon(Icons.Default.Folder, com.vibetoon.ui.i18n.L(inFolder), Modifier.align(Alignment.TopEnd).size(14.dp))
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (folders.names.isEmpty()) DropdownMenuItem(text = { Text("Сначала создайте папку: «+ Папка»") }, onClick = { menu = false }, enabled = false)
-                        for (name in folders.names) DropdownMenuItem(
-                            text = { Text(if (name == inFolder) "✓ $name" else name, maxLines = 1) },
-                            onClick = { menu = false; if (name != inFolder) onMove(e.file, name) })
-                        if (inFolder != null) DropdownMenuItem(text = { Text("Убрать из папки") }, onClick = { menu = false; onMove(e.file, null) })
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(e.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Box {
+                            IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, L("Действия"), Modifier.size(18.dp)) }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                StudioMenuItem("Добавить", Icons.Default.Add) { menu = false; onPick(e.rel) }
+                                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                                StudioMenuHeading("Переместить в папку")
+                                if (folders.names.isEmpty()) StudioMenuItem("Сначала создайте папку: «+ Папка»", enabled = false) { menu = false }
+                                for (name in folders.names) StudioMenuItem(name, Icons.Default.Folder, selected = name == inFolder) {
+                                    menu = false; if (name != inFolder) onMove(e.file, name)
+                                }
+                                if (inFolder != null) StudioMenuItem("Убрать из папки", Icons.Default.FolderOff) { menu = false; onMove(e.file, null) }
+                            }
+                        }
                     }
                 }
-                Text(e.title, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
+        repeat((columns - row.size).coerceAtLeast(0)) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
     }
 }
 

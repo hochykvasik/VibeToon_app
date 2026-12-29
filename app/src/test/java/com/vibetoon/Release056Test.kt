@@ -210,8 +210,9 @@ class Release056Test {
     @Test fun timelineSettingsHaveThePullSwitch() {
         val tl = kt("ui/timeline/TimelinePanel.kt")
         val dlg = body(tl, "private fun TimelineSettingsDialog(", ") {")
-        assertTrue(dlg.contains("Text(\"Подтягивать следующие рисунки при укорочении\""))
-        assertTrue(dlg.contains("onCheckedChange = { pull = it; onPull(it) }"))
+        assertTrue(dlg.contains("StudioSwitchRow(\"Подтягивать следующие рисунки при укорочении\""))
+        assertTrue(dlg.contains("pull = it; onPull(it)"))
+        assertTrue(kt("ui/shell/StudioUi.kt").contains("role = Role.Switch, onValueChange = onCheckedChange"))
         assertTrue(tl.contains("pull0: Boolean = framePullPref()"))
         assertTrue(body(tl, "private fun framePullWriter(").contains("putBoolean(com.vibetoon.domain.project.FrameRipple.PREF_PULL, on)"))
         assertTrue(body(tl, "private fun framePullPref(").contains("FrameRipple.PULL_DEFAULT"))
@@ -320,7 +321,10 @@ class Release056Test {
         }
         // общий AlertDialog - обычное окно Dialog (снимается сразу, без анимации листа)
         val alert = kt("ui/motion/AlertDialog.kt")
-        assertTrue(alert.contains("androidx.compose.material3.AlertDialog("))
+        assertTrue(alert.contains("Dialog(onDismissRequest"))
+        assertTrue(alert.contains("StudioDialogSurface("))
+        assertTrue(alert.contains("dismissOnBackPress = properties.dismissOnBackPress"))
+        assertTrue(alert.contains("dismissOnClickOutside = properties.dismissOnClickOutside"))
         assertFalse(alert.contains("ModalBottomSheet"))
     }
 

@@ -66,42 +66,57 @@ private val Pink = Color(0xFFE8658A)
 @Composable
 fun EffectLibraryDialog(onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     var cat by remember { mutableStateOf<EffectCategory?>(null) }
+    val scheme = MaterialTheme.colorScheme
+    val gutter = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 16.dp else 24.dp
     Dialog(onDismissRequest = onDismiss, properties = com.vibetoon.ui.shell.fullWindowDialogProperties()) {
-        com.vibetoon.ui.shell.FullWindowDialogSetup()   // спринт 41: окно ровно по экрану, отступы - от вставок
-        Surface(Modifier.fillMaxSize().motionAppear(), color = Navy) {
+        com.vibetoon.ui.shell.FullWindowDialogSetup()
+        Surface(Modifier.fillMaxSize().motionAppear(), color = scheme.background, contentColor = scheme.onBackground) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, com.vibetoon.ui.i18n.L("Назад"), tint = Color.White) }
-                    Text("Библиотека эффектов", color = Color.White, fontSize = 19.sp, modifier = Modifier.padding(start = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, com.vibetoon.ui.i18n.L("Назад")) }
+                    Text("Библиотека эффектов", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2)
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = gutter, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = cat == null, onClick = { cat = null }, label = { Text("Все") })
                     for (c in EffectCategory.values()) FilterChip(selected = cat == c, onClick = { cat = c }, label = { Text(c.title) })
                 }
                 val items = EffectMath.DEFS.filter { cat == null || it.category == cat }
-                // спринт 41: колонки по реальной ширине окна - на телефоне 2-3 карточки, на планшете больше, без обрезки
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(104.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                    columns = GridCells.Adaptive(156.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(start = gutter, end = gutter, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(items, key = { it.type }) { d -> FxCard(d) { onPick(d.type) } }
                 }
             }
-            com.vibetoon.ui.shell.GlassNoticeHost()   // 0.8.38: уведомление о стекле поверх окна библиотеки
+            com.vibetoon.ui.shell.GlassNoticeHost()
         }
     }
 }
 
 @Composable
 private fun FxCard(d: FxDef, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(Card)) {
-            Canvas(Modifier.fillMaxSize()) { preview(d.type) }
+    val shape = RoundedCornerShape(18.dp)
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))) {
+        Column(Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1.35f).padding(10.dp).clip(RoundedCornerShape(12.dp)).background(Card)) {
+                Canvas(Modifier.fillMaxSize()) { preview(d.type) }
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(d.title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                    minLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(d.subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Text(d.title, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-        Text(d.subtitle, color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -1315,12 +1315,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             saveJob?.cancel()
             val id = projectId
             if (id != null) {
-                resetCamera()
-                selectLayer(null)
-                delay(250)   // дать GL нарисовать кадр без рамки выделения
-                ThumbnailCapture.capture(RenderHost.view, canvasW, canvasH, projects.thumbnailFile(id))
                 // спринт 63: раньше выход молча отменялся - теперь окно с причиной и путями (повтор, копия, выход без правок)
                 if (!saveNow()) { closing = false; blockClose(lastSaveCause, done); return@launch }
+                // Снимаем тот же кадр, что открыт в редакторе, без смещения от панелей и камеры вида.
+                scene?.let { frame ->
+                    ThumbnailCapture.capture(frame.canvasWidth, frame.canvasHeight, projects.thumbnailFile(id)) { w, h ->
+                        captureNowStats(frame, false, w, h)
+                    }
+                }
             }
             finishClose(done)
         }
@@ -23959,7 +23961,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // 0.5.5 (аудит): «Авто» дошло до 50% - один раз за проект понятная подсказка, что делать
                     if (com.vibetoon.domain.render.PlaybackProxy.loadHintDue(playAuto.scale, projectId, playLoadHintFor)) {
                         playLoadHintFor = projectId
-                        _state.value = UiState.Message("Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
+                        _state.value = UiState.Message("Play тяжёлый для этого устройства: показ снижен до 50%, пауза и экспорт - в полном качестве. Быстрее: «Воспроизводить только текущую сцену» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
                     }
                 }
                 // 0.8.39: Play всё равно отстаёт - тяжёлые эффекты превью упрощаются, затем скрываются (FxBudget)
@@ -23969,7 +23971,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.vibetoon.domain.render.PlaybackProxy.fixedLagHintDue(playProxyMode, projectId, playFixedHintFor)) {
                     playFixedHintFor = projectId
                     Log.i("VT/Anim", "play lags at fixed ${playProxyMode.code}%")
-                    _state.value = UiState.Message("Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Play только в текущей сцене» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
+                    _state.value = UiState.Message("Play отстаёт даже при уменьшенном «Разрешении при Play»: пауза и экспорт - в полном качестве. Быстрее: «Воспроизводить только текущую сцену» (окно «Сцены»), меньше слоёв с эффектами, «Облегчённо при Play» у кальки")
                 }
                 heldSince = if (f == shown && target != shown && !ready) (if (heldSince < 0) frameTimeNanos else heldSince) else -1L
                 if (f != shown) {

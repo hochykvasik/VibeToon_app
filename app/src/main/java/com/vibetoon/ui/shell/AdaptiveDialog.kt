@@ -45,9 +45,7 @@ fun AdaptiveDialog(
     maxWidth: Dp = 560.dp,
     buttons: (@Composable RowScope.() -> Unit)? = null,
     scrollable: Boolean = true,
-    /** 0.3.2: кнопки справа от заголовка (экономят строку кнопок внизу на низком экране). */
     headerActions: (@Composable RowScope.() -> Unit)? = null,
-    /** 0.3.2: слой поверх всего окна диалога (подсказки урока: у диалога своё окно, подсветка редактора его не видит). */
     overlay: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -56,43 +54,31 @@ fun AdaptiveDialog(
         val glass = rememberGlassSpec()
         GlassWindowSetup(glass)
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            Modifier.fillMaxSize()
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismissRequest)
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .imePadding()
-                .padding(12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp,
-                // 0.8.33: со стеклом - полупрозрачная заливка темы поверх размытия (текст и значки - резкие, в самом окне)
-                color = MaterialTheme.colorScheme.surface.copy(alpha = glass.fillAlpha),
-                // 0.8.35: цвет содержимого - явно onSurface. Заливка с альфой - не цвет схемы, и contentColorFor отдавал
-                // LocalContentColor снаружи (по умолчанию чёрный): чёрный текст на тёмном стекле (см. Glass)
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.widthIn(max = minOf(maxWidth, this.maxWidth)).fillMaxWidth()
-                    .heightIn(max = this.maxHeight)
-                    // тап по самому окну не закрывает его
-                    .clickable(remember { MutableInteractionSource() }, indication = null) { }
+            BoxWithConstraints(
+                Modifier.fillMaxSize()
+                    .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismissRequest)
+                    .windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)) {
-                    if (headerActions == null) Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
-                    else Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, modifier = Modifier.weight(1f))
-                        headerActions()
-                    }
-                    val body = Modifier.weight(1f, fill = false).fillMaxWidth()
-                    Column(if (scrollable) body.verticalScroll(rememberScrollState()) else body, verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-                    if (buttons != null) Row(
-                        Modifier.fillMaxWidth().padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically
-                    ) { buttons() }
-                }
+                StudioDialogSurface(
+                    modifier = Modifier.widthIn(max = minOf(maxWidth, this.maxWidth)).fillMaxWidth()
+                        .heightIn(max = this.maxHeight)
+                        .clickable(remember { MutableInteractionSource() }, indication = null) {},
+                    title = { Text(title) },
+                    onClose = if (headerActions == null) onDismissRequest else null,
+                    headerActions = headerActions,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = maxOf(0.97f, glass.fillAlpha)),
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    scrollable = scrollable,
+                    footer = if (buttons != null) { {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically) { buttons() }
+                    } } else null,
+                    content = content
+                )
             }
-        }
-        overlay?.invoke()
-        GlassNoticeHost()   // 0.8.38: уведомление о стекле - поверх этого окна, если оно верхнее
+            overlay?.invoke()
+            GlassNoticeHost()
         }
     }
 }

@@ -142,7 +142,8 @@ class Release0836Test {
         assertTrue(rt.contains("currentThermalStatus"))
         assertTrue(rt.contains("isPowerSaveMode"))
         // плавающая панель 2D-контроллера, «Рисование без панелей» и нижнее окно портрета - панели-стекло
-        assertTrue(src("ui/ParamPadOverlay.kt").contains("glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL)"))
+        assertTrue(src("ui/ParamPadOverlay.kt").contains("StudioFloatingSurface("))
+        assertTrue(src("ui/shell/StudioFloatingSurface.kt").contains("glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.FLOATING_PANEL)"))
         val clean = src("ui/shell/CleanDrawOverlay.kt")
         assertEquals(3, Regex("glassPanelColor\\(com\\.vibetoon\\.domain\\.ui\\.GlassSurfacePolicy\\.Preset\\.FLOATING_PANEL\\)").findAll(clean).count())
         assertTrue(src("ui/shell/EditorShell.kt").contains("glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.BOTTOM_INSPECTOR)"))

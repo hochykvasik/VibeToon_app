@@ -25,21 +25,23 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -51,10 +53,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.vibetoon.ui.motion.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -71,7 +74,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +91,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibetoon.domain.project.ProjectMath
 import com.vibetoon.domain.project.ProjectMeta
 import com.vibetoon.ui.AppViewModel
-import kotlinx.coroutines.launch
+import com.vibetoon.ui.i18n.L
 
 /**
  * Библиотека проектов (ландшафт): сверху панель «+ Создать», Импорт, Экспорт, Справка, Новая папка;
@@ -108,7 +111,6 @@ fun ProjectsScreen(app: AppViewModel) {
     val manual by app.manualOrder.collectAsStateWithLifecycle()
     /** Открытая папка (отдельная вкладка библиотеки); пусто - корень «Мои работы». */
     var folder by remember { mutableStateOf("") }
-    var sortMenu by remember { mutableStateOf(false) }
     var exportMenu by remember { mutableStateOf(false) }
     var newFolder by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<List<String>?>(null) }
@@ -289,14 +291,7 @@ fun ProjectsScreen(app: AppViewModel) {
     var deleting by remember { mutableStateOf<ProjectMeta?>(null) }
     var article by remember { mutableStateOf<Tutorial?>(null) }
     val snack = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     androidx.compose.runtime.LaunchedEffect(Unit) { app.note.collect { m -> snack.currentSnackbarData?.dismiss(); snack.showSnackbar(m) } }
-    val stub: (String) -> Unit = { what ->
-        scope.launch {
-            snack.currentSnackbarData?.dismiss()
-            snack.showSnackbar("$what — в разработке")
-        }
-    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snack) { data -> androidx.compose.material3.Snackbar { Text(data.visuals.message) } } },
@@ -304,203 +299,222 @@ fun ProjectsScreen(app: AppViewModel) {
         containerColor = MaterialTheme.colorScheme.background
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            // 2-й этап: разделы главного экрана «Проекты» и «Элементы» (глобальная библиотека)
             val mainTab by app.mainTab.collectAsStateWithLifecycle()
-            MainTabRow(mainTab) { app.setMainTab(it); selected = emptySet() }
-            if (mainTab == com.vibetoon.domain.element.MainTabs.ELEMENTS) ElementsPane(app, allProjects)
-            else Column(Modifier.fillMaxSize()) {
-            // спринт 61: строка действий не сжимает кнопки - они полного размера в полосе с прокруткой (ActionBarLayout)
-            val leftHanded = com.vibetoon.ui.theme.LocalAppSettings.current?.leftHanded == true
-            val barFade = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val inlineSearch = com.vibetoon.domain.ui.ActionBarLayout.inlineSearch(maxWidth.value)
-            val barW = (maxWidth - 24.dp).coerceAtLeast(0.dp)
-            Column {
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            var learning by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            var hideTip by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            val startTour = { app.startLesson(WELCOME_TOUR.coachSession()) }
+            androidx.activity.compose.BackHandler(enabled = learning) { learning = false }
+            MainTabRow(mainTab, learning,
+                onTab = { learning = false; app.setMainTab(it); selected = emptySet() },
+                onLearn = { learning = true; selected = emptySet() }) {
+                IconButton(onClick = { showSettings = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.Settings, L("Настройки"))
+                }
+            }
+            if (learning) {
+                Column(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 1120.dp).fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                    LessonBanner(onStart = startTour)
+                    TutorialRow(onOpen = { article = it })
+                }
+            } else if (mainTab == com.vibetoon.domain.element.MainTabs.ELEMENTS) ElementsPane(app, allProjects)
+            else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val leftHanded = com.vibetoon.ui.theme.LocalAppSettings.current?.leftHanded == true
+                val compact = maxWidth < 600.dp
+                val short = maxHeight < 400.dp
+                val inset = if (compact || short) 16.dp else 36.dp
+                val bodyWidth = (maxWidth - inset * 2).coerceIn(0.dp, 1080.dp)
+                val inlineSearch = bodyWidth >= 460.dp && !short
+                val barW = (bodyWidth - 24.dp).coerceAtLeast(0.dp)
+                val barFade = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
+                Column(Modifier.width(bodyWidth).align(Alignment.TopCenter)) {
                     if (selected.isNotEmpty()) {
-                        // спринт 46: режим выделения (долгое нажатие): перенос в папку и удаление нескольких проектов
-                        val acts = buildList<@Composable () -> Unit> {
-                            add { TextButton({ selected = selected + shown.map { it.id } }) { Text("Выбрать все", maxLines = 1, softWrap = false) } }
-                            add { TextButton({ moving = selected.toList() }) {
-                                Icon(Icons.Default.Folder, null, Modifier.size(18.dp)); Text("В папку", Modifier.padding(start = 4.dp), maxLines = 1, softWrap = false)
-                            } }
-                            // спринт 47: внутри папки - сразу вынести выбранные проекты в «Мои работы»
-                            if (folder.isNotEmpty()) add { TextButton({ app.moveToFolder(selected.toList(), ""); selected = emptySet() }) { Text("Убрать из папки", maxLines = 1, softWrap = false) } }
-                            add { TextButton({ deletingMany = selected.toList() }) {
-                                Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                                Text("Удалить", Modifier.padding(start = 4.dp), maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.error)
-                            } }
+                        Surface(color = barFade, shape = RoundedCornerShape(12.dp)) {
+                            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                // спринт 46: режим выделения (долгое нажатие): перенос в папку и удаление нескольких проектов
+                                val acts = buildList<@Composable () -> Unit> {
+                                    add { TextButton({ selected = selected + shown.map { it.id } }) { Text("Выбрать все", maxLines = 1, softWrap = false) } }
+                                    add { TextButton({ moving = selected.toList() }) {
+                                        Icon(Icons.Default.Folder, null, Modifier.size(18.dp)); Text("В папку", Modifier.padding(start = 4.dp), maxLines = 1, softWrap = false)
+                                    } }
+                                    // спринт 47: внутри папки - сразу вынести выбранные проекты в «Мои работы»
+                                    if (folder.isNotEmpty()) add { TextButton({ app.moveToFolder(selected.toList(), ""); selected = emptySet() }) { Text("Убрать из папки", maxLines = 1, softWrap = false) } }
+                                    add { TextButton({ deletingMany = selected.toList() }) {
+                                        Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                                        Text("Удалить", Modifier.padding(start = 4.dp), maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.error)
+                                    } }
+                                }
+                                // подписи кнопок шире значков: считаем по ~110 dp на кнопку, заголовок «Выбрано: N» - со «…»
+                                val plan = com.vibetoon.domain.ui.ActionBarLayout.plan(barW.value - 48f, acts.size, hasTitle = true, leftHanded = leftHanded, buttonDp = 110f)
+                                val close: @Composable () -> Unit = { IconButton(onClick = { selected = emptySet() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Снять выделение")) } }
+                                val title: @Composable () -> Unit = {
+                                    Text(com.vibetoon.ui.i18n.L("Выбрано: ${selected.size}"), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.width(plan.titleDp.dp))
+                                }
+                                val strip: @Composable () -> Unit = { com.vibetoon.ui.shell.ActionStrip(plan.stripDp.dp, plan.mirrored, acts, fade = barFade) }
+                                if (plan.mirrored) { strip(); title(); close() } else { close(); title(); strip() }
+                            }
                         }
-                        // подписи кнопок шире значков: считаем по ~110 dp на кнопку, заголовок «Выбрано: N» - со «…»
-                        val plan = com.vibetoon.domain.ui.ActionBarLayout.plan(barW.value - 48f, acts.size, hasTitle = true, leftHanded = leftHanded, buttonDp = 110f)
-                        val close: @Composable () -> Unit = { IconButton(onClick = { selected = emptySet() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Close, com.vibetoon.ui.i18n.L("Снять выделение")) } }
-                        val title: @Composable () -> Unit = {
-                            Text(com.vibetoon.ui.i18n.L("Выбрано: ${selected.size}"), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.width(plan.titleDp.dp))
-                        }
-                        val strip: @Composable () -> Unit = { com.vibetoon.ui.shell.ActionStrip(plan.stripDp.dp, plan.mirrored, acts, fade = barFade) }
-                        if (plan.mirrored) { strip(); title(); close() } else { close(); title(); strip() }
                     } else {
-                        val acts = buildList<@Composable () -> Unit> {
-                            add { IconButton(onClick = { showNew = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, com.vibetoon.ui.i18n.L("Создать проект")) } }
-                            if (searchOn && inlineSearch) add {
-                                androidx.compose.material3.OutlinedTextField(
-                                    query, { query = it }, singleLine = true, placeholder = { Text("Поиск") },
-                                    modifier = Modifier.width(220.dp).height(52.dp)
+                        val actions: @Composable () -> Unit = {
+                            GalleryButton("Импорт", { importLauncher.launch(arrayOf("*/*")) }, false, Icons.Default.Download)
+                            GalleryButton("Новый проект", { showNew = true }, icon = Icons.Default.Add)
+                        }
+                        val extra: @Composable () -> Unit = {
+                            Box {
+                                var backups by remember { mutableStateOf(false) }
+                                IconButton(onClick = { backups = false; exportMenu = true }) { Icon(Icons.Default.MoreVert, L("Ещё")) }
+                                DropdownMenu(exportMenu, { exportMenu = false }, modifier = Modifier.widthIn(min = 260.dp, max = 320.dp)) {
+                                    if (backups) {
+                                        com.vibetoon.ui.shell.StudioMenuItem("Назад", Icons.AutoMirrored.Filled.ArrowBack) { backups = false }
+                                        HorizontalDivider()
+                                        com.vibetoon.ui.shell.StudioMenuHeading("Резервные копии")
+                                        for (p in allProjects) com.vibetoon.ui.shell.StudioMenuItem(p.name, Icons.Default.Upload) {
+                                            exportMenu = false; backupFor = p.id; exportLauncher.launch("${p.name}.tsproj")
+                                        }
+                                    } else {
+                                        com.vibetoon.ui.shell.StudioMenuHeading("Библиотека проектов")
+                                        com.vibetoon.ui.shell.StudioMenuItem("Создать папку", Icons.Default.CreateNewFolder) {
+                                            exportMenu = false; newFolder = true
+                                        }
+                                        com.vibetoon.ui.shell.StudioMenuItem("Резервные копии", Icons.Default.Upload, enabled = allProjects.isNotEmpty(), submenu = true) { backups = true }
+                                        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                                        com.vibetoon.ui.shell.StudioMenuItem("Справка", Icons.AutoMirrored.Filled.HelpOutline) { exportMenu = false; article = WELCOME_TOUR }
+                                        com.vibetoon.ui.shell.StudioMenuItem("Очистить кэш и лишние файлы", Icons.Default.CleaningServices) { exportMenu = false; app.cleanUp() }
+                                    }
+                                }
+                            }
+                        }
+                        if (compact && !short) {
+                            Text("Мои проекты", Modifier.padding(top = 16.dp, bottom = 10.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = if (compact || short) 4.dp else 28.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val plan = com.vibetoon.domain.ui.ActionBarLayout.plan(bodyWidth.value, 2, !compact && !short, leftHanded, buttonDp = 180f)
+                            val title: @Composable () -> Unit = {
+                                Text("Мои проекты", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.6).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            val strip: @Composable () -> Unit = {
+                                Row(Modifier.widthIn(max = plan.stripDp.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
+                            }
+                            if (short) {
+                                Box(Modifier.weight(1f)) { strip() }
+                                IconButton({ searchOn = !searchOn; if (!searchOn) query = "" }) { Icon(Icons.Default.Search, L("Поиск")) }
+                                GallerySort(sortBy, app::setSort)
+                                extra()
+                            } else if (compact) strip()
+                            else if (plan.mirrored) { strip(); title() } else { title(); strip() }
+                        }
+                        if (!short) Row(Modifier.fillMaxWidth().padding(top = if (compact) 2.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (inlineSearch) GallerySearch(query, { query = it }, Modifier.weight(1f))
+                            else {
+                                IconButton({ searchOn = !searchOn; if (!searchOn) query = "" }) { Icon(Icons.Default.Search, L("Поиск")) }
+                                Box(Modifier.weight(1f))
+                            }
+                            GallerySort(sortBy, app::setSort)
+                            extra()
+                        }
+                    }
+                    if (searchOn && !inlineSearch && selected.isEmpty()) {
+                        GallerySearch(query, { query = it }, Modifier.fillMaxWidth())
+                    }
+                    LazyVerticalGrid(
+                        state = grid,
+                        columns = GridCells.Fixed(if (bodyWidth < 540.dp) 1 else 2),
+                        contentPadding = PaddingValues(top = if (short) 4.dp else 10.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        if (folder.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = HEADER_KEY, contentType = HEADER_KEY) {
+                            Box {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                // спринт 46: папка открыта отдельной вкладкой: назад, имя, число проектов, удаление папки
+                                IconButton(onClick = { folder = ""; selected = emptySet() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, com.vibetoon.ui.i18n.L("Назад")) }
+                                Text("Мои работы", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.clickable { folder = ""; selected = emptySet() })
+                                Text("  /  ", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                Icon(Icons.Default.Folder, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                                Text(folder, Modifier.padding(start = 4.dp).weight(1f, fill = false), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("  (${projects.size})", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                Box(Modifier.weight(1f))
+                                TextButton({ app.deleteFolder(folder); folder = "" }) { Text("Удалить папку") }
+                            }
+                            // спринт 47: во время переноса карточки шапка подсвечивается как зона «убрать из папки» (поверх, без сдвига сетки)
+                            if (dragId != null && dragMoved) {
+                                val hot = dropFolder == ""
+                                Surface(
+                                    Modifier.matchParentSize(), shape = RoundedCornerShape(10.dp),
+                                    color = if (hot) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f),
+                                    border = androidx.compose.foundation.BorderStroke(if (hot) 2.dp else 1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (hot) 1f else 0.5f))
+                                ) {
+                                    Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp).graphicsLayer { rotationZ = 90f })
+                                        Text(if (hot) "Отпустите - проект вернётся в «Мои работы»" else "Перетащите сюда, чтобы убрать из папки", Modifier.padding(start = 6.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            }
+                        }
+                        // спринт 46: папки - карточки с превью проектов (как папки iOS); на карточку можно перетащить проект
+                        if (folder.isEmpty() && !searching) items(folderNames, key = { FOLDER_KEY + it }, contentType = { FOLDER_KEY }) { f ->
+                            FolderCard(
+                                f, folderCounts[f] ?: 0,
+                                folderPreviews[f].orEmpty(),
+                                app, dropTarget = dropFolder == f,
+                                onOpen = { folder = f; selected = emptySet() },
+                                onDelete = { app.deleteFolder(f) },
+                                modifier = Modifier.animateItem()
+                            )
+                        }
+                        if (!loaded) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "loading", contentType = "loading") {
+                                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                            }
+                        } else if (shown.isEmpty() && (folder.isNotEmpty() || searching || folderNames.isEmpty())) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "empty", contentType = "empty") {
+                                Text(
+                                    when {
+                                        searching -> "Ничего не найдено"
+                                        folder.isNotEmpty() -> "Папка пуста. Перетащите сюда проект (долгое нажатие и перенос на папку) или выделите проекты и нажмите «В папку»."
+                                        else -> "Проектов пока нет. Нажмите «+» сверху, чтобы создать первый."
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 14.sp
                                 )
                             }
-                            add { IconButton(onClick = { searchOn = !searchOn; if (!searchOn) query = "" }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Search, com.vibetoon.ui.i18n.L("Поиск")) } }
-                            add { Box {
-                                IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.SwapVert, com.vibetoon.ui.i18n.L("Сортировка")) }
-                                DropdownMenu(sortMenu, { sortMenu = false }) {
-                                    // спринт 46: дата и размер в обе стороны, имя, свой порядок (перетаскивание карточек)
-                                    for (s in com.vibetoon.domain.project.ProjectSort.values())
-                                        DropdownMenuItem(text = { Text((if (sortBy == s) "✓ " else "") + com.vibetoon.ui.i18n.L(com.vibetoon.domain.project.ProjectListMath.sortLabel(s))) }, onClick = { app.setSort(s); sortMenu = false })
-                                }
-                            } }
-                            add { IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Download, com.vibetoon.ui.i18n.L("Импорт")) } }
-                            add { Box {
-                                IconButton(onClick = { exportMenu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Upload, com.vibetoon.ui.i18n.L("Экспорт")) }
-                                DropdownMenu(exportMenu, { exportMenu = false }) {
-                                    if (allProjects.isEmpty()) DropdownMenuItem(text = { Text("Проектов пока нет") }, onClick = { exportMenu = false })
-                                    for (p in allProjects) DropdownMenuItem(text = { Text("Копия .tsproj: ${p.name}", maxLines = 1) }, onClick = { exportMenu = false; backupFor = p.id; exportLauncher.launch("${p.name}.tsproj") })
-                                    DropdownMenuItem(text = { Text("Очистить кэш и лишние файлы") }, onClick = { exportMenu = false; app.cleanUp() })
-                                }
-                            } }
-                            add { IconButton(onClick = { newFolder = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.CreateNewFolder, com.vibetoon.ui.i18n.L("Создать папку")) } }
-                            add { IconButton(onClick = { article = TUTORIALS.firstOrNull() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.HelpOutline, com.vibetoon.ui.i18n.L("Справка")) } }
-                            add { IconButton(onClick = { showSettings = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Settings, com.vibetoon.ui.i18n.L("Настройки")) } }
                         }
-                        val searchInBar = searchOn && inlineSearch
-                        val plan = com.vibetoon.domain.ui.ActionBarLayout.plan(barW.value, acts.size - (if (searchInBar) 1 else 0), hasTitle = true, leftHanded = leftHanded,
-                            extraDp = if (searchInBar) 220f else 0f)
-                        val title: @Composable () -> Unit = {
-                            Text("Ваши проекты", fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.width(plan.titleDp.dp),
-                                textAlign = if (plan.mirrored) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start)
+                        // спринт 59: свой тип у карточек проектов - при прокрутке ушедшая карточка переиспользуется для новой,
+                        // а не собирается заново (раньше все элементы сетки были одного типа: шапка, папки, обучение, карточки)
+                        items(shown, key = { it.id }, contentType = { PROJECT_TYPE }) { p ->
+                            val dragging = dragId == p.id
+                            val itemMod = if (dragging) Modifier.zIndex(1f).graphicsLayer {
+                                translationX = dragOffset.x; translationY = dragOffset.y; scaleX = 1.04f; scaleY = 1.04f; alpha = 0.92f
+                            } else Modifier.animateItem()
+                            ProjectCard(
+                                p, app,
+                                onOpen = { if (selected.isNotEmpty()) selected = com.vibetoon.domain.project.ProjectListMath.toggle(selected, p.id) else app.open(p.id) },
+                                onRename = { renaming = p },
+                                onDuplicate = { app.duplicate(p.id) },
+                                onDelete = { deleting = p },
+                                onMove = { moving = listOf(p.id) },
+                                onUnfolder = if (p.folder.isNotEmpty()) ({ app.moveToFolder(listOf(p.id), "") }) else null,
+                                onBackup = { backupFor = p.id; exportLauncher.launch("${p.name}.tsproj") },
+                                sizeText = sizes[p.id]?.let { com.vibetoon.domain.project.ProjectListMath.sizeLabel(it) },
+                                selected = p.id in selected, selectionMode = selected.isNotEmpty(),
+                                modifier = itemMod, cardModifier = dragHandlers(p.id),
+                                showFolder = searching && folder.isEmpty(),
+                                onMakeElement = { app.makeElement(p.id) }
+                            )
                         }
-                        val strip: @Composable () -> Unit = { com.vibetoon.ui.shell.ActionStrip(plan.stripDp.dp, plan.mirrored, acts, fade = barFade) }
-                        if (plan.mirrored) { strip(); title() } else { title(); strip() }
-                    }
-                }
-            }
-            // телефон: поиск - отдельной строкой во всю ширину под строкой действий
-            if (searchOn && !inlineSearch && selected.isEmpty()) Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                androidx.compose.material3.OutlinedTextField(
-                    query, { query = it }, singleLine = true, placeholder = { Text("Поиск") },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-            }
-            }
-            }
-            LazyVerticalGrid(
-                state = grid,
-                columns = GridCells.Adaptive(minSize = 200.dp),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Явная рекомендация не зависит от поиска; спринт 46: пока список читается, баннер не прячется
-                val starterShown = starterId != null && (!loaded || allProjects.any { it.id == starterId })
-                if (folder.isEmpty() && starterShown) item(span = { GridItemSpan(maxLineSpan) }, key = "starter", contentType = "starter") {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Рекомендуем начать с учебного проекта", fontWeight = FontWeight.SemiBold)
-                                Text("Готовые фигуры и подсказки помогут освоить редактор.", fontSize = 12.sp)
-                            }
-                            androidx.compose.material3.Button(onClick = { app.startLesson(WELCOME_TOUR.coachSession()) }) { Text("Начать урок") }
-                        }
-                    }
-                }
-                // раздел «Обучение»: карточки статей (открываются на весь экран)
-                if (folder.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "tutorials", contentType = "tutorials") { TutorialRow(onOpen = { article = it }) }
-                item(span = { GridItemSpan(maxLineSpan) }, key = HEADER_KEY, contentType = HEADER_KEY) {
-                    if (folder.isEmpty()) Text("Мои работы", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    else Box {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // спринт 46: папка открыта отдельной вкладкой: назад, имя, число проектов, удаление папки
-                        IconButton(onClick = { folder = ""; selected = emptySet() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, com.vibetoon.ui.i18n.L("Назад")) }
-                        Text("Мои работы", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.clickable { folder = ""; selected = emptySet() })
-                        Text("  /  ", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        Icon(Icons.Default.Folder, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text(folder, Modifier.padding(start = 4.dp).weight(1f, fill = false), fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("  (${projects.size})", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        Box(Modifier.weight(1f))
-                        TextButton({ app.deleteFolder(folder); folder = "" }) { Text("Удалить папку") }
-                    }
-                    // спринт 47: во время переноса карточки шапка подсвечивается как зона «убрать из папки» (поверх, без сдвига сетки)
-                    if (dragId != null && dragMoved) {
-                        val hot = dropFolder == ""
-                        Surface(
-                            Modifier.matchParentSize(), shape = RoundedCornerShape(10.dp),
-                            color = if (hot) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f),
-                            border = androidx.compose.foundation.BorderStroke(if (hot) 2.dp else 1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (hot) 1f else 0.5f))
-                        ) {
-                            Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp).graphicsLayer { rotationZ = 90f })
-                                Text(if (hot) "Отпустите - проект вернётся в «Мои работы»" else "Перетащите сюда, чтобы убрать из папки", Modifier.padding(start = 6.dp), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val starterShown = starterId != null && (!loaded || allProjects.any { it.id == starterId })
+                        if (starterShown && !hideTip && !searching && folder.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "starter", contentType = "starter") {
+                                LessonBanner(onStart = startTour, onHide = { hideTip = true })
                             }
                         }
                     }
-                    }
                 }
-                // спринт 46: папки - карточки с превью проектов (как папки iOS); на карточку можно перетащить проект
-                if (folder.isEmpty() && !searching) items(folderNames, key = { FOLDER_KEY + it }, contentType = { FOLDER_KEY }) { f ->
-                    FolderCard(
-                        f, folderCounts[f] ?: 0,
-                        folderPreviews[f].orEmpty(),
-                        app, dropTarget = dropFolder == f,
-                        onOpen = { folder = f; selected = emptySet() },
-                        onDelete = { app.deleteFolder(f) },
-                        modifier = Modifier.animateItem()
-                    )
-                }
-                if (!loaded) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "loading", contentType = "loading") {
-                        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
-                    }
-                } else if (shown.isEmpty() && (folder.isNotEmpty() || searching || folderNames.isEmpty())) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "empty", contentType = "empty") {
-                        Text(
-                            when {
-                                searching -> "Ничего не найдено"
-                                folder.isNotEmpty() -> "Папка пуста. Перетащите сюда проект (долгое нажатие и перенос на папку) или выделите проекты и нажмите «В папку»."
-                                else -> "Проектов пока нет. Нажмите «+» сверху, чтобы создать первый."
-                            },
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 14.sp
-                        )
-                    }
-                }
-                // спринт 59: свой тип у карточек проектов - при прокрутке ушедшая карточка переиспользуется для новой,
-                // а не собирается заново (раньше все элементы сетки были одного типа: шапка, папки, обучение, карточки)
-                items(shown, key = { it.id }, contentType = { PROJECT_TYPE }) { p ->
-                    val dragging = dragId == p.id
-                    val itemMod = if (dragging) Modifier.zIndex(1f).graphicsLayer {
-                        translationX = dragOffset.x; translationY = dragOffset.y; scaleX = 1.04f; scaleY = 1.04f; alpha = 0.92f
-                    } else Modifier.animateItem()
-                    ProjectCard(
-                        p, app,
-                        onOpen = { if (selected.isNotEmpty()) selected = com.vibetoon.domain.project.ProjectListMath.toggle(selected, p.id) else app.open(p.id) },
-                        onRename = { renaming = p },
-                        onDuplicate = { app.duplicate(p.id) },
-                        onDelete = { deleting = p },
-                        onMove = { moving = listOf(p.id) },
-                        onUnfolder = if (p.folder.isNotEmpty()) ({ app.moveToFolder(listOf(p.id), "") }) else null,
-                        onBackup = { backupFor = p.id; exportLauncher.launch("${p.name}.tsproj") },
-                        sizeText = sizes[p.id]?.let { com.vibetoon.domain.project.ProjectListMath.sizeLabel(it) },
-                        selected = p.id in selected, selectionMode = selected.isNotEmpty(),
-                        modifier = itemMod, cardModifier = dragHandlers(p.id),
-                        showFolder = searching && folder.isEmpty(),
-                        onMakeElement = { app.makeElement(p.id) }
-                    )
-                }
-            }
             }
         }
     }
@@ -634,9 +648,11 @@ private fun ProjectCard(
     ) {
         Card(
             // спринт 46: долгое нажатие - выделение, долгое нажатие и перенос - порядок или папка (обработчик глубже клика)
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).then(cardModifier),
-            colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
-            border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onOpen).then(cardModifier),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface),
+            border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.19f))
         ) {
             Column {
                 Box(
@@ -655,25 +671,29 @@ private fun ProjectCard(
                         tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
                 }
-                Row(Modifier.padding(start = 10.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(p.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             subtitle,
-                            fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Box {
-                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Действия")) }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Действия")) }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(text = { Text("Переименовать") }, onClick = { menu = false; onRename() })
-                            DropdownMenuItem(text = { Text("Дублировать") }, onClick = { menu = false; onDuplicate() })
-                            DropdownMenuItem(text = { Text("В папку") }, onClick = { menu = false; onMove() })
-                            if (onUnfolder != null) DropdownMenuItem(text = { Text("Убрать из папки") }, onClick = { menu = false; onUnfolder() })   // спринт 47
-                            DropdownMenuItem(text = { Text("Резервная копия .tsproj") }, onClick = { menu = false; onBackup() })
-                            // 2-й этап: копия проекта в библиотеку «Элементы» (исходный проект не меняется)
-                            DropdownMenuItem(text = { Text("Сделать элементом") }, onClick = { menu = false; onMakeElement() })
-                            DropdownMenuItem(text = { Text("Удалить") }, onClick = { menu = false; onDelete() })
+                            com.vibetoon.ui.shell.StudioMenuHeading(p.name)
+                            DropdownMenuItem(text = { Text("Переименовать") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; onRename() })
+                            DropdownMenuItem(text = { Text("Дублировать") }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) }, onClick = { menu = false; onDuplicate() })
+                            HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                            DropdownMenuItem(text = { Text("В папку") }, leadingIcon = { Icon(Icons.Default.Folder, null) }, onClick = { menu = false; onMove() })
+                            if (onUnfolder != null) DropdownMenuItem(text = { Text("Убрать из папки") }, leadingIcon = { Icon(Icons.Default.FolderOff, null) }, onClick = { menu = false; onUnfolder() })
+                            DropdownMenuItem(text = { Text("Резервная копия .tsproj") }, leadingIcon = { Icon(Icons.Default.Upload, null) }, onClick = { menu = false; onBackup() })
+                            DropdownMenuItem(text = { Text("Сделать элементом") }, leadingIcon = { Icon(Icons.Default.Layers, null) }, onClick = { menu = false; onMakeElement() })
+                            HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                            DropdownMenuItem(text = { Text("Удалить") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
+                                colors = androidx.compose.material3.MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error, leadingIconColor = MaterialTheme.colorScheme.error),
+                                onClick = { menu = false; onDelete() })
                         }
                     }
                 }
@@ -686,6 +706,14 @@ private fun ProjectCard(
 private const val FOLDER_KEY = "folder:"
 private const val HEADER_KEY = "header"
 private const val PROJECT_TYPE = "project"
+
+private fun android.graphics.Bitmap.cropEditorFrame(project: ProjectMeta): android.graphics.Bitmap {
+    if (width * height > 1_000_000) return this
+    val pixels = IntArray(width * height)
+    getPixels(pixels, 0, width, 0, 0, width, height)
+    val rect = com.vibetoon.domain.project.PreviewBounds.detect(pixels, width, height, project.width, project.height) ?: return this
+    return android.graphics.Bitmap.createBitmap(this, rect.x, rect.y, rect.width, rect.height)
+}
 
 /** Превью проекта: декодируется на IO, не задерживает список. [sample] - уменьшение (2 - для мини-превью в папке). */
 @Composable
@@ -701,7 +729,7 @@ private fun rememberThumb(app: AppViewModel, p: ProjectMeta, sample: Int = 1): a
             runCatching {
                 val f = app.thumbnailFile(p.id)
                 // спринт 59: prepareToDraw - текстура загружается в GPU заранее, а не в кадре прокрутки, где карточка появилась
-                if (f.exists()) BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.also { it.prepareToDraw() }?.asImageBitmap() else null
+                if (f.exists()) BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.cropEditorFrame(p)?.also { it.prepareToDraw() }?.asImageBitmap() else null
             }.getOrNull()
         }?.also { app.putThumb(key, it) }
     }.value
@@ -748,10 +776,10 @@ private fun FolderCard(
                 Icon(Icons.Default.Folder, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f).padding(start = 6.dp)) {
                     Text(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(com.vibetoon.ui.i18n.L("Проектов: $count"), fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                    Text(com.vibetoon.ui.i18n.L("Проектов: $count"), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Действия")) }
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Действия")) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem(text = { Text("Открыть") }, onClick = { menu = false; onOpen() })
                         DropdownMenuItem(text = { Text("Удалить папку (проекты останутся)") }, onClick = { menu = false; onDelete() })

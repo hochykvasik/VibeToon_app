@@ -17,6 +17,13 @@ object CoachMenuTargets {
 
     fun inActionsMenu(target: String?): Boolean = target != null && target in ACTIONS_MENU
 
+    /** Section containing a tutorial target in the grouped editor actions menu. */
+    fun actionPageFor(target: String?): String = when (target) {
+        "SVG в текущий проект (векторные слои)", "Камера (Pan & Zoom)" -> "add"
+        "Сбросить вид холста", "Границы кадра", "Затемнение за камерой" -> "canvas"
+        else -> "main"
+    }
+
     /**
      * 0.8.38: отладочный пункт «Тестовый PSD» (замена PSD - только в пустом проекте, PsdImportGuard) виден в меню при
      * включённой «Бета» или на шаге урока, который его подсвечивает.

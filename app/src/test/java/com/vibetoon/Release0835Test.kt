@@ -80,12 +80,14 @@ class Release0835Test {
         val black = Glass.worstContrast(0xFF000000.toInt(), dark, Glass.GLASS_ALPHA)
         assertTrue("чёрный на тёмном стекле нечитаем: $black", black < Glass.MIN_HINT_CONTRAST)
         val dialog = src("ui/shell/AdaptiveDialog.kt")
-        assertTrue(dialog.contains("contentColor = MaterialTheme.colorScheme.onSurface"))
+        assertTrue(dialog.contains("StudioDialogSurface("))
+        assertTrue(src("ui/shell/StudioDialogSurface.kt").contains("contentColor = MaterialTheme.colorScheme.onSurface"))
         assertTrue(src("ui/theme/AppTheme.kt").contains("androidx.compose.material3.LocalContentColor provides scheme.onBackground"))
         // одно стекло у всех окон-диалогов (AlertDialog приложения - «Библиотека ассетов», окно цвета и другие)
         val alert = src("ui/motion/AlertDialog.kt")
-        assertTrue(alert.contains("com.vibetoon.ui.shell.GlassWindowSetup(glass); confirmButton()"))
-        assertTrue(alert.contains("containerColor.copy(alpha = glass.fillAlpha)"))
+        assertTrue(alert.contains("GlassWindowSetup(glass)"))
+        assertTrue(alert.contains("confirmButton()"))
+        assertTrue(alert.contains("containerColor.copy(alpha = maxOf(0.97f, glass.fillAlpha))"))
     }
 
     @Test

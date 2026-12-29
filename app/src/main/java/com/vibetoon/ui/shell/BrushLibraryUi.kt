@@ -23,8 +23,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,9 +66,10 @@ internal fun BrushGroupChips(vm: MainViewModel, selected: String, onSelect: (Str
         for (g in groups.groups) Box {
             GroupChip(g.name, selected == g.id, Modifier, count = groups.count(g.id), onClick = { onSelect(g.id) }, onLong = { menuFor = g.id })
             DropdownMenu(expanded = menuFor == g.id, onDismissRequest = { menuFor = null }) {
-                DropdownMenuItem(text = { Text("Переименовать группу") }, leadingIcon = { Icon(Icons.Default.Edit, null) },
-                    onClick = { menuFor = null; renameFor = g })
-                DropdownMenuItem(text = { Text("Удалить группу (кисти останутся)") }, leadingIcon = { Icon(Icons.Default.Delete, null) },
+                StudioMenuHeading(g.name)
+                StudioMenuItem("Переименовать группу", Icons.Default.Edit, onClick = { menuFor = null; renameFor = g })
+                androidx.compose.material3.HorizontalDivider()
+                StudioMenuItem("Удалить группу (кисти останутся)", Icons.Default.Delete, destructive = true,
                     onClick = { menuFor = null; vm.deleteBrushGroup(g.id); if (selected == g.id) onSelect(BrushLibrary.ALL) })
             }
         }
@@ -97,8 +98,8 @@ private fun GroupChip(label: String, on: Boolean, modifier: Modifier, count: Int
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (count != null) Icon(Icons.Default.Folder, null, Modifier.size(14.dp).padding(end = 2.dp))
-        Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (count != null) Text(" $count", fontSize = 11.sp, maxLines = 1, color = cs.onSurface.copy(alpha = 0.6f))
+        Text(label, fontSize = 13.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, color = if (on) cs.onPrimaryContainer else cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (count != null) Text(" $count", fontSize = 12.sp, maxLines = 1, color = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant)
     }
 }
 
@@ -107,9 +108,9 @@ private fun GroupChip(label: String, on: Boolean, modifier: Modifier, count: Int
 internal fun BrushSectionHeader(text: String) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (text == BrushLibrary.RECENT) Icon(Icons.Default.History, null, Modifier.size(14.dp).padding(end = 4.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(text, fontSize = if (text == BrushLibrary.EMPTY_GROUP) 11.sp else 12.sp,
-            fontWeight = if (text == BrushLibrary.EMPTY_GROUP) null else FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Text(text, style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (text == BrushLibrary.EMPTY_GROUP) null else FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -126,12 +127,12 @@ internal fun BrushGroupButton(vm: MainViewModel, brushId: String) {
                 tint = if (mine != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (g in groups.groups) DropdownMenuItem(
-                text = { Text(g.name, fontWeight = if (g.id == mine?.id) FontWeight.Bold else null, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { Icon(Icons.Default.Folder, null) }, onClick = { open = false; vm.assignBrushGroup(brushId, g.id) })
+            for (g in groups.groups) StudioMenuItem(g.name, Icons.Default.Folder, selected = g.id == mine?.id,
+                onClick = { open = false; vm.assignBrushGroup(brushId, g.id) })
             if (mine != null) DropdownMenuItem(text = { Text("Убрать из группы") }, leadingIcon = { Icon(Icons.Default.FolderOff, null) },
                 onClick = { open = false; vm.assignBrushGroup(brushId, null) })
-            DropdownMenuItem(text = { Text("Новая группа…") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { open = false; create = true })
+            androidx.compose.material3.HorizontalDivider()
+            StudioMenuItem("Новая группа…", Icons.Default.Add, onClick = { open = false; create = true })
         }
     }
     if (create) GroupNameDialog("Новая группа кистей", "", onDone = { name -> create = false; vm.addBrushGroup(name, brushId) }, onDismiss = { create = false })

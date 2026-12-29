@@ -39,8 +39,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -662,8 +662,9 @@ private fun GroupChip(label: String, on: Boolean, enabled: Boolean, onClick: () 
 @Composable
 private fun GroupMenu(open: Boolean, onDismiss: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     DropdownMenu(open, onDismiss) {
-        DropdownMenuItem(text = { Text("Переименовать", fontSize = 13.sp) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = onRename)
-        DropdownMenuItem(text = { Text("Удалить", fontSize = 13.sp) }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = onDelete)
+        com.vibetoon.ui.shell.StudioMenuItem("Переименовать", Icons.Default.Edit, onClick = onRename)
+        androidx.compose.material3.HorizontalDivider()
+        com.vibetoon.ui.shell.StudioMenuItem("Удалить", Icons.Default.Delete, destructive = true, onClick = onDelete)
     }
 }
 

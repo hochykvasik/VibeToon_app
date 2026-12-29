@@ -487,7 +487,7 @@ class Release0831Test {
         val projects = kt("ui/projects/ProjectsScreen.kt")
         assertTrue(projects.contains("Text(\"Сделать элементом\")") && projects.contains("app.makeElement(p.id)") && projects.contains("MainTabRow("))
         val pane = kt("ui/projects/ElementsScreen.kt")
-        for (s in listOf("\"Импорт (.vtelem)\"", "\"Редактировать\"", "\"Вставить в проект\"", "\"Экспорт (.vtelem)\"", "\"Поделиться (.vtelem)\"", "\"Переименовать\"", "\"Дублировать\"", "\"Удалить\""))
+        for (s in listOf("\"Импорт\"", "\"Редактировать\"", "\"Вставить в проект\"", "\"Экспорт (.vtelem)\"", "\"Поделиться (.vtelem)\"", "\"Переименовать\"", "\"Дублировать\"", "\"Удалить\""))
             assertTrue(s, pane.contains(s))
         val shell = kt("ui/shell/EditorShell.kt")
         assertTrue(shell.contains("ElementListMath.title(projectTitle, elementWord)") && shell.contains("vm.insertElement(e.meta.id)"))

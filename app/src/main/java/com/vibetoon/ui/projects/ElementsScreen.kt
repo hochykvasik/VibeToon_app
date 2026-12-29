@@ -1,58 +1,58 @@
 package com.vibetoon.ui.projects
 
 import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,25 +61,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibetoon.domain.element.ElementListMath
 import com.vibetoon.domain.element.ElementSort
 import com.vibetoon.domain.element.ElementStore
-import com.vibetoon.domain.element.MainTabs
 import com.vibetoon.domain.project.ProjectMeta
 import com.vibetoon.ui.AppViewModel
 import com.vibetoon.ui.ElementResult
 import com.vibetoon.ui.i18n.L
 import com.vibetoon.ui.i18n.Text
 import com.vibetoon.ui.motion.AlertDialog
-
-/**
- * 2-й этап: разделы главного экрана. «Проекты» - прежний экран; «Элементы» - глобальная библиотека элементов
- * (персонажи, риги, сборки), которые вставляются в любой проект и переносятся файлом .vtelem.
- */
-@Composable
-internal fun MainTabRow(tab: Int, onTab: (Int) -> Unit) {
-    TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
-        Tab(tab == MainTabs.PROJECTS, { onTab(MainTabs.PROJECTS) }, text = { Text("Проекты") })
-        Tab(tab == MainTabs.ELEMENTS, { onTab(MainTabs.ELEMENTS) }, text = { Text("Элементы") })
-    }
-}
+import com.vibetoon.ui.motion.DropdownMenu
 
 /** Раздел «Элементы»: создать, импорт .vtelem, поиск, сортировка и карточки с меню. */
 @Composable
@@ -91,7 +79,6 @@ internal fun ElementsPane(app: AppViewModel, projects: List<ProjectMeta>) {
     val result by app.elementResult.collectAsStateWithLifecycle()
     val share by app.shareFile.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
-    var searchOn by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var showNew by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<ProjectMeta?>(null) }
@@ -126,56 +113,61 @@ internal fun ElementsPane(app: AppViewModel, projects: List<ProjectMeta>) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Библиотека элементов", fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                IconButton(onClick = { showNew = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Add, L("Создать элемент")) }
-                IconButton(onClick = { searchOn = !searchOn; if (!searchOn) query = "" }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Search, L("Поиск")) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 640.dp
+        val gutter = when {
+            maxWidth > 1000.dp -> maxWidth * 0.065f
+            compact -> 16.dp
+            else -> 28.dp
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = gutter)) {
+            val actions: @Composable () -> Unit = {
+                GalleryButton("Импорт", { importLauncher.launch(arrayOf("*/*")) }, primary = false, icon = Icons.Default.Download)
+                GalleryButton("Создать элемент", { showNew = true }, icon = Icons.Default.Add)
+            }
+            if (compact) {
+                Text("Библиотека элементов", Modifier.padding(top = 22.dp, bottom = 12.dp), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { actions() }
+            } else Row(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Библиотека элементов", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                actions()
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                GallerySearch(query, { query = it }, Modifier.weight(1f), hint = "Поиск элементов")
                 Box {
                     IconButton(onClick = { sortMenu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.SwapVert, L("Сортировка")) }
-                    DropdownMenu(sortMenu, { sortMenu = false }) {
-                        for (s in ElementSort.entries)
-                            DropdownMenuItem(text = { Text((if (sort == s) "✓ " else "") + L(s.label)) }, onClick = { app.setElementSort(s); sortMenu = false })
+                    DropdownMenu(sortMenu, { sortMenu = false }, modifier = Modifier.widthIn(min = 240.dp, max = 300.dp)) {
+                        com.vibetoon.ui.shell.StudioMenuHeading("Сортировка")
+                        for (s in ElementSort.entries) com.vibetoon.ui.shell.StudioMenuItem(s.label, selected = sort == s) {
+                            app.setElementSort(s); sortMenu = false
+                        }
                     }
                 }
-                TextButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
-                    Icon(Icons.Default.Download, null, Modifier.size(18.dp)); Text("Импорт (.vtelem)", Modifier.padding(start = 4.dp), maxLines = 1, softWrap = false)
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = if (compact) 220.dp else 260.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.weight(1f)
+            ) {
+                if (!loaded) item(span = { GridItemSpan(maxLineSpan) }, key = "el_loading", contentType = "loading") {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                } else if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "el_empty", contentType = "empty") {
+                    ElementLibraryEmptyState(
+                        searching = query.isNotBlank(),
+                        onClearSearch = { query = "" },
+                        onCreate = { showNew = true }
+                    )
+                } else item(span = { GridItemSpan(maxLineSpan) }, key = "el_hint", contentType = "hint") {
+                    com.vibetoon.ui.shell.StudioHint("Сохраняйте персонажей и объекты здесь, чтобы использовать их в разных проектах.")
                 }
-            }
-        }
-        if (searchOn) Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-            OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Поиск") },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-        }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 200.dp),
-            contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "el_hint", contentType = "hint") {
-                Text("Элемент - готовая сборка (персонаж, риг, предмет) со всеми слоями, деформациями, контроллерами и физикой. Его можно вставлять в любой проект сколько угодно раз.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
-            }
-            if (!loaded) item(span = { GridItemSpan(maxLineSpan) }, key = "el_loading", contentType = "loading") {
-                LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
-            } else if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "el_empty", contentType = "empty") {
-                Text(if (query.isNotBlank()) "Ничего не найдено" else "Элементов пока нет. Создайте новый (+), импортируйте .vtelem или выберите «Сделать элементом» в меню проекта.",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 14.sp)
-            }
-            items(shown, key = { it.meta.id }, contentType = { "element" }) { e ->
-                ElementCard(
-                    e, app,
-                    onEdit = { app.open(e.meta.id) },
-                    onInsert = { inserting = e.meta },
-                    onExport = { exportFor = e.meta.id; exportLauncher.launch(com.vibetoon.domain.element.ElementArchive.fileName(e.meta.name)) },
-                    onShare = { app.shareElement(e.meta.id) },
-                    onRename = { renaming = e.meta },
-                    onDuplicate = { app.duplicateElement(e.meta.id) },
-                    onDelete = { deleting = e.meta }
-                )
+                items(shown, key = { it.meta.id }, contentType = { "element" }) { e ->
+                    ElementCard(e, app, onEdit = { app.open(e.meta.id) }, onInsert = { inserting = e.meta },
+                        onExport = { exportFor = e.meta.id; exportLauncher.launch(com.vibetoon.domain.element.ElementArchive.fileName(e.meta.name)) },
+                        onShare = { app.shareElement(e.meta.id) }, onRename = { renaming = e.meta },
+                        onDuplicate = { app.duplicateElement(e.meta.id) }, onDelete = { deleting = e.meta })
+                }
             }
         }
     }
@@ -198,6 +190,7 @@ internal fun ElementsPane(app: AppViewModel, projects: List<ProjectMeta>) {
     if (showNew) {
         NewProjectSheet(
             defaultName = L("Элемент") + " ${all.size + 1}",
+            title = "Создать элемент",
             onDismiss = { showNew = false },
             onCreate = { spec -> showNew = false; app.createElement(spec) }
         )
@@ -236,6 +229,24 @@ internal fun ElementsPane(app: AppViewModel, projects: List<ProjectMeta>) {
             confirmButton = {},
             dismissButton = { TextButton({ inserting = null }) { Text("Отмена") } }
         )
+    }
+}
+
+@Composable
+private fun ElementLibraryEmptyState(searching: Boolean, onClearSearch: () -> Unit, onCreate: () -> Unit) {
+    val title = if (searching) "Ничего не найдено" else "Элементов пока нет"
+    val description = if (searching) {
+        "Попробуйте изменить поисковый запрос."
+    } else {
+        "Сохраняйте персонажей и объекты здесь, чтобы использовать их в разных проектах."
+    }
+    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            com.vibetoon.ui.shell.StudioEmptyState(Icons.Default.Layers, title, description)
+            TextButton(onClick = if (searching) onClearSearch else onCreate) {
+                Text(if (searching) "Сбросить поиск" else "Создать элемент")
+            }
+        }
     }
 }
 
@@ -308,32 +319,33 @@ private fun ElementCard(
     val summary = L("Слоёв: $layers") + " · " + L("Контроллеров: $controllers") + " · " + L("Физики: $physics")
     val size = remember(e.bytes) { com.vibetoon.domain.project.ProjectListMath.sizeLabel(e.bytes) }
     Card(
-        // долгое нажатие - то же меню, что «⋮»
         modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onEdit, onLongClick = { menu = true }),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.19f))
     ) {
-        Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                if (thumb != null) Image(thumb, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                else Text("Нет превью", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            if (thumb != null) Image(thumb, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+            else Icon(Icons.Default.Layers, L("Нет превью"), Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(e.meta.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(summary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(size, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(Modifier.padding(start = 10.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(e.meta.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(summary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                    Text(size, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                }
-                Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, L("Действия")) }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text("Редактировать") }, onClick = { menu = false; onEdit() })
-                        DropdownMenuItem(text = { Text("Вставить в проект") }, onClick = { menu = false; onInsert() })
-                        DropdownMenuItem(text = { Text("Экспорт (.vtelem)") }, onClick = { menu = false; onExport() })
-                        DropdownMenuItem(text = { Text("Поделиться (.vtelem)") }, onClick = { menu = false; onShare() })
-                        DropdownMenuItem(text = { Text("Переименовать") }, onClick = { menu = false; onRename() })
-                        DropdownMenuItem(text = { Text("Дублировать") }, onClick = { menu = false; onDuplicate() })
-                        DropdownMenuItem(text = { Text("Удалить") }, onClick = { menu = false; onDelete() })
-                    }
+            Box {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.MoreVert, L("Действия")) }
+                DropdownMenu(menu, { menu = false }) {
+                    com.vibetoon.ui.shell.StudioMenuItem("Редактировать", Icons.Default.Edit) { menu = false; onEdit() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Вставить в проект", Icons.Default.Add) { menu = false; onInsert() }
+                    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    com.vibetoon.ui.shell.StudioMenuItem("Экспорт (.vtelem)", Icons.Default.Upload) { menu = false; onExport() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Поделиться (.vtelem)", Icons.Default.Share) { menu = false; onShare() }
+                    androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    com.vibetoon.ui.shell.StudioMenuItem("Переименовать", Icons.Default.Edit) { menu = false; onRename() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Дублировать", Icons.Default.ContentCopy) { menu = false; onDuplicate() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Удалить", Icons.Default.Delete) { menu = false; onDelete() }
                 }
             }
         }

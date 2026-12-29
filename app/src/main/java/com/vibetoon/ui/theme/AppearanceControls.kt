@@ -2,7 +2,16 @@ package com.vibetoon.ui.theme
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,22 +48,43 @@ fun AppearanceControls(s: AppSettings) {
                     FilterChip(selected = s.effectiveLang == code, onClick = { s.lang = code; s.save() }, label = { androidx.compose.material3.Text(title, maxLines = 1, softWrap = false) })
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Тема", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(88.dp))
-            for ((code, title) in listOf("light" to "Светлая", "dark" to "Тёмная", "system" to "Системная"))
-                FilterChip(selected = s.theme == code, onClick = { s.theme = code; s.save() }, label = { Text(title) })
+        val colors = MaterialTheme.colorScheme
+        val segment = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+        Text("Тема", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.fillMaxWidth().clip(segment).background(colors.background).padding(4.dp).selectableGroup()) {
+            for ((code, title) in listOf("light" to "Светлая", "dark" to "Тёмная", "system" to "Системная")) {
+                val active = s.theme == code
+                Box(Modifier.weight(1f).clip(segment).background(if (active) colors.surfaceVariant else Color.Transparent)
+                    .selectable(active, role = Role.RadioButton) { s.theme = code; s.save() }
+                    .heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+                    Text(title, fontSize = 13.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) colors.onSurface else colors.onSurfaceVariant)
+                }
+            }
         }
-        Text("Акцентный цвет", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            ACCENTS.forEachIndexed { i, a ->
-                val sel = s.accent == i
-                val ring = MaterialTheme.colorScheme.onSurface
-                Box(
-                    Modifier.size(34.dp)
-                        .drawBehind { if (sel) drawCircle(ring, radius = size.minDimension / 2f + 5.dp.toPx(), style = Stroke(2.5f.dp.toPx())) }
-                        .clip(CircleShape).background(a.color)
-                        .clickable { s.accent = i; s.save() }
-                )
+        Text("Акцентный цвет", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth >= 380.dp) 4 else 2
+            Column(Modifier.selectableGroup()) {
+                ACCENTS.withIndex().chunked(columns).forEach { row ->
+                    Row(Modifier.fillMaxWidth()) {
+                        for ((i, accent) in row) {
+                            val selected = s.accent == i
+                            Column(Modifier.weight(1f).clip(segment)
+                                .selectable(selected, role = Role.RadioButton) { s.accent = i; s.save() }
+                                .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.size(30.dp).drawBehind {
+                                    if (selected) drawCircle(colors.onSurface, radius = size.minDimension / 2f + 4.dp.toPx(), style = Stroke(2.dp.toPx()))
+                                }.background(accent.color, CircleShape), contentAlignment = Alignment.Center) {
+                                    if (selected) Icon(Icons.Default.Check, null, Modifier.size(19.dp),
+                                        tint = if (accent.color.luminance() > 0.179f) Color.Black else Color.White)
+                                }
+                                Text(accent.name, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

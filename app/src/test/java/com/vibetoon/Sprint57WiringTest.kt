@@ -54,7 +54,7 @@ class Sprint57WiringTest {
             "в «Отменить», в файле проекта и в экспорте", "1024 px"))
             assertTrue("урок: $s", card.contains(s))
         assertTrue("первый шаг подсвечивает пункт меню", card.contains("UiButton(null, \"Окно референса…\", \"меню «Действия»\", chip = true)"))
-        assertTrue(shell.contains("CoachMenuItem(\"Окно референса…\", highlight = coachTarget == \"Окно референса…\")"))
+        assertTrue(shell.contains("CoachMenuItem(\"Окно референса…\", highlight = coachTarget == \"Окно референса…\""))
         // 0.3.0: видимость пунктов меню «Действия» решает CoachTargets.status (подсвечиваются все кнопки шага)
         assertTrue(kt("ui/shell/Coach.kt").contains("CoachTargets.status(step.targets, ::onScreen, Coach.popupTargetVisible)"))
         assertTrue(kt("domain/tutorial/CoachTargets.kt").contains("if (CoachMenuTargets.inActionsMenu(t)) menuVisible else onScreen(t)"))

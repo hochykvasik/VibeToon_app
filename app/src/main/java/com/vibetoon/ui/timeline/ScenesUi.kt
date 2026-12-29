@@ -1,5 +1,11 @@
 package com.vibetoon.ui.timeline
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -119,69 +125,74 @@ fun SceneStrip(
 }
 
 /** Окно «Сцены»: список, переход, переименование, удаление, новая сцена, разрез, Play/экспорт только сцены. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScenesDialog(vm: MainViewModel, scenes: List<SceneRange>, current: SceneRange?, focused: Boolean, fps: Int, playOnly: Boolean, onDismiss: () -> Unit) {
     var editing by remember { mutableStateOf<Int?>(null) }
     var nameText by remember { mutableStateOf("") }
     var exportOnly by remember { mutableStateOf(vm.exportSceneOnly) }
-    var canvasOf by remember { mutableStateOf<Int?>(null) }   // пакет 24: окно «Холст и переход» сцены
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Сцены") },
-        text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Сцены делят общий таймлайн на части: переход, Play и экспорт по сцене. Удаление сцены не удаляет кадры и ключи.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                if (scenes.isEmpty()) Text("Сцен пока нет: «+ Новая сцена» сделает текущий таймлайн первой сценой.", fontSize = 13.sp)
-                if (scenes.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    RadioButton(selected = !focused, onClick = vm::showAllScenes)
-                    Text("Весь таймлайн", fontSize = 14.sp, fontWeight = if (!focused) FontWeight.Bold else FontWeight.Normal)
-                }
-                for (s in scenes) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        RadioButton(selected = focused && s == current, onClick = { vm.selectScene(s.id) })
+    var canvasOf by remember { mutableStateOf<Int?>(null) }
+    com.vibetoon.ui.shell.AdaptiveDialog(onDismissRequest = onDismiss, title = "Сцены", maxWidth = 680.dp,
+        buttons = { androidx.compose.material3.Button(onClick = onDismiss) { Text("Готово") } }
+    ) {
+        com.vibetoon.ui.shell.StudioHint("Разделите анимацию на сцены, чтобы удобнее переходить между частями и экспортировать их отдельно.")
+        if (scenes.isEmpty()) {
+            com.vibetoon.ui.shell.StudioEmptyState(Icons.Default.Movie, "Первая сцена", "Новая сцена объединит текущий таймлайн. Рисунки и ключи сохранятся.")
+        } else com.vibetoon.ui.shell.StudioSection("Сцены проекта") {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                RadioButton(selected = !focused, onClick = vm::showAllScenes)
+                Text("Весь таймлайн", Modifier.clickable(onClick = vm::showAllScenes), style = MaterialTheme.typography.bodyMedium)
+            }
+            for (s in scenes) {
+                val active = focused && s.id == current?.id
+                androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = active, onClick = { vm.selectScene(s.id) })
                         if (editing == s.id) {
-                            OutlinedTextField(
-                                value = nameText, onValueChange = { nameText = it.take(com.vibetoon.domain.anim.SceneMath.MAX_NAME) },
-                                singleLine = true, modifier = Modifier.weight(1f), label = { Text("Имя сцены") }
-                            )
-                            TextButton(onClick = { vm.renameScene(s.id, nameText); editing = null }) { Text("OK") }
+                            OutlinedTextField(nameText, { nameText = it.take(com.vibetoon.domain.anim.SceneMath.MAX_NAME) },
+                                singleLine = true, modifier = Modifier.weight(1f), label = { Text("Имя сцены") })
+                            IconButton(onClick = { vm.renameScene(s.id, nameText); editing = null }) { Icon(Icons.Default.Check, L("Сохранить")) }
                         } else {
-                            Column(Modifier.weight(1f)) {
-                                Text(sceneDisplayName(s.name), fontSize = 14.sp, fontWeight = if (focused && s == current) FontWeight.Bold else FontWeight.Normal, maxLines = 1,
-                                    modifier = Modifier.pointerInput(s.id) { detectTapGestures { vm.selectScene(s.id) } })
-                                Text("${TimeFormat.format(s.start, fps)} – ${TimeFormat.format(s.end, fps)} · ${s.length} кадров", fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 1)
-                                sceneCanvasSummary(s, scenes)?.let { Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1) }
+                            Column(Modifier.weight(1f).clickable { vm.selectScene(s.id) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(sceneDisplayName(s.name), fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text("${TimeFormat.format(s.start, fps)} – ${TimeFormat.format(s.end, fps)} · ${s.length} кадров",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                sceneCanvasSummary(s, scenes)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                             }
-                            IconButton(onClick = { canvasOf = s.id }) { Icon(Icons.Default.Layers, L("Холст и переход сцены")) }
-                            IconButton(onClick = { editing = s.id; nameText = s.name }) { Icon(Icons.Default.Edit, L("Переименовать сцену")) }
-                            IconButton(onClick = { vm.removeScene(s.id) }) { Icon(Icons.Default.Delete, L("Удалить сцену")) }
+                            Box {
+                                var menu by remember(s.id) { mutableStateOf(false) }
+                                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, L("Действия")) }
+                                com.vibetoon.ui.motion.DropdownMenu(menu, { menu = false }) {
+                                    com.vibetoon.ui.shell.StudioMenuItem("Холст и переход сцены", Icons.Default.Layers) { menu = false; canvasOf = s.id }
+                                    com.vibetoon.ui.shell.StudioMenuItem("Переименовать сцену", Icons.Default.Edit) { menu = false; editing = s.id; nameText = s.name }
+                                    com.vibetoon.ui.shell.StudioMenuItem("Удалить сцену", Icons.Default.Delete) { menu = false; vm.removeScene(s.id) }
+                                }
+                            }
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    OutlinedButton(onClick = vm::addScene) { Text("+ Новая сцена", maxLines = 1, softWrap = false) }
-                    OutlinedButton(onClick = vm::splitSceneAtPlayhead) { Text("Разрезать на плейхеде", maxLines = 1, softWrap = false) }
-                }
-                OutlinedButton(onClick = vm::addSceneCleanCanvas) { Text("+ Сцена с чистым холстом", maxLines = 1, softWrap = false) }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    OutlinedButton(onClick = { vm.stepScene(-1) }, enabled = scenes.isNotEmpty()) { Text("◀ Предыдущая", maxLines = 1, softWrap = false) }
-                    OutlinedButton(onClick = { vm.stepScene(1) }, enabled = scenes.isNotEmpty()) { Text("Следующая ▶", maxLines = 1, softWrap = false) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Switch(checked = playOnly, onCheckedChange = vm::setScenePlayOnly)
-                    Text("Play только в текущей сцене", fontSize = 13.sp)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Switch(checked = exportOnly, onCheckedChange = { exportOnly = it; vm.setExportSceneOnly(it) })
-                    Text("Экспорт только текущей сцены", fontSize = 13.sp)
-                }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Готово") } }
-    )
-    val canvasScene = canvasOf?.let { id -> scenes.firstOrNull { it.id == id } }   // сцена удалена - окно просто не показывается
+        }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            androidx.compose.material3.Button(onClick = vm::addScene) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Text("Новая сцена", Modifier.padding(start = 6.dp)) }
+            OutlinedButton(onClick = vm::splitSceneAtPlayhead) { Text("Разрезать на плейхеде") }
+            TextButton(onClick = vm::addSceneCleanCanvas) { Text("+ Сцена с чистым холстом") }
+        }
+        if (scenes.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { vm.stepScene(-1) }) { Text("◀ Предыдущая") }
+                TextButton(onClick = { vm.stepScene(1) }) { Text("Следующая ▶") }
+            }
+        }
+        com.vibetoon.ui.shell.StudioSection("Воспроизведение и экспорт") {
+            com.vibetoon.ui.shell.StudioSwitchRow("Воспроизводить только текущую сцену", checked = playOnly, onCheckedChange = vm::setScenePlayOnly)
+            androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            com.vibetoon.ui.shell.StudioSwitchRow("Экспорт только текущей сцены", checked = exportOnly, onCheckedChange = { exportOnly = it; vm.setExportSceneOnly(it) })
+        }
+    }
+    val canvasScene = canvasOf?.let { id -> scenes.firstOrNull { it.id == id } }
     if (canvasScene != null) SceneCanvasDialog(vm, canvasScene, scenes, fps) { canvasOf = null }
 }
 
@@ -279,23 +290,19 @@ fun SceneCanvasDialog(vm: MainViewModel, scene: SceneRange, scenes: List<SceneRa
 /** Меню переключения сцен у кнопки сцены на панели воспроизведения (пакет 10). [onClose] (true - открыть окно «Сцены»). */
 @Composable
 fun SceneMenu(vm: MainViewModel, expanded: Boolean, scenes: List<SceneRange>, active: SceneRange?, playing: Boolean, onClose: (Boolean) -> Unit) {
-    androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { onClose(false) }) {
+    com.vibetoon.ui.motion.DropdownMenu(expanded = expanded, onDismissRequest = { onClose(false) }) {
+        com.vibetoon.ui.shell.StudioMenuHeading("Сцены")
         if (scenes.isNotEmpty()) {
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text("Весь таймлайн") },
-                leadingIcon = { if (active == null) Icon(Icons.Default.Check, null) },
-                onClick = { vm.showAllScenes(); onClose(false) }
-            )
-            for (s in scenes) androidx.compose.material3.DropdownMenuItem(
-                text = { Text(sceneDisplayName(s.name) + "  ·  " + s.length) },
-                leadingIcon = { if (active?.id == s.id) Icon(Icons.Default.Check, null) else Icon(Icons.Default.Movie, null) },
-                onClick = { vm.selectScene(s.id); onClose(false) }
-            )
-            androidx.compose.material3.HorizontalDivider()
+            com.vibetoon.ui.shell.StudioMenuItem("Весь таймлайн", Icons.Default.Movie, selected = active == null) { vm.showAllScenes(); onClose(false) }
+            for (s in scenes) com.vibetoon.ui.shell.StudioMenuItem(sceneDisplayName(s.name), Icons.Default.Movie, selected = active?.id == s.id) {
+                vm.selectScene(s.id); onClose(false)
+            }
+            androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
         }
-        androidx.compose.material3.DropdownMenuItem(text = { Text("+ Новая сцена") }, enabled = !playing, onClick = { vm.addScene(); onClose(false) })
-        androidx.compose.material3.DropdownMenuItem(text = { Text("Разрезать на плейхеде") }, enabled = !playing, onClick = { vm.splitSceneAtPlayhead(); onClose(false) })
-        androidx.compose.material3.DropdownMenuItem(text = { Text("Управление сценами…") }, onClick = { onClose(true) })
+        com.vibetoon.ui.shell.StudioMenuItem("Новая сцена", Icons.Default.Add, enabled = !playing) { vm.addScene(); onClose(false) }
+        com.vibetoon.ui.shell.StudioMenuItem("Разрезать на плейхеде", Icons.Default.ContentCut, enabled = !playing) { vm.splitSceneAtPlayhead(); onClose(false) }
+        androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        com.vibetoon.ui.shell.StudioMenuItem("Управление сценами…", Icons.Default.Settings) { onClose(true) }
     }
 }
 
@@ -308,53 +315,65 @@ fun TransformHierarchyDialog(vm: MainViewModel, selected: Int?, onDismiss: () ->
     val links by vm.links.collectAsStateWithLifecycle()
     var pickParent by remember { mutableStateOf(false) }
     val rows = remember(links) { com.vibetoon.domain.anim.TransformHierarchy.tree(links, vm.hierarchyOrder()) }
-    val sub = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Иерархия трансформаций") },
-        text = {
-            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Привязанный слой повторяет сдвиг, поворот и масштаб родителя поверх своей трансформации; группы тоже передают трансформацию вложенным слоям.",
-                    fontSize = 12.sp, color = sub)
-                if (selected != null && selected < com.vibetoon.domain.project.BONE_ID_BASE) {
-                    Text(L("Выбран слой") + ": " + vm.layerName(selected), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    val parent = links[selected]
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(L("Родитель") + ": " + (parent?.let { vm.layerName(it) } ?: L("нет")), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Box {
-                            OutlinedButton(onClick = { pickParent = true }) { Text("Выбрать…", maxLines = 1, softWrap = false) }
-                            androidx.compose.material3.DropdownMenu(expanded = pickParent, onDismissRequest = { pickParent = false }) {
-                                for ((id, name) in vm.parentCandidatesOf(selected)) androidx.compose.material3.DropdownMenuItem(
-                                    text = { Text(name) }, onClick = { vm.setParentOf(selected, id); pickParent = false }
-                                )
+    com.vibetoon.ui.shell.AdaptiveDialog(
+        onDismissRequest = onDismiss, title = "Иерархия трансформаций", maxWidth = 680.dp,
+        buttons = { androidx.compose.material3.Button(onClick = onDismiss) { Text("Готово") } }
+    ) {
+        com.vibetoon.ui.shell.StudioHint("Дочерний слой повторяет движение, поворот и масштаб родителя. Его собственную анимацию можно менять отдельно.")
+        if (selected != null && selected < com.vibetoon.domain.project.BONE_ID_BASE) {
+            com.vibetoon.ui.shell.StudioSection("Выбран слой") {
+                Text(vm.layerName(selected), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                val parent = links[selected]
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Родитель", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(parent?.let { vm.layerName(it) } ?: L("нет"), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Box {
+                        OutlinedButton(onClick = { pickParent = true }) { Text("Выбрать…") }
+                        com.vibetoon.ui.motion.DropdownMenu(expanded = pickParent, onDismissRequest = { pickParent = false }) {
+                            val candidates = vm.parentCandidatesOf(selected)
+                            if (candidates.isEmpty()) com.vibetoon.ui.shell.StudioMenuItem("Нет доступных слоёв", enabled = false) {}
+                            for ((id, name) in candidates) com.vibetoon.ui.shell.StudioMenuItem(name, Icons.Default.Layers, selected = parent == id) {
+                                vm.setParentOf(selected, id); pickParent = false
                             }
                         }
-                        if (parent != null) TextButton(onClick = { vm.setParentOf(selected, null) }) { Text("Отвязать", maxLines = 1, softWrap = false) }
-                    }
-                    val chain = com.vibetoon.domain.anim.TransformHierarchy.chain(selected, links)
-                    if (chain.isNotEmpty()) Text(L("Цепочка привязок") + ": " + chain.joinToString(" › ") { vm.layerName(it) }, fontSize = 12.sp, color = sub)
-                    val groups = vm.groupChain(selected)
-                    if (groups.isNotEmpty()) Text(L("Группы") + ": " + groups.joinToString(" › ") { vm.layerName(it) }, fontSize = 12.sp, color = sub)
-                    val kids = com.vibetoon.domain.anim.TransformHierarchy.descendants(selected, links)
-                    if (kids.isNotEmpty()) Text(L("Ведёт слоёв") + ": " + kids.size, fontSize = 12.sp, color = sub)
-                } else Text("Выберите слой, чтобы назначить ему родителя.", fontSize = 13.sp)
-                androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("Все привязки", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                if (rows.isEmpty()) Text("Привязок пока нет.", fontSize = 12.sp, color = sub)
-                for (r in rows) Row(
-                    Modifier.fillMaxWidth().padding(start = (r.depth * 14).dp)
-                        .pointerInput(r.id) { detectTapGestures { if (r.id < com.vibetoon.domain.project.BONE_ID_BASE) vm.selectLayer(r.id) } },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text((if (r.depth > 0) "└ " else "● ") + vm.layerName(r.id), fontSize = 13.sp, maxLines = 1,
-                        fontWeight = if (r.id == selected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                    if (r.parent != null) IconButton(onClick = { vm.setParentOf(r.id, null) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.LinkOff, L("Отвязать"), Modifier.size(18.dp))
                     }
                 }
-                if (rows.isNotEmpty()) TextButton(onClick = vm::unlinkAll) { Text("Отвязать всё") }
+                if (parent != null) TextButton(onClick = { vm.setParentOf(selected, null) }) {
+                    Icon(Icons.Default.LinkOff, null, Modifier.size(18.dp))
+                    Text("Отвязать", Modifier.padding(start = 8.dp))
+                }
+                val chain = com.vibetoon.domain.anim.TransformHierarchy.chain(selected, links)
+                if (chain.isNotEmpty()) com.vibetoon.ui.shell.StudioHint(L("Цепочка привязок") + ": " + chain.joinToString(" › ") { vm.layerName(it) })
+                val groups = vm.groupChain(selected)
+                if (groups.isNotEmpty()) com.vibetoon.ui.shell.StudioHint(L("Группы") + ": " + groups.joinToString(" › ") { vm.layerName(it) })
+                val kids = com.vibetoon.domain.anim.TransformHierarchy.descendants(selected, links)
+                if (kids.isNotEmpty()) Text(L("Ведёт слоёв") + ": " + kids.size, style = MaterialTheme.typography.labelMedium)
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Готово") } }
-    )
+        } else if (rows.isNotEmpty()) com.vibetoon.ui.shell.StudioHint("Выберите слой, чтобы назначить ему родителя.")
+        if (rows.isEmpty()) {
+            com.vibetoon.ui.shell.StudioEmptyState(Icons.Default.AccountTree, "Привязок пока нет.", "Выберите слой и укажите родителя, чтобы связать их движение.")
+        } else com.vibetoon.ui.shell.StudioSection("Все привязки") {
+            for (r in rows) androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                color = if (r.id == selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Transparent
+            ) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clickable(enabled = r.id < com.vibetoon.domain.project.BONE_ID_BASE) { vm.selectLayer(r.id) }
+                    .padding(start = 12.dp + (r.depth.coerceAtMost(10) * 16).dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(if (r.parent == null) Icons.Default.Layers else Icons.Default.AccountTree, null, Modifier.size(20.dp),
+                        tint = if (r.id == selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(vm.layerName(r.id), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        fontWeight = if (r.id == selected) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                    if (r.parent != null) IconButton(onClick = { vm.setParentOf(r.id, null) }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.LinkOff, L("Отвязать"), Modifier.size(20.dp))
+                    }
+                }
+            }
+            TextButton(onClick = vm::unlinkAll) { Text("Отвязать всё", color = MaterialTheme.colorScheme.error) }
+        }
+    }
 }

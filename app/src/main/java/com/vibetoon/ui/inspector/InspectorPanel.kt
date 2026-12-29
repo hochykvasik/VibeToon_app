@@ -42,8 +42,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -92,6 +92,11 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
+import com.vibetoon.ui.shell.StudioSection
+import com.vibetoon.ui.shell.StudioHint
+import com.vibetoon.ui.shell.StudioSwitchRow
+import com.vibetoon.ui.shell.StudioMenuItem
+import androidx.compose.material.icons.filled.MoreVert
 import com.vibetoon.ui.shell.coachTarget
 
 private const val TAB_TRANSFORM = "Трансформация"
@@ -126,7 +131,7 @@ private fun EffectsTab(vm: MainViewModel) {
     val selectedId by vm.selected.collectAsStateWithLifecycle()
     val framePick = cellPick?.takeIf { it.first == selectedId }?.second?.size ?: 0
     val playing by vm.playing.collectAsStateWithLifecycle()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 0.7.4: во время Play эффекты не меняются - плашка с кнопкой «Пауза» (правка в Play - то же сообщение внизу)
         if (playing) androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
             Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,10 +144,7 @@ private fun EffectsTab(vm: MainViewModel) {
         boneStrength?.let { s ->
             TurbSlider("Strength кости (вес при скининге)", s, 0f..1f, "%.2f".format(s)) { vm.setBoneStrength(it) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Turbulent Displace", fontSize = 13.sp, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = turb != null, onCheckedChange = { vm.toggleTurb() })
-        }
+        StudioSwitchRow("Turbulent Displace", checked = turb != null, onCheckedChange = { vm.toggleTurb() })
         turb?.let { t ->
             TurbSlider("Intensity, %", t.intensity, 0f..30f, "%.1f".format(t.intensity)) { vm.setTurbParam(0, it) }
             TurbSlider("Size", t.size, 1f..40f, "%.0f".format(t.size)) { vm.setTurbParam(1, it) }
@@ -160,7 +162,7 @@ private fun EffectsTab(vm: MainViewModel) {
             androidx.compose.material3.OutlinedButton(onClick = vm::deleteGroupEffectKeys, enabled = !groupFxBlocked) { Text("Удалить ключи", fontSize = 12.sp) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Эффекты слоя", fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("Эффекты слоя", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
             androidx.compose.material3.Button(
                 onClick = { vm.openFxLibrary(true) },
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
@@ -170,66 +172,66 @@ private fun EffectsTab(vm: MainViewModel) {
             "Выделено кадров: $framePick - новый эффект добавится только на них",
             fontSize = 12.sp, color = com.vibetoon.ui.timeline.PICKED_CELL_COLOR
         )
-        if (layerFx.isEmpty()) Text(
-            "Эффектов нет. Нажмите «+ Добавить эффект»: Хромакей, Размытие, Цветокоррекция, Пикселизация, Свечение, Тень и другие. Цепочка применяется сверху вниз.",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-        )
+        if (layerFx.isEmpty()) StudioHint("Эффектов пока нет. Добавьте эффект из библиотеки.")
         layerFx.forEachIndexed { idx, e ->
             val def = com.vibetoon.domain.anim.EffectMath.def(e.type) ?: return@forEachIndexed
-            androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
+            androidx.compose.material3.Card(shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))) {
                 // 0.6.4: карточка эффекта - миниатюра, название и группа; касание шапки сворачивает настройки
                 var open by remember(idx, e.type) { mutableStateOf(true) }
-                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // 0.7.4: выключенный «глазиком» эффект - бледная шапка; параметры и ключи остаются
                         val dimmed = if (e.enabled) 1f else 0.45f
                         Row(Modifier.weight(1f).clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EffectThumb(def.type, Modifier.size(44.dp).alpha(dimmed))
                             Column(Modifier.weight(1f)) {
-                                Text("${idx + 1}. ${com.vibetoon.ui.i18n.L(def.title)}", fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2,
+                                Text("${idx + 1}. ${com.vibetoon.ui.i18n.L(def.title)}", style = MaterialTheme.typography.titleSmall, maxLines = 2,
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = dimmed))
-                                Text((if (open) "▾ " else "▸ ") + com.vibetoon.ui.i18n.L(def.category.title), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f * dimmed), maxLines = 1)
+                                Text((if (open) "▾ " else "▸ ") + com.vibetoon.ui.i18n.L(def.category.title), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = dimmed), maxLines = 1)
                             }
                         }
                         // 0.7.4: «глазик» - вкл/выкл эффекта (как видимость слоя), одна запись Undo
-                        androidx.compose.material3.IconButton(onClick = { vm.toggleEffectEnabled(idx) }, modifier = Modifier.size(32.dp).coachTarget("Видимость эффекта")) {
+                        androidx.compose.material3.IconButton(onClick = { vm.toggleEffectEnabled(idx) }, modifier = Modifier.size(40.dp).coachTarget("Видимость эффекта")) {
                             androidx.compose.material3.Icon(
                                 if (e.enabled) androidx.compose.material.icons.Icons.Default.Visibility else androidx.compose.material.icons.Icons.Default.VisibilityOff,
                                 com.vibetoon.ui.i18n.L("Видимость эффекта"),
                                 tint = if (e.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                             )
                         }
-                        // 0.7.4: «Выше» / «Ниже» - столбиком (место под «глазик», название на узкой панели телефона не сжимается)
-                        Column {
-                            androidx.compose.material3.IconButton(onClick = { vm.moveEffect(idx, -1) }, enabled = idx > 0, modifier = Modifier.size(width = 32.dp, height = 24.dp)) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowUp, com.vibetoon.ui.i18n.L("Выше"))
+                        Box {
+                            var actions by remember { mutableStateOf(false) }
+                            androidx.compose.material3.IconButton(onClick = { actions = true }, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Действия"))
                             }
-                            androidx.compose.material3.IconButton(onClick = { vm.moveEffect(idx, 1) }, enabled = idx < layerFx.lastIndex, modifier = Modifier.size(width = 32.dp, height = 24.dp)) {
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.KeyboardArrowDown, com.vibetoon.ui.i18n.L("Ниже"))
+                            DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
+                                StudioMenuItem("Выше", Icons.Default.KeyboardArrowUp, enabled = idx > 0) { actions = false; vm.moveEffect(idx, -1) }
+                                StudioMenuItem("Ниже", Icons.Default.KeyboardArrowDown, enabled = idx < layerFx.lastIndex) { actions = false; vm.moveEffect(idx, 1) }
+                                androidx.compose.material3.HorizontalDivider()
+                                StudioMenuItem("Удалить эффект", Icons.Default.Delete, destructive = true) { actions = false; vm.removeEffect(idx) }
                             }
-                        }
-                        androidx.compose.material3.IconButton(onClick = { vm.removeEffect(idx) }, modifier = Modifier.size(32.dp)) {
-                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить эффект"))
                         }
                     }
-                    if (!e.enabled) Text("Эффект выключен: параметры и ключи сохранены - значок глаза включит его снова", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    if (!e.enabled) Text("Эффект выключен: параметры и ключи сохранены - значок глаза включит его снова", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (open) {
-                    if (def.hint.isNotEmpty()) Text(com.vibetoon.ui.i18n.L(def.hint), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    if (def.hint.isNotEmpty()) StudioHint(com.vibetoon.ui.i18n.L(def.hint))
                     // 0.5.9 (дополнение): на каких кадрах эффект; применить к выделенным кадрам / ко всем - одной правкой (Undo)
                     val scoped = e.cells
                     if (scoped != null || framePick > 0) Row(
                         Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(if (scoped != null) "На кадрах: ${scoped.size}" else "На всех кадрах", fontSize = 11.sp,
-                            color = if (scoped != null) com.vibetoon.ui.timeline.PICKED_CELL_COLOR else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text(if (scoped != null) "На кадрах: ${scoped.size}" else "На всех кадрах", fontSize = 12.sp,
+                            color = if (scoped != null) com.vibetoon.ui.timeline.PICKED_CELL_COLOR else MaterialTheme.colorScheme.onSurfaceVariant)
                         if (framePick > 0) OutlinedButton(
                             onClick = { vm.applyEffectToPickedFrames(idx) },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.heightIn(min = 40.dp)
                         ) { Text("На выделенные кадры ($framePick)", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                         if (scoped != null) OutlinedButton(
                             onClick = { vm.applyEffectToAllFrames(idx) },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.heightIn(min = 40.dp)
                         ) { Text("На все кадры", fontSize = 12.sp, maxLines = 1, softWrap = false) }
                     }
                     if (def.colorAt >= 0) {
@@ -242,15 +244,15 @@ private fun EffectsTab(vm: MainViewModel) {
                             onEyedropper = { wheel = false; vm.pickEffectColor(idx) },
                             onDismiss = { wheel = false }
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.size(28.dp).background(col, androidx.compose.foundation.shape.CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(32.dp).background(col, androidx.compose.foundation.shape.CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape))
                             androidx.compose.material3.OutlinedButton(
                                 onClick = { wheel = true },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.heightIn(min = 40.dp)
                             ) { Text("Круг", fontSize = 12.sp) }
                             androidx.compose.material3.OutlinedButton(
                                 onClick = { vm.pickEffectColor(idx) },
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.heightIn(min = 40.dp)
                             ) { Text("Пипетка", fontSize = 12.sp) }
                             for (sw in listOf(0xFF00C853L, 0xFF2962FFL, 0xFFFFFFFFL, 0xFF000000L, 0xFFFF1744L)) {
                                 Box(
@@ -322,7 +324,7 @@ private fun ContourStyleTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domai
         onEyedropper = { val s0 = slot; slot = -1; vm.pickContourColor(idx, s0) },
         onDismiss = { slot = -1 }
     )
-    Text("Свои цвета: ${colors.size} из ${cs.MAX_COLORS} - коснитесь кружка, чтобы сменить цвет", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+    Text("Свои цвета: ${colors.size} из ${cs.MAX_COLORS} - коснитесь кружка, чтобы сменить цвет", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         colors.forEachIndexed { i, rgb ->
             val picked = i == removeAt.coerceIn(0, colors.lastIndex)
@@ -333,11 +335,11 @@ private fun ContourStyleTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domai
             )
         }
         val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-        OutlinedButton(onClick = { vm.addContourColor(idx) }, enabled = colors.size < cs.MAX_COLORS, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+        OutlinedButton(onClick = { vm.addContourColor(idx) }, enabled = colors.size < cs.MAX_COLORS, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) {
             Text("+ Цвет", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         OutlinedButton(onClick = { vm.removeContourColor(idx, removeAt.coerceIn(0, colors.lastIndex)); removeAt = (colors.size - 2).coerceAtLeast(0) },
-            enabled = colors.size > cs.MIN_COLORS, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+            enabled = colors.size > cs.MIN_COLORS, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) {
             Text("Убрать цвет", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
     }
@@ -350,7 +352,7 @@ private fun MovePathTools(vm: MainViewModel, e: com.vibetoon.domain.anim.Effect,
     val revision by vm.pathRevision.collectAsStateWithLifecycle()
     val custom = com.vibetoon.domain.anim.MovePath.custom(e.p)
     val link = remember(selectedId, revision, e) { selectedId?.let { vm.movePathLayer(it) } }
-    val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
     Text(
         when {
             drawing -> "Проведите пальцем по холсту: это будет путь слоя"
@@ -359,27 +361,27 @@ private fun MovePathTools(vm: MainViewModel, e: com.vibetoon.domain.anim.Effect,
             link != null -> "Слой ещё и прикреплён к пути «${link.second}»: смещения складываются"
             else -> "Пунктир на холсте - фигура и размер пути"
         },
-        fontSize = 11.sp, color = if (custom && link == null) MaterialTheme.colorScheme.error else dim
+        fontSize = 12.sp, color = if (custom && link == null) MaterialTheme.colorScheme.error else dim
     )
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp)
-        if (drawing) androidx.compose.material3.Button(onClick = { vm.drawMovePath(false) }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+        if (drawing) androidx.compose.material3.Button(onClick = { vm.drawMovePath(false) }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) {
             Text("Отменить рисование", fontSize = 12.sp, maxLines = 1, softWrap = false)
-        } else androidx.compose.material3.Button(onClick = { vm.drawMovePath(true) }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+        } else androidx.compose.material3.Button(onClick = { vm.drawMovePath(true) }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) {
             Text(if (link != null && custom) "Перерисовать путь" else "Нарисовать путь", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
         Box {
-            OutlinedButton(onClick = { menu = true }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+            OutlinedButton(onClick = { menu = true }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) {
                 Text("Выбрать слой «Путь»", fontSize = 12.sp, maxLines = 1, softWrap = false)
             }
-            androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            com.vibetoon.ui.motion.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 val paths = remember(revision, menu) { vm.pathLayers() }
-                if (paths.isEmpty()) androidx.compose.material3.DropdownMenuItem(text = { Text("Слоёв «Путь» нет - нарисуйте путь", fontSize = 12.sp) }, onClick = { menu = false; vm.drawMovePath(true) })
-                for ((pid, name) in paths) androidx.compose.material3.DropdownMenuItem(text = { Text(name, fontSize = 13.sp) }, onClick = { menu = false; vm.chooseMovePath(pid) })
+                if (paths.isEmpty()) com.vibetoon.ui.motion.DropdownMenuItem(text = { Text("Слоёв «Путь» нет - нарисуйте путь", fontSize = 12.sp) }, onClick = { menu = false; vm.drawMovePath(true) })
+                for ((pid, name) in paths) com.vibetoon.ui.motion.DropdownMenuItem(text = { Text(name, fontSize = 13.sp) }, onClick = { menu = false; vm.chooseMovePath(pid) })
             }
         }
-        if (link != null && selectedId != null) OutlinedButton(onClick = { vm.detachFromPath(selectedId) }, contentPadding = pad, modifier = Modifier.height(30.dp)) {
+        if (link != null && selectedId != null) OutlinedButton(onClick = { vm.detachFromPath(selectedId) }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) {
             Text("Отцепить от пути", fontSize = 12.sp, maxLines = 1, softWrap = false)
         }
     }
@@ -482,7 +484,7 @@ fun InspectorPanel(vm: MainViewModel, modifier: Modifier = Modifier) {
 private fun CropTab(vm: MainViewModel, selectedId: Int?, enabled: Boolean) {
     val draft by vm.cropDraft.collectAsStateWithLifecycle()
     val lprops by vm.layerPropsState.collectAsStateWithLifecycle()
-    val muted = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     if (selectedId == null || !vm.croppable(selectedId)) {
         Text("Выберите слой-картинку: обрезка работает с PNG, рисунками, текстом, видео и слоями PSD",
             fontSize = 13.sp, color = muted, modifier = Modifier.padding(8.dp))
@@ -496,7 +498,7 @@ private fun CropTab(vm: MainViewModel, selectedId: Int?, enabled: Boolean) {
     val c = (if (pending != null) pending.second else applied) ?: com.vibetoon.domain.model.LayerCrop.FULL
     val src = remember(lprops, id) { vm.cropSourceSize(id) }
     val (pw, ph) = c.pixelSize(src.first.coerceAtLeast(1), src.second.coerceAtLeast(1))
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+    StudioSection("Обрезка") {
         Text(if (src.first > 0) "Видимая часть: $pw×$ph px из ${src.first}×${src.second}" else "Видимая часть картинки",
             fontSize = 12.sp, maxLines = 1)
         // отступы краёв в долях картинки: слева/сверху - сам край, справа/снизу - 1 - край
@@ -509,7 +511,7 @@ private fun CropTab(vm: MainViewModel, selectedId: Int?, enabled: Boolean) {
                     onValueChange = { v -> vm.setCropEdge(id, edge, if (edge < 2) v else 1f - v) },
                     modifier = Modifier.weight(1f)
                 )
-                Text("${(inset * 100).toInt()} %", fontSize = 11.sp, color = muted, maxLines = 1)
+                Text("${(inset * 100).toInt()} %", fontSize = 12.sp, color = muted, maxLines = 1)
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -522,7 +524,7 @@ private fun CropTab(vm: MainViewModel, selectedId: Int?, enabled: Boolean) {
         }
         Text(if (pending != null) "Рамка на холсте - предпросмотр: нажмите «Применить», чтобы сохранить обрезку"
             else "Файл картинки не меняется: края скрываются на холсте и в экспорте и едут вместе с поворотом, сеткой и анимацией",
-            fontSize = 10.sp, color = muted)
+            fontSize = 12.sp, color = muted)
     }
 }
 
@@ -532,7 +534,7 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
         Text(
             "Выберите слой или группу на холсте или в списке слоёв",
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(8.dp)
         )
         return
@@ -554,7 +556,7 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
         // 0.4.1: подсказка камеры - сцена в кадре едет в обратную сторону, это логика камеры, а не ошибка
         if (s.count == 1 && !s.isGroup && vm.layerType(s.id) == "Камера") Text(
             "Камера: двигаете камеру вправо - сцена в кадре едет влево, приближаете - всё становится крупнее. Это логика камеры, а не ошибка: сцена стоит, двигается взгляд",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth()
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.fillMaxWidth()
         )
         // спринт 44: кривая только выбранного ключа (тап по ромбу или плейхед на ключе)
         if (s.count == 1) com.vibetoon.ui.timeline.KeyCurveSection(vm, s.id)
@@ -563,67 +565,59 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
         // спринт 45: несколько ромбов (в том числе на разных слоях) - одна кривая всему набору
         com.vibetoon.ui.timeline.SelectedKeysCurveSection(vm)
         val linkedXY by vm.linkedXY.collectAsStateWithLifecycle()
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            NumberField("X", s.x, "px", on, { vm.setProperty(Prop.X, it) }, Modifier.weight(1f), perPx = 1f)
-            XyAxisChainButton(linked = linkedXY, enabled = on, onToggle = vm::toggleLinkedXY)
-            NumberField("Y", s.y, "px", on, { vm.setProperty(Prop.Y, it) }, Modifier.weight(1f), perPx = 1f)
-            NumberField("Rotation", s.rotationDeg, "°", on, { vm.setProperty(Prop.ROTATION, it) }, Modifier.weight(1f), perPx = 0.5f)
-        }
-        XyPad(
-            enabled = on,
-            linkedXY = linkedXY,
-            onDragDelta = { dx, dy, strokeId -> vm.onXyPadDrag(dx, dy, strokeId) }
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            NumberField("Scale X", s.scaleXPct, "%", on, { vm.setProperty(Prop.SCALE_X, it) }, Modifier.weight(1f), perPx = 0.5f, min = 1f)
-            // Цепочка: пропорциональный масштаб или ScaleX и ScaleY отдельно
-            FilterChip(
-                selected = uniform,
-                onClick = vm::toggleUniformScale,
-                label = { Icon(if (uniform) Icons.Default.Link else Icons.Default.LinkOff, com.vibetoon.ui.i18n.L("Пропорции"), Modifier.size(18.dp)) }
-            )
-            NumberField("Scale Y", s.scaleYPct, "%", on, { vm.setProperty(Prop.SCALE_Y, it) }, Modifier.weight(1f), perPx = 0.5f, min = 1f)
-            NumberField("Opacity", s.opacityPct, "%", on, { vm.setProperty(Prop.OPACITY, it) }, Modifier.weight(1f), perPx = 0.3f, min = 0f, max = 100f)
-        }
-        // глубина для параллакса слоя-камеры: 0 - на плоскости камеры, больше - дальше
-        if (s.count == 1) {
-            val depth = vm.layerPropsOf(s.id).depth
-            NumberField("Глубина (параллакс)", depth, "", on, { vm.setDepth(s.id, it) }, Modifier.fillMaxWidth().coachTarget("Глубина (параллакс)"), perPx = 0.02f, min = -0.5f, max = 5f)
-        }
-        // Опорная точка (пивот): перетаскивается на холсте, здесь - координаты и быстрые действия
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            NumberField("Пивот X", s.pivotX, "px", on, { vm.setPivot(s.id, it, s.pivotY) }, Modifier.weight(1f), perPx = 1f)
-            NumberField("Пивот Y", s.pivotY, "px", on, { vm.setPivot(s.id, s.pivotX, it) }, Modifier.weight(1f), perPx = 1f)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = vm::pivotToCenter, enabled = on, modifier = Modifier.weight(1f).height(36.dp).coachTarget("Пивот в центр")) {   // 0.4.3: цель урока
-                Text("Пивот в центр", fontSize = 12.sp, maxLines = 1)
+        StudioSection("Положение") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom,
+                modifier = Modifier.fillMaxWidth()) {
+                NumberField("X", s.x, "px", on, { vm.setProperty(Prop.X, it) }, Modifier.weight(1f), perPx = 1f)
+                XyAxisChainButton(linked = linkedXY, enabled = on, onToggle = vm::toggleLinkedXY)
+                NumberField("Y", s.y, "px", on, { vm.setProperty(Prop.Y, it) }, Modifier.weight(1f), perPx = 1f)
             }
-            OutlinedButton(onClick = vm::pivotReset, enabled = on, modifier = Modifier.weight(1f).height(36.dp)) {
-                Text("Пивот по умолчанию", fontSize = 12.sp, maxLines = 1)
+            NumberField("Поворот", s.rotationDeg, "°", on, { vm.setProperty(Prop.ROTATION, it) }, Modifier.fillMaxWidth(), perPx = 0.5f)
+            XyPad(enabled = on, linkedXY = linkedXY,
+                onDragDelta = { dx, dy, strokeId -> vm.onXyPadDrag(dx, dy, strokeId) })
+        }
+        StudioSection("Масштаб") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom,
+                modifier = Modifier.fillMaxWidth()) {
+                NumberField("X", s.scaleXPct, "%", on, { vm.setProperty(Prop.SCALE_X, it) }, Modifier.weight(1f), perPx = 0.5f, min = 1f)
+                FilterChip(selected = uniform, onClick = vm::toggleUniformScale,
+                    label = { Icon(if (uniform) Icons.Default.Link else Icons.Default.LinkOff,
+                        com.vibetoon.ui.i18n.L("Пропорции"), Modifier.size(18.dp)) })
+                NumberField("Y", s.scaleYPct, "%", on, { vm.setProperty(Prop.SCALE_Y, it) }, Modifier.weight(1f), perPx = 0.5f, min = 1f)
+            }
+            NumberField("Непрозрачность", s.opacityPct, "%", on, { vm.setProperty(Prop.OPACITY, it) }, Modifier.fillMaxWidth(), perPx = 0.3f, min = 0f, max = 100f)
+            if (s.count == 1) {
+                val depth = vm.layerPropsOf(s.id).depth
+                NumberField("Глубина (параллакс)", depth, "", on, { vm.setDepth(s.id, it) },
+                    Modifier.fillMaxWidth().coachTarget("Глубина (параллакс)"), perPx = 0.02f, min = -0.5f, max = 5f)
             }
         }
-        Text(
-            "Совет: зажмите число и потяните вправо или влево",
-            fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-        )
-        if (parent != null && s.count == 1) OutlinedButton(onClick = { vm.setParent(null) }, modifier = Modifier.fillMaxWidth().height(36.dp).coachTarget("Без родителя (Unparent)")) {   // 0.5.3: цель урока иерархии
-            Text("Без родителя (Unparent)", fontSize = 13.sp, maxLines = 1)
+        StudioSection("Опорная точка") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                NumberField("Пивот X", s.pivotX, "px", on, { vm.setPivot(s.id, it, s.pivotY) }, Modifier.weight(1f), perPx = 1f)
+                NumberField("Пивот Y", s.pivotY, "px", on, { vm.setPivot(s.id, s.pivotX, it) }, Modifier.weight(1f), perPx = 1f)
+            }
+            OutlinedButton(onClick = vm::pivotToCenter, enabled = on,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).coachTarget("Пивот в центр")) {
+                Text("Пивот в центр", style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(onClick = vm::pivotReset, enabled = on, modifier = Modifier.fillMaxWidth()) {
+                Text("Пивот по умолчанию", style = MaterialTheme.typography.labelLarge)
+            }
         }
-        OutlinedButton(onClick = { showParent = true }, enabled = on, modifier = Modifier.fillMaxWidth().height(40.dp).coachTarget("Привязать к родителю (Parent)")) {   // 0.5.3: цель урока иерархии
-            Text(
-                if (parent != null && s.count == 1) "Родитель: $parentName" else "Привязать к родителю (Parent)",
-                fontSize = 13.sp, maxLines = 1
-            )
+        StudioSection("Связи") {
+            OutlinedButton(onClick = { showParent = true }, enabled = on,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).coachTarget("Привязать к родителю (Parent)")) {
+                Text(if (parent != null && s.count == 1) "Родитель: $parentName" else "Привязать к родителю (Parent)",
+                    style = MaterialTheme.typography.labelLarge, maxLines = 2)
+            }
+            if (parent != null && s.count == 1) TextButton(onClick = { vm.setParent(null) },
+                modifier = Modifier.fillMaxWidth().coachTarget("Без родителя (Unparent)")) {
+                Icon(Icons.Default.LinkOff, null, Modifier.size(18.dp))
+                Text("Без родителя (Unparent)", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
+            }
         }
+        StudioHint("Совет: зажмите число и потяните вправо или влево")
     }
     if (showParent) {
         val candidates = remember(s.id, s.count) { vm.parentCandidates() }
@@ -640,13 +634,9 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
                         TextButton({ vm.setParent(null); showParent = false }) { Text("Отвязать") }
                     }
                     for ((id, name) in candidates) {
-                        androidx.compose.material3.Text(
-                            bones.firstOrNull { it.id == id }?.let { com.vibetoon.ui.i18n.boneDisplayName(it.name) } ?: name,
-                            fontSize = 14.sp, maxLines = 1,
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable { vm.setParent(id); showParent = false }
-                                .padding(vertical = 10.dp, horizontal = 4.dp)
-                        )
+                        StudioMenuItem(
+                            label = bones.firstOrNull { it.id == id }?.let { com.vibetoon.ui.i18n.boneDisplayName(it.name) } ?: name,
+                            selected = parent == id, onClick = { vm.setParent(id); showParent = false })
                     }
                 }
             },
@@ -663,12 +653,12 @@ private fun TransformTab(s: InspectorState?, playing: Boolean, uniform: Boolean,
 @Composable
 private fun ClipTab(vm: MainViewModel, id: Int?, clips: Map<Int, Clip>, duration: Int, enabled: Boolean) {
     if (id == null) {
-        Text("Выберите слой или группу", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(8.dp))
+        Text("Выберите слой или группу", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
         return
     }
     val clip = clips[id] ?: vm.clipOf(id)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    StudioSection("Клип") {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             NumberField("Начало (кадр)", clip.start.toFloat(), "fr", enabled, { vm.setClip(id, it.toInt(), clip.end) }, Modifier.weight(1f), perPx = 0.2f, min = 0f, max = (duration - 1).toFloat())
             NumberField("Конец (кадр)", clip.end.toFloat(), "fr", enabled, { vm.setClip(id, clip.start, it.toInt()) }, Modifier.weight(1f), perPx = 0.2f, min = 1f, max = duration.toFloat())
         }
@@ -681,12 +671,7 @@ private fun ClipTab(vm: MainViewModel, id: Int?, clips: Map<Int, Clip>, duration
             FilterChip(selected = clip.freeze, onClick = vm::toggleClipFreeze, enabled = enabled, label = { com.vibetoon.ui.IconText(Icons.Default.AcUnit, "Стоп-кадр", 14.sp) })
             FilterChip(selected = clip.loop, onClick = vm::toggleClipLoop, enabled = enabled, label = { com.vibetoon.ui.IconText(Icons.Default.Repeat, "Цикл", 14.sp) })
         }
-        Text(
-            "Края клипа тянутся пальцем на таймлайне, выбранный клип можно перетащить за середину. " +
-                "Скорость 0.10x–3.0x: у звука и видео играет источник, у анимированного слоя пересчитывается время всех его ключей, рисунков и ключей времени символа (плашка растягивается, проект при нужде продлевается). " +
-                "Реверс работает для звука и видео; Цикл повторяет клип до конца проекта или сцены.",
-            fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-        )
+        StudioHint("Границы клипа можно менять на таймлайне. Реверс доступен для звука и видео, цикл повторяет клип до конца проекта или сцены.")
     }
 }
 
@@ -699,12 +684,12 @@ private fun KeyTempoControl(vm: MainViewModel, enabled: Boolean) {
     val keySel by vm.keySelection.collectAsStateWithLifecycle()
     val ok = enabled && com.vibetoon.domain.anim.KeyTempo.canStretch(keySel.size)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Темп выделенных ключей", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Text("Темп выделенных ключей", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.coachTarget("props:tempo")) {
             OutlinedButton(onClick = { vm.stretchSelectedKeys(com.vibetoon.domain.anim.KeyTempo.STRETCH) }, enabled = ok) { Text("Растянуть ×2", fontSize = 12.sp, maxLines = 1) }
             OutlinedButton(onClick = { vm.stretchSelectedKeys(com.vibetoon.domain.anim.KeyTempo.COMPRESS) }, enabled = ok) { Text("Сжать ÷2", fontSize = 12.sp, maxLines = 1) }
         }
-        if (!com.vibetoon.domain.anim.KeyTempo.canStretch(keySel.size)) Text("Выделите на таймлайне 2 и больше ключей", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+        if (!com.vibetoon.domain.anim.KeyTempo.canStretch(keySel.size)) Text("Выделите на таймлайне 2 и больше ключей", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -718,7 +703,7 @@ private fun ClipSpeedControl(vm: MainViewModel, id: Int, applied: Float, enabled
     val shown = com.vibetoon.domain.anim.ClipSpeed.fromSlider(pos)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Скорость", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+            Text("Скорость", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
             Text(com.vibetoon.domain.anim.ClipSpeed.label(shown), fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -747,20 +732,17 @@ private fun ClipSpeedControl(vm: MainViewModel, id: Int, applied: Float, enabled
 @Composable
 private fun ColorTab(vm: MainViewModel, id: Int?, colors: Map<Int, ColorAdjust>) {
     if (id == null) {
-        Text("Выберите слой или группу", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.padding(8.dp))
+        Text("Выберите слой или группу", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
         return
     }
     val c = colors[id] ?: ColorAdjust()
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    StudioSection("Цветокоррекция") {
         ColorSlider("Экспозиция", c.exposure) { vm.setColor(0, it) }
         ColorSlider("Контраст", c.contrast) { vm.setColor(1, it) }
         ColorSlider("Насыщенность", c.saturation) { vm.setColor(2, it) }
         ColorSlider("Тон (Hue)", c.hue) { vm.setColor(3, it) }
         TextButton(onClick = vm::resetColor, enabled = !c.isIdentity) { Text("Сбросить цвет") }
-        Text(
-            "Применяется шейдером эффектов (как эффект «Цветокоррекция» перед остальными). Сохраняется в проекте.",
-            fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-        )
+        StudioHint("Цветокоррекция применяется перед остальными эффектами и сохраняется в проекте.")
     }
 }
 
@@ -781,19 +763,16 @@ private fun VolumeTab(vm: MainViewModel, id: Int, frame: Int) {
     // 0.3.1: то же состояние, что у кнопки звука на таймлайне (и после Undo/Redo)
     val mutedIds by vm.mutedIds.collectAsStateWithLifecycle()
     val muted = id in mutedIds
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Без звука", fontSize = 14.sp, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = muted, onCheckedChange = { vm.setMuted(id, it) })
-        }
-        if (vm.videoWithoutSound(id)) Text("В этом видео нет звуковой дорожки", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+    StudioSection("Громкость") {
+        StudioSwitchRow("Без звука", checked = muted, onCheckedChange = { vm.setMuted(id, it) })
+        if (vm.videoWithoutSound(id)) Text("В этом видео нет звуковой дорожки", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
         NumberField("Громкость", cur * 100f, "%", true, { vm.setVolumeKey(id, it / 100f) }, Modifier.fillMaxWidth(), perPx = 0.4f, min = 0f, max = 100f)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { vm.setVolumeKey(id, cur) }) { Text(if (vm.hasVolumeKeyHere(id)) "Ключ стоит" else "Поставить ключ", fontSize = 13.sp, maxLines = 1) }
             OutlinedButton(onClick = { vm.removeVolumeKey(id) }, enabled = vm.hasVolumeKeyHere(id)) { Text("Убрать ключ", fontSize = 13.sp, maxLines = 1) }
         }
-        Text("Ключей: $keys. Громкость меняется линейно между ключами; до первого и после последнего держится. Работает при воспроизведении, прослушивании линейки, в WAV и в звуке MP4 (у видео - его звуковая дорожка).", fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        Text("Ключей: $keys. Громкость меняется линейно между ключами; до первого и после последнего держится. Работает при воспроизведении, прослушивании линейки, в WAV и в звуке MP4 (у видео - его звуковая дорожка).", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -802,7 +781,8 @@ private fun TextTab(t: TextState, fonts: List<FontEntry>, vm: MainViewModel, onI
     // Текст в поле хранится локально (а не берётся из модели каждый раз), чтобы курсор не прыгал
     var text by remember(t.id) { mutableStateOf(t.text) }
     var fontMenu by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        StudioSection("Текст") {
         OutlinedTextField(
             value = text,
             onValueChange = { text = it; vm.setText(it) },
@@ -839,7 +819,7 @@ private fun TextTab(t: TextState, fonts: List<FontEntry>, vm: MainViewModel, onI
             NumberField("Размер", t.size, "px", true, { vm.setTextSize(it) }, Modifier.weight(1f), perPx = 0.5f, min = 8f)
         }
         // выравнивание строк и интервалы (работают без текстовых эффектов)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             for ((a, title) in listOf(0 to "Слева", 1 to "По центру", 2 to "Справа"))
                 FilterChip(selected = t.align == a, onClick = { vm.setTextAlign(a) }, label = { Text(title, fontSize = 12.sp, maxLines = 1, softWrap = false) })
         }
@@ -849,11 +829,12 @@ private fun TextTab(t: TextState, fonts: List<FontEntry>, vm: MainViewModel, onI
             for ((d, title) in listOf(com.vibetoon.domain.project.TextBidi.AUTO to "Авто", com.vibetoon.domain.project.TextBidi.LTR to "Слева направо", com.vibetoon.domain.project.TextBidi.RTL to "Справа налево"))
                 FilterChip(selected = t.dir == d, onClick = { vm.setTextDirection(d) }, label = { Text(title, fontSize = 12.sp, maxLines = 1, softWrap = false) })
         }
-        if (t.dir == com.vibetoon.domain.project.TextBidi.AUTO && t.rtl) Text("Текст пишется справа налево (определено по первой букве)", fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        if (t.dir == com.vibetoon.domain.project.TextBidi.AUTO && t.rtl) Text("Текст пишется справа налево (определено по первой букве)", fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             NumberField("Межстрочный", t.lineSpacing * 100f, "%", true, { vm.setLineSpacing(it / 100f) }, Modifier.weight(1f), perPx = 0.5f, min = 50f, max = 300f)
             NumberField("Межбуквенный", t.letterSpacing * 100f, "%", true, { vm.setLetterSpacing(it / 100f) }, Modifier.weight(1f), perPx = 0.3f, min = -20f, max = 100f)
+        }
         }
         FillSection(t, vm)
         StrokeSection(t, vm)
@@ -871,18 +852,18 @@ private fun FontLibrarySection(t: TextState, fonts: List<FontEntry>, vm: MainVie
     var open by rememberSaveable { mutableStateOf(false) }
     val own = fonts.filter { it.imported }
     Column(
-        Modifier.fillMaxWidth().border(BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)), RoundedCornerShape(10.dp)).padding(8.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f), RoundedCornerShape(16.dp)).border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)), RoundedCornerShape(16.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
             Text("Библиотека шрифтов", fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("${own.size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            Text("${own.size}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
         }
         if (open) {
-            Text("Свои шрифты хранятся в приложении: они доступны во всех текстах и проектах без повторного выбора файла.", fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-            if (own.isEmpty()) Text("Своих шрифтов пока нет", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            Text("Свои шрифты хранятся в приложении: они доступны во всех текстах и проектах без повторного выбора файла.", fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (own.isEmpty()) Text("Своих шрифтов пока нет", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             for (f in own) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { vm.setFont(f.key) }.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -906,9 +887,9 @@ private fun TextKeyRow(t: TextState, k: Int, vm: MainViewModel) {
     val tracked = (t.tracked and (1 shl k)) != 0
     val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (keyed) OutlinedButton(onClick = { vm.deleteTextKey(k) }, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("◇ Удалить ключ", fontSize = 11.sp) }
-        else OutlinedButton(onClick = { vm.addTextKey(k) }, contentPadding = pad, modifier = Modifier.height(30.dp)) { Text("◆ Добавить ключ", fontSize = 11.sp) }
-        if (tracked && !keyed) Text("Правка поставит ключ на этом кадре", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+        if (keyed) OutlinedButton(onClick = { vm.deleteTextKey(k) }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) { Text("◇ Удалить ключ", fontSize = 12.sp) }
+        else OutlinedButton(onClick = { vm.addTextKey(k) }, contentPadding = pad, modifier = Modifier.heightIn(min = 40.dp)) { Text("◆ Добавить ключ", fontSize = 12.sp) }
+        if (tracked && !keyed) Text("Правка поставит ключ на этом кадре", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
     }
 }
 
@@ -969,7 +950,7 @@ private fun TextPathControls(t: TextState, vm: MainViewModel) {
                     if (fx.pathPts.size >= 4) FilterChip(selected = fx.pathClosed, onClick = { vm.setTextPathValue { it.copy(pathClosed = !it.pathClosed) } }, label = { Text("Замкнутый") })
                 }
                 Text(if (fx.pathPts.size >= 4) "Нарисуйте заново, чтобы заменить путь. Конец рядом с началом замыкает путь." else "Включите «Кисть пути» и проведите пальцем или стилусом по холсту",
-                    fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
             }
         }
         ScrubSlider("Поворот пути", fx.pathRot, -180f..180f, "${fx.pathRot.toInt()}°") { v -> vm.setTextPathValue { it.copy(pathRot = v) } }
@@ -998,9 +979,8 @@ private fun TextPathControls(t: TextState, vm: MainViewModel) {
 private fun FillSection(t: TextState, vm: MainViewModel) {
     val gradient = t.gradient.size >= 2
     var target by remember { mutableStateOf<Int?>(null) }   // -1 основной цвет, иначе номер цвета градиента
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    StudioSection("Заливка") {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Заливка", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
             FilterChip(selected = !gradient, onClick = { vm.setTextGradient(emptyList()) }, label = { Text("Сплошной") })
             FilterChip(
                 selected = gradient,
@@ -1033,7 +1013,7 @@ private fun FillSection(t: TextState, vm: MainViewModel) {
                     enabled = t.gradient.size > 2
                 ) { Text("−") }
             }
-            Text("Нажмите на цветной кружок, чтобы выбрать цвет на круге HSV", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            Text("Нажмите на цветной кружок, чтобы выбрать цвет на круге HSV", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
             ScrubSlider("Угол", t.gradientAngle, 0f..360f, "${t.gradientAngle.toInt()}°") { vm.setTextGradientAngle(it) }
         }
     }
@@ -1094,14 +1074,15 @@ private fun NumberField(
     LaunchedEffect(value, focused) {
         if (!focused) text = numberFormat.format(value)
     }
-    val border = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    Column(modifier) {
-        Text(label, fontSize = 10.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+    val border = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(40.dp)
-                .border(BorderStroke(1.dp, border), RoundedCornerShape(8.dp))
+                .height(44.dp)
+                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                .border(BorderStroke(1.dp, border), RoundedCornerShape(12.dp))
                 // Drag-to-change: горизонтальный свайп по полю плавно меняет число. Жест перехватывается
                 // раньше поля ввода только после выхода за touch slop, поэтому обычный тап по-прежнему
                 // открывает клавиатуру.
@@ -1146,12 +1127,12 @@ private fun NumberField(
                 },
                 enabled = enabled,
                 singleLine = true,
-                textStyle = TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+                textStyle = TextStyle(fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.45f)),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }
             )
-            Text(suffix, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+            Text(suffix, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1180,7 +1161,7 @@ private fun TextFxSection(t: TextState, vm: MainViewModel) {
             ScrubSlider("От", fx.countFrom, 0f..100000f, "%,.0f".format(fx.countFrom)) { v -> vm.setTextFx { it.copy(countFrom = v) } }
             ScrubSlider("До", fx.countTo, 0f..100000f, "%,.0f".format(fx.countTo)) { v -> vm.setTextFx { it.copy(countTo = v) } }
             ScrubSlider("Время", fx.countDur, 0.2f..10f, sec(fx.countDur)) { v -> vm.setTextFx { it.copy(countDur = v) } }
-            Text("Текст слоя заменяется числом; «#» в тексте - место числа (например «$#»).", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            Text("Текст слоя заменяется числом; «#» в тексте - место числа (например «$#»).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         }
         TextFxGroup("Движение")
         // 0.6.3: сила и частота тряски анимируются ключами (плавности, кривые, редактор кривых - как у трансформации)
@@ -1208,7 +1189,7 @@ private fun TextFxSection(t: TextState, vm: MainViewModel) {
 /** 0.6.4: заголовок группы эффектов текста. */
 @Composable
 private fun TextFxGroup(title: String) {
-    Text(title, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
 }
 
 /**
@@ -1220,11 +1201,11 @@ private fun TextFxCard(glyph: String, title: String, hint: String, on: Boolean?,
     val active = on ?: true
     // 0.6.5: нейтральный фон карточки и миниатюры (раньше - тёмно-синяя плашка и голубой фон включённой карточки, на
     // светлой теме - «синее пятно»): цвета из темы, включённая карточка - рамкой акцентного цвета
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
-    androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    androidx.compose.material3.Card(shape = RoundedCornerShape(16.dp), colors = androidx.compose.material3.CardDefaults.cardColors(
         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        border = if (on == true) androidx.compose.foundation.BorderStroke(1.dp, TEXT_FX_ACCENT.copy(alpha = 0.7f)) else null) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (on == true) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth().then(if (on != null) Modifier.clickable { onToggle() } else Modifier),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(44.dp).background(MaterialTheme.colorScheme.surface, shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape), contentAlignment = Alignment.Center) {
@@ -1233,7 +1214,7 @@ private fun TextFxCard(glyph: String, title: String, hint: String, on: Boolean?,
                 }
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2)
-                    Text(hint, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 2)
+                    Text(hint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
                 if (on != null) androidx.compose.material3.Switch(checked = on, onCheckedChange = { onToggle() })
             }
@@ -1249,11 +1230,8 @@ private val TEXT_FX_ACCENT = Color(0xFFF08A3C)
 @Composable
 private fun StrokeSection(t: TextState, vm: MainViewModel) {
     var pick by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Обводка", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(checked = t.stroke, onCheckedChange = { vm.setTextStroke(it) })
-        }
+    StudioSection("Обводка") {
+        StudioSwitchRow("Показывать обводку", checked = t.stroke, onCheckedChange = { vm.setTextStroke(it) })
         if (t.stroke) {
             ScrubSlider("Толщина обводки", t.strokeWidth, 0f..50f, "${t.strokeWidth.toInt()} px") { vm.setTextStrokeWidth(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {

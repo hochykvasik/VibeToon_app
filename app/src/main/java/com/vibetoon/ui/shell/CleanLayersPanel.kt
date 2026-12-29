@@ -75,8 +75,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -522,8 +522,8 @@ private fun BlendAndProps(vm: MainViewModel, id: Int, isGroup: Boolean, p: com.v
                 Icon(Icons.Default.ArrowDropDown, L("Режим наложения"), Modifier.size(18.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                for ((key, title) in CleanLayersSpec.BLEND_MODES) DropdownMenuItem(
-                    text = { Text(title, fontSize = 14.sp, fontWeight = if (key == blend) FontWeight.Bold else FontWeight.Normal) },
+                for ((key, title) in CleanLayersSpec.BLEND_MODES) StudioMenuItem(
+                    label = title, selected = key == blend,
                     onClick = { open = false; vm.updateLayerProps(id) { it.copy(blend = key) } }
                 )
             }

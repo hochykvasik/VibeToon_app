@@ -1,6 +1,10 @@
 package com.vibetoon.ui.timeline
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import com.vibetoon.ui.shell.StudioHint
+import com.vibetoon.ui.shell.StudioMenuItem
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import com.vibetoon.ui.motion.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.vibetoon.ui.motion.DropdownMenu
+import com.vibetoon.ui.motion.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,56 +67,57 @@ fun KeyListDialog(vm: MainViewModel, id: Int, onDismiss: () -> Unit) {
     val frame by vm.frame.collectAsStateWithLifecycle()
     val rows = remember(animation, id) { vm.keyListOf(id) }
     val fps = animation.settings.fps
-    val sub = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+    val sub = MaterialTheme.colorScheme.onSurfaceVariant
     var allMenu by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Список ключей") },
         text = {
-            Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(vm.layerName(id), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(vm.layerName(id), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (rows.isEmpty()) {
-                    Text("У этого слоя пока нет ключей", fontSize = 13.sp, color = sub)
+                    Text("У этого слоя пока нет ключей", style = MaterialTheme.typography.bodyMedium, color = sub,
+                        modifier = Modifier.padding(vertical = 24.dp))
                     return@Column
                 }
-                Text("Ключей: ${rows.size}", fontSize = 12.sp, color = sub)
+                Text("Ключей: ${rows.size}", style = MaterialTheme.typography.bodySmall, color = sub)
                 for (r in rows) {
                     var menu by remember(r.frame) { mutableStateOf(false) }
                     val here = r.frame == frame
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .background(if (here) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(6.dp))
-                            .clickable { vm.goToKey(id, r.frame) }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (here) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                            .border(1.dp, if (here) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .clickable { vm.goToKey(id, r.frame) }.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(Modifier.width(64.dp)) {
-                            Text("${r.frame + 1}", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Text(TimeFormat.format(r.frame, fps), fontSize = 10.sp, color = sub, maxLines = 1)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Кадр ${r.frame + 1}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                                    color = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                                Text(TimeFormat.format(r.frame, fps), style = MaterialTheme.typography.bodySmall, color = sub)
+                            }
+                            IconButton(onClick = { vm.deleteKeyAt(id, r.frame) }, modifier = Modifier.size(48.dp)) {
+                                Icon(Icons.Default.Delete, L("Удалить ключ"), tint = MaterialTheme.colorScheme.error)
+                            }
                         }
-                        Column(Modifier.weight(1f)) {
-                            val t = r.transform
-                            Text(if (t != null) com.vibetoon.domain.anim.KeyList.summary(t) else L("Только деформации"), fontSize = 11.sp, maxLines = 2)
-                            if (r.tracks > 1) Text(L("Дорожек на кадре") + ": ${r.tracks}", fontSize = 10.sp, color = sub)
-                        }
-                        Box {
-                            OutlinedButton(onClick = { menu = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                        val t = r.transform
+                        Text(if (t != null) com.vibetoon.domain.anim.KeyList.summary(t) else L("Только деформации"),
+                            style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (r.tracks > 1) Text(L("Дорожек на кадре") + ": ${r.tracks}", style = MaterialTheme.typography.bodySmall, color = sub)
+                        Box(Modifier.fillMaxWidth()) {
+                            OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (r.custom) L("Своя кривая") else L(EASING_TITLES.firstOrNull { it.first == r.easing }?.second ?: "Линейно"),
-                                    fontSize = 11.sp, maxLines = 1, softWrap = false)
+                                    style = MaterialTheme.typography.labelLarge)
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                for ((type, title) in EASING_TITLES) DropdownMenuItem(
-                                    text = { Text(title) },
-                                    leadingIcon = { if (!r.custom && type == r.easing) Icon(Icons.Default.Check, null) },
-                                    onClick = { vm.setKeyEasingAt(id, r.frame, type); menu = false }
-                                )
+                                for ((type, title) in EASING_TITLES) StudioMenuItem(label = title, selected = !r.custom && type == r.easing,
+                                    onClick = { vm.setKeyEasingAt(id, r.frame, type); menu = false })
                             }
                         }
-                        IconButton(onClick = { vm.deleteKeyAt(id, r.frame) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, L("Удалить ключ")) }
                     }
                 }
-                Text("Интерполяция ключа действует до следующего ключа; ключ слоя задаёт её всем его дорожкам на этом кадре (трансформация и деформации). Тап по строке - перейти к ключу.",
-                    fontSize = 11.sp, color = sub, modifier = Modifier.padding(top = 4.dp))
+                StudioHint("Интерполяция ключа действует до следующего ключа; ключ слоя задаёт её всем его дорожкам на этом кадре (трансформация и деформации). Тап по строке - перейти к ключу.")
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Готово") } },

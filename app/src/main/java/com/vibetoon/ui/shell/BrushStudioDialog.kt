@@ -228,7 +228,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
         // почему параметр сейчас не меняет штрих (нет картинки, круглый штамп, палец без нажима)
         @Composable fun Why(k: com.vibetoon.domain.paint.BrushParamLinks.Key) {
             com.vibetoon.domain.paint.BrushParamLinks.inactive(k, p, textures.keys, penNow)?.let {
-                Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.tertiary)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
             }
         }
         when (group) {
@@ -422,7 +422,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
             val img = image
             if (img != null) androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
-            else Text("Проведите здесь, чтобы попробовать кисть", fontSize = 12.sp, color = Color(0xFF888888), modifier = Modifier.align(Alignment.Center).padding(8.dp))
+            else Text("Проведите здесь, чтобы попробовать кисть", fontSize = 12.sp, color = Color(0xFF616161), modifier = Modifier.align(Alignment.Center).padding(8.dp))
         }
     }
 
@@ -446,9 +446,11 @@ fun BrushStudioDialog(vm: MainViewModel) {
 
     @Composable fun Tabs(mod: Modifier) {
         Column(mod) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            SafeScrollableTabRow(selectedTabIndex = group, tabCount = GROUPS.size, modifier = Modifier.fillMaxWidth()) {
                 GROUPS.forEachIndexed { i, g ->
-                    FilterChip(selected = group == i, onClick = { group = i }, label = { Text(g, fontSize = 12.sp) }, modifier = tabCoach(i))
+                    androidx.compose.material3.Tab(selected = group == i, onClick = { group = i }, modifier = tabCoach(i),
+                        selectedContentColor = MaterialTheme.colorScheme.primary, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = { Text(g, style = MaterialTheme.typography.labelLarge, maxLines = 1) })
                 }
             }
             val dd = draft
@@ -465,7 +467,7 @@ fun BrushStudioDialog(vm: MainViewModel) {
             val scrollBusy: () -> Boolean = {
                 com.vibetoon.domain.ui.ScrubGesture.parentBusy(paramScroll.isScrollInProgress, lastScrollEnd, android.os.SystemClock.uptimeMillis())
             }
-            if (dd != null) Column(Modifier.weight(1f, fill = false).fillMaxWidth().coachTarget("studio:params").verticalScroll(paramScroll).padding(top = 4.dp)) {
+            if (dd != null) Column(Modifier.weight(1f, fill = false).fillMaxWidth().coachTarget("studio:params").verticalScroll(paramScroll).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.runtime.CompositionLocalProvider(com.vibetoon.ui.inspector.LocalSliderScrollBusy provides scrollBusy) {
                     GroupParams(dd)
                 }
@@ -548,14 +550,11 @@ private fun Param(label: String, value: Float, range: ClosedFloatingPointRange<F
 
 @Composable
 private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = onChange)
-    }
+    StudioSwitchRow(title = label, checked = value, onCheckedChange = onChange)
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Hint(text: String) = StudioHint(text)
 
 /** Текстура кончика/узора: миниатюра, «Выбрать картинку…» и «Убрать». */
 @Composable

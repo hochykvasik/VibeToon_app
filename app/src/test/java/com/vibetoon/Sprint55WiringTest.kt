@@ -93,7 +93,7 @@ class Sprint55WiringTest {
         val forms = body(vm, "private fun formInstances()")
         assertTrue(forms.contains("val defs = HashMap<Int, MediaItem>()"))
         assertFalse(forms.contains("media.firstOrNull { it.id == inst.symRef"))
-        assertTrue(kt("ui/shell/EditorShell.kt").contains("val projectRows = inProject.chunked(3)"))
+        assertTrue(kt("ui/shell/EditorShell.kt").contains("val projectRows = inProject.chunked(columns)"))
     }
 
     @Test fun clipSpeedUsesConsistentFactors() {
