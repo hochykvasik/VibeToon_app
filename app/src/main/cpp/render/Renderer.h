@@ -607,6 +607,7 @@ private:
     size_t groupFxBegin_ = 0, groupFxEnd_ = 0;   // 0.8.39: поддерево группы для runGroupEffects (рамка проходов)
     bool scrub_ = false;   // 0.8.37: идёт протяжка таймлайна (только уменьшение буфера)
     std::vector<Item> scene_;
+    std::vector<size_t> groupEnds_; // scratch rebuilt lazily for isolated subtrees
 };
 
 }  // namespace vt

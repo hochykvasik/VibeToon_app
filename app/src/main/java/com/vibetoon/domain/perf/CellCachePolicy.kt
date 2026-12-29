@@ -57,9 +57,22 @@ object CellCachePolicy {
      */
     fun prefetchFiles(cells: List<FrameCell>, frame: Int, direction: Int, ahead: Int, loop: Boolean): List<String> {
         if (cells.size < 2 || ahead <= 0) return emptyList()
-        val sorted = cells.sortedBy { it.start }
-        val active = sorted.lastOrNull { it.start <= frame } ?: sorted.first()
-        val i = sorted.indexOf(active)
+        val sorted = ordered(cells)
+        return neighbors(sorted, activeIndex(sorted, frame), direction, ahead, loop)
+    }
+
+    private fun ordered(cells: List<FrameCell>): List<FrameCell> {
+        for (i in 1 until cells.size)
+            if (cells[i - 1].start > cells[i].start) return cells.sortedBy { it.start }
+        return cells
+    }
+
+    private fun activeIndex(sorted: List<FrameCell>, frame: Int): Int =
+        sorted.indexOfLast { it.start <= frame }.coerceAtLeast(0)
+
+    private fun neighbors(sorted: List<FrameCell>, i: Int, direction: Int, ahead: Int, loop: Boolean): List<String> {
+        if (ahead <= 0) return emptyList()
+        val active = sorted[i]
         val step = if (direction < 0) -1 else 1
         val out = LinkedHashSet<String>()
         var k = i
@@ -83,8 +96,12 @@ object CellCachePolicy {
      * Активный рисунок и повторы не входят.
      */
     fun prefetchAround(cells: List<FrameCell>, frame: Int, direction: Int, ahead: Int, behind: Int, loop: Boolean): List<String> {
-        val main = prefetchFiles(cells, frame, direction, ahead.coerceAtLeast(0), loop)
-        val back = prefetchFiles(cells, frame, if (direction < 0) 1 else -1, behind.coerceAtLeast(0), loop)
+        if (cells.size < 2 || (ahead <= 0 && behind <= 0)) return emptyList()
+        val sorted = ordered(cells)
+        val current = activeIndex(sorted, frame)
+        val main = neighbors(sorted, current, direction, ahead, loop)
+        if (behind <= 0) return main
+        val back = neighbors(sorted, current, if (direction < 0) 1 else -1, behind, loop)
         val out = LinkedHashSet<String>()
         for (i in 0 until maxOf(main.size, back.size)) {
             main.getOrNull(i)?.let { out += it }

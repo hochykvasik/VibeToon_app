@@ -266,6 +266,8 @@ object ProjectArchive {
     fun referencedFiles(d: ProjectData): List<String> {
         val out = LinkedHashSet<String>()
         if (d.psd != null) out += "assets/source.psd"
+        for (effects in d.fx.values) for (effect in effects)
+            effect.sprite?.takeIf { it.isNotEmpty() }?.let { out += it }
         for (m in d.media) {
             when (m.kind) {
                 MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.AUDIO -> {

@@ -303,7 +303,7 @@ object ElementInsert {
             val bucket = pendingFx.getOrPut(nid) { ArrayList() }
             for (e in list) {
                 val mapped = if (e.cells == null) e else e.copy(cells = e.cells.mapTo(LinkedHashSet()) { c -> fileMap[c] ?: c })
-                bucket += k to mapped
+                bucket += k to (mapped.sprite?.let { mapped.copy(sprite = file(it, true)) } ?: mapped)
             }
         }
         for ((nid, pairs) in pendingFx) {

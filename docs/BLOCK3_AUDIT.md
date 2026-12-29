@@ -1,26 +1,37 @@
-# Block 3 audit, pass 2/3
+# VibeToon 0.8.40 (120) — аудит Блока 3
 
-This map records the hot paths inspected before the optimization patch. It is intentionally
-implementation-oriented so a later pass can compare measurements on real devices.
+Исходный коммит d4a5ed8. Это анализ кода. Время рендера и расход памяти на устройствах предстоит измерить.
+Пути Kotlin указаны относительно app/src/main/java/com/vibetoon, C++ относительно app/src/main/cpp/render.
 
-| Area | Current path | Bottleneck and risk | Decision in this pass |
+| Участок | Что делает и где тратится время | Изменение и контроль регресса |
+|---|---|---|
+| domain/anim/ExportMath.kt, domain/export/VideoExportPolicy.kt, render/VideoExporter.kt | size и plan выбирают размер, AVC/HEVC и битрейт MP4. Полноэкранная обработка растёт с числом пикселей. | Сохранены ступени отката, частота и сообщения VideoPlan. Сверить реальные размеры, PTS и аудио. |
+| domain/export/ExportPixels.kt, GifEncoder.kt, MovWriter.kt | Чтение RGBA, разворот и снятие premultiplication требуют пропускной способности памяти. GIF ограничен палитрой и бинарной прозрачностью. MOV пишет PNG, альфа сохраняется. | Сохранили повторное использование массива и исходные конвертации. Проверить края на белом и чёрном фоне, длительности GIF, MOV и последовательности PNG. |
+| ui/MainViewModel.kt, sceneAtFn, sceneRoots, transformsNow | Дополнительные PNG ls и cls занимают отдельные текстуры. Ранее два прохода FrameMath.active при экспорте и до четырёх сборок списка копий в редакторе. | Один обход треков в экспорте и один список на сборку превью. Снимки символов получают дополнительные PNG. Карты деформаций и pivot расширены в экспорте. Проверить клипы, маски, echo, каскады FX и перекрытия. |
+| ui/MainViewModel.kt, setFrame, syncCelLayers, refreshOnion | Запрос следующего файла мог теряться на занятом rid. Калька создавала список пар для каждого соседа. | Один загрузчик на слот, повтор актуального запроса при смене файла, проверка поколения после декода кальки. Таймер Choreographer и синхронизация аудио сохранены. |
+| data/CellFrameCache.kt, domain/perf/CellCachePolicy.kt | prefetchAround дважды сортировал экспозиции. Отложенная пачка переживала clear. | Общее упорядочивание и поиск, без копии отсортированного списка. Отмена ожидающей пачки при trim и clear. Измерить пропуски на обратной протяжке и границе цикла. |
+| domain/render/SceneBuilder.kt, Renderer.cpp | cameraView меняет геометрию, camHasFx обрамляет сцену группой. Каждая изолированная группа заново искала конец поддерева. | Ленивый индекс концов вложенных групп в переиспользуемом векторе. Хеши содержимого, порядок масок и scissor сохранены. Проверить выход свечения за границу и осадки uMode 34 при повороте камеры. |
+| Renderer.cpp, releaseFbo, storeFxCache | Полноразмерные буферы остаются после пика вложенности. Кэш FX имел отдельный потолок 128 МиБ. | Свободные FBO каждого пула до четверти бюджета текстур или 128 МиБ, остаются два для чередования. FX до четверти бюджета или 128 МиБ. Текущие FBO, кэш групп, mip, backdrop, прокси и драйвер расходуют память дополнительно. Это не общий предел VRAM. |
+| domain/anim/PadPhysics.kt, MeshBuild.kt, domain/render/SceneBuilder.kt | PhysEval досчитывает шаги по времени. Скиннинг, пины и цепочки зависят от позы, весов и сетки. | Готовая матрица перспективы кости применяется до позы. Физика, автомеш, ARAP, буферы JNI и dirty flags сохранены. Нужна проверка редактирования SkinEdit при перспективе. |
+| domain/anim/PadDeform.kt, LayerClone.kt, domain/element/ElementInsert.kt | ID деформаций копируются между владельцами. Верхняя часть диапазона CelRender могла пересекаться с ID перспективы. | Для ожидающих записи углов кости четыре слота на кость в [1900000000,2050000000). Старые записи читаются до изменения. Нужна проверка старым клиентом после сохранения с незавершённой правкой. |
+| ui/MainScreen.kt, ui/MainViewModel.kt | Плавающее выделение рисуется Canvas с матрицами по четырём углам, контур кэшируется. | Матрицы и углы источника переиспользуются. Сохранён аппаратный путь Android Canvas. Отдельный GLES-проход потребовал бы синхронизации с Compose и исключения оверлея из экспорта. |
+| domain/project/ProjectArchive.kt, ProjectJson.kt | Проверка отсутствующих файлов пропускала вторичные PNG. | Учтены ls, cls и спрайты. При вставке элемента переназначаются файлы. Формат ZIP и версия JSON прежние. Проверить реальный перенос со шрифтами и PSD между устройствами. |
+
+## Размер кадра 16:9
+
+| Короткая сторона | Размер | Один RGBA8, МиБ | Пиксели относительно 720p |
 |---|---|---|---|
-| Export | `domain/export/VideoExportPolicy.kt`, `render/VideoExporter.kt`, `data/ExportVideoFrames.kt`, `domain/export/GifEncoder` | 4K multiplies pixels, readback and encoder bandwidth. HEVC/H.264 support and bitrate caps vary by device. GIF is palette/CPU-bound and has no alpha parity with PNG/MOV. A forced size or codec change can alter output dimensions. | Keep the existing ladder and codec fallback. Treat `VideoPlan.notes` as the compatibility contract. No silent format conversion. |
-| Cel/effects | `MainViewModel.sceneRoots/celCopiesNow/syncCelLayers`, `CelStack.compositeKey`, `SceneBuilder.buildTree`, `Renderer.cpp` effect passes | Re-uploading frame layers or rebuilding effects during a drag causes jank. Cel composite key excludes live rig motion by design. Old `ls` and one-layer cells remain the fallback. | Preserve the key `(trackId, frameId, celStackHash, renderScale)` and the existing texture budget. Verify this key in regression tests before changing native render passes. |
-| Timeline/scrub | `MainViewModel.setFrame/scrubTo`, `CellFrameCache`, `OnionTaskGate`, `ScrubPreview`, `PlaySceneCache` | Decode, onion uploads, audio and scene publication can be requested faster than the UI can consume them. Stale onion work is cancelled, while audio needed a small coalescing guard. | Added `ScrubRequestCoalescer`. Visual frame changes stay immediate. Auxiliary scrub audio is limited to one newest request per 45 ms. |
-| Groups/camera | `SceneBuilder.cameraView/buildTree`, `GroupEffects`, `Renderer.cpp` scissor/crop paths | Group FX and camera post effects can expand FBO work and must keep preview/export parity. Crop mistakes can expose pixels outside the canvas. | Keep SceneBuilder ordering and scissor/crop policy unchanged. Camera precipitation remains a separately tracked native-stage risk. |
-| Rig/deformation | `PadPhysics.kt`, `BonePerspective.kt`, `MeshBuild.kt`, `SceneBuilder.skinnedOffsets`, JNI render buffers | Physics, controllers, meshes, pins and dirty flags share large arrays. IDs around 1.9B–2.05B must not collide with media, bones or mesh vertices. | Keep allocator ranges and deterministic physics limits. No data-format rewrite in this pass. |
-| Kotlin/C++ memory | `BudgetLru`, `CellFrameCache`, `TextureBudget`, `TextureMemoryHost`, `Renderer.cpp` FBO/texture pools | VRAM spikes come from full-resolution decode, FBO ping-pong and long-lived overlays. A global pool change can cause visual corruption. | Retain byte-budget LRU and generation cancellation. Measure native FBO reuse on target devices before changing ownership. |
+| 2160 | 3840×2160 | 31,64 | 9 |
+| 1440 | 2560×1440 | 14,06 | 4 |
+| 1080 | 1920×1080 | 7,91 | 2,25 |
+| 720 | 1280×720 | 3,52 | 1 |
+| 480 | 852×480 | 1,56 | 0,44 |
 
-## Open risks carried forward
+Пять проходов по 4K затрагивают 41,47 млн пикселей. Число выборок зависит от шейдера. Профили GIF ограничены 480 и 360.
 
-- Cross-device and cross-version `.tsproj` backups still need device round-trip fixtures.
-- Duplicate-frame remapping must be checked with a full archive, including `ls` and `cls` files.
-- `tools/i18n/check_pairs.py` reports 56 historical duplicate keys. They are pre-existing and were not silently rewritten.
-- Precipitation (`uMode == 34`) still needs a dedicated preview/export tail audit when the camera post-stage is changed.
+## Совместимость и измерения
 
-## Compatibility invariants
-
-`versionName` remains `0.8.40`, `versionCode` remains `120`, and `applicationId` remains
-`com.vibetoon`. Old cells without `ls` and old projects without `cls` continue to resolve to
-the base layer.
+- Кэш декода использует путь, время изменения и размер файла. GPU-слот определяется владельцем и ID слоя, содержимое сверяется по файлу. Движение рига пересчитывает геометрию. CelStack.compositeKey не является ключом активного GPU-кэша.
+- Сохранены отдельные рисунки и общий PNG трека. Дубли внутри кадра сохраняют локальные ID. Проверить независимый дубль, связанный дубль, Undo и повторное открытие.
+- check_pairs.py сообщает о 56 одинаковых переводах разных русских ключей. Это разрешённые синонимы.
+- Сравнить один проект на Xiaomi Pad 7 и Huawei Nova 10 SE при одинаковых fps, масштабе и температуре. Записать p95 UI, время GL, промахи кэша, длительность экспорта и пик памяти. Сравнить первый, средний и последний кадры, повторить после сворачивания.
