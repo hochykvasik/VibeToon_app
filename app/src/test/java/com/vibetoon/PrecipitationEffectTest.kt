@@ -153,7 +153,7 @@ class PrecipitationEffectTest {
         val raw = "{\"version\":8,\"id\":\"p\",\"fx\":{\"7\":[{\"t\":34,\"p\":[7,57,60,25,10,80,0,9]}]}}"
         val read = ProjectJson.decode(raw).getOrThrow().fx.getValue(7).single()
         assertEquals(2f, read.p[0], 0f)
-        assertEquals(2f, read.p[7], 0f)
+        assertEquals(3f, read.p[7], 0f)                  // 4 варианта цвета: 0..3 (9 зажимается в «Свой»)
         assertTrue(read.enabled)
     }
 

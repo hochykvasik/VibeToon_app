@@ -92,6 +92,8 @@ object ContourStyle {
 
     /** Чтение из project.json: только у «Контурного градиента», числа в пределах (мусор и NaN - значения по умолчанию). */
     fun sanitize(type: Int, raw: List<Float>): List<Float> {
+        // 0.9.1: расширение осадков (свой цвет) - своя санитизация, та же точка входа при чтении проекта
+        if (type == EffectMath.PRECIPITATION) return PrecipStyle.sanitize(raw)
         if (type != EffectMath.CONTOUR_GRADIENT || raw.isEmpty()) return emptyList()
         val tmp = Effect(type, emptyList(), x = raw)
         val n = raw.getOrElse(X_COUNT) { 0f }.let { if (it.isFinite()) kotlin.math.round(it).toInt().coerceIn(0, MAX_COLORS) else 0 }
