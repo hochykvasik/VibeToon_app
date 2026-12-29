@@ -41,7 +41,9 @@ class FxDef(
  * ключи, кривые и место в цепочке сохраняются до повторного включения.
  */
 data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null, val x: List<Float> = emptyList(),
-                  val enabled: Boolean = true)
+                  val enabled: Boolean = true,
+                  /** 0.9.2: PNG-спрайт осадков (файл в проекте, assets/...); null - встроенная форма. */
+                  val sprite: String? = null)
 
 object EffectMath {
     const val CHROMA = 0; const val BLUR = 1; const val COLOR = 2; const val PIXELATE = 3; const val GLOW = 4
@@ -74,7 +76,7 @@ object EffectMath {
     /** Фигуры «Движения по пути» (те же, что у текста по пути 0.6.3). */
     val MOVE_SHAPES = listOf("Круг", "Овал", "Прямоугольник", "Прямая", "Дуга", "Свой путь")
     /** 0.9.0: вид осадков (индекс = значение параметра) и цвет частиц. */
-    val PRECIP_MODES = listOf("Дождь", "Снег", "Град")
+    val PRECIP_MODES = listOf("Дождь", "Снег", "Град", "Свой дождь")   // 0.9.2: 3 = картинки PNG (PrecipMath.MODE_CUSTOM)
     val PRECIP_COLORS = listOf("Белый", "Голубой", "Серый", "Свой")
 
     /** Режимы наложения внутреннего свечения (значение параметра «Режим»). */
@@ -199,7 +201,7 @@ object EffectMath {
             hint = "Плавный твин обновляется шагами (например, 8 или 12 кадров в секунду) - фактура покадровой анимации"),
         // 0.9.0: осадки. Частицы считаются по времени: пауза, протяжка и экспорт дают один и тот же кадр.
         FxDef(PRECIPITATION, "Осадки", "Rain · Snow · Hail", EffectCategory.WEATHER, listOf(
-            FxParam("Тип осадков", 0f, 2f, 0f, PRECIP_MODES), FxParam("Скорость, %", 0f, 100f, 57f),
+            FxParam("Тип осадков", 0f, 3f, 0f, PRECIP_MODES), FxParam("Скорость, %", 0f, 100f, 57f),
             FxParam("Количество, %", 0f, 100f, 60f), FxParam("Длина, %", 0f, 100f, 25f),
             FxParam("Ветер, °", -60f, 60f, 10f), FxParam("Непрозрачность, %", 0f, 100f, 80f),
             FxParam("Зерно", 0f, 999f, 0f, whole = true), FxParam("Цвет", 0f, 3f, 1f, PRECIP_COLORS)),
@@ -319,7 +321,12 @@ object EffectMath {
             FloatArray(RECORD).also { r ->
                 r[0] = e.type.toFloat()
                 for (i in 0 until 8) r[1 + i] = e.p.getOrElse(i) { 0f }
-                for (i in 0 until EXTRA) r[10 + i] = e.x.getOrElse(i) { 0f }   // 0.7.3: расширение (сторона, свои цвета)
+                for (i in 0 until EXTRA) r[10 + i] = e.x.getOrElse(i) { 0f }
+                // 0.9.2: осадки - своя раскладка x4..x7 (ключ картинки, «Разный размер», разброс, размер); контур - свои цвета
+                if (e.type == PRECIPITATION) {
+                    r[14] = if (PrecipStyle.mode(e) == PrecipMath.MODE_CUSTOM && e.sprite != null) PrecipSprite.toFloat(PrecipSprite.key(e.sprite)) else 0f
+                    r[17] = PrecipStyle.sizePct(e)
+                }
                 r[9] = when {
                     e.type == LINE_BOIL -> boilTime(timeSec, e.p.getOrElse(2) { 8f }, e.p.getOrElse(4) { 0f })
                     // 0.6.4: время нужно только бегущему блику / переливу - иначе запись статична и кэш эффекта живёт весь Play

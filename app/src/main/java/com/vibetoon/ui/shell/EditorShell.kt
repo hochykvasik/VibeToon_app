@@ -2305,9 +2305,10 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
                     detectHorizontalDragGestures(onDragStart = { sum = 0f }, onDragEnd = { if (sum > 80f) onClose() }) { _, d -> sum += d }
                 }
             ) {
-                Tab(modifier = Modifier.coachTarget("Слои"), selected = tab == 0, onClick = { tab = 0 }, text = { Text("Слои", fontSize = 13.sp) })
-                if (cel != null) Tab(modifier = Modifier.coachTarget("Кадр"), selected = tabIdx == 1, onClick = { tab = 1 }, text = { Text("Кадр", fontSize = 13.sp) })
-                Tab(modifier = Modifier.coachTarget("Свойства"), selected = tabIdx == propsIdx, onClick = { tab = 2 }, text = { Text("Свойства", fontSize = 13.sp) })
+                // 0.9.1: подписи не переносятся по буквам («Propertie/s»): одна строка, меньший кегль при узкой ширине
+                Tab(modifier = Modifier.coachTarget("Слои"), selected = tab == 0, onClick = { tab = 0 }, text = { Text("Слои", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                if (cel != null) Tab(modifier = Modifier.coachTarget("Кадр"), selected = tabIdx == 1, onClick = { tab = 1 }, text = { Text("Кадр", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                Tab(modifier = Modifier.coachTarget("Свойства"), selected = tabIdx == propsIdx, onClick = { tab = 2 }, text = { Text("Свойства", fontSize = 12.sp, maxLines = 1, softWrap = false) })
             }
             // 0.8.33: компактный вид (миниатюры) и открепление «Слоёв» в плавающее окно
             if (onCompact != null) IconButton(onClick = onCompact, modifier = Modifier.size(36.dp).coachTarget("Компактные слои")) { Icon(Icons.Default.CloseFullscreen, com.vibetoon.ui.i18n.L("Компактные слои"), Modifier.size(18.dp)) }

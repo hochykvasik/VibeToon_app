@@ -4265,4 +4265,23 @@
     <string name="ui_a_dense_warp_grid_is_damaged_these_e">高密度ワープのグリッドが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました</string>
     <string name="ui_custom_3">カスタム</string>
     <string name="ui_custom_precipitation_color">降水のカスタムカラー</string>
+    <string name="ui_delete_selected_2">選択を削除</string>
+    <string name="ui_layers_removed_from_frame">フレームから {} 個のレイヤーを削除</string>
+    <string name="ui_select_drawings_to_delete_the_group">グループを削除するには描画を選択してください</string>
+    <string name="ui_you_can_t_delete_all_drawings_of_the">レイヤーのすべての描画は削除できません。少なくとも1つ残してください</string>
+    <string name="ui_group_deleted_drawings">グループを削除しました：描画 {} 件</string>
+    <string name="ui_delete_group">グループを削除</string>
+    <string name="ui_tap_again_to_delete_the_selected_gro">もう一度タップして選択したグループを削除</string>
+    <string name="ui_could_not_load_the_png_sprite">PNG スプライトを読み込めません</string>
+    <string name="ui_png_sprite">PNG スプライト</string>
+    <string name="ui_built_in">内蔵</string>
+    <string name="ui_own_rain">オリジナルの雨</string>
+    <string name="ui_load_png">PNG を読み込む</string>
+    <string name="ui_replace_png">PNG を差し替え</string>
+    <string name="ui_remove_picture">画像を削除</string>
+    <string name="ui_no_picture_yet_drops_fall_load_a_png">画像がないため雨粒が落ちます。透明背景の PNG を読み込んでください</string>
+    <string name="ui_uniform_2">同じ</string>
+    <string name="ui_random">ランダム</string>
+    <string name="ui_picture_size">画像のサイズ、%</string>
+    <string name="ui_size_spread">サイズのばらつき、%</string>
 </resources>

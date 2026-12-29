@@ -4265,4 +4265,23 @@
     <string name="ui_a_dense_warp_grid_is_damaged_these_e">A dense Warp grid is damaged - these entries were skipped, the rest of the project is open</string>
     <string name="ui_custom_3">Custom</string>
     <string name="ui_custom_precipitation_color">Custom precipitation color</string>
+    <string name="ui_delete_selected_2">Delete selected</string>
+    <string name="ui_layers_removed_from_frame">Layers removed from frame: {}</string>
+    <string name="ui_select_drawings_to_delete_the_group">Select drawings to delete the group</string>
+    <string name="ui_you_can_t_delete_all_drawings_of_the">You can\'t delete all drawings of the layer: at least one must remain</string>
+    <string name="ui_group_deleted_drawings">Group deleted: {} drawings</string>
+    <string name="ui_delete_group">Delete group</string>
+    <string name="ui_tap_again_to_delete_the_selected_gro">Tap again to delete the selected group</string>
+    <string name="ui_could_not_load_the_png_sprite">Could not load the PNG sprite</string>
+    <string name="ui_png_sprite">PNG sprite</string>
+    <string name="ui_built_in">Built-in</string>
+    <string name="ui_own_rain">Own rain</string>
+    <string name="ui_load_png">Load PNG</string>
+    <string name="ui_replace_png">Replace PNG</string>
+    <string name="ui_remove_picture">Remove picture</string>
+    <string name="ui_no_picture_yet_drops_fall_load_a_png">No picture yet: drops fall. Load a PNG with a transparent background</string>
+    <string name="ui_uniform_2">Uniform</string>
+    <string name="ui_random">Random</string>
+    <string name="ui_picture_size">Picture size, %</string>
+    <string name="ui_size_spread">Size spread, %</string>
 </resources>

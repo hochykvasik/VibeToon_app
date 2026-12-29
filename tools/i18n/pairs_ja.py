@@ -4207,9 +4207,37 @@ Dim outside the canvas while drawing|描画中はキャンバス外を暗くす�
 Group areas are damaged - these entries were skipped, the rest of the project is open|グループの変形範囲が破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
 Warp grid sizes are damaged - these entries were skipped, the rest of the project is open|ワープのグリッドサイズが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
 A dense Warp grid is damaged - these entries were skipped, the rest of the project is open|高密度ワープのグリッドが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
+Delete selected|選択を削除
+Layers removed from frame: {}|フレームから {} 個のレイヤーを削除
+Select drawings to delete the group|グループを削除するには描画を選択してください
+You can't delete all drawings of the layer: at least one must remain|レイヤーのすべての描画は削除できません。少なくとも1つ残してください
+Group deleted: {} drawings|グループを削除しました：描画 {} 件
+Delete group|グループを削除
+Tap again to delete the selected group|もう一度タップして選択したグループを削除
+Could not load the PNG sprite|PNG スプライトを読み込めません
+PNG sprite|PNG スプライト
+Built-in|内蔵
+Own rain|オリジナルの雨
+Load PNG|PNG を読み込む
+Replace PNG|PNG を差し替え
+Remove picture|画像を削除
+No picture yet: drops fall. Load a PNG with a transparent background|画像がないため雨粒が落ちます。透明背景の PNG を読み込んでください
+Uniform|同じ
+Random|ランダム
+Picture size, %|画像のサイズ、%
+Size spread, %|サイズのばらつき、%
 """
 
 JA_BY_RU = r"""
 Свой|カスタム
 Свой цвет осадков|降水のカスタムカラー
+Свой дождь|オリジナルの雨
+Загрузить PNG|PNG を読み込む
+Заменить PNG|PNG を差し替え
+Удалить картинку|画像を削除
+Картинки нет: падают капли. Загрузите PNG с прозрачным фоном|画像がないため雨粒が落ちます。透明背景の PNG を読み込んでください
+Одинаковый|同じ
+Разный|ランダム
+Размер картинки, %|画像のサイズ、%
+Разброс размера, %|サイズのばらつき、%
 """

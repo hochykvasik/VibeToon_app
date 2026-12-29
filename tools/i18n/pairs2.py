@@ -3942,4 +3942,23 @@ PSD-слои папки-копии добавлены|PSD layers of the folder c
 Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт|A dense Warp grid is damaged - these entries were skipped, the rest of the project is open
 Свой|Custom
 Свой цвет осадков|Custom precipitation color
+Удалить выбранные|Delete selected
+Слоёв удалено с кадра: {}|Layers removed from frame: {}
+Выделите рисунки, чтобы удалить группу|Select drawings to delete the group
+Нельзя удалить все рисунки слоя: у слоя должен остаться хотя бы один|You can't delete all drawings of the layer: at least one must remain
+Группа удалена: рисунков {}|Group deleted: {} drawings
+Удалить группу|Delete group
+Нажмите ещё раз, чтобы удалить выделенную группу|Tap again to delete the selected group
+Не удалось загрузить PNG-спрайт|Could not load the PNG sprite
+PNG-спрайт|PNG sprite
+Встроенная|Built-in
+Свой дождь|Own rain
+Загрузить PNG|Load PNG
+Заменить PNG|Replace PNG
+Удалить картинку|Remove picture
+Картинки нет: падают капли. Загрузите PNG с прозрачным фоном|No picture yet: drops fall. Load a PNG with a transparent background
+Одинаковый|Uniform
+Разный|Random
+Размер картинки, %|Picture size, %
+Разброс размера, %|Size spread, %
 """

@@ -180,6 +180,11 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     val openReference = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.loadReference(uri)
     }
+    // 0.9.2: PNG-спрайт осадков - картинка с прозрачным фоном копируется в проект, эффект берёт её текстуру
+    val openPrecipSprite = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.setPrecipSprite(vm.precipSpriteTarget(), uri)
+    }
+    androidx.compose.runtime.SideEffect { vm.precipSpritePick = { i -> vm.armPrecipSprite(i); openPrecipSprite.launch(arrayOf("image/png")) } }
     val addActions = AddActions(
         psd = { openPsdInsert.launch(arrayOf("*/*")) },   // 0.8.38: любой PSD из редактора - изолированная вставка
         image = { openImage.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) },

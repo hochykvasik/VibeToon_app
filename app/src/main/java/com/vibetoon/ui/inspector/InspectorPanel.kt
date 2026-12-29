@@ -283,7 +283,7 @@ private fun EffectsTab(vm: MainViewModel) {
                     // 0.7.3: сторона контура, течение и свои цвета «Контурного градиента»
                     if (e.type == com.vibetoon.domain.anim.EffectMath.CONTOUR_GRADIENT) ContourStyleTools(vm, idx, e)
                     // 0.9.1: свой цвет осадков (пункт «Свой» в «Цвет») - кружок и палитра
-                    if (e.type == com.vibetoon.domain.anim.EffectMath.PRECIPITATION) PrecipColorTools(vm, idx, e)
+                    if (e.type == com.vibetoon.domain.anim.EffectMath.PRECIPITATION) { PrecipColorTools(vm, idx, e); PrecipCustomTools(vm, idx, e) }
                     }
                 }
             }
@@ -313,6 +313,37 @@ private fun PrecipColorTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain
         onEyedropper = {},
         onDismiss = { open = false }
     )
+}
+
+/**
+ * 0.9.2: «Свой дождь» (вид 3) - падают картинки PNG с прозрачным фоном: загрузка, одинаковый или разный размер,
+ * размер и разброс. Для Дождя, Снега и Града блок не показывается.
+ */
+@Composable
+private fun PrecipCustomTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain.anim.Effect) {
+    val ps = com.vibetoon.domain.anim.PrecipStyle
+    if (ps.mode(e) != com.vibetoon.domain.anim.PrecipMath.MODE_CUSTOM) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Картинка", fontSize = 12.sp)
+        androidx.compose.material3.OutlinedButton(onClick = { vm.precipSpritePick?.invoke(idx) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp), modifier = Modifier.height(32.dp)) {
+            Text(if (e.sprite == null) "Загрузить PNG" else "Заменить PNG", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        if (e.sprite != null) androidx.compose.material3.TextButton(onClick = { vm.clearPrecipSprite(idx) }) {
+            Text("Удалить картинку", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+    }
+    if (e.sprite == null) Text("Картинки нет: падают капли. Загрузите PNG с прозрачным фоном", fontSize = 11.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Размер", fontSize = 12.sp)
+        androidx.compose.material3.FilterChip(selected = !ps.randomSize(e), onClick = { vm.setPrecipSizeRandom(idx, false) }, label = { Text("Одинаковый", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        androidx.compose.material3.FilterChip(selected = ps.randomSize(e), onClick = { vm.setPrecipSizeRandom(idx, true) }, label = { Text("Разный", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+    }
+    val size = ps.sizePct(e)
+    TurbSlider("Размер картинки, %", size, 5f..100f, "%.0f".format(size)) { vm.setPrecipSize(idx, it) }
+    if (ps.randomSize(e)) {
+        val spread = ps.spreadPct(e)
+        TurbSlider("Разброс размера, %", spread, 0f..90f, "%.0f".format(spread)) { vm.setPrecipSpread(idx, it) }
+    }
 }
 
 @Composable

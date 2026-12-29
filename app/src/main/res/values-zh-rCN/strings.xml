@@ -2017,7 +2017,7 @@
     <string name="ui_pen_tilt_thickness">笔倾斜 {}° → 粗细 ×{}</string>
     <string name="ui_pen_tilt_shading_thickness_density">笔倾斜 {}° → 阴影：粗细 ×{}，密度 {} %</string>
     <string name="ui_pen_tilt_stamp_flattened_to_and_turn">笔倾斜 {}° → 笔印压扁到 {} % 并随笔旋转</string>
-    <string name="ui_uniform">均匀</string>
+    <string name="ui_uniform">统一</string>
     <string name="ui_by_pressure">按压力</string>
     <string name="ui_ink">墨水</string>
     <string name="ui_calligraphy">书法</string>
@@ -4265,4 +4265,23 @@
     <string name="ui_a_dense_warp_grid_is_damaged_these_e">密集网格变形（Warp）已损坏——已跳过这些记录，项目其余部分已打开</string>
     <string name="ui_custom_3">自定义</string>
     <string name="ui_custom_precipitation_color">自定义降水颜色</string>
+    <string name="ui_delete_selected_2">删除所选</string>
+    <string name="ui_layers_removed_from_frame">已从帧移除 {} 个图层</string>
+    <string name="ui_select_drawings_to_delete_the_group">选择要删除组的绘图</string>
+    <string name="ui_you_can_t_delete_all_drawings_of_the">不能删除图层的全部绘图：至少保留一张</string>
+    <string name="ui_group_deleted_drawings">已删除组：{} 张绘图</string>
+    <string name="ui_delete_group">删除组</string>
+    <string name="ui_tap_again_to_delete_the_selected_gro">再点一次以删除所选组</string>
+    <string name="ui_could_not_load_the_png_sprite">无法加载 PNG 精灵</string>
+    <string name="ui_png_sprite">PNG 精灵</string>
+    <string name="ui_built_in">内置</string>
+    <string name="ui_own_rain">自定义雨</string>
+    <string name="ui_load_png">加载 PNG</string>
+    <string name="ui_replace_png">替换 PNG</string>
+    <string name="ui_remove_picture">删除图片</string>
+    <string name="ui_no_picture_yet_drops_fall_load_a_png">还没有图片：下落的是雨滴。请加载透明背景的 PNG</string>
+    <string name="ui_uniform_2">统一</string>
+    <string name="ui_random">随机</string>
+    <string name="ui_picture_size">图片大小，%</string>
+    <string name="ui_size_spread">大小差异，%</string>
 </resources>

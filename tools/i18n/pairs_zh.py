@@ -4210,6 +4210,25 @@ Dim outside the canvas while drawing|绘制时淡化画布外的区域
 Group areas are damaged - these entries were skipped, the rest of the project is open|图层组的变形区域已损坏——已跳过这些记录，项目其余部分已打开
 Warp grid sizes are damaged - these entries were skipped, the rest of the project is open|网格变形（Warp）的网格尺寸已损坏——已跳过这些记录，项目其余部分已打开
 A dense Warp grid is damaged - these entries were skipped, the rest of the project is open|密集网格变形（Warp）已损坏——已跳过这些记录，项目其余部分已打开
+Delete selected|删除所选
+Layers removed from frame: {}|已从帧移除 {} 个图层
+Select drawings to delete the group|选择要删除组的绘图
+You can't delete all drawings of the layer: at least one must remain|不能删除图层的全部绘图：至少保留一张
+Group deleted: {} drawings|已删除组：{} 张绘图
+Delete group|删除组
+Tap again to delete the selected group|再点一次以删除所选组
+Could not load the PNG sprite|无法加载 PNG 精灵
+PNG sprite|PNG 精灵
+Built-in|内置
+Own rain|自定义雨
+Load PNG|加载 PNG
+Replace PNG|替换 PNG
+Remove picture|删除图片
+No picture yet: drops fall. Load a PNG with a transparent background|还没有图片：下落的是雨滴。请加载透明背景的 PNG
+Uniform|统一
+Random|随机
+Picture size, %|图片大小，%
+Size spread, %|大小差异，%
 """
 
 ZH_BY_RU = r"""
@@ -4217,4 +4236,13 @@ Alpha|锁透明
 Clip|剪贴
 Свой|自定义
 Свой цвет осадков|自定义降水颜色
+Свой дождь|自定义雨
+Загрузить PNG|加载 PNG
+Заменить PNG|替换 PNG
+Удалить картинку|删除图片
+Картинки нет: падают капли. Загрузите PNG с прозрачным фоном|还没有图片：下落的是雨滴。请加载透明背景的 PNG
+Одинаковый|统一
+Разный|随机
+Размер картинки, %|图片大小，%
+Разброс размера, %|大小差异，%
 """
