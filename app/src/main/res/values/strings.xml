@@ -4225,4 +4225,7 @@
     <string name="ui_as_in_stylus_settings">Как в настройках стилуса</string>
     <string name="ui_smoothing_higher_is_smoother_and_the">Сглаживание: чем больше, тем плавнее линия и тем позже она догоняет перо. «Как в настройках стилуса» - общий уровень из «Стилус»</string>
     <string name="ui_dim_outside_the_canvas_while_drawing">Затемнение вне холста при рисовании</string>
+    <string name="ui_group_areas_are_damaged_these_entrie">Области групп повреждены - пропущены эти записи, остальной проект открыт</string>
+    <string name="ui_warp_grid_sizes_are_damaged_these_en">Размеры сетки Warp повреждены - пропущены эти записи, остальной проект открыт</string>
+    <string name="ui_a_dense_warp_grid_is_damaged_these_e">Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт</string>
 </resources>

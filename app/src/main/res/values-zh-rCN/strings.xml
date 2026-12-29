@@ -4225,4 +4225,7 @@
     <string name="ui_as_in_stylus_settings">与触控笔设置相同</string>
     <string name="ui_smoothing_higher_is_smoother_and_the">平滑：数值越大线条越顺滑，线条也会更晚跟上笔尖。“与触控笔设置相同”使用“触控笔”中的通用等级</string>
     <string name="ui_dim_outside_the_canvas_while_drawing">绘制时淡化画布外的区域</string>
+    <string name="ui_group_areas_are_damaged_these_entrie">图层组的变形区域已损坏——已跳过这些记录，项目其余部分已打开</string>
+    <string name="ui_warp_grid_sizes_are_damaged_these_en">网格变形（Warp）的网格尺寸已损坏——已跳过这些记录，项目其余部分已打开</string>
+    <string name="ui_a_dense_warp_grid_is_damaged_these_e">密集网格变形（Warp）已损坏——已跳过这些记录，项目其余部分已打开</string>
 </resources>

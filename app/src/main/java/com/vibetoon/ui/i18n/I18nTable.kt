@@ -3805,6 +3805,9 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Как в настройках стилуса" to R.string.ui_as_in_stylus_settings,
     "Сглаживание: чем больше, тем плавнее линия и тем позже она догоняет перо. «Как в настройках стилуса» - общий уровень из «Стилус»" to R.string.ui_smoothing_higher_is_smoother_and_the,
     "Затемнение вне холста при рисовании" to R.string.ui_dim_outside_the_canvas_while_drawing,
+    "Области групп повреждены - пропущены эти записи, остальной проект открыт" to R.string.ui_group_areas_are_damaged_these_entrie,
+    "Размеры сетки Warp повреждены - пропущены эти записи, остальной проект открыт" to R.string.ui_warp_grid_sizes_are_damaged_these_en,
+    "Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт" to R.string.ui_a_dense_warp_grid_is_damaged_these_e,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4263,7 +4266,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7550).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7556).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

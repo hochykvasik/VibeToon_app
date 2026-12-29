@@ -4225,4 +4225,7 @@
     <string name="ui_as_in_stylus_settings">スタイラス設定に従う</string>
     <string name="ui_smoothing_higher_is_smoother_and_the">補正：値が大きいほど線が滑らかになり、ペン先への追従は遅れます。「スタイラス設定に従う」は「スタイラス」の共通レベルです</string>
     <string name="ui_dim_outside_the_canvas_while_drawing">描画中はキャンバス外を暗くする</string>
+    <string name="ui_group_areas_are_damaged_these_entrie">グループの変形範囲が破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました</string>
+    <string name="ui_warp_grid_sizes_are_damaged_these_en">ワープのグリッドサイズが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました</string>
+    <string name="ui_a_dense_warp_grid_is_damaged_these_e">高密度ワープのグリッドが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました</string>
 </resources>
