@@ -4285,4 +4285,9 @@
     <string name="ui_random">ランダム</string>
     <string name="ui_picture_size">画像のサイズ、%</string>
     <string name="ui_size_spread">サイズのばらつき、%</string>
+    <string name="ui_middle_tab_of_the_bottom_panel">下部パネルの中央のタブ</string>
+    <string name="ui_bottom_panel">下部パネル</string>
+    <string name="ui_shared_track_layers">トラックの共有レイヤー</string>
+    <string name="ui_shared_layers_apply_to_every_frame_l">すべてのフレームに適用されます。フレーム固有のレイヤーが優先されます。</string>
+    <string name="ui_shared_track_layer">+ トラックの共有レイヤー</string>
 </resources>

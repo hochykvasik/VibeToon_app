@@ -3863,6 +3863,11 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Разный" to R.string.ui_random,
     "Размер картинки, %" to R.string.ui_picture_size,
     "Разброс размера, %" to R.string.ui_size_spread,
+    "средняя вкладка нижнего окна" to R.string.ui_middle_tab_of_the_bottom_panel,
+    "нижнее окно" to R.string.ui_bottom_panel,
+    "Общие слои трека" to R.string.ui_shared_track_layers,
+    "Они применяются к каждому кадру, локальные слои имеют приоритет" to R.string.ui_shared_layers_apply_to_every_frame_l,
+    "+ Общий слой трека" to R.string.ui_shared_track_layer,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4323,7 +4328,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7666).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7676).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

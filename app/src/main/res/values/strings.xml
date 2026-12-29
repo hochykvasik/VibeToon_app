@@ -4285,4 +4285,9 @@
     <string name="ui_random">Разный</string>
     <string name="ui_picture_size">Размер картинки, %</string>
     <string name="ui_size_spread">Разброс размера, %</string>
+    <string name="ui_middle_tab_of_the_bottom_panel">средняя вкладка нижнего окна</string>
+    <string name="ui_bottom_panel">нижнее окно</string>
+    <string name="ui_shared_track_layers">Общие слои трека</string>
+    <string name="ui_shared_layers_apply_to_every_frame_l">Они применяются к каждому кадру, локальные слои имеют приоритет</string>
+    <string name="ui_shared_track_layer">+ Общий слой трека</string>
 </resources>

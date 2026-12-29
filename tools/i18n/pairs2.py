@@ -3962,4 +3962,9 @@ PNG-спрайт|PNG sprite
 Разный|Random
 Размер картинки, %|Picture size, %
 Разброс размера, %|Size spread, %
+средняя вкладка нижнего окна|middle tab of the bottom panel
+нижнее окно|bottom panel
+Общие слои трека|Shared track layers
+Они применяются к каждому кадру, локальные слои имеют приоритет|Shared layers apply to every frame. Local layers take priority.
++ Общий слой трека|+ Shared track layer
 """
