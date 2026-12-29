@@ -581,6 +581,7 @@ object ProjectJson {
             // 0.9.0: стек слоёв кадра пишется только если он есть - старые проекты и однослойные кадры не меняются
             if (c.layers.isNotEmpty()) o[CelStack.JSON_KEY] = c.layers.map { l -> CelStack.toMap(l) }
         } }
+        if (m.celLayers.isNotEmpty()) it[CelTrackStack.JSON_KEY] = m.celLayers.map(CelTrackStack::toMap)
         if (m.isText) {
             it["text"] = m.text
             it["color"] = colorToString(m.textColor)
@@ -623,6 +624,7 @@ object ProjectJson {
             lineSpacing = o.dbl("tls", 1.0).toFloat().coerceIn(0.5f, 3f),
             letterSpacing = o.dbl("tlt", 0.0).toFloat().coerceIn(-0.2f, 1f),
             cells = (o["cells"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { FrameCell((it["s"] as? Number)?.toInt() ?: 0, it["f"] as? String ?: return@let null, ((it["h"] as? Number)?.toInt() ?: 0).coerceIn(0, 100_000), CelStack.parse((it[CelStack.JSON_KEY] as? List<*>).orEmpty())) } },
+            celLayers = CelTrackStack.parse((o[CelTrackStack.JSON_KEY] as? List<*>).orEmpty()),
             vector = o["vector"] as? Boolean ?: false,
             volKeys = (o["vk"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { m -> VolKey((m["f"] as? Number)?.toInt() ?: 0, ((m["v"] as? Number)?.toFloat() ?: 1f).coerceIn(0f, 1f)) } }.sortedBy { it.frame },
             background = o["bg"] as? Boolean ?: false,

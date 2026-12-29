@@ -59,6 +59,10 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                 Text("+ Слой на кадр", fontSize = 12.sp)
             }
         }
+        if (cel.sharedLayers.isNotEmpty()) {
+            Text("Общие слои трека", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+            Text("Они применяются к каждому кадру, локальные слои имеют приоритет", fontSize = 11.sp)
+        }
         if (chosen.isNotEmpty()) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = { vm.celRemoveLayers(chosen); picked = emptySet() }, enabled = !playing) {

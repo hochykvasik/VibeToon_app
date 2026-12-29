@@ -471,6 +471,7 @@ vec4 precip(vec4 base, vec2 q, float k0, float t) {
     float amt = clamp(uP0.z, 0.0, 100.0) * 0.01;
     float len = clamp(uP0.w, 0.0, 100.0) * 0.01;
     float ang = radians(clamp(uP1.x, -60.0, 60.0));
+    float angSin = sin(ang), angCos = cos(ang);
     float op = clamp(uP1.y, 0.0, 100.0) * 0.01;
     float seed = floor(uP1.z + 0.5);
     int colI = int(clamp(floor(uP1.w + 0.5), 0.0, 3.0));
@@ -486,6 +487,10 @@ vec4 precip(vec4 base, vec2 q, float k0, float t) {
     float cell0 = kind == 1 ? 56.0 : (kind == 2 ? 44.0 : 84.0);
     vec3 acc = vec3(0.0);
     float accA = 0.0;
+    // Rotate the wind field once per pixel instead of once per depth and particle.
+    vec2 qFromCenter = q - c;
+    vec2 F = c + vec2(angCos * qFromCenter.x - angSin * qFromCenter.y,
+                      angSin * qFromCenter.x + angCos * qFromCenter.y);
     for (int d = 0; d < 3; ++d) {
         if (d >= layers) break;
         float fd = float(d);
@@ -498,7 +503,6 @@ vec4 precip(vec4 base, vec2 q, float k0, float t) {
         float u = t * vel / cs;
         u = u - PRECIP_WRAP * floor(u / PRECIP_WRAP);
         float fu = floor(u);
-        vec2 F = c + precipRot(q - c, ang);         // пиксель в поле падения (ветер = поворот поля)
         vec2 g = floor(F / cs);
         float rad = kind == 1 ? (1.2 + 6.0 * len) * sc : (2.5 + 7.0 * len) * sc;   // снег / град
         float rh = (1.6 + 2.4 * len) * sc;                                          // голова капли
@@ -515,7 +519,8 @@ vec4 precip(vec4 base, vec2 q, float k0, float t) {
                 vec3 h2 = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 2.0));
                 if (kind == 1) headF.x += 14.0 * sc * sin(6.2831853 * (t * (0.25 + 0.5 * h2.x) + h2.y));   // снег колеблется
                 // голова на экране: поворот обратно (камера не вращается, поле - да)
-                vec2 hc = c + precipRot(headF - c, -ang);
+                vec2 hc = c + vec2(angCos * (headF.x - c.x) + angSin * (headF.y - c.y),
+                                   -angSin * (headF.x - c.x) + angCos * (headF.y - c.y));
                 vec2 ov = max(max(-hc, hc - uCanvas), vec2(0.0));
                 float fade = 1.0 - smoothstep(mg * 0.5, mg, max(ov.x, ov.y));   // край холста: плавно, дальше не видно
                 if (fade <= 0.0) continue;
@@ -524,7 +529,7 @@ vec4 precip(vec4 base, vec2 q, float k0, float t) {
                 if (spr) {
                     // картинка: «Размер» и «Разный размер» (разброс по хэшу частицы, не по времени); прозрачный фон сохраняется
                     float mul = rnd ? mix(1.0 - spread, 1.0 + spread, h2.z) : 1.0;
-                    float hs = min(84.0 * (0.08 + 0.42 * sizeF) * sc * mul, capH);
+                    float hs = min(84.0 * (0.08 + 1.20 * sizeF) * sc * mul, 4.0 * cs);
                     vec2 uv = (q - hc) / (2.0 * hs) + 0.5;
                     if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
                         vec4 sk = textureLod(uSprite, uv, 0.0);
@@ -2050,8 +2055,9 @@ bool Renderer::makeTexture(PendingUpload& up, size_t bytes, Tex& t) {
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, up.width, up.height, GL_RGBA, GL_UNSIGNED_BYTE,
                     up.rgba.data());
     glGenerateMipmap(GL_TEXTURE_2D);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    applyAnisotropy();   // 0.4.7
+    const bool precipSprite = up.layerId >= 1600000000 && up.layerId < 1616777216;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, precipSprite ? GL_LINEAR : GL_LINEAR_MIPMAP_LINEAR);
+    if (!precipSprite) applyAnisotropy();   // 0.4.7
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
