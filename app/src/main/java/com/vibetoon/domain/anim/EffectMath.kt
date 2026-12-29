@@ -325,7 +325,7 @@ object EffectMath {
                 // 0.9.2: осадки - своя раскладка x4..x7 (ключ картинки, «Разный размер», разброс, размер); контур - свои цвета
                 if (e.type == PRECIPITATION) {
                     r[14] = if (PrecipStyle.mode(e) == PrecipMath.MODE_CUSTOM && e.sprite != null) PrecipSprite.toFloat(PrecipSprite.key(e.sprite)) else 0f
-                    r[17] = PrecipStyle.sizePct(e)
+                    if (PrecipStyle.mode(e) == PrecipMath.MODE_CUSTOM) r[17] = PrecipStyle.sizePct(e)
                 }
                 r[9] = when {
                     e.type == LINE_BOIL -> boilTime(timeSec, e.p.getOrElse(2) { 8f }, e.p.getOrElse(4) { 0f })

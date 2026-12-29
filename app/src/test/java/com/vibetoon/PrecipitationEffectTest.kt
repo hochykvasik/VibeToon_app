@@ -48,7 +48,7 @@ class PrecipitationEffectTest {
         assertEquals(PrecipMath.MODE_RAIN.toFloat(), e.p[0], 0f)
         assertEquals(57f, e.p[1], 0f)                     // «Скорость» как на скриншоте
         assertEquals(1f, e.p[7], 0f)
-        assertEquals(2f, EffectMath.clamp(type, 0, 7f), 0f)      // вид - не больше «Града»
+        assertEquals(3f, EffectMath.clamp(type, 0, 7f), 0f)      // вид - не больше «Свой дождь» (0.9.2)
         assertEquals(0f, EffectMath.clamp(type, 0, -3f), 0f)
         assertEquals(0f, EffectMath.clamp(type, 0, Float.NaN), 0f)
     }
