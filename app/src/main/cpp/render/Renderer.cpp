@@ -2054,10 +2054,14 @@ bool Renderer::makeTexture(PendingUpload& up, size_t bytes, Tex& t) {
     glTexStorage2D(GL_TEXTURE_2D, levels, GL_RGBA8, up.width, up.height);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, up.width, up.height, GL_RGBA, GL_UNSIGNED_BYTE,
                     up.rgba.data());
-    glGenerateMipmap(GL_TEXTURE_2D);
     const bool precipSprite = up.layerId >= 1600000000 && up.layerId < 1616777216;
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, precipSprite ? GL_LINEAR : GL_LINEAR_MIPMAP_LINEAR);
-    if (!precipSprite) applyAnisotropy();   // 0.4.7
+    if (precipSprite) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    } else {
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        applyAnisotropy();
+    }
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);

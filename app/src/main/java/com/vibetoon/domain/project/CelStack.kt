@@ -80,7 +80,11 @@ object CelStack {
 
     /** Слои кадра снизу вверх; файлы разрешены: у слоя 0 - файл самого кадра. */
     fun effective(cell: FrameCell): List<CelLayer> {
-        val src = if (cell.layers.isEmpty()) listOf(CelLayer(BASE_ID)) else cell.layers
+        val src = when {
+            cell.layers.isEmpty() -> listOf(CelLayer(BASE_ID))
+            cell.layers.first().id == BASE_ID -> cell.layers
+            else -> normalized(cell.layers).ifEmpty { listOf(CelLayer(BASE_ID)) }
+        }
         return src.map { if (it.id == BASE_ID) it.copy(file = cell.file) else it }
     }
 

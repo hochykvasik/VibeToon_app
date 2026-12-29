@@ -4285,4 +4285,9 @@
     <string name="ui_random">随机</string>
     <string name="ui_picture_size">图片大小，%</string>
     <string name="ui_size_spread">大小差异，%</string>
+    <string name="ui_middle_tab_of_the_bottom_panel">底部面板的中间选项卡</string>
+    <string name="ui_bottom_panel">底部面板</string>
+    <string name="ui_shared_track_layers">轨道共享图层</string>
+    <string name="ui_shared_layers_apply_to_every_frame_l">共享图层应用于每一帧，局部图层优先。</string>
+    <string name="ui_shared_track_layer">+ 轨道共享图层</string>
 </resources>
