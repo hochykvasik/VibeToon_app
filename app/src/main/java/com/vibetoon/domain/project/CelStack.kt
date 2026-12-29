@@ -154,6 +154,12 @@ object CelStack {
         layers.map { if (it.id == BASE_ID || it.file.isEmpty()) it else it.copy(file = mapFile(it.file)) }
 
     /** Привести список к инварианту: слой 0 первым, id уникальны, значения в допустимых пределах, лимит. */
+    fun rekeyDuplicate(layers: List<CelLayer>): List<CelLayer> {
+        val used = layers.mapTo(hashSetOf()) { it.id }
+        val free = (1..127).filterNot { it in used }.iterator()
+        return layers.map { l -> if (l.id == BASE_ID) l else l.copy(id = free.next()) }
+    }
+
     fun normalized(layers: List<CelLayer>): List<CelLayer> {
         val seen = HashSet<Int>()
         val out = ArrayList<CelLayer>()
