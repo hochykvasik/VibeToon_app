@@ -10277,7 +10277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = UiState.Message("Не удалось скопировать рисунок"); return@launch
             }
             if (projectId != pid || media.firstOrNull { it.id == m.id }?.cells != m.cells) {
-                withContext(Dispatchers.IO) { if (name != null) projects.mediaFile(pid, name).delete(); celDupRemove(pid, celNames) }   // спринт 67: не оставлять лишний файл
+                if (name != null) withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }; withContext(Dispatchers.IO) { celDupRemove(pid, celNames) }   // спринт 67: не оставлять лишний файл
                 _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
             }
             val dupLayers = if (linked) cur.layers else celDupLayers(cur, celNames)
