@@ -250,6 +250,7 @@ const char* kFragFx = R"(#version 300 es
 precision highp float;
 uniform sampler2D uTex;
 uniform vec2 uSize;        // размер цели в пикселях экрана
+uniform sampler2D uSprite;   // 0.9.2: PNG-спрайт осадков (второй блок текстур)
 uniform vec2 uCanvas;      // размер холста в пикселях холста
 uniform vec4 uView;        // масштаб холста, ox, oy (верх-лево холста на экране, y вниз), время в секундах
 uniform int uMode;
@@ -257,6 +258,7 @@ uniform vec4 uP0;
 uniform vec4 uP1;
 uniform vec4 uP2;          // 0.7.3: расширение записи x0..x3 (Contour Gradient: сторона, течение, число цветов, цвет 1)
 uniform vec4 uP3;          // 0.7.3: x4..x7 (свои цвета 2..5)
+uniform vec4 uPr;          // 0.9.2: осадки - картинка, «Разный размер», разброс %, размер %
 uniform int uTapCap;       // 0.8.39: предел выборок размытия превью (0 - без предела; BlurTapPolicy.h: previewCap)
 uniform int uFxSampleCap;  // 0.9.0: выборки Motion/Zoom Blur (0 - полные 24; BlurTapPolicy.h: motionZoomCap)
 in vec2 vUv;
@@ -439,12 +441,14 @@ vec4 blurAt(vec2 uv, float rpx) {
     return acc / wsum;
 }
 
-// 0.9.1: осадки (uMode 34) - непрерывное падение. Частица - пара (столбец cx, индекс k) с положением по вертикали
-// p = k + u + h (в ячейках), где u = t*v/cs - время, h - хэш. Индекс k целый: частица переходит из ячейки в ячейку
-// без вспышек и без сброса фазы. Шаг ячейки зависит только от вида и глубины: «Длина» меняет штрих, а не сетку и
-// не скорость, поэтому при росте длины частицы не «бегут». Период индекса PRECIP_WRAP держит u в пределах float без
-// скачка набора частиц (хэш берёт k mod период). Константы - как в domain/anim/Precipitation.kt (PrecipMath).
+// 0.9.2: осадки (uMode 34). Ветер - поворот поля падения: внутри повёрнутого поля F частицы падают строго вниз,
+// поэтому движение непрерывно по ветру. Частица - пара (столбец cx, целый индекс k), её вертикаль p = k + u + h (ячейки),
+// u = t*v/cs приводится к периоду PRECIP_WRAP, k хэшируется по модулю периода: набор частиц и их движение не скачут.
+// Шаг ячейки не зависит от «Длины». Вид 3 («Свой дождь») - картинка из PNG (uPr.x = 1); без картинки падают капли.
+// uPr: x = картинка привязана, y = «Разный размер», z = разброс %, w = размер картинки %. uP3 (контур) здесь не читается.
+// Константы - как в domain/anim/Precipitation.kt (PrecipMath, PrecipStyle).
 const float PRECIP_WRAP = 256.0;
+const float PRECIP_CAP = 0.49;
 vec3 hash33(vec3 p3) {
     p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
     p3 += dot(p3, p3.yxz + 33.33);
@@ -455,21 +459,31 @@ vec3 precipColor(int colI) {
     if (colI == 3) return uP2.w > 0.5 ? clamp(uP2.xyz, 0.0, 1.0) : vec3(0.49, 0.82, 1.0);
     return colI == 1 ? vec3(0.70, 0.85, 1.0) : (colI == 2 ? vec3(0.75, 0.77, 0.80) : vec3(1.0));
 }
+vec2 precipRot(vec2 v, float a) {
+    float s = sin(a), c = cos(a);
+    return vec2(c * v.x - s * v.y, s * v.x + c * v.y);
+}
 vec4 precip(vec4 base, vec2 q, float k0, float t) {
-    int mode = int(clamp(floor(uP0.x + 0.5), 0.0, 2.0));
+    int mode = int(clamp(floor(uP0.x + 0.5), 0.0, 3.0));
+    int kind = mode == 3 ? 0 : mode;                 // «Свой дождь» шагает и падает как дождь
+    bool spr = mode == 3 && uPr.x > 0.5;             // картинка привязана к текстуре
     float spd = clamp(uP0.y, 0.0, 100.0) * 0.01;
     float amt = clamp(uP0.z, 0.0, 100.0) * 0.01;
     float len = clamp(uP0.w, 0.0, 100.0) * 0.01;
-    float wind = radians(clamp(uP1.x, -45.0, 45.0));
+    float ang = radians(clamp(uP1.x, -60.0, 60.0));
     float op = clamp(uP1.y, 0.0, 100.0) * 0.01;
     float seed = floor(uP1.z + 0.5);
     int colI = int(clamp(floor(uP1.w + 0.5), 0.0, 3.0));
+    bool rnd = uPr.y > 0.5;
+    float spread = clamp(uPr.z, 0.0, 90.0) * 0.01;
+    float sizeF = clamp(uPr.w, 5.0, 100.0) * 0.01;
     vec3 pc = precipColor(colI);
-    vec2 dir = vec2(sin(wind), cos(wind));
+    vec2 c = uCanvas * 0.5;
     float aa = 1.0 / max(k0, 1e-4);                 // 1 px экрана в единицах холста
+    float mg = 0.12 * max(uCanvas.x, uCanvas.y);    // запас за краем холста, px холста
     int layers = uTapCap > 0 ? 2 : 3;               // превью при нехватке бюджета - без дальней глубины
-    float vmax = mode == 1 ? 240.0 : (mode == 2 ? 2600.0 : 1500.0);
-    float cell0 = mode == 1 ? 56.0 : (mode == 2 ? 44.0 : 84.0);
+    float vmax = kind == 1 ? 240.0 : (kind == 2 ? 2600.0 : 1500.0);
+    float cell0 = kind == 1 ? 56.0 : (kind == 2 ? 44.0 : 84.0);
     vec3 acc = vec3(0.0);
     float accA = 0.0;
     for (int d = 0; d < 3; ++d) {
@@ -484,49 +498,64 @@ vec4 precip(vec4 base, vec2 q, float k0, float t) {
         float u = t * vel / cs;
         u = u - PRECIP_WRAP * floor(u / PRECIP_WRAP);
         float fu = floor(u);
-        vec2 g = floor(q / cs);
-        float rad = mode == 1 ? (1.2 + 6.0 * len) * sc : (2.5 + 7.0 * len) * sc;   // радиус снега / града
-        float slen = cell0 * (0.12 + 0.76 * len) * sc;                              // длина штриха дождя
+        vec2 F = c + precipRot(q - c, ang);         // пиксель в поле падения (ветер = поворот поля)
+        vec2 g = floor(F / cs);
+        float rad = kind == 1 ? (1.2 + 6.0 * len) * sc : (2.5 + 7.0 * len) * sc;   // снег / град
+        float rh = (1.6 + 2.4 * len) * sc;                                          // голова капли
+        float tl = cell0 * (0.12 + 0.76 * len) * sc;                                // хвост капли
+        float capH = PRECIP_CAP * cs;
         for (int dx = -1; dx <= 1; ++dx) {
             float cx = g.x + float(dx);
             for (int m = 0; m < 4; ++m) {
                 float kk = g.y - fu - 2.0 + float(m);
                 vec3 h = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 1.0));
                 if (h.z > pr) continue;
-                float py = kk + u + h.y;             // вертикаль головы частицы, в ячейках
-                vec2 head = vec2((cx + 0.12 + 0.76 * h.x) * cs, py * cs);
-                float a;
-                if (mode == 0) {
-                    // дождь: капля - яркая головка и хвост, который тает вверх по штриху
-                    vec2 tail = head - dir * slen;
-                    vec2 ba = head - tail;
-                    float hh = clamp(dot(q - tail, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
-                    float dist = length(q - tail - ba * hh);
-                    float wl = mix(0.45, 1.1, hh) * sc;
-                    float aline = (1.0 - smoothstep(wl - aa, wl + aa, dist)) * mix(0.15, 1.0, hh);
-                    float rh = 1.4 * sc;
-                    float ah = 1.0 - smoothstep(rh - aa, rh + aa, length(q - head));
-                    a = max(aline, ah);
-                } else if (mode == 1) {
-                    // снег: мягкое пятно, колеблется только по горизонтали
-                    vec3 h2 = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 2.0));
-                    vec2 cen = head + vec2(14.0 * sc * sin(6.2831853 * (t * (0.25 + 0.5 * h2.x) + h2.y)), 0.0);
-                    float dist = length(q - cen);
-                    a = 1.0 - smoothstep(rad * 0.35, rad, dist);
+                float py = kk + u + h.y;
+                vec2 headF = vec2((cx + 0.12 + 0.76 * h.x) * cs, py * cs);
+                vec3 h2 = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 2.0));
+                if (kind == 1) headF.x += 14.0 * sc * sin(6.2831853 * (t * (0.25 + 0.5 * h2.x) + h2.y));   // снег колеблется
+                // голова на экране: поворот обратно (камера не вращается, поле - да)
+                vec2 hc = c + precipRot(headF - c, -ang);
+                vec2 ov = max(max(-hc, hc - uCanvas), vec2(0.0));
+                float fade = 1.0 - smoothstep(mg * 0.5, mg, max(ov.x, ov.y));   // край холста: плавно, дальше не видно
+                if (fade <= 0.0) continue;
+                float a = 0.0;
+                vec3 pcI = pc;
+                if (spr) {
+                    // картинка: «Размер» и «Разный размер» (разброс по хэшу частицы, не по времени); прозрачный фон сохраняется
+                    float mul = rnd ? mix(1.0 - spread, 1.0 + spread, h2.z) : 1.0;
+                    float hs = min(84.0 * (0.08 + 0.42 * sizeF) * sc * mul, capH);
+                    vec2 uv = (q - hc) / (2.0 * hs) + 0.5;
+                    if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+                        vec4 sk = textureLod(uSprite, uv, 0.0);
+                        pcI = sk.rgb;
+                        a = sk.a;
+                    }
+                } else if (kind == 0) {
+                    // капля: круглая голова и хвост, который сужается вверх (против движения) - в поле падения
+                    vec2 dd = F - headF;
+                    float al = -dd.y;
+                    float ac = dd.x;
+                    float s1 = clamp(al / max(tl, 1e-3), 0.0, 1.0);
+                    float wd = rh * (1.0 - 0.9 * s1);
+                    float inTail = (al >= 0.0 && al <= tl) ? (1.0 - smoothstep(wd - aa, wd + aa, abs(ac))) : 0.0;
+                    float inHead = 1.0 - smoothstep(rh - aa, rh + aa, length(dd));
+                    a = max(inHead, inTail * 0.85);
+                } else if (kind == 1) {
+                    // снег: мягкий хлопок (колебание уже в headF)
+                    a = 1.0 - smoothstep(rad * 0.35, rad, length(F - headF));
                 } else {
-                    // град: жёсткая льдинка-эллипс под своим углом, при падении слегка подпрыгивает у низа ячейки
-                    vec3 h2 = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 2.0));
+                    // град: жёсткая льдинка-эллипс, без колебания; у низа ячейки подпрыгивает
                     float fy = fract(py);
                     float hop = 3.0 * sc * smoothstep(0.9, 0.97, fy) * (1.0 - smoothstep(0.97, 1.0, fy));
-                    vec2 r = q - (head - vec2(0.0, hop));
-                    float th = wind + (h2.x - 0.5) * 0.6;
-                    float c = cos(th), s = sin(th);
-                    vec2 e = vec2(c * r.x + s * r.y, (-s * r.x + c * r.y) * 1.6);
-                    float dist = length(e);
-                    a = 1.0 - smoothstep(rad - aa, rad + aa, dist);
+                    vec2 r = F - (headF - vec2(0.0, hop));
+                    float th = (h2.x - 0.5) * 0.6;
+                    float cc = cos(th), ss = sin(th);
+                    vec2 e = vec2(cc * r.x + ss * r.y, (-ss * r.x + cc * r.y) * 1.6);
+                    a = 1.0 - smoothstep(rad - aa, rad + aa, length(e));
                 }
-                a *= op;
-                acc = pc * a + acc * (1.0 - a);     // premultiplied «поверх»
+                a *= op * fade;
+                acc = pcI * a + acc * (1.0 - a);     // premultiplied «поверх»
                 accA = a + accA * (1.0 - a);
             }
         }
@@ -916,6 +945,8 @@ int Renderer::initGL() {
         uFxP1_ = glGetUniformLocation(progFx_, "uP1");
         uFxP2_ = glGetUniformLocation(progFx_, "uP2");   // 0.7.3: расширение записи (x0..x3)
         uFxP3_ = glGetUniformLocation(progFx_, "uP3");   // 0.7.3: x4..x7
+        uFxPr_ = glGetUniformLocation(progFx_, "uPr");           // 0.9.2: осадки - картинка, разброс, размер (отдельно от контура uP3)
+        uFxSprite_ = glGetUniformLocation(progFx_, "uSprite");   // 0.9.2: картинка осадков
         uFxTapCap_ = glGetUniformLocation(progFx_, "uTapCap");   // 0.8.39: предел выборок размытия превью
         uFxSampleCap_ = glGetUniformLocation(progFx_, "uFxSampleCap");   // 0.9.0: LOD Motion/Zoom
     }
@@ -2638,6 +2669,9 @@ void Renderer::drawTexture(GLuint tex, const GLfloat mvp[9], float opacity, int 
     glEnable(GL_BLEND);
 }
 
+// 0.9.2: id текстур PNG-спрайтов осадков = база + ключ (24 бита, см. PrecipSprite в Precipitation.kt).
+constexpr int kPrecipSpriteBase = 1600000000;
+
 // Один проход эффекта: читает srcTex, пишет в текущую цель (она уже очищена и привязана).
 void Renderer::runEffect(GLuint srcTex, const float* e) {
     if (!progFx_) return;
@@ -2650,6 +2684,20 @@ void Renderer::runEffect(GLuint srcTex, const float* e) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, srcTex);
     glUniform1i(uFxTex_, 0);
+    // 0.9.2: PNG-спрайт осадков - на втором блоке текстур; нет текстуры - встроенная форма (fallback)
+    bool sprBound = false;
+    // ключ картинки - целое из float (точно до 2^24, см. PrecipSprite в Precipitation.kt); 0 - картинки нет
+    // картинка - только у «Свой дождь» (вид p0 = 3, e[1]); у дождя, снега и града ключ не используется
+    const bool customRain = static_cast<int>(e[0]) == 34 && std::lround(static_cast<double>(e[1])) == 3;
+    const long spriteKey = customRain ? std::lround(static_cast<double>(e[14])) : 0L;
+    if (spriteKey > 0 && spriteKey <= 0xFFFFFFL) {
+        if (const Tex* st = findTex(kPrecipSpriteBase + static_cast<int>(spriteKey))) {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, st->id);
+            glUniform1i(uFxSprite_, 1);
+            sprBound = true;
+        }
+    }
     glUniformMatrix3fv(uFxMvp_, 1, GL_FALSE, kFullscreen);
     glUniform2f(uFxSize_, static_cast<float>(width_), static_cast<float>(height_));
     glUniform2f(uFxCanvas_, static_cast<float>(canvasW_), static_cast<float>(canvasH_));
@@ -2658,10 +2706,13 @@ void Renderer::runEffect(GLuint srcTex, const float* e) {
     glUniform4f(uFxP0_, e[1], e[2], e[3], e[4]);
     glUniform4f(uFxP1_, e[5], e[6], e[7], e[8]);
     glUniform4f(uFxP2_, e[10], e[11], e[12], e[13]);   // 0.7.3: сторона, течение, число своих цветов, цвет 1
-    glUniform4f(uFxP3_, e[14], e[15], e[16], e[17]);   // 0.7.3: свои цвета 2..5 (0xRRGGBB целым числом)
+    glUniform4f(uFxP3_, e[14], e[15], e[16], e[17]);   // 0.7.3: свои цвета 2..5 (0xRRGGBB целым числом); осадки uP3 не читают
+    // 0.9.2: осадки - картинка привязана (x), «Разный размер» (y), разброс % (z), размер % (w)
+    glUniform4f(uFxPr_, sprBound ? 1.0f : 0.0f, e[15], e[16], e[17]);
     glUniform1i(uFxTapCap_, blurtaps::previewCap(fxPreviewLevel_, exportMode_, screenFbo_ != 0));   // 0.8.39
     glUniform1i(uFxSampleCap_, blurtaps::motionZoomCap(exportMode_, screenFbo_ != 0));   // 0.9.0
     glDrawArrays(GL_TRIANGLES, 0, 6);
+    if (sprBound) glActiveTexture(GL_TEXTURE0);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }

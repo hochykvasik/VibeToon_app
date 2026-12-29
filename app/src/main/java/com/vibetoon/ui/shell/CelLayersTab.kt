@@ -16,12 +16,17 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +48,10 @@ import com.vibetoon.ui.i18n.Text
 @Composable
 fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
     val playing by vm.playing.collectAsState()
+    // 0.9.1: мультивыбор дополнительных слоёв; выделение сбрасывается при смене слоя или кадра
+    var picked by remember(cel.layerId, cel.frame) { mutableStateOf(emptySet<Int>()) }
+    val live = cel.layers.mapTo(HashSet()) { it.id }
+    val chosen = picked.filterTo(HashSet()) { it in live && it != CelStack.BASE_ID }
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Слои кадра", fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -50,17 +59,32 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                 Text("+ Слой на кадр", fontSize = 12.sp)
             }
         }
+        if (chosen.isNotEmpty()) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = { vm.celRemoveLayers(chosen); picked = emptySet() }, enabled = !playing) {
+                    Text(com.vibetoon.ui.i18n.L("Удалить выбранные") + " (${chosen.size})", fontSize = 12.sp)
+                }
+                TextButton(onClick = { picked = emptySet() }) {
+                    Text(com.vibetoon.ui.i18n.L("Снять выделение"), fontSize = 12.sp)
+                }
+            }
+        }
         // сверху - верхний слой, как в панели слоёв
-        for ((idx, l) in cel.layers.withIndex().reversed()) CelLayerRow(vm, l, canUp = idx < cel.layers.lastIndex, canDown = idx > 1, playing = playing)
+        for ((idx, l) in cel.layers.withIndex().reversed()) CelLayerRow(
+            vm, l, canUp = idx < cel.layers.lastIndex, canDown = idx > 1, playing = playing,
+            checked = l.id in chosen,
+            onCheck = { on -> picked = if (on) picked + l.id else picked - l.id }
+        )
     }
 }
 
 @Composable
-private fun CelLayerRow(vm: MainViewModel, l: CelLayer, canUp: Boolean, canDown: Boolean, playing: Boolean) {
+private fun CelLayerRow(vm: MainViewModel, l: CelLayer, canUp: Boolean, canDown: Boolean, playing: Boolean, checked: Boolean, onCheck: (Boolean) -> Unit) {
     val base = l.id == CelStack.BASE_ID
     Surface(tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (!base) Checkbox(checked = checked, onCheckedChange = onCheck, enabled = !playing, modifier = Modifier.size(32.dp))
                 IconButton(onClick = { vm.celSetLayer(l.id, visible = !l.visible) }, enabled = !playing, modifier = Modifier.size(32.dp)) {
                     Icon(if (l.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"), Modifier.size(18.dp))
                 }

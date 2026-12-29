@@ -3845,6 +3845,23 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт" to R.string.ui_a_dense_warp_grid_is_damaged_these_e,
     "Свой" to R.string.ui_custom_3,
     "Свой цвет осадков" to R.string.ui_custom_precipitation_color,
+    "Удалить выбранные" to R.string.ui_delete_selected_2,
+    "Выделите рисунки, чтобы удалить группу" to R.string.ui_select_drawings_to_delete_the_group,
+    "Нельзя удалить все рисунки слоя: у слоя должен остаться хотя бы один" to R.string.ui_you_can_t_delete_all_drawings_of_the,
+    "Удалить группу" to R.string.ui_delete_group,
+    "Нажмите ещё раз, чтобы удалить выделенную группу" to R.string.ui_tap_again_to_delete_the_selected_gro,
+    "Не удалось загрузить PNG-спрайт" to R.string.ui_could_not_load_the_png_sprite,
+    "PNG-спрайт" to R.string.ui_png_sprite,
+    "Встроенная" to R.string.ui_built_in,
+    "Свой дождь" to R.string.ui_own_rain,
+    "Загрузить PNG" to R.string.ui_load_png,
+    "Заменить PNG" to R.string.ui_replace_png,
+    "Удалить картинку" to R.string.ui_remove_picture,
+    "Картинки нет: падают капли. Загрузите PNG с прозрачным фоном" to R.string.ui_no_picture_yet_drops_fall_load_a_png,
+    "Одинаковый" to R.string.ui_uniform_2,
+    "Разный" to R.string.ui_random,
+    "Размер картинки, %" to R.string.ui_picture_size,
+    "Разброс размера, %" to R.string.ui_size_spread,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4094,6 +4111,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^VibeToon:\\ экспорт\\ ждёт\\ (.+?)\\ %\$" to R.string.ui_vibetoon_export_waiting,
     "^Сетка\\ \\-\\ на\\ рисунке\\ кадра\\ (.+?)\$" to R.string.ui_mesh_is_on_the_drawing_at_frame,
     "^Выделены\\ все\\ кадры\\ слоя:\\ (.+?)\$" to R.string.ui_all_frames_of_the_layer_selected,
+    "^Группа\\ удалена:\\ рисунков\\ (.+?)\$" to R.string.ui_group_deleted_drawings,
     "^Лишние\\ данные\\ в\\ позиции\\ (.+?)\$" to R.string.ui_extra_data_at_position,
     "^Настройки\\ инструмента\\ «(.+?)»\$" to R.string.ui_tool_settings,
     "^Маркеры\\ продублированы:\\ (.+?)\$" to R.string.ui_markers_duplicated,
@@ -4113,6 +4131,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Один\\ цикл:\\ (.+?)\\ кадров\\ \\((.+?)\\ с\\)\$" to R.string.ui_one_cycle_frames_s,
     "^Нажим\\ →\\ прозрачность:\\ (.+?)%\$" to R.string.ui_pressure_transparency,
     "^Скопировано\\ ключей\\ 2D:\\ (.+?)\$" to R.string.ui_copied_2d_keys,
+    "^Слоёв\\ удалено\\ с\\ кадра:\\ (.+?)\$" to R.string.ui_layers_removed_from_frame,
     "^Текст\\ не\\ отрисовался:\\ (.+?)\$" to R.string.ui_the_text_was_not_drawn,
     "^Пустой\\ кадр\\ добавлен:\\ (.+?)\$" to R.string.ui_empty_frame_added,
     "^Группа\\ создана:\\ слоёв\\ (.+?)\$" to R.string.ui_group_created_layers,
@@ -4246,11 +4265,11 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Родитель:\\ (.+?)\$" to R.string.ui_parent_2,
     "^Пропорции\\ (.+?)\$" to R.string.ui_aspect_ratio_2,
     "^Длина:\\ (.+?)\\ px\$" to R.string.ui_length_px,
-    "^Маркеров:\\ (.+?)\$" to R.string.ui_markers_2,
-    "^(.+?)\\ кадров\\ ·\\ (.+?)\$" to R.string.ui_frames_3,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Маркеров:\\ (.+?)\$" to R.string.ui_markers_2,
+    "^(.+?)\\ кадров\\ ·\\ (.+?)\$" to R.string.ui_frames_3,
     "^На\\ пути\\ «(.+?)»\$" to R.string.ui_on_path_2,
     "^Проектов:\\ (.+?)\$" to R.string.ui_projects_2,
     "^Шаг\\ (.+?)\\ из\\ (.+?):\\ (.+?)\$" to R.string.ui_step_of_2,
@@ -4303,7 +4322,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7630).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7664).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 

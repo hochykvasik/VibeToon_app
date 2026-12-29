@@ -85,7 +85,8 @@ object PortraitPanels {
 
     /** Ступени высоты окна - доля высоты области редактора. */
     const val SHEET_COLLAPSED = 0.30f
-    const val SHEET_HALF = PANEL_FRACTION
+    /** 0.9.1: средняя ступень ~50% - таймлайн под листом виден; боковая панель (PANEL_FRACTION) не меняется. */
+    const val SHEET_HALF = 0.50f
     const val SHEET_EXPANDED = 0.86f
     /** Скорость свайпа вниз (dp/с), с которой отпускание закрывает окно. */
     const val SHEET_FLING_CLOSE_DP_S = 1600f
