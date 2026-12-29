@@ -592,7 +592,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _celTick = MutableStateFlow(0)
 
     /** Вкладка «Кадр»: активный покадровый слой (id media), видимый кадр и его слои снизу вверх. null - вкладки нет. */
-    data class CelPanelState(val layerId: Int, val frame: Int, val layers: List<com.vibetoon.domain.project.CelLayer>)
+    data class CelPanelState(val layerId: Int, val frame: Int, val layers: List<com.vibetoon.domain.project.CelLayer>, val sharedLayers: List<com.vibetoon.domain.project.CelTrackLayer> = emptyList())
 
     val celPanel: StateFlow<CelPanelState?> =
         combine(_selected, _frame, _celTick) { sel, f, _ -> celPanelOf(sel, f) }
@@ -603,7 +603,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = media.firstOrNull { it.id == id } ?: return null
         if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) return null
         val cell = com.vibetoon.domain.project.FrameMath.active(m.cells, f) ?: return null
-        return CelPanelState(id, cell.start, com.vibetoon.domain.project.CelStack.effective(cell))
+        return CelPanelState(id, cell.start, com.vibetoon.domain.project.CelStack.effective(cell), m.celLayers)
     }
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing.asStateFlow()
@@ -9334,11 +9334,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * кадра, что и текущий рисунок.
      */
     private var onionJob: Job? = null
+    private val onionTaskGate = com.vibetoon.domain.perf.OnionTaskGate()
     private val scrubHalfGhosts = HashSet<Int>()
 
     /** 0.8.40: призраки, которые после скраба догружаются в полном качестве без сброса текущего слота. */
     private var onionUpgradeIds: Set<Int> = emptySet()
     private fun refreshOnion() {
+        val requestToken = onionTaskGate.next()
         val upgradeIds = onionUpgradeIds; onionUpgradeIds = emptySet()
         val list = onionGhostsAt(_frame.value)
         val same = com.vibetoon.domain.project.OnionPlayback.sameList(list, ghosts, ::ghostLook)
@@ -9368,9 +9370,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(cellCache.dispatcher) {
                     for (g in need) {
                         ensureActive()
+                        if (!onionTaskGate.isCurrent(requestToken)) return@withContext
                         // 0.5.9: быстрая протяжка - кадр уже ушёл дальше и этот призрак не нужен: рисунок не декодируется и
                         // не грузится (раньше каждый шаг протяжки декодировал всех своих призраков, даже устаревших)
-                        if (com.vibetoon.domain.project.OnionPlayback.stale(ghosts.map { it.id to it.file }, g.id, g.file)) continue
+                        if (!onionTaskGate.isCurrent(requestToken) || com.vibetoon.domain.project.OnionPlayback.stale(ghosts.map { it.id to it.file }, g.id, g.file)) continue
                         runCatching {
                             val file = projects.fileOf(pid, g.file)
                             val uploaded = if (scrubLight) {

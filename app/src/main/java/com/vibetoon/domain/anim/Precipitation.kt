@@ -36,7 +36,7 @@ object PrecipMath {
     const val CUSTOM_HALF_MIN = 0.08f
     const val CUSTOM_HALF_SPAN = 0.42f
     /** Картинка не шире этой доли ячейки (полуразмер): соседние ячейки покрывают её целиком. */
-    const val CUSTOM_HALF_CAP = 0.49f
+    const val CUSTOM_HALF_CAP = 4f
     /** «Свой дождь»: размер по умолчанию, %, и разброс не выше этого (%). */
     const val CUSTOM_SIZE_DEFAULT = 25f
     const val CUSTOM_SPREAD_MAX = 90f
@@ -77,7 +77,7 @@ object PrecipMath {
     fun customHalf(sizePct: Float, d: Int, spreadMul: Float = 1f): Float {
         val s = (sizePct.takeIf { it.isFinite() } ?: CUSTOM_SIZE_DEFAULT).coerceIn(0f, 100f) / 100f
         val m = spreadMul.takeIf { it.isFinite() }?.coerceIn(0.1f, 2f) ?: 1f
-        val raw = cellBase(MODE_RAIN) * (CUSTOM_HALF_MIN + CUSTOM_HALF_SPAN * s) * layerScale(d) * m
+        val raw = cellBase(MODE_RAIN) * (CUSTOM_HALF_MIN + 1.20f * s) * layerScale(d) * m
         return minOf(raw, CUSTOM_HALF_CAP * cell(MODE_CUSTOM, 0f, d))
     }
 

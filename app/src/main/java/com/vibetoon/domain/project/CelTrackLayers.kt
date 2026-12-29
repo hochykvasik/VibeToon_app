@@ -1,0 +1,52 @@
+package com.vibetoon.domain.project
+
+/** Общий слой покадрового трека. Он применяется ко всем кадрам трека, если кадр не переопределил этот id. */
+data class CelTrackLayer(
+    val id: Int,
+    val file: String = "",
+    val blend: Int = BlendMode.NORMAL,
+    val opacity: Float = 1f,
+    val visible: Boolean = true,
+    val clip: Boolean = false,
+    val name: String = ""
+)
+
+/** Чистая модель гибридного стека. Старые проекты с пустым tls дают пустой список и работают по-старому. */
+object CelTrackStack {
+    // Не «tls»: этот ключ уже занят lineSpacing в текстовых слоях.
+    const val JSON_KEY = "cls"
+    const val MAX_LAYERS = 128
+    const val COMMON_BASE_ID = 100_000
+
+    fun normalized(raw: List<CelTrackLayer>): List<CelTrackLayer> {
+        val seen = HashSet<Int>()
+        return raw.asSequence().filter { it.id >= 0 && seen.add(it.id) }
+            .map { it.copy(blend = BlendMode.coerce(it.blend), opacity = if (it.opacity.isFinite()) it.opacity.coerceIn(0f, 1f) else 1f, name = it.name.take(40)) }
+            .take(MAX_LAYERS).toList()
+    }
+
+    /** Общие слои снизу, затем изолированные слои кадра. При совпадении id кадр переопределяет общий слой. */
+    fun effective(common: List<CelTrackLayer>, cell: FrameCell): List<CelLayer> {
+        val local = CelStack.effective(cell)
+        val byId = LinkedHashMap<Int, CelLayer>()
+        for (l in normalized(common).map { CelLayer(COMMON_BASE_ID + it.id, it.file, it.blend, it.opacity, it.visible, it.clip, it.name) }) byId[l.id] = l
+        for (l in local) byId[l.id] = l
+        return byId.values.toList()
+    }
+
+    fun toMap(layer: CelTrackLayer): LinkedHashMap<String, Any?> = linkedMapOf<String, Any?>("id" to layer.id).also { o ->
+        if (layer.file.isNotEmpty()) o["f"] = layer.file
+        if (layer.blend != BlendMode.NORMAL) o["b"] = layer.blend
+        if (layer.opacity != 1f) o["o"] = layer.opacity.toDouble()
+        if (!layer.visible) o["v"] = false
+        if (layer.clip) o["c"] = true
+        if (layer.name.isNotEmpty()) o["n"] = layer.name
+    }
+
+    fun parse(raw: List<*>): List<CelTrackLayer> = normalized(raw.mapNotNull { item ->
+        val m = item as? Map<*, *> ?: return@mapNotNull null
+        val id = (m["id"] as? Number)?.toInt() ?: return@mapNotNull null
+        CelTrackLayer(id, m["f"] as? String ?: "", BlendMode.coerce((m["b"] as? Number)?.toInt() ?: 0),
+            (m["o"] as? Number)?.toFloat() ?: 1f, m["v"] != false, m["c"] == true, m["n"] as? String ?: "")
+    })
+}
