@@ -621,7 +621,7 @@ object ProjectJson {
             textDir = TextBidi.coerce(o.int("tdir", 0)),
             lineSpacing = o.dbl("tls", 1.0).toFloat().coerceIn(0.5f, 3f),
             letterSpacing = o.dbl("tlt", 0.0).toFloat().coerceIn(-0.2f, 1f),
-            cells = (o["cells"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { FrameCell((it["s"] as? Number)?.toInt() ?: 0, it["f"] as? String ?: return@let null, ((it["h"] as? Number)?.toInt() ?: 0).coerceIn(0, 100_000), CelStack.parse(it[CelStack.JSON_KEY] as? List<*> ?: emptyList())) } },
+            cells = (o["cells"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { FrameCell((it["s"] as? Number)?.toInt() ?: 0, it["f"] as? String ?: return@let null, ((it["h"] as? Number)?.toInt() ?: 0).coerceIn(0, 100_000), CelStack.parse((it[CelStack.JSON_KEY] as? List<*>).orEmpty())) } },
             vector = o["vector"] as? Boolean ?: false,
             volKeys = (o["vk"] as? List<*>).orEmpty().mapNotNull { c -> (c as? Map<*, *>)?.let { m -> VolKey((m["f"] as? Number)?.toInt() ?: 0, ((m["v"] as? Number)?.toFloat() ?: 1f).coerceIn(0f, 1f)) } }.sortedBy { it.frame },
             background = o["bg"] as? Boolean ?: false,
