@@ -315,6 +315,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var lastScrubAt = 0L
     private var lastScrubFrame = -1
+    /** Coalesces auxiliary scrub work while keeping visual frame changes immediate. */
+    private val scrubRequests = com.vibetoon.domain.perf.ScrubRequestCoalescer(45L)
 
     private fun refreshWaveforms() {
         val pid = projectId
@@ -24548,9 +24550,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = SystemClock.uptimeMillis()
         val f = _frame.value
         // 0.4.0: настройка читается только когда фрагмент действительно нужен (не на каждом шаге скраббинга)
-        if (f != lastScrubFrame && now - lastScrubAt >= 45 && appPrefs().getBoolean("audio_while_scrubbing", true)) {
-            lastScrubAt = now; lastScrubFrame = f
-            audioEngine.scrub(f, _animation.value.settings.fps, ::clipOf)
+        if (appPrefs().getBoolean("audio_while_scrubbing", true)) {
+            scrubRequests.offer(f, now)?.let {
+                lastScrubAt = now
+                lastScrubFrame = it
+                audioEngine.scrub(it, _animation.value.settings.fps, ::clipOf)
+            }
         }
     }
 
