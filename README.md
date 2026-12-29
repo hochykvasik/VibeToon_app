@@ -1,5 +1,7 @@
 # VibeToon
 
+[Документация для пользователей, тестировщиков и разработчиков](docs/README.md).
+
 > **Бесплатное Android-приложение для 2D-анимации и рисования на планшетах и телефонах.**
 > *Free 2D animation and drawing app for Android tablets and phones.*
 > 

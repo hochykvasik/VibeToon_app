@@ -1,6 +1,6 @@
 # VibeToon: сборка и выпуск релиза
 
-Раздел перенесён из `README.md` ветки разработки. Корневой `README.md` теперь из `main`: описание проекта, установка и обратная связь.
+Инструкция по локальной сборке и выпуску через CI. Описание приложения и авторы указаны в [корневом README](../README.md).
 
 ## Скачать
 - Релизы: вкладка **Releases** репозитория, файл `vibetoon-debug.apk`. Что нового и известные ограничения — в [`RELEASE_NOTES_RU.md`](RELEASE_NOTES_RU.md).
@@ -31,7 +31,7 @@
 - [`testing/TESTING_GUIDE_RU.md`](testing/TESTING_GUIDE_RU.md) — сценарии проверки на устройстве.
 - [`SPRINT_SETTINGS_RU.md`](SPRINT_SETTINGS_RU.md) — настройки, пороги и ограничения.
 - [`RELEASE_NOTES_RU.md`](RELEASE_NOTES_RU.md) — текст GitHub Release.
-- [`README_RU.md`](README_RU.md) — оглавление папки `docs/`.
+- [Оглавление документации](README.md).
 
 ## CI
 Workflow `.github/workflows/android-build.yml` запускается:
