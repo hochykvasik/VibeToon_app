@@ -6,6 +6,7 @@ import com.vibetoon.domain.anim.EffectMath
 import com.vibetoon.domain.anim.EffectRecordCache
 import com.vibetoon.domain.anim.EffectTracks
 import com.vibetoon.domain.anim.PrecipMath
+import com.vibetoon.domain.anim.PrecipStyle
 import com.vibetoon.domain.project.ProjectData
 import com.vibetoon.domain.project.ProjectJson
 import com.vibetoon.domain.project.ProjectMeta
@@ -72,13 +73,20 @@ class PrecipitationEffectTest {
         for (m in modes) for (len in listOf(0f, 10f, 25f, 60f, 100f)) for (d in 0 until PrecipMath.LAYERS) {
             val cell = PrecipMath.cell(m, len, d)
             assertTrue("mode $m len $len layer $d", PrecipMath.extent(m, len, d) <= cell + 1e-4f)
-            assertTrue(cell >= PrecipMath.BASE_CELL * PrecipMath.layerCellMul(d) - 1e-4f)
+            assertTrue(cell >= PrecipMath.cellBase(m) * PrecipMath.layerCellMul(d) - 1e-4f)
+        }
+    }
+
+    @Test fun cellDoesNotDependOnLengthSoLongerStreaksDoNotRunAway() {
+        for (m in modes) for (d in 0 until PrecipMath.LAYERS) {
+            assertEquals(PrecipMath.cell(m, 0f, d), PrecipMath.cell(m, 100f, d), 0f)
         }
     }
 
     @Test fun sizesFollowLengthAndSwayOnlyForSnow() {
-        assertEquals(6f, PrecipMath.size(PrecipMath.MODE_RAIN, 0f, 0), 1e-4f)
-        assertEquals(180f, PrecipMath.size(PrecipMath.MODE_RAIN, 100f, 0), 1e-4f)
+        assertEquals(PrecipMath.RAIN_LEN_MIN * PrecipMath.cellBase(PrecipMath.MODE_RAIN), PrecipMath.size(PrecipMath.MODE_RAIN, 0f, 0), 1e-4f)
+        assertEquals((PrecipMath.RAIN_LEN_MIN + PrecipMath.RAIN_LEN_SPAN) * PrecipMath.cellBase(PrecipMath.MODE_RAIN),
+            PrecipMath.size(PrecipMath.MODE_RAIN, 100f, 0), 1e-3f)
         assertTrue(PrecipMath.size(PrecipMath.MODE_SNOW, 100f, 0) > PrecipMath.size(PrecipMath.MODE_SNOW, 0f, 0))
         assertTrue(PrecipMath.sway(PrecipMath.MODE_SNOW, 0) > 0f)
         assertEquals(0f, PrecipMath.sway(PrecipMath.MODE_HAIL, 0), 0f)
@@ -96,20 +104,17 @@ class PrecipitationEffectTest {
         assertEquals(0f, PrecipMath.velocity(PrecipMath.MODE_HAIL, Float.NaN, 0), 0f)
     }
 
-    @Test fun phaseIsPeriodicInTimeAndConstantWithoutSpeed() {
-        val cell = PrecipMath.cell(PrecipMath.MODE_RAIN, 25f, 0)
-        val v = PrecipMath.velocity(PrecipMath.MODE_RAIN, 57f, 0)
-        val h = 0.3f
-        val p0 = PrecipMath.phase(h, 1f, v, cell)
-        assertTrue(p0 >= 0f && p0 < 1f)
-        assertEquals(p0, PrecipMath.phase(h, 1f + cell / v, v, cell), 1e-3f)     // один период - тот же кадр
-        assertEquals(h, PrecipMath.phase(h, 7f, 0f, cell), 1e-6f)                // скорость 0 - статичный снег
-    }
-
-    @Test fun fadeHidesTheWrapAtCellEdges() {
-        assertEquals(1f, PrecipMath.fade(0.5f), 1e-6f)
-        assertEquals(0f, PrecipMath.fade(0f), 1e-6f)
-        assertTrue(PrecipMath.fade(0.97f) < 0.5f)
+    @Test fun wrapKeepsTimeContinuousAcrossThePeriod() {
+        // время, сдвинутое на период, даёт ту же вертикаль головы (u приводится к периоду), а хэш берёт k mod период
+        val period = PrecipMath.WRAP
+        for (k in listOf(-5, 0, 7, 300)) {
+            val u = 37.25f
+            val a = PrecipMath.headRow(k, PrecipMath.wrap(u), 0.4f)
+            val b = PrecipMath.headRow(k, PrecipMath.wrap(u + period), 0.4f)
+            assertEquals(a, b, 1e-3f)
+        }
+        assertEquals(PrecipMath.hashKey(3), PrecipMath.hashKey(3 + PrecipMath.WRAP.toInt()))
+        assertTrue(PrecipMath.wrap(-1f) in 0f until period)
     }
 
     @Test fun modeAndDensityAreSafeForBadValues() {
@@ -119,6 +124,20 @@ class PrecipitationEffectTest {
         assertEquals(0f, PrecipMath.probability(0f, 0), 0f)
         assertTrue(PrecipMath.probability(100f, 0) > PrecipMath.probability(100f, 2))
         assertTrue(PrecipMath.PREVIEW_LAYERS < PrecipMath.LAYERS)
+    }
+
+    @Test fun customColorRoundTripsThroughExtraAndDefaultsWithoutFlag() {
+        val base = EffectMath.create(type)!!
+        assertEquals(PrecipStyle.DEFAULT_RGB, PrecipStyle.rgb(base))             // без флага - голубой
+        assertFalse(PrecipStyle.isCustom(base))
+        val c = PrecipStyle.withRgb(base, 0x102030)
+        assertTrue(PrecipStyle.isCustom(c))
+        assertEquals(0x102030, PrecipStyle.rgb(c))
+        assertEquals(PrecipStyle.CUSTOM.toFloat(), c.p[7], 0f)
+        assertEquals(PrecipStyle.DEFAULT_RGB, PrecipStyle.rgb(Effect(type, base.p)))   // без x - не падает
+        assertEquals(listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f), PrecipStyle.sanitize(listOf(Float.NaN, -2f)))
+        assertTrue(PrecipStyle.sanitize(emptyList()).isEmpty())
+        assertEquals(1f, PrecipStyle.sanitize(listOf(9f, 0f, 0f, 1f)).first(), 0f)  // каналы зажаты в 0..1
     }
 
     @Test fun savesAndLoadsInProjectAndClampsBadModeOnRead() {
@@ -136,6 +155,16 @@ class PrecipitationEffectTest {
         assertEquals(2f, read.p[0], 0f)
         assertEquals(2f, read.p[7], 0f)
         assertTrue(read.enabled)
+    }
+
+    @Test fun customColorSurvivesProjectRoundTrip() {
+        // 0.9.1: свой цвет лежит в x - раньше ContourStyle.sanitize обнулял его при загрузке
+        val e = PrecipStyle.withRgb(EffectMath.create(type)!!, 0x3A8FE0)
+        val meta = ProjectMeta("p", "test", 100, 100)
+        val back = ProjectJson.decode(ProjectJson.encode(ProjectData(meta, fx = mapOf(7 to listOf(e)))))
+            .getOrThrow().fx.getValue(7).single()
+        assertTrue(PrecipStyle.isCustom(back))
+        assertEquals(0x3A8FE0, PrecipStyle.rgb(back))
     }
 
     @Test fun projectWithoutEffectsStillOpens() {

@@ -1,19 +1,18 @@
 package com.vibetoon.domain.anim
 
 import kotlin.math.floor
-import kotlin.math.max
 import kotlin.math.round
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
 /**
  * 0.9.0: осадки (Дождь / Снег / Град, [EffectMath.PRECIPITATION]). CPU-зеркало шейдера (Renderer.cpp, uMode 34):
- * те же константы, та же сетка ячеек и та же функция фазы. Шейдер на устройстве не запускается в тестах, поэтому
- * инварианты (частица не выходит за свою ячейку, фаза периодична, детерминизм по времени) проверяются здесь.
+ * те же константы и те же формулы. Шейдер на устройстве не запускается в тестах, поэтому инварианты (частица не
+ * выходит за свою ячейку, шаг ячейки не зависит от «Длины», переход через период без скачка) проверяются здесь.
  *
- * Модель: три глубины (ближняя, средняя, дальняя; в превью - две). На каждой глубине холст разбит на ячейки; в ячейке
- * не больше одной частицы. Её положение - функция времени и хэша ячейки, поэтому пауза, протяжка и экспорт дают один и
- * тот же кадр, а кэш эффекта не нужен. Частица не выходит за свою ячейку (размер плюс колебание не больше ячейки),
- * поэтому достаточно проверить 3x3 соседние ячейки.
+ * 0.9.1: непрерывное падение. Частица - пара (столбец, целый индекс k), её вертикальное положение p = k + u + h, где
+ * u = t*v/cs (в ячейках), h - хэш. Целый k даёт плавный переход из ячейки в ячейку без вспышек. Шаг ячейки зависит от
+ * вида и глубины, но не от «Длины»: «Длина» меняет только штрих, поэтому при росте длины частицы не бегут.
+ * Время u держится в периоде [WRAP]; хэш берёт k по модулю периода, поэтому набор частиц при переходе не меняется.
  */
 object PrecipMath {
     const val MODE_RAIN = 0
@@ -23,10 +22,18 @@ object PrecipMath {
     const val LAYERS = 3
     /** Превью при нехватке бюджета (uTapCap > 0): без дальней глубины. */
     const val PREVIEW_LAYERS = 2
-    /** Базовый шаг ячейки, px холста (ближняя глубина). */
-    const val BASE_CELL = 56f
-    /** Ветер ограничен, чтобы хвост штриха оставался внутри ячейки (|sin| <= 0.707). */
-    const val MAX_WIND_DEG = 45f
+    /** Период индекса частиц и времени (ячейки), см. шейдер PRECIP_WRAP. */
+    const val WRAP = 256f
+    /** Длина штриха дождя при «Длине» 0 и 100 - доля базового шага ячейки. */
+    const val RAIN_LEN_MIN = 0.12f
+    const val RAIN_LEN_SPAN = 0.76f
+
+    /** Базовый шаг ячейки по виду (px холста, ближняя глубина). Дождь - самые редкие и длинные, град - плотнее. */
+    fun cellBase(mode: Int): Float = when (mode) {
+        MODE_SNOW -> 56f
+        MODE_HAIL -> 44f
+        else -> 84f
+    }
 
     /** Скорость падения при «Скорости» 100 %, px холста в секунду. */
     fun maxSpeed(mode: Int): Float = when (mode) {
@@ -50,14 +57,17 @@ object PrecipMath {
     /** Вид осадков из значения параметра (округление, границы). */
     fun mode(v: Float): Int = if (v.isFinite()) round(v).toInt().coerceIn(MODE_RAIN, MODE_HAIL) else MODE_RAIN
 
-    /** Длина штриха (дождь) или радиус (снег, град), px холста, для «Длины» [lengthPct] (0..100) на глубине [d]. */
+    /**
+     * Размер частицы, px холста, для «Длины» [lengthPct] (0..100) на глубине [d]: длина штриха дождя или радиус снега и
+     * града. Штрих дождя - доля шага ячейки, поэтому длина растёт внутри своей ячейки.
+     */
     fun size(mode: Int, lengthPct: Float, d: Int): Float {
         val l = (lengthPct.takeIf { it.isFinite() } ?: 0f).coerceIn(0f, 100f) / 100f
         val s = layerScale(d)
         return when (mode) {
-            MODE_RAIN -> (6f + 174f * l) * s
-            MODE_SNOW -> (1.2f + 8.8f * l) * s
-            else -> (1f + 5f * l) * s
+            MODE_RAIN -> cellBase(mode) * (RAIN_LEN_MIN + RAIN_LEN_SPAN * l) * s
+            MODE_SNOW -> (1.2f + 6f * l) * s
+            else -> (2.5f + 7f * l) * s
         }
     }
 
@@ -67,8 +77,11 @@ object PrecipMath {
     /** Наибольшее удаление частицы от своей опорной точки (px): размер плюс колебание. */
     fun extent(mode: Int, lengthPct: Float, d: Int): Float = size(mode, lengthPct, d) + sway(mode, d)
 
-    /** Шаг ячейки (px): не меньше протяжённости частицы, чтобы она не выходила за соседние ячейки. */
-    fun cell(mode: Int, lengthPct: Float, d: Int): Float = max(BASE_CELL * layerCellMul(d), extent(mode, lengthPct, d))
+    /**
+     * Шаг ячейки (px). Зависит только от вида и глубины, НЕ от «Длины» - поэтому рост длины не меняет сетку и фазу.
+     * Протяжённость частицы при любой длине не больше ячейки (проверяется тестом), значит соседних ячеек хватает.
+     */
+    fun cell(mode: Int, @Suppress("UNUSED_PARAMETER") lengthPct: Float, d: Int): Float = cellBase(mode) * layerCellMul(d)
 
     /** Скорость падения (px холста в секунду) на глубине [d] при «Скорости» [speedPct] (0..100). */
     fun velocity(mode: Int, speedPct: Float, d: Int): Float {
@@ -82,24 +95,59 @@ object PrecipMath {
         return a * layerDensity(d)
     }
 
-    /**
-     * Фаза падения частицы ячейки (0..1, 0 - у верха ячейки, 1 - у низа) по хэшу [h] (0..1) и времени [t] (с).
-     * Периодична по времени с периодом cell / velocity; при нулевой скорости - постоянна (статичный снег).
-     */
-    fun phase(h: Float, t: Float, velocity: Float, cell: Float): Float {
-        val x = h + t * velocity / cell
-        return x - floor(x)
+    /** Время в ячейках u = t*v/cs, приведённое к периоду [WRAP] (как в шейдере). */
+    fun wrap(u: Float): Float = u - WRAP * floor(u / WRAP)
+
+    /** Ключ хэша частицы по индексу k: периодичен с [WRAP], поэтому k и k+WRAP - одна и та же частица. */
+    fun hashKey(k: Int): Int = Math.floorMod(k, WRAP.toInt())
+
+    /** Вертикаль головы частицы (ячейки) как в шейдере: реальный индекс k, время u (приведённое к периоду), хэш h. */
+    fun headRow(k: Int, u: Float, h: Float): Float = k + u + h
+}
+
+/**
+ * 0.9.1: цвет осадков. Пресеты - p7 (0 белый, 1 голубой, 2 серый); «Свой» - p7 = [CUSTOM], цвет в x0..x2 (0..1),
+ * флаг «цвет задан» - x3 = 1. Без флага (старые проекты, ещё не выбран свой цвет) - [DEFAULT_RGB] как голубой.
+ */
+object PrecipStyle {
+    const val CUSTOM = 3
+    /** Цвет «Свой» до выбора: как пресет «Голубой». */
+    const val DEFAULT_RGB = 0x7DD0FF
+
+    fun colorIndex(e: Effect): Int = e.p.getOrElse(7) { 1f }.let { if (it.isFinite()) round(it).toInt() else 1 }
+
+    fun isCustom(e: Effect): Boolean = colorIndex(e) == CUSTOM
+
+    /** Свой цвет эффекта как 0xRRGGBB (без флага - [DEFAULT_RGB]). */
+    fun rgb(e: Effect): Int {
+        if (e.x.getOrElse(3) { 0f } <= 0.5f) return DEFAULT_RGB
+        return (channel(e.x.getOrElse(0) { 0f }) shl 16) or (channel(e.x.getOrElse(1) { 0f }) shl 8) or channel(e.x.getOrElse(2) { 0f })
     }
 
-    /** Прозрачность в пределах одной ячейки: частица появляется у верха и гаснет у низа, скрывая перескок фазы. */
-    fun fade(ph: Float): Float = smoothstep(0f, 0.1f, ph) * (1f - smoothstep(0.9f, 1f, ph))
-
-    /** Смещение колебания снежинки по фазе [t] (с) для частоты/сдвига из хэша [h2x], [h2y]. */
-    fun swayOffset(amp: Float, t: Float, h2x: Float, h2y: Float): Float =
-        amp * sin((2.0 * Math.PI * (t * (0.25f + 0.5f * h2x) + h2y)).toFloat())
-
-    private fun smoothstep(e0: Float, e1: Float, x: Float): Float {
-        val u = ((x - e0) / (e1 - e0)).coerceIn(0f, 1f)
-        return u * u * (3f - 2f * u)
+    /** Эффект со своим цветом [rgb] (0xRRGGBB): вид цвета - «Свой», каналы и флаг записаны в расширение. */
+    fun withRgb(e: Effect, rgb: Int): Effect {
+        val c = rgb and 0xFFFFFF
+        val p = List(EffectTracks.PARAMS) { i -> if (i == 7) CUSTOM.toFloat() else e.p.getOrElse(i) { 0f } }
+        val x = List(EffectMath.EXTRA) { i ->
+            when (i) {
+                0 -> ((c shr 16) and 0xFF) / 255f
+                1 -> ((c shr 8) and 0xFF) / 255f
+                2 -> (c and 0xFF) / 255f
+                3 -> 1f
+                else -> 0f
+            }
+        }
+        return e.copy(p = p, x = x)
     }
+
+    /** Расширение из файла: до [EffectMath.EXTRA] значений, каналы зажаты в 0..1, мусор - 0. Пусто, если не задано. */
+    fun sanitize(raw: List<Float>): List<Float> {
+        if (raw.isEmpty()) return emptyList()
+        return List(EffectMath.EXTRA) { i ->
+            val v = raw.getOrElse(i) { 0f }
+            if (v.isFinite()) v.coerceIn(0f, 1f) else 0f
+        }
+    }
+
+    private fun channel(v: Float): Int = if (v.isFinite()) (v.coerceIn(0f, 1f) * 255f).roundToInt() else 0
 }

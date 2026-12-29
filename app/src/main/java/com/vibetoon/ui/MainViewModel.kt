@@ -19795,6 +19795,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.7.3: «Контурный градиент» - течение цветов: 0 волной вдоль контура, 1 по очереди всем контуром. */
     fun setContourFlow(index: Int, flow: Int) = editEffectStyle(index, "fx-flow$index") { com.vibetoon.domain.anim.ContourStyle.withFlow(it, flow) }
 
+    /** 0.9.1: свой цвет осадков (вид цвета - «Свой»). */
+    fun setPrecipColor(index: Int, argb: Long) =
+        editEffectStyle(index, "fx-pcol$index") { com.vibetoon.domain.anim.PrecipStyle.withRgb(it, (argb and 0xFFFFFFL).toInt()) }
+
     /** 0.7.3: свой цвет [slot] палитры «Свои цвета». */
     fun setContourColor(index: Int, slot: Int, argb: Long) =
         editEffectStyle(index, "fx-ccol$index-$slot") { com.vibetoon.domain.anim.ContourStyle.setColor(it, slot, (argb and 0xFFFFFFL).toInt()) }

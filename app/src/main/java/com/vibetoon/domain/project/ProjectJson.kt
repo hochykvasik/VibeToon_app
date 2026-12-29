@@ -430,7 +430,7 @@ object ProjectJson {
                     val p = (o["p"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toFloat() }
                     com.vibetoon.domain.anim.Effect(t, List(8) { k -> com.vibetoon.domain.anim.EffectMath.clamp(t, k, p.getOrElse(k) { 0f }) }, (o["slot"] as? Number)?.toInt() ?: -1,
                         (o["cells"] as? List<*>)?.mapNotNullTo(LinkedHashSet()) { (it as? String)?.takeIf { f -> f.isNotEmpty() } },
-                        com.vibetoon.domain.anim.ContourStyle.sanitize(t, (o["x"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toFloat() }),
+                        (o["x"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toFloat() }.let { raw -> if (t == com.vibetoon.domain.anim.EffectMath.PRECIPITATION) com.vibetoon.domain.anim.PrecipStyle.sanitize(raw) else com.vibetoon.domain.anim.ContourStyle.sanitize(t, raw) },
                         enabled = o["on"] != false)   // 0.7.4: старые проекты без "on" - эффект включён
                 }.take(com.vibetoon.domain.anim.EffectMath.MAX_PER_LAYER)
                 if (list.isNotEmpty()) fx[i] = com.vibetoon.domain.anim.EffectTracks.assignSlots(list)

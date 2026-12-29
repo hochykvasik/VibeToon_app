@@ -4210,4 +4210,6 @@ A dense Warp grid is damaged - these entries were skipped, the rest of the proje
 """
 
 JA_BY_RU = r"""
+Свой|カスタム
+Свой цвет осадков|降水のカスタムカラー
 """
