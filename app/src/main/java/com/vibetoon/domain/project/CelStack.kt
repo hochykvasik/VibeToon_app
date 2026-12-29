@@ -88,7 +88,13 @@ object CelStack {
     private fun materialized(cell: FrameCell): List<CelLayer> =
         if (cell.layers.isEmpty()) listOf(CelLayer(BASE_ID)) else cell.layers
 
-    fun nextId(layers: List<CelLayer>): Int = (layers.maxOfOrNull { it.id } ?: BASE_ID) + 1
+    /** Наименьший свободный id дополнительного слоя: id малые, они входят в id копий для сцены ([CelRender]). */
+    fun nextId(layers: List<CelLayer>): Int {
+        val used = layers.mapTo(HashSet()) { it.id }
+        var id = BASE_ID + 1
+        while (id in used) id++
+        return id
+    }
 
     /** Добавить слой с файлом [file] сверху стека (Normal, 100%, видим). Файл пустой или лимит - кадр без изменений. */
     fun added(cell: FrameCell, file: String, name: String = ""): FrameCell {

@@ -61,6 +61,8 @@ import com.vibetoon.domain.model.SceneTree
 import com.vibetoon.domain.model.TreeRow
 import com.vibetoon.domain.project.BONE_ID_BASE
 import com.vibetoon.domain.project.Bone
+import com.vibetoon.domain.project.CelRender
+import com.vibetoon.domain.project.CelStack
 import com.vibetoon.domain.project.Clip
 import com.vibetoon.domain.project.FontKeys
 import com.vibetoon.domain.project.FrameCell
@@ -999,7 +1001,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         meshTrackCache.clear(); meshEdgeCache.clear(); liqPsdCache = null
         // спринт 49: кэши по id слоя - у слоёв нового проекта те же маленькие id: границы содержимого (рамка выделения,
         // лассо костей), «уже показанные» кадры ячеек, призраки и текст с эффектами прошлого проекта не должны к ним прилипать
-        contentBox.clear(); boxGate.clear(); ghostShown.clear(); cellShown.clear(); textFxKeys.clear(); pauseCapture.clear()
+        contentBox.clear(); boxGate.clear(); ghostShown.clear(); cellShown.clear(); resetCelRender(); textFxKeys.clear(); pauseCapture.clear()
         _lassoLayers.value = emptySet(); lassoPts = ArrayList(); pointDownAt = 0L
         brushLive = null; brushBias = null; brushDirty.clear(); cutRemoved.clear(); meshLast = null; _brushCircle.value = null; meshActive = -1
         residency.clear(); everEdited.clear(); lastEvictable = null   // пакет 29: учёт памяти текстур - заново
@@ -4531,7 +4533,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val seq = tapSequence.incrementAndGet()
         RenderHost.view?.hitTest(x, y) { hit -> viewModelScope.launch {
             if (tapSequence.get() != seq) return@launch
-            val h = tweenGhostOwner(hit) ?: hit   // 0.3.5: касание призрака твиннинга выбирает сам слой
+            val h = tweenGhostOwner(hit) ?: CelRender.ownerOf(hit).takeIf { it >= 0 } ?: hit   // 0.3.5: касание призрака твиннинга выбирает сам слой; 0.9.0: и копия слоя кадра - свой слой
             val id = if (h >= GHOST_BASE || com.vibetoon.domain.anim.FrameEcho.isAnyId(h) || (h >= 0 && (isLockedId(h) || layerProps[h]?.visible == false || h in symbolContextIds()))) -1 else h   // закрытый и скрытый слои и контекст символа на холсте не выбираются
             val tapNow = SystemClock.uptimeMillis()
             val dbl = id >= 0 && id == lastTapId && tapNow - lastTapAt < 380
@@ -5298,6 +5300,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             addAll(_clips.value.keys); addAll(fxLayers.keys); addAll(hiddenIds()); for (g in ghosts) add(g.id)   // 0.7.8: без промежуточного списка
             addAll(tweenGhostNodes.keys)   // 0.3.5: узлы призраков твиннинга
             addAll(echoById.keys)   // 0.6.4: копии «Отголосков кадров»
+            for (c in celCopiesNow()) add(c.owner)   // 0.9.0: владельцы копий слоёв кадра
         }
         val tq = quantFrames(_frame.value)   // 0.6.4: «Квантование времени» - ступенчатый кадр слоёв
         val look = sceneLookNow()   // пакет 24: свои слои сцен и переходы
@@ -5310,7 +5313,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val symHidden = symbolHidden(_editingSymbol.value)
         val ctxIds = symbolContextIds()
         val ctxAlpha = symbolContextAlpha()
-        return ids.filter { !(rest && it >= BONE_ID_BASE && it < GHOST_BASE && !com.vibetoon.domain.project.OnionTween.isGhostId(it) && !com.vibetoon.domain.anim.FrameEcho.isPoolId(it)) }.associateWith { id ->
+        val out0 = ids.filter { !(rest && it >= BONE_ID_BASE && it < GHOST_BASE && !com.vibetoon.domain.project.OnionTween.isGhostId(it) && !com.vibetoon.domain.anim.FrameEcho.isPoolId(it)) }.associateWith { id ->
             ghostById[id]?.let { g -> return@associateWith ghostTransform(g).let { o -> o.copy(opacity = o.opacity * g.alpha) } }   // призрак кальки идёт за своим слоем
             tweenGhostTransform(id)?.let { return@associateWith it }   // 0.3.5: призрак твиннинга - узел на кадре t ± шаг
             echoById[id]?.let { c -> return@associateWith echoTransform(c) }   // 0.6.4: копия - слой в состоянии прошлого кадра
@@ -5325,6 +5328,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             else if (id in symHidden) t.copy(opacity = 0f)
             else withSceneLook(id, t, look, canvasW, fit)
         }
+        return withCelTransforms(out0)
+    }
+
+    /** 0.9.0: копия слоя кадра ведёт себя как её владелец на этом кадре (та же трансформация). */
+    private fun withCelTransforms(m: Map<Int, LayerTransform>): Map<Int, LayerTransform> {
+        val cel = celCopiesNow()
+        if (cel.isEmpty()) return m
+        val out = HashMap(m)
+        for (c in cel) out[c.id] = m[c.owner] ?: LayerTransform()
+        return out
     }
 
     // ---------------------------------------------------------------- контекст символа (пакет 22)
@@ -5398,11 +5411,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _frame.value, deformBase(), _animation.value, _fx.value, warpGridSizes)   // 0.8.26: Warp/Perspective групп и слоёв в ключах контроллера
         val rig = echoRig   // 0.6.6: водители копий «Отголосков» (кости, привязки, скининг)
         val shifts = fxPathShifts(options)   // 0.6.8: один расчёт своего пути на сборку
-        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, com.vibetoon.domain.anim.EchoRig.merge(tweenLinks(), rig.links),
-            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneHeads()), rig.heads), inputs.warps,
-            com.vibetoon.domain.anim.EchoRig.merge(tweenBoneSet(independentBones()), rig.independent), tweenMeshes(meshesNow()), inputs.perspectives,
-            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), turbNow(), fxNow(), cameraIdNow(),
-            options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = dense, leafPivots = withTweenGhosts(pivotOverrides),
+        val cel = celCopiesNow()   // 0.9.0: копии слоёв кадра получают карты деформаций своего владельца
+        return SceneBuilder.buildTree(sceneRoots(), canvasW, canvasH, transformsNow(), fit, textIds, CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenLinks(), rig.links), cel),
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneHeads()), rig.heads), CelRender.alias(inputs.warps, cel),
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBoneSet(independentBones()), rig.independent), CelRender.alias(tweenMeshes(meshesNow()), cel), CelRender.alias(inputs.perspectives, cel),
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), cel), CelRender.alias(turbNow(), cel), fxNow(), cameraIdNow(),
+            options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = CelRender.alias(dense, cel), leafPivots = CelRender.alias(withTweenGhosts(pivotOverrides), cel),
             stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxAt(_frame.value), _animation.value, _frame.value),
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxAt(_frame.value), _animation.value, _frame.value),
             layerMasks = options.layerMasks, maskSources = options.maskSources,
@@ -9223,6 +9237,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .associate { it.id to com.vibetoon.domain.project.FrameCycle.zones(it.cells, d) }.filterValues { it.isNotEmpty() }
 
     private val cellShown = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    /** 0.9.0: дополнительные слои кадра, загруженные в текстуры копий (id копии -> файл). Только главный поток. */
+    private val celRenderFiles = HashMap<Int, String>()
+    private val celLoading = HashSet<Int>()
     private val cellBusy = HashSet<Int>()
     private val ghostShown = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
@@ -9260,8 +9277,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Корни сцены: слои проекта и (если включена калька) призраки соседних рисунков выбранного покадрового слоя. */
     private fun sceneRoots(): List<com.vibetoon.domain.model.Node> {
-        val roots = withTweenRoots(this.roots)   // 0.3.5: калька твиннинга - копии слоя под ним
+        val roots0 = withTweenRoots(this.roots)   // 0.3.5: калька твиннинга - копии слоя под ним
             .let { rs -> if (echoCopies.isEmpty()) rs else com.vibetoon.domain.anim.FrameEcho.insertCopies(rs, echoCopies, this.roots) }   // 0.6.4: отголоски кадров (0.6.5: и группы)
+        val cel = celCopiesNow()
+        val roots = if (cel.isEmpty()) roots0 else CelRender.insert(roots0, cel)   // 0.9.0: слои кадра над своим слоем
         if (ghosts.isEmpty()) return roots
         val extra = ghosts.mapNotNull { g ->
             val m = media.firstOrNull { it.id == g.owner } ?: return@mapNotNull null
@@ -9572,6 +9591,82 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Кадр призрака твиннинга, которого коснулись на холсте: выбирается сам слой (призрак не выбирается). */
     private fun tweenGhostOwner(hit: Int): Int? = tweenGhostNodes[hit]?.first?.owner
 
+    /** 0.9.0: копии дополнительных слоёв кадра, чьи рисунки уже лежат в текстурах (только текущий кадр). */
+    private fun celCopiesNow(): List<CelRender.Copy> {
+        if (celRenderFiles.isEmpty()) return emptyList()
+        val out = ArrayList<CelRender.Copy>()
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) continue
+            val cell = FrameMath.active(m.cells, _frame.value) ?: continue
+            for (l in cell.layers) {
+                if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
+                val rid = CelRender.id(m.id, l.id) ?: continue
+                if (celRenderFiles[rid] == l.file) out += CelRender.Copy(rid, m.id, l)
+            }
+        }
+        return out
+    }
+
+    /**
+     * 0.9.0: дополнительные слои текущего кадра грузятся в текстуры копий (рисунок владельца не трогается). Текстуры
+     * копий прошлых кадров освобождаются, чтобы не держать память на всех кадрах сразу.
+     */
+    private fun syncCelLayers() {
+        val pid = projectId ?: return
+        val f = _frame.value
+        val live = HashSet<Int>()
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) continue
+            val cell = FrameMath.active(m.cells, f) ?: continue
+            val size = paintSizes[m.id]
+            for (l in cell.layers) {
+                if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
+                val rid = CelRender.id(m.id, l.id) ?: continue
+                live += rid
+                if (size == null || celRenderFiles[rid] == l.file || !celLoading.add(rid)) continue
+                loadCelLayer(pid, rid, l.file, size)
+            }
+        }
+        val stale = celRenderFiles.keys.filter { it !in live }
+        if (stale.isNotEmpty()) {
+            for (id in stale) celRenderFiles.remove(id)
+            RenderHost.view?.dropTextures(stale.toIntArray())
+        }
+    }
+
+    private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray) {
+        viewModelScope.launch {
+            var shown = false
+            try {
+                shown = withContext(cellCache.dispatcher) {
+                    val d = cellCache.load(projects.fileOf(pid, file))
+                    try {
+                        d.bitmap.width == size[0] && d.bitmap.height == size[1] && RenderNative.uploadBitmap(rid, d.bitmap)
+                    } finally {
+                        if (d.owned) d.bitmap.recycle()
+                    }
+                }
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                Log.w("VT/Cel", "cel layer $rid not shown: ${t.message}")
+            } finally {
+                celLoading.remove(rid)
+            }
+            // проект могли сменить, пока шла загрузка: текстура чужого проекта не нужна
+            if (shown && projectId == pid) {
+                celRenderFiles[rid] = file
+                RenderHost.view?.requestRender()
+                pushScene()
+            }
+        }
+    }
+
+    private fun resetCelRender() {
+        if (celRenderFiles.isNotEmpty()) RenderHost.view?.dropTextures(celRenderFiles.keys.toIntArray())
+        celRenderFiles.clear()
+    }
+
     private fun frameLayer(): MediaItem? {
         val id = _selected.value ?: return null
         return media.firstOrNull { it.id == id && it.kind == MediaKind.IMAGE }
@@ -9663,6 +9758,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         com.vibetoon.domain.project.CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], actFile))) updateCells(_frame.value)
             }
         }
+        syncCelLayers()   // 0.9.0: дополнительные слои кадра - в текстуры копий
         prefetchCells(pid, f)
         prefetchPlayCells(pid, f)   // 0.5.0
     }
