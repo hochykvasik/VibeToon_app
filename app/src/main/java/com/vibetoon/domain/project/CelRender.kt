@@ -69,13 +69,18 @@ object CelRender {
             }
             if (n is LeafNode) bases[n.id]?.let { base ->
                 keep = n.copy(opacity = if (base.visible) n.opacity * base.opacity else 0f,
+                    clipped = n.clipped || base.clip,
                     blend = if (base.blend == BlendMode.NORMAL) n.blend else blendKey(base.blend))
             }
             val add = (n as? LeafNode)?.let { byOwner[it.id] }
             if (out == null && keep === n && add == null) continue
             val o = out ?: ArrayList<Node>(list.size + 4).also { it.addAll(list.subList(0, i)); out = it }
+            // The common stack is below the local base in CelTrackStack.effective.
+            if (add != null && n is LeafNode) for (c in add)
+                if (c.layer.id >= CelTrackStack.COMMON_BASE_ID) o.add(leaf(n, c))
             o.add(keep)
-            if (add != null && n is LeafNode) for (c in add) o.add(leaf(n, c))
+            if (add != null && n is LeafNode) for (c in add)
+                if (c.layer.id < CelTrackStack.COMMON_BASE_ID) o.add(leaf(n, c))
         }
         return out ?: list
     }

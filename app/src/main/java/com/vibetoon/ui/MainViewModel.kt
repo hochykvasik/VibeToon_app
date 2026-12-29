@@ -4540,8 +4540,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (pathDrawing()) return   // 0.6.6: во время рисования пути тап не меняет выбор (короткий штрих - подсказка pathUp)
         if (!com.vibetoon.domain.input.EditorInputPolicy.canSelectCanvasLayer(selectOnCanvas)) return
         val seq = tapSequence.incrementAndGet()
+        val celAtTap = if (inCelScope) activeCel() else null
         RenderHost.view?.hitTest(x, y) { hitRaw -> viewModelScope.launch {
             if (tapSequence.get() != seq) return@launch
+            if (inCelScope || celAtTap != null) {
+                if (!inCelScope || celAtTap == null || celAtTap != activeCel()) return@launch
+                val (track, cell) = celAtTap
+                if (hitRaw == track.id) focusCel(0)
+                else celFiles[hitRaw]?.takeIf { it.first == track.id }?.let { (_, file) ->
+                    celList(track, cell).firstOrNull { it.file == file }?.let { focusCel(it.id) }
+                }
+                return@launch
+            }
             val hit = celFiles[hitRaw]?.first ?: CelRender.ownerOf(hitRaw).takeIf { it >= 0 } ?: hitRaw   // 0.9.0: копия слоя кадра выбирает свой слой
             val h = tweenGhostOwner(hit) ?: hit   // 0.3.5: касание призрака твиннинга выбирает сам слой
             val id = if (h >= GHOST_BASE || com.vibetoon.domain.anim.FrameEcho.isAnyId(h) || (h >= 0 && (isLockedId(h) || layerProps[h]?.visible == false || h in symbolContextIds()))) -1 else h   // закрытый и скрытый слои и контекст символа на холсте не выбираются
@@ -5781,6 +5791,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * если есть временная правка, она отменяется; без анимации сбрасывается ручная трансформация.
      */
     fun resetLayerTransform() {
+        if (inCelScope) { resetPersp(); return }
         if (_playing.value) return
         val ids = transformTargets().ifEmpty { return }
         checkpoint("reset", force = true)
@@ -5847,7 +5858,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Пивот правится только в обычном режиме Transform (не кости/деформации/рисование). */
-    private fun pivotToolActive(): Boolean = appSettings()?.pivotEditing != false && !_boneMode.value && !_warpTool.value && !pathDrawing() &&
+    private fun pivotToolActive(): Boolean = !inCelScope && appSettings()?.pivotEditing != false && !_boneMode.value && !_warpTool.value && !pathDrawing() &&
         !_meshMode.value && !_perspTool.value && !_liquifyTool.value && _paintTool.value == null && _rasterTool.value == null &&
         _selected.value.let { it != null && it < BONE_ID_BASE }
 
@@ -5952,14 +5963,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Рамка ручек на экране: 8 float (углы слоя (0,0), (1,0), (1,1), (0,1)) + 2 float опорной точки; null - ручек нет. */
     fun layerHandleFrame(): FloatArray? {
         if (!handlesActive()) return null
-        val id = _selected.value ?: return null
+        val owner = _selected.value ?: return null
+        val id = if (inCelScope) celThumbId(owner, pickedCel() ?: return null) else owner
         val layerQ = scene?.selectionQuads?.get(id) ?: return null
         if (layerQ.size < 8) return null
         // 0.6.0: рамка по нарисованному (HandleFrame), а не по рамке слоя размером с холст
         val q = com.vibetoon.domain.ui.HandleFrame.choose(appSettings()?.frameByDrawing != false, layerQ, handleContentQuad(id, layerQ))
         val out = FloatArray(10)
         for (i in 0..3) { val sp = toScreen(q[i * 2], q[i * 2 + 1]); out[i * 2] = sp.first; out[i * 2 + 1] = sp.second }
-        val (wx, wy) = livePivotWorld(id) ?: return null
+        val (wx, wy) = (if (inCelScope) livePivotWorld(owner) else livePivotWorld(id)) ?: return null
         val pp = toScreen(wx, wy); out[8] = pp.first; out[9] = pp.second
         return if (out.all { it.isFinite() }) out else null
     }
@@ -7242,7 +7254,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (now - lockNoticeAt > 2000) { lockNoticeAt = now; _state.value = UiState.Message("Слой заблокирован: снимите замок в списке слоёв") }
     }
 
-    fun toggleVisible(id: Int) = updateLayerProps(id) { it.copy(visible = !it.visible) }
+    fun toggleVisible(id: Int) {
+        if (inCelScope) pickedCel()?.let { celSetLayer(it.id, visible = !it.visible) }
+        else updateLayerProps(id) { it.copy(visible = !it.visible) }
+    }
     fun toggleLocked(id: Int) = updateLayerProps(id) { it.copy(locked = !it.locked) }
     /**
      * 0.4.5: имя слоя (окно «Имя слоя» в обычной панели и долгое нажатие на строку в рисовании): отдельный шаг Undo/Redo
@@ -7308,10 +7323,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «Очистить»: все пиксели слоя становятся прозрачными; слой, его ключи и свойства остаются; отменяется Undo. */
     fun clearLayer(id: Int, done: String = "Слой очищен") {
+        if (inCelScope && id != paintTargetId()) {
+            val target = paintTargetId() ?: return
+            clearLayer(target, done)
+            return
+        }
         if (_playing.value) return
         if (isLockedId(id)) { lockedNotice(); return }
         val view = RenderHost.view ?: return
-        if (layers.none { it.id == id && it.kind == LayerKind.LAYER } || media.any { it.id == id && it.kind != MediaKind.IMAGE }) {
+        if (id !in celFiles && (layers.none { it.id == id && it.kind == LayerKind.LAYER } || media.any { it.id == id && it.kind != MediaKind.IMAGE })) {
             _state.value = UiState.Message("Очистить можно слой-картинку или слой PSD"); return
         }
         val readCell = cellShown[id]   // спринт 64: Undo очистки возвращает именно этот рисунок кадра
@@ -9774,7 +9794,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 celRenderFiles[rid] = file
                 paintSizes[rid] = size.copyOf()
                 thumbs.remove(rid)
-                requestThumb(rid)
+                if (!_playing.value && inCelScope && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) requestThumb(rid)
                 if (target == file) { pushScene(); RenderHost.view?.requestRender() }
             } else if (shown) {
                 celRenderFiles.remove(rid)
@@ -10374,7 +10394,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pid = projectId ?: return
         val m = frameLayerOrNotice() ?: return
         if (_playing.value) return
-        if (drawingLayerMode(m)) { duplicateDrawingLayer(m); return }
+        if (!single && drawingLayerMode(m)) { duplicateDrawingLayer(m); return }
         if (!single) groupPick(m)?.let { duplicateFrameGroup(pid, m, it); return }   // 0.4.8: выделено несколько рисунков - дубль группы
         pendingEntryBegin()
         viewModelScope.launch {
@@ -10402,7 +10422,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (name != null) withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }; withContext(Dispatchers.IO) { celDupRemove(pid, celNames) }   // спринт 67: не оставлять лишний файл
                 _state.value = UiState.Message("Слой изменился: кадр не добавлен"); return@launch
             }
-            val dupLayers = if (linked) cur.layers else celDupLayers(cur, celNames)
+            val dupLayers = if (linked) cur.layers else {
+                val copied = celDupLayers(cur, celNames)
+                if (single) CelStack.rekeyDuplicate(copied) else copied
+            }
             val edit2 = if (dupLayers.isEmpty()) edit else edit.copy(cells = edit.cells.map { c -> if (c.start == edit.target) c.copy(layers = dupLayers) else c })
             commitCellEdit(m.id, edit2, if (linked) "Кадр продублирован, связан с исходным: ${edit.target + 1}" else "Кадр продублирован: ${edit.target + 1}",
                 reveal = com.vibetoon.domain.anim.TimelineReveal.cellRange(edit.cells, edit.target, edit.duration, hold))
@@ -11536,7 +11559,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** «Маска вкл/выкл»: обтравочная маска (слой рисуется только по непрозрачным пикселям слоя под ним). */
-    fun toggleClipMask(id: Int) = updateLayerProps(id) { it.copy(clip = !it.clip) }
+    fun toggleClipMask(id: Int) {
+        if (inCelScope) pickedCel()?.let { celSetLayer(it.id, clip = !it.clip) }
+        else updateLayerProps(id) { it.copy(clip = !it.clip) }
+    }
 
     /** «Растрировать»: текстовый слой становится обычной картинкой (эффекты текста застывают на текущем кадре). */
     fun rasterizeLayer(id: Int) {
@@ -17233,7 +17259,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Спринт 64: маршрут переноса/трансформа выделения на слое [id] (см. SelectionRoute). */
     private fun selectionRoute(id: Int): com.vibetoon.domain.raster.SelectionRoute.Route {
-        val m = media.firstOrNull { it.id == id }
+        val owner = celFiles[id]?.first ?: id
+        val m = media.firstOrNull { it.id == owner }
         val psd = m == null && id < MEDIA_ID_BASE && layers.any { it.id == id && it.kind == LayerKind.LAYER }
         return com.vibetoon.domain.raster.SelectionRoute.route(com.vibetoon.domain.raster.SelectionRoute.Facts(
             rasterImage = m != null && m.kind == MediaKind.IMAGE && !m.vector,
@@ -17241,7 +17268,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             psdLayer = psd,
             expandedSafe = m != null && safeSelectionSource(m, separating = false) && _selected.value == id && _selection.value.size == 1,
             png = m?.file?.endsWith(".png", ignoreCase = true) == true,
-            locked = isLockedId(id),
+            locked = isLockedId(owner),
             gap = m != null && m.cells.isNotEmpty() && FrameMath.visible(m.cells, _frame.value, duration()) == null))
     }
 
@@ -19523,7 +19550,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val gen = thumbGen
         // 0.8.4: у покадрового слоя в текстуре - показанный рисунок; его плитка на таймлайне берёт эту миниатюру
         // раньше дисковой (PNG пишется только при сохранении - иначе новый/нарисованный кадр не виден до перезапуска)
-        val shownRel = if (_playing.value) null else celFiles[id]?.second ?: cellShown[id]?.takeIf { media.any { m -> m.id == id && m.cells.isNotEmpty() } }
+        val shownRel = if (_playing.value) null else cellShown[id]?.takeIf { media.any { m -> m.id == id && m.cells.isNotEmpty() } } ?: celFiles[id]?.second
         val cellPath = shownRel?.let { rel -> projectId?.let { pid -> projects.fileOf(pid, rel).absolutePath } }
         view.layerThumb(id, size) { bytes ->
             thumbPending.remove(id)
@@ -19541,6 +19568,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val img = bmp.asImageBitmap()
                 thumbs[id] = img
                 if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img); postFrameThumbRedraw() }
+                else if (cellPath != null && celFiles[id]?.second == shownRel) {
+                    liveCellThumbs.put(cellPath, img)
+                    postFrameThumbRedraw()
+                }
             }
         }
     }

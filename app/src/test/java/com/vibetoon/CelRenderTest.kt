@@ -21,6 +21,19 @@ class CelRenderTest {
     private fun copy(owner: Int, layer: Int, blend: Int = BlendMode.NORMAL, clip: Boolean = false) =
         CelRender.Copy(CelRender.id(owner, layer)!!, owner, CelLayer(layer, "assets/c$layer.png", blend, 0.5f, true, clip))
 
+    @Test fun hybridOrderAndFreshDuplicateSlots() {
+        val shared = copy(2, 128)
+        val local = copy(2, 1)
+        val out = CelRender.insert(listOf(leaf(2)), listOf(shared, local), mapOf(2 to CelLayer(0, clip = true)))
+        assertEquals(listOf(shared.id, 2, local.id), out.map { it.id })
+        assertTrue((out[1] as LeafNode).clipped)
+        val full = List(CelStack.MAX_LAYERS) { CelLayer(it, "assets/$it.png", group = 2) }
+        val duplicate = CelStack.rekeyDuplicate(full)
+        assertEquals(0, duplicate.first().id)
+        assertEquals(full.size, duplicate.map { it.id }.distinct().size)
+        assertTrue(duplicate.drop(1).all { it.id in full.size..127 && it.group == 2 })
+    }
+
     @Test fun idRoundTripAndRanges() {
         val id = CelRender.id(12345, 7)!!
         assertTrue(CelRender.isId(id))
