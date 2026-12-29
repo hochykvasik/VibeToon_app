@@ -10461,7 +10461,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val i = media.indexOfFirst { it.id == m.id }
         if (i < 0) return
         media[i] = media[i].copy(celLayers = media[i].celLayers.map { l ->
-            if (l.id != id) l else l.copy(visible = visible ?: l.visible, opacity = opacity?.coerceIn(0f, 1f) ?: l.opacity, blend = blend?.let { BlendMode.coerce(it) } ?: l.blend)
+            if (l.id != id) l else l.copy(visible = visible ?: l.visible, opacity = opacity?.coerceIn(0f, 1f) ?: l.opacity, blend = blend?.let { com.vibetoon.domain.project.BlendMode.coerce(it) } ?: l.blend)
         })
         rebuildLayers(); syncCelLayers(); pushScene(); markDirty()
     }
@@ -25049,7 +25049,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 0.9.1: дополнительные слои кадра - копии над владельцем на этом кадре (как на холсте); текстуры - в том же плане
             val celExp: List<CelRender.Copy> = if (shadow || session == null || pidExp == null) emptyList<CelRender.Copy>() else cellLayers.flatMap { cm ->
                 val act = FrameMath.active(cm.cells, pf) ?: return@flatMap emptyList<CelRender.Copy>()
-                com.vibetoon.domain.project.CelStack.effective(act).filter { it.id != com.vibetoon.domain.project.CelStack.BASE_ID && it.visible && it.file.isNotEmpty() }.mapNotNull { l ->
+                com.vibetoon.domain.project.CelTrackStack.effective(cm.celLayers, act).filter { it.id != com.vibetoon.domain.project.CelStack.BASE_ID && it.visible && it.file.isNotEmpty() }.mapNotNull { l ->
                     val rid = CelRender.id(cm.id, l.id) ?: return@mapNotNull null
                     plan += session.textures.plan(rid, "cel:" + l.file, 0L) { importer.decodeImage(projects.fileOf(pidExp, l.file)).bitmap }
                     CelRender.Copy(rid, cm.id, l)

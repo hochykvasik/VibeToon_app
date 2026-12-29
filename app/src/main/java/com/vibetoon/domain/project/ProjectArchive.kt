@@ -269,7 +269,11 @@ object ProjectArchive {
         for (m in d.media) {
             when (m.kind) {
                 MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.AUDIO -> {
-                    if (m.cells.isNotEmpty()) m.cells.forEach { if (it.file.isNotEmpty()) out += it.file }
+                    for (shared in m.celLayers) if (shared.file.isNotEmpty()) out += shared.file
+                    if (m.cells.isNotEmpty()) m.cells.forEach { cell ->
+                        if (cell.file.isNotEmpty()) out += cell.file
+                        for (layer in cell.layers) if (layer.id != CelStack.BASE_ID && layer.file.isNotEmpty()) out += layer.file
+                    }
                     else if (m.file.isNotEmpty()) out += m.file
                 }
                 else -> {}
