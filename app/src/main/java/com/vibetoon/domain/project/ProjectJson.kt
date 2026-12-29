@@ -328,6 +328,7 @@ object ProjectJson {
             // одна повреждённая или незнакомая запись пропускается, остальной проект открывается. Раньше любая
             // такая запись отменяла импорт всего .tsproj (DAMAGED). Валидные записи читаются как прежде.
             val groupAnchors = HashMap<Int, GroupDeformationAnchor>()
+            if (root.containsKey("groupDeformationAnchors") && version < 2) notes?.add(NOTE_ANCHORS)
             if (root.containsKey("groupDeformationAnchors") && version >= 2) {
                 val entries = root.obj("groupDeformationAnchors") ?: emptyMap<String, Any?>().also { notes?.add(NOTE_ANCHORS) }
                 for ((key, value) in entries) {
@@ -344,6 +345,7 @@ object ProjectJson {
             }
             val warps = (root["warps"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet()
             val warpSizes = HashMap<Int, com.vibetoon.domain.anim.CubicWarpGrid.Size>()
+            if (root.containsKey("warpGridSizes") && version < 3) notes?.add(NOTE_WARP_SIZES)
             if (root.containsKey("warpGridSizes") && version >= 3) {
                 val entries = root.obj("warpGridSizes") ?: emptyMap<String, Any?>().also { notes?.add(NOTE_WARP_SIZES) }
                 for ((key, value) in entries) {
@@ -357,6 +359,7 @@ object ProjectJson {
                 if (entries.size > warpSizes.size) notes?.add(NOTE_WARP_SIZES)
             }
             val dense = HashMap<Int, com.vibetoon.domain.anim.DenseWarpGrid>()
+            if (root.containsKey("denseWarps") && version < 4) notes?.add(NOTE_DENSE_WARP)
             if (root.containsKey("denseWarps") && version >= 4) {
                 val entries = root.obj("denseWarps") ?: emptyMap<String, Any?>().also { notes?.add(NOTE_DENSE_WARP) }
                 for ((key, value) in entries) {

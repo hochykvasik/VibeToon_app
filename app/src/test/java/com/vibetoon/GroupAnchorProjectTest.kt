@@ -31,7 +31,7 @@ class GroupAnchorProjectTest {
         // версия 1 не содержит этого поля: секция не читается и не считается повреждённой
         val old = ArrayList<String>()
         assertTrue(ProjectJson.decode("{\"version\":1,\"id\":\"p\",\"groupDeformationAnchors\":{\"17\":[0,0,1,1]}}", old).isSuccess)
-        assertTrue(old.isEmpty())
+        assertEquals(listOf(ProjectJson.NOTE_ANCHORS), old)
         try { ProjectJson.encode(ProjectData(meta, groupDeformationAnchors = mapOf(1 to GroupDeformationAnchor(0f, 0f, Float.NaN, 2f)))); fail() } catch (_: IllegalArgumentException) { }
     }
 }
