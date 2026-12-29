@@ -58,8 +58,8 @@ class Sprint67HardeningWiringTest {
         assertTrue(f.contains("com.vibetoon.domain.project.CellNames.next(m.id, m.cells"))
         assertTrue(f.contains("n in cellNamesInFlight || (pid != null && projects.fileOf(pid, \"assets/\$n\").exists())"))
         assertFalse(vm.contains("while (m.cells.any { it.file.endsWith(\"m\${m.id}_c\$k.png\") }) k++"))
-        // прерванная запись не оставляет файл
-        assertEquals(2, Regex("""withContext\(Dispatchers\.IO\) \{ projects\.mediaFile\(pid, name\)\.delete\(\) \}""").findAll(vm).count())
+        // прерванная запись не оставляет файл; 0.9.0: третье место - слой кадра, если кадр сменился во время создания PNG
+        assertEquals(3, Regex("""withContext\(Dispatchers\.IO\) \{ projects\.mediaFile\(pid, name\)\.delete\(\) \}""").findAll(vm).count())
     }
 
     @Test fun scenePlaybackStartAndClamp() {
