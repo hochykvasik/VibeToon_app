@@ -114,7 +114,7 @@ class PrecipitationEffectTest {
             assertEquals(a, b, 1e-3f)
         }
         assertEquals(PrecipMath.hashKey(3), PrecipMath.hashKey(3 + PrecipMath.WRAP.toInt()))
-        assertTrue(PrecipMath.wrap(-1f) in 0f until period)
+        assertTrue(PrecipMath.wrap(-1f) >= 0f && PrecipMath.wrap(-1f) < period)
     }
 
     @Test fun modeAndDensityAreSafeForBadValues() {
