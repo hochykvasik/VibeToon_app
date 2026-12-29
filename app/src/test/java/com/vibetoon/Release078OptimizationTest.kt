@@ -166,7 +166,8 @@ class Release078OptimizationTest {
         }
         assertArrayEquals(legacy(bytes, n), ExportPixels.argbFromRgba(bytes, 8, n))
         assertEquals(0, ExportPixels.argbFromRgba(ByteArray(8), 8, 0).size)
-        assertEquals(2, Regex("""ExportPixels\.argbFromRgba\(bytes, 8, w \* h\)""").findAll(vm).count())
+        assertTrue(vm.contains("ExportPixels.argbFromRgbaForBitmap(bytes, 8, w * h)"))
+        assertTrue(vm.contains("RasterPngFiles.writeRgba(bytes, 8, w, h, file)"))
     }
 
     // ---- MP4 (запасной путь YUV): плоскости переиспользуются, строки пишутся блоками ----

@@ -94,7 +94,11 @@ class Release084TimelineFlagsTest {
         // файл рисунка переписан (сохранение мазка, Liquify): живая миниатюра непоказанного рисунка уступает дисковой
         val disk = between(vm, "    private fun liveThumbDiskChanged(file: java.io.File) {", "\n    }\n")
         assertTrue(disk.contains("liveCellThumbs.diskChanged(path, shownNow)"))
-        assertTrue(vm.contains("liveThumbDiskChanged(destination)") && vm.contains("frameThumbs.invalidate(file); liveThumbDiskChanged(file)"))
+        val liquifyWrite = between(vm, "    private suspend fun writeLiquifySnapshot(", "\n    }\n")
+        assertTrue(liquifyWrite.contains("frameThumbs.invalidate(destination)"))
+        assertTrue(liquifyWrite.contains("liveThumbDiskChanged(destination)"))
+        val paintWrite = between(vm, "    private suspend fun writePaintedLayer(", "\n    }\n")
+        assertTrue(paintWrite.contains("liveThumbDiskChanged(destination)"))
         val retry = between(vm, "    private fun thumbRetry(id: Int) {", "\n    }\n")
         assertTrue(retry.contains("if (n > THUMB_RETRY_MAX) { thumbRetries.remove(id); return }"))
     }

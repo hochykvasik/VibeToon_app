@@ -18,6 +18,15 @@ object ExportPixels {
         }
     }
 
+    // Обратное преобразование для Bitmap.setPixels и патчей LiquifyHistory.mul.
+    private val BITMAP_UNPREMUL: ByteArray by lazy {
+        ByteArray(256 * 256).also { table ->
+            for (alpha in 1..254) for (channel in 0..255) {
+                table[alpha * 256 + channel] = minOf(255, (channel * 255 + alpha / 2) / alpha).toByte()
+            }
+        }
+    }
+
     /** Буфер длины w*h: [reuse], если он подходит по размеру, иначе новый. */
     fun buffer(reuse: IntArray?, w: Int, h: Int): IntArray = if (reuse != null && reuse.size == w * h) reuse else IntArray(w * h)
 
@@ -48,13 +57,19 @@ object ExportPixels {
 
     /**
      * 0.7.8: premultiplied RGBA без переворота строк (пиксели слоя из GL, начиная с байта [offset]) -> прямой ARGB, [count]
-     * пикселей. Для сохранения рисунка кисти в PNG и пикселей «Пластики»: та же формула min(255, c * 255 / a), что была
-     * в MainViewModel.writeLayerPng, только по таблице. Новый массив на вызов (его забирает Bitmap/кэш вызывающего).
+     * пикселей. Сохраняет прежнюю формулу min(255, c * 255 / a). Для обратной загрузки в Bitmap и патчей Liquify
+     * предназначен [argbFromRgbaForBitmap]. Возвращает новый массив на каждый вызов.
      */
-    fun argbFromRgba(b: ByteArray, offset: Int, count: Int): IntArray {
+    fun argbFromRgba(b: ByteArray, offset: Int, count: Int): IntArray =
+        argbFromRgba(b, offset, count, UNPREMUL)
+
+    /** Прямой ARGB для возврата в Bitmap или патч: округление сохраняет исходные premultiplied-каналы. */
+    fun argbFromRgbaForBitmap(b: ByteArray, offset: Int, count: Int): IntArray =
+        argbFromRgba(b, offset, count, BITMAP_UNPREMUL)
+
+    private fun argbFromRgba(b: ByteArray, offset: Int, count: Int, t: ByteArray): IntArray {
         require(offset >= 0 && count >= 0 && offset.toLong() + count.toLong() * 4 <= b.size)
         val dst = IntArray(count)
-        val t = UNPREMUL
         var o = offset
         for (k in 0 until count) {
             val a = b[o + 3].toInt() and 0xFF

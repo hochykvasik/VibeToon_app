@@ -280,7 +280,12 @@ class Release053Test {
         assertTrue(body(vm, "private suspend fun flushPaintSaves(").contains("try { writePaintedLayer(pid, id, view) } finally { paintWriting -= id }"))
         assertTrue(body(vm, "private fun commitLiquifyStroke(").contains("op.fromLiquify = true"))
         val save = body(vm, "private fun liqSave(")
-        assertTrue(save.contains(".liq.tmp") && save.contains("cellCache.invalidate(file)"))
+        assertTrue(save.contains("liquifySaves.enqueue("))
+        assertTrue(save.indexOf("liquifySaves.enqueue(") < save.indexOf("liqDirty = false"))
+        assertFalse(save.contains("viewModelScope.launch"))
+        val write = body(vm, "private suspend fun writeLiquifySnapshot(")
+        assertTrue(write.contains("writeLayerPng(snapshot.copyPixels(), snapshot.width, snapshot.height, destination)"))
+        assertTrue(write.contains("cellCache.invalidate(destination)"))
     }
 
     // ---------------------------------------------------------------- 2. Калька без цвета

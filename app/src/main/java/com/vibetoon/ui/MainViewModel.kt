@@ -21,6 +21,7 @@ import com.vibetoon.data.PsdRepository
 import com.vibetoon.domain.anim.Animation
 import com.vibetoon.domain.anim.TextFxTracks
 import com.vibetoon.domain.project.TextPathMath
+import com.vibetoon.domain.project.LiquifySaveQueue
 import com.vibetoon.domain.anim.Mesh
 import com.vibetoon.domain.anim.MeshMath
 import com.vibetoon.domain.paint.BrushParams
@@ -263,6 +264,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val projectName: StateFlow<String> = _projectName.asStateFlow()
     private var saveJob: Job? = null
     private var closing = false
+    private var discardingProject = false
 
     // ---- Состояние редактора: камера, выделение ----
     private var camera = Camera()
@@ -940,7 +942,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         thumbGen++; thumbs.clear(); thumbPending.clear()   // миниатюры прошлого проекта не должны всплывать у новых слоёв
         playScenes.clear()   // спринт 55: сцены Play прошлого проекта
         stroker = null; clearShapeAssist(); _paintCursor.value = null; _paintTool.value = null; hideSizePreview()
-        paintSizes.clear(); paintDirty.clear(); versionedRasterIds.clear(); mediaIds.reset()
+        paintSizes.clear(); paintDirty.clear(); liquifySaves.clear(); liqDropBuffer(); versionedRasterIds.clear(); mediaIds.reset()
+        discardingProject = false
         deformCache.clear()   // спринт 43: готовые сетки прошлого проекта не держат память
         // спринт 47: кэши прошлого проекта (участники символов, видимость, сетки, пиксели PSD для «Пластики») не держат память
         memberCache.clear(); memberCacheLayers = null; hiddenCacheKey = null; hiddenCache = emptySet()
@@ -1053,7 +1056,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         saveJob = viewModelScope.launch {
             delay(com.vibetoon.domain.project.PaintAutosave.IDLE_MS)
             var waited = 0L
-            while (com.vibetoon.domain.project.PaintAutosave.shouldWait(stroker != null || vecLayer >= 0, stylusDown, waited)) {
+            while (com.vibetoon.domain.project.PaintAutosave.shouldWait(stroker != null || vecLayer >= 0 || liqLast != null, stylusDown, waited)) {
                 delay(com.vibetoon.domain.project.PaintAutosave.POLL_MS); waited += com.vibetoon.domain.project.PaintAutosave.POLL_MS
             }
             saveNow()
@@ -1063,7 +1066,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Спринт 63: причина последнего несохранения - для окна выхода (повторить / копия .tsproj / выйти без правок). */
     @Volatile private var lastSaveCause = com.vibetoon.domain.project.SaveRecovery.Cause.METADATA
 
-    private suspend fun saveNow(): Boolean = rasterTransactionGate.run {
+    private suspend fun saveNow(expectedProject: String? = projectId, expectedToken: Int = openToken): Boolean = rasterTransactionGate.run {
+        if (discardingProject || projectId != expectedProject || openToken != expectedToken) return@run false
         if (rasterRecoveryRequired) { lastSaveCause = com.vibetoon.domain.project.SaveRecovery.Cause.RECOVERY; return@run false }
         val m = meta ?: return@run false
         projectId ?: return@run false
@@ -1113,6 +1117,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onPaintSaveResult(ok: Boolean) {
         if (ok) {
+            paintRetryJob?.cancel(); paintRetryJob = null
             paintSaveFailures = 0
             if ((_state.value as? UiState.Error)?.message.let { it == paintSaveError || it == projectSaveError }) _state.value = UiState.Idle
             return
@@ -1121,7 +1126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val background = appBackground || RenderHost.view?.surfacePaused == true
         if (com.vibetoon.domain.project.PaintSaveRetry.report(paintSaveFailures, lastPaintFailureTransient, background))
             _state.value = UiState.Error(paintSaveError)
-        if (!background && lastPaintFailureTransient) {
+        if (!background && (lastPaintFailureTransient || liqDirty || hasPendingLiquifySaves())) {
             paintRetryJob?.cancel()
             paintRetryJob = viewModelScope.launch {
                 delay(com.vibetoon.domain.project.PaintSaveRetry.delayMs(paintSaveFailures))
@@ -1208,7 +1213,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pauseCapture.clear()   // спринт 41: после возврата пиксели читаются заново (могли появиться новые штрихи)
         RenderHost.view?.requestRender()
         if (!wasBackground || projectId == null) return
-        if (paintDirty.isNotEmpty()) markDirty()   // отложенная в фоне запись рисунка
+        if (paintDirty.isNotEmpty() || liqDirty || hasPendingLiquifySaves()) markDirty()   // отложенная в фоне запись рисунка
         // Отложенные в фоне снимки символов: после первого кадра, без спешки (главный поток не ждёт GL).
         viewModelScope.launch {
             kotlinx.coroutines.delay(350)
@@ -1237,7 +1242,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             cellShown.clear(); textFxKeys.clear()
             residency.clear(); lastEvictable = null   // пакет 29: всё загружается заново
             for (m in media) if (m.kind == MediaKind.VIDEO) videoFrames.forget(m.id)
-            runCatching { restoreMediaTextures(pid) }
+            runCatching {
+                rasterTransactionGate.run {
+                    restoreMediaTextures(pid)
+                    restorePendingLiquifyTextures(pid)
+                }
+            }
             if (projectId != pid) return@launch
             updateCells(_frame.value); updateTextFx(_frame.value); updateSymbols(_frame.value); updateVideoFrames(_frame.value)
             pushEvictable()
@@ -1278,22 +1288,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         closeDone = null
         if (closing) return
         closing = true
+        discardingProject = true
         importJob?.cancel(); importJob = null
         openJob?.cancel(); openJob = null
         viewModelScope.launch {
             pause()
             saveJob?.cancel(); paintRetryJob?.cancel()
             Log.w("VT/Project", "close without saving: project=$projectId lost=${paintDirty.pending()} recovery=$rasterRecoveryRequired")
-            rasterTransactionGate.run { paintDirty.clear(); rasterRecoveryRequired = false }
+            rasterTransactionGate.run { paintDirty.clear(); liquifySaves.clear(); liqDropBuffer(); rasterRecoveryRequired = false }
             _selectionExtractBusy.value = false
             if (_state.value is UiState.Error) _state.value = UiState.Idle
             finishClose(done)
         }
     }
 
-    private fun finishClose(done: () -> Unit) {
+    private suspend fun finishClose(done: () -> Unit) = rasterTransactionGate.run {
         resetEditor()
-        // спринт 47: следующий экран редактора начнётся с индикатора загрузки, а не с пустого холста
+        // Следующий редактор получает новый сеанс после завершения всех записей прежнего.
         openToken++; _opening.value = true; _openProgress.value = -1f
         done()
     }
@@ -1312,7 +1323,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _audioReadiness.value = com.vibetoon.domain.project.AudioReadiness.Idle
         viewModelScope.launch {
             pause()
-            saveJob?.cancel()
+            closeLiquifyStroke()
+            saveJob?.cancel(); paintRetryJob?.cancel(); paintRetryJob = null
             val id = projectId
             if (id != null) {
                 resetCamera()
@@ -2419,8 +2431,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return runCatching {
             val f = projects.fileOf(pid, com.vibetoon.domain.project.LibraryFolders.FILE)
             val tmp = java.io.File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(folders.encode())
-            if (!tmp.renameTo(f)) { f.writeText(folders.encode()); tmp.delete() }
+            com.vibetoon.domain.project.SafeFiles.writeAtomically(f, tmp, folders.encode().toByteArray(Charsets.UTF_8))
             true
         }.getOrDefault(false)
     }
@@ -5980,7 +5991,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun historyBusy() = com.vibetoon.domain.paint.HistoryGate.Busy(
         pendingEntries = pendingHistoryEntries.get(),
-        stroke = stroker != null || vecLayer >= 0 || smudgeCh != null || liqLast != null,
+        stroke = stroker != null || vecLayer >= 0 || smudgeCh != null || liqLast != null || liqDirty,
         rasterTransaction = _selectionExtractBusy.value || mergeDownBusy || rasterBusy,
         cellSwap = cellBusy.isNotEmpty(),
         pixelRestore = historyPixelBusy
@@ -12120,6 +12131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var liqFile: java.io.File? = null
     private var liqLast: Pair<Float, Float>? = null
     private var liqDirty = false
+    private val liquifySaves = LiquifySaveQueue()
     /** Буфер слоя до текущего мазка: по нему в конце мазка считаются прямоугольник и патч Undo. */
     private var liqStrokeBefore: IntArray? = null
     /**
@@ -12140,9 +12152,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLiquifyTool(on: Boolean) {
         if (_liquifyTool.value == on) return
+        if (!on) {
+            closeLiquifyStroke()
+            if (!liqRelease()) return
+            liqPsdCache = null
+        }
         _liquifyTool.value = on
-        if (!on) { liqRelease(); liqPsdCache = null }
-        else {
+        if (on) {
             _state.value = UiState.Message("Liquify: выберите слой и проведите пальцем; мазок отменяется кнопкой Undo")
             liqPrefetch()
         }
@@ -12150,16 +12166,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLiqRadius(r: Float) { _liqRadius.value = r.coerceIn(30f, 260f) }
 
-    private fun liqRelease() {
-        liqSave()
-        liqBmp?.recycle(); liqBmp = null
-        liqPx = IntArray(0); liqLayer = -1; liqFile = null
-        liqStrokeBefore = null; liqKey = null
+    private fun liqRelease(): Boolean {
+        if (!liqSave()) return false
+        liqDropBuffer()
+        return true
     }
 
     /** 0.5.3: буфер больше не совпадает с текстурой (GL не принял участок мазка) - выбрасывается без записи в файл. */
     private fun liqDropBuffer() {
         liqDirty = false
+        liqLast = null
+        if (grab == LIQ_GRAB) grab = 0
         liqBmp?.recycle(); liqBmp = null
         liqPx = IntArray(0); liqLayer = -1; liqFile = null
         liqStrokeBefore = null; liqKey = null; liqPsdCache = null
@@ -12172,10 +12189,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun liqAfterHistory() {
         if (liqBmp == null && liqPsdCache == null) return
         if (liqLast != null) return
-        if (liqDirty) liqSave()
-        liqBmp?.recycle(); liqBmp = null
-        liqPx = IntArray(0); liqLayer = -1; liqFile = null; liqStrokeBefore = null; liqKey = null
-        liqPsdCache = null; liqPsdPending = null
+        liqDropBuffer()
+        liqPsdPending = null
         liqPrefetch()
     }
 
@@ -12232,7 +12247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
                 val w = i32(0); val h = i32(4)
                 if (w > 0 && h > 0 && bytes.size >= 8 + w * h * 4) {
-                    val px = com.vibetoon.domain.export.ExportPixels.argbFromRgba(bytes, 8, w * h)   // 0.7.8: таблица вместо деления
+                    val px = com.vibetoon.domain.export.ExportPixels.argbFromRgbaForBitmap(bytes, 8, w * h)
                     liqPsdCache = LiqPsdPixels(want, w, h, px)
                 }
             }
@@ -12246,17 +12261,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun liqPrepare(tg: LiqTarget): Boolean {
         val want = tg.key(liqGenOf(tg.id))
         if (liqBmp != null && com.vibetoon.domain.anim.LiquifySource.reuse(liqKey, want)) return true
-        liqRelease()
+        if (!liqRelease()) return false
         var w = 0; var h = 0; var px: IntArray? = null
         var sizeMismatch = false
-        if (tg.file.exists() && !liqFromTexture(tg)) {
-            val d = try { importer.decodeImage(tg.file) } catch (e: Exception) { _state.value = UiState.Message("Не удалось открыть картинку"); return false }
-            // 0.5.3: файл другого размера, чем текстура слоя - пиксели берутся из текстуры (то, что видно на экране)
-            if (com.vibetoon.domain.anim.LiquifySource.sizeMatches(d.bitmap.width, d.bitmap.height, paintSizes[tg.id])) {
-                w = d.bitmap.width; h = d.bitmap.height
-                px = IntArray(w * h).also { d.bitmap.getPixels(it, 0, w, 0, 0, w, h) }
-            } else sizeMismatch = true
-            d.bitmap.recycle()
+        val pending = projectId?.let { liquifySaves.latest(LiquifySaveQueue.Target(it, tg.id, tg.file.absolutePath)) }
+        if (pending != null && !liquifyTextureNewer(pending)) {
+            w = pending.width; h = pending.height; px = pending.copyPixels()
+        }
+        if (px == null) {
+            if (tg.file.exists() && !liqFromTexture(tg)) {
+                val d = try { importer.decodeImage(tg.file) } catch (e: Exception) { _state.value = UiState.Message("Не удалось открыть картинку"); return false }
+                // Файл другого размера не заменяет актуальные пиксели текстуры.
+                if (com.vibetoon.domain.anim.LiquifySource.sizeMatches(d.bitmap.width, d.bitmap.height, paintSizes[tg.id])) {
+                    w = d.bitmap.width; h = d.bitmap.height
+                    px = IntArray(w * h).also { d.bitmap.getPixels(it, 0, w, 0, 0, w, h) }
+                } else sizeMismatch = true
+                d.bitmap.recycle()
+            }
         }
         if (px == null) {
             val c = liqPsdCache
@@ -12275,6 +12296,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun liquifyDown(sx: Float, sy: Float): Boolean {
         swallowTap = false
         if (_playing.value) return false
+        if (liqDirty && !liqSave()) return false
         val tg = liqTarget() ?: run { _state.value = UiState.Message("Liquify: выберите один слой (картинка или слой PSD)"); return false }
         // 0.5.3: пустой кадр или рисунок кадра ещё не в текстуре - мазок по прежнему рисунку испортил бы его
         tg.block?.let { _state.value = UiState.Message(it); if (tg.id in playCellHold) updateCells(_frame.value); return false }
@@ -12341,30 +12363,162 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         liqKey = com.vibetoon.domain.anim.LiquifySource.afterOwnEdit(liqKey, layer, g0, liqGenOf(layer))   // своя правка буфер не устаревает
     }
 
-    /** Записывает правку в файл (PNG): у картинки это сам файл, у слоя PSD - assets/liq_<id>.png (применяется при открытии проекта). */
-    private fun liqSave() {
-        val b = liqBmp ?: return
-        if (!liqDirty) return
+    /** Снимок принадлежит очереди до успешной записи, даже если рабочий буфер уже освобождён. */
+    private fun liqSave(schedule: Boolean = true): Boolean {
+        if (!liqDirty) return true
+        val pid = projectId
+        val file = liqFile
+        if (pid == null || file == null || liqLayer < 0 || liqW <= 0 || liqH <= 0 ||
+            liqPx.size.toLong() != liqW.toLong() * liqH) {
+            Log.e("VT/Project", "Liquify snapshot has no valid target or pixels")
+            _state.value = UiState.Error(paintSaveError)
+            return false
+        }
+        try {
+            liquifySaves.enqueue(LiquifySaveQueue.Target(pid, liqLayer, file.absolutePath),
+                liqW, liqH, liqPx, liqKey?.gen ?: liqGenOf(liqLayer))
+        } catch (t: OutOfMemoryError) {
+            Log.e("VT/Project", "Liquify snapshot allocation failed", t)
+            _state.value = UiState.Error(paintSaveError)
+            if (schedule) markDirty()
+            return false
+        }
         liqDirty = false
-        val file = liqFile ?: return
-        if (liqPx.size != liqW * liqH || b.width != liqW || b.height != liqH) return
-        b.setPixels(liqPx, 0, liqW, 0, 0, liqW, liqH)   // 0.5.3: Bitmap больше не обновляется на каждом шаге мазка
-        val copy = b.copy(android.graphics.Bitmap.Config.ARGB_8888, false) ?: return
-        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            // 0.5.3: через временный файл (рисунок кадра не остаётся недописанным) и со сбросом кэшей этого рисунка
-            val tmp = java.io.File(file.parentFile, file.name + ".liq.tmp")
-            val ok = runCatching {
-                tmp.outputStream().use { copy.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                if (!tmp.renameTo(file)) { file.delete(); check(tmp.renameTo(file)) }
-            }.isSuccess
-            if (!ok) tmp.delete()
-            copy.recycle()
-            if (ok) withContext(Dispatchers.Main) {
-                cellCache.invalidate(file)
-                dropPlayCellTexturesLater(playCells.invalidatePath(file.absolutePath))
-                frameThumbs.invalidate(file); liveThumbDiskChanged(file); postFrameThumbRedraw()
+        if (schedule) markDirty()
+        return true
+    }
+
+    private fun hasPendingLiquifySaves(): Boolean {
+        val pid = projectId ?: return false
+        return liquifySaves.pending(pid).any {
+            paintTargetOf(it.target.layerId) == com.vibetoon.domain.project.PaintTargets.Kind.WRITE
+        }
+    }
+
+    /** Смена показанного кадра не делает сохранённый CPU-снимок устаревшим. */
+    private fun liquifyTextureNewer(snapshot: LiquifySaveQueue.Snapshot): Boolean {
+        val target = snapshot.target
+        return target.projectId == projectId && target.layerId in paintDirty &&
+            paintFile(target.projectId, target.layerId)?.absolutePath == target.file &&
+            liqGenOf(target.layerId) > snapshot.generation
+    }
+
+    private suspend fun restorePendingLiquifyTextures(pid: String) {
+        for (snapshot in liquifySaves.pending(pid)) {
+            if (projectId != pid || liquifyTextureNewer(snapshot)) continue
+            val layerId = snapshot.target.layerId
+            if (paintTargetOf(layerId) != com.vibetoon.domain.project.PaintTargets.Kind.WRITE) continue
+
+            val layerMedia = media.firstOrNull { it.id == layerId }
+            val relativePath = if (layerMedia != null && layerMedia.cells.isNotEmpty()) {
+                FrameMath.visible(layerMedia.cells, _frame.value, duration())?.file
+            } else {
+                layerMedia?.file
+            }
+            val shownFile = if (layerMedia != null) {
+                relativePath?.let { projects.fileOf(pid, it) }
+            } else {
+                paintFile(pid, layerId)
+            }
+            if (shownFile?.absolutePath != snapshot.target.file) continue
+
+            val ticket = RenderNative.textureUploadTicket(layerId)
+            val bitmap = withContext(decodeDispatcher) {
+                android.graphics.Bitmap.createBitmap(
+                    snapshot.copyPixels(), snapshot.width, snapshot.height,
+                    android.graphics.Bitmap.Config.ARGB_8888
+                )
+            }
+            try {
+                if (projectId != pid || liquifySaves.latest(snapshot.target)?.revision != snapshot.revision ||
+                    liquifyTextureNewer(snapshot)) continue
+                if (!RenderNative.uploadBitmapIfCurrent(layerId, bitmap, ticket)) continue
+                val upload = awaitCellTexture(layerId, snapshot.width, snapshot.height)
+                if (upload == com.vibetoon.domain.project.CellUploadCheck.Verdict.REJECTED) continue
+                if (projectId != pid) return
+
+                paintSizes[layerId] = intArrayOf(snapshot.width, snapshot.height)
+                if (layerMedia != null && layerMedia.cells.isNotEmpty() && relativePath != null) {
+                    cellShown[layerId] = relativePath
+                }
+            } finally {
+                bitmap.recycle()
+            }
+            // Восстановление текстуры не подтверждает запись снимка на диск.
+        }
+    }
+
+    /** Путь новой версии относится к тому же рисунку, включая снимки, добавленные во время записи. */
+    private fun remapLiquifyFile(pid: String, id: Int, from: java.io.File, to: java.io.File) {
+        liquifySaves.remap(pid, id, from.absolutePath, to.absolutePath)
+        if (media.firstOrNull { it.id == id }?.cells?.isEmpty() == true) cellShown.remove(id)
+        if (projectId == pid && liqLayer == id && liqFile?.absolutePath == from.absolutePath) {
+            liqFile = to
+            liqKey = liqKey?.copy(file = to.absolutePath)
+        }
+    }
+
+    /** Вызывается под rasterTransactionGate, публикация и подтверждение снимка не прерываются отменой saveJob. */
+    private suspend fun flushLiquifySaves(pid: String) {
+        liquifySaves.flush(pid, shouldWrite = {
+            paintTargetOf(it.target.layerId) == com.vibetoon.domain.project.PaintTargets.Kind.WRITE &&
+                !liquifyTextureNewer(it)
+        }) { snapshot ->
+            withContext(kotlinx.coroutines.NonCancellable) {
+                val ok = writeLiquifySnapshot(snapshot)
+                // Подтверждаем до возврата в отменённый saveJob, где withContext может бросить исключение.
+                if (ok) liquifySaves.acknowledge(snapshot)
+                ok
             }
         }
+    }
+
+    private suspend fun writeLiquifySnapshot(snapshot: LiquifySaveQueue.Snapshot): Boolean {
+        val pid = snapshot.target.projectId
+        val id = snapshot.target.layerId
+        if (projectId != pid) return false
+
+        val file = java.io.File(snapshot.target.file)
+        val original = media.firstOrNull { it.id == id }
+        val versioned = original != null && original.kind == MediaKind.IMAGE && original.cells.isEmpty() &&
+            (id in versionedRasterIds || com.vibetoon.domain.raster.RasterVersionPolicy.isVersionPath(original.file))
+        if (versioned && (snapshot.width != original.srcWidth || snapshot.height != original.srcHeight)) {
+            Log.w("VT/Project", "Liquify snapshot size no longer matches layer $id")
+            return false
+        }
+        val newPath = if (versioned) "assets/raster_${java.util.UUID.randomUUID()}.png" else null
+        val destination = if (newPath != null) projects.fileOf(pid, newPath) else file
+        try {
+            withContext(Dispatchers.IO) {
+                writeLayerPng(snapshot.copyPixels(), snapshot.width, snapshot.height, destination)
+            }
+        } catch (error: Exception) {
+            Log.e("VT/Project", "Liquify PNG save failed for ${destination.name}", error)
+            return false
+        } catch (error: OutOfMemoryError) {
+            Log.e("VT/Project", "Liquify PNG allocation failed", error)
+            return false
+        }
+
+        if (newPath != null) {
+            val index = media.indexOfFirst { it.id == id }
+            if (projectId != pid || index < 0 || media[index] != original) return false
+            media[index] = media[index].copy(file = newPath)
+            versionedRasterIds.add(id)
+            remapLiquifyFile(pid, id, file, destination)
+        }
+        cellCache.invalidate(destination)
+        dropPlayCellTexturesLater(playCells.invalidatePath(destination.absolutePath))
+        frameThumbs.invalidate(destination)
+        liveThumbDiskChanged(destination)
+        postFrameThumbRedraw()
+
+        // Удаляем только те GPU-правки, пиксели которых уже вошли в этот снимок.
+        if (liqGenOf(id) == snapshot.generation && paintFile(pid, id)?.absolutePath == destination.absolutePath) {
+            paintDirty.dropIf { it == id }
+            pauseCapture.remove(id)
+        }
+        return true
     }
 
     /**
@@ -14620,18 +14774,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun flushPaintSaves(): Boolean {
         val pid = projectId ?: return false
-        if (paintDirty.isEmpty()) return true
         lastPaintFailureTransient = true
-        val view = RenderHost.view ?: run { Log.w("VT/Project", "paint save deferred: project=$pid reason=no-gl-view layers=${paintDirty.pending()}"); return false }
+        if (liqLast != null) return false
+        if (!liqSave(schedule = false)) {
+            lastPaintFailureTransient = false
+            return false
+        }
+        flushLiquifySaves(pid)
+        if (paintDirty.isEmpty()) {
+            val pending = hasPendingLiquifySaves()
+            if (pending) lastPaintFailureTransient = false
+            return !pending
+        }
+        val view = RenderHost.view ?: run {
+            lastPaintFailureTransient = !hasPendingLiquifySaves()
+            Log.w("VT/Project", "paint save deferred: project=$pid reason=no-gl-view layers=" + paintDirty.pending())
+            return false
+        }
         val result = com.vibetoon.domain.project.PaintFlush.run(paintDirty, classify = this::paintTargetOf, log = { Log.w("VT/Project", "paint save: project=$pid $it") }) { id ->
             paintWriting += id
             try { writePaintedLayer(pid, id, view) } finally { paintWriting -= id }
         }
-        if (!result.ok) {
-            lastPaintFailureTransient = result.transient
-            lastPaintFailedLayers = result.failed.keys.toList()
+        val pending = hasPendingLiquifySaves()
+        if (!result.ok || pending) {
+            lastPaintFailureTransient = result.transient && !pending
+            lastPaintFailedLayers = (result.failed.keys + liquifySaves.pending(pid).map { it.target.layerId }).distinct()
         }
-        return result.ok
+        return result.ok && !pending
     }
 
     /** Слои, рисунок которых не записался в последний раз (для журнала и окна выхода). */
@@ -14658,6 +14827,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return o
         }
         val file = paintFile(pid, id) ?: return fail(permanent, "no-layer-file")
+        val covered = liquifySaves.pending(pid).filter { it.target.layerId == id && it.target.file == file.absolutePath }
         // спринт 41: при свёрнутом приложении - пиксели, прочитанные до паузы; иначе чтение без ожидания 4 с
         val bytes = pauseCapture.remove(id) ?: if (view.surfacePaused) null else kotlinx.coroutines.withTimeoutOrNull(4000) {
             kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c ->
@@ -14672,22 +14842,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return fail(permanent, "size-mismatch layer ${original.srcWidth}x${original.srcHeight}")
         val newPath = if (versioned) "assets/raster_${java.util.UUID.randomUUID()}.png" else null
         val destination = if (newPath != null) projects.fileOf(pid, newPath) else file
-        val error = withContext(Dispatchers.IO) {
-            try { writeLayerPng(bytes, destination); null }
-            catch (t: Exception) { Log.e("VT/Project", "PNG save failed: project=$pid layer=$id file=${destination.name}", t); t }
+        return withContext(kotlinx.coroutines.NonCancellable) publish@{
+            val error = withContext(Dispatchers.IO) {
+                try { writeLayerPng(bytes, destination); null }
+                catch (t: Exception) { Log.e("VT/Project", "PNG save failed: project=$pid layer=$id file=" + destination.name, t); t }
+            }
+            if (error != null) return@publish fail(permanent, if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(error)) "no-space" else "write-failed")
+            cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
+            dropPlayCellTexturesLater(playCells.invalidatePath(destination.absolutePath))   // 0.5.0: и текстур Play этого рисунка
+            liveThumbDiskChanged(destination)   // 0.8.4: живая миниатюра непоказанного рисунка уступает дисковой
+            frameThumbs.invalidate(destination); postFrameThumbRedraw()   // 0.3.1: миниатюра кадра на таймлайне обновится
+            if (newPath != null) {
+                val index = media.indexOfFirst { it.id == id }
+                if (projectId != pid || index < 0 || media[index] != original) return@publish fail(transient, "layer-changed-during-write")
+                media[index] = media[index].copy(file = newPath)
+                versionedRasterIds.add(id)
+                remapLiquifyFile(pid, id, file, destination)
+            }
+            covered.forEach { liquifySaves.acknowledge(it) }
+            com.vibetoon.domain.project.PaintFlush.Outcome.WRITTEN
         }
-        if (error != null) return fail(permanent, if (com.vibetoon.domain.project.ProjectArchive.isNoSpace(error)) "no-space" else "write-failed")
-        cellCache.invalidate(destination)   // спринт 31: в кэше рисунков не остаётся версии до правки
-        dropPlayCellTexturesLater(playCells.invalidatePath(destination.absolutePath))   // 0.5.0: и текстур Play этого рисунка
-        liveThumbDiskChanged(destination)   // 0.8.4: живая миниатюра непоказанного рисунка уступает дисковой
-        frameThumbs.invalidate(destination); postFrameThumbRedraw()   // 0.3.1: миниатюра кадра на таймлайне обновится
-        if (newPath != null) {
-            val index = media.indexOfFirst { it.id == id }
-            if (projectId != pid || index < 0 || media[index] != original) return fail(transient, "layer-changed-during-write")
-            media[index] = media[index].copy(file = newPath)
-            versionedRasterIds.add(id)
-        }
-        return com.vibetoon.domain.project.PaintFlush.Outcome.WRITTEN
     }
 
     /** Пиксели RGBA -> PNG: не уничтожаем исходный файл при ошибке кодирования. */
@@ -14697,20 +14871,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         require(bytes.size >= 8)
         val w = i32(0); val h = i32(4)
         require(w > 0 && h > 0 && w.toLong() * h * 4 + 8 <= bytes.size)
-        // 0.7.8: та же формула прямого цвета, но по таблице (сохранение после каждого мазка не делит каждый пиксель)
-        val px = com.vibetoon.domain.export.ExportPixels.argbFromRgba(bytes, 8, w * h)
-        val bmp = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val temp = java.io.File(file.parentFile, file.name + "." + java.util.UUID.randomUUID() + ".tmp")
-        try {
-            temp.outputStream().use { stream ->
-                check(bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)) { "PNG encoding failed" }
-                stream.fd.sync()
-            }
-            val info = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            android.graphics.BitmapFactory.decodeFile(temp.absolutePath, info)
-            check(info.outWidth == w && info.outHeight == h && info.outMimeType == "image/png") { "PNG verification failed" }
-            check(temp.renameTo(file)) { "PNG replacement failed" }
-        } finally { bmp.recycle(); temp.delete() }
+        com.vibetoon.data.RasterPngFiles.writeRgba(bytes, 8, w, h, file)
+    }
+
+    private fun writeLayerPng(px: IntArray, w: Int, h: Int, file: java.io.File) {
+        com.vibetoon.data.RasterPngFiles.write(px, w, h, file)
     }
 
     // ---------------------------------------------------------------- свойства слоя (этап 3)

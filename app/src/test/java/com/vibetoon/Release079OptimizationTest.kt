@@ -126,7 +126,9 @@ class Release079OptimizationTest {
         assertFalse(snap.contains(".toMap()"))
         for ((v, f) in deformVars.zip(listOf("groupAnchors", "warpSizes", "denseWarps", "pivots")))
             assertTrue(vm.contains("        $v = snap.$f\n"))
-        val save = vm.substringAfter("private suspend fun saveNow(): Boolean").substringBefore("withContext(Dispatchers.IO) { projects.save(data) }")
+        val saveStart = "private suspend fun saveNow("
+        assertTrue("метод сохранения найден", vm.contains(saveStart))
+        val save = vm.substringAfter(saveStart).substringBefore("withContext(Dispatchers.IO) { projects.save(data) }")
         assertTrue(save.contains("layerProps, groupDeformationAnchors, warpGridSizes, denseWarps, pivotOverrides, (if (liveIds == null)"))
         assertFalse(save.contains("pivotOverrides.toMap()"))
         // множество id слоёв - одно на сохранение

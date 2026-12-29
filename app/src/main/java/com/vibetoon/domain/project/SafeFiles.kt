@@ -3,6 +3,8 @@ package com.vibetoon.domain.project
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 
 /**
  * Спринт 63: запись файлов без «полукопий». Обрыв (нет места, нет доступа, отмена) не оставляет ни временного
@@ -10,12 +12,18 @@ import java.io.OutputStream
  */
 object SafeFiles {
     /**
-     * Атомарная запись: во временный [tmp] (с fsync), затем переименование в [target]. При ошибке временный файл
-     * удаляется, а старый [target] остаётся нетронутым.
+     * Публикует готовый [tmp] одной атомарной операцией файловой системы.
+     * Вызывающий код закрывает и при необходимости синхронизирует временный файл до вызова.
+     * При отказе прежний [target] не удаляется, а [tmp] остаётся у вызывающего кода.
+     * Если атомарный перенос недоступен, ошибка передаётся без копирования поверх [target].
      */
+    fun replaceAtomically(tmp: File, target: File) {
+        Files.move(tmp.toPath(), target.toPath(), ATOMIC_MOVE)
+    }
+
     /**
-     * 0.4.4: атомарная запись текста потоком: [write] пишет в project.json.tmp через буфер (UTF-8), затем fsync и
-     * rename. Ошибка на любом шаге - недописанный tmp удаляется, прежний [target] не тронут (как у [writeAtomically]).
+     * Записывает текст [write] во временный [tmp] через буфер UTF-8, синхронизирует и публикует его.
+     * При ошибке временный файл удаляется, а прежний [target] сохраняется.
      */
     fun writeAtomicallyStreaming(target: File, tmp: File, sync: Boolean = true, write: (java.io.Writer) -> Unit) {
         try {
@@ -26,13 +34,14 @@ object SafeFiles {
                 w.flush()
                 if (sync) s.fd.sync()
             }
-            if (!tmp.renameTo(target)) throw IOException("rename ${tmp.name} -> ${target.name} failed")
+            replaceAtomically(tmp, target)
         } catch (t: Throwable) {
             runCatching { tmp.delete() }
             throw t
         }
     }
 
+    /** Записывает [bytes] через временный [tmp] с теми же гарантиями, что [writeAtomicallyStreaming]. */
     fun writeAtomically(target: File, tmp: File, bytes: ByteArray, sync: Boolean = true) {
         try {
             tmp.parentFile?.mkdirs()
@@ -40,7 +49,7 @@ object SafeFiles {
                 s.write(bytes)
                 if (sync) s.fd.sync()
             }
-            if (!tmp.renameTo(target)) throw IOException("rename ${tmp.name} -> ${target.name} failed")
+            replaceAtomically(tmp, target)
         } catch (t: Throwable) {
             runCatching { tmp.delete() }
             throw t

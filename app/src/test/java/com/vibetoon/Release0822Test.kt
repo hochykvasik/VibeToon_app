@@ -161,7 +161,7 @@ class Release0822Test {
         assertFalse(PaintAutosave.thumbShouldWait(true, false, PaintAutosave.THUMB_MAX_WAIT_MS))
         assertEquals(1500L, PaintAutosave.IDLE_MS)
         val md = between(vm, "    private fun markDirty() {", "    /** Спринт 63:")
-        assertTrue(md.contains("PaintAutosave.shouldWait(stroker != null || vecLayer >= 0, stylusDown, waited)"))
+        assertTrue("автосохранение ждёт окончания мазка Liquify", md.contains("PaintAutosave.shouldWait(stroker != null || vecLayer >= 0 || liqLast != null, stylusDown, waited)"))
         assertTrue(md.contains("saveNow()"))
         val inv = between(vm, "    private fun invalidateThumb(id: Int) {", "    /** 0.5.9: время последнего шага протяжки")
         assertTrue(inv.contains("thumbJobs.remove(id)?.cancel()"))

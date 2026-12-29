@@ -24,7 +24,7 @@ object VersionedRasterFiles {
                 stream.write(makeJson("assets/$name").toByteArray(Charsets.UTF_8))
                 stream.fd.sync()
             }
-            check(tmp.renameTo(target)) { "JSON replacement failed" }
+            SafeFiles.replaceAtomically(tmp, target)
         } finally { tmp.delete() }
         return "assets/$name"
     }
