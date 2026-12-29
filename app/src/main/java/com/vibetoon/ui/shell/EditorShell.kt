@@ -2310,9 +2310,9 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
                 }
             ) {
                 // 0.9.1: подписи не переносятся по буквам («Propertie/s»): одна строка, меньший кегль при узкой ширине
-                Tab(modifier = Modifier.coachTarget("Слои"), selected = tab == 0, onClick = { tab = 0 }, text = { Text("Слои", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                Tab(modifier = Modifier.coachTarget("Слои"), selected = tab == 0, onClick = { vm.clearCelSelection(); tab = 0 }, text = { Text("Слои", fontSize = 12.sp, maxLines = 1, softWrap = false) })
                 if (cel != null) Tab(modifier = Modifier.coachTarget("Кадр"), selected = tabIdx == 1, onClick = { tab = 1 }, text = { Text("Кадр", fontSize = 12.sp, maxLines = 1, softWrap = false) })
-                Tab(modifier = Modifier.coachTarget("Свойства"), selected = tabIdx == propsIdx, onClick = { tab = 2 }, text = { Text("Свойства", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                Tab(modifier = Modifier.coachTarget("Свойства"), selected = tabIdx == propsIdx, onClick = { vm.clearCelSelection(); tab = 2 }, text = { Text("Свойства", fontSize = 12.sp, maxLines = 1, softWrap = false) })
             }
             // 0.8.33: компактный вид (миниатюры) и открепление «Слоёв» в плавающее окно
             if (onCompact != null) IconButton(onClick = onCompact, modifier = Modifier.size(36.dp).coachTarget("Компактные слои")) { Icon(Icons.Default.CloseFullscreen, com.vibetoon.ui.i18n.L("Компактные слои"), Modifier.size(18.dp)) }
@@ -2349,7 +2349,7 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
                         .border(BorderStroke(2.dp, MaterialTheme.colorScheme.outline), CircleShape)
                         .clickable { onColor() }
                 )
-                IconButton(onClick = { tab = 0 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Layers, com.vibetoon.ui.i18n.L("Слои"), tint = if (tab == 0) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current) }
+                IconButton(onClick = { vm.clearCelSelection(); tab = 0 }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Layers, com.vibetoon.ui.i18n.L("Слои"), tint = if (tab == 0) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current) }
                 IconButton(onClick = { vm.undo() }, enabled = canUndo && !playing, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Undo, com.vibetoon.ui.i18n.L("Отменить")) }
                 IconButton(onClick = { vm.redo() }, enabled = canRedo && !playing, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Redo, com.vibetoon.ui.i18n.L("Повторить")) }
                 IconButton(onClick = { vm.quickDelete(deleteDrawing) }, enabled = selection.isNotEmpty() && !playing, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Delete, com.vibetoon.ui.i18n.L("Удалить")) }

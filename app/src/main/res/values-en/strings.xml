@@ -4290,4 +4290,8 @@
     <string name="ui_shared_track_layers">Shared track layers</string>
     <string name="ui_shared_layers_apply_to_every_frame_l">Shared layers apply to every frame. Local layers take priority.</string>
     <string name="ui_shared_track_layer">+ Shared track layer</string>
+    <string name="ui_merge_visible_undeformed_layers_over">Merge visible, undeformed layers over a normal, unclipped layer</string>
+    <string name="ui_ungroup">Ungroup</string>
+    <string name="ui_merge_down_2">Merge down</string>
+    <string name="ui_merge_layers">Merge layers</string>
 </resources>

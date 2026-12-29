@@ -19,7 +19,10 @@ data class CelLayer(
     val visible: Boolean = true,
     /** Обтравка: слой виден только там, где непрозрачен слой под ним (как «Clipping Mask»). */
     val clip: Boolean = false,
-    val name: String = ""
+    val name: String = "",
+    val group: Int = 0,
+    val warp: List<Float> = emptyList(),
+    val perspective: List<Float> = emptyList()
 )
 
 /** Режимы наложения слоя кадра. Значения - то, что пишется в .tsproj; новые значения добавлять только в конец. */
@@ -166,10 +169,16 @@ object CelStack {
         return if (out.size == 1 && out[0] == CelLayer(BASE_ID)) emptyList() else out
     }
 
+    fun offsets(raw: List<*>, size: Int): List<Float> {
+        if (raw.size != size) return emptyList()
+        return raw.map { ((it as? Number)?.toFloat()?.takeIf { n -> n.isFinite() } ?: 0f).coerceIn(-1.5f, 1.5f) }
+    }
+
     fun sanitize(l: CelLayer): CelLayer = l.copy(
         blend = BlendMode.coerce(l.blend),
         opacity = if (l.opacity.isFinite()) l.opacity.coerceIn(0f, 1f) else 1f,
-        name = l.name.take(40)
+        name = l.name.take(40), group = l.group.coerceAtLeast(0),
+        warp = offsets(l.warp, 32), perspective = offsets(l.perspective, 8)
     )
 
     /**
@@ -181,6 +190,8 @@ object CelStack {
         for (l in effective(cell)) {
             h = mix(h, l.id.toLong())
             for (ch in l.file) h = mix(h, ch.code.toLong())
+            for (x in l.warp) h = mix(h, x.toRawBits().toLong())
+            for (x in l.perspective) h = mix(h, x.toRawBits().toLong())
             h = mix(h, l.blend.toLong())
             h = mix(h, l.opacity.toRawBits().toLong())
             h = mix(h, if (l.visible) 1L else 0L)
@@ -251,7 +262,10 @@ object CelStack {
             opacity = (m["o"] as? Number)?.toFloat() ?: 1f,
             visible = m["v"] != false,
             clip = m["c"] == true,
-            name = m["n"] as? String ?: ""
+            name = m["n"] as? String ?: "",
+            group = (m["g"] as? Number)?.toInt() ?: 0,
+            warp = offsets((m["w"] as? List<*>).orEmpty(), 32),
+            perspective = offsets((m["p"] as? List<*>).orEmpty(), 8)
         )
     })
 
@@ -264,6 +278,9 @@ object CelStack {
         if (!l.visible) o["v"] = false
         if (l.clip) o["c"] = true
         if (l.name.isNotEmpty()) o["n"] = l.name
+        if (l.group > 0) o["g"] = l.group
+        if (l.warp.isNotEmpty()) o["w"] = l.warp.map { it.toDouble() }
+        if (l.perspective.isNotEmpty()) o["p"] = l.perspective.map { it.toDouble() }
         return o
     }
 }
