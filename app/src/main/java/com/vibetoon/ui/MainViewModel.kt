@@ -4531,9 +4531,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (pathDrawing()) return   // 0.6.6: во время рисования пути тап не меняет выбор (короткий штрих - подсказка pathUp)
         if (!com.vibetoon.domain.input.EditorInputPolicy.canSelectCanvasLayer(selectOnCanvas)) return
         val seq = tapSequence.incrementAndGet()
-        RenderHost.view?.hitTest(x, y) { hit -> viewModelScope.launch {
+        RenderHost.view?.hitTest(x, y) { hitRaw -> viewModelScope.launch {
             if (tapSequence.get() != seq) return@launch
-            val h = tweenGhostOwner(hit) ?: CelRender.ownerOf(hit).takeIf { it >= 0 } ?: hit   // 0.3.5: касание призрака твиннинга выбирает сам слой; 0.9.0: и копия слоя кадра - свой слой
+            val hit = CelRender.ownerOf(hitRaw).takeIf { it >= 0 } ?: hitRaw   // 0.9.0: копия слоя кадра выбирает свой слой
+            val h = tweenGhostOwner(hit) ?: hit   // 0.3.5: касание призрака твиннинга выбирает сам слой
             val id = if (h >= GHOST_BASE || com.vibetoon.domain.anim.FrameEcho.isAnyId(h) || (h >= 0 && (isLockedId(h) || layerProps[h]?.visible == false || h in symbolContextIds()))) -1 else h   // закрытый и скрытый слои и контекст символа на холсте не выбираются
             val tapNow = SystemClock.uptimeMillis()
             val dbl = id >= 0 && id == lastTapId && tapNow - lastTapAt < 380
@@ -5416,7 +5417,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneHeads()), rig.heads), CelRender.alias(inputs.warps, cel),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBoneSet(independentBones()), rig.independent), CelRender.alias(tweenMeshes(meshesNow()), cel), CelRender.alias(inputs.perspectives, cel),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), cel), CelRender.alias(turbNow(), cel), fxNow(), cameraIdNow(),
-            options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = CelRender.alias(dense, cel), leafPivots = CelRender.alias(withTweenGhosts(pivotOverrides), cel),
+            options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = CelRender.alias(dense, cel), leafPivots = withTweenGhosts(pivotOverrides).let { CelRender.alias(it, cel) },
             stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxAt(_frame.value), _animation.value, _frame.value),
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxAt(_frame.value), _animation.value, _frame.value),
             layerMasks = options.layerMasks, maskSources = options.maskSources,
