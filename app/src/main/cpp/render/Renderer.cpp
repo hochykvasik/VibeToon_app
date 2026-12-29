@@ -243,7 +243,7 @@ void main() {
 // uMode: 0 ChromaKey, 1 Blur, 2 ColorCorrection, 3 Pixelate, 4 Glow, 5 DropShadow, 6 Invert, 7 Vignette,
 // 8 Stroke, 9 Wave, 10 Mirror, 11 Tiles, 12 Noise, 13 Shake, 14 MotionBlur, 15 ZoomBlur (16 Spin - на CPU),
 // 17 RGB Split / Glitch, 18 Pulse, 19 Displacement (процедурная карта смещения),
-// 22 Inner Glow, 23 Halftone, 24 Line Boil (Спринт 35),
+// 22 Inner Glow, 23 Halftone, 24 Line Boil (Спринт 35), 34 Precipitation (0.9.0),
 // 26 Drawing Progress, 27 Contour Gradient, 28 Stroke Taper, 29 Edge Glow, 30 Repeat (0.6.4).
 // Параметры p0..p7 = uP0.xyzw, uP1.xyzw. Расстояния в параметрах - пиксели холста, здесь умножаются на uView.x.
 const char* kFragFx = R"(#version 300 es
@@ -439,6 +439,75 @@ vec4 blurAt(vec2 uv, float rpx) {
     return acc / wsum;
 }
 
+// 0.9.0: осадки (uMode 34): Дождь / Снег / Град над слоем. Частицы - ячейки сетки на трёх глубинах (в превью -
+// две, uTapCap > 0); в ячейке не больше одной частицы, её положение - функция времени и хэша ячейки, поэтому пауза,
+// протяжка и экспорт дают один и тот же кадр. Частица не выходит за свою ячейку (размер плюс колебание не больше
+// ячейки), поэтому хватает 3x3 соседних ячеек. Константы - как в domain/anim/Precipitation.kt (PrecipMath).
+vec3 hash33(vec3 p3) {
+    p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yxz + 33.33);
+    return fract((p3.xxy + p3.yxx) * p3.zyx);
+}
+vec4 precip(vec4 base, vec2 q, float k, float t) {
+    int mode = int(clamp(floor(uP0.x + 0.5), 0.0, 2.0));
+    float spd = clamp(uP0.y, 0.0, 100.0) * 0.01;
+    float amt = clamp(uP0.z, 0.0, 100.0) * 0.01;
+    float len = clamp(uP0.w, 0.0, 100.0) * 0.01;
+    float wind = radians(clamp(uP1.x, -45.0, 45.0));
+    float op = clamp(uP1.y, 0.0, 100.0) * 0.01;
+    float seed = floor(uP1.z + 0.5);
+    int colI = int(clamp(floor(uP1.w + 0.5), 0.0, 2.0));
+    vec3 pc = colI == 1 ? vec3(0.70, 0.85, 1.0) : (colI == 2 ? vec3(0.75, 0.77, 0.80) : vec3(1.0));
+    vec2 dir = vec2(sin(wind), cos(wind));
+    float aa = 1.0 / max(k, 1e-4);                  // 1 px экрана в единицах холста
+    int layers = uTapCap > 0 ? 2 : 3;               // превью при нехватке бюджета - без дальней глубины
+    float vmax = mode == 1 ? 240.0 : (mode == 2 ? 2600.0 : 1500.0);
+    vec3 acc = vec3(0.0);
+    float accA = 0.0;
+    for (int d = 0; d < 3; ++d) {
+        if (d >= layers) break;
+        float fd = float(d);
+        float sc = d == 0 ? 1.0 : (d == 1 ? 0.62 : 0.36);
+        float cm = d == 0 ? 1.0 : (d == 1 ? 1.4 : 2.0);
+        float sp = d == 0 ? 1.0 : (d == 1 ? 0.7 : 0.45);
+        float pr = amt * (d == 0 ? 1.0 : (d == 1 ? 0.85 : 0.7));
+        float vel = vmax * spd * sp;
+        float sz = mode == 0 ? (6.0 + 174.0 * len) * sc : (mode == 1 ? (1.2 + 8.8 * len) * sc : (1.0 + 5.0 * len) * sc);
+        float sw = mode == 1 ? 14.0 * sc : 0.0;
+        float cs = max(56.0 * cm, sz + sw);
+        vec2 g = floor(q / cs);
+        for (int j = -1; j <= 1; ++j) {
+            for (int i = -1; i <= 1; ++i) {
+                vec2 cell = g + vec2(float(i), float(j));
+                vec3 h = hash33(vec3(cell + vec2(seed * 61.0, seed * 17.0), fd * 7.0 + 1.0));
+                if (h.z > pr) continue;
+                float ph = fract(h.y + t * vel / cs);
+                float fade = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.9, 1.0, ph));
+                vec2 head = (cell + vec2(0.12 + 0.76 * h.x, ph)) * cs;
+                float a;
+                if (mode == 0) {
+                    vec2 tail = head - vec2(sin(wind), cos(wind)) * sz;
+                    vec2 ba = head - tail;
+                    float hh = clamp(dot(q - tail, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
+                    float dist = length(q - tail - ba * hh);
+                    float wpx = (0.8 + 1.2 * len) * sc;
+                    a = (1.0 - smoothstep(wpx - aa, wpx + aa, dist)) * mix(0.35, 1.0, hh);
+                } else {
+                    vec3 h2 = hash33(vec3(cell + vec2(seed * 61.0, seed * 17.0), fd * 7.0 + 2.0));
+                    vec2 cen = head;
+                    if (mode == 1) cen.x += sw * sin(6.2831853 * (t * (0.25 + 0.5 * h2.x) + h2.y));
+                    float dist = length(q - cen);
+                    a = mode == 1 ? 1.0 - smoothstep(sz * 0.35, sz, dist) : 1.0 - smoothstep(sz - aa, sz + aa, dist);
+                }
+                a *= fade * op;
+                acc = pc * a + acc * (1.0 - a);     // premultiplied «поверх»
+                accA = a + accA * (1.0 - a);
+            }
+        }
+    }
+    return vec4(acc + base.rgb * (1.0 - accA), accA + base.a * (1.0 - accA));
+}
+
 void main() {
     vec2 uv = vUv;
     vec2 px = uv * uSize;                           // пиксель экрана, y вверх
@@ -626,6 +695,8 @@ void main() {
         o = tx(uv + vec2(d.x, -d.y) * 2.0 * uP0.x * k / uSize);
         float gr = vnoise(m * 4.0 + 31.7);
         o *= clamp(1.0 - uP1.w * (gr - 0.3) * 1.4, 0.0, 1.0);               // дрожание текстуры (прозрачное зерно)
+    } else if (uMode == 34) {                       // 0.9.0 Осадки: вид, скорость, количество, длина, ветер, непрозрачность, зерно, цвет
+        o = precip(c, q, k, uView.w);
     } else if (uMode == 26) {                       // 0.6.4 Drawing Progress: прогресс %, способ, угол, мягкость, центр x, y, кончик, неровность
         if (c.a > 0.0001) {
             vec2 n01 = q / uCanvas;

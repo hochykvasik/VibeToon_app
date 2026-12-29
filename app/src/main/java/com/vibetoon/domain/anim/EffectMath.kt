@@ -8,7 +8,9 @@ enum class EffectCategory(val title: String) {
     /** 0.6.4: радиальный / линейный / волновой / сеточный повтор. */
     REPEAT("Повтор"),
     /** 0.6.4: движение по пути, отголоски кадров, квантование времени. */
-    PATH_TIME("Путь и время")
+    PATH_TIME("Путь и время"),
+    /** 0.9.0: осадки - дождь, снег, град над слоем. */
+    WEATHER("Погода")
 }
 
 /** Числовой параметр эффекта (ползунок в инспекторе). [options] - дискретный выбор (значение = индекс варианта). */
@@ -57,6 +59,8 @@ object EffectMath {
     const val DRAW_PROGRESS = 26; const val CONTOUR_GRADIENT = 27; const val STROKE_TAPER = 28; const val EDGE_GLOW = 29; const val REPEAT = 30
     /** 0.6.4: не шейдерные эффекты (CPU): движение по пути, отголоски кадров, квантование времени. */
     const val MOVE_PATH = 31; const val FRAME_ECHO = 32; const val TIME_QUANT = 33
+    /** 0.9.0: осадки (Дождь / Снег / Град) - шейдер uMode 34, зеркало констант в [PrecipMath]. */
+    const val PRECIPITATION = 34
     /** Способы «Прогресса рисования». */
     const val REVEAL_DIRECTION = 0; const val REVEAL_CLOCK = 1; const val REVEAL_CENTER = 2; const val REVEAL_DISSOLVE = 3; const val REVEAL_LINES = 4
     val REVEAL_MODES = listOf("По направлению", "По кругу", "Из центра", "Растворение", "Сначала линии")
@@ -69,6 +73,10 @@ object EffectMath {
     const val REPEAT_MAX = 24; const val REPEAT_GRID_SIDE = 5
     /** Фигуры «Движения по пути» (те же, что у текста по пути 0.6.3). */
     val MOVE_SHAPES = listOf("Круг", "Овал", "Прямоугольник", "Прямая", "Дуга", "Свой путь")
+    /** 0.9.0: вид осадков (индекс = значение параметра) и цвет частиц. */
+    val PRECIP_MODES = listOf("Дождь", "Снег", "Град")
+    val PRECIP_COLORS = listOf("Белый", "Голубой", "Серый")
+
     /** Режимы наложения внутреннего свечения (значение параметра «Режим»). */
     val GLOW_MODES = listOf("Обычный", "Экран (наложение)", "Добавление", "Умножение")
     /** Режимы полутона: монохром (цвет точек), монохром на белом, цвета рисунка, CMYK на белом, RGB на чёрном. */
@@ -188,7 +196,14 @@ object EffectMath {
             hint = "Полупрозрачный след прошлых кадров: твин и покадровая; «Тонировка» окрашивает след"),
         FxDef(TIME_QUANT, "Квантование времени", "Time Quantization", EffectCategory.PATH_TIME, listOf(
             FxParam("Кадров в секунду", 1f, 30f, 8f, whole = true), FxParam("Сдвиг фазы", 0f, 1f, 0f), FxParam("Вложенные слои", 0f, 1f, 1f, ON_OFF)),
-            hint = "Плавный твин обновляется шагами (например, 8 или 12 кадров в секунду) - фактура покадровой анимации")
+            hint = "Плавный твин обновляется шагами (например, 8 или 12 кадров в секунду) - фактура покадровой анимации"),
+        // 0.9.0: осадки. Частицы считаются по времени: пауза, протяжка и экспорт дают один и тот же кадр.
+        FxDef(PRECIPITATION, "Осадки", "Rain · Snow · Hail", EffectCategory.WEATHER, listOf(
+            FxParam("Тип осадков", 0f, 2f, 0f, PRECIP_MODES), FxParam("Скорость, %", 0f, 100f, 57f),
+            FxParam("Количество, %", 0f, 100f, 60f), FxParam("Длина, %", 0f, 100f, 25f),
+            FxParam("Ветер, °", -60f, 60f, 10f), FxParam("Непрозрачность, %", 0f, 100f, 80f),
+            FxParam("Зерно", 0f, 999f, 0f, whole = true), FxParam("Цвет", 0f, 2f, 1f, PRECIP_COLORS)),
+            hint = "Дождь, снег или град над слоем: скорость, количество, длина и ветер. Пауза и протяжка дают тот же кадр, что и экспорт")
     )
 
     /**
@@ -323,7 +338,7 @@ object EffectMath {
      */
     fun usesTime(type: Int): Boolean = type == WAVE || type == NOISE || type == SHAKE || type == RGB_SPLIT ||
         type == PULSE || type == DISPLACE || type == LINE_BOIL ||
-        type == CONTOUR_GRADIENT || type == EDGE_GLOW   // 0.6.4: время в записи - только при скорости/блике (records)
+        type == CONTOUR_GRADIENT || type == EDGE_GLOW || type == PRECIPITATION   // 0.9.0: осадки движутся со временем; 0.6.4: время в записи - только при скорости/блике (records)
 
     /**
      * Спринт 35: время записи Line Boil, приведённое к началу шага дрожания (и к кругу вариантов). Внутри шага запись

@@ -994,6 +994,27 @@ Exposure (EV)|露出（EV）
 Hue, °|色相、°
 Amount|量
 Gaussian Blur|ガウスぼかし
+Weather|天候
+Precipitation: rain, snow, hail|降水：雨・雪・雹
+Rain, snow and hail over a layer without drawing them by hand|手描きせず、レイヤーに雨・雪・雹を降らせます
+Where to find precipitation|降水の場所
+Select a layer, open Properties → Effects and tap Effect library: the Precipitation card is in the Weather group.|レイヤーを選び、「プロパティ」→「エフェクト」を開いて「エフェクトライブラリ」をタップします。「降水」カードは「天候」グループにあります。
+Type and motion|種類と動き
+Precipitation type is rain, snow or hail. Speed, %, Amount, %, Length, % and Wind, ° change the picture; Opacity, % and Color set the tone.|「降水の種類」で雨・雪・雹を選びます。「速度、%」「量、%」「長さ、%」「風向き、°」で見た目を調整し、「不透明度、%」と「色」で色調を決めます。
+first parameter of the Precipitation card|「降水」カードの最初のパラメータ
+Pause, scrubbing and export give the same frame: precipitation is computed from time. In preview, when resources are short, particles are drawn in two depth layers; export is always full quality.|一時停止・スクラブ・書き出しは同じ画面になります。降水は時間から計算されます。プレビューで負荷が高いときは粒子を2層の奥行きで描画し、書き出しは常に最高画質です。
+Precipitation|降水
+Precipitation type|降水の種類
+Speed, %|速度、%
+Amount, %|量、%
+Length, %|長さ、%
+Wind, °|風向き、°
+Opacity, %|不透明度、%
+Rain|雨
+Snow|雪
+Hail|雹
+Rain · Snow · Hail|雨・雪・雹
+Rain, snow or hail over the layer: speed, amount, length and wind. Pause and scrubbing show the same frame as the export|雨・雪・雹をレイヤーに降らせます。速度、量、長さ、風向きを調整できます。一時停止とスクラブの画面は書き出しと同じです
 Radius|半径
 Zoom Blur|放射ぼかし
 Motion Blur|モーションブラー

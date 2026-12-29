@@ -703,6 +703,26 @@ Transform Layer (null)|Transform Layer (null)
 Смещение Y|Offset Y
 Размытие|Blur
 Непрозрачность|Opacity
+Погода|Weather
+Осадки: дождь, снег, град|Precipitation: rain, snow, hail
+Дождь, снег и град над слоем без отрисовки вручную|Rain, snow and hail over a layer without drawing them by hand
+Где осадки|Where to find precipitation
+Выберите слой, откройте «Свойства» → «Эффекты» и нажмите «Библиотека эффектов»: карточка «Осадки» в группе «Погода».|Select a layer, open Properties → Effects and tap Effect library: the Precipitation card is in the Weather group.
+Вид и движение|Type and motion
+«Тип осадков» - дождь, снег или град. «Скорость, %», «Количество, %», «Длина, %» и «Ветер, °» меняют картину; «Непрозрачность, %» и «Цвет» - тон.|Precipitation type is rain, snow or hail. Speed, %, Amount, %, Length, % and Wind, ° change the picture; Opacity, % and Color set the tone.
+первый параметр карточки «Осадки»|first parameter of the Precipitation card
+Пауза, протяжка и экспорт дают один и тот же кадр: осадки считаются по времени. В превью при нехватке ресурсов частицы рисуются в двух глубинах, экспорт - всегда полностью.|Pause, scrubbing and export give the same frame: precipitation is computed from time. In preview, when resources are short, particles are drawn in two depth layers; export is always full quality.
+Осадки|Precipitation
+Тип осадков|Precipitation type
+Скорость, %|Speed, %
+Количество, %|Amount, %
+Длина, %|Length, %
+Ветер, °|Wind, °
+Непрозрачность, %|Opacity, %
+Дождь|Rain
+Снег|Snow
+Град|Hail
+Дождь, снег или град над слоем: скорость, количество, длина и ветер. Пауза и протяжка дают тот же кадр, что и экспорт|Rain, snow or hail over the layer: speed, amount, length and wind. Pause and scrubbing show the same frame as the export
 Виньетка|Vignette
 Шум|Noise
 Размер зерна|Grain Size

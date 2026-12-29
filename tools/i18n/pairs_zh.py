@@ -998,6 +998,27 @@ Exposure (EV)|曝光（EV）
 Hue, °|色相，°
 Amount|数量
 Gaussian Blur|高斯模糊
+Weather|天气
+Precipitation: rain, snow, hail|降水：雨、雪、冰雹
+Rain, snow and hail over a layer without drawing them by hand|无需手绘，在图层上方添加雨、雪或冰雹
+Where to find precipitation|降水在哪里
+Select a layer, open Properties → Effects and tap Effect library: the Precipitation card is in the Weather group.|选择图层，打开「属性」→「效果」，点击「效果库」：「降水」卡片位于「天气」分组中。
+Type and motion|类型与运动
+Precipitation type is rain, snow or hail. Speed, %, Amount, %, Length, % and Wind, ° change the picture; Opacity, % and Color set the tone.|「降水类型」可选择雨、雪或冰雹。「速度，%」「数量，%」「长度，%」和「风向，°」改变画面；「不透明度，%」和「颜色」调整色调。
+first parameter of the Precipitation card|「降水」卡片的第一个参数
+Pause, scrubbing and export give the same frame: precipitation is computed from time. In preview, when resources are short, particles are drawn in two depth layers; export is always full quality.|暂停、拖动和导出的画面一致：降水按时间计算。预览资源不足时粒子只绘制两层景深，导出始终为完整画质。
+Precipitation|降水
+Precipitation type|降水类型
+Speed, %|速度，%
+Amount, %|数量，%
+Length, %|长度，%
+Wind, °|风向，°
+Opacity, %|不透明度，%
+Rain|雨
+Snow|雪
+Hail|冰雹
+Rain · Snow · Hail|雨 · 雪 · 冰雹
+Rain, snow or hail over the layer: speed, amount, length and wind. Pause and scrubbing show the same frame as the export|雨、雪或冰雹落在图层上，可调速度、数量、长度和风向。暂停和拖动时的画面与导出一致
 Radius|半径
 Zoom Blur|缩放模糊
 Motion Blur|运动模糊
