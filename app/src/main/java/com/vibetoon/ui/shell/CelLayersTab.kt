@@ -61,7 +61,15 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
         if (cel.sharedLayers.isNotEmpty()) {
             Text("Общие слои трека", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
             Text("Они применяются к каждому кадру, локальные слои имеют приоритет", fontSize = 11.sp)
+            for (shared in cel.sharedLayers) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                IconButton(onClick = { vm.celSetSharedLayer(shared.id, visible = !shared.visible) }, enabled = !playing, modifier = Modifier.size(32.dp)) {
+                    Icon(if (shared.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"), Modifier.size(18.dp))
+                }
+                Text(shared.name.ifEmpty { "Track ${shared.id}" }, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = { vm.celRemoveSharedLayer(shared.id) }, enabled = !playing, modifier = Modifier.size(32.dp)) { Icon(Icons.Default.Delete, L("Удалить"), Modifier.size(18.dp)) }
+            }
         }
+        OutlinedButton(onClick = { vm.celAddSharedLayer() }, enabled = !playing) { Text("+ Общий слой трека", fontSize = 12.sp) }
         if (chosen.isNotEmpty()) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = { vm.celRemoveLayers(chosen); vm.clearCelSelection() }, enabled = !playing) {

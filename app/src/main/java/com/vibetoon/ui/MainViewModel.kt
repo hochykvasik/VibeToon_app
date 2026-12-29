@@ -10422,6 +10422,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Добавить общий слой трека. Один PNG и одна запись применяются ко всем кадрам этого трека. */
+    fun celAddSharedLayer() {
+        if (_playing.value) return
+        val (m, cell) = activeCel() ?: return
+        val pid = projectId ?: return
+        val nextId = (m.celLayers.maxOfOrNull { it.id } ?: -1) + 1
+        if (nextId >= com.vibetoon.domain.project.CelTrackStack.MAX_LAYERS) return
+        viewModelScope.launch {
+            val name = "cel_track_${m.id}_${System.currentTimeMillis()}.png"
+            if (!withContext(Dispatchers.IO) { createBlankCelPng(pid, cell.file, name) }) return@launch
+            if (projectId != pid) return@launch
+            checkpoint("cel-track-add", force = true)
+            val i = media.indexOfFirst { it.id == m.id }
+            if (i < 0) return@launch
+            media[i] = media[i].copy(celLayers = media[i].celLayers + com.vibetoon.domain.project.CelTrackLayer(nextId, "assets/$name", name = "Track $nextId"))
+            rebuildLayers(); syncCelLayers(); pushScene(); markDirty()
+        }
+    }
+
+    fun celRemoveSharedLayer(id: Int) {
+        if (_playing.value) return
+        val (m, _) = activeCel() ?: return
+        if (m.celLayers.none { it.id == id }) return
+        checkpoint("cel-track-remove", force = true)
+        val i = media.indexOfFirst { it.id == m.id }
+        if (i < 0) return
+        media[i] = media[i].copy(celLayers = media[i].celLayers.filterNot { it.id == id })
+        rebuildLayers(); syncCelLayers(); pushScene(); markDirty()
+    }
+
+    fun celSetSharedLayer(id: Int, visible: Boolean? = null, opacity: Float? = null, blend: Int? = null) {
+        if (_playing.value) return
+        val (m, _) = activeCel() ?: return
+        checkpoint("cel-track-edit:$id")
+        val i = media.indexOfFirst { it.id == m.id }
+        if (i < 0) return
+        media[i] = media[i].copy(celLayers = media[i].celLayers.map { l ->
+            if (l.id != id) l else l.copy(visible = visible ?: l.visible, opacity = opacity?.coerceIn(0f, 1f) ?: l.opacity, blend = blend?.let { BlendMode.coerce(it) } ?: l.blend)
+        })
+        rebuildLayers(); syncCelLayers(); pushScene(); markDirty()
+    }
+
     /** Удалить дополнительный слой кадра (файл остаётся до очистки, чтобы Undo вернул слой). */
     fun celRemoveLayer(id: Int) {
         if (_playing.value || id == com.vibetoon.domain.project.CelStack.BASE_ID) return
