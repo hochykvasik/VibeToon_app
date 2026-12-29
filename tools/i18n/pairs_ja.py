@@ -994,6 +994,21 @@ Exposure (EV)|露出（EV）
 Hue, °|色相、°
 Amount|量
 Gaussian Blur|ガウスぼかし
+Frame layers|フレームのレイヤー
++ Layer on frame|+ フレームにレイヤー
+Frame drawing|フレームの絵
+Clipping: on|クリッピング：オン
+Clipping: off|クリッピング：オフ
+Screen|スクリーン
+Overlay|オーバーレイ
+Darken|比較（暗）
+The frame already has the maximum number of layers|このフレームのレイヤー数は上限に達しています
+Could not create the frame layer|フレームのレイヤーを作成できませんでした
+The frame changed: layer not added|フレームが変わったためレイヤーは追加されませんでした
+Layer added to frame|フレームにレイヤーを追加しました
+Layer removed from frame|フレームからレイヤーを削除しました
+Frame layer changed|フレームのレイヤーを変更しました
+Frame layer order changed|フレームのレイヤー順を変更しました
 Weather|天候
 Precipitation: rain, snow, hail|降水：雨・雪・雹
 Rain, snow and hail over a layer without drawing them by hand|手描きせず、レイヤーに雨・雪・雹を降らせます
@@ -1772,7 +1787,6 @@ Intensity (alpha)|強さ（アルファ）
 Mode|モード
 Invert (from center)|反転（中心から）
 Normal|通常
-Screen|スクリーン
 Multiply|乗算
 Cell size|セルのサイズ
 Tone shift|トーンのずらし
@@ -2976,8 +2990,6 @@ Fine-tune…|微調整…
 Vector layer|ベクターレイヤー
 Lines and shapes stay smooth at any zoom|どの倍率でも線と図形がなめらか
 Layer lock|レイヤーのロック
-Overlay|オーバーレイ
-Darken|比較（暗）
 Lighten|比較（明）
 Soft light|ソフトライト
 Color dodge|覆い焼きカラー

@@ -102,7 +102,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -580,6 +583,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val animation: StateFlow<Animation> = _animation.asStateFlow()
     private val _frame = MutableStateFlow(0)
     val frame: StateFlow<Int> = _frame.asStateFlow()
+
+    // ---- 0.9.0 (Блок 2): стек слоёв кадра и 3-я вкладка «Кадр» ----
+
+    /** Счётчик изменений слоёв: увеличивается в [rebuildLayers], чтобы вкладка «Кадр» перечитала кадр. */
+    private val _celTick = MutableStateFlow(0)
+
+    /** Вкладка «Кадр»: активный покадровый слой (id media), видимый кадр и его слои снизу вверх. null - вкладки нет. */
+    data class CelPanelState(val layerId: Int, val frame: Int, val layers: List<com.vibetoon.domain.project.CelLayer>)
+
+    val celPanel: StateFlow<CelPanelState?> =
+        combine(_selected, _frame, _celTick) { sel, f, _ -> celPanelOf(sel, f) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private fun celPanelOf(sel: Int?, f: Int): CelPanelState? {
+        val id = sel ?: return null
+        val m = media.firstOrNull { it.id == id } ?: return null
+        if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) return null
+        val cell = com.vibetoon.domain.project.FrameMath.active(m.cells, f) ?: return null
+        return CelPanelState(id, cell.start, com.vibetoon.domain.project.CelStack.effective(cell))
+    }
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing.asStateFlow()
     /** Слои для строк таймлайна (сверху вниз, как в Photoshop). */
@@ -1521,6 +1544,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * работают с ними так же, как с слоями PSD.
      */
     private fun rebuildLayers() {
+        _celTick.value = _celTick.value + 1   // 0.9.0: вкладка «Кадр» перечитывает слои
         refreshSymbolState()
         _cellMap.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells.map { c -> c.start } }
         _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, duration()) }
@@ -10198,6 +10222,89 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 0.3.3: ручки красной рамки рисунка на таймлайне. [edge] 2 - правая: новая длина [value] (следующие рисунки
      * сдвигаются, как у «+»); 1 - левая: новое начало [value], конец на месте. Одна запись Undo на отпускание.
      */
+    // ---- 0.9.0 (Блок 2): правки слоёв кадра - одна запись Undo на действие, слой 0 (рисунок кадра) не удаляется ----
+
+    /** Активный рисунок активного покадрового слоя: media и кадр. null - вкладка «Кадр» не нужна. */
+    private fun activeCel(): Pair<MediaItem, com.vibetoon.domain.project.FrameCell>? {
+        val id = _selected.value ?: return null
+        val m = media.firstOrNull { it.id == id } ?: return null
+        if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) return null
+        val cell = com.vibetoon.domain.project.FrameMath.active(m.cells, _frame.value) ?: return null
+        return m to cell
+    }
+
+    private fun commitCel(m: MediaItem, old: com.vibetoon.domain.project.FrameCell, cell: com.vibetoon.domain.project.FrameCell, message: String, undoKey: String? = null) {
+        val cells = m.cells.map { if (it == old) cell else it }
+        commitCells(m.id, cells, _frame.value, message, undoKey)
+    }
+
+    /** Пустой PNG того же размера, что и рисунок [baseRel]: новый слой кадра начинается прозрачным. */
+    private fun createBlankCelPng(pid: String, baseRel: String, name: String): Boolean = runCatching {
+        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(projects.fileOf(pid, baseRel).absolutePath, opts)
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return@runCatching false
+        val bmp = android.graphics.Bitmap.createBitmap(opts.outWidth, opts.outHeight, android.graphics.Bitmap.Config.ARGB_8888)
+        try {
+            projects.mediaFile(pid, name).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        } finally { bmp.recycle() }
+        true
+    }.getOrDefault(false)
+
+    /** Добавить на текущий кадр новый прозрачный слой сверху стека. */
+    fun celAddLayer() {
+        if (_playing.value) return
+        val (m, cell) = activeCel() ?: return
+        val pid = projectId ?: return
+        if (com.vibetoon.domain.project.CelStack.count(cell) >= com.vibetoon.domain.project.CelStack.MAX_LAYERS) {
+            _state.value = UiState.Message("На кадре уже максимум слоёв")
+            return
+        }
+        viewModelScope.launch {
+            if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
+            val name = "cel_${m.id}_${System.currentTimeMillis()}.png"
+            val ok = withContext(Dispatchers.IO) { createBlankCelPng(pid, cell.file, name) }
+            if (!ok) { _state.value = UiState.Message("Не удалось создать слой кадра"); return@launch }
+            // за время создания файла кадр мог смениться: тогда новый файл не нужен
+            val act = media.firstOrNull { it.id == m.id }?.let { com.vibetoon.domain.project.FrameMath.active(it.cells, _frame.value) }
+            if (act == null || act.file != cell.file) {
+                withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }
+                _state.value = UiState.Message("Кадр изменился: слой не добавлен")
+                return@launch
+            }
+            commitCel(m, act, com.vibetoon.domain.project.CelStack.added(act, "assets/$name"), "Слой добавлен на кадр")
+        }
+    }
+
+    /** Удалить дополнительный слой кадра (файл остаётся до очистки, чтобы Undo вернул слой). */
+    fun celRemoveLayer(id: Int) {
+        if (_playing.value || id == com.vibetoon.domain.project.CelStack.BASE_ID) return
+        val (m, cell) = activeCel() ?: return
+        val next = com.vibetoon.domain.project.CelStack.removed(cell, id)
+        if (next == cell) return
+        commitCel(m, cell, next, "Слой удалён с кадра")
+    }
+
+    /** Поменять режим, непрозрачность, видимость или обтравку слоя кадра; переданные null не меняются. */
+    fun celSetLayer(id: Int, blend: Int? = null, opacity: Float? = null, visible: Boolean? = null, clip: Boolean? = null) {
+        if (_playing.value) return
+        val (m, cell) = activeCel() ?: return
+        val next = com.vibetoon.domain.project.CelStack.updated(cell, id) { l ->
+            l.copy(blend = blend ?: l.blend, opacity = opacity ?: l.opacity, visible = visible ?: l.visible, clip = clip ?: l.clip)
+        }
+        if (next == cell) return
+        // серия правок ползунка непрозрачности - одна запись Undo
+        commitCel(m, cell, next, "Слой кадра изменён", undoKey = if (opacity != null) "celop:${m.id}:$id" else null)
+    }
+
+    /** Сдвинуть дополнительный слой кадра вверх или вниз. */
+    fun celMoveLayer(id: Int, up: Boolean) {
+        if (_playing.value) return
+        val (m, cell) = activeCel() ?: return
+        val next = com.vibetoon.domain.project.CelStack.moved(cell, id, up)
+        if (next == cell) return
+        commitCel(m, cell, next, "Порядок слоёв кадра изменён")
+    }
+
     fun resizeFrameCell(layerId: Int, start: Int, edge: Int, value: Int) {
         if (_playing.value) return
         val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE } ?: return

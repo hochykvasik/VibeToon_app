@@ -998,6 +998,21 @@ Exposure (EV)|曝光（EV）
 Hue, °|色相，°
 Amount|数量
 Gaussian Blur|高斯模糊
+Frame layers|帧图层
++ Layer on frame|+ 帧上图层
+Frame drawing|帧画面
+Clipping: on|剪贴蒙版：开
+Clipping: off|剪贴蒙版：关
+Screen|滤色
+Overlay|叠加
+Darken|变暗
+The frame already has the maximum number of layers|该帧的图层已达上限
+Could not create the frame layer|无法创建帧图层
+The frame changed: layer not added|帧已更改：未添加图层
+Layer added to frame|已在帧上添加图层
+Layer removed from frame|已从帧删除图层
+Frame layer changed|已修改帧图层
+Frame layer order changed|已更改帧图层顺序
 Weather|天气
 Precipitation: rain, snow, hail|降水：雨、雪、冰雹
 Rain, snow and hail over a layer without drawing them by hand|无需手绘，在图层上方添加雨、雪或冰雹
@@ -1776,7 +1791,6 @@ Intensity (alpha)|强度（alpha）
 Mode|模式
 Invert (from center)|反转（从中心）
 Normal|正常
-Screen|滤色
 Multiply|正片叠底
 Cell size|网格大小
 Tone shift|色调偏移
@@ -2980,8 +2994,6 @@ Fine-tune…|微调…
 Vector layer|矢量图层
 Lines and shapes stay smooth at any zoom|线条和形状在任意缩放下都保持平滑
 Layer lock|图层锁定
-Overlay|叠加
-Darken|变暗
 Lighten|变亮
 Soft light|柔光
 Color dodge|颜色减淡

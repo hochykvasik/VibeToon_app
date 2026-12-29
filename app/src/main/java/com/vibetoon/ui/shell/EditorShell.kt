@@ -2285,32 +2285,42 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
     // 0.4.3: шаг урока с кнопкой вкладки «Слои» (⊕, «Мультивыбор», «Непр.», «Alpha», «Clip») или «Свойства» («Пивот в центр»)
     // сам переключает вкладку - иначе кнопка шага спрятана на соседней вкладке
     val tabCoach = com.vibetoon.domain.tutorial.CoachMenuTargets.sideTabFor(Coach.session?.steps?.getOrNull(Coach.index)?.targets)
-    androidx.compose.runtime.LaunchedEffect(tabCoach) { if (tabCoach != null) tab = tabCoach }
+    // 0.9.0: tab - смысл вкладки: 0 «Слои», 1 «Кадр» (только при активном покадровом слое), 2 «Свойства».
+    // Подсказки туториала знают только 0 и 1 («Свойства» = 1) - переводим в 2.
+    val cel by vm.celPanel.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(tabCoach) { if (tabCoach != null) tab = if (tabCoach == 1) 2 else tabCoach }
+    // вкладка «Кадр» исчезает, когда активный слой перестал быть покадровым или кадр не найден
+    androidx.compose.runtime.LaunchedEffect(cel == null) { if (cel == null && tab == 1) tab = 0 }
+    val propsIdx = if (cel != null) 2 else 1
+    val tabIdx = if (tab == 0) 0 else if (tab == 1 && cel != null) 1 else propsIdx
     // спринт 49: поля инспектора прокручиваются над клавиатурой, холст рядом не сжимается
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp, modifier = modifier.keyboardInsetPanel()) {
         Column(Modifier.fillMaxSize()) {
             // свайп вправо по шапке панели (вкладки) закрывает её
             Row(verticalAlignment = Alignment.CenterVertically) {
             SafeTabRow(
-                selectedTabIndex = tab, tabCount = 2,
+                selectedTabIndex = tabIdx, tabCount = if (cel != null) 3 else 2,
                 modifier = Modifier.weight(1f).height(40.dp).pointerInput(Unit) {
                     var sum = 0f
                     detectHorizontalDragGestures(onDragStart = { sum = 0f }, onDragEnd = { if (sum > 80f) onClose() }) { _, d -> sum += d }
                 }
             ) {
                 Tab(modifier = Modifier.coachTarget("Слои"), selected = tab == 0, onClick = { tab = 0 }, text = { Text("Слои", fontSize = 13.sp) })
-                Tab(modifier = Modifier.coachTarget("Свойства"), selected = tab == 1, onClick = { tab = 1 }, text = { Text("Свойства", fontSize = 13.sp) })
+                if (cel != null) Tab(modifier = Modifier.coachTarget("Кадр"), selected = tabIdx == 1, onClick = { tab = 1 }, text = { Text("Кадр", fontSize = 13.sp) })
+                Tab(modifier = Modifier.coachTarget("Свойства"), selected = tabIdx == propsIdx, onClick = { tab = 2 }, text = { Text("Свойства", fontSize = 13.sp) })
             }
             // 0.8.33: компактный вид (миниатюры) и открепление «Слоёв» в плавающее окно
             if (onCompact != null) IconButton(onClick = onCompact, modifier = Modifier.size(36.dp).coachTarget("Компактные слои")) { Icon(Icons.Default.CloseFullscreen, com.vibetoon.ui.i18n.L("Компактные слои"), Modifier.size(18.dp)) }
             if (onDetach != null && !layersDetached) IconButton(onClick = onDetach, modifier = Modifier.size(36.dp).coachTarget("Открепить слои")) { Icon(Icons.Default.OpenInNew, com.vibetoon.ui.i18n.L("Открепить слои"), Modifier.size(18.dp)) }
             }
+            val celNow = cel
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (tab == 0 && layersDetached) Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Слои открыты в отдельном окне", fontSize = 13.sp)
                     if (onDetach != null) OutlinedButton(onClick = onDetach) { Text("Вернуть в панель", fontSize = 12.sp) }
                 }
                 else if (tab == 0) LayersTab(vm, add)
+                else if (tab == 1 && celNow != null) CelLayersTab(vm, celNow)
                 else Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)) {
                     val selId by vm.selected.collectAsStateWithLifecycle()
                     val boneList by vm.bones.collectAsStateWithLifecycle()
