@@ -3313,7 +3313,7 @@ bool Renderer::keepGroupEntry(const Frame& f, const Fbo& fbo) {
     // недогруженные текстуры внутри - картинка неполная, не сохраняем
     // бюджет проверяется и здесь: несколько групп кадра могли решить «сохранить» одновременно
     const bool keep = f.keep && stats_.missing == f.missingBefore &&
-                      (g->second.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_));
+                      (g->second.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_, std::min<size_t>(groupcache::kBudgetBytes, budget_ / 4)));
     if (g->second.st.hasCache) { releaseFbo(g->second.fbo); g->second.fbo = Fbo{}; }   // устаревший FBO
     groupcache::drawn(g->second.st, f.hash, width_, height_, keep);
     if (keep) g->second.fbo = fbo;
@@ -3451,7 +3451,7 @@ bool Renderer::drawFrame() {
                 }
                 if (e < n && groupfxcache::eligible(isolated, mflags, hasMask, layers, groupFx)) {
                     GroupEntry& g = groupCache_[key];
-                    const bool canKeep = g.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_);
+                    const bool canKeep = g.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_, std::min<size_t>(groupcache::kBudgetBytes, budget_ / 4));
                     const groupcache::Action act = groupcache::decide(g.st, hash, width_, height_, canKeep);
                     if (act == groupcache::Action::Reuse) {
                         groupcache::reused(g.st);
