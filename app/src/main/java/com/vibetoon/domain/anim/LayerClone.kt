@@ -30,7 +30,7 @@ object LayerClone {
         val out = HashMap<Int, LayerTransform>()
         for ((id, t) in base) {
             if (PadXf.isId(id) && PadXf.layerOf(id) == from) out[PadXf.id(to)] = com.vibetoon.domain.raster.LayerDetach.transform(t, k)
-            else if (PadDef.isPendingId(id) && PadDef.layerOf(id) == from) out[PadDef.pendingId(to, (id - PadDef.ID_BASE) % PadDef.SLOTS)] = t
+            else if (PadDef.isPendingId(id) && PadDef.layerOf(id) == from) out[PadDef.storageId(to, PadDef.slotOf(id))] = t
         }
         return out
     }

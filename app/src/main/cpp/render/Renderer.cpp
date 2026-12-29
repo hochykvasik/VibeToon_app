@@ -2322,7 +2322,18 @@ Renderer::Fbo Renderer::acquireFbo() {
     return f;
 }
 
-void Renderer::releaseFbo(const Fbo& f) { fboPool_.push_back(f); }
+void Renderer::releaseFbo(const Fbo& f) {
+    // Limit idle storage only. Nested groups and masks may still borrow as many targets as needed.
+    const size_t bytes = texbudget::textureBytes(width_, height_);
+    const size_t idle = std::min<size_t>(budget_ / 4, 128u * texbudget::kMiB);
+    if (fboPool_.size() >= 2 && bytes && fboPool_.size() >= idle / bytes) {
+        glDeleteFramebuffers(1, &f.fbo);
+        glDeleteTextures(1, &f.tex);
+        --fboCreated_;
+        return;
+    }
+    fboPool_.push_back(f);
+}
 
 void Renderer::releaseTargets() {
     dropGroupCache();   // FBO кэша групп - экранного размера, как и пул
@@ -2991,7 +3002,7 @@ void Renderer::storeFxCache(const Item& it, GLuint srcFbo, const int box[4], con
     const size_t bytes = static_cast<size_t>(bw) * static_cast<size_t>(bh) * 4u;
     auto found = fxCache_.find(it.layerId);
     const size_t oldBytes = (found != fxCache_.end() && found->second.tex) ? static_cast<size_t>(found->second.bw) * found->second.bh * 4u : 0u;
-    if (fxCacheBytes_ - std::min(fxCacheBytes_, oldBytes) + bytes > kFxCacheBudget) { dropFxEntry(it.layerId); return; }
+    if (fxCacheBytes_ - std::min(fxCacheBytes_, oldBytes) + bytes > std::min<size_t>(kFxCacheBudget, budget_ / 4)) { dropFxEntry(it.layerId); return; }
     FxEntry& c = fxCache_[it.layerId];
     if (c.tex && (c.bw != bw || c.bh != bh)) {
         glDeleteFramebuffers(1, &c.fbo);

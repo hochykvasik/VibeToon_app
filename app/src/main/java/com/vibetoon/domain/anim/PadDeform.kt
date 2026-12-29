@@ -28,8 +28,23 @@ object PadDef {
     const val EPS = 1e-5f
 
     fun pendingId(layer: Int, slot: Int): Int = ID_BASE + layer * SLOTS + slot
-    fun isPendingId(id: Int): Boolean = id >= ID_BASE && id < ID_BASE + SPAN
-    fun layerOf(id: Int): Int = (id - ID_BASE) / SLOTS
+    // Keep the legacy encoding readable. Only bone perspective needs four slots in the high range.
+    const val BONE_START = 1_900_000_000
+    const val BONE_END = 2_050_000_000
+    private const val FIRST = com.vibetoon.domain.project.BONE_ID_BASE
+    fun storageId(layer: Int, slot: Int): Int =
+        if (layer in FIRST until (FIRST + (BONE_END - BONE_START) / PERSP) && slot in WARP until SLOTS)
+            BONE_START + (layer - FIRST) * PERSP + slot - WARP
+        else pendingId(layer, slot)
+    fun isPendingId(id: Int): Boolean = id in ID_BASE until ID_BASE + SPAN || id in BONE_START until BONE_END
+    fun layerOf(id: Int): Int = if (id >= BONE_START) FIRST + (id - BONE_START) / PERSP else (id - ID_BASE) / SLOTS
+    fun slotOf(id: Int): Int = if (id >= BONE_START) WARP + (id - BONE_START) % PERSP else (id - ID_BASE) % SLOTS
+    fun removePending(base: MutableMap<Int, LayerTransform>, layer: Int, slot: Int) {
+        val old = pendingId(layer, slot)
+        val current = storageId(layer, slot)
+        base.remove(current)
+        if (old != current) base.remove(old)
+    }
 
     /** Id смещения точки слоя: места 0..15 - точки Warp, 16..19 - углы Perspective. */
     fun pointId(layer: Int, slot: Int): Int = if (slot < WARP) WarpMath.pointId(layer, slot) else PerspectiveMath.pointId(layer, slot - WARP)
@@ -56,7 +71,8 @@ object PadDef {
     fun pending(base: Map<Int, LayerTransform>, layer: Int): FloatArray? {
         var out: FloatArray? = null
         for (s in 0 until SLOTS) {
-            val t = base[pendingId(layer, s)] ?: continue
+            val id = storageId(layer, s)
+            val t = base[id] ?: (if (id >= BONE_START) base[pendingId(layer, s)] else null) ?: continue
             if (kotlin.math.abs(t.dx) <= EPS && kotlin.math.abs(t.dy) <= EPS) continue
             val o = out ?: FloatArray(SIZE).also { out = it }
             o[s * 2] = fin(t.dx); o[s * 2 + 1] = fin(t.dy)
@@ -68,13 +84,14 @@ object PadDef {
     fun storePending(base: MutableMap<Int, LayerTransform>, layer: Int, slot: Int, dx: Float, dy: Float) {
         if (slot !in 0 until SLOTS) return
         val x = fin(dx); val y = fin(dy)
-        val id = pendingId(layer, slot)
+        val id = storageId(layer, slot)
+        if (id >= BONE_START) base.remove(pendingId(layer, slot))
         if (kotlin.math.abs(x) <= EPS && kotlin.math.abs(y) <= EPS) base.remove(id) else base[id] = LayerTransform(dx = x, dy = y)
     }
 
     /** Убрать незаписанную деформацию слоя (после ADD KEY или сброса Warp/Perspective). */
     fun clearPending(base: MutableMap<Int, LayerTransform>, layer: Int) {
-        for (s in 0 until SLOTS) base.remove(pendingId(layer, s))
+        for (s in 0 until SLOTS) removePending(base, layer, s)
     }
 
     /** Слои с деформациями в ключах контроллеров. */

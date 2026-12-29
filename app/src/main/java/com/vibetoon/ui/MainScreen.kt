@@ -460,17 +460,23 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
             }
         }
     }
+    // The draw callback runs on the UI thread. Keep mutable scratch local to this overlay.
+    val followMatrix = androidx.compose.runtime.remember { android.graphics.Matrix() }
+    val pieceMatrix = androidx.compose.runtime.remember { android.graphics.Matrix() }
+    val sourceCorners = androidx.compose.runtime.remember(piece) {
+        piece?.let { floatArrayOf(0f, 0f, it.width.toFloat(), 0f, it.width.toFloat(), it.height.toFloat(), 0f, it.height.toFloat()) }
+    }
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val live = liveState.value
         val frame = so.frame
         // перевод «рамка на месте -> рамка в новом месте» (перенос, поворот, масштаб, искажение рамкой - одной матрицей)
-        val follow = if (live != null && live.size >= 8 && frame.size >= 8) android.graphics.Matrix().takeIf { it.setPolyToPoly(frame, 0, live, 0, 4) } else null
+        val follow = if (live != null && live.size >= 8 && frame.size >= 8) followMatrix.takeIf { it.setPolyToPoly(frame, 0, live, 0, 4) } else null
         val fb = piece
         if (live != null && live.size >= 8 && fb != null) drawIntoCanvas { cv ->
-            val src = floatArrayOf(0f, 0f, fb.width.toFloat(), 0f, fb.width.toFloat(), fb.height.toFloat(), 0f, fb.height.toFloat())
+            val src = sourceCorners ?: return@drawIntoCanvas
             val ab = fb.asAndroidBitmap()
-            if (frame.size >= 8) android.graphics.Matrix().takeIf { it.setPolyToPoly(src, 0, frame, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.first) }
-            android.graphics.Matrix().takeIf { it.setPolyToPoly(src, 0, live, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.second) }
+            if (frame.size >= 8) pieceMatrix.takeIf { it.setPolyToPoly(src, 0, frame, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.first) }
+            pieceMatrix.takeIf { it.setPolyToPoly(src, 0, live, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.second) }
         }
         drawIntoCanvas { cv -> cv.nativeCanvas.save(); follow?.let { cv.nativeCanvas.concat(it) } }
         if (bmp != null && so.corners.size >= 6) {

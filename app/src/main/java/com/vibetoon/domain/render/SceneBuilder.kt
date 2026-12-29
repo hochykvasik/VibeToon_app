@@ -240,7 +240,9 @@ object SceneBuilder {
         }
         if (segs.isEmpty()) return off0
         // 0.9.0: перспектива кости в покое - до позы кости; у костей без перспективы смещения не заданы (null)
-        val persp: Array<FloatArray?> = Array(segs.size) { i -> bonePersp[segs[i].id]?.takeIf { !com.vibetoon.domain.anim.BonePerspective.isIdentity(it) } }
+        val persp: Array<FloatArray?> = Array(segs.size) { i -> bonePersp[segs[i].id]
+            ?.takeIf { it.size >= 8 && !com.vibetoon.domain.anim.BonePerspective.isIdentity(it) }
+            ?.let { com.vibetoon.domain.anim.PerspectiveMath.matrix(it) } }
         val hasPersp = persp.any { it != null }
         val off = off0.copyOf()
         // спринт 49: матрицы скининга вершин (без весов - единичная) для правки сетки на кости
@@ -260,7 +262,7 @@ object SceneBuilder {
             var sx = 0f; var sy = 0f
             for ((bi, wi) in w) {
                 var qx = px; var qy = py
-                if (hasPersp && persp[bi] != null) { val pq = com.vibetoon.domain.anim.BonePerspective.map(px, py, segs[bi], persp[bi]); qx = pq.first; qy = pq.second }
+                if (hasPersp && persp[bi] != null) { val pq = com.vibetoon.domain.anim.BonePerspective.mapPrepared(px, py, segs[bi], persp[bi]!!); qx = pq.first; qy = pq.second }
                 sx += wi * deltas[bi].applyX(qx, qy); sy += wi * deltas[bi].applyY(qx, qy)
             }
             off[k * 2] = inv.applyX(sx, sy) - m.u(k)
@@ -795,6 +797,7 @@ object SceneBuilder {
         // сетка не затирает соседние, а «неподдерживаемых» сочетаний больше нет: деформации складываются по порядку.
         val nativeWarps = LinkedHashMap(warps)
         val nativePersp = LinkedHashMap(persp)
+        for (bone in bones.keys) nativePersp.remove(bone)
         val order = LinkedHashSet<Int>()
         order += meshes.keys; order += preparedGroupMeshes.keys; order += denseLeaves; order += leafStacks.keys
         val skinAff = HashMap<Int, FloatArray>()   // спринт 49: матрицы скининга вершин (SkinEdit)
@@ -823,7 +826,7 @@ object SceneBuilder {
                 rm = r.mesh; ro = r.offsets
                 nativeWarps.remove(id); nativePersp.remove(id)
             } else {
-                val off = if (own != null) skinnedOffsets(id, own.first, own.second, skinRest, skins, bones, boneTails, ::delta, skinAff) else null
+                val off = if (own != null) skinnedOffsets(id, own.first, own.second, skinRest, skins, bones, boneTails, ::delta, skinAff, persp) else null
                 val dense = if (id in denseLeaves) denseWarps[id] else null
                 val cubic = if (own != null || dense != null || stack != null) warps[id] else null
                 // перспектива слоя запекается только под групповыми деформерами (иначе - шейдер, после сетки)

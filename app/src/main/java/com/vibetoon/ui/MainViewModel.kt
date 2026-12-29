@@ -313,8 +313,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private var lastScrubAt = 0L
-    private var lastScrubFrame = -1
     /** Coalesces auxiliary scrub work while keeping visual frame changes immediate. */
     private val scrubRequests = com.vibetoon.domain.perf.ScrubRequestCoalescer(45L)
 
@@ -9261,7 +9259,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.9.1: давность и размер текстур слоёв кадра (rid -> байты); вытеснение - по LRU, слои текущего кадра не трогаем. */
     private val celLru = LinkedHashMap<Int, Long>()
     /** 0.9.1: бюджет текстур слоёв кадра, байт (RGBA). Для Xiaomi Pad 7 - с запасом под холст и эффекты. */
-    private val CEL_CACHE_BYTES = 160L * 1024 * 1024
+    private val celBudgetBytes: Long get() =
+        (com.vibetoon.render.TextureMemoryHost.budgetBytes / 4L).coerceIn(16L shl 20, 160L shl 20)
+    private val celWanted = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private val celLoading = HashSet<Int>()
     private val cellBusy = HashSet<Int>()
     private val ghostShown = java.util.concurrent.ConcurrentHashMap<Int, String>()
@@ -9391,17 +9391,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (!onionTaskGate.isCurrent(requestToken)) return@withContext
                         // 0.5.9: быстрая протяжка - кадр уже ушёл дальше и этот призрак не нужен: рисунок не декодируется и
                         // не грузится (раньше каждый шаг протяжки декодировал всех своих призраков, даже устаревших)
-                        if (!onionTaskGate.isCurrent(requestToken) || com.vibetoon.domain.project.OnionPlayback.stale(ghosts.map { it.id to it.file }, g.id, g.file)) continue
+                        if (ghosts.none { it.id == g.id && it.file == g.file }) continue
                         runCatching {
                             val file = projects.fileOf(pid, g.file)
                             val uploaded = if (scrubLight) {
                                 val dec = importer.decodeImage(file, halfSide)
-                                val ok = RenderNative.uploadBitmapIfCurrent(g.id, dec.bitmap, tickets.getValue(g.id))
+                                val ok = onionTaskGate.isCurrent(requestToken) && RenderNative.uploadBitmapIfCurrent(g.id, dec.bitmap, tickets.getValue(g.id))
                                 dec.bitmap.recycle()
                                 ok
                             } else {
                                 val d = cellCache.load(file)
-                                val ok = RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
+                                val ok = onionTaskGate.isCurrent(requestToken) && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
                                 if (d.owned) d.bitmap.recycle()
                                 ok
                             }
@@ -9649,6 +9649,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
                 val rid = CelRender.id(m.id, l.id) ?: continue
                 live += rid
+                celWanted[rid] = l.file
                 // давность: текущий кадр - самые свежие (в конце LinkedHashMap)
                 celLru.remove(rid)
                 celLru[rid] = size?.let { it[0].toLong() * it[1] * 4L } ?: 0L
@@ -9657,10 +9658,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         // LRU по байтам: возврат к недавнему кадру не грузит текстуры заново; лишние вытесняются с самых давних
+        celWanted.keys.retainAll(live)
         var total = celLru.values.sum()
         val evict = ArrayList<Int>()
         val it = celLru.entries.iterator()
-        while (total > CEL_CACHE_BYTES && it.hasNext()) {
+        while (total > celBudgetBytes && it.hasNext()) {
             val e = it.next()
             if (e.key in live) continue
             evict += e.key
@@ -9672,13 +9674,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray) {
+        val ticket = RenderNative.textureUploadTicket(rid)
         viewModelScope.launch {
             var shown = false
             try {
                 shown = withContext(cellCache.dispatcher) {
+                    if (celWanted[rid] != file) return@withContext false
                     val d = cellCache.load(projects.fileOf(pid, file))
                     try {
-                        d.bitmap.width == size[0] && d.bitmap.height == size[1] && RenderNative.uploadBitmap(rid, d.bitmap)
+                        d.bitmap.width == size[0] && d.bitmap.height == size[1] &&
+                            celWanted[rid] == file && RenderNative.uploadBitmapIfCurrent(rid, d.bitmap, ticket)
                     } finally {
                         if (d.owned) d.bitmap.recycle()
                     }
@@ -9691,11 +9696,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 celLoading.remove(rid)
             }
             // проект могли сменить, пока шла загрузка: текстура чужого проекта не нужна
-            if (shown && projectId == pid) {
+            val target = celWanted[rid]
+            if (shown && projectId == pid && target != null && rid in celLru) {
                 celRenderFiles[rid] = file
-                RenderHost.view?.requestRender()
-                pushScene()
+                if (target == file) { pushScene(); RenderHost.view?.requestRender() }
+            } else if (shown) {
+                celRenderFiles.remove(rid)
+                RenderHost.view?.dropTextures(intArrayOf(rid))
             }
+            // One worker per slot. If a seek overtook this decode, service the newest request.
+            if (target != null && (projectId != pid || target != file)) syncCelLayers()
         }
     }
 
@@ -9703,6 +9713,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (celRenderFiles.isNotEmpty()) RenderHost.view?.dropTextures(celRenderFiles.keys.toIntArray())
         celRenderFiles.clear()
         celLru.clear()
+        celWanted.clear()
         // 0.9.2: картинки осадков выгружаются вместе с проектом (иначе остаются в текстурном бюджете)
         if (precipSpriteKeys.isNotEmpty()) RenderHost.view?.dropTextures(precipSpriteKeys.map { com.vibetoon.domain.anim.PrecipSprite.id(it) }.toIntArray())
         precipSpriteKeys.clear()
@@ -12536,7 +12547,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         perspLayers = perspLayers - t
         val ids = perspIds(t)
         for (id in ids) { base.remove(id); override.remove(id) }
-        for (k in 0 until PerspectiveMath.CORNERS) base.remove(com.vibetoon.domain.anim.PadDef.pendingId(t, com.vibetoon.domain.anim.PadDef.perspSlot(k)))   // 0.8.26
+        for (k in 0 until PerspectiveMath.CORNERS) com.vibetoon.domain.anim.PadDef.removePending(base, t, com.vibetoon.domain.anim.PadDef.perspSlot(k))   // 0.8.26
         _animation.value = _animation.value.copy(tracks = _animation.value.tracks.filterKeys { it !in ids })
         pushScene()
         markDirty()
@@ -21286,7 +21297,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun padDefHasPending(l: Int): Boolean {
-        for (s in 0 until com.vibetoon.domain.anim.PadDef.SLOTS) if (base.containsKey(com.vibetoon.domain.anim.PadDef.pendingId(l, s))) return true
+        for (s in 0 until com.vibetoon.domain.anim.PadDef.SLOTS) if (base.containsKey(com.vibetoon.domain.anim.PadDef.pendingId(l, s)) ||
+            (l >= BONE_ID_BASE && base.containsKey(com.vibetoon.domain.anim.PadDef.storageId(l, s)))) return true
         return false
     }
 
@@ -24539,7 +24551,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun stopScrubPreview() { audioEngine.cancelScrub() }
+    fun stopScrubPreview() { scrubRequests.reset(); audioEngine.cancelScrub() }
 
     /** Пользователь тянет ползунок: воспроизведение останавливается. */
     fun scrubTo(frame: Int) {
@@ -24550,12 +24562,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val now = SystemClock.uptimeMillis()
         val f = _frame.value
         // 0.4.0: настройка читается только когда фрагмент действительно нужен (не на каждом шаге скраббинга)
-        if (appPrefs().getBoolean("audio_while_scrubbing", true)) {
-            scrubRequests.offer(f, now)?.let {
-                lastScrubAt = now
-                lastScrubFrame = it
+        scrubRequests.offer(f, now)?.let {
+            if (appPrefs().getBoolean("audio_while_scrubbing", true))
                 audioEngine.scrub(it, _animation.value.settings.fps, ::clipOf)
-            }
         }
     }
 
@@ -25034,25 +25043,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // пока рисуется текущий), а готовятся здесь и применяются перед отрисовкой именно этого кадра (beforeDraw).
             val plan = ArrayList<com.vibetoon.domain.export.ExportTextures.Item<android.graphics.Bitmap>>()
             val fpsP = st.fps.coerceAtLeast(1)
-            for (cm in cellLayers) {   // покадровые слои: в текстуре рисунок этого кадра
+            val celExp = ArrayList<CelRender.Copy>()
+            if (pidExp != null) for (cm in cellLayers) {
                 val act = FrameMath.active(cm.cells, pf) ?: continue
-                if (pidExp == null) continue
-                if (shadow) {
-                    runCatching {
-                        val d = importer.decodeImage(projects.fileOf(pidExp, act.file))
-                        RenderNative.uploadShadowBitmap(cm.id, d.bitmap); d.bitmap.recycle()
+                fun prepareImage(id: Int, file: String, prefix: String): Boolean {
+                    if (session != null) {
+                        plan += session.textures.plan(id, prefix + file, 0L) { importer.decodeImage(projects.fileOf(pidExp, file)).bitmap }
+                        return true
                     }
-                    continue
+                    return runCatching {
+                        val bitmap = importer.decodeImage(projects.fileOf(pidExp, file)).bitmap
+                        try { RenderNative.uploadShadowBitmap(id, bitmap) } finally { bitmap.recycle() }
+                    }.getOrDefault(false)
                 }
-                plan += session!!.textures.plan(cm.id, "cell:" + act.file, 0L) { importer.decodeImage(projects.fileOf(pidExp, act.file)).bitmap }
-            }
-            // 0.9.1: дополнительные слои кадра - копии над владельцем на этом кадре (как на холсте); текстуры - в том же плане
-            val celExp: List<CelRender.Copy> = if (shadow || session == null || pidExp == null) emptyList<CelRender.Copy>() else cellLayers.flatMap { cm ->
-                val act = FrameMath.active(cm.cells, pf) ?: return@flatMap emptyList<CelRender.Copy>()
-                com.vibetoon.domain.project.CelTrackStack.effective(cm.celLayers, act).filter { it.id != com.vibetoon.domain.project.CelStack.BASE_ID && it.visible && it.file.isNotEmpty() }.mapNotNull { l ->
-                    val rid = CelRender.id(cm.id, l.id) ?: return@mapNotNull null
-                    plan += session.textures.plan(rid, "cel:" + l.file, 0L) { importer.decodeImage(projects.fileOf(pidExp, l.file)).bitmap }
-                    CelRender.Copy(rid, cm.id, l)
+                prepareImage(cm.id, act.file, "cell:")
+                if (act.layers.isEmpty() && cm.celLayers.isEmpty()) continue
+                for (l in com.vibetoon.domain.project.CelTrackStack.effective(cm.celLayers, act)) {
+                    if (!l.visible || l.file.isEmpty() || l.id == CelStack.BASE_ID) continue
+                    val rid = CelRender.id(cm.id, l.id) ?: continue
+                    if (prepareImage(rid, l.file, "cel:")) celExp += CelRender.Copy(rid, cm.id, l)
                 }
             }
             if (session != null) for ((vm, clip, file) in videoExp) {   // видео: кадр источника на моменте этого кадра

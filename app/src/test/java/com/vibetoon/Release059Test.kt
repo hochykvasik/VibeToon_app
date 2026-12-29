@@ -195,7 +195,7 @@ class Release059Test {
         assertTrue("спринт 54", inv.contains("staleAfterPlay += id"))
         assertTrue("0.5.3", inv.contains("liqGen.merge(id, 1L)"))
         assertTrue(body(vm, "fun scrubTo(").contains("scrubMoveAt = SystemClock.uptimeMillis()"))
-        assertTrue(vm.contains("OnionPlayback.stale(ghosts.map"))
+        assertTrue(vm.contains("ghosts.none { it.id == g.id && it.file == g.file }"))
     }
 
     @Test fun meshToolRowExplainsWhereTheMeshIs() {
