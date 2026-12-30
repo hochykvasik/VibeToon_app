@@ -4294,4 +4294,8 @@
     <string name="ui_ungroup">Ungroup</string>
     <string name="ui_merge_down_2">Merge down</string>
     <string name="ui_merge_layers">Merge layers</string>
+    <string name="ui_huawei_pen_double_tap">Huawei pen double tap</string>
+    <string name="ui_enable_double_tap">Enable double tap</string>
+    <string name="ui_onion_skin_2">Onion skin</string>
+    <string name="ui_disabled_by_default_it_triggers_only">Disabled by default. It triggers only for two nearby pen taps.</string>
 </resources>

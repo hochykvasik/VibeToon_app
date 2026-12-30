@@ -3971,7 +3971,6 @@ PNG-спрайт|PNG sprite
 Разгруппировать|Ungroup
 Объединить вниз|Merge down
 Объединить слои|Merge layers
-
 Huawei: двойное касание стилуса|Huawei pen double tap
 Включить двойное касание|Enable double tap
 Нет|None
