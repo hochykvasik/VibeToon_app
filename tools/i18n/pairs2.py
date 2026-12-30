@@ -3989,4 +3989,7 @@ Huawei: двойное касание стилуса|Huawei pen double tap
 Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.|Could not transform the selection. Check the layer size and available memory. Pixels are unchanged.
 Загрузка символов: {}%|Loading symbols: {}%
 На все кадры слоя|To all frames of layer
-"""
+
+Слой кадра {}|Frame layer {}
+Эффекты группы применены ко всему таймлайну кадра|The effect group was applied to the entire frame timeline
+Эффекты группы применены ко всему кадру|The effect group was applied to the whole frame"""
