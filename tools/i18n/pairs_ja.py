@@ -4232,7 +4232,8 @@ Whole timeline|タイムライン全体
 
 Frame layer {}|フレームレイヤー {}
 The effect group was applied to the entire frame timeline|エフェクトグループをフレーム全体のタイムラインに適用しました
-The effect group was applied to the whole frame|エフェクトグループをフレーム全体に適用しました"""
+The effect group was applied to the whole frame|エフェクトグループをフレーム全体に適用しました
+"""
 
 JA_BY_RU = r"""
 Слои кадра|フレームレイヤー
