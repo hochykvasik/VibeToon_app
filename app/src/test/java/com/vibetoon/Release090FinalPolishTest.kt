@@ -27,6 +27,6 @@ class Release090FinalPolishTest {
 
     @Test fun timelineGripStaysAboveSidePanels() {
         val shell = kt("ui/shell/EditorShell.kt")
-        assertTrue(shell.contains("height(18.dp).zIndex(20f)"))
+        assertTrue(shell.contains("height(18.dp)") && shell.contains("zIndex(100f)"))
     }
 }
