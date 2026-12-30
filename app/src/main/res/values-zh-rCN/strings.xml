@@ -4298,4 +4298,6 @@
     <string name="ui_enable_double_tap">启用双击</string>
     <string name="ui_onion_skin_2">洋葱皮</string>
     <string name="ui_disabled_by_default_it_triggers_only">默认关闭。仅在手写笔两次相近点击时触发。</string>
+    <string name="ui_loading_symbols">正在加载元件：{}/{}</string>
+    <string name="ui_could_not_transform_the_selection_ch">无法变换选区。请检查图层尺寸和可用内存。像素未更改。</string>
 </resources>

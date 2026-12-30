@@ -1,6 +1,9 @@
 package com.vibetoon.ui.shell
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -12,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -63,6 +68,8 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
         if (!playing && picked.isEmpty()) vm.focusCel(0)
         if (!playing && strip.layoutInfo.visibleItemsInfo.none { it.index == index }) strip.scrollToItem(index)
     }
+    var multi by remember(cel.layerId, cel.frame, playing) { mutableStateOf(false) }
+    var actions by remember(cel.layerId, cel.frame, playing) { mutableStateOf<Int?>(null) }
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(40.dp)) {
@@ -84,21 +91,48 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f)) {
-            item {
-                Row(Modifier.horizontalScroll(rememberScrollState()).height(40.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).height(40.dp)) {
                     TextButton({ vm.celAddLayer() }, enabled = !playing) { Text("+ Слой на кадр", fontSize = 12.sp) }
                     TextButton({ vm.celAddSharedLayer() }, enabled = !playing) { Text("+ Общий слой трека", fontSize = 12.sp) }
-                    if (picked.isNotEmpty()) TextButton({ vm.clearCelSelection() }, enabled = !playing) { Text("✕ Снять выделение", fontSize = 12.sp) }
+                    if (multi && picked.isNotEmpty()) TextButton({ vm.clearCelSelectionInPanel() }, enabled = !playing) { Text("✕ Снять выделение", fontSize = 12.sp) }
                 }
+            IconToggleButton(checked = multi, onCheckedChange = {
+                multi = it
+                if (!it) vm.focusCel(active?.id ?: 0)
+            }, enabled = !playing, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Checklist, L("Мультивыбор"), tint = if (multi) accent else MaterialTheme.colorScheme.onSurface)
             }
+        }
+        LazyColumn(Modifier.weight(1f)) {
             items(rows, key = { it.id }) { row ->
                 if (row == shared.lastOrNull()) Text("Общие слои трека", fontSize = 12.sp, color = accent)
+                var dragY by remember(cel.layerId, cel.frame, playing) { mutableFloatStateOf(0f) }
+                Box(Modifier.zIndex(if (dragY == 0f) 0f else 1f).graphicsLayer { translationY = dragY }) {
                 Row(Modifier.fillMaxWidth().height(48.dp)
                     .background(if (row.id in picked) accent.copy(alpha = if (row == active) .27f else .12f) else Color.Transparent)
-                    .combinedClickable(enabled = !playing, onClick = { if (picked.size > 1) vm.selectCelLayer(row.id, false) else vm.focusCel(row.id) }, onLongClick = { vm.selectCelLayer(row.id, row.id !in picked) }), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.DragHandle, L("Двигать"), Modifier.size(28.dp))
-                    Checkbox(row.id in picked, { vm.selectCelLayer(row.id, it) }, Modifier.size(34.dp), !playing)
+                    .combinedClickable(enabled = !playing, onClick = {
+                        if (multi) vm.selectCelLayer(row.id, row.id !in picked) else vm.focusCel(row.id)
+                    }, onLongClick = {
+                        if (!multi || row.id !in picked) vm.focusCel(row.id)
+                        actions = row.id
+                    }), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.DragHandle, L("Двигать"), Modifier.size(36.dp)
+                        .pointerInput(cel.layerId, cel.frame, row.id, playing) {
+                            if (playing) return@pointerInput
+                            val step = 48.dp.toPx()
+                            detectVerticalDragGestures(
+                                onDragStart = { dragY = 0f; vm.focusCel(row.id) },
+                                onDragCancel = { dragY = 0f },
+                                onDragEnd = {
+                                    val delta = (-dragY / step).roundToInt()
+                                    dragY = 0f
+                                    vm.celShift(row.id, delta)
+                                },
+                                onVerticalDrag = { change, dy -> change.consume(); dragY += dy }
+                            )
+                        })
+                    if (multi) Checkbox(row.id in picked, { vm.selectCelLayer(row.id, it) }, Modifier.size(34.dp), !playing)
                     PreviewTile(vm, cel.layerId, cel.frame, listOf(row), true, playing, Modifier.size(40.dp))
                     Column(Modifier.weight(1f).padding(start = 5.dp)) {
                         val label = if (row.name.isNotEmpty()) row.name else if (row.id == 0) L("Рисунок кадра") else L("Слой") + " " + row.id
@@ -111,6 +145,25 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                     IconButton({ vm.celSetLayer(row.id, visible = !row.visible) }, Modifier.size(36.dp), !playing) {
                         Icon(if (row.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"))
                     }
+                }
+                DropdownMenu(actions == row.id && !playing, { actions = null }) {
+                    DropdownMenuItem(text = { Text("Выбрать несколько") }, onClick = {
+                        multi = true
+                        actions = null
+                    })
+                        DropdownMenuItem(text = { Text(if (row.clip) "Обтравка: вкл" else "Обтравка: выкл") },
+                            onClick = { vm.celSetLayer(row.id, clip = !row.clip); actions = null })
+                        DropdownMenuItem(text = { Text("Группа") }, enabled = picked.size > 1,
+                            onClick = { vm.celGroup(picked); actions = null })
+                        DropdownMenuItem(text = { Text("Разгруппировать") }, enabled = row.group > 0,
+                            onClick = { vm.celGroup(picked, true); actions = null })
+                        DropdownMenuItem(text = { Text("Дублировать") }, enabled = picked.size == 1,
+                            onClick = { vm.celCopyOrMerge(picked, true); actions = null })
+                        DropdownMenuItem(text = { Text(if (picked.size == 1) "Объединить вниз" else "Объединить слои") },
+                            onClick = { vm.celCopyOrMerge(picked, false); actions = null })
+                    DropdownMenuItem(text = { Text("Удалить") }, enabled = picked.any { it != 0 },
+                        onClick = { vm.celDelete(picked); actions = null })
+                }
                 }
             }
         }
@@ -125,16 +178,6 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                         for (mode in 0 until BlendMode.COUNT) DropdownMenuItem(
                             text = { Text(BlendMode.NAMES[mode]) },
                             onClick = { vm.celSetLayer(active.id, blend = mode); menu = false })
-                        DropdownMenuItem(text = { Text(if (active.clip) "Обтравка: вкл" else "Обтравка: выкл") },
-                            onClick = { vm.celSetLayer(active.id, clip = !active.clip); menu = false })
-                        DropdownMenuItem(text = { Text("Группа") }, enabled = picked.size > 1,
-                            onClick = { vm.celGroup(picked); menu = false })
-                        DropdownMenuItem(text = { Text("Разгруппировать") }, enabled = active.group > 0,
-                            onClick = { vm.celGroup(picked, true); menu = false })
-                        DropdownMenuItem(text = { Text("Дублировать") }, enabled = picked.size == 1,
-                            onClick = { vm.celCopyOrMerge(picked, true); menu = false })
-                        DropdownMenuItem(text = { Text(if (picked.size == 1) "Объединить вниз" else "Объединить слои") },
-                            onClick = { vm.celCopyOrMerge(picked, false); menu = false })
                     }
                 }
                 Slider(active.opacity, { vm.celSetLayer(active.id, opacity = it) }, Modifier.weight(1f), enabled = !playing)

@@ -236,13 +236,23 @@ fun StylusSettingsSection(st: AppSettings) {
         val stabDesc = L("Стабилизация")
         Slider(
             value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
-            onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
+            onValueChange = { st.stabilization = Math.round(it).coerceIn(0, StrokeStabilizer.MAX_LEVEL) },
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = stabDesc }
         )
         Text("1 - почти сырой штрих, 10 - сильное сглаживание для чистого лайнарта. При отпускании хвост линии догоняет перо, конец не теряется. Работает с кистью, ластиком, направляющими и симметрией", fontSize = 11.sp, color = muted)
 
         // 0.3.0: «Скорость → толщина» - быстрый штрих тоньше (меньше 100) или толще (больше 100)
+        val smoothingLabel = L("Сглаживание")
+        val smoothingValue = if (st.penSmoothing == 0) "0 (" + L("Выкл") + ")" else "${st.penSmoothing}/10"
+        Text("$smoothingLabel  $smoothingValue", fontSize = 14.sp)
+        Slider(
+            value = st.penSmoothing.toFloat(), valueRange = 0f..10f, steps = 9,
+            onValueChange = { st.penSmoothing = Math.round(it).coerceIn(0, 10) },
+            onValueChangeFinished = { st.saveStylus() },
+            modifier = Modifier.semantics { contentDescription = smoothingLabel }
+        )
+
         Text("Скорость → толщина: ${st.speedThickness}", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val speedDesc = L("Скорость → толщина")
         Slider(
@@ -342,7 +352,7 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
             val stabDesc = L("Стабилизация")
             Slider(
                 value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
-                onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
+                onValueChange = { st.stabilization = Math.round(it).coerceIn(0, StrokeStabilizer.MAX_LEVEL) },
                 onValueChangeFinished = { st.saveStylus() },
                 modifier = Modifier.semantics { contentDescription = stabDesc }
             )

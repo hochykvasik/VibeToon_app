@@ -23,6 +23,20 @@ class SelectionWarpOpsTest {
         return px to mask
     }
 
+    @Test fun expandedWarpPreservesUndoAndRejectsOversizeBeforeAllocation() {
+        val (px, mask) = layer()
+        val src = TransformBox.initial(RasterMath.bounds(mask, 16, 16)!!)
+        fun move(dx: Double) = SelectionWarp.prepare(media, px, 0, 16, 16, mask,
+            src.copy(corners = src.corners.map { it.copy(x = it.x + dx) }), Long.MAX_VALUE, expand = true)
+        val change = move(-2050.0)!!
+        assertEquals(2064, change.after.width)
+        assertEquals(-2048f, change.after.media.x, .001f)
+        assertEquals(8, RasterMath.count(change.selection))
+        assertEquals(77, change.after.rgba[change.after.rgba.size - 3].toInt())
+        assertArrayEquals(px, change.before.rgba)
+        assertNull(move(4096.0))
+    }
+
     @Test fun identityKeepsPixelsAndTranslationMoves() {
         val (px, mask) = layer()
         val box = TransformBox.initial(RasterMath.bounds(mask, 16, 16)!!)

@@ -35,22 +35,23 @@ object FreeSelectionTransform {
     }
 
     fun prepare(media: MediaItem, rgba: ByteArray, offset: Int, width: Int, height: Int, mask: ByteArray,
-                gesture: Gesture, budget: Long): ExpandedLayerSnapshot.Change? {
+                gesture: Gesture, budget: Long, expand: Boolean = false): ExpandedLayerSnapshot.Change? {
         val n = width.toLong() * height
         if (media.kind != MediaKind.IMAGE || media.vector || media.background || media.cells.isNotEmpty() ||
-            width !in 1..4096 || height !in 1..4096 || n > ExpandedSelectionMove.MAX_PIXELS ||
+            width !in 1..4096 || height !in 1..4096 || n > ExpandedSelectionMove.EXPANDED_MAX_PIXELS ||
             mask.size.toLong() != n || offset < 0 || offset.toLong() + n * 4 > rgba.size || budget < n * 22 + 8L * 1024 * 1024) return null
         val t = matrix(gesture) ?: return null
         val box = RasterMath.bounds(mask, width, height) ?: return null
         val corners = listOf(box.x.toDouble() to box.y.toDouble(), (box.x + box.w).toDouble() to box.y.toDouble(),
             box.x.toDouble() to (box.y + box.h).toDouble(), (box.x + box.w).toDouble() to (box.y + box.h).toDouble())
         val xs = corners.map { (x, y) -> t.x(x, y) }; val ys = corners.map { (x, y) -> t.y(x, y) }
-        // Reject the entire operation instead of clipping or changing layer geometry.
         val left = floor(xs.minOrNull()!!); val right = ceil(xs.maxOrNull()!!)
         val top = floor(ys.minOrNull()!!); val bottom = ceil(ys.maxOrNull()!!)
-        if (left < 0 || top < 0 || right > width || bottom > height || left >= right || top >= bottom) return null
-        val before = rgba.copyOfRange(offset, offset + n.toInt() * 4); val after = before.copyOf(); val outMask = ByteArray(mask.size)
-        for (i in mask.indices) if (mask[i].toInt() != 0) for (c in 0..3) after[i * 4 + c] = 0
+        val surface = SelectionSurface.create(media, rgba, offset, width, height, mask,
+            left, top, right, bottom, budget, expand) ?: return null
+        val before = surface.before.rgba
+        val after = surface.after.rgba
+        val outMask = surface.selection
         val d = t.a*t.a + t.b*t.b
         val acc = DoubleArray(4)
         var count = 0
@@ -61,13 +62,12 @@ object FreeSelectionTransform {
             if (sx !in 0 until width || sy !in 0 until height) continue
             val source = sy * width + sx
             if (mask[source].toInt() == 0) continue
-            val target = y * width + x; outMask[target] = 1; count++
+            val target = surface.index(x, y); outMask[target] = 1; count++
             // 0.4.7: С„РѕСЂРјР° РІС‹РґРµР»РµРЅРёСЏ - РєР°Рє СЂР°РЅСЊС€Рµ (Р±Р»РёР¶Р°Р№С€РёР№ РїРёРєСЃРµР»СЊ), С†РІРµС‚ - Р±РёР»РёРЅРµР№РЅРѕ/РїРѕ РїР»РѕС‰Р°РґРё РІРјРµСЃС‚Рѕ В«РєСѓР±РёРєРѕРІВ»
             sampleGesture(t, d, before, width, height, mask, fx, fy, source, acc)
             RasterSampler.over(after, target * 4, acc)
         }
         if (count == 0) return null
-        return ExpandedLayerSnapshot.Change(ExpandedLayerSnapshot.State(media, width, height, before),
-            ExpandedLayerSnapshot.State(media, width, height, after), outMask)
+        return ExpandedLayerSnapshot.Change(surface.before, surface.after, outMask)
     }
 }

@@ -189,6 +189,16 @@ class CelStackTest {
         assertEquals(listOf(legacy), ProjectJson.decode(text).getOrThrow().media.single().cells)
     }
 
+    @Test fun reorderedBaseRetainsIdAndFileOnReload() {
+        val stack = CelStack.added(legacy, "assets/b.png")
+        val moved = stack.copy(layers = CelStack.normalized(stack.layers.reversed()))
+        val text = ProjectJson.encode(project(listOf(moved)))
+        val back = ProjectJson.decode(text).getOrThrow().media.single().cells.single()
+        assertEquals(listOf(1, 0), CelStack.effective(back).map { it.id })
+        assertEquals(legacy.file, CelStack.effective(back).last().file)
+        assertTrue(CelStack.belowBase(back, 1))
+    }
+
     @Test fun stackedCellRoundTripsWithAllFields() {
         val stacked = CelStack.updated(CelStack.added(legacy, "assets/b.png", name = "Line"), 1) {
             it.copy(blend = BlendMode.MULTIPLY, opacity = 0.4f, visible = false, clip = true)

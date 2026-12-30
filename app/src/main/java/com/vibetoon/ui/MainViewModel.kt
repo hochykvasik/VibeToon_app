@@ -4655,6 +4655,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshPerspOverlay()
     }
 
+    fun clearCelSelectionInPanel() {
+        if (inCelScope && sel != null) clearSelection()
+        _celSelection.value = emptySet()
+        _selectionScope.value = SelectionScope.CEL
+        refreshWarpOverlay()
+        refreshPerspOverlay()
+    }
+
     fun clearCelSelection() {
         if (inCelScope && sel != null) clearSelection()
         _celSelection.value = emptySet()
@@ -7634,6 +7642,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val FORM_TEX_BASE = 1_500_000_000            // id текстур форм: не пересекаются с id слоёв, не переиспользуются
     private val formCache = SymbolFormCache(FORM_BUDGET_BYTES)
     // 0.5.0: очередь без повторов - проверка «уже в очереди» за O(1) (раньше перебор всей очереди на каждый заказ формы)
+    private val _symbolProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<Int, Int>?>(null)
+    val symbolProgress = _symbolProgress.asStateFlow()
     private val formQueue = com.vibetoon.domain.render.UniqueQueue<SymbolFormCache.Key>()
     private var formWorker: kotlinx.coroutines.Job? = null
     private val formShown = HashMap<Int, SymbolFormCache.Key>()   // экземпляр -> последняя показанная форма (запасная картинка)
@@ -7988,6 +7998,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Таблица форм для сцены кадра [f]; недостающие формы ставятся в очередь (текущий кадр - первым). */
     private fun buildAliases(f: Int, sceneIds: IntArray? = scene?.textureIds): TextureAliases {
         val list = formInstances()
+        if (list.isEmpty()) _symbolProgress.value = null
+        var visibleSymbols = 0
+        var readySymbols = 0
         val live = ghosts.filter { it.live }   // спринт 51: призраки слоёв-рисунков рисуются текстурой своего слоя
         val tw = tweenGhostNodes
         val cells = playCellAliases(f, sceneIds)   // 0.5.0: рисунки покадровых слоёв из текстур Play
@@ -8039,6 +8052,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val full = formCache.fresh(key)
             val draft = if (full == null && draftOn) formCache.fresh(key.asDraft()) else null
             val fresh = full ?: draft
+            if (!hid && !_playing.value && (formFails[key] ?: 0) < 3) {
+                visibleSymbols++
+                if (fresh != null && key !in formProvisional) readySymbols++
+            }
             val shownKey = if (full == null && draft != null) key.asDraft() else key
             if (fresh == null && !hid) requestForm(if (draftOn) key.asDraft() else key, urgent = true)
             // спринт 47: пока смесь двух форм не готова - ближайшая из двух форм (не устаревшая и не чужая)
@@ -8064,6 +8081,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!hid) for (d in 2..8) requestAhead(formKey(inst, def, f + 12 + d * step), draftOn)
             }
         }
+        _symbolProgress.value = if (readySymbols < visibleSymbols) readySymbols to visibleSymbols else null
         if (_playing.value) lookaheadFrame = f
         return TextureAliases(ids, prim, fb, rects)
     }
@@ -8369,6 +8387,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Текстуры потеряны (новый GL-контекст, другой проект): кэш форм пуст, запасных картинок нет. */
     private fun resetForms(dropTextures: Boolean) {
+        _symbolProgress.value = null
         formWorker?.cancel(); formWorker = null
         provisionalRetryJob?.cancel(); provisionalRetryJob = null
         val ids = formCache.clear()
@@ -8440,8 +8459,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // снимается «как есть» с пустыми участниками; вытесненные текстуры участников загружаются заново.
                     if (com.vibetoon.domain.project.SymbolReadiness.waitCounts(RenderNative.pendingUploadBytes(), _opening.value, psdPending)) formWaits[key] = (formWaits[key] ?: 0) + 1
                     reloadNonResident(includeSymbolMembers = true)
-                    if (key !in formQueue) formQueue.addLast(key)
-                    kotlinx.coroutines.delay(300)
+                    // Retry the visible pose before warming every other marker in a large project.
+                    if (!_playing.value && key in pinnedForms()) formQueue.addFirst(key)
+                    else if (key !in formQueue) formQueue.addLast(key)
+                    kotlinx.coroutines.delay(if (RenderNative.pendingUploadBytes() > 0) 100L else 300L)
                     continue
                 } catch (t: kotlinx.coroutines.CancellationException) {
                     throw t
@@ -8451,7 +8472,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (made == null) {
                     val n = (formFails[key] ?: 0) + 1
                     formFails[key] = n
-                    if (n >= 3) formFailAt[key] = SystemClock.uptimeMillis()
+                    if (n >= 3) { formFailAt[key] = SystemClock.uptimeMillis(); refreshFormAliases() }
                     if (n >= 3) {
                         // спринт 47: повтор через несколько секунд; сообщение - один раз на символ, а не на каждый повтор
                         if (!appBackground && formWarnedDefs.add(key.def)) _state.value = UiState.Message("Не удалось нарисовать символ «${def.name}»: прежняя картинка сохранена, повтор при следующем кадре")
@@ -8476,7 +8497,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val uploaded = runCatching { RenderNative.uploadBitmap(id, prepared.first) }.getOrDefault(false)
                 val bytes = prepared.first.width.toLong() * prepared.first.height * 4 * 4 / 3
                 prepared.first.recycle()
-                if (!uploaded) { formFails[key] = 3; formFailAt[key] = SystemClock.uptimeMillis(); continue }
+                if (!uploaded) { formFails[key] = 3; formFailAt[key] = SystemClock.uptimeMillis(); refreshFormAliases(); continue }
                 formCache.budgetBytes = FORM_BUDGET_BYTES
                 val drop = formCache.put(key, SymbolFormCache.Entry(id, prepared.second, bytes, gen), pinnedForms())
                 for (inst in media) if (inst.kind == MediaKind.SYMBOL && inst.symRef == key.def) dropBox(inst.id)   // спринт 54: рамка по формам
@@ -9720,7 +9741,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (l in com.vibetoon.domain.project.CelTrackStack.effective(m.celLayers, cell)) {
                 if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
                 val rid = celTexture(m.id, l.file)
-                if (celRenderFiles[rid] == l.file) out += CelRender.Copy(rid, m.id, l)
+                if (celRenderFiles[rid] == l.file) out += CelRender.Copy(rid, m.id, l, CelStack.belowBase(cell, l.id))
             }
         }
         return out
@@ -10534,7 +10555,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             com.vibetoon.domain.project.CelTrackLayer(l.id - CelTrackStack.COMMON_BASE_ID, l.file, l.blend, l.opacity,
                 l.visible, l.clip, l.name, l.group, l.warp, l.perspective)
         }) else {
-            val file = out.first().file
+            val file = out.first { it.id == 0 }.file
             val updated = cell.copy(file = file, layers = CelStack.normalized(out))
             m.copy(cells = m.cells.map { if (it.start == cell.start) updated else it },
                 file = if (m.file == cell.file && m.cells.first().start == cell.start) file else m.file)
@@ -10545,8 +10566,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _celSelection.value = _celSelection.value.filterTo(linkedSetOf()) { id ->
             (id >= CelTrackStack.COMMON_BASE_ID) != shared || out.any { it.id == id }
         }
-        if (!shared && cell.file != out.first().file) {
-            followFxCells(m.id, mapOf(cell.file to listOf(out.first().file)), keepOld = true)
+        if (!shared && cell.file != out.first { it.id == 0 }.file) {
+            followFxCells(m.id, mapOf(cell.file to listOf(out.first { it.id == 0 }.file)), keepOld = true)
             rebuildLayers()
             updateCells(_frame.value)
             refreshOnion()
@@ -10607,7 +10628,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Message("Для слияния нужны видимые слои без деформации и обычный нижний слой")
             return
         }
-        val newId = if (!duplicate) rows[first].id else if (shared)
+        val newId = if (!duplicate) (if (selected.any { it.id == 0 }) 0 else rows[first].id) else if (shared)
             (128..254).firstOrNull { n -> rows.none { it.id == n } } ?: return
         else if (rows.size < CelStack.MAX_LAYERS) CelStack.nextId(rows) else return
         val rel = "assets/cel_${java.util.UUID.randomUUID()}.png"
@@ -10632,7 +10653,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (duplicate) out.add(last + 1, rows[last].copy(id = newId, file = rel))
                     else {
                         out.subList(first, last + 1).clear()
-                        out.add(first, rows[first].copy(file = rel, opacity = 1f))
+                        out.add(first, rows[first].copy(id = newId, file = rel, opacity = 1f))
                     }
                 }
                 focusCel(newId)
@@ -10781,12 +10802,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun celMoveLayer(id: Int, up: Boolean) {
+    fun celMoveLayer(id: Int, up: Boolean) = celShift(id, if (up) 1 else -1)
+
+    fun celShift(id: Int, delta: Int) {
+        if (delta == 0) return
         val shared = id >= CelTrackStack.COMMON_BASE_ID
         editCelStack("order", shared) { rows ->
             val i = rows.indexOfFirst { it.id == id }
-            val j = i + if (up) 1 else -1
-            if (i >= 0 && j in rows.indices && (shared || minOf(i, j) > 0)) java.util.Collections.swap(rows, i, j)
+            if (i < 0) return@editCelStack
+            val j = (i + delta).coerceIn(0, rows.lastIndex)
+            if (i != j) rows.add(j, rows.removeAt(i))
         }
     }
 
@@ -14568,6 +14593,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun stylusIsDown(): Boolean = stylusDown
 
     // Stylus sprint: кривая нажима, стабилизация 1–10 и ластик на обратном конце пера
+    private val penSmoother = com.vibetoon.domain.input.PenSmoother()
     private var stabilizer: com.vibetoon.domain.input.StrokeStabilizer? = null
     private var strokeCurve: com.vibetoon.domain.input.PressureCurve = com.vibetoon.domain.input.PressureCurve.LINEAR
     private var strokeStylus = false
@@ -14705,13 +14731,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ok = paintDownCore(sx, sy, p)
         // направляющие ручки, линейка и градиент работают по точным точкам - без стабилизации
         if (!ok || guideDrag != null || rulerQuad != null) stabilizer = null
+        penSmoother.begin(sx, sy, if (ok && guideDrag == null && rulerQuad == null)
+            prefs?.getInt("pen_smoothing", 0) ?: 0 else 0)
         if (!ok) _livePressure.value = null
         return ok
     }
 
     /** Следующая (в том числе историческая) точка штриха: стабилизатор может выдать несколько точек или ни одной. */
     fun paintMove(sx: Float, sy: Float, pressure: Float) {
-        val p = curvedPressure(pressure)
+        penSmoother.move(sx, sy)
+        emitPenPoint(penSmoother.x, penSmoother.y, curvedPressure(pressure))
+    }
+
+    private fun emitPenPoint(sx: Float, sy: Float, p: Float) {
+        lastPenPressure = p
         val st = stabilizer
         if (st == null) { paintMoveCore(sx, sy, p); return }
         // 0.8.0: один список точек стабилизатора на весь сеанс рисования (раньше - новый ArrayList на каждое событие пера)
@@ -14720,10 +14753,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         for (i in 0 until pts.size) { val s = pts[i]; paintMoveCore(s.x, s.y, s.pressure) }
         pts.clear()
     }
+    private var lastPenPressure = 1f
     private val stabilizedPoints = ArrayList<com.vibetoon.domain.input.StrokeStabilizer.Sample>(8)
 
     /** Конец штриха: стабилизатор догоняет хвост до точки отпускания, затем штрих запекается. */
     fun paintUp() {
+        if (penSmoother.finish()) emitPenPoint(penSmoother.x, penSmoother.y, lastPenPressure)
         stabilizer?.let { st -> st.finishTo(stabilizedPoints); for (s in stabilizedPoints) paintMoveCore(s.x, s.y, s.pressure); stabilizedPoints.clear() }
         // legacy contract: stabilizer?.let { st -> for (s in st.finish()) paintMoveCore(s.x, s.y, s.pressure) } is intentionally replaced by finishTo
         stabilizer = null
@@ -15421,6 +15456,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Штрих прерван (второй палец, смена инструмента): слой возвращается к состоянию до штриха. */
     fun paintCancel() {
         stabilizer = null; _livePressure.value = null
+        penSmoother.cancel()
         penLatency.reset(); penClock.reset()   // 0.8.35
         if (guideDrag != null) { guideDrag = null; saveGuides(); return }
         if (vecLayer >= 0) { vectorCancel(); return }
@@ -17465,8 +17501,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (lp.w != s.w || lp.h != s.h) return@run
                         val change = try {
                             withContext(Dispatchers.Default) {
-                                if (warp != null) com.vibetoon.domain.raster.SelectionWarp.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, warp, budget)
-                                else if (gesture != null) com.vibetoon.domain.raster.FreeSelectionTransform.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, gesture, budget)
+                                if (warp != null) com.vibetoon.domain.raster.SelectionWarp.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, warp, budget, expand = true)
+                                else if (gesture != null) com.vibetoon.domain.raster.FreeSelectionTransform.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, gesture, budget, expand = true)
                                 else if (selectionOperation != null) com.vibetoon.domain.raster.SelectionMirror.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, selectionOperation, budget)
                                 else if (plan != null) com.vibetoon.domain.raster.ExpandedLayerSnapshot.prepareExpanded(src, lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy, budget)
                                 else com.vibetoon.domain.raster.ExpandedLayerSnapshot.prepareTrimmedExpanded(src, lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy, budget)
@@ -17481,7 +17517,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         } else null
                         if (change == null) {
                             Log.i("VT/Sel", "expanded move rejected: source=${s.w}x${s.h}, dx=$dx dy=$dy, cpuBudget=$budget, withinSize=$withinSize")
-                            _state.value = UiState.Message("Операция не выполнена: граница слоя, предел 2048 или недостаточно памяти; пиксели не изменены")
+                            _state.value = UiState.Message("Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.")
                             return@run
                         }
                         val nextTransform = com.vibetoon.domain.raster.ExpandedTransform.compensate(change, sourceTransform)
@@ -25389,7 +25425,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 for (l in com.vibetoon.domain.project.CelTrackStack.effective(cm.celLayers, act)) {
                     if (!l.visible || l.file.isEmpty() || l.id == CelStack.BASE_ID) continue
                     val rid = CelRender.id(cm.id, l.id) ?: continue
-                    if (prepareImage(rid, l.file, "cel:")) celExp += CelRender.Copy(rid, cm.id, l)
+                    if (prepareImage(rid, l.file, "cel:")) celExp += CelRender.Copy(rid, cm.id, l, CelStack.belowBase(act, l.id))
                 }
             }
             if (session != null) for ((vm, clip, file) in videoExp) {   // видео: кадр источника на моменте этого кадра

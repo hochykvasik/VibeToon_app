@@ -85,7 +85,7 @@ object CelStack {
     fun effective(cell: FrameCell): List<CelLayer> {
         val src = when {
             cell.layers.isEmpty() -> listOf(CelLayer(BASE_ID))
-            cell.layers.first().id == BASE_ID -> cell.layers
+            cell.layers.any { it.id == BASE_ID } -> cell.layers
             else -> normalized(cell.layers).ifEmpty { listOf(CelLayer(BASE_ID)) }
         }
         return src.map { if (it.id == BASE_ID) it.copy(file = cell.file) else it }
@@ -160,6 +160,14 @@ object CelStack {
         return layers.map { l -> if (l.id == BASE_ID) l else l.copy(id = free.next()) }
     }
 
+    fun belowBase(cell: FrameCell, id: Int): Boolean {
+        for (layer in cell.layers) {
+            if (layer.id == BASE_ID) return false
+            if (layer.id == id) return true
+        }
+        return false
+    }
+
     fun normalized(layers: List<CelLayer>): List<CelLayer> {
         val seen = HashSet<Int>()
         val out = ArrayList<CelLayer>()
@@ -170,6 +178,11 @@ object CelStack {
             if (l.id == BASE_ID || l.id < 0 || !seen.add(l.id)) continue
             if (l.file.isEmpty() || out.size >= MAX_LAYERS) continue
             out += sanitize(l)
+        }
+        if (base != null) {
+            val position = layers.takeWhile { it.id != BASE_ID }
+                .filter { it.file.isNotEmpty() && it.id in seen }.distinctBy { it.id }.size
+            if (position > 0) out.add(position, out.removeAt(0))
         }
         // Только слой 0 с настройками по умолчанию означает однослойный кадр: стек не пишем.
         return if (out.size == 1 && out[0] == CelLayer(BASE_ID)) emptyList() else out
