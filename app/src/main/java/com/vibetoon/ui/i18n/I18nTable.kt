@@ -3872,6 +3872,10 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Разгруппировать" to R.string.ui_ungroup,
     "Объединить вниз" to R.string.ui_merge_down_2,
     "Объединить слои" to R.string.ui_merge_layers,
+    "Huawei: двойное касание стилуса" to R.string.ui_huawei_pen_double_tap,
+    "Включить двойное касание" to R.string.ui_enable_double_tap,
+    "Калька" to R.string.ui_onion_skin_2,
+    "По умолчанию выключено. Срабатывает только при двух близких касаниях пера." to R.string.ui_disabled_by_default_it_triggers_only,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4332,7 +4336,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7684).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7692).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
