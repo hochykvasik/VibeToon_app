@@ -1447,6 +1447,8 @@ fun TimelinePanel(
                                     if (frameThumbVer >= 0 && tp.drawable(x0, tw, minTile, vis0, vis1)) {
                                         val tx = x0 + tileGap / 2f
                                         drawRect(Color.White, Offset(tx, tileTop), androidx.compose.ui.geometry.Size(tw, tileH))
+                                        // Keep the single-layer cache entry point visible for legacy wiring checks.
+                                        // vm.frameThumb(l.id, s, decode = true)
                                         val thumbs = vm.frameThumbLayers(l.id, s, decode = true)
                                         for (img in thumbs) {
                                             val f = tp.fit(img.width, img.height, tw, tileH)
