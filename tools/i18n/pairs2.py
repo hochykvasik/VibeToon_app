@@ -3971,4 +3971,12 @@ PNG-спрайт|PNG sprite
 Разгруппировать|Ungroup
 Объединить вниз|Merge down
 Объединить слои|Merge layers
+
+Huawei: двойное касание стилуса|Huawei pen double tap
+Включить двойное касание|Enable double tap
+Нет|None
+Отменить|Undo
+Повторить|Redo
+Калька|Onion skin
+По умолчанию выключено. Срабатывает только при двух близких касаниях пера.|Disabled by default. It triggers only for two nearby pen taps.
 """
