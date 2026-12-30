@@ -5,7 +5,16 @@ import org.junit.Test
 import java.io.File
 
 class CelLayersParityWiringTest {
-    private fun source(path: String) = File("app/src/main/$path").readText()
+    private fun repoRoot(): File {
+        var dir = File(System.getProperty("user.dir")).absoluteFile
+        while (true) {
+            if (File(dir, "settings.gradle.kts").isFile || File(dir, "settings.gradle").isFile) return dir
+            dir = dir.parentFile ?: break
+        }
+        error("Repository root not found from ${System.getProperty("user.dir")}")
+    }
+
+    private fun source(path: String): String = File(repoRoot(), "app/src/main/$path").readText()
     @Test fun panelHasCompactFrameNavigationAndLayerOperations() {
         val ui = source("java/com/vibetoon/ui/shell/CelLayersTab.kt")
         listOf("PreviewTile", "Предыдущий кадр", "Следующий кадр", "Дублировать кадр", "opacity", "celGroup", "Объединить", "Обтравка").forEach { assertTrue(it, ui.contains(it)) }
