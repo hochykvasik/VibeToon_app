@@ -4298,6 +4298,16 @@
     <string name="ui_enable_double_tap">启用双击</string>
     <string name="ui_onion_skin_2">洋葱皮</string>
     <string name="ui_disabled_by_default_it_triggers_only">默认关闭。仅在手写笔两次相近点击时触发。</string>
+    <string name="ui_copy_layers_to_selected_frames">复制图层到所选帧</string>
+    <string name="ui_effect_group">+ 效果组</string>
+    <string name="ui_select_frames">选择帧</string>
+    <string name="ui_this_frame_only">仅此帧</string>
+    <string name="ui_apply_group">应用组</string>
+    <string name="ui_layer_folders_and_copies">图层文件夹和副本</string>
+    <string name="ui_add_a_frame_layer_enable_multi_selec">添加帧图层。开启多选，勾选图层并点按分组。箭头可收起文件夹，点按文件夹可选中其中的图层。长按行可重命名。拖动 ≡ 将图层移入或移出文件夹。要复制图层，请先长按时间线上的目标帧，再打开图层菜单。</string>
+    <string name="ui_frame_animation_effects">逐帧动画效果</string>
+    <string name="ui_select_the_frame_track_and_open_prop">选择逐帧轨道，打开属性 → 效果。创建效果组并命名。在当前帧添加和调整效果。点按组名可返回设置。</string>
+    <string name="ui_tap_select_frames_and_hold_each_draw">点按选择帧，依次长按时间线上的绘图。再次长按可取消选择。确认数量后点按应用组。选中的绘图共享设置。也可以仅应用到当前帧或整个轨道。</string>
     <string name="ui_loading_symbols">正在加载元件：{}/{}</string>
     <string name="ui_could_not_transform_the_selection_ch">无法变换选区。请检查图层尺寸和可用内存。像素未更改。</string>
 </resources>

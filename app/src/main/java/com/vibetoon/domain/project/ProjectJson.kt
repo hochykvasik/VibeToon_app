@@ -107,7 +107,7 @@ object ProjectJson {
             id.toString() to l.map { p -> linkedMapOf<String, Any?>("u" to p.u.toDouble(), "v" to p.v.toDouble(), "s" to p.stiff, "r" to p.radius.toDouble()).also { m -> if (p.chain != 0) m["c"] = p.chain } }
         }
         if (d.fx.isNotEmpty()) root["fx"] = d.fx.entries.associate { (id, l) ->
-            id.toString() to l.map { e -> linkedMapOf<String, Any?>("t" to e.type, "p" to e.p.map { it.toDouble() }).also { e.sprite?.let { sp -> it["sp"] = sp }; if (e.slot >= 0) it["slot"] = e.slot; e.cells?.let { c -> it["cells"] = c.toList() }; if (e.x.isNotEmpty()) it["x"] = e.x.map { v -> v.toDouble() }; if (!e.enabled) it["on"] = false } }   // 0.5.9 (дополнение): рисунки эффекта; 0.7.3: "x" - сторона и свои цвета; 0.7.4: "on" - «глазик» выключен
+            id.toString() to l.map { e -> linkedMapOf<String, Any?>("t" to e.type, "p" to e.p.map { it.toDouble() }).also { if (e.frameGroup.isNotEmpty()) it["fg"] = e.frameGroup; e.sprite?.let { sp -> it["sp"] = sp }; if (e.slot >= 0) it["slot"] = e.slot; e.cells?.let { c -> it["cells"] = c.toList() }; if (e.x.isNotEmpty()) it["x"] = e.x.map { v -> v.toDouble() }; if (!e.enabled) it["on"] = false } }   // 0.5.9 (дополнение): рисунки эффекта; 0.7.3: "x" - сторона и свои цвета; 0.7.4: "on" - «глазик» выключен
         }
         if (d.turbs.isNotEmpty()) root["turbs"] = d.turbs.entries.associate { (id, t) ->
             id.toString() to linkedMapOf<String, Any?>("i" to t.intensity.toDouble(), "s" to t.size.toDouble(), "c" to t.complexity, "b" to t.boil)
@@ -432,6 +432,7 @@ object ProjectJson {
                         (o["cells"] as? List<*>)?.mapNotNullTo(LinkedHashSet()) { (it as? String)?.takeIf { f -> f.isNotEmpty() } },
                         com.vibetoon.domain.anim.ContourStyle.sanitize(t, (o["x"] as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toFloat() }),
                         enabled = o["on"] != false,
+                        frameGroup = (o["fg"] as? String).orEmpty().take(40),
                         sprite = (o["sp"] as? String)?.takeIf { sp -> sp.startsWith("assets/") && !sp.contains("..") })   // 0.7.4: старые проекты без "on" - эффект включён
                 }.take(com.vibetoon.domain.anim.EffectMath.MAX_PER_LAYER)
                 if (list.isNotEmpty()) fx[i] = com.vibetoon.domain.anim.EffectTracks.assignSlots(list)

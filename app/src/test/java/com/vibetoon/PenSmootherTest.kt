@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PenSmootherTest {
+    @Test fun strongerLevelReducesAlternatingJitter() {
+        fun amplitude(level: Int): Float {
+            val p = PenSmoother()
+            p.begin(0f, 0f, level)
+            repeat(60) { p.move(it.toFloat(), if (it % 2 == 0) 10f else -10f) }
+            return kotlin.math.abs(p.y)
+        }
+        assertEquals(10f, amplitude(0), 0f)
+        assertTrue(amplitude(10) < amplitude(5) / 2)
+    }
+
     @Test fun offStartStrengthReleaseAndCancel() {
         val filter = PenSmoother()
         filter.begin(4f, 5f, 0)

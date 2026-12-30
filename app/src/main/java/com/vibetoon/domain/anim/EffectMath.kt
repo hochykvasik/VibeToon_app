@@ -43,7 +43,8 @@ class FxDef(
 data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null, val x: List<Float> = emptyList(),
                   val enabled: Boolean = true,
                   /** 0.9.2: PNG-спрайт осадков (файл в проекте, assets/...); null - встроенная форма. */
-                  val sprite: String? = null)
+                  val sprite: String? = null,
+                  val frameGroup: String = "")
 
 object EffectMath {
     const val CHROMA = 0; const val BLUR = 1; const val COLOR = 2; const val PIXELATE = 3; const val GLOW = 4

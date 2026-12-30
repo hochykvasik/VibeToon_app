@@ -70,6 +70,28 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
     }
     var multi by remember(cel.layerId, cel.frame, playing) { mutableStateOf(false) }
     var actions by remember(cel.layerId, cel.frame, playing) { mutableStateOf<Int?>(null) }
+    var rename by remember(cel.layerId, cel.frame) { mutableStateOf<Pair<Int, Boolean>?>(null) }
+    var folded by remember(cel.layerId, cel.frame) { mutableStateOf(emptySet<Pair<Boolean, Int>>()) }
+    var folderMenu by remember(cel.layerId, cel.frame) { mutableStateOf<Int?>(null) }
+    fun folderKey(l: CelLayer) = (l.id >= 128) to l.group
+    val folders = rows.filter { it.group > 0 }.groupBy(::folderKey)
+    val entries = buildList<Pair<CelLayer, Boolean>> {
+        for (row in rows) {
+            val key = folderKey(row)
+            if (folders[key]?.first() == row) add(row to true)
+            if (key !in folded) add(row to false)
+        }
+    }
+    val cellPick by vm.cellPick.collectAsState()
+    val destinations = cellPick?.takeIf { it.first == cel.layerId }?.second.orEmpty() - cel.frame
+    rename?.let { (id, folder) ->
+        rows.find { it.id == id }?.let { row ->
+            CelNameDialog(if (folder) row.groupName else row.name, { rename = null }) {
+                vm.renameCel(id, folder, it)
+                rename = null
+            }
+        }
+    }
     val accent = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(40.dp)) {
@@ -93,23 +115,55 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).height(40.dp)) {
-                    TextButton({ vm.celAddLayer() }, enabled = !playing) { Text("+ Слой на кадр", fontSize = 12.sp) }
+                    TextButton({ vm.celAddLayer() }, modifier = Modifier.coachTarget("cel:add"), enabled = !playing) { Text("+ Слой на кадр", fontSize = 12.sp) }
                     TextButton({ vm.celAddSharedLayer() }, enabled = !playing) { Text("+ Общий слой трека", fontSize = 12.sp) }
+                    if (multi && picked.size > 1) TextButton({ vm.celGroup(picked) }, enabled = !playing) { Text("Группа") }
                     if (multi && picked.isNotEmpty()) TextButton({ vm.clearCelSelectionInPanel() }, enabled = !playing) { Text("✕ Снять выделение", fontSize = 12.sp) }
                 }
             IconToggleButton(checked = multi, onCheckedChange = {
                 multi = it
                 if (!it) vm.focusCel(active?.id ?: 0)
-            }, enabled = !playing, modifier = Modifier.size(40.dp)) {
+            }, enabled = !playing, modifier = Modifier.size(40.dp).coachTarget("cel:multi")) {
                 Icon(Icons.Default.Checklist, L("Мультивыбор"), tint = if (multi) accent else MaterialTheme.colorScheme.onSurface)
             }
         }
         LazyColumn(Modifier.weight(1f)) {
-            items(rows, key = { it.id }) { row ->
-                if (row == shared.lastOrNull()) Text("Общие слои трека", fontSize = 12.sp, color = accent)
+            itemsIndexed(entries, key = { _, e -> if (e.second) -1 - e.first.id else e.first.id }) { index, (row, folder) ->
+                val key = folderKey(row)
+                val members = folders[key].orEmpty().mapTo(linkedSetOf()) { it.id }
+                if (row == shared.lastOrNull() && (folder || row.group == 0)) Text("Общие слои трека", fontSize = 12.sp, color = accent)
+                if (folder) {
+                    val checked = picked.containsAll(members)
+                    fun pickFolder() {
+                        multi = true
+                        members.forEach { vm.selectCelLayer(it, !checked) }
+                    }
+                    Box {
+                        Row(Modifier.fillMaxWidth().height(48.dp)
+                            .background(if (checked) accent.copy(alpha = .18f) else Color.Transparent)
+                            .combinedClickable(enabled = !playing, onClick = { pickFolder() },
+                                onLongClick = { folderMenu = row.id }), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton({ folded = if (key in folded) folded - key else folded + key }, Modifier.size(40.dp)) {
+                                Icon(if (key in folded) Icons.Default.ChevronRight else Icons.Default.ExpandMore, L("Группа"))
+                            }
+                            if (multi) Checkbox(checked, { pickFolder() }, Modifier.size(34.dp), !playing)
+                            Icon(Icons.Default.Folder, null)
+                            Text(row.groupName.ifEmpty { L("Группа") + " " + row.group }, Modifier.weight(1f), maxLines = 1)
+                            val visible = folders[key].orEmpty().any { it.visible }
+                            IconButton({ vm.celGroupVisible(row.id, row.group, !visible) }, Modifier.size(40.dp), !playing) {
+                                Icon(if (visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"))
+                            }
+                        }
+                        DropdownMenu(folderMenu == row.id && !playing, { folderMenu = null }) {
+                            DropdownMenuItem(text = { Text("Переименовать") }, onClick = { folderMenu = null; rename = row.id to true })
+                            DropdownMenuItem(text = { Text("Разгруппировать") }, onClick = { folderMenu = null; vm.celGroup(members, true) })
+                        }
+                    }
+                    return@itemsIndexed
+                }
                 var dragY by remember(cel.layerId, cel.frame, playing) { mutableFloatStateOf(0f) }
                 Box(Modifier.zIndex(if (dragY == 0f) 0f else 1f).graphicsLayer { translationY = dragY }) {
-                Row(Modifier.fillMaxWidth().height(48.dp)
+                Row(Modifier.fillMaxWidth().padding(start = if (row.group > 0) 18.dp else 0.dp).height(48.dp)
                     .background(if (row.id in picked) accent.copy(alpha = if (row == active) .27f else .12f) else Color.Transparent)
                     .combinedClickable(enabled = !playing, onClick = {
                         if (multi) vm.selectCelLayer(row.id, row.id !in picked) else vm.focusCel(row.id)
@@ -118,7 +172,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                         actions = row.id
                     }), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.DragHandle, L("Двигать"), Modifier.size(36.dp)
-                        .pointerInput(cel.layerId, cel.frame, row.id, playing) {
+                        .pointerInput(cel.layerId, cel.frame, row.id, playing, entries) {
                             if (playing) return@pointerInput
                             val step = 48.dp.toPx()
                             detectVerticalDragGestures(
@@ -127,7 +181,10 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                                 onDragEnd = {
                                     val delta = (-dragY / step).roundToInt()
                                     dragY = 0f
-                                    vm.celShift(row.id, delta)
+                                    if (delta != 0) {
+                                        val dest = entries.getOrNull(index - delta)?.takeIf { (it.first.id >= 128) == key.first }
+                                        vm.dropCel(row.id, dest?.first?.id, delta > 0, dest?.second == true)
+                                    }
                                 },
                                 onVerticalDrag = { change, dy -> change.consume(); dragY += dy }
                             )
@@ -139,14 +196,15 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                         Text((if (row.clip) "↳ " else "") + label, maxLines = 1, fontSize = 13.sp)
                         Text("${(row.opacity * 100).toInt()}%  " + L(BlendMode.NAMES[row.blend]), maxLines = 1, fontSize = 11.sp)
                     }
-                    if (row.group > 0) TextButton({ vm.celGroupVisible(row.id, row.group, !row.visible) }, Modifier.width(46.dp), enabled = !playing) {
-                        Text("▣${row.group}", fontSize = 11.sp)
-                    }
                     IconButton({ vm.celSetLayer(row.id, visible = !row.visible) }, Modifier.size(36.dp), !playing) {
                         Icon(if (row.visible) Icons.Default.Visibility else Icons.Default.VisibilityOff, L("Видимость"))
                     }
                 }
                 DropdownMenu(actions == row.id && !playing, { actions = null }) {
+                    DropdownMenuItem(text = { Text("Переименовать") }, onClick = { actions = null; rename = row.id to false })
+                    if (row.id < 128 && destinations.isNotEmpty()) DropdownMenuItem(
+                        text = { Text("Копировать слои на выбранные кадры") },
+                        onClick = { actions = null; vm.copyCelLayersToFrames(picked, destinations) })
                     DropdownMenuItem(text = { Text("Выбрать несколько") }, onClick = {
                         multi = true
                         actions = null
@@ -187,4 +245,13 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
             }
         }
     }
+}
+
+@Composable
+internal fun CelNameDialog(initial: String, dismiss: () -> Unit, save: (String) -> Unit) {
+    var value by remember(initial) { mutableStateOf(initial) }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Переименовать") },
+        text = { OutlinedTextField(value, { value = it.take(40) }, singleLine = true) },
+        confirmButton = { TextButton({ save(value.trim()) }, enabled = value.isNotBlank()) { Text("Готово") } },
+        dismissButton = { TextButton(dismiss) { Text("Отмена") } })
 }

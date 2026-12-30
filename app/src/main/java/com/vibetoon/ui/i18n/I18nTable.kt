@@ -3876,6 +3876,16 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Включить двойное касание" to R.string.ui_enable_double_tap,
     "Калька" to R.string.ui_onion_skin_2,
     "По умолчанию выключено. Срабатывает только при двух близких касаниях пера." to R.string.ui_disabled_by_default_it_triggers_only,
+    "Копировать слои на выбранные кадры" to R.string.ui_copy_layers_to_selected_frames,
+    "+ Группа эффектов" to R.string.ui_effect_group,
+    "Выбрать кадры" to R.string.ui_select_frames,
+    "Только этот кадр" to R.string.ui_this_frame_only,
+    "Применить группу" to R.string.ui_apply_group,
+    "Папки и копии слоёв" to R.string.ui_layer_folders_and_copies,
+    "Добавьте слой на кадр. Включите мультивыбор, отметьте слои и нажмите «Группа». Стрелка сворачивает папку, нажатие на папку выбирает её содержимое. Зажмите строку для переименования. Тяните слой за ≡ на папку или за её пределы. Чтобы скопировать слои, сначала зажмите нужные кадры на таймлайне, затем откройте меню слоя." to R.string.ui_add_a_frame_layer_enable_multi_selec,
+    "Эффекты покадрового слоя" to R.string.ui_frame_animation_effects,
+    "Выберите покадровый слой и откройте «Свойства» → «Эффекты». Создайте группу эффектов и дайте ей имя. Добавляйте эффекты и настраивайте их на текущем кадре. Нажмите на имя группы, чтобы вернуться к её настройкам." to R.string.ui_select_the_frame_track_and_open_prop,
+    "Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека." to R.string.ui_tap_select_frames_and_hold_each_draw,
     "Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены." to R.string.ui_could_not_transform_the_selection_ch,
 )
 
@@ -4338,7 +4348,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7694).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7714).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
