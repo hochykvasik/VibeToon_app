@@ -7668,8 +7668,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun reportPoses() {
         warmPoses.removeAll { (formFails[it] ?: 0) >= 3 }
         uploadedPoses.retainAll(warmPoses)
-        val total = warmPoses.size
-        val ready = warmPoses.count { it in uploadedPoses || (formCache.fresh(it) != null && it !in formProvisional) }
+        // Use visible symbol instances as the source of truth. Warm keys can be stale after marker/project changes.
+        val required = formInstances().mapNotNull { (inst, def) ->
+            formKey(inst, def, _frame.value).takeUnless { it in formProvisional }
+        }.distinct()
+        val total = maxOf(warmPoses.size, required.size)
+        val ready = if (required.isNotEmpty()) required.count { it in uploadedPoses || formCache.fresh(it) != null }
+            else warmPoses.count { it in uploadedPoses || (formCache.fresh(it) != null && it !in formProvisional) }
         _symbolProgress.value = if (total > 0 && ready < total && !_playing.value) ready to total else null
     }
     private val _symbolProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<Int, Int>?>(null)
@@ -10649,6 +10654,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val i = rows.indexOfFirst { it.id == id }
             if (i >= 0) rows[i] = CelStack.sanitize(change(rows[i]))
         }
+    }
+
+    /** Explicit effect scope for the active cel track. 0 = frame and shared, 1 = frame only, 2 = shared only. */
+    fun celSetEffectScope(scope: Int) {
+        val (m, cell) = activeCel() ?: return
+        if (_playing.value || isLockedId(m.id)) return
+        val frameSkip = scope == 2
+        val sharedSkip = scope == 1
+        val nextCell = cell.copy(layers = CelStack.normalized(CelStack.effective(cell).map { it.copy(skipEffects = frameSkip) }))
+        val next = m.copy(
+            cells = m.cells.map { if (it.start == cell.start) nextCell else it },
+            celLayers = m.celLayers.map { it.copy(skipEffects = sharedSkip) }
+        )
+        if (next == m) return
+        checkpoint("cel-effect-scope:${m.id}:${cell.start}", force = true)
+        media[media.indexOfFirst { it.id == m.id }] = next
+        rebuildLayers()
+        syncCelLayers()
+        pushScene()
+        markDirty()
     }
 
     fun celGroup(ids: Set<Int>, ungroup: Boolean = false) {

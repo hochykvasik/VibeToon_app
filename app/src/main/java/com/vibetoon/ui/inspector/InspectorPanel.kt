@@ -173,6 +173,12 @@ private fun EffectsTab(vm: MainViewModel) {
                     }
                 }
             }
+            Text("Область эффектов покадровки", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(0) }) { Text("Кадры и общие") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(1) }) { Text("Только кадры") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(2) }) { Text("Только общие") }
+            }
         }
         boneStrength?.let { s ->
             TurbSlider("Strength кости (вес при скининге)", s, 0f..1f, "%.2f".format(s)) { vm.setBoneStrength(it) }

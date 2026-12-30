@@ -756,7 +756,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 if (timelineOpen) {
                                     val density = androidx.compose.ui.platform.LocalDensity.current
                                     Box(
-                                        Modifier.fillMaxWidth().height(18.dp)
+                                        Modifier.fillMaxWidth().height(18.dp).zIndex(20f)
                                             .background(MaterialTheme.colorScheme.surface)
                                             .pointerInput(Unit) {
                                                 detectVerticalDragGestures(
