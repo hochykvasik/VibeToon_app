@@ -17447,10 +17447,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     rasterTransactionGate.run {
                         val budget = com.vibetoon.data.RasterMemory.available(getApplication())
                         val withinSize = selectionOperation != null || gesture != null || warp != null || withContext(Dispatchers.Default) {
-                            com.vibetoon.domain.raster.ExpandedSelectionMove.plan(s.w, s.h, s.mask, dx, dy, Long.MAX_VALUE) != null
+                            com.vibetoon.domain.raster.ExpandedSelectionMove.planExpanded(s.w, s.h, s.mask, dx, dy, Long.MAX_VALUE) != null
                         }
                         val plan = if (selectionOperation == null && gesture == null && warp == null && withinSize) withContext(Dispatchers.Default) {
-                            com.vibetoon.domain.raster.ExpandedSelectionMove.plan(s.w, s.h, s.mask, dx, dy, budget)
+                            com.vibetoon.domain.raster.ExpandedSelectionMove.planExpanded(s.w, s.h, s.mask, dx, dy, budget)
                         } else null
                         // Компактный путь может поместиться и тогда, когда обычный план слишком затратен.
                         // Перед чтением полной GL-текстуры оставляем запас на неё и полный Undo.
@@ -17468,8 +17468,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 if (warp != null) com.vibetoon.domain.raster.SelectionWarp.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, warp, budget)
                                 else if (gesture != null) com.vibetoon.domain.raster.FreeSelectionTransform.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, gesture, budget)
                                 else if (selectionOperation != null) com.vibetoon.domain.raster.SelectionMirror.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, selectionOperation, budget)
-                                else if (plan != null) com.vibetoon.domain.raster.ExpandedLayerSnapshot.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy, budget)
-                                else com.vibetoon.domain.raster.ExpandedLayerSnapshot.prepareTrimmed(src, lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy, budget)
+                                else if (plan != null) com.vibetoon.domain.raster.ExpandedLayerSnapshot.prepareExpanded(src, lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy, budget)
+                                else com.vibetoon.domain.raster.ExpandedLayerSnapshot.prepareTrimmedExpanded(src, lp.bytes, 8, lp.w, lp.h, s.mask, dx, dy, budget)
                             }
                         } catch (_: OutOfMemoryError) { null }
                         // 0.3.9: мягкий край выделения переезжает вместе с пикселями (сдвиг - по рамкам масок до и после)
