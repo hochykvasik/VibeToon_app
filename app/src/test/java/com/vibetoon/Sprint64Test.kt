@@ -386,6 +386,19 @@ class Sprint64Test {
         assertFalse("обычный слой без показанного рисунка", CellSync.needsResync(emptyList(), 0, "m.png", null, "m.png"))
     }
 
+    @Test fun uploadPublishesShownOnlyForStillCurrentDrawing() {
+        val cells = listOf(FrameCell(0, "a.png"), FrameCell(2, "b.png"))
+        // загрузка легла вовремя: нужный рисунок текущего кадра тот же - публикация разрешена
+        assertTrue(CellSync.publishable("a.png", FrameMath.shownFile(cells, 0, "a.png", null)))
+        // быстрый туда-сюда: пока грузился a.png, плейхед уже на кадре с b.png - «показан» не публикуем,
+        // иначе следующий updateCells пропустит подмену b.png и кадр останется пустым/чужим
+        assertFalse(CellSync.publishable("a.png", FrameMath.shownFile(cells, 3, "a.png", null)))
+        // тот же кадр, но Undo «+ Кадр» убрал рисунок: целевой теперь a.png вместо загруженного b.png
+        assertFalse(CellSync.publishable("b.png", FrameMath.shownFile(listOf(FrameCell(0, "a.png")), 2, "a.png", null)))
+        assertFalse("ничего не загружено - публиковать нечего", CellSync.publishable(null, "a.png"))
+        assertFalse("нет целевого рисунка", CellSync.publishable("a.png", null))
+    }
+
     @Test fun patchesGoOnlyIntoTheirOwnDrawing() {
         assertTrue(CellSync.patchAllowed("a.png", "a.png", swapping = false))
         assertFalse("в текстуре другой рисунок", CellSync.patchAllowed("a.png", "b.png", swapping = false))

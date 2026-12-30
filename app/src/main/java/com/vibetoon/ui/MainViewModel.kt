@@ -5646,7 +5646,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val cacheable = _playing.value && _editingSymbol.value == null && pushForFrame
         if (_playing.value && !pushForFrame) playScenes.clear()
         if (!pushForFrame) formInstancesMemo = null   // 0.5.0: состояние сменилось - список экземпляров заново
-        val cached = if (cacheable) playScenes.get(_frame.value)?.shallowCopy() else null
+        // Кэш сцен Play годен только пока cel-слоты содержат файлы именно этого кадра: слоты переиспользуются
+        // между кадрами, и готовая сцена с чужим содержимым слота показала бы призрачный покрас соседнего кадра.
+        val cached = if (cacheable && celReadyForFrame(_frame.value)) playScenes.get(_frame.value)?.shallowCopy() else null
         val sc0 = cached ?: try { buildEditorScene() } catch (e: RuntimeException) {
             Log.e("VT/Scene", "scene build failed", e)
             _state.value = UiState.Message("Кадр не обновлён: ошибка построения сцены")
@@ -9566,10 +9568,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ghosts = list
         val pid = projectId ?: return
         val requestFrame = _frame.value
-        // Актуальность запроса: поколение гейта + тот же кадр + тот же проект. Проверяется перед декодом,
-        // перед upload из фонового потока и перед итоговым показом - устаревший призрак не публикуется.
+        val requestGen = frameSwitchGen.get()
+        // Актуальность запроса: поколение гейта + поколение переключений кадра + тот же кадр и проект.
+        // Проверяется перед декодом, перед upload из фонового потока и перед итоговым показом.
         fun stillCurrent(): Boolean =
-            onionTaskGate.isCurrent(requestToken) && _frame.value == requestFrame && projectId == pid
+            onionTaskGate.isCurrent(requestToken) && frameSwitchGen.get() == requestGen && _frame.value == requestFrame && projectId == pid
         val playing = _playing.value
         val need = list.filter {
             com.vibetoon.domain.project.OnionPlayback.needsUpload(playing, it.live, ghostShown[it.id], it.file) ||
@@ -9873,6 +9876,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (rid < 0) continue
                 live += rid
                 celWanted[rid] = l.file
+                // Слот переиспользуется между кадрами: GL-миниатюра в thumbs[rid] - от прошлого файла этого слота.
+                // Пока грузится свой файл, чужую миниатюру не показываем (призрачный покрас в превью и панели).
+                if (celRenderFiles[rid] != l.file) thumbs.remove(rid)
                 // давность: текущий кадр - самые свежие (в конце LinkedHashMap)
                 celLru.remove(rid)
                 celLru[rid] = size?.let { it[0].toLong() * it[1] * 4L } ?: 0L
@@ -10016,14 +10022,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             return@launch
                         }
                     }
-                    // обычный слой (без кадров) дальше рисуется в свой файл: запись о показанном кадре не нужна
-                    if (plain) cellShown.remove(m.id) else cellShown[m.id] = actFile
-                    // 0.5.0: после паузы полный рисунок лёг в текстуру слоя - рисунок Play больше не подставляется
-                    if (!_playing.value && cellShown[m.id] == FrameMath.active(m.cells, _frame.value)?.file && playCellHold.remove(m.id)) refreshFormAliases()
-                    // спринт 64: размер текстуры - размер показанного рисунка (кисть, выделение и перенос считают по нему)
-                    paintSizes[m.id] = intArrayOf(cellW, cellH)
-                    invalidateThumb(m.id)
-                    RenderHost.view?.requestRender()
+                    // Кадр ушёл дальше, пока шла загрузка/проверка: «показан» для устаревшего файла не публикуем -
+                    // запись cellShown соврала бы следующему updateCells (пропустит подмену, кадр останется пустым).
+                    // Сверка после finally (needsResync) сразу подменит актуальный кадр.
+                    var publishBlocked = false
+                    if (!plain) {
+                        val nm = media.firstOrNull { it.id == m.id }
+                        val targetNow = nm?.let { FrameMath.shownFile(it.cells, _frame.value, it.file, cellShown[it.id]) }
+                        if (!com.vibetoon.domain.project.CellSync.publishable(actFile, targetNow)) publishBlocked = true
+                    }
+                    if (!publishBlocked) {
+                        // обычный слой (без кадров) дальше рисуется в свой файл: запись о показанном кадре не нужна
+                        if (plain) cellShown.remove(m.id) else cellShown[m.id] = actFile
+                        // 0.5.0: после паузы полный рисунок лёг в текстуру слоя - рисунок Play больше не подставляется
+                        if (!_playing.value && cellShown[m.id] == FrameMath.active(m.cells, _frame.value)?.file && playCellHold.remove(m.id)) refreshFormAliases()
+                        // спринт 64: размер текстуры - размер показанного рисунка (кисть, выделение и перенос считают по нему)
+                        paintSizes[m.id] = intArrayOf(cellW, cellH)
+                        invalidateThumb(m.id)
+                        RenderHost.view?.requestRender()
+                    }
                 } catch (t: kotlinx.coroutines.CancellationException) {
                     throw t
                 } catch (t: Throwable) {
@@ -10082,6 +10099,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // 0.3.3: при протяжке плейхеда - и позади (быстро туда-обратно рисунок уже в памяти), при Play - только вперёд
             val behind = com.vibetoon.domain.perf.CellCachePolicy.behindDepth(depth, _playing.value)
             for (name in com.vibetoon.domain.perf.CellCachePolicy.prefetchAround(m.cells, f, dir, depth, behind, _loop.value)) files += projects.fileOf(pid, name)
+            // Cel-файлы соседних кадров - в тот же декод-кэш: быстрое туда-сюда не декодирует их заново,
+            // а слоты после загрузки всё равно сверяются по файлу (celRenderFiles), перепутать кадры нельзя.
+            val sorted = m.cells.sortedBy { it.start }
+            val at = sorted.indexOf(FrameMath.active(sorted, f))
+            if (at >= 0) for (i in (at - 2)..(at + 2)) {
+                val c = sorted.getOrNull(i) ?: continue
+                for (l in CelTrackStack.effective(m.celLayers, c)) {
+                    if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
+                    files += projects.fileOf(pid, l.file)
+                }
+            }
         }
         cellCache.prefetch(files)
     }
@@ -17189,15 +17217,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val celAtFill = celFiles[id]?.let { (owner, _) ->
             celCopiesNow().firstOrNull { it.id == id && it.owner == owner }?.let { Triple(it.owner, it.layer.id, it.layer.file) }
         }
+        // Снимок файлов cel-слоёв на момент касания: GL-слот переиспользуется между кадрами, читать его можно
+        // только пока в нём лежит файл именно этого снимка - иначе барьер/контур считаются по чужому кадру.
+        val celFilesAtTap = celCopiesNow().associateTo(HashMap<Int, String>()) { it.id to it.layer.file }
+        celFiles[id]?.let { celFilesAtTap[id] = it.second }
+        ref?.let { r -> celFiles[r]?.let { celFilesAtTap[r] = it.second } }
+        fun celStillCurrent(rid: Int): Boolean {
+            val f = celFilesAtTap[rid] ?: return true
+            return _frame.value == frame && projectId == pidAtFill && celRenderFiles[rid] == f
+        }
         val refs = if (ref != null) emptyList<Int>() else fillReferenceIds(id)
         viewModelScope.launch {
             try {
+                if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
                 val lines = ByteArray(lp.w * lp.h)
                 if (ref == null) withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.addBarrier(lines, lp.bytes, 8, lp.w, lp.h, px, py, fp.threshold) }
                 else {
                     // 0.7.3: контур - только слой контура, в пикселях активного слоя (другая рамка - пересчёт через холст)
+                    if (!celStillCurrent(ref)) { _state.value = UiState.Message("Слой контура ещё загружается: коснитесь ещё раз"); return@launch }
                     val rp = readLayer(ref) ?: run { _state.value = UiState.Message("Слой контура ещё загружается: коснитесь ещё раз"); return@launch }
                     val tq = refQuads?.first; val rq = refQuads?.second
                     val ok = withContext(Dispatchers.Default) {
@@ -17216,6 +17255,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 var used = 1
                 for (rid in refs) {
                     if (rid == id) continue
+                    // Слот образца успел переключиться на другой кадр - барьер по чужому рисунку не строим.
+                    if (!celStillCurrent(rid)) { _state.value = UiState.Message("Кадр сменился во время операции: пиксели не изменены"); return@launch }
                     val rp = readLayer(rid) ?: continue
                     if (rp.w != lp.w || rp.h != lp.h) continue
                     withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.addBarrier(lines, rp.bytes, 8, rp.w, rp.h, px, py, fp.threshold) }
@@ -19979,6 +20020,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     private val thumbJobs = java.util.concurrent.ConcurrentHashMap<Int, kotlinx.coroutines.Job>()
+
+    /** Поколение переключений кадра: загрузка/публикация результата знает, что кадр уже ушёл дальше. */
+    private val frameSwitchGen = java.util.concurrent.atomic.AtomicLong(0L)
 
     /** 0.5.9: время последнего шага протяжки плейхеда ([scrubTo]); 0 - протяжки не было. */
     private var scrubMoveAt = 0L
@@ -25114,6 +25158,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val r = activeRange()
         val f = if (r != null) frame.coerceIn(r.start, r.end - 1) else frame.coerceIn(0, _animation.value.settings.durationFrames - 1)
         if (f == _frame.value) return
+        frameSwitchGen.incrementAndGet()   // все загрузки/публикации прошлого кадра отныне устарели
         val t0 = if (com.vibetoon.render.RenderMetrics.enabled) System.nanoTime() else 0L
         cancelPendingLasso()
         // 0.8.33: рамка выделения покадрового слоя - по рисунку ЭТОГО кадра: другой рисунок на новом кадре - рамка снимается
