@@ -15639,6 +15639,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.5.3: запись мазка Liquify не делает его рабочий буфер устаревшим (пиксели в буфере те же)
         if (op.fromLiquify) liqKey = com.vibetoon.domain.anim.LiquifySource.afterOwnEdit(liqKey, op.layerId, g0, liqGenOf(op.layerId))
         paintDirty += op.layerId
+        if (op.layerId !in celFiles && op.layerId !in everEdited) pushEvictable()
         markDirty()
     }
 
@@ -15782,18 +15783,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val file = paintFile(pid, id) ?: return fail(permanent, "no-layer-file")
         // спринт 41: при свёрнутом приложении - пиксели, прочитанные до паузы; иначе чтение без ожидания 4 с
-        suspend fun readPixels(): ByteArray? = if (view.surfacePaused) null else kotlinx.coroutines.withTimeoutOrNull(4000) {
+        suspend fun readPixels(afterUploads: Boolean): ByteArray? = kotlinx.coroutines.withTimeoutOrNull(4000) {
             kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c ->
-                view.layerPixels(id) { if (c.isActive) c.resumeWith(Result.success(it)) }
+                if (afterUploads) view.textureAfterUploads(id) { size ->
+                    if (c.isActive) {
+                        val ready = size != null && !RenderNative.uploadPendingFor(id)
+                        c.resumeWith(Result.success(if (ready) view.layerPixelsNow(id) else null))
+                    }
+                } else view.layerPixels(id) { if (c.isActive) c.resumeWith(Result.success(it)) }
             }
         }
         // queueEvent may precede the render pass which drains pending texture uploads.
-        val bytes = pauseCapture.remove(id) ?: readPixels() ?: run {
-            if (view.surfacePaused || projectId != pid) return@run null
-            view.requestRender()
-            delay(64L)
-            if (projectId == pid && paintFile(pid, id) == file) readPixels() else null
+        val bytes = pauseCapture.remove(id) ?: if (view.surfacePaused) null else {
+            val pending = RenderNative.uploadPendingFor(id)
+            readPixels(pending) ?: if (!pending && !view.surfacePaused && projectId == pid) readPixels(true) else null
         }
+        if (projectId != pid || paintFile(pid, id) != file) return fail(transient, "target-changed-during-read")
         if (bytes == null || bytes.size <= 8) return fail(transient, if (view.surfacePaused) "surface-paused" else "pixels-unavailable")
         val original = media.firstOrNull { it.id == id }
         val versioned = original != null && original.kind == MediaKind.IMAGE && original.cells.isEmpty() &&
