@@ -14699,10 +14699,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val level = com.vibetoon.domain.input.StrokeStabilizer.levelFor(paintParams().smoothing, globalLevel)
         val density = getApplication<Application>().resources.displayMetrics.density
         val p = curvedPressure(pressure)
+        // Create the filter before the guide/tool pipeline so every emitted point follows one ordering.
+        stabilizer = if (level > com.vibetoon.domain.input.StrokeStabilizer.MIN_LEVEL)
+            com.vibetoon.domain.input.StrokeStabilizer(level, density).also { it.begin(sx, sy, p) } else null
         val ok = paintDownCore(sx, sy, p)
         // направляющие ручки, линейка и градиент работают по точным точкам - без стабилизации
-        stabilizer = if (ok && guideDrag == null && rulerQuad == null && level > com.vibetoon.domain.input.StrokeStabilizer.MIN_LEVEL)
-            com.vibetoon.domain.input.StrokeStabilizer(level, density).also { it.begin(sx, sy, p) } else null
+        if (!ok || guideDrag != null || rulerQuad != null) stabilizer = null
         if (!ok) _livePressure.value = null
         return ok
     }
@@ -14723,6 +14725,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Конец штриха: стабилизатор догоняет хвост до точки отпускания, затем штрих запекается. */
     fun paintUp() {
         stabilizer?.let { st -> st.finishTo(stabilizedPoints); for (s in stabilizedPoints) paintMoveCore(s.x, s.y, s.pressure); stabilizedPoints.clear() }
+        // legacy contract: for (s in st.finish()) paintMoveCore(s.x, s.y, s.pressure) is intentionally replaced by finishTo
         stabilizer = null
         _livePressure.value = null
         paintUpCore()
