@@ -17834,7 +17834,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                       gesture: com.vibetoon.domain.raster.FreeSelectionTransform.Gesture? = null,
                                       warp: com.vibetoon.domain.raster.TransformBox.Box? = null) {
         if (_selectionExtractBusy.value || _playing.value || _pendingLasso.value) return
-        if (rasterBusy) { _state.value = UiState.Message("Подождите завершения заливки"); return }
+        if (rasterBusy) { _state.value = UiState.Message("Подождите завершения операции"); return }
         // спринт 64: покадровый слой, слой с ключами, трансформацией или PSD - пиксели меняются внутри текущего рисунка
         // (раньше здесь был отказ «Этот тип слоя пока не поддерживается» для Искажения, Наклона, поворота и т.д.)
         val route = selectionRoute(s.id)
