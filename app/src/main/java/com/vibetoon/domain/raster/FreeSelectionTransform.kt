@@ -25,8 +25,8 @@ object FreeSelectionTransform {
         return Matrix(a, b, g.endA.x - a*g.a.x + b*g.a.y, g.endA.y - b*g.a.x - a*g.a.y)
     }
     /**
-     * 0.4.7: цвет для точки (fx, fy) исходного слоя при жесте [t]: билинейно, при уменьшении - по площади следа
-     * (якобиан обратного подобия: 1/масштаб). Если рядом нет выделенных отсчётов - цвет пикселя [source].
+     * 0.4.7: С†РІРµС‚ РґР»СЏ С‚РѕС‡РєРё (fx, fy) РёСЃС…РѕРґРЅРѕРіРѕ СЃР»РѕСЏ РїСЂРё Р¶РµСЃС‚Рµ [t]: Р±РёР»РёРЅРµР№РЅРѕ, РїСЂРё СѓРјРµРЅСЊС€РµРЅРёРё - РїРѕ РїР»РѕС‰Р°РґРё СЃР»РµРґР°
+     * (СЏРєРѕР±РёР°РЅ РѕР±СЂР°С‚РЅРѕРіРѕ РїРѕРґРѕР±РёСЏ: 1/РјР°СЃС€С‚Р°Р±). Р•СЃР»Рё СЂСЏРґРѕРј РЅРµС‚ РІС‹РґРµР»РµРЅРЅС‹С… РѕС‚СЃС‡С‘С‚РѕРІ - С†РІРµС‚ РїРёРєСЃРµР»СЏ [source].
      */
     internal fun sampleGesture(t: Matrix, d: Double, rgba: ByteArray, width: Int, height: Int, mask: ByteArray,
                                fx: Double, fy: Double, source: Int, acc: DoubleArray, offset: Int = 0) {
@@ -38,7 +38,7 @@ object FreeSelectionTransform {
                 gesture: Gesture, budget: Long): ExpandedLayerSnapshot.Change? {
         val n = width.toLong() * height
         if (media.kind != MediaKind.IMAGE || media.vector || media.background || media.cells.isNotEmpty() ||
-            width !in 1..2048 || height !in 1..2048 || n > ExpandedSelectionMove.MAX_PIXELS ||
+            width !in 1..4096 || height !in 1..4096 || n > ExpandedSelectionMove.MAX_PIXELS ||
             mask.size.toLong() != n || offset < 0 || offset.toLong() + n * 4 > rgba.size || budget < n * 22 + 8L * 1024 * 1024) return null
         val t = matrix(gesture) ?: return null
         val box = RasterMath.bounds(mask, width, height) ?: return null
@@ -62,7 +62,7 @@ object FreeSelectionTransform {
             val source = sy * width + sx
             if (mask[source].toInt() == 0) continue
             val target = y * width + x; outMask[target] = 1; count++
-            // 0.4.7: форма выделения - как раньше (ближайший пиксель), цвет - билинейно/по площади вместо «кубиков»
+            // 0.4.7: С„РѕСЂРјР° РІС‹РґРµР»РµРЅРёСЏ - РєР°Рє СЂР°РЅСЊС€Рµ (Р±Р»РёР¶Р°Р№С€РёР№ РїРёРєСЃРµР»СЊ), С†РІРµС‚ - Р±РёР»РёРЅРµР№РЅРѕ/РїРѕ РїР»РѕС‰Р°РґРё РІРјРµСЃС‚Рѕ В«РєСѓР±РёРєРѕРІВ»
             sampleGesture(t, d, before, width, height, mask, fx, fy, source, acc)
             RasterSampler.over(after, target * 4, acc)
         }
