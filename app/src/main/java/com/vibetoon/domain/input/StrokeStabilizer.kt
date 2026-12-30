@@ -147,7 +147,7 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
 
         /** Уровень для штриха: своё значение кисти 1..10, иначе общий уровень из настроек (зажатый в 1..10). */
         fun levelFor(brushSmoothing: Int, globalLevel: Int): Int =
-            if (brushSmoothing in MIN_LEVEL..MAX_LEVEL) brushSmoothing else globalLevel.coerceIn(MIN_LEVEL, MAX_LEVEL)
+            if (brushSmoothing in 0..MAX_LEVEL) brushSmoothing else globalLevel.coerceIn(0, MAX_LEVEL)
         const val ROPE_DP_PER_LEVEL = 1.2f
         const val MIN_ALPHA = 0.2f
         const val STEP_DP = 2f

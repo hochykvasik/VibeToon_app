@@ -232,10 +232,10 @@ fun StylusSettingsSection(st: AppSettings) {
         }
         Text("Толщина - наклонённое перо рисует шире; Штриховка - шире и прозрачнее, как карандаш боком; Плоское перо - штамп сплющивается и поворачивается по направлению пера. Действует на кисть, ластик и векторные кисти, кроме «Ровная»", fontSize = 11.sp, color = muted)
 
-        Text("Стабилизация: ${st.stabilization}", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text("Стабилизация: ${st.stabilization} (0 = выкл, 1–10)", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val stabDesc = L("Стабилизация")
         Slider(
-            value = st.stabilization.toFloat(), valueRange = StrokeStabilizer.MIN_LEVEL.toFloat()..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 8,
+            value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
             onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = stabDesc }
@@ -338,10 +338,10 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (showStabilizer) {
-            Text("Стабилизация: ${st.stabilization}", fontSize = 13.sp)
+            Text("Стабилизация: ${st.stabilization} (0 = выкл, 1–10)", fontSize = 13.sp)
             val stabDesc = L("Стабилизация")
             Slider(
-                value = st.stabilization.toFloat(), valueRange = StrokeStabilizer.MIN_LEVEL.toFloat()..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 8,
+                value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
                 onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
                 onValueChangeFinished = { st.saveStylus() },
                 modifier = Modifier.semantics { contentDescription = stabDesc }
