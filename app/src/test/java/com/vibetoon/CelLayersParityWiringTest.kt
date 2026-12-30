@@ -33,4 +33,24 @@ class CelLayersParityWiringTest {
         assertTrue(vm.contains("CelStack.rekeyDuplicate"))
         assertTrue(stack.contains("fun rekeyDuplicate"))
     }
+
+    @Test fun celScrubFixesStayWired() {
+        val vm = source("java/com/vibetoon/ui/MainViewModel.kt")
+        val tab = source("java/com/vibetoon/ui/shell/CelLayersTab.kt")
+        listOf(
+            "fun celTexture(owner: Int, layerId: Int",
+            "CelRender.id(owner, layerId)",
+            "fun celReadyForFrame",
+            "if (!celReadyForFrame(f)) return",
+            "fun stillCurrent()",
+            "FrameMath.visible(m.cells, f, duration())",
+            "FillReference.orderedRefs",
+            "celStale"
+        ).forEach { assertTrue(it, vm.contains(it)) }
+        assertTrue("playScenes evict", vm.contains("playScenes.clear()   // собранные сцены Play"))
+        assertTrue("no descending cel ids", !vm.contains("PadDef.BONE_START - 1 - celIds.size"))
+        assertTrue("tab uses COMMON_BASE_ID", tab.contains("CelTrackStack.COMMON_BASE_ID"))
+        assertTrue("tab has no literal 128 id checks", !tab.contains(">= 128") && !tab.contains("< 128") && !tab.contains("- 128"))
+    }
+
 }

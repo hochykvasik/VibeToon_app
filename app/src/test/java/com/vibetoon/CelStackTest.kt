@@ -238,4 +238,22 @@ class CelStackTest {
         assertEquals(listOf(0, 2), CelStack.effective(cell).map { it.id })
         assertEquals(0.5f, CelStack.effective(cell)[1].opacity, 1e-6f)
     }
+
+    @Test fun localIdsAtOrAboveSharedRangeAreDroppedOnNormalize() {
+        val out = CelStack.normalized(listOf(
+            CelLayer(0),
+            CelLayer(127, "assets/top.png"),
+            CelLayer(128, "assets/shared-looking.png"),
+            CelLayer(255, "assets/max.png"),
+            CelLayer(256, "assets/overflow.png")
+        ))
+        assertEquals(listOf(0, 127), out.map { it.id })
+    }
+
+    @Test fun nextIdStaysInsideLocalRange() {
+        val layers = (0..5).map { CelLayer(it, if (it == 0) "" else "assets/$it.png") }
+        assertEquals(6, CelStack.nextId(layers))
+        assertTrue(CelStack.nextId(layers) <= CelStack.MAX_LOCAL_ID)
+    }
+
 }

@@ -108,4 +108,31 @@ class CelTrackLayersTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test fun sharedRawIdsAbove126AreDropped() {
+        val out = CelTrackStack.normalized(listOf(
+            CelTrackLayer(126, "assets/s.png"),
+            CelTrackLayer(127, "assets/t.png"),
+            CelTrackLayer(300, "assets/u.png")
+        ))
+        assertEquals(listOf(126), out.map { it.id })
+        assertEquals(254, out.single().asLayer().id)
+    }
+
+    @Test fun onionGateCancelInvalidatesTokens() {
+        val gate = OnionTaskGate()
+        val a = gate.next(); val b = gate.next()
+        assertFalse(gate.isCurrent(a)); assertTrue(gate.isCurrent(b))
+        gate.cancel()
+        assertFalse(gate.isCurrent(b))
+    }
+
+    @Test fun onionGateTokensAreUniqueUnderConcurrency() {
+        val gate = OnionTaskGate()
+        val tokens = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+        val threads = (1..8).map { Thread { repeat(250) { tokens.add(gate.next()) } } }
+        threads.forEach { it.start() }; threads.forEach { it.join() }
+        assertEquals(2000, tokens.size)
+    }
+
 }

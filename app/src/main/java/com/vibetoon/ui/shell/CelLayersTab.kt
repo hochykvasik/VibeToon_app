@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.vibetoon.domain.project.BlendMode
 import com.vibetoon.domain.project.CelLayer
 import com.vibetoon.domain.project.CelStack
+import com.vibetoon.domain.project.CelTrackStack
 import com.vibetoon.ui.MainViewModel
 import com.vibetoon.ui.i18n.L
 import com.vibetoon.ui.i18n.Text
@@ -73,7 +74,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
     var rename by remember(cel.layerId, cel.frame) { mutableStateOf<Pair<Int, Boolean>?>(null) }
     var folded by remember(cel.layerId, cel.frame) { mutableStateOf(emptySet<Pair<Boolean, Int>>()) }
     var folderMenu by remember(cel.layerId, cel.frame) { mutableStateOf<Int?>(null) }
-    fun folderKey(l: CelLayer) = (l.id >= 128) to l.group
+    fun folderKey(l: CelLayer) = (l.id >= CelTrackStack.COMMON_BASE_ID) to l.group
     val folders = rows.filter { it.group > 0 }.groupBy(::folderKey)
     val entries = buildList<Pair<CelLayer, Boolean>> {
         for (row in rows) {
@@ -182,7 +183,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                                     val delta = (-dragY / step).roundToInt()
                                     dragY = 0f
                                     if (delta != 0) {
-                                        val dest = entries.getOrNull(index - delta)?.takeIf { (it.first.id >= 128) == key.first }
+                                        val dest = entries.getOrNull(index - delta)?.takeIf { (it.first.id >= CelTrackStack.COMMON_BASE_ID) == key.first }
                                         vm.dropCel(row.id, dest?.first?.id, delta > 0, dest?.second == true)
                                     }
                                 },
@@ -202,7 +203,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                 }
                 DropdownMenu(actions == row.id && !playing, { actions = null }) {
                     DropdownMenuItem(text = { Text("Переименовать") }, onClick = { actions = null; rename = row.id to false })
-                    if (row.id < 128 && destinations.isNotEmpty()) DropdownMenuItem(
+                    if (row.id < CelTrackStack.COMMON_BASE_ID && destinations.isNotEmpty()) DropdownMenuItem(
                         text = { Text("Копировать слои на выбранные кадры") },
                         onClick = { actions = null; vm.copyCelLayersToFrames(picked, destinations) })
                     DropdownMenuItem(text = { Text("Выбрать несколько") }, onClick = {
@@ -210,9 +211,9 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                         actions = null
                     })
                         DropdownMenuItem(text = { Text(if (row.clip) "Обтравка: вкл" else "Обтравка: выкл") },
-                            onClick = { if (row.id >= 128) vm.celSetSharedLayer(row.id - 128, clip = !row.clip) else vm.celSetLayer(row.id, clip = !row.clip); actions = null })
+                            onClick = { if (row.id >= CelTrackStack.COMMON_BASE_ID) vm.celSetSharedLayer(row.id - CelTrackStack.COMMON_BASE_ID, clip = !row.clip) else vm.celSetLayer(row.id, clip = !row.clip); actions = null })
                     DropdownMenuItem(text = { Text(if (row.skipEffects) "Применять эффекты" else "Не применять эффекты") },
-                        onClick = { if (row.id >= 128) vm.celSetSharedLayerEffects(row.id - 128, !row.skipEffects) else vm.celSetLayer(row.id, skipEffects = !row.skipEffects); actions = null })
+                        onClick = { if (row.id >= CelTrackStack.COMMON_BASE_ID) vm.celSetSharedLayerEffects(row.id - CelTrackStack.COMMON_BASE_ID, !row.skipEffects) else vm.celSetLayer(row.id, skipEffects = !row.skipEffects); actions = null })
                         DropdownMenuItem(text = { Text("Группа") }, enabled = picked.size > 1,
                             onClick = { vm.celGroup(picked); actions = null })
                         DropdownMenuItem(text = { Text("Разгруппировать") }, enabled = row.group > 0,

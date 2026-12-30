@@ -90,9 +90,9 @@ object OnionPlayback {
      * (или [ghostFile] совпадает с целевым рисунком [ownerTargetFile]), призрак временно скрывается, чтобы не рисовать
      * один и тот же кадр дважды поверх себя.
      */
-    fun duplicatesOwner(ghostFile: String, ownerShownFile: String?, ownerTargetFile: String?): Boolean {
+    fun duplicatesOwner(ghostFile: String, ownerShownFile: String?, ownerTargetFile: String?, vararg extraShownFiles: String?): Boolean {
         if (ghostFile.isEmpty() || ghostFile.startsWith("live:")) return false
-        return ghostFile == ownerShownFile || ghostFile == ownerTargetFile
+        return ghostFile == ownerShownFile || ghostFile == ownerTargetFile || extraShownFiles.any { it == ghostFile }
     }
 
     /**
