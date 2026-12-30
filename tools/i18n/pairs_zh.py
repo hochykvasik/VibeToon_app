@@ -4231,7 +4231,10 @@ Size spread, %|大小差异，%
 Loading symbols: {}%|加载符号：{}%
 To all frames of layer|应用到图层的所有帧
 Whole timeline|整个时间线
-"""
+
+Frame layer {}|帧图层 {}
+The effect group was applied to the entire frame timeline|效果组已应用到整个帧时间线
+The effect group was applied to the whole frame|效果组已应用到整个帧合成"""
 ZH_BY_RU = r"""
 Слои кадра|帧图层
 Откройте вкладку «Кадр» между «Слои» и «Свойства». Она видна только у покадрового слоя на существующем кадре. Здесь можно менять видимость, порядок, Clip, Blend и непрозрачность изолированных слоёв кадра; общие слои трека применяются ко всем кадрам.|打开“帧”标签，它位于“图层”和“属性”之间。只有在逐帧图层的有效帧上才会显示。这里可以修改帧内独立图层的可见性、顺序、Clip、Blend 和不透明度；轨道公共图层会应用到每一帧。
