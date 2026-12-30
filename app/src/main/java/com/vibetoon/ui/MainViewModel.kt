@@ -9885,7 +9885,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Слот в savingCels сейчас читают для записи в файл его кадра: перегрузка чужим файлом посреди
                 // чтения перезаписала бы покрас не в тот файл. Загрузка уйдёт после сохранения (syncCelLayers там).
                 if (size == null || celRenderFiles[rid] == l.file || rid in savingCels || !celLoading.add(rid)) continue
-                loadCelLayer(pid, rid, l.file, size)
+                // Загрузка держит ScenePresentFence кадра: сцена не показывается, пока текстуры его cel-слоёв не в очереди GL
+                loadCelLayer(pid, rid, l.file, size, RenderHost.presentFence.hold())
             }
         }
         // LRU по байтам: возврат к недавнему кадру не грузит текстуры заново; лишние вытесняются с самых давних
@@ -9907,7 +9908,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray) {
+    private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray, hold: com.vibetoon.domain.render.ScenePresentFence.Hold?) {
         val ticket = RenderNative.textureUploadTicket(rid)
         viewModelScope.launch {
             var shown = false
@@ -9915,18 +9916,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 shown = withContext(cellCache.dispatcher) {
                     if (celWanted[rid] != file || rid in savingCels) return@withContext false
                     val d = cellCache.load(projects.fileOf(pid, file))
-                    try {
+                    val ok = try {
                         d.bitmap.width == size[0] && d.bitmap.height == size[1] &&
                             celWanted[rid] == file && RenderNative.uploadBitmapIfCurrent(rid, d.bitmap, ticket)
                     } finally {
                         if (d.owned) d.bitmap.recycle()
                     }
+                    hold?.release()   // загрузка в очереди GL - барьер показа кадра можно отпускать
+                    ok
                 }
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
             } catch (t: Throwable) {
                 Log.w("VT/Cel", "cel layer $rid not shown: ${t.message}")
             } finally {
+                hold?.release()
                 celLoading.remove(rid)
             }
             // проект могли сменить, пока шла загрузка: текстура чужого проекта не нужна
@@ -10037,6 +10041,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val targetNow = nm?.let { FrameMath.shownFile(it.cells, _frame.value, it.file, cellShown[it.id]) }
                         if (!com.vibetoon.domain.project.CellSync.publishable(actFile, targetNow)) publishBlocked = true
                     }
+                    if (!plain) dropBox(m.id)   // текстура сменилась загрузкой: границы содержимого прежнего рисунка недействительны
                     if (!publishBlocked) {
                         // обычный слой (без кадров) дальше рисуется в свой файл: запись о показанном кадре не нужна
                         if (plain) cellShown.remove(m.id) else cellShown[m.id] = actFile
@@ -17233,6 +17238,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Transform/перенос выделения ещё меняет текстуры: барьер по промежуточным пикселям зальёт старое место.
         if (_selectionExtractBusy.value || movePending != null) { _state.value = UiState.Message("Подождите завершения операции"); return }
+        // Рамка Transform открыта: на экране живой предпросмотр по матрице, пиксели ещё старые - сначала «Применить».
+        if (selBox != null) { _state.value = UiState.Message("Подождите завершения операции"); return }
         rasterBusy = true
         val color = _brush.value.color or (0xFF shl 24)
         val readCell = cellShown[id]
@@ -17267,12 +17274,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return true
         }
         val refs = if (ref != null) emptyList<Int>() else fillReferenceIds(id)
+        val fillOwnerId = celFiles[id]?.first ?: id
         viewModelScope.launch {
             try {
                 if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // Все незаписанные патчи (в т.ч. только что применённый Transform кольца) сначала уходят в файлы
                 // и в GL-очередь: барьер по недошедшей текстуре заливал старую позицию кольца.
                 if (!flushPaintWithRetry()) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                // Владелец кадра ещё подменяется: его контур в refs будет старым/чужім - заливку не начинаем.
+                if (fillOwnerId in cellBusy) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
@@ -19999,13 +20009,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val view = RenderHost.view ?: run { thumbPending.remove(id); return }
         val size = 48
         val gen = thumbGen
+        val fgen = frameSwitchGen.get()   // поколение кадров: снимок устарел, как только плейхед ушёл дальше
         // 0.8.4: у покадрового слоя в текстуре - показанный рисунок; его плитка на таймлайне берёт эту миниатюру
         // раньше дисковой (PNG пишется только при сохранении - иначе новый/нарисованный кадр не виден до перезапуска)
         val shownRel = if (_playing.value) null else cellShown[id]?.takeIf { media.any { m -> m.id == id && m.cells.isNotEmpty() } } ?: celFiles[id]?.second
         val cellPath = shownRel?.let { rel -> projectId?.let { pid -> projects.fileOf(pid, rel).absolutePath } }
         view.layerThumb(id, size) { bytes ->
             thumbPending.remove(id)
-            if (gen != thumbGen) return@layerThumb
+            if (gen != thumbGen || fgen != frameSwitchGen.get()) return@layerThumb
             if (bytes == null || bytes.size < size * size * 4) { thumbRetry(id); return@layerThumb }
             val px = IntArray(size * size)
             for (i in px.indices) {
@@ -20016,6 +20027,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val bmp = android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888)
             bmp.isPremultiplied = true
             viewModelScope.launch {
+                if (fgen != frameSwitchGen.get()) return@launch   // кадр за время снимка ушёл дальше - снимок чужого кадра не публикуем
                 // Слот cel между запросом и ответом мог перегрузиться другим кадром: снимок не того файла
                 // класть под ключ этого файла нельзя (старые красные пятна на миниатюрах) - перезаказать позже.
                 if (id in celFiles && celRenderFiles[id] != shownRel) { thumbRetry(id); return@launch }
@@ -20213,6 +20225,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (gen == thumbGen) contentBox[id] = box
             return box
         }
+        val fileAtRead = cellShown[id] ?: celRenderFiles[id]   // рисунок, чью альфу читаем: смена за это время - без кэша
         val bytes = kotlinx.coroutines.withTimeoutOrNull(3000) {
             kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c -> view.layerAlpha(id) { if (c.isActive) c.resumeWith(Result.success(it)) } }
         }
@@ -20221,7 +20234,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val w = i32(0); val h = i32(4)
             if (w <= 0 || h <= 0 || bytes.size < 8 + w * h) NO_BOX else com.vibetoon.domain.raster.RasterMath.alphaBox(bytes, 8, w, h)
         }
-        if (gen == thumbGen) contentBox[id] = box
+        if (gen == thumbGen && fileAtRead == (cellShown[id] ?: celRenderFiles[id])) contentBox[id] = box
         return box
     }
 

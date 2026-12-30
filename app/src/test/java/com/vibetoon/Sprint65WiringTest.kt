@@ -123,4 +123,22 @@ class Sprint65WiringTest {
         assertTrue(sheetAt >= 0 && gripAt > sheetAt)
         assertTrue(shell.substring(gripAt).contains("detectVerticalDragGestures"))
     }
+
+    @Test fun chaoticMiniStripScrubAndTransformFrameRound5() {
+        // Миниатюры: снимок публикуется только в поколении кадров, на котором запрошен (хаотичное тыканье
+        // мини-полосы кадров не кладёт чужие снимки в thumbs/liveCellThumbs).
+        val thumb = body(vm, "fun requestThumb(")
+        assertTrue(thumb.contains("val fgen = frameSwitchGen.get()"))
+        assertTrue(thumb.contains("fgen != frameSwitchGen.get()"))
+        // Скраббинг: cel-загрузка кадра держит барьер показа сцены - покрас не отстаёт от лайна при смене кадра.
+        assertTrue(body(vm, "private fun syncCelLayers(").contains("RenderHost.presentFence.hold()"))
+        assertTrue(body(vm, "private fun loadCelLayer(").contains("hold?.release()"))
+        // Рамка слоя: contentBox кэшируется только для того файла рисунка, чья альфа прочитана.
+        assertTrue(body(vm, "private suspend fun ensureBox(").contains("fileAtRead"))
+        assertTrue(body(vm, "private fun updateCells(").contains("if (!plain) dropBox(m.id)"))
+        // Fill запрещён при открытой рамке Transform (live-предпросмотр, пиксели старые) и при занятом владельце кадра.
+        val fill = body(vm, "private fun fillAt(")
+        assertTrue(fill.contains("if (selBox != null)"))
+        assertTrue(fill.contains("if (fillOwnerId in cellBusy)"))
+    }
 }
