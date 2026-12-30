@@ -101,4 +101,26 @@ class Sprint65WiringTest {
         // Нижний лист считается от доступной высоты (минус таймлайн): не уезжает под таймлайн при его подъёме.
         assertTrue(text("src/main/java/com/vibetoon/ui/shell/EditorShell.kt").contains("sheetTopDp(maxHdp, sheetFrac, timelineBudget.value)"))
     }
+
+    @Test fun fillAfterTransformAndThumbGripLayoutRound4() {
+        // Fill сначала дописывает pending-патчи (Transform), барьер - по актуальным текстурам кадра;
+        // клип заливки - только выделение целевого слоя/его владельца, не чужое выделение кольца на лайне.
+        val fill = body(vm, "private fun fillAt(")
+        assertTrue(fill.contains("if (!flushPaintWithRetry())"))
+        assertTrue(fill.contains("sel?.id == celFiles[id]?.first"))
+        // Живая миниатюра cel-файла не сбрасывается записью на диск, пока файл в текстуре слота;
+        // загрузка слота переиспользует готовую живую миниатюру без нового GL-снимка (нет мигания при скраббинге).
+        assertTrue(body(vm, "private fun liveThumbDiskChanged(").contains("celRenderFiles.values.any"))
+        assertTrue(body(vm, "private fun loadCelLayer(").contains("val liveThumb = liveCellThumbs.get(projects.fileOf(pid, file).absolutePath)"))
+        assertTrue(body(vm, "private fun loadCelLayer(").contains("if (liveThumb != null) thumbs[rid] = liveThumb"))
+        // Лист клипится по своим границам с явной высотой над таймлайном; хват таймлайна объявлен ПОСЛЕ листа
+        // в том же Box (иначе лист перекрывал его полосу и перехватывал перетаскивание).
+        val shell = text("src/main/java/com/vibetoon/ui/shell/EditorShell.kt")
+        assertTrue(shell.contains(".padding(top = sheetTop.dp, bottom = timelineBudget).clipToBounds()"))
+        assertTrue(shell.contains("Modifier.height((maxHdp - sheetTop - timelineBudget.value).coerceAtLeast(0f).dp)"))
+        val sheetAt = shell.indexOf("visible = rightOpen && !full && !layersCompact")
+        val gripAt = shell.indexOf("Хват таймлайна - ПОСЛЕДНИМ в родительском Box")
+        assertTrue(sheetAt >= 0 && gripAt > sheetAt)
+        assertTrue(shell.substring(gripAt).contains("detectVerticalDragGestures"))
+    }
 }
