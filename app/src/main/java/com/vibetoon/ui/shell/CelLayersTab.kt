@@ -49,6 +49,8 @@ private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<Ce
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
 fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
     val playing by vm.playing.collectAsState()
     val picked by vm.celSelection.collectAsState()
