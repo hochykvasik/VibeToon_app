@@ -49,6 +49,20 @@ class CelScrubRegressionTest {
         assertTrue(!OnionPlayback.duplicatesOwner("assets/n.png", "assets/own.png", "assets/cur.png", "assets/other.png"))
     }
 
+    @Test fun scrubbingBackAndForthDoesNotPublishStaleCell() {
+        // Живой сценарий бага «кадр 2 пустой на холсте»: загрузка рисунка кадра A завершается,
+        // когда плейхед уже на B. Публиковать показанным A нельзя - нужен повторный updateCells на B.
+        val cells = listOf(
+            com.vibetoon.domain.project.FrameCell(0, "f1.png"),
+            com.vibetoon.domain.project.FrameCell(1, "f2.png"),
+            com.vibetoon.domain.project.FrameCell(2, "f3.png"),
+        )
+        assertTrue(com.vibetoon.domain.project.CellSync.publishable("f1.png", com.vibetoon.domain.project.FrameMath.shownFile(cells, 0, "m.png", null)))
+        assertTrue(!com.vibetoon.domain.project.CellSync.publishable("f1.png", com.vibetoon.domain.project.FrameMath.shownFile(cells, 1, "m.png", null)))
+        // и обратно: вернулись на A тем же путём, публикация снова разрешена
+        assertTrue(com.vibetoon.domain.project.CellSync.publishable("f1.png", com.vibetoon.domain.project.FrameMath.shownFile(cells, 0, "m.png", null)))
+    }
+
     @Test fun fillAllLayersOrderIsNearestToTargetFirst() {
         assertEquals(listOf(12, 13, 11), FillReference.orderedRefs(listOf(10, 11, 12, 13, 14), 12, 3))
         assertEquals(listOf(10, 11), FillReference.orderedRefs(listOf(10, 11), 99, 5))
