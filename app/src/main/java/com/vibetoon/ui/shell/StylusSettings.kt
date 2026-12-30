@@ -232,7 +232,7 @@ fun StylusSettingsSection(st: AppSettings) {
         }
         Text("Толщина - наклонённое перо рисует шире; Штриховка - шире и прозрачнее, как карандаш боком; Плоское перо - штамп сплющивается и поворачивается по направлению пера. Действует на кисть, ластик и векторные кисти, кроме «Ровная»", fontSize = 11.sp, color = muted)
 
-        Text(L("Стабилизация: {} ").replace("{}", st.stabilization.toString()) + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(L("Стабилизация: {}").replace("{}", st.stabilization.toString()) + " " + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val stabDesc = L("Стабилизация")
         Slider(
             value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
@@ -338,7 +338,7 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (showStabilizer) {
-            Text(L("Стабилизация: {} ").replace("{}", st.stabilization.toString()) + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 13.sp)
+            Text(L("Стабилизация: {}").replace("{}", st.stabilization.toString()) + " " + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 13.sp)
             val stabDesc = L("Стабилизация")
             Slider(
                 value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
