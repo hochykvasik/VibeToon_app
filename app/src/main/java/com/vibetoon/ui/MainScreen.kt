@@ -258,10 +258,12 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
         kotlinx.coroutines.delay(wait)
         busyDialog = true
     }
-    if (extracting && !busyDialog) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+    // Selection moves are interactive and must keep receiving pointer events. The modal
+    // blocker is reserved for the real canvas-growth transaction only.
+    if (extracting && growing && !busyDialog) Box(Modifier.fillMaxSize().pointerInput(Unit) {
         awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
     })
-    if (extracting && busyDialog) AlertDialog(
+    if (extracting && growing && busyDialog) AlertDialog(
         onDismissRequest = {},
         title = { Text(if (growing) "Расширяем слой" else "Подготовка выделения") },
         text = { Text(if (growing) "Мазок у края холста: слой получает поле за краем, пожалуйста, подождите" else "Создаём слой, пожалуйста, подождите") },
@@ -370,8 +372,12 @@ fun StatusLine(vm: MainViewModel) {
     val symbols by vm.symbolProgress.collectAsStateWithLifecycle()
     val text = if (audioReadiness is com.vibetoon.domain.project.AudioReadiness.Preparing) "Подготовка аудио…"
         else if (opening && state !is UiState.Error) "Загрузка проекта…"   // спринт 47: не «пустой проект», пока данные не загружены
-        else if (symbols != null && state !is UiState.Error && state !is UiState.Message)
-            "Загрузка символов: ${symbols?.first}/${symbols?.second}"
+        else if (symbols != null && state !is UiState.Error && state !is UiState.Message) {
+            val done = symbols?.first ?: 0
+            val total = (symbols?.second ?: 0).coerceAtLeast(1)
+            val percent = (done * 100f / total).toInt().coerceIn(0, 99)
+            "Загрузка символов: $percent%"
+        }
         else when (val s = state) {
         UiState.Idle -> if (!vm.hasLayers) "Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью" else ""
         is UiState.Message -> com.vibetoon.ui.i18n.boneStatusMessage(s.text)

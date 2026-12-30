@@ -4310,4 +4310,6 @@
     <string name="ui_tap_select_frames_and_hold_each_draw">Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека.</string>
     <string name="ui_loading_symbols">Загрузка символов: {}/{}</string>
     <string name="ui_could_not_transform_the_selection_ch">Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.</string>
+    <string name="ui_loading_symbols_2">Загрузка символов: {}%</string>
+    <string name="ui_to_all_frames_of_layer">На все кадры слоя</string>
 </resources>

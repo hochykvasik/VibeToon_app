@@ -4310,4 +4310,6 @@
     <string name="ui_tap_select_frames_and_hold_each_draw">フレームを選択をタップし、タイムラインで各作画を長押しします。再度長押しで選択を解除します。数を確認してグループを適用します。選んだ作画は設定を共有します。現在のフレームのみ、またはトラック全体にも適用できます。</string>
     <string name="ui_loading_symbols">シンボルを読み込み中：{}/{}</string>
     <string name="ui_could_not_transform_the_selection_ch">選択範囲を変形できません。レイヤーのサイズと空きメモリを確認してください。ピクセルは変更されていません。</string>
+    <string name="ui_loading_symbols_2">シンボルを読み込み中: {}%</string>
+    <string name="ui_to_all_frames_of_layer">レイヤーの全フレーム</string>
 </resources>

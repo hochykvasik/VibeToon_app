@@ -16988,18 +16988,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = texQuad(target) ?: return out
         val hidden = hiddenIds()
         val f = _frame.value
-        for (l in layers) {
+        // A cel layer is rendered as a virtual texture and is not present in `layers`.
+        // Include the active local/shared cel textures alongside ordinary project layers so
+        // “All visible layers” uses the same line boundaries as the canvas composite.
+        val virtual = if (inCelScope) {
+            val owner = celFiles[target]?.first ?: target
+            celCopiesNow().filter { it.owner == owner }.map { it.id }
+        } else emptyList()
+        for (id in (virtual + layers.map { it.id }).distinct()) {
             if (out.size >= FILL_REFS) break
-            val id = l.id
-            if (id == target || l.kind != LayerKind.LAYER || !l.isVisible || id in hidden || id in cellBusy) continue
-            val props = layerPropsOf(id)
-            if (!props.visible || props.opacity <= 0.01f) continue
-            if (_clips.value[id]?.visibleAt(f) == false) continue
-            val m = media.firstOrNull { it.id == id }
-            if (m != null) {
-                if (m.kind != MediaKind.IMAGE || m.vector || m.background) continue
-                if (m.cells.isNotEmpty() && FrameMath.visible(m.cells, f, duration()) == null) continue
-            } else if (id >= MEDIA_ID_BASE) continue
+            if (id == target || id in hidden || id in cellBusy) continue
+            val cel = celFiles[id]?.let { pair ->
+                celCopiesNow().firstOrNull { it.id == id && it.owner == pair.first }
+            }
+            if (cel != null) {
+                if (!cel.layer.visible || cel.layer.opacity <= 0.01f) continue
+            } else {
+                val l = layers.firstOrNull { it.id == id } ?: continue
+                if (l.kind != LayerKind.LAYER || !l.isVisible) continue
+                val props = layerPropsOf(id)
+                if (!props.visible || props.opacity <= 0.01f) continue
+                if (_clips.value[id]?.visibleAt(f) == false) continue
+                val m = media.firstOrNull { it.id == id }
+                if (m != null) {
+                    if (m.kind != MediaKind.IMAGE || m.vector || m.background) continue
+                    if (m.cells.isNotEmpty() && FrameMath.visible(m.cells, f, duration()) == null) continue
+                } else if (id >= MEDIA_ID_BASE) continue
+            }
             val s = paintSizes[id] ?: run { requestPaintSize(id); null } ?: continue
             if (s[0] != size[0] || s[1] != size[1]) continue
             if (!com.vibetoon.domain.raster.FragmentClipboard.sameQuad(q, texQuad(id), 0.5f)) continue
@@ -17014,10 +17029,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun fillRefCandidates(): List<Pair<Int, String>> {
         val target = _selected.value
-        return layers.filter { l ->
+        val ordinary = layers.filter { l ->
             l.kind == LayerKind.LAYER && l.id != target && l.id < BONE_ID_BASE &&
                 (media.firstOrNull { it.id == l.id }?.let { m -> m.kind == MediaKind.IMAGE && !m.background } ?: (l.id < MEDIA_ID_BASE))
-        }.asReversed().map { it.id to it.name }   // сверху вниз, как в списке слоёв
+        }.asReversed().map { it.id to it.name }
+        if (!inCelScope) return ordinary
+        val owner = celFiles[target]?.first ?: target
+        val virtual = celCopiesNow().filter { it.owner == owner && it.id != target }
+            .asReversed().map { it.id to (it.layer.name.ifEmpty { "Слой кадра ${it.layer.id}" }) }
+        return (virtual + ordinary).distinctBy { it.first }
     }
 
     /** 0.7.3: «Слой контура» для заливки (null - снова образец «Все слои» / «Этот слой»). */
@@ -17027,14 +17047,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 0.7.3: имя выбранного «Слоя контура» (null - не выбран или слоя больше нет). */
-    fun fillRefName(): String? = _fillParams.value.refLayer.takeIf { it >= 0 }?.let { r -> layers.firstOrNull { it.id == r }?.name }
+    fun fillRefName(): String? = _fillParams.value.refLayer.takeIf { it >= 0 }?.let { r ->
+        layers.firstOrNull { it.id == r }?.name
+            ?: celFiles[r]?.let { pair -> celCopiesNow().firstOrNull { it.id == r && it.owner == pair.first }?.layer?.name }
+    }
 
     /**
      * 0.7.3: проверка «Слоя контура» [ref] для заливки слоя [target] перед чтением пикселей: null - можно, иначе текст
      * сообщения. Слоя нет (удалён) - выбор снимается; пустой промежуток покадрового слоя контура - на этом кадре контура нет.
      */
     private fun fillRefProblem(target: Int, ref: Int): String? {
-        if (layers.none { it.id == ref }) { _fillParams.value = _fillParams.value.copy(refLayer = -1); return "Слоя контура больше нет: выберите его снова" }
+        val celRef = celFiles[ref]
+        if (layers.none { it.id == ref } && celRef == null) { _fillParams.value = _fillParams.value.copy(refLayer = -1); return "Слоя контура больше нет: выберите его снова" }
         if (ref in cellBusy) return "Слой контура ещё загружается: коснитесь ещё раз"
         if (inFrameGap(ref)) return "На этом кадре у слоя контура нет рисунка"
         if (paintSizes[ref] == null) { requestPaintSize(ref); return "Слой контура ещё загружается: коснитесь ещё раз" }
@@ -20274,6 +20298,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             list.map { if (it.frameGroup == group) it.copy(cells = files) else it }
         }
         clearCellPick()
+    }
+
+    /** Applies the selected frame-effect group to the complete cel composite. Existing
+     * per-layer behavior remains available through the ordinary frame-group buttons. */
+    fun bindFrameFxGroupToComposite(all: Boolean = false, current: Boolean = false) {
+        val group = _frameFxGroup.value
+        val source = warpTarget() ?: return
+        if (group.isEmpty() || fxPlayBlocked() || isLockedId(source)) return
+        val frames = cellsOf(source).orEmpty()
+        if (frames.isEmpty()) return
+        val files = when {
+            all -> null
+            current -> setOf(activeCel()?.second?.file ?: return)
+            else -> frames.filter { it.start in pickedCellsOf(source) }.mapTo(linkedSetOf()) { it.file }
+                .takeIf { it.isNotEmpty() } ?: return
+        }
+        val owners = linkedSetOf(source)
+        val owner = celFiles[source]?.first ?: activeCel()?.first?.id
+        if (owner != null) {
+            celCopiesNow().filter { it.owner == owner }.forEach { owners += it.id }
+        }
+        val sourceEffects = fxLayers[source].orEmpty().filter { it.frameGroup == group }
+        if (sourceEffects.isEmpty()) return
+        checkpoint("frame-composite-fx", true)
+        val next = HashMap(fxLayers)
+        for (id in owners) {
+            val currentList = next[id].orEmpty().toMutableList()
+            for (effect in sourceEffects) {
+                val replacement = effect.copy(cells = files)
+                val at = currentList.indexOfFirst { it.frameGroup == group && it.type == effect.type }
+                if (at >= 0) currentList[at] = replacement else currentList += replacement
+            }
+            next[id] = com.vibetoon.domain.anim.EffectTracks.assignSlots(currentList)
+        }
+        fxLayers = next
+        refreshFxState(); pushScene(); markDirty(); clearCellPick()
+        _state.value = UiState.Message(if (all) "Эффекты группы применены ко всему таймлайну кадра" else "Эффекты группы применены ко всему кадру")
     }
 
     fun applyEffectToPickedFrames(index: Int) {

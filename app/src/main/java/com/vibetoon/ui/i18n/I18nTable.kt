@@ -3887,6 +3887,7 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Выберите покадровый слой и откройте «Свойства» → «Эффекты». Создайте группу эффектов и дайте ей имя. Добавляйте эффекты и настраивайте их на текущем кадре. Нажмите на имя группы, чтобы вернуться к её настройкам." to R.string.ui_select_the_frame_track_and_open_prop,
     "Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека." to R.string.ui_tap_select_frames_and_hold_each_draw,
     "Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены." to R.string.ui_could_not_transform_the_selection_ch,
+    "На все кадры слоя" to R.string.ui_to_all_frames_of_layer,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4195,6 +4196,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Слито\\ в\\ один\\ слой\\ «(.+?)»\$" to R.string.ui_merged_into_one_layer,
     "^Скорость\\ →\\ толщина:\\ (.+?)\$" to R.string.ui_speed_thickness,
     "^Загрузка\\ символов:\\ (.+?)/(.+?)\$" to R.string.ui_loading_symbols,
+    "^Загрузка\\ символов:\\ (.+?)%\$" to R.string.ui_loading_symbols_2,
     "^Фигура\\ «(.+?)»\\ добавлена\$" to R.string.ui_shape_added,
     "^Ключ\\ пина\\ на\\ кадре\\ (.+?)\$" to R.string.ui_pin_key_at_frame,
     "^Слой\\ перенесён\\ в\\ «(.+?)»\$" to R.string.ui_layer_moved_into,
@@ -4289,10 +4291,10 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Ожидалось\\ (.+?)\$" to R.string.ui_expected,
     "^Слияние\\ \\((.+?)\\)\$" to R.string.ui_merge,
     "^Родитель:\\ (.+?)\$" to R.string.ui_parent_2,
-    "^Пропорции\\ (.+?)\$" to R.string.ui_aspect_ratio_2,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Пропорции\\ (.+?)\$" to R.string.ui_aspect_ratio_2,
     "^Длина:\\ (.+?)\\ px\$" to R.string.ui_length_px,
     "^Маркеров:\\ (.+?)\$" to R.string.ui_markers_2,
     "^(.+?)\\ кадров\\ ·\\ (.+?)\$" to R.string.ui_frames_3,
@@ -4348,7 +4350,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7714).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7716).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
