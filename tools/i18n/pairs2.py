@@ -3975,4 +3975,6 @@ Huawei: двойное касание стилуса|Huawei pen double tap
 Включить двойное касание|Enable double tap
 Калька|Onion skin
 По умолчанию выключено. Срабатывает только при двух близких касаниях пера.|Disabled by default. It triggers only for two nearby pen taps.
+Загрузка символов: {}/{}|Loading symbols: {}/{}
+Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.|Could not transform the selection. Check the layer size and available memory. Pixels are unchanged.
 """

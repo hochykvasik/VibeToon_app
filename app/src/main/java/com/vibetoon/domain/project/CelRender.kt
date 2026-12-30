@@ -24,7 +24,7 @@ object CelRender {
     private const val SPAN = SLOT * MAX_OWNER
 
     /** Копия слоя [layer] владельца [owner] (id узла сцены - [id]). */
-    data class Copy(val id: Int, val owner: Int, val layer: CelLayer)
+    data class Copy(val id: Int, val owner: Int, val layer: CelLayer, val belowBase: Boolean = false)
 
     /** id копии слоя [layer] владельца [owner] или null, если диапазон не вмещает. */
     fun id(owner: Int, layer: Int): Int? {
@@ -78,9 +78,11 @@ object CelRender {
             // The common stack is below the local base in CelTrackStack.effective.
             if (add != null && n is LeafNode) for (c in add)
                 if (c.layer.id >= CelTrackStack.COMMON_BASE_ID) o.add(leaf(n, c))
+            if (add != null && n is LeafNode) for (c in add)
+                if (c.layer.id < CelTrackStack.COMMON_BASE_ID && c.belowBase) o.add(leaf(n, c))
             o.add(keep)
             if (add != null && n is LeafNode) for (c in add)
-                if (c.layer.id < CelTrackStack.COMMON_BASE_ID) o.add(leaf(n, c))
+                if (c.layer.id < CelTrackStack.COMMON_BASE_ID && !c.belowBase) o.add(leaf(n, c))
         }
         return out ?: list
     }

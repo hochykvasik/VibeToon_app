@@ -4298,4 +4298,6 @@
     <string name="ui_enable_double_tap">ダブルタップを有効化</string>
     <string name="ui_onion_skin_2">オニオンスキン</string>
     <string name="ui_disabled_by_default_it_triggers_only">既定では無効です。ペンの近い2回のタップでのみ作動します。</string>
+    <string name="ui_loading_symbols">シンボルを読み込み中：{}/{}</string>
+    <string name="ui_could_not_transform_the_selection_ch">選択範囲を変形できません。レイヤーのサイズと空きメモリを確認してください。ピクセルは変更されていません。</string>
 </resources>

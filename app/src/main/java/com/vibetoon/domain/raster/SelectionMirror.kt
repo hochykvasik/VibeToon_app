@@ -22,7 +22,7 @@ object SelectionMirror {
                 mask: ByteArray, operation: Operation, budget: Long): ExpandedLayerSnapshot.Change? {
         val n = width.toLong() * height
         if (media.kind != MediaKind.IMAGE || media.vector || media.background || media.cells.isNotEmpty() ||
-            width <= 0 || height <= 0 || width > 2048 || height > 2048 || n > ExpandedSelectionMove.MAX_PIXELS ||
+            width <= 0 || height <= 0 || width > ExpandedSelectionMove.EXPANDED_MAX_SIDE || height > ExpandedSelectionMove.EXPANDED_MAX_SIDE || n > ExpandedSelectionMove.EXPANDED_MAX_PIXELS ||
             mask.size.toLong() != n || offset < 0 || offset.toLong() + n * 4 > rgba.size ||
             budget < n * 22 + 8L * 1024 * 1024) return null
         val b = RasterMath.bounds(mask, width, height) ?: return null

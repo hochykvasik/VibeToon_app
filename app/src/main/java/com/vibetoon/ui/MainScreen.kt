@@ -367,8 +367,11 @@ fun StatusLine(vm: MainViewModel) {
     val errorTemplate = com.vibetoon.ui.i18n.L("Ошибка: {}")
     val errorMessage = (state as? UiState.Error)?.message?.let { com.vibetoon.ui.i18n.localizeDiagnostic(it) }
     val opening by vm.opening.collectAsStateWithLifecycle()
+    val symbols by vm.symbolProgress.collectAsStateWithLifecycle()
     val text = if (audioReadiness is com.vibetoon.domain.project.AudioReadiness.Preparing) "Подготовка аудио…"
         else if (opening && state !is UiState.Error) "Загрузка проекта…"   // спринт 47: не «пустой проект», пока данные не загружены
+        else if (symbols != null && state !is UiState.Error && state !is UiState.Message)
+            "Загрузка символов: ${symbols?.first}/${symbols?.second}"
         else when (val s = state) {
         UiState.Idle -> if (!vm.hasLayers) "Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью" else ""
         is UiState.Message -> com.vibetoon.ui.i18n.boneStatusMessage(s.text)
@@ -431,6 +434,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBezierHandles(d
 /** Выделение (полупрозрачная маска с границей), рамка/лассо в процессе и точки пера - поверх холста. */
 @Composable
 private fun RasterOverlayLayer(vm: MainViewModel) {
+    val transform by vm.selTransform.collectAsStateWithLifecycle()
     val so by vm.selOverlay.collectAsStateWithLifecycle()
     val drag by vm.toolDrag.collectAsStateWithLifecycle()
     // 0.3.9: живой перенос - рамка фрагмента читается только при рисовании (без перекомпоновки на каждое движение пальца)
@@ -495,7 +499,7 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
             }
             // 0.3.9: рамка выделения (границы трансформации): тёмная подложка и синий пунктир, уголки - метки
-            if (frame.size >= 8) {
+            if (frame.size >= 8 && transform == null) {
                 val fp = androidx.compose.ui.graphics.Path().apply { moveTo(frame[0], frame[1]); lineTo(frame[2], frame[3]); lineTo(frame[4], frame[5]); lineTo(frame[6], frame[7]); close() }
                 drawPath(fp, Color.Black.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f.dp.toPx()))
                 drawPath(fp, Color(com.vibetoon.domain.raster.SelectionFloat.FRAME), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f.dp.toPx(),
@@ -1782,7 +1786,8 @@ private const val HANDLE_MIN_EDGE_DP = 44f
 @Composable
 private fun LayerHandlesLayer(vm: MainViewModel) {
     val st = com.vibetoon.ui.theme.LocalAppSettings.current
-    if (st?.transformHandles == false) return
+    val transformingSelection by vm.selTransform.collectAsStateWithLifecycle()
+    if (transformingSelection != null || st?.transformHandles == false) return
     val playing by vm.playing.collectAsStateWithLifecycle()
     if (playing) return
     val id by vm.selected.collectAsStateWithLifecycle()

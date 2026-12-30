@@ -3876,6 +3876,7 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "Включить двойное касание" to R.string.ui_enable_double_tap,
     "Калька" to R.string.ui_onion_skin_2,
     "По умолчанию выключено. Срабатывает только при двух близких касаниях пера." to R.string.ui_disabled_by_default_it_triggers_only,
+    "Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены." to R.string.ui_could_not_transform_the_selection_ch,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4183,6 +4184,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Длина\\ слоя\\-рисунка:\\ (.+?)\$" to R.string.ui_drawing_layer_length,
     "^Слито\\ в\\ один\\ слой\\ «(.+?)»\$" to R.string.ui_merged_into_one_layer,
     "^Скорость\\ →\\ толщина:\\ (.+?)\$" to R.string.ui_speed_thickness,
+    "^Загрузка\\ символов:\\ (.+?)/(.+?)\$" to R.string.ui_loading_symbols,
     "^Фигура\\ «(.+?)»\\ добавлена\$" to R.string.ui_shape_added,
     "^Ключ\\ пина\\ на\\ кадре\\ (.+?)\$" to R.string.ui_pin_key_at_frame,
     "^Слой\\ перенесён\\ в\\ «(.+?)»\$" to R.string.ui_layer_moved_into,
@@ -4278,10 +4280,10 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Слияние\\ \\((.+?)\\)\$" to R.string.ui_merge,
     "^Родитель:\\ (.+?)\$" to R.string.ui_parent_2,
     "^Пропорции\\ (.+?)\$" to R.string.ui_aspect_ratio_2,
-    "^Длина:\\ (.+?)\\ px\$" to R.string.ui_length_px,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Длина:\\ (.+?)\\ px\$" to R.string.ui_length_px,
     "^Маркеров:\\ (.+?)\$" to R.string.ui_markers_2,
     "^(.+?)\\ кадров\\ ·\\ (.+?)\$" to R.string.ui_frames_3,
     "^На\\ пути\\ «(.+?)»\$" to R.string.ui_on_path_2,
@@ -4336,7 +4338,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7692).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7694).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
