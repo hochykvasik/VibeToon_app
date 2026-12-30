@@ -67,9 +67,9 @@ internal fun BrushGroupChips(vm: MainViewModel, selected: String, onSelect: (Str
             GroupChip(g.name, selected == g.id, Modifier, count = groups.count(g.id), onClick = { onSelect(g.id) }, onLong = { menuFor = g.id })
             DropdownMenu(expanded = menuFor == g.id, onDismissRequest = { menuFor = null }) {
                 StudioMenuHeading(g.name)
-                StudioMenuItem("Переименовать группу", Icons.Default.Edit, onClick = { menuFor = null; renameFor = g })
+                StudioMenuItem("Переименовать группу", icon = Icons.Default.Edit, onClick = { menuFor = null; renameFor = g })
                 androidx.compose.material3.HorizontalDivider()
-                StudioMenuItem("Удалить группу (кисти останутся)", Icons.Default.Delete, destructive = true,
+                StudioMenuItem("Удалить группу (кисти останутся)", icon = Icons.Default.Delete, destructive = true,
                     onClick = { menuFor = null; vm.deleteBrushGroup(g.id); if (selected == g.id) onSelect(BrushLibrary.ALL) })
             }
         }
@@ -127,12 +127,12 @@ internal fun BrushGroupButton(vm: MainViewModel, brushId: String) {
                 tint = if (mine != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (g in groups.groups) StudioMenuItem(g.name, Icons.Default.Folder, selected = g.id == mine?.id,
+            for (g in groups.groups) StudioMenuItem(g.name, icon = Icons.Default.Folder, selected = g.id == mine?.id,
                 onClick = { open = false; vm.assignBrushGroup(brushId, g.id) })
             if (mine != null) DropdownMenuItem(text = { Text("Убрать из группы") }, leadingIcon = { Icon(Icons.Default.FolderOff, null) },
                 onClick = { open = false; vm.assignBrushGroup(brushId, null) })
             androidx.compose.material3.HorizontalDivider()
-            StudioMenuItem("Новая группа…", Icons.Default.Add, onClick = { open = false; create = true })
+            StudioMenuItem("Новая группа…", icon = Icons.Default.Add, onClick = { open = false; create = true })
         }
     }
     if (create) GroupNameDialog("Новая группа кистей", "", onDone = { name -> create = false; vm.addBrushGroup(name, brushId) }, onDismiss = { create = false })

@@ -1057,27 +1057,27 @@ private fun TopBar(
                 BarIcon(Icons.Default.Menu, "Действия") { actionsPage = "main"; actions = true }
                 DropdownMenu(expanded = actions, onDismissRequest = { actions = false }, modifier = Modifier.widthIn(min = 280.dp, max = 330.dp)) {
                     if (actionsPage != "main") {
-                        StudioMenuItem("Назад", Icons.Default.ArrowBack) { actionsPage = "main" }
+                        StudioMenuItem("Назад", icon = Icons.Default.ArrowBack) { actionsPage = "main" }
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
                     }
                     when (actionsPage) {
                         "add" -> {
                             StudioMenuHeading("Добавить в проект")
-                            StudioMenuItem("Изображение (PNG, JPG)", Icons.Default.Image) { actions = false; add.image() }
-                            StudioMenuItem("Видео (MP4)", Icons.Default.Videocam) { actions = false; add.video() }
-                            StudioMenuItem("Аудио (MP3, WAV)", Icons.Default.MusicNote) { actions = false; add.audio() }
-                            StudioMenuItem("Текст", Icons.Default.TextFields) { actions = false; add.text() }
+                            StudioMenuItem("Изображение (PNG, JPG)", icon = Icons.Default.Image) { actions = false; add.image() }
+                            StudioMenuItem("Видео (MP4)", icon = Icons.Default.Videocam) { actions = false; add.video() }
+                            StudioMenuItem("Аудио (MP3, WAV)", icon = Icons.Default.MusicNote) { actions = false; add.audio() }
+                            StudioMenuItem("Текст", icon = Icons.Default.TextFields) { actions = false; add.text() }
                             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                            StudioMenuItem("PSD в текущий проект", Icons.Default.Layers) { actions = false; add.psdInsert() }
+                            StudioMenuItem("PSD в текущий проект", icon = Icons.Default.Layers) { actions = false; add.psdInsert() }
                             CoachMenuItem("SVG в текущий проект (векторные слои)", highlight = coachTarget == "SVG в текущий проект (векторные слои)", icon = Icons.Default.Polyline) { actions = false; add.svgInsert() }
-                            StudioMenuItem("Секвенция картинок (покадровый слой)", Icons.Default.Collections) { actions = false; add.sequence(false) }
+                            StudioMenuItem("Секвенция картинок (покадровый слой)", icon = Icons.Default.Collections) { actions = false; add.sequence(false) }
                             CoachMenuItem("Камера (Pan & Zoom)", highlight = coachTarget == "Камера (Pan & Zoom)", icon = Icons.Default.CameraAlt) { actions = false; vm.addCameraLayer() }
                         }
                         "symbols" -> {
                             StudioMenuHeading("Символы")
-                            StudioMenuItem("Изображение как символ", Icons.Default.Image) { actions = false; add.imageAsSymbol() }
-                            StudioMenuItem("Секвенция картинок как символ", Icons.Default.Collections) { actions = false; add.sequence(true) }
-                            StudioMenuItem("Видео как символ", Icons.Default.Videocam) { actions = false; add.videoAsSymbol() }
+                            StudioMenuItem("Изображение как символ", icon = Icons.Default.Image) { actions = false; add.imageAsSymbol() }
+                            StudioMenuItem("Секвенция картинок как символ", icon = Icons.Default.Collections) { actions = false; add.sequence(true) }
+                            StudioMenuItem("Видео как символ", icon = Icons.Default.Videocam) { actions = false; add.videoAsSymbol() }
                         }
                         "canvas" -> {
                             StudioMenuHeading("Вид холста")
@@ -1087,19 +1087,19 @@ private fun TopBar(
                             val cameraDimOn by vm.cameraDim.collectAsStateWithLifecycle()
                             CoachMenuItem("Затемнение за камерой", highlight = coachTarget == "Затемнение за камерой", trailing = if (cameraDimOn) Icons.Default.Check else null, icon = Icons.Default.Contrast) { vm.toggleCameraDim() }
                             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                            StudioMenuItem("Повернуть холст на 90°", Icons.Default.Rotate90DegreesCw) { actions = false; vm.rotateCamera90() }
-                            StudioMenuItem("Сбросить поворот холста (0°)", Icons.Default.Restore) { actions = false; vm.resetCameraRotation() }
-                            StudioMenuItem("Отразить холст по горизонтали", Icons.Default.Flip) { actions = false; vm.flipCameraX() }
-                            StudioMenuItem("Отразить холст по вертикали", Icons.Default.Flip) { actions = false; vm.flipCameraY() }
+                            StudioMenuItem("Повернуть холст на 90°", icon = Icons.Default.Rotate90DegreesCw) { actions = false; vm.rotateCamera90() }
+                            StudioMenuItem("Сбросить поворот холста (0°)", icon = Icons.Default.Restore) { actions = false; vm.resetCameraRotation() }
+                            StudioMenuItem("Отразить холст по горизонтали", icon = Icons.Default.Flip) { actions = false; vm.flipCameraX() }
+                            StudioMenuItem("Отразить холст по вертикали", icon = Icons.Default.Flip) { actions = false; vm.flipCameraY() }
                         }
                         else -> {
                             StudioMenuHeading("Действия")
-                            StudioMenuItem("Добавить в проект", Icons.Default.Add, submenu = true) { actionsPage = "add" }
-                            StudioMenuItem("Символы", Icons.Default.Widgets, submenu = true) { actionsPage = "symbols" }
-                            StudioMenuItem("Вид холста", Icons.Default.CropFree, submenu = true) { actionsPage = "canvas" }
+                            StudioMenuItem("Добавить в проект", icon = Icons.Default.Add, submenu = true) { actionsPage = "add" }
+                            StudioMenuItem("Символы", icon = Icons.Default.Widgets, submenu = true) { actionsPage = "symbols" }
+                            StudioMenuItem("Вид холста", icon = Icons.Default.CropFree, submenu = true) { actionsPage = "canvas" }
                             CoachMenuItem("Окно референса…", highlight = coachTarget == "Окно референса…", icon = Icons.Default.PhotoLibrary) { actions = false; add.reference() }
                             HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                            StudioMenuItem("Экспорт…", Icons.Default.FileUpload) { actions = false; onExport() }
+                            StudioMenuItem("Экспорт…", icon = Icons.Default.FileUpload) { actions = false; onExport() }
                             CoachMenuItem("Настройки", highlight = coachTarget == "Настройки", icon = Icons.Default.Settings) { actions = false; onSettings() }
                             val betaOn by vm.padBeta.collectAsStateWithLifecycle()
                             if (com.vibetoon.domain.tutorial.CoachMenuTargets.testPsdVisible(betaOn, coachTarget))
@@ -2598,24 +2598,24 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                 IconButton(onClick = { addMenu = true }, modifier = Modifier.size(36.dp).coachTarget("Добавить слой")) { Icon(Icons.Default.AddCircle, com.vibetoon.ui.i18n.L("Добавить слой")) }
                 DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
                     StudioMenuHeading("Рисование и анимация")
-                    StudioMenuItem("Слой для рисования", Icons.Default.Brush) { addMenu = false; vm.addPaintLayer() }
-                    StudioMenuItem("Покадровая анимация (лесенка)", Icons.Default.Animation) { addMenu = false; vm.addAnimationLayer() }
-                    StudioMenuItem("Векторный", Icons.Default.Gesture) { addMenu = false; vm.addVectorLayer() }
-                    StudioMenuItem("Текст", Icons.Default.TextFields) { addMenu = false; add.text() }
+                    StudioMenuItem("Слой для рисования", icon = Icons.Default.Brush) { addMenu = false; vm.addPaintLayer() }
+                    StudioMenuItem("Покадровая анимация (лесенка)", icon = Icons.Default.Animation) { addMenu = false; vm.addAnimationLayer() }
+                    StudioMenuItem("Векторный", icon = Icons.Default.Gesture) { addMenu = false; vm.addVectorLayer() }
+                    StudioMenuItem("Текст", icon = Icons.Default.TextFields) { addMenu = false; add.text() }
                     HorizontalDivider()
                     StudioMenuHeading("Медиа")
-                    StudioMenuItem("Изображение", Icons.Default.Image) { addMenu = false; add.image() }
-                    StudioMenuItem("Видео", Icons.Default.Movie) { addMenu = false; add.video() }
-                    StudioMenuItem("Аудио", Icons.Default.MusicNote) { addMenu = false; add.audio() }
-                    StudioMenuItem("Секвенция картинок", Icons.Default.Collections) { addMenu = false; add.sequence(false) }
+                    StudioMenuItem("Изображение", icon = Icons.Default.Image) { addMenu = false; add.image() }
+                    StudioMenuItem("Видео", icon = Icons.Default.Movie) { addMenu = false; add.video() }
+                    StudioMenuItem("Аудио", icon = Icons.Default.MusicNote) { addMenu = false; add.audio() }
+                    StudioMenuItem("Секвенция картинок", icon = Icons.Default.Collections) { addMenu = false; add.sequence(false) }
                     HorizontalDivider()
                     StudioMenuHeading("Организация сцены")
-                    StudioMenuItem("Группа", Icons.Default.Folder) { addMenu = false; vm.addEmptyGroup() }
-                    StudioMenuItem("Фон", Icons.Default.Wallpaper) { addMenu = false; vm.addBackgroundLayer() }
-                    StudioMenuItem("Камера (Pan & Zoom)", Icons.Default.Videocam) { addMenu = false; vm.addCameraLayer() }
-                    StudioMenuItem("Transform Layer (null)", Icons.Default.OpenWith) { addMenu = false; vm.addNullLayer() }
-                    StudioMenuItem("Слой-путь (Path)", Icons.Default.Timeline) { addMenu = false; vm.addPathLayer() }
-                    StudioMenuItem("Слой костей (Bones)", Icons.Default.AccountTree) { addMenu = false; vm.addBoneLayer() }
+                    StudioMenuItem("Группа", icon = Icons.Default.Folder) { addMenu = false; vm.addEmptyGroup() }
+                    StudioMenuItem("Фон", icon = Icons.Default.Wallpaper) { addMenu = false; vm.addBackgroundLayer() }
+                    StudioMenuItem("Камера (Pan & Zoom)", icon = Icons.Default.Videocam) { addMenu = false; vm.addCameraLayer() }
+                    StudioMenuItem("Transform Layer (null)", icon = Icons.Default.OpenWith) { addMenu = false; vm.addNullLayer() }
+                    StudioMenuItem("Слой-путь (Path)", icon = Icons.Default.Timeline) { addMenu = false; vm.addPathLayer() }
+                    StudioMenuItem("Слой костей (Bones)", icon = Icons.Default.AccountTree) { addMenu = false; vm.addBoneLayer() }
                 }
             }
         }
@@ -3052,7 +3052,7 @@ private fun LayerContextMenu(
 ) {
     var page by remember(expanded, l.id) { mutableStateOf("main") }
     DropdownMenu(expanded = expanded, onDismissRequest = onClose) {
-        if (page != "main") StudioMenuItem("Назад", Icons.Default.ChevronLeft) { page = "main" }
+        if (page != "main") StudioMenuItem("Назад", icon = Icons.Default.ChevronLeft) { page = "main" }
         StudioMenuHeading(if (page == "main") vm.layerName(l.id) else page)
         val titles = when (page) {
             "Порядок и объединение" -> listOf("Наверх группы", "Вниз группы", "Растрировать", "Слить вниз", "Слить все видимые")
@@ -3082,7 +3082,7 @@ private fun LayerContextMenu(
                 "Выбрать маркер (фонему)" -> Icons.Default.Flag
                 else -> Icons.Default.Widgets
             }
-            StudioMenuItem(title, icon, submenu = title in listOf("Порядок и объединение", "Маски", "Символы"),
+            StudioMenuItem(title, icon = icon, submenu = title in listOf("Порядок и объединение", "Маски", "Символы"),
                 destructive = title in listOf("Удалить", "Очистить", "Удалить маску слоя")) {
                 if (title in listOf("Порядок и объединение", "Маски", "Символы")) page = title
                 else {
@@ -3499,9 +3499,9 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                                     label = { Text("$name ($n)", fontSize = 12.sp, maxLines = 1, modifier = Modifier.combinedClickable(onClick = { userFolder = name; folder = null; elementsTab = false }, onLongClick = { folderMenu = name })) })
                                 DropdownMenu(expanded = folderMenu == name, onDismissRequest = { folderMenu = null }) {
                                     StudioMenuHeading(name)
-                                    StudioMenuItem("Переименовать", Icons.Default.Edit) { folderMenu = null; nameDialog = name }
+                                    StudioMenuItem("Переименовать", icon = Icons.Default.Edit) { folderMenu = null; nameDialog = name }
                                     HorizontalDivider()
-                                    StudioMenuItem("Удалить папку (файлы останутся)", Icons.Default.DeleteOutline, destructive = true) {
+                                    StudioMenuItem("Удалить папку (файлы останутся)", icon = Icons.Default.DeleteOutline, destructive = true) {
                                         folderMenu = null; save(folders.delete(name)); if (userFolder == name) userFolder = null
                                     }
                                 }
@@ -3517,8 +3517,11 @@ private fun AssetLibraryDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clickable { vm.insertElement(e.meta.id); onDismiss() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             // 0.8.33: превью элемента (уменьшенное, из кэша); заглушка - только если файла превью нет
                             val thumbKey = com.vibetoon.domain.element.ElementThumbs.key(e.meta.id, e.previewStamp)
-                            val eThumb by androidx.compose.runtime.produceState(vm.cachedElementThumb(e).let { it to (it != null) }, thumbKey) {
-                                if (!value.second) value = vm.elementThumbBitmap(e) to true
+                            var eThumb by remember(vm, thumbKey) {
+                                mutableStateOf(vm.cachedElementThumb(e).let { it to (it != null) })
+                            }
+                            androidx.compose.runtime.LaunchedEffect(vm, thumbKey) {
+                                if (!eThumb.second) eThumb = vm.elementThumbBitmap(e) to true
                             }
                             Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                                 val img = eThumb.first
@@ -3583,7 +3586,8 @@ private fun AssetRow(
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         for (e in row) {
-            val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, e.rel) { value = vm.assetThumb(e.rel) }
+            var thumb by remember(vm, e.rel) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+            androidx.compose.runtime.LaunchedEffect(vm, e.rel) { thumb = vm.assetThumb(e.rel) }
             var menu by remember(e.file) { mutableStateOf(false) }
             val inFolder = folders.folderOf(e.file)
             Surface(Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
@@ -3607,14 +3611,14 @@ private fun AssetRow(
                         Box {
                             IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, L("Действия"), Modifier.size(18.dp)) }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                StudioMenuItem("Добавить", Icons.Default.Add) { menu = false; onPick(e.rel) }
+                                StudioMenuItem("Добавить", icon = Icons.Default.Add) { menu = false; onPick(e.rel) }
                                 HorizontalDivider(Modifier.padding(vertical = 6.dp))
                                 StudioMenuHeading("Переместить в папку")
                                 if (folders.names.isEmpty()) StudioMenuItem("Сначала создайте папку: «+ Папка»", enabled = false) { menu = false }
-                                for (name in folders.names) StudioMenuItem(name, Icons.Default.Folder, selected = name == inFolder) {
+                                for (name in folders.names) StudioMenuItem(name, icon = Icons.Default.Folder, selected = name == inFolder) {
                                     menu = false; if (name != inFolder) onMove(e.file, name)
                                 }
-                                if (inFolder != null) StudioMenuItem("Убрать из папки", Icons.Default.FolderOff) { menu = false; onMove(e.file, null) }
+                                if (inFolder != null) StudioMenuItem("Убрать из папки", icon = Icons.Default.FolderOff) { menu = false; onMove(e.file, null) }
                             }
                         }
                     }

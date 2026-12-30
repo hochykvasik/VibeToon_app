@@ -206,10 +206,10 @@ private fun EffectsTab(vm: MainViewModel) {
                                 Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Действия"))
                             }
                             DropdownMenu(expanded = actions, onDismissRequest = { actions = false }) {
-                                StudioMenuItem("Выше", Icons.Default.KeyboardArrowUp, enabled = idx > 0) { actions = false; vm.moveEffect(idx, -1) }
-                                StudioMenuItem("Ниже", Icons.Default.KeyboardArrowDown, enabled = idx < layerFx.lastIndex) { actions = false; vm.moveEffect(idx, 1) }
+                                StudioMenuItem("Выше", icon = Icons.Default.KeyboardArrowUp, enabled = idx > 0) { actions = false; vm.moveEffect(idx, -1) }
+                                StudioMenuItem("Ниже", icon = Icons.Default.KeyboardArrowDown, enabled = idx < layerFx.lastIndex) { actions = false; vm.moveEffect(idx, 1) }
                                 androidx.compose.material3.HorizontalDivider()
-                                StudioMenuItem("Удалить эффект", Icons.Default.Delete, destructive = true) { actions = false; vm.removeEffect(idx) }
+                                StudioMenuItem("Удалить эффект", icon = Icons.Default.Delete, destructive = true) { actions = false; vm.removeEffect(idx) }
                             }
                         }
                     }

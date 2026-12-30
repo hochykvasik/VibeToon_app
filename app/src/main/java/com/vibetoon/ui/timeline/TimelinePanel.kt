@@ -655,18 +655,18 @@ fun TimelinePanel(
                 DropdownMenu(expanded = clipMenu, onDismissRequest = { clipMenu = false }) {
                     StudioMenuHeading("Перемещение")
                     for ((op, title) in CLIP_OPS.filter { !it.first.name.startsWith("TRIM_") })
-                        StudioMenuItem(title, Icons.Default.SwapHoriz, enabled = !com.vibetoon.domain.anim.ClipTiming.needsMarker(op) || markers.isNotEmpty()) {
+                        StudioMenuItem(title, icon = Icons.Default.SwapHoriz, enabled = !com.vibetoon.domain.anim.ClipTiming.needsMarker(op) || markers.isNotEmpty()) {
                             vm.clipTool(op); clipMenu = false
                         }
                     HorizontalDivider()
                     StudioMenuHeading("Обрезка")
                     for ((op, title) in CLIP_OPS.filter { it.first.name.startsWith("TRIM_") })
-                        StudioMenuItem(title, Icons.Default.ContentCut, enabled = !com.vibetoon.domain.anim.ClipTiming.needsMarker(op) || markers.isNotEmpty()) {
+                        StudioMenuItem(title, icon = Icons.Default.ContentCut, enabled = !com.vibetoon.domain.anim.ClipTiming.needsMarker(op) || markers.isNotEmpty()) {
                             vm.clipTool(op); clipMenu = false
                         }
                     HorizontalDivider()
-                    StudioMenuItem("Точное время…", Icons.Default.Schedule) { clipMenu = false; showExactTime = true }
-                    StudioMenuItem("Магнит (прилипание краёв)", Icons.Default.Adjust, selected = magnet) { vm.toggleMagnet() }
+                    StudioMenuItem("Точное время…", icon = Icons.Default.Schedule) { clipMenu = false; showExactTime = true }
+                    StudioMenuItem("Магнит (прилипание краёв)", icon = Icons.Default.Adjust, selected = magnet) { vm.toggleMagnet() }
                     HorizontalDivider()
                     StudioMenuHeading("Новые слои")
                     StudioMenuItem("Новый слой: умная длина (по окну)", selected = layerLength == com.vibetoon.domain.anim.NewLayerLength.Mode.SMART) {
@@ -1840,7 +1840,7 @@ private fun TimelineSettingsDialog(duration: Int, fps: Int, onApply: (Int, Int) 
     var guard by remember { mutableStateOf(guard0) }
     var rate by remember { mutableStateOf(fps.toString()) }
     var time by remember { mutableStateOf(TimeFormat.durationText(duration, fps)) }
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
     var tScale by remember(thumbScale0) { mutableFloatStateOf(com.vibetoon.domain.ui.TimelineRows.clampScale(thumbScale0)) }
     val f = com.vibetoon.domain.anim.FrameRates.parse(rate)
     val d = frames.trim().toIntOrNull()?.takeIf { it in 1..TimeFormat.MAX_DURATION_FRAMES }

@@ -165,9 +165,9 @@ fun ScenesDialog(vm: MainViewModel, scenes: List<SceneRange>, current: SceneRang
                                 var menu by remember(s.id) { mutableStateOf(false) }
                                 IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, L("Действия")) }
                                 com.vibetoon.ui.motion.DropdownMenu(menu, { menu = false }) {
-                                    com.vibetoon.ui.shell.StudioMenuItem("Холст и переход сцены", Icons.Default.Layers) { menu = false; canvasOf = s.id }
-                                    com.vibetoon.ui.shell.StudioMenuItem("Переименовать сцену", Icons.Default.Edit) { menu = false; editing = s.id; nameText = s.name }
-                                    com.vibetoon.ui.shell.StudioMenuItem("Удалить сцену", Icons.Default.Delete) { menu = false; vm.removeScene(s.id) }
+                                    com.vibetoon.ui.shell.StudioMenuItem("Холст и переход сцены", icon = Icons.Default.Layers) { menu = false; canvasOf = s.id }
+                                    com.vibetoon.ui.shell.StudioMenuItem("Переименовать сцену", icon = Icons.Default.Edit) { menu = false; editing = s.id; nameText = s.name }
+                                    com.vibetoon.ui.shell.StudioMenuItem("Удалить сцену", icon = Icons.Default.Delete) { menu = false; vm.removeScene(s.id) }
                                 }
                             }
                         }
@@ -293,16 +293,16 @@ fun SceneMenu(vm: MainViewModel, expanded: Boolean, scenes: List<SceneRange>, ac
     com.vibetoon.ui.motion.DropdownMenu(expanded = expanded, onDismissRequest = { onClose(false) }) {
         com.vibetoon.ui.shell.StudioMenuHeading("Сцены")
         if (scenes.isNotEmpty()) {
-            com.vibetoon.ui.shell.StudioMenuItem("Весь таймлайн", Icons.Default.Movie, selected = active == null) { vm.showAllScenes(); onClose(false) }
-            for (s in scenes) com.vibetoon.ui.shell.StudioMenuItem(sceneDisplayName(s.name), Icons.Default.Movie, selected = active?.id == s.id) {
+            com.vibetoon.ui.shell.StudioMenuItem("Весь таймлайн", icon = Icons.Default.Movie, selected = active == null) { vm.showAllScenes(); onClose(false) }
+            for (s in scenes) com.vibetoon.ui.shell.StudioMenuItem(sceneDisplayName(s.name), icon = Icons.Default.Movie, selected = active?.id == s.id) {
                 vm.selectScene(s.id); onClose(false)
             }
             androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
         }
-        com.vibetoon.ui.shell.StudioMenuItem("Новая сцена", Icons.Default.Add, enabled = !playing) { vm.addScene(); onClose(false) }
-        com.vibetoon.ui.shell.StudioMenuItem("Разрезать на плейхеде", Icons.Default.ContentCut, enabled = !playing) { vm.splitSceneAtPlayhead(); onClose(false) }
+        com.vibetoon.ui.shell.StudioMenuItem("Новая сцена", icon = Icons.Default.Add, enabled = !playing) { vm.addScene(); onClose(false) }
+        com.vibetoon.ui.shell.StudioMenuItem("Разрезать на плейхеде", icon = Icons.Default.ContentCut, enabled = !playing) { vm.splitSceneAtPlayhead(); onClose(false) }
         androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
-        com.vibetoon.ui.shell.StudioMenuItem("Управление сценами…", Icons.Default.Settings) { onClose(true) }
+        com.vibetoon.ui.shell.StudioMenuItem("Управление сценами…", icon = Icons.Default.Settings) { onClose(true) }
     }
 }
 
@@ -334,7 +334,7 @@ fun TransformHierarchyDialog(vm: MainViewModel, selected: Int?, onDismiss: () ->
                         com.vibetoon.ui.motion.DropdownMenu(expanded = pickParent, onDismissRequest = { pickParent = false }) {
                             val candidates = vm.parentCandidatesOf(selected)
                             if (candidates.isEmpty()) com.vibetoon.ui.shell.StudioMenuItem("Нет доступных слоёв", enabled = false) {}
-                            for ((id, name) in candidates) com.vibetoon.ui.shell.StudioMenuItem(name, Icons.Default.Layers, selected = parent == id) {
+                            for ((id, name) in candidates) com.vibetoon.ui.shell.StudioMenuItem(name, icon = Icons.Default.Layers, selected = parent == id) {
                                 vm.setParentOf(selected, id); pickParent = false
                             }
                         }

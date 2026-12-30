@@ -367,21 +367,21 @@ fun ProjectsScreen(app: AppViewModel) {
                                 IconButton(onClick = { backups = false; exportMenu = true }) { Icon(Icons.Default.MoreVert, L("Ещё")) }
                                 DropdownMenu(exportMenu, { exportMenu = false }, modifier = Modifier.widthIn(min = 260.dp, max = 320.dp)) {
                                     if (backups) {
-                                        com.vibetoon.ui.shell.StudioMenuItem("Назад", Icons.AutoMirrored.Filled.ArrowBack) { backups = false }
+                                        com.vibetoon.ui.shell.StudioMenuItem("Назад", icon = Icons.AutoMirrored.Filled.ArrowBack) { backups = false }
                                         HorizontalDivider()
                                         com.vibetoon.ui.shell.StudioMenuHeading("Резервные копии")
-                                        for (p in allProjects) com.vibetoon.ui.shell.StudioMenuItem(p.name, Icons.Default.Upload) {
+                                        for (p in allProjects) com.vibetoon.ui.shell.StudioMenuItem(p.name, icon = Icons.Default.Upload) {
                                             exportMenu = false; backupFor = p.id; exportLauncher.launch("${p.name}.tsproj")
                                         }
                                     } else {
                                         com.vibetoon.ui.shell.StudioMenuHeading("Библиотека проектов")
-                                        com.vibetoon.ui.shell.StudioMenuItem("Создать папку", Icons.Default.CreateNewFolder) {
+                                        com.vibetoon.ui.shell.StudioMenuItem("Создать папку", icon = Icons.Default.CreateNewFolder) {
                                             exportMenu = false; newFolder = true
                                         }
-                                        com.vibetoon.ui.shell.StudioMenuItem("Резервные копии", Icons.Default.Upload, enabled = allProjects.isNotEmpty(), submenu = true) { backups = true }
+                                        com.vibetoon.ui.shell.StudioMenuItem("Резервные копии", icon = Icons.Default.Upload, enabled = allProjects.isNotEmpty(), submenu = true) { backups = true }
                                         HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                                        com.vibetoon.ui.shell.StudioMenuItem("Справка", Icons.AutoMirrored.Filled.HelpOutline) { exportMenu = false; article = WELCOME_TOUR }
-                                        com.vibetoon.ui.shell.StudioMenuItem("Очистить кэш и лишние файлы", Icons.Default.CleaningServices) { exportMenu = false; app.cleanUp() }
+                                        com.vibetoon.ui.shell.StudioMenuItem("Справка", icon = Icons.AutoMirrored.Filled.HelpOutline) { exportMenu = false; article = WELCOME_TOUR }
+                                        com.vibetoon.ui.shell.StudioMenuItem("Очистить кэш и лишние файлы", icon = Icons.Default.CleaningServices) { exportMenu = false; app.cleanUp() }
                                     }
                                 }
                             }
@@ -723,16 +723,18 @@ private fun rememberThumb(app: AppViewModel, p: ProjectMeta, sample: Int = 1): a
     val key = "${p.id}:${p.updatedAt}:$sample"
     // спринт 59: мини-превью папки берёт уже декодированное полное превью карточки, если оно есть (без второго чтения PNG)
     val ready = app.cachedThumb(key) ?: if (sample > 1) app.cachedThumb("${p.id}:${p.updatedAt}:1") else null
-    return androidx.compose.runtime.produceState(ready, key, app) {
-        if (value != null) return@produceState
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    var thumbnail by remember(key, app) { mutableStateOf(ready) }
+    androidx.compose.runtime.LaunchedEffect(key, app) {
+        if (thumbnail != null) return@LaunchedEffect
+        thumbnail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 val f = app.thumbnailFile(p.id)
                 // спринт 59: prepareToDraw - текстура загружается в GPU заранее, а не в кадре прокрутки, где карточка появилась
                 if (f.exists()) BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.cropEditorFrame(p)?.also { it.prepareToDraw() }?.asImageBitmap() else null
             }.getOrNull()
         }?.also { app.putThumb(key, it) }
-    }.value
+    }
+    return thumbnail
 }
 
 /**

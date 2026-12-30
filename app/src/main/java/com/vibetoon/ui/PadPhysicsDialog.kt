@@ -662,9 +662,9 @@ private fun GroupChip(label: String, on: Boolean, enabled: Boolean, onClick: () 
 @Composable
 private fun GroupMenu(open: Boolean, onDismiss: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     DropdownMenu(open, onDismiss) {
-        com.vibetoon.ui.shell.StudioMenuItem("Переименовать", Icons.Default.Edit, onClick = onRename)
+        com.vibetoon.ui.shell.StudioMenuItem("Переименовать", icon = Icons.Default.Edit, onClick = onRename)
         androidx.compose.material3.HorizontalDivider()
-        com.vibetoon.ui.shell.StudioMenuItem("Удалить", Icons.Default.Delete, destructive = true, onClick = onDelete)
+        com.vibetoon.ui.shell.StudioMenuItem("Удалить", icon = Icons.Default.Delete, destructive = true, onClick = onDelete)
     }
 }
 

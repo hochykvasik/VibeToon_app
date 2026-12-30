@@ -216,12 +216,12 @@ fun CurveEditorDialog(
                 IconButton(onClick = { menu = true }, modifier = Modifier.coachTarget("curve:menu")) { Icon(Icons.Default.MoreVert, L("Действия с кривой")) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (onCopy != null) {
-                        StudioMenuItem("Копировать", Icons.Default.ContentCopy, onClick = { menu = false; onCopy(curve.looped(loop)) })
-                        StudioMenuItem("Вставить", Icons.Default.ContentPaste, enabled = pasted != null, onClick = { menu = false; pasted?.let { choose(it, exact = true); tab = if (it.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER } })
+                        StudioMenuItem("Копировать", icon = Icons.Default.ContentCopy, onClick = { menu = false; onCopy(curve.looped(loop)) })
+                        StudioMenuItem("Вставить", icon = Icons.Default.ContentPaste, enabled = pasted != null, onClick = { menu = false; pasted?.let { choose(it, exact = true); tab = if (it.proc != null) CurveTab.PHYSICS else CurveTab.BEZIER } })
                     }
-                    if (onSaveUser != null) StudioMenuItem("Сохранить…", Icons.Default.Save, onClick = { menu = false; saveOpen = true })
+                    if (onSaveUser != null) StudioMenuItem("Сохранить…", icon = Icons.Default.Save, onClick = { menu = false; saveOpen = true })
                     HorizontalDivider()
-                    StudioMenuItem("Сбросить", Icons.Default.RestartAlt, destructive = true, onClick = { menu = false; loop = null; choose(Curve.LINEAR); tab = CurveTab.BEZIER })
+                    StudioMenuItem("Сбросить", icon = Icons.Default.RestartAlt, destructive = true, onClick = { menu = false; loop = null; choose(Curve.LINEAR); tab = CurveTab.BEZIER })
                 }
             }
         },

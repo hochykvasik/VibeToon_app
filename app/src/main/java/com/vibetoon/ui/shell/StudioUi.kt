@@ -75,12 +75,12 @@ internal fun StudioMenuHeading(title: String) {
 @Composable
 internal fun StudioMenuItem(
     label: String,
+    modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     selected: Boolean = false,
     enabled: Boolean = true,
     submenu: Boolean = false,
     destructive: Boolean = false,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme

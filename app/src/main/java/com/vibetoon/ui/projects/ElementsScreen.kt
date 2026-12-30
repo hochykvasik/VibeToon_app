@@ -46,7 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -337,15 +336,15 @@ private fun ElementCard(
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) { Icon(Icons.Default.MoreVert, L("Действия")) }
                 DropdownMenu(menu, { menu = false }) {
-                    com.vibetoon.ui.shell.StudioMenuItem("Редактировать", Icons.Default.Edit) { menu = false; onEdit() }
-                    com.vibetoon.ui.shell.StudioMenuItem("Вставить в проект", Icons.Default.Add) { menu = false; onInsert() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Редактировать", icon = Icons.Default.Edit) { menu = false; onEdit() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Вставить в проект", icon = Icons.Default.Add) { menu = false; onInsert() }
                     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    com.vibetoon.ui.shell.StudioMenuItem("Экспорт (.vtelem)", Icons.Default.Upload) { menu = false; onExport() }
-                    com.vibetoon.ui.shell.StudioMenuItem("Поделиться (.vtelem)", Icons.Default.Share) { menu = false; onShare() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Экспорт (.vtelem)", icon = Icons.Default.Upload) { menu = false; onExport() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Поделиться (.vtelem)", icon = Icons.Default.Share) { menu = false; onShare() }
                     androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    com.vibetoon.ui.shell.StudioMenuItem("Переименовать", Icons.Default.Edit) { menu = false; onRename() }
-                    com.vibetoon.ui.shell.StudioMenuItem("Дублировать", Icons.Default.ContentCopy) { menu = false; onDuplicate() }
-                    com.vibetoon.ui.shell.StudioMenuItem("Удалить", Icons.Default.Delete) { menu = false; onDelete() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Переименовать", icon = Icons.Default.Edit) { menu = false; onRename() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Дублировать", icon = Icons.Default.ContentCopy) { menu = false; onDuplicate() }
+                    com.vibetoon.ui.shell.StudioMenuItem("Удалить", icon = Icons.Default.Delete) { menu = false; onDelete() }
                 }
             }
         }
@@ -357,13 +356,15 @@ private fun ElementCard(
 internal fun rememberElementThumb(app: AppViewModel, m: ProjectMeta, previewStamp: Long = 0L): androidx.compose.ui.graphics.ImageBitmap? {
     // 0.8.32: в ключе - время файла превью: дорисованное в фоне превью сразу заменяет «Нет превью»
     val key = "${m.id}:${m.updatedAt}:$previewStamp:1"
-    return produceState(app.cachedThumb(key), key, app) {
-        if (value != null) return@produceState
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    var thumbnail by remember(key, app) { mutableStateOf(app.cachedThumb(key)) }
+    LaunchedEffect(key, app) {
+        if (thumbnail != null) return@LaunchedEffect
+        thumbnail = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 val f = app.elementThumbFile(m.id)
                 if (f.exists()) BitmapFactory.decodeFile(f.absolutePath)?.also { it.prepareToDraw() }?.asImageBitmap() else null
             }.getOrNull()
         }?.also { app.putThumb(key, it) }
-    }.value
+    }
+    return thumbnail
 }

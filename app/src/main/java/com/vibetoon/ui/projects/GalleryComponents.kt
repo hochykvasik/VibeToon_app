@@ -180,7 +180,7 @@ internal fun GallerySort(sort: ProjectSort, onSort: (ProjectSort) -> Unit) {
                     ProjectSort.SIZE, ProjectSort.SIZE_SMALL -> Icons.Default.Storage
                     ProjectSort.MANUAL -> Icons.Default.DragIndicator
                 }
-                com.vibetoon.ui.shell.StudioMenuItem(ProjectListMath.sortLabel(s), icon, selected = s == sort) {
+                com.vibetoon.ui.shell.StudioMenuItem(ProjectListMath.sortLabel(s), icon = icon, selected = s == sort) {
                     expanded = false; onSort(s)
                 }
             }

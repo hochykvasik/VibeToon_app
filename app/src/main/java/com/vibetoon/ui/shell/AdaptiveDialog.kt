@@ -123,7 +123,7 @@ fun rememberGlassSpec(): com.vibetoon.domain.ui.Glass.Spec {
     val px = with(androidx.compose.ui.platform.LocalDensity.current) { radius.dp.roundToPx() }
     return remember(on, px) {
         val sdk = android.os.Build.VERSION.SDK_INT
-        val cross = sdk >= com.vibetoon.domain.ui.Glass.MIN_API && runCatching {
+        val cross = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && runCatching {
             ctx.getSystemService(android.view.WindowManager::class.java)?.isCrossWindowBlurEnabled == true
         }.getOrDefault(false)
         com.vibetoon.domain.ui.Glass.spec(on, sdk, cross, px.coerceAtLeast(1))

@@ -336,7 +336,7 @@ fun ColorPickerDialog(
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Палитры"))
                 }
                 com.vibetoon.ui.motion.DropdownMenu(expanded = palMore, onDismissRequest = { palMore = false }) {
-                    StudioMenuItem("Новая палитра из последних цветов", androidx.compose.material.icons.Icons.Default.Add, enabled = palette.isNotEmpty() && palettes.size < PaletteExchange.MAX_PALETTES, onClick = {
+                    StudioMenuItem("Новая палитра из последних цветов", icon = androidx.compose.material.icons.Icons.Default.Add, enabled = palette.isNotEmpty() && palettes.size < PaletteExchange.MAX_PALETTES, onClick = {
                         palMore = false
                         val name = com.vibetoon.ui.i18n.translate(ctx, appSt?.effectiveLang, "Палитра") + " ${palettes.size + 1}"
                         storePalettes(PaletteExchange.merge(palettes, listOf(UserPalette(name, palette))))
@@ -344,11 +344,11 @@ fun ColorPickerDialog(
                         notify("Палитра сохранена")
                     })
                     androidx.compose.material3.HorizontalDivider()
-                    StudioMenuItem("Импорт палитры…", androidx.compose.material.icons.Icons.Default.FileDownload, onClick = { palMore = false; palIn.launch(arrayOf("*/*")) })
-                    StudioMenuItem("Экспорт палитр…", androidx.compose.material.icons.Icons.Default.FileUpload, onClick = { palMore = false; palOut.launch("vibetoon-palettes.json") })
+                    StudioMenuItem("Импорт палитры…", icon = androidx.compose.material.icons.Icons.Default.FileDownload, onClick = { palMore = false; palIn.launch(arrayOf("*/*")) })
+                    StudioMenuItem("Экспорт палитр…", icon = androidx.compose.material.icons.Icons.Default.FileUpload, onClick = { palMore = false; palOut.launch("vibetoon-palettes.json") })
                     if (palIndex >= 0) {
                         androidx.compose.material3.HorizontalDivider()
-                        StudioMenuItem("Удалить палитру", androidx.compose.material.icons.Icons.Default.Delete, destructive = true, onClick = {
+                        StudioMenuItem("Удалить палитру", icon = androidx.compose.material.icons.Icons.Default.Delete, destructive = true, onClick = {
                         palMore = false
                         storePalettes(palettes.filterIndexed { i, _ -> i != palIndex })
                         palIndex = -1

@@ -221,7 +221,7 @@ fun ParamPadOverlay(vm: MainViewModel) {
                         DropdownMenu(pick, { pick = false }) {
                             for (q in pads) StudioMenuItem(q.name, selected = q.id == activeId, onClick = { pick = false; vm.padSelect(q.id) })
                             HorizontalDivider()
-                            StudioMenuItem("Новый контроллер…", Icons.Default.Add, onClick = { pick = false; dialog = 5 })
+                            StudioMenuItem("Новый контроллер…", icon = Icons.Default.Add, onClick = { pick = false; dialog = 5 })
                         }
                     }
                     if (p != null) IconButton({ vm.padToggleLink(p.id) }, Modifier.size(30.dp)) {
@@ -238,8 +238,8 @@ fun ParamPadOverlay(vm: MainViewModel) {
                         IconButton({ menu = true }, Modifier.size(30.dp).coachTarget("pad:menu")) { Icon(Icons.Default.Menu, L("Меню контроллера"), Modifier.size(18.dp)) }
                         DropdownMenu(menu, { menu = false }) {
                             StudioMenuHeading("2D-контроллер")
-                            StudioMenuItem("Новый контроллер…", Icons.Default.Add, onClick = { menu = false; dialog = 5 })
-                            StudioMenuItem("Новая папка…", Icons.Default.CreateNewFolder, onClick = { menu = false; dialog = 10 })
+                            StudioMenuItem("Новый контроллер…", icon = Icons.Default.Add, onClick = { menu = false; dialog = 5 })
+                            StudioMenuItem("Новая папка…", icon = Icons.Default.CreateNewFolder, onClick = { menu = false; dialog = 10 })
                             HorizontalDivider()
                             // 0.8.25 (Бета): физика контроллеров - полноэкранное окно (как редактор графиков)
                             DropdownMenuItem(text = { Text("Физика…", fontSize = 14.sp) }, leadingIcon = { Icon(Icons.Default.Science, null) }, onClick = { menu = false; vm.setPadPhysOpen(true) },
@@ -247,26 +247,26 @@ fun ParamPadOverlay(vm: MainViewModel) {
                             // 0.8.11: порядок в длинном списке (рот, глаза, гласные): свернуть остальные / развернуть все
                             if (pads.size > 1) {
                                 HorizontalDivider()
-                                StudioMenuItem("Свернуть остальные", Icons.Default.UnfoldLess, onClick = { menu = false; vm.padFoldOthers() })
-                                StudioMenuItem("Развернуть все", Icons.Default.UnfoldMore, onClick = { menu = false; vm.padUnfoldAll() })
+                                StudioMenuItem("Свернуть остальные", icon = Icons.Default.UnfoldLess, onClick = { menu = false; vm.padFoldOthers() })
+                                StudioMenuItem("Развернуть все", icon = Icons.Default.UnfoldMore, onClick = { menu = false; vm.padUnfoldAll() })
                             }
                             // 0.8.28: размер окна - ручками на углу и краях окна (строка «Размер окна» убрана из меню)
-                            StudioMenuItem("Спрятать у края", Icons.Default.ChevronRight, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
+                            StudioMenuItem("Спрятать у края", icon = Icons.Default.ChevronRight, onClick = { menu = false; vm.padSetDock(if (x + w / 2 < areaW / 2) PadDock.LEFT else PadDock.RIGHT) })
                             // 0.8.28: имя, цвет и папка - двойным тапом или долгим нажатием на имя (в шапке и в списке), не в меню
                             if (p != null) {
                                 HorizontalDivider()
-                                StudioMenuItem("Оси и деления…", Icons.Default.Tune, onClick = { menu = false; dialog = 2 })
+                                StudioMenuItem("Оси и деления…", icon = Icons.Default.Tune, onClick = { menu = false; dialog = 2 })
                                 val node = vm.padNodeNow(p)
-                                StudioMenuItem("Подпись узла…", Icons.Default.Label, enabled = node >= 0, onClick = { menu = false; dialog = 6 })
-                                StudioMenuItem("Слои с сеткой…", Icons.Default.Layers, onClick = { menu = false; dialog = 3 })
+                                StudioMenuItem("Подпись узла…", icon = Icons.Default.Label, enabled = node >= 0, onClick = { menu = false; dialog = 6 })
+                                StudioMenuItem("Слои с сеткой…", icon = Icons.Default.Layers, onClick = { menu = false; dialog = 3 })
                                 // 0.8.9: ключ только для выбранного слоя - поправить одну сетку, не трогая формы остальных
                                 val only = selLayer?.takeIf { p.targets.size > 1 && p.target(it) != null }
                                 val readyOnly = remember(p, rev, meshOv) { vm.padReady(p) }
                                 if (only != null) DropdownMenuItem(text = { Text(L("ADD KEY только для слоя") + " «" + vm.layerName(only) + "»", fontSize = 13.sp) },
                                     enabled = readyOnly, onClick = { menu = false; vm.padAddKey(only) })
                                 HorizontalDivider()
-                                StudioMenuItem("Удалить ключ", Icons.Default.Key, destructive = true, enabled = node >= 0 && p.isKeyed(node), onClick = { menu = false; vm.padDeleteShape() })
-                                StudioMenuItem("Удалить контроллер", Icons.Default.Delete, destructive = true, onClick = { menu = false; dialog = 4 })
+                                StudioMenuItem("Удалить ключ", icon = Icons.Default.Key, destructive = true, enabled = node >= 0 && p.isKeyed(node), onClick = { menu = false; vm.padDeleteShape() })
+                                StudioMenuItem("Удалить контроллер", icon = Icons.Default.Delete, destructive = true, onClick = { menu = false; dialog = 4 })
                             }
                         }
                     }
