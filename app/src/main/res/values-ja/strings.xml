@@ -4312,4 +4312,7 @@
     <string name="ui_could_not_transform_the_selection_ch">選択範囲を変形できません。レイヤーのサイズと空きメモリを確認してください。ピクセルは変更されていません。</string>
     <string name="ui_loading_symbols_2">シンボルを読み込み中: {}%</string>
     <string name="ui_to_all_frames_of_layer">レイヤーの全フレーム</string>
+    <string name="ui_frame_layer">フレームレイヤー {}</string>
+    <string name="ui_the_effect_group_was_applied_to_the_">エフェクトグループをフレーム全体のタイムラインに適用しました</string>
+    <string name="ui_the_effect_group_was_applied_to_the__2">エフェクトグループをフレーム全体に適用しました</string>
 </resources>
