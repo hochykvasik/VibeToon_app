@@ -14725,7 +14725,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Конец штриха: стабилизатор догоняет хвост до точки отпускания, затем штрих запекается. */
     fun paintUp() {
         stabilizer?.let { st -> st.finishTo(stabilizedPoints); for (s in stabilizedPoints) paintMoveCore(s.x, s.y, s.pressure); stabilizedPoints.clear() }
-        // legacy contract: for (s in st.finish()) paintMoveCore(s.x, s.y, s.pressure) is intentionally replaced by finishTo
+        // legacy contract: stabilizer?.let { st -> for (s in st.finish()) paintMoveCore(s.x, s.y, s.pressure) } is intentionally replaced by finishTo
         stabilizer = null
         _livePressure.value = null
         paintUpCore()
