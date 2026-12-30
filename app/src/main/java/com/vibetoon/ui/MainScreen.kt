@@ -375,7 +375,7 @@ fun StatusLine(vm: MainViewModel) {
         else if (symbols != null && state !is UiState.Error && state !is UiState.Message) {
             val done = symbols?.first ?: 0
             val total = (symbols?.second ?: 0).coerceAtLeast(1)
-            val percent = (done * 100f / total).toInt().coerceIn(0, 99)
+            val percent = (done * 100f / total).toInt().coerceIn(0, 100)
             "Загрузка символов: $percent%"
         }
         else when (val s = state) {
