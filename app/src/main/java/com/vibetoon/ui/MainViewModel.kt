@@ -9906,15 +9906,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             playScenes.clear()   // собранные сцены Play ссылаются на вытесненные cel-текстуры - они больше не годятся
             RenderHost.view?.dropTextures(evict.toIntArray())
         }
+        // Слоты удалённых строк (слой убрали со всех кадров владельца): GL-текстура и учёт НЕ должны жить дольше
+        // строки - CelStack.nextId переиспользует освободившийся id, и новый пустой слой с тем же rid показал бы
+        // «воскресшую» заливку удалённого. Слот мёртв, только если пара (owner, layer) не живёт ни в одном кадре.
+        val alive = HashSet<Int>()
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE) continue
+            for (c in m.cells) for (l in com.vibetoon.domain.project.CelStack.effective(c)) {
+                if (l.id == com.vibetoon.domain.project.CelStack.BASE_ID) continue
+                CelRender.id(m.id, l.id)?.let { alive += it }
+            }
+            for (t in m.celLayers) CelRender.id(m.id, com.vibetoon.domain.project.CelTrackStack.COMMON_BASE_ID + t.id)?.let { alive += it }
+        }
+        val dead = celFiles.keys.filter { it !in alive && it !in paintDirty && it !in savingCels }
+        if (dead.isNotEmpty()) {
+            for (rid in dead) {
+                celFiles.remove(rid); celRenderFiles.remove(rid); celLru.remove(rid)
+                celWanted.remove(rid); thumbs.remove(rid); paintSizes.remove(rid)
+            }
+            playScenes.clear()
+            RenderHost.view?.dropTextures(dead.toIntArray())
+        }
     }
 
     private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray, hold: com.vibetoon.domain.render.ScenePresentFence.Hold?) {
         val ticket = RenderNative.textureUploadTicket(rid)
         viewModelScope.launch {
             var shown = false
+            var fileMissing = false
             try {
                 shown = withContext(cellCache.dispatcher) {
                     if (celWanted[rid] != file || rid in savingCels) return@withContext false
+                    if (!projects.fileOf(pid, file).exists()) { fileMissing = true; return@withContext false }
                     val d = cellCache.load(projects.fileOf(pid, file))
                     val ok = try {
                         d.bitmap.width == size[0] && d.bitmap.height == size[1] &&
@@ -9946,6 +9969,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else if (!_playing.value && inCelScope && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) requestThumb(rid)
                 if (target == file) { pushScene(); RenderHost.view?.requestRender() }
             } else if (shown) {
+                celRenderFiles.remove(rid)
+                RenderHost.view?.dropTextures(intArrayOf(rid))
+            } else if (fileMissing && celRenderFiles[rid] != file) {
+                // Пустой новый слой: файла ещё нет - прежняя текстура слота (остаток удалённого слоя) не показывается
                 celRenderFiles.remove(rid)
                 RenderHost.view?.dropTextures(intArrayOf(rid))
             }
@@ -16710,6 +16737,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun beginSelectionTransform(auto: Boolean) {
         val s = sel ?: return
+        pushScene()   // рамка - по актуальному quad сцены: после правок/Transform сцена могла устареть
         if (_pendingLasso.value || _selectionExtractBusy.value || _playing.value) return
         val b = com.vibetoon.domain.raster.RasterMath.bounds(s.mask, s.w, s.h) ?: return
         selBox = com.vibetoon.domain.raster.TransformBox.initial(b); selBoxStart = null; selBoxHandle = null
@@ -17775,6 +17803,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     refreshSelOverlay(); return@launch
                 }
                 if (patch.changed && !commitRaster(s.id, patch.rect, patch.before, patch.after, readCell)) { refreshSelOverlay(); return@launch }
+                pushScene()   // quad/рамка - по финальной сцене после сдвига, не по кэшу до Transform
                 // 0.3.9: мягкий край лассо/овала едет вместе с пикселями (раньше терялся - контур снова «лесенкой»)
                 val soft = s.soft
                 val movedSoft = if (soft != null && op is com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Move)
@@ -25259,9 +25288,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (t0 != 0L) recordFrameMetrics((System.nanoTime() - t0) / 1e6f)
     }
 
-    /** 0.4.0: сколько сцена кадра может ждать рисунки: при Play - полтора кадра, при перемотке - до 80 мс. */
+    /** 0.4.0: сколько сцена кадра может ждать рисунки: при Play - полтора кадра, при перемотке - до 160 мс
+     *  (cel-загрузки кадра под тем же барьером: не успевший покрас лучше короткой задержки, чем белый кадр). */
     private fun presentTimeoutNanos(): Long =
-        if (_playing.value) com.vibetoon.domain.anim.PlaybackSync.maxHoldNanos(_animation.value.settings.fps) else 80_000_000L
+        if (_playing.value) com.vibetoon.domain.anim.PlaybackSync.maxHoldNanos(_animation.value.settings.fps) else 160_000_000L
 
     // ---- метрики производительности (Настройки -> «Панель метрик»): время сборки кадра на UI-потоке и счётчики GL
 
