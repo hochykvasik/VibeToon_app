@@ -3987,4 +3987,6 @@ Huawei: двойное касание стилуса|Huawei pen double tap
 Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека.|Tap Select frames and hold each drawing on the timeline. Hold again to uncheck it. Check the count and tap Apply group. Selected drawings share the settings. You can also target just the current frame or the entire track.
 Загрузка символов: {}/{}|Loading symbols: {}/{}
 Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.|Could not transform the selection. Check the layer size and available memory. Pixels are unchanged.
+Загрузка символов: {}%|Loading symbols: {}%
+На все кадры слоя|To all frames of layer
 """

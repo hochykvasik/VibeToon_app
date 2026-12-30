@@ -161,7 +161,9 @@ private fun EffectsTab(vm: MainViewModel) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     androidx.compose.material3.TextButton({ picking = true }, Modifier.coachTarget("cel:pick")) { Text("Выбрать кадры") }
                     androidx.compose.material3.TextButton({ vm.bindFrameFxGroup(current = true); picking = false }, enabled = frameGroup in groups) { Text("Только этот кадр") }
-                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroup(all = true); picking = false }, enabled = frameGroup in groups) { Text("На все кадры") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroup(all = true); picking = false }, enabled = frameGroup in groups) { Text("На все кадры слоя") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroupToComposite(current = true); picking = false }, enabled = frameGroup in groups) { Text("Весь кадр") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroupToComposite(all = true); picking = false }, enabled = frameGroup in groups) { Text("Весь таймлайн") }
                 }
                 if (picking || framePick > 0) {
                     Text("Выделите кадры долгим нажатием на рисунки покадрового слоя", fontSize = 12.sp)
