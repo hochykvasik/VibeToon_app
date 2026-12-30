@@ -75,6 +75,8 @@ object BlendMode {
 object CelStack {
     const val BASE_ID = 0
     const val MAX_LAYERS = 64
+    /** Верхняя граница локального id: 128..255 заняты общими слоями трека (CelTrackStack), 256+ не влезают в CelRender.SLOT. */
+    const val MAX_LOCAL_ID = 127
     /** Имя поля в .tsproj; пишется только если стек непустой - старые файлы не меняются. */
     const val JSON_KEY = "ls"
 
@@ -108,7 +110,7 @@ object CelStack {
     fun nextId(layers: List<CelLayer>): Int {
         val used = layers.mapTo(HashSet()) { it.id }
         var id = BASE_ID + 1
-        while (id in used) id++
+        while (id in used && id < MAX_LOCAL_ID) id++
         return id
     }
 
@@ -178,7 +180,8 @@ object CelStack {
         out += sanitize(base ?: CelLayer(BASE_ID)).copy(file = "")
         seen += BASE_ID
         for (l in layers) {
-            if (l.id == BASE_ID || l.id < 0 || !seen.add(l.id)) continue
+            // id > MAX_LOCAL_ID не допускаем: >= COMMON_BASE_ID слой прочитается как общий, >= SLOT выпадет из экспорта.
+            if (l.id == BASE_ID || l.id !in 1..MAX_LOCAL_ID || !seen.add(l.id)) continue
             if (l.file.isEmpty() || out.size >= MAX_LAYERS) continue
             out += sanitize(l)
         }

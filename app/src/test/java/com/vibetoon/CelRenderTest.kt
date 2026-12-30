@@ -103,4 +103,15 @@ class CelRenderTest {
         assertEquals(1, CelStack.nextId(listOf(CelLayer(0))))
         assertEquals(2, CelStack.nextId(listOf(CelLayer(0), CelLayer(1), CelLayer(3))))
     }
+
+    @Test fun deterministicSlotSeparatesLayersOfSameOwner() {
+        val a = CelRender.id(100_001, 1)!!
+        val b = CelRender.id(100_001, 2)!!
+        val shared = CelRender.id(100_001, 254)!!
+        assertTrue(a != b && b != shared && a != shared)
+        assertEquals(100_001, CelRender.ownerOf(a))
+        assertEquals(100_001, CelRender.ownerOf(shared))
+        assertEquals(a, CelRender.id(100_001, 1))   // тот же слот на любом кадре - файл в нём отслеживает celRenderFiles
+    }
+
 }

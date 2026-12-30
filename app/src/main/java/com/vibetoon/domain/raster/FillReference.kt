@@ -19,6 +19,22 @@ object FillReference {
     /** Режимы образца заливки ([com.vibetoon.ui.FillParams]): «Все слои», «Этот слой», «Слой контура». */
     const val SOURCE_ALL = 0; const val SOURCE_THIS = 1; const val SOURCE_LAYER = 2
 
+    /**
+     * Порядок образцов для «Всех слоёв»: сначала целевой слой, затем ближайшие к нему по порядку стека
+     * ([stackOrder] - снизу вверх; при равной дистанции - слой выше). Лимит [limit] включает целевой:
+     * дальние слои при нехватке лимита отбрасываются предсказуемо, а не по порядку обхода проекта.
+     */
+    fun orderedRefs(stackOrder: List<Int>, target: Int, limit: Int): List<Int> {
+        if (limit <= 0) return emptyList()
+        val order = stackOrder.distinct()
+        val at = order.indexOf(target)
+        if (at < 0) return order.take(limit)
+        val rest = order.withIndex().filter { it.value != target }
+            .sortedWith(compareBy({ kotlin.math.abs(it.index - at) }, { -it.index }))
+            .map { it.value }
+        return (listOf(target) + rest).take(limit)
+    }
+
     /** Слои совпадают пиксель в пиксель (тот же размер и рамка) - контур читается как есть, без пересчёта. */
     fun sameSpace(tw: Int, th: Int, tq: FloatArray?, rw: Int, rh: Int, rq: FloatArray?): Boolean =
         tw == rw && th == rh && FragmentClipboard.sameQuad(tq, rq, 0.5f)

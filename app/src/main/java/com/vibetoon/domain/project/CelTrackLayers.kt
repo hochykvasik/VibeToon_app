@@ -29,7 +29,8 @@ object CelTrackStack {
 
     fun normalized(raw: List<CelTrackLayer>): List<CelTrackLayer> {
         val seen = HashSet<Int>()
-        return raw.asSequence().filter { it.id >= 0 && seen.add(it.id) }
+        // Сырые id общих слоёв - 0..126 (как слой: 128..254); 127+ уехал бы в 255+ и пересёкся с хвостом слота CelRender.
+        return raw.asSequence().filter { it.id in 0 until MAX_LAYERS && seen.add(it.id) }
             .map { it.copy(blend = BlendMode.coerce(it.blend), opacity = if (it.opacity.isFinite()) it.opacity.coerceIn(0f, 1f) else 1f, name = it.name.take(40)) }
             .take(MAX_LAYERS).toList()
     }

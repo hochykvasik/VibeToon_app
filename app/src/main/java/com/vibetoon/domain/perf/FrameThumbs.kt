@@ -129,6 +129,18 @@ class FrameThumbStore<V : Any>(
         return key
     }
 
+    /**
+     * Запомненный ключ без stat: null, если TTL истёк или была инвалидация. Отрисовка таймлайна спрашивает ключ
+     * на UI-потоке - ходить в файловую систему оттуда нельзя; свежий stat делает фон (см. FrameThumbs).
+     */
+    @Synchronized fun cachedKey(path: String, nowMs: Long): CellCacheKey? {
+        val st = stats[path] ?: return null
+        return st.key.takeIf { nowMs - st.at in 0 until statTtlMs }
+    }
+
+    /** Последняя закэшированная версия файла (для показа, пока свежий stat/декод ещё не готовы). */
+    @Synchronized fun latestKey(path: String): CellCacheKey? = latest[path]
+
     /** Готовая миниатюра ровно этой версии файла. */
     fun get(key: CellCacheKey): V? = lru.get(key)
 
