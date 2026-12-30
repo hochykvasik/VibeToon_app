@@ -1574,6 +1574,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun rebuildLayers() {
         _celTick.value = _celTick.value + 1   // 0.9.0: вкладка «Кадр» перечитывает слои
+        postFrameThumbRedraw()   // order, visibility and shared-layer edits invalidate composite timeline tiles
         refreshSymbolState()
         _cellMap.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to it.cells.map { c -> c.start } }
         _cellSpans.value = media.filter { it.kind == MediaKind.IMAGE && it.cells.isNotEmpty() }.associate { it.id to FrameMath.spans(it.cells, duration()) }
@@ -5508,7 +5509,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return SceneBuilder.buildTree(sceneRoots(cel, bases), canvasW, canvasH, transformsNow(cel), fit, textIds, CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenLinks(), rig.links), cel),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneHeads()), rig.heads), CelRender.deformation(inputs.warps, cel, bases, false),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBoneSet(independentBones()), rig.independent), CelRender.alias(tweenMeshes(meshesNow()), cel), CelRender.deformation(inputs.perspectives, cel, bases, true),
-            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), cel), CelRender.alias(turbNow(), cel), CelRender.alias(fxNow(), cel), cameraIdNow(),
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), cel), CelRender.alias(turbNow(), cel), CelRender.alias(fxNow(), cel).filterKeys { id -> cel.none { it.id == id && it.layer.skipEffects } }, cameraIdNow(),
             options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = CelRender.alias(dense, cel), leafPivots = withTweenGhosts(pivotOverrides).let { CelRender.alias(it, cel) },
             stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxAt(_frame.value), _animation.value, _frame.value),
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxAt(_frame.value), _animation.value, _frame.value),
@@ -7668,8 +7669,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         warmPoses.removeAll { (formFails[it] ?: 0) >= 3 }
         uploadedPoses.retainAll(warmPoses)
         val total = warmPoses.size
-        val ready = uploadedPoses.size
-        _symbolProgress.value = if (total > ready && !_playing.value) ready to total else null
+        val ready = warmPoses.count { it in uploadedPoses || (formCache.fresh(it) != null && it !in formProvisional) }
+        _symbolProgress.value = if (total > 0 && ready < total && !_playing.value) ready to total else null
     }
     private val _symbolProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<Int, Int>?>(null)
     val symbolProgress = _symbolProgress.asStateFlow()
@@ -10617,7 +10618,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (out == list) return
         val next = if (shared) m.copy(celLayers = out.map { l ->
             com.vibetoon.domain.project.CelTrackLayer(l.id - CelTrackStack.COMMON_BASE_ID, l.file, l.blend, l.opacity,
-                l.visible, l.clip, l.name, l.group, l.warp, l.perspective, l.groupName)
+                l.visible, l.clip, l.name, l.group, l.warp, l.perspective, l.groupName, l.skipEffects)
         }) else {
             val file = out.first { it.id == 0 }.file
             val updated = cell.copy(file = file, layers = CelStack.normalized(out))
@@ -10880,14 +10881,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         rebuildLayers(); syncCelLayers(); pushScene(); markDirty()
     }
 
-    fun celSetSharedLayer(id: Int, visible: Boolean? = null, opacity: Float? = null, blend: Int? = null) {
+    fun celSetSharedLayerEffects(id: Int, enabled: Boolean) {
+        if (_playing.value) return
+        val (m, _) = activeCel() ?: return
+        val i = media.indexOfFirst { it.id == m.id }
+        if (i < 0) return
+        checkpoint("cel-track-effects:$id", force = true)
+        media[i] = media[i].copy(celLayers = media[i].celLayers.map { l ->
+            if (l.id == id) l.copy(skipEffects = !enabled) else l
+        })
+        rebuildLayers(); syncCelLayers(); pushScene(); markDirty()
+    }
+
+    fun celSetSharedLayer(id: Int, visible: Boolean? = null, opacity: Float? = null, blend: Int? = null, clip: Boolean? = null) {
         if (_playing.value) return
         val (m, _) = activeCel() ?: return
         checkpoint("cel-track-edit:$id")
         val i = media.indexOfFirst { it.id == m.id }
         if (i < 0) return
         media[i] = media[i].copy(celLayers = media[i].celLayers.map { l ->
-            if (l.id != id) l else l.copy(visible = visible ?: l.visible, opacity = opacity?.coerceIn(0f, 1f) ?: l.opacity, blend = blend?.let { com.vibetoon.domain.project.BlendMode.coerce(it) } ?: l.blend)
+            if (l.id != id) l else l.copy(visible = visible ?: l.visible, opacity = opacity?.coerceIn(0f, 1f) ?: l.opacity, blend = blend?.let { com.vibetoon.domain.project.BlendMode.coerce(it) } ?: l.blend, clip = clip ?: l.clip)
         })
         rebuildLayers(); syncCelLayers(); pushScene(); markDirty()
     }
@@ -10952,10 +10965,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Поменять режим, непрозрачность, видимость или обтравку слоя кадра; переданные null не меняются. */
-    fun celSetLayer(id: Int, blend: Int? = null, opacity: Float? = null, visible: Boolean? = null, clip: Boolean? = null) {
+    fun celSetLayer(id: Int, blend: Int? = null, opacity: Float? = null, visible: Boolean? = null, clip: Boolean? = null, skipEffects: Boolean? = null) {
         if (_playing.value) return
         editOneCel(id, if (opacity != null) "opacity:$id" else "style") { l ->
-            l.copy(blend = blend ?: l.blend, opacity = opacity ?: l.opacity, visible = visible ?: l.visible, clip = clip ?: l.clip)
+            l.copy(blend = blend ?: l.blend, opacity = opacity ?: l.opacity, visible = visible ?: l.visible, clip = clip ?: l.clip, skipEffects = skipEffects ?: l.skipEffects)
         }
     }
 
@@ -25135,6 +25148,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return liveCellThumbs.get(path.absolutePath) ?: frameThumbs.get(path, !_playing.value)
     }
 
+    fun frameThumbLayers(layerId: Int, start: Int, decode: Boolean): List<androidx.compose.ui.graphics.ImageBitmap> {
+        val out = ArrayList<androidx.compose.ui.graphics.ImageBitmap>(4)
+        frameThumb(layerId, start, decode)?.let { out += it }
+        val m = media.firstOrNull { it.id == layerId && it.kind == MediaKind.IMAGE } ?: return out
+        val cell = FrameMath.visible(m.cells, start, duration()) ?: return out
+        for (row in com.vibetoon.domain.project.CelTrackStack.effective(m.celLayers, cell)) {
+            if (row.id == CelStack.BASE_ID || !row.visible || row.file.isBlank()) continue
+            celFileThumb(row.file)?.let { out += it }
+        }
+        return out
+    }
+
     fun frameThumb(layerId: Int, start: Int, decode: Boolean): androidx.compose.ui.graphics.ImageBitmap? {
         val pid = projectId ?: return null
         val rel = cellFileIndex[layerId]?.get(start) ?: return null
@@ -25811,7 +25836,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 },
                 CelRender.deformation(groupInputs.perspectives, celExp, bases, true), com.vibetoon.domain.anim.EchoRig.merge(btl, rigExp.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(sk, rigExp.skins), celExp), CelRender.alias(tl.mapValues { (id, t) -> com.vibetoon.domain.anim.TimeQuant.deformFrame(id, pf, tqExp).let { tf -> TurbMath.params(TurbMath.at(id, t, tf, anim), tf) } }, celExp),
-                com.vibetoon.domain.anim.FrameEcho.withTints(CelRender.alias(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), celExp), echoExp).let { m -> if (echoExp.none { it.top && !it.leaf && it.tint > 0.004f }) m else HashMap(m).also { com.vibetoon.domain.anim.FrameEcho.collapseGroupTints(it, echoExp) } }, camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = CelRender.alias(denseExp, celExp), leafPivots = CelRender.alias(com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp), celExp),
+                com.vibetoon.domain.anim.FrameEcho.withTints(CelRender.alias(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), celExp).filterKeys { id -> celExp.none { it.id == id && it.layer.skipEffects } }, echoExp).let { m -> if (echoExp.none { it.top && !it.leaf && it.tint > 0.004f }) m else HashMap(m).also { com.vibetoon.domain.anim.FrameEcho.collapseGroupTints(it, echoExp) } }, camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = CelRender.alias(denseExp, celExp), leafPivots = CelRender.alias(com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp), celExp),
                 stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxf, anim, pf),
                 stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxf, anim, pf),
                 layerMasks = sceneOptions.layerMasks, maskSources = sceneOptions.maskSources,

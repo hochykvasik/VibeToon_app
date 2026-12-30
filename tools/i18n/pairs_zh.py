@@ -4234,6 +4234,8 @@ Whole timeline|整个时间线
 Frame layer {}|帧图层 {}
 The effect group was applied to the entire frame timeline|效果组已应用到整个帧时间线
 The effect group was applied to the whole frame|效果组已应用到整个帧合成
+Do not apply effects|不应用效果
+Apply effects|应用效果
 """
 ZH_BY_RU = r"""
 Слои кадра|帧图层

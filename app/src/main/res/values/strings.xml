@@ -4315,4 +4315,6 @@
     <string name="ui_frame_layer">Слой кадра {}</string>
     <string name="ui_the_effect_group_was_applied_to_the_">Эффекты группы применены ко всему таймлайну кадра</string>
     <string name="ui_the_effect_group_was_applied_to_the__2">Эффекты группы применены ко всему кадру</string>
+    <string name="ui_do_not_apply_effects">Не применять эффекты</string>
+    <string name="ui_apply_effects">Применять эффекты</string>
 </resources>

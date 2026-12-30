@@ -210,7 +210,9 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                         actions = null
                     })
                         DropdownMenuItem(text = { Text(if (row.clip) "Обтравка: вкл" else "Обтравка: выкл") },
-                            onClick = { vm.celSetLayer(row.id, clip = !row.clip); actions = null })
+                            onClick = { if (row.id >= 128) vm.celSetSharedLayer(row.id - 128, clip = !row.clip) else vm.celSetLayer(row.id, clip = !row.clip); actions = null })
+                    DropdownMenuItem(text = { Text(if (row.skipEffects) "Применять эффекты" else "Не применять эффекты") },
+                        onClick = { if (row.id >= 128) vm.celSetSharedLayerEffects(row.id - 128, !row.skipEffects) else vm.celSetLayer(row.id, skipEffects = !row.skipEffects); actions = null })
                         DropdownMenuItem(text = { Text("Группа") }, enabled = picked.size > 1,
                             onClick = { vm.celGroup(picked); actions = null })
                         DropdownMenuItem(text = { Text("Разгруппировать") }, enabled = row.group > 0,

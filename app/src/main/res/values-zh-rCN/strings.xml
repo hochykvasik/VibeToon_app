@@ -4315,4 +4315,6 @@
     <string name="ui_frame_layer">帧图层 {}</string>
     <string name="ui_the_effect_group_was_applied_to_the_">效果组已应用到整个帧时间线</string>
     <string name="ui_the_effect_group_was_applied_to_the__2">效果组已应用到整个帧合成</string>
+    <string name="ui_do_not_apply_effects">不应用效果</string>
+    <string name="ui_apply_effects">应用效果</string>
 </resources>
