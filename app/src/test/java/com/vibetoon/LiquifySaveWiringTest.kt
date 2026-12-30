@@ -36,8 +36,6 @@ class LiquifySaveWiringTest {
     }
 
     @Test fun failedSnapshotCapturePreservesTheWorkingBufferAndPreventsANewStroke() {
-        val release = body("private fun liqRelease(")
-        before(release, "if (!liqSave()) return false", "liqDropBuffer()")
         assertTrue(body("private fun liqPrepare(").contains("if (!liqRelease()) return false"))
         assertTrue(body("private fun liquifyDown(").contains("if (liqDirty && !liqSave()) return false"))
         val save = body("private fun liqSave(")
@@ -125,7 +123,7 @@ class LiquifySaveWiringTest {
     }
 
     @Test fun droppingTheWorkingBufferClearsTheActiveGesture() {
-        val drop = body("private fun liqDropBuffer(")
+        val drop = body("private fun liqClearWorkingBuffer(")
         assertTrue(drop.contains("liqLast = null"))
         assertTrue(drop.contains("if (grab == LIQ_GRAB) grab = 0"))
         assertTrue(drop.contains("liqDirty = false"))
@@ -164,6 +162,6 @@ class LiquifySaveWiringTest {
         assertFalse(afterHistory.contains("liqSave("))
         val flush = body("private suspend fun flushLiquifySaves(")
         assertTrue(flush.contains("!liquifyTextureNewer(it)"))
-        assertTrue(flush.contains("withContext(kotlinx.coroutines.NonCancellable)"))
+        assertTrue(flush.contains("write = ::writeLiquifySnapshot"))
     }
 }

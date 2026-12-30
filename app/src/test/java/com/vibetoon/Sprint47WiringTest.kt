@@ -72,6 +72,6 @@ class Sprint47WiringTest {
         val reset = body(vm, "private fun resetEditor()")
         assertTrue(reset.contains("resetForms(dropTextures = true)"))
         assertTrue(reset.contains("videoFrames.release()"))
-        assertTrue(reset.contains("memberCache.clear()") && reset.contains("meshTrackCache.clear()") && reset.contains("liqPsdCache = null"))
+        assertTrue(reset.contains("memberCache.clear()") && reset.contains("meshTrackCache.clear()") && reset.contains("liqDropBuffer()"))
     }
 }

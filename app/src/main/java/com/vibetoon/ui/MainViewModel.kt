@@ -21,6 +21,7 @@ import com.vibetoon.data.PsdRepository
 import com.vibetoon.domain.anim.Animation
 import com.vibetoon.domain.anim.TextFxTracks
 import com.vibetoon.domain.project.TextPathMath
+import com.vibetoon.domain.anim.LiquifyPrefetch
 import com.vibetoon.domain.project.LiquifySaveQueue
 import com.vibetoon.domain.anim.Mesh
 import com.vibetoon.domain.anim.MeshMath
@@ -948,7 +949,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 47: кэши прошлого проекта (участники символов, видимость, сетки, пиксели PSD для «Пластики») не держат память
         memberCache.clear(); memberCacheLayers = null; hiddenCacheKey = null; hiddenCache = emptySet()
         hiddenIdsMemo.clear()   // 0.7.8: прежний проект не держится кэшем скрытых слоёв
-        meshTrackCache.clear(); meshEdgeCache.clear(); liqPsdCache = null
+        meshTrackCache.clear(); meshEdgeCache.clear()
         // спринт 49: кэши по id слоя - у слоёв нового проекта те же маленькие id: границы содержимого (рамка выделения,
         // лассо костей), «уже показанные» кадры ячеек, призраки и текст с эффектами прошлого проекта не должны к ним прилипать
         contentBox.clear(); boxGate.clear(); ghostShown.clear(); cellShown.clear(); textFxKeys.clear(); pauseCapture.clear()
@@ -12145,17 +12146,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val liqGen = java.util.concurrent.ConcurrentHashMap<Int, Long>()
     private fun liqGenOf(id: Int): Long = liqGen[id] ?: 0L
 
-    /** Пиксели слоя, прочитанные из текстуры (ключ, ширина, высота, ARGB без premultiply); готовятся заранее из GL-потока. */
-    private class LiqPsdPixels(val key: com.vibetoon.domain.anim.LiquifySource.Key, val w: Int, val h: Int, val px: IntArray)
-    @Volatile private var liqPsdCache: LiqPsdPixels? = null
-    @Volatile private var liqPsdPending: com.vibetoon.domain.anim.LiquifySource.Key? = null
+    private val liqPrefetchCache = LiquifyPrefetch()
 
     fun setLiquifyTool(on: Boolean) {
         if (_liquifyTool.value == on) return
         if (!on) {
             closeLiquifyStroke()
             if (!liqRelease()) return
-            liqPsdCache = null
+            liqPrefetchCache.clear()
         }
         _liquifyTool.value = on
         if (on) {
@@ -12168,18 +12166,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun liqRelease(): Boolean {
         if (!liqSave()) return false
-        liqDropBuffer()
+        // Для следующего слоя GL уже мог подготовить пиксели.
+        liqClearWorkingBuffer()
         return true
     }
 
-    /** 0.5.3: буфер больше не совпадает с текстурой (GL не принял участок мазка) - выбрасывается без записи в файл. */
     private fun liqDropBuffer() {
+        liqPrefetchCache.clear()
+        liqClearWorkingBuffer()
+    }
+
+    private fun liqClearWorkingBuffer() {
         liqDirty = false
         liqLast = null
         if (grab == LIQ_GRAB) grab = 0
         liqBmp?.recycle(); liqBmp = null
         liqPx = IntArray(0); liqLayer = -1; liqFile = null
-        liqStrokeBefore = null; liqKey = null; liqPsdCache = null
+        liqStrokeBefore = null; liqKey = null
     }
 
     /**
@@ -12187,10 +12190,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * записи в файл (мазки уже в истории и в текстуре), следующий мазок читает пиксели слоя из текстуры.
      */
     private fun liqAfterHistory() {
-        if (liqBmp == null && liqPsdCache == null) return
         if (liqLast != null) return
         liqDropBuffer()
-        liqPsdPending = null
         liqPrefetch()
     }
 
@@ -12237,20 +12238,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tg = liqTarget() ?: return
         if (tg.block != null || (!force && !liqFromTexture(tg))) return
         val want = tg.key(liqGenOf(tg.id))
-        if (liqPsdCache?.key == want || liqPsdPending == want) return
         val view = RenderHost.view ?: return
-        liqPsdPending = want
+        val request = liqPrefetchCache.begin(want) ?: return
         view.layerPixels(tg.id) { bytes ->
-            if (liqPsdPending == want) liqPsdPending = null
+            var pixels: LiquifyPrefetch.Pixels? = null
             if (bytes != null && bytes.size > 8) {
                 fun i32(o: Int) = (bytes[o].toInt() and 0xFF) or ((bytes[o + 1].toInt() and 0xFF) shl 8) or
                     ((bytes[o + 2].toInt() and 0xFF) shl 16) or ((bytes[o + 3].toInt() and 0xFF) shl 24)
                 val w = i32(0); val h = i32(4)
-                if (w > 0 && h > 0 && bytes.size >= 8 + w * h * 4) {
+                if (w > 0 && h > 0 && w.toLong() * h <= (bytes.size - 8) / 4) {
                     val px = com.vibetoon.domain.export.ExportPixels.argbFromRgbaForBitmap(bytes, 8, w * h)
-                    liqPsdCache = LiqPsdPixels(want, w, h, px)
+                    pixels = LiquifyPrefetch.Pixels(w, h, px)
                 }
             }
+            liqPrefetchCache.complete(request, pixels)
         }
     }
 
@@ -12280,13 +12281,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         if (px == null) {
-            val c = liqPsdCache
-            if (c == null || c.key != want) {
+            val cached = liqPrefetchCache.take(want)
+            if (cached == null) {
                 _state.value = UiState.Message("Слой готовится, повторите мазок")
                 liqPrefetch(force = sizeMismatch)
                 return false
             }
-            w = c.w; h = c.h; px = c.px.copyOf()
+            w = cached.width; h = cached.height; px = cached.argb
         }
         liqW = w; liqH = h; liqPx = px; liqLayer = tg.id; liqFile = tg.file; liqKey = want
         liqBmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
@@ -12463,14 +12464,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         liquifySaves.flush(pid, shouldWrite = {
             paintTargetOf(it.target.layerId) == com.vibetoon.domain.project.PaintTargets.Kind.WRITE &&
                 !liquifyTextureNewer(it)
-        }) { snapshot ->
-            withContext(kotlinx.coroutines.NonCancellable) {
-                val ok = writeLiquifySnapshot(snapshot)
-                // Подтверждаем до возврата в отменённый saveJob, где withContext может бросить исключение.
-                if (ok) liquifySaves.acknowledge(snapshot)
-                ok
-            }
-        }
+        }, write = ::writeLiquifySnapshot)
     }
 
     private suspend fun writeLiquifySnapshot(snapshot: LiquifySaveQueue.Snapshot): Boolean {

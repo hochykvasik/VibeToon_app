@@ -2,6 +2,9 @@ package com.vibetoon
 
 import com.vibetoon.domain.project.LiquifySaveQueue
 import com.vibetoon.domain.project.PaintSaveBarrier
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -276,6 +279,24 @@ class LiquifySaveQueueTest {
         assertEquals(listOf(failed.revision, good.revision), attempted)
         assertSame(failed, queue.latest(target))
         assertNull(queue.latest(other))
+    }
+
+    @Test fun cancelledAutosaveCommitsOnlyTheWriteAlreadyInProgress() = runBlocking {
+        val queue = LiquifySaveQueue()
+        val first = queue.enqueue(target, 2, 2, pixels, 7)
+        val next = queue.enqueue(target.copy(layerId = 8), 2, 2, pixels, 9)
+        val job = launch {
+            val autosave = coroutineContext[kotlinx.coroutines.Job]!!
+            queue.flush(target.projectId) { snapshot ->
+                assertSame(first, snapshot)
+                autosave.cancel()
+                currentCoroutineContext().ensureActive()
+                true
+            }
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertEquals(listOf(next), queue.pending(target.projectId))
     }
 
     @Test fun cancellationAfterOneWriteRetainsTheInterruptedAndUnstartedSnapshots() = runBlocking {

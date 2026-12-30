@@ -1,5 +1,10 @@
 package com.vibetoon.domain.project
 
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
 /** Снимки Liquify остаются в памяти до подтверждения записи именно своей версии. */
 class LiquifySaveQueue {
     data class Target(val projectId: String, val layerId: Int, val file: String)
@@ -73,7 +78,11 @@ class LiquifySaveQueue {
             if (latest(snapshot.target)?.revision != snapshot.revision) continue
             if (!shouldWrite(snapshot)) continue
             if (latest(snapshot.target)?.revision != snapshot.revision) continue
-            if (write(snapshot)) acknowledge(snapshot)
+            currentCoroutineContext().ensureActive()
+            // Завершаем начатую запись вместе с подтверждением, даже если автосохранение уже отменили.
+            withContext(NonCancellable) {
+                if (write(snapshot)) acknowledge(snapshot)
+            }
         }
         return pending(projectId).isEmpty()
     }
