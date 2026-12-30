@@ -157,3 +157,4 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
         const val EMIT_DP = 1f
     }
 }
+
