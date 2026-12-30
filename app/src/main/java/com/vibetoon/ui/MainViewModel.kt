@@ -14696,7 +14696,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         cursorByPressure = prefs?.getBoolean(com.vibetoon.domain.input.PressureCursor.PREF, com.vibetoon.domain.input.PressureCursor.DEFAULT) ?: com.vibetoon.domain.input.PressureCursor.DEFAULT
         // 0.9.0: сглаживание самой кисти (BrushParams.smoothing); 0 - общий уровень из настроек «Стилус» как раньше
         val globalLevel = prefs?.getInt("stabilization", com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL) ?: com.vibetoon.domain.input.StrokeStabilizer.DEFAULT_LEVEL
-        val level = com.vibetoon.domain.input.StrokeStabilizer.levelFor(paintParams().smoothing, globalLevel)
+        val level = if (globalLevel == 0) 0 else com.vibetoon.domain.input.StrokeStabilizer.levelFor(paintParams().smoothing, globalLevel)
         val density = getApplication<Application>().resources.displayMetrics.density
         val p = curvedPressure(pressure)
         // Create the filter before the guide/tool pipeline so every emitted point follows one ordering.
