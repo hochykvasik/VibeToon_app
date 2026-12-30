@@ -16,7 +16,7 @@ object ExpandedSelectionMove {
 
     /** РќРµ РІС‹РґРµР»СЏРµС‚ РїРёРєСЃРµР»СЊРЅС‹Рµ Р±СѓС„РµСЂС‹. Р‘СЋРґР¶РµС‚ вЂ” РґРѕСЃС‚СѓРїРЅС‹Р№ Р·Р°РїР°СЃ CPU, РЅРµ СЂР°Р·РјРµСЂ РІСЃРµР№ РєСѓС‡Рё. */
     fun plan(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? =
-        planInternal(width, height, selection, dx, dy, cpuBudgetBytes, MAX_SIDE, MAX_PIXELS)
+        planInternal(width, height, selection, dx, dy, cpuBudgetBytes, MAX_SIDE, MAX_PIXELS.toLong())
 
     /** Expanded path used by the editor when the source texture is allowed to grow to 4096 px / 16 Mp. */
     fun planExpanded(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? =
