@@ -720,6 +720,8 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         val longPressEnabled = gs?.longPressPicker == true
         val touchFilter = remember { com.vibetoon.domain.input.StylusTouchFilter() }
         val stylusTracker = remember { StylusTracker() }
+        val huaweiDoubleTap = remember { com.vibetoon.domain.input.HuaweiStylusDoubleTap() }
+        val huaweiPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
         val hostView = androidx.compose.ui.platform.LocalView.current
         // 0.8.22: ладонь по размеру касания (TouchPaintPolicy.palmContact) - плотность экрана и настройка «Стилус»
         stylusTracker.density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -730,6 +732,12 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
             // Stylus sprint: только наблюдение MotionEvent - нажим исторических точек, наклон, TOOL_TYPE_ERASER
             .motionEventSpy {
                 stylusTracker.onEvent(it)
+                huaweiDoubleTap.enabled = huaweiPrefs.getBoolean("huawei_pen_double_tap_enabled", false)
+                huaweiDoubleTap.action = com.vibetoon.domain.input.HuaweiStylusDoubleTap.Action.values().getOrElse(huaweiPrefs.getInt("huawei_pen_double_tap_action", 0)) { com.vibetoon.domain.input.HuaweiStylusDoubleTap.Action.NONE }
+                if (it.getToolType(it.actionIndex) == android.view.MotionEvent.TOOL_TYPE_STYLUS) {
+                    if (it.actionMasked == android.view.MotionEvent.ACTION_DOWN && huaweiDoubleTap.onStylusDown(it.eventTime, it.getX(it.actionIndex), it.getY(it.actionIndex))) vm.huaweiStylusDoubleTap()
+                    else if (it.actionMasked == android.view.MotionEvent.ACTION_UP) huaweiDoubleTap.onStylusUp(it.eventTime, it.getX(it.actionIndex), it.getY(it.actionIndex))
+                }
                 // 0.8.32: перо - точки сразу, без ожидания кадра (StylusLatency)
                 if (com.vibetoon.domain.input.StylusLatency.wantsUnbuffered(it.actionMasked, it.getToolType(it.actionIndex))) hostView.requestUnbufferedDispatch(it)
             }
