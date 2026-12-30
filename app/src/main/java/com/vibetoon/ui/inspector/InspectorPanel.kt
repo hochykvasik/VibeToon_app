@@ -173,11 +173,11 @@ private fun EffectsTab(vm: MainViewModel) {
                     }
                 }
             }
-            Text("Область эффектов покадровки", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+            Text(com.vibetoon.ui.i18n.L("Эффекты покадрового слоя"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(0) }) { Text("Кадры и общие") }
-                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(1) }) { Text("Только кадры") }
-                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(2) }) { Text("Только общие") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(0) }) { Text("${com.vibetoon.ui.i18n.L("Кадры")} + ${com.vibetoon.ui.i18n.L("Общие")}") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(1) }) { Text("Только этот кадр") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(2) }) { Text("Только слои") }
             }
         }
         boneStrength?.let { s ->

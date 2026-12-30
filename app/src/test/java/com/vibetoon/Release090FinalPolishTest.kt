@@ -22,7 +22,7 @@ class Release090FinalPolishTest {
         assertTrue(vm.contains("fun celSetEffectScope(scope: Int)"))
         assertTrue(vm.contains("val frameSkip = scope == 2"))
         assertTrue(vm.contains("val sharedSkip = scope == 1"))
-        assertTrue(inspector.contains("Только общие"))
+        assertTrue(inspector.contains("celSetEffectScope(2)"))
     }
 
     @Test fun timelineGripStaysAboveSidePanels() {
