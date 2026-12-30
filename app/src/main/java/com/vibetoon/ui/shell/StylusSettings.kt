@@ -267,7 +267,11 @@ fun StylusSettingsSection(st: AppSettings) {
         Box(Modifier.padding(top = 6.dp)) { ForcedTaperSettings(st, compact = false) }
 
         // спринт 66: интерполяция штриха между точками касания (StrokeCurve, DabStroker.curve), хранится в настройках приложения
-        Text(L("Huawei: двойное касание стилуса"), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))`r`n        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(L("Включить двойное касание"), Modifier.weight(1f)); Switch(checked = st.huaweiDoubleTapEnabled, onCheckedChange = { st.huaweiDoubleTapEnabled = it; st.saveStylus() }) }`r`n        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf(0 to "Нет", 1 to "Отменить", 2 to "Повторить", 3 to "Калька").forEach { (id, label) -> FilterChip(selected = st.huaweiDoubleTapAction == id, onClick = { st.huaweiDoubleTapAction = id; st.saveStylus() }, label = { Text(L(label), fontSize = 12.sp) }) } }`r`n        Text(L("По умолчанию выключено. Срабатывает только при двух близких касаниях пера."), fontSize = 11.sp, color = muted)`r`n        Text("Интерполяция штриха", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(L("Huawei: двойное касание стилуса"), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(L("Включить двойное касание"), Modifier.weight(1f)); Switch(checked = st.huaweiDoubleTapEnabled, onCheckedChange = { st.huaweiDoubleTapEnabled = it; st.saveStylus() }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf(0 to "Нет", 1 to "Отменить", 2 to "Повторить", 3 to "Калька").forEach { (id, label) -> FilterChip(selected = st.huaweiDoubleTapAction == id, onClick = { st.huaweiDoubleTapAction = id; st.saveStylus() }, label = { Text(L(label), fontSize = 12.sp) }) } }
+        Text(L("По умолчанию выключено. Срабатывает только при двух близких касаниях пера."), fontSize = 11.sp, color = muted)
+        Text("Интерполяция штриха", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(com.vibetoon.domain.paint.StrokeCurve.OFF to "Выкл", com.vibetoon.domain.paint.StrokeCurve.SOFT to "Мягкая",
                 com.vibetoon.domain.paint.StrokeCurve.STRONG to "Сильная").forEach { (id, label) ->
