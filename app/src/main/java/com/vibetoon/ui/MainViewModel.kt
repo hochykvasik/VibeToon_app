@@ -9882,7 +9882,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // давность: текущий кадр - самые свежие (в конце LinkedHashMap)
                 celLru.remove(rid)
                 celLru[rid] = size?.let { it[0].toLong() * it[1] * 4L } ?: 0L
-                if (size == null || celRenderFiles[rid] == l.file || !celLoading.add(rid)) continue
+                // Слот в savingCels сейчас читают для записи в файл его кадра: перегрузка чужим файлом посреди
+                // чтения перезаписала бы покрас не в тот файл. Загрузка уйдёт после сохранения (syncCelLayers там).
+                if (size == null || celRenderFiles[rid] == l.file || rid in savingCels || !celLoading.add(rid)) continue
                 loadCelLayer(pid, rid, l.file, size)
             }
         }
@@ -9911,7 +9913,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var shown = false
             try {
                 shown = withContext(cellCache.dispatcher) {
-                    if (celWanted[rid] != file) return@withContext false
+                    if (celWanted[rid] != file || rid in savingCels) return@withContext false
                     val d = cellCache.load(projects.fileOf(pid, file))
                     try {
                         d.bitmap.width == size[0] && d.bitmap.height == size[1] &&
@@ -10702,6 +10704,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         checkpoint("cel:${m.id}:${cell.start}:$key", force = key != "drag" && !key.startsWith("opacity"))
         media[media.indexOfFirst { it.id == m.id }] = next
         playScenes.clear()   // стек кадра изменился - собранные сцены Play устарели (и для общих слоёв, и для локальных)
+        // Миниатюры затронутых cel-файлов (удаление/замена строк) больше не соответствуют стеку кадра:
+        // плитки таймлайна и строки слоёв не должны показывать прежние заливки этих файлов.
+        projectId?.let { pidNow ->
+            for (fn in (list.map { it.file } + out.map { it.file }).distinct()) {
+                if (fn.isBlank()) continue
+                val pth = projects.fileOf(pidNow, fn)
+                liveCellThumbs.remove(pth.absolutePath)
+                frameThumbs.invalidate(pth)
+            }
+            postFrameThumbRedraw()
+        }
         _selectionScope.value = SelectionScope.CEL
         _celSelection.value = _celSelection.value.filterTo(linkedSetOf()) { id ->
             (id >= CelTrackStack.COMMON_BASE_ID) != shared || out.any { it.id == id }
@@ -15868,6 +15881,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             paintWriting += id
             try { writePaintedLayer(pid, id, view) } finally { paintWriting -= id }
         } } finally { savingCels.removeAll(pins.toSet()) }
+        if (pins.isNotEmpty()) syncCelLayers()   // слоты, отложенные на время сохранения, догружаются теперь
         if (!result.ok) {
             lastPaintFailureTransient = result.transient
             lastPaintFailedLayers = result.failed.keys.toList()
@@ -15901,6 +15915,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return o
         }
         val file = paintFile(pid, id) ?: return fail(permanent, "no-layer-file")
+        // Cel-слот переиспользуется между кадрами: читаем текстуру только если в ней именно тот файл, в который
+        // пишем. Иначе покрас кадра ляжет в файл соседнего кадра (TRANSIENT - слой останется в очереди на повтор).
+        celFiles[id]?.let { (_, expected) ->
+            if (celRenderFiles[id] != expected) return fail(transient, "cel-slot-not-current")
+        }
         // спринт 41: при свёрнутом приложении - пиксели, прочитанные до паузы; иначе чтение без ожидания 4 с
         suspend fun readPixels(afterUploads: Boolean): ByteArray? = kotlinx.coroutines.withTimeoutOrNull(4000) {
             kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c ->
@@ -16910,6 +16929,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 65: если предыдущий штрих ещё в пути, запись встаёт ПОСЛЕ него (Undo ждёт обе по счётчику)
         finishPaintEntry(reservePaintEntry(), op)
         paintDirty += id; markDirty()
+        if (id in celFiles) invalidateThumb(id)   // плитка кадра и миниатюра cel-слоя - сразу снимок новой текстуры
         viewModelScope.launch(Dispatchers.Default) {
             op.compress()
             withContext(Dispatchers.Main) { enforcePaintBudget() }
@@ -17207,6 +17227,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (size != null && (px !in 0 until size[0] || py !in 0 until size[1])) {
             _state.value = UiState.Message("Касание вне рисунка слоя: коснитесь внутри кадра"); return
         }
+        // Transform/перенос выделения ещё меняет текстуры: барьер по промежуточным пикселям зальёт старое место.
+        if (_selectionExtractBusy.value || movePending != null) { _state.value = UiState.Message("Подождите завершения операции"); return }
         rasterBusy = true
         val color = _brush.value.color or (0xFF shl 24)
         val readCell = cellShown[id]
@@ -17222,9 +17244,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val celFilesAtTap = celCopiesNow().associateTo(HashMap<Int, String>()) { it.id to it.layer.file }
         celFiles[id]?.let { celFilesAtTap[id] = it.second }
         ref?.let { r -> celFiles[r]?.let { celFilesAtTap[r] = it.second } }
+        // Владелец кадра (текстура рисунка в слое m.id) - такой же переиспользуемый буфер: после Transform или
+        // быстрого переключения в нём может лежать другой рисунок, чем на кадре касания. Снимок ожидаемого файла.
+        val ownerFilesAtTap = HashMap<Int, String>()
+        for (mm in media) {
+            if (mm.kind != MediaKind.IMAGE || mm.cells.isEmpty()) continue
+            FrameMath.shownFile(mm.cells, frame, mm.file, cellShown[mm.id])?.let { ownerFilesAtTap[mm.id] = it }
+        }
         fun celStillCurrent(rid: Int): Boolean {
-            val f = celFilesAtTap[rid] ?: return true
-            return _frame.value == frame && projectId == pidAtFill && celRenderFiles[rid] == f
+            celFilesAtTap[rid]?.let {
+                return _frame.value == frame && projectId == pidAtFill && celRenderFiles[rid] == it && rid !in celLoading
+            }
+            ownerFilesAtTap[rid]?.let {
+                return _frame.value == frame && projectId == pidAtFill && cellShown[rid] == it && rid !in cellBusy
+            }
+            return true
         }
         val refs = if (ref != null) emptyList<Int>() else fillReferenceIds(id)
         viewModelScope.launch {
@@ -17800,6 +17834,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                       gesture: com.vibetoon.domain.raster.FreeSelectionTransform.Gesture? = null,
                                       warp: com.vibetoon.domain.raster.TransformBox.Box? = null) {
         if (_selectionExtractBusy.value || _playing.value || _pendingLasso.value) return
+        if (rasterBusy) { _state.value = UiState.Message("Подождите завершения заливки"); return }
         // спринт 64: покадровый слой, слой с ключами, трансформацией или PSD - пиксели меняются внутри текущего рисунка
         // (раньше здесь был отказ «Этот тип слоя пока не поддерживается» для Искажения, Наклона, поворота и т.д.)
         val route = selectionRoute(s.id)
@@ -19968,6 +20003,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val bmp = android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888)
             bmp.isPremultiplied = true
             viewModelScope.launch {
+                // Слот cel между запросом и ответом мог перегрузиться другим кадром: снимок не того файла
+                // класть под ключ этого файла нельзя (старые красные пятна на миниатюрах) - перезаказать позже.
+                if (id in celFiles && celRenderFiles[id] != shownRel) { thumbRetry(id); return@launch }
                 val img = bmp.asImageBitmap()
                 thumbs[id] = img
                 if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img); postFrameThumbRedraw() }

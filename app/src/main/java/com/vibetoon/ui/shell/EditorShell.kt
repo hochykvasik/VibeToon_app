@@ -470,7 +470,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {   // спринт 42: непрозрачно поверх GL-поверхности
                             TopBar(
                                 vm, wide, spec.compactHeader, onBack, add, onExport,
-                                rightOpen = rightOpen, onToggleRight = { rightOpen = !rightOpen },
+                                rightOpen = rightOpen, onToggleRight = { if (rightOpen) rightOpen = false else { layersCompact = false; rightOpen = true } },
                                 onSettings = { showSettings = true }, onFullscreen = ::toggleFullscreen,
                                 modes = !tallScreen,   // на низком экране режимы живут в верхней строке
                                 mesh = mesh, onMesh = { mesh = it }
@@ -819,7 +819,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     Modifier.fillMaxSize().padding(top = 48.dp).pointerInput(Unit) { detectTapGestures { rightOpen = false } }
                 )
                 var sheetFrac by remember { mutableStateOf(com.vibetoon.domain.ui.PortraitPanels.SHEET_HALF) }
-                val sheetTop = if (portraitSheet) com.vibetoon.domain.ui.PortraitPanels.sheetTopDp(maxHdp, sheetFrac)
+                val sheetTop = if (portraitSheet) com.vibetoon.domain.ui.PortraitPanels.sheetTopDp(maxHdp, sheetFrac, timelineBudget.value)
                     else com.vibetoon.domain.ui.PortraitPanels.sidePanelTopDp(maxHdp, portraitSheet)
                 if (phone || portraitSheet) androidx.compose.animation.AnimatedVisibility(
                     visible = rightOpen && !full && !layersCompact,

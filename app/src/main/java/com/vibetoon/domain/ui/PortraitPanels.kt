@@ -93,12 +93,18 @@ object PortraitPanels {
 
     data class SheetSettle(val fraction: Float, val close: Boolean)
 
-    /** Отступ сверху нижнего окна высотой [fraction] (не ниже [MIN_PANEL_DP] на высоком экране, не выше верхней панели). */
-    fun sheetTopDp(areaH: Float, fraction: Float): Float {
+    /**
+     * Отступ сверху нижнего окна высотой [fraction] (не ниже [MIN_PANEL_DP] на высоком экране, не выше верхней панели).
+     * [bottomInsetDp] - высота таймлайна под окном: доля считается от ДОСТУПНОЙ высоты (область минус таймлайн),
+     * иначе при поднятом таймлайне свёрнутое окно целиком уезжало под него (панель «застревала» под таймлайном).
+     */
+    fun sheetTopDp(areaH: Float, fraction: Float, bottomInsetDp: Float = 0f): Float {
         val h = if (areaH.isFinite()) max(0f, areaH) else 0f
+        val inset = if (bottomInsetDp.isFinite()) max(0f, bottomInsetDp) else 0f
+        val avail = max(0f, h - inset)
         val f = if (fraction.isFinite()) fraction.coerceIn(SHEET_COLLAPSED, SHEET_EXPANDED) else SHEET_HALF
-        val panel = max(h * f, kotlin.math.min(MIN_PANEL_DP, h * SHEET_HALF))
-        return (h - panel).coerceIn(TOP_BAR_DP, max(TOP_BAR_DP, h))
+        val panel = max(avail * f, kotlin.math.min(MIN_PANEL_DP, avail * SHEET_HALF))
+        return (avail - panel).coerceIn(TOP_BAR_DP, max(TOP_BAR_DP, avail))
     }
 
     /** Протяжка хвата на [dyDp] (вниз - положительно): новая доля без ступеней (палец ведёт окно точно). */
