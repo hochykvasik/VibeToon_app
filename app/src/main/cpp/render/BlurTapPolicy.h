@@ -39,6 +39,15 @@ inline int previewCap(int level, bool exportMode, bool offscreen) {
     return level == 1 ? kPreviewCapLight : kPreviewCapHeavy;
 }
 
+// 0.9.0: Motion Blur и Zoom Blur (по 24 выборки в шейдере) в редакторе - 12 выборок (LOD превью: в 2 раза дешевле,
+// полосы заметны только в движении); экспорт и снимки (screenFbo != 0) - 0 = полные 24 выборки, как раньше.
+constexpr int kMotionZoomFull = 24;
+constexpr int kMotionZoomPreview = 12;
+
+inline int motionZoomCap(bool exportMode, bool offscreen) {
+    return (exportMode || offscreen) ? 0 : kMotionZoomPreview;
+}
+
 // Выборок с учётом предела [cap] (0 - без предела) - то же, что шейдер: min(taps(r), cap).
 inline int cappedTaps(float radiusPx, int cap) {
     const int n = taps(radiusPx);

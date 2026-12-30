@@ -237,6 +237,10 @@ fun BrushStudioDialog(vm: MainViewModel) {
                     label = { Text("Название") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Param("Толщина", BrushMath.sliderFromSize(p.size), 0f..1f, "${p.size.roundToInt()} px", 0.005f) { v -> edit { it.copy(size = BrushMath.sizeFromSlider(v)) } }
                 Param("Непрозрачность", p.opacity, 0.01f..1f, pct(p.opacity)) { v -> edit { it.copy(opacity = v) } }
+                // 0.9.0: сглаживание штриха у этой кисти (0 - как в настройках «Стилус», 1 - выкл, выше - плавнее)
+                Param("Сглаживание штриха", p.smoothing.toFloat(), 0f..10f,
+                    when (p.smoothing) { 0 -> "Как в настройках стилуса"; 1 -> "Выкл"; else -> "${p.smoothing}" }, 1f) { v -> edit { it.copy(smoothing = Math.round(v)) } }
+                Hint("Сглаживание: чем больше, тем плавнее линия и тем позже она догоняет перо. «Как в настройках стилуса» - общий уровень из «Стилус»")
                 Param("Толщина в начале", e.startThickness, 0f..1f, pct(e.startThickness)) { v -> ext { it.copy(startThickness = v) } }
                 Param("Толщина в конце", e.endThickness, 0f..1f, pct(e.endThickness)) { v -> ext { it.copy(endThickness = v) } }
                 Param("Непрозрачность в начале", e.startOpacity, 0f..1f, pct(e.startOpacity)) { v -> ext { it.copy(startOpacity = v) } }

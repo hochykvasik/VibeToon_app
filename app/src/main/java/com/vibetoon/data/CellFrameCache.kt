@@ -89,7 +89,10 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
      * в очереди пропускаются; при смене проекта ([clear]) недоделанные задачи ничего не кладут.
      */
     fun prefetch(files: List<File>) {
-        if (!prefetchEnabled || files.isEmpty()) return
+        if (!prefetchEnabled || files.isEmpty()) {
+            nextBatch.set(null)
+            return
+        }
         // 0.4.0: проверка файлов (isFile, время изменения, размер - обращения к диску) и декод - целиком на потоке
         // предзагрузки. Раньше проверка шла на UI-потоке для каждого файла на каждом кадре Play. Заказ «последний
         // главнее»: устаревший список (плейхед уже ушёл) не декодируется после нового.
@@ -133,6 +136,7 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
 
     /** onTrimMemory: бюджет уменьшается или кэш очищается; при возврате на передний план бюджет восстанавливается. */
     fun trim(level: Int) {
+        if (level >= 10) { generation++; nextBatch.set(null) }
         lru.resize(CellCachePolicy.trimmedBudget(baseBudget, level))
     }
 
@@ -141,6 +145,7 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
     /** Смена/закрытие проекта. */
     fun clear() {
         generation++
+        nextBatch.set(null)
         lru.clear()
         restoreBudget()
     }
@@ -155,6 +160,7 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
 
     fun shutdown() {
         generation++
+        nextBatch.set(null)
         prefetchExecutor.shutdownNow()
         executor.shutdown()
         lru.clear()

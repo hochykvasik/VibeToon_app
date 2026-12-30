@@ -27,7 +27,7 @@ class ExportQualityTest {
         val hevc = ExportSpec(3840, 2160, 30, 30, File("x.mp4"), codec = com.vibetoon.domain.export.VideoCodec.HEVC)
         assertTrue(hevc.bitrate < avc.bitrate)
         assertEquals(30, avc.frameRateHint)
-        assertEquals(60, ExportSpec(1920, 1072, 120, 30, File("x.mp4"), rateHint = 60).frameRateHint)
+        assertEquals(60, ExportSpec(1920, 1080, 120, 30, File("x.mp4"), rateHint = 60).frameRateHint)
         assertEquals(10_000_000, ExportSpec(3840, 2160, 30, 30, File("x.mp4"), bitrateCap = 10_000_000).bitrate)
     }
 }

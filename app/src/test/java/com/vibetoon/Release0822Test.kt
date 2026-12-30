@@ -144,8 +144,8 @@ class Release0822Test {
         assertTrue(vm.contains("_layerGrowing.value = true"))
     }
 
-    @Test fun growNoticeIsDelayedAndSelectionIsNot() {
-        assertEquals(0L, BusyNotice.dialogDelayMs(false))
+    @Test fun growAndSelectionNoticesSkipBriefOperations() {
+        assertEquals(650L, BusyNotice.dialogDelayMs(false))
         assertEquals(BusyNotice.GROW_DIALOG_DELAY_MS, BusyNotice.dialogDelayMs(true))
         assertTrue(BusyNotice.GROW_DIALOG_DELAY_MS >= 500L)
         assertTrue(screen.contains("val wait = com.vibetoon.domain.ui.BusyNotice.dialogDelayMs(growing)"))

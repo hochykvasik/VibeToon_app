@@ -56,7 +56,7 @@ class Sprint51WiringTest {
         val req = body(vm, "fun requestDuplicate(")
         assertTrue(req.contains("LayerClone.animated(id, _animation.value.tracks)"))
         assertTrue(req.contains("_duplicateAsk.value = id to above"))
-        val dup = body(vm, "fun duplicateLayer(id: Int, above: Int?, withAnimation: Boolean = true)")
+        val dup = body(vm, "private fun copyMediaLayer(")   // Спринт 1: общая часть дубля вынесена из duplicateLayer
         assertTrue(dup.contains("if (withAnimation) copyEffectTracks(id, newId)"))
         assertTrue(dup.contains("cloneDeformers(id, newId, withAnimation)"))
         assertTrue(dup.contains("m\${newId}_c\${k + 1}.png"))   // рисунки копии - свои файлы

@@ -46,7 +46,7 @@ class StylusSprintWiringTest {
 
     @Test fun settingsArePersistedResetAndBackedUp() {
         val st = src("ui/theme/AppTheme.kt")
-        assertTrue(st.contains("putString(\"pressure_curve\", pressureCurve).putInt(\"stabilization\", stabilization.coerceIn(1, 10))"))
+        assertTrue(st.contains("putString(\"pressure_curve\", pressureCurve).putInt(\"stabilization\", stabilization.coerceIn(0, 10))"))
         assertTrue(st.contains("fun resetStylus()"))
         assertTrue("ключи есть в Manual Backup", st.contains("init { if (!p.contains(\"pressure_curve\") || !p.contains(\"stabilization\")) saveStylus() }"))
         // после «Import Backup» значения перечитываются

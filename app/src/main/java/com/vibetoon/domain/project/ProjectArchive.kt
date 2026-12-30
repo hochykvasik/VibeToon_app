@@ -266,10 +266,16 @@ object ProjectArchive {
     fun referencedFiles(d: ProjectData): List<String> {
         val out = LinkedHashSet<String>()
         if (d.psd != null) out += "assets/source.psd"
+        for (effects in d.fx.values) for (effect in effects)
+            effect.sprite?.takeIf { it.isNotEmpty() }?.let { out += it }
         for (m in d.media) {
             when (m.kind) {
                 MediaKind.IMAGE, MediaKind.VIDEO, MediaKind.AUDIO -> {
-                    if (m.cells.isNotEmpty()) m.cells.forEach { if (it.file.isNotEmpty()) out += it.file }
+                    for (shared in m.celLayers) if (shared.file.isNotEmpty()) out += shared.file
+                    if (m.cells.isNotEmpty()) m.cells.forEach { cell ->
+                        if (cell.file.isNotEmpty()) out += cell.file
+                        for (layer in cell.layers) if (layer.id != CelStack.BASE_ID && layer.file.isNotEmpty()) out += layer.file
+                    }
                     else if (m.file.isNotEmpty()) out += m.file
                 }
                 else -> {}
@@ -306,7 +312,8 @@ object ProjectArchive {
     fun prepareJson(text: String, newId: String, now: Long, existingNames: Collection<String>, exists: (String) -> Boolean): Report {
         val version = versionOf(text) ?: throw ImportException(Reason.DAMAGED)
         if (version > ProjectJson.VERSION) throw ImportException(Reason.NEWER_VERSION)
-        val data = ProjectJson.decode(text).getOrElse { throw ImportException(Reason.DAMAGED, it) }
+        val skipped = ArrayList<String>()
+        val data = ProjectJson.decode(text, skipped).getOrElse { throw ImportException(Reason.DAMAGED, it) }
         val name = uniqueName(data.meta.name, existingNames)
         val meta = data.meta.copy(
             id = newId, name = name,
@@ -319,7 +326,7 @@ object ProjectArchive {
         // пакет 28: картинку векторного слоя редактор перерисовывает из примитивов - её отсутствие не потеря данных
         val regenerable = fixed.media.filter { it.vector && it.vectors.isNotEmpty() && it.cells.isEmpty() }.mapTo(HashSet()) { it.file }
         val missing = referencedFiles(fixed).filterNot { exists(it) || it in regenerable }
-        return Report(fixed, version, missing, renamed = name != data.meta.name.trim().ifEmpty { "Проект" })
+        return Report(fixed, version, missing, renamed = name != data.meta.name.trim().ifEmpty { "Проект" }, notes = skipped.distinct())
     }
 
     /**

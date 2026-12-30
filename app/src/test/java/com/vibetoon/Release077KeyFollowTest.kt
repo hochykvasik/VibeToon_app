@@ -195,7 +195,7 @@ class Release077KeyFollowTest {
         val follow = body("private fun followCellKeys(")
         assertTrue(follow.contains("KeyFollow.followCells(anim.tracks, id, old, oldDuration, new, duration())"))
         val move = body("fun moveClipTo(id: Int, newStart: Int)")
-        assertTrue(move.indexOf("checkpoint(\"clipmove\$id\")") < move.indexOf("followClipKeys(before.keys, delta)"))
+        assertTrue(move.indexOf("checkpoint(\"clipmove\$id\")") < move.indexOf("followClipKeys(if (groupKeysFollow())"))
         val clip = body("private fun followClipKeys(")
         assertTrue("покадровый слой - ключи у рисунков", clip.contains("cells.isNullOrEmpty()"))
         assertTrue(clip.contains("KeyFollow.shiftLayers(anim.tracks, layers, delta)") && clip.contains("shiftVolume") && clip.contains("shiftTime"))
