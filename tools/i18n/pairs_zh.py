@@ -1,5 +1,4 @@
 """Упрощённый китайский (zh-CN) для tools/i18n/gen.py -> res/values-zh-rCN/strings.xml.
-
 ZH: «английский текст|китайский перевод» (английский - тот же, что в pairs.py/pairs2.py; {} и \\n сохраняются).
 ZH_BY_RU: «русский ключ|перевод» - когда один английский текст по-русски означает разное (Clip = отрезок таймлайна
 и Clip = обтравочная маска). Терминология 2D-анимации (не дословный перевод):
@@ -998,6 +997,42 @@ Exposure (EV)|曝光（EV）
 Hue, °|色相，°
 Amount|数量
 Gaussian Blur|高斯模糊
+Frame layers|帧图层
++ Layer on frame|+ 帧上图层
+Frame drawing|帧画面
+Clipping: on|剪贴蒙版：开
+Clipping: off|剪贴蒙版：关
+Screen|滤色
+Overlay|叠加
+Darken|变暗
+The frame already has the maximum number of layers|该帧的图层已达上限
+Could not create the frame layer|无法创建帧图层
+The frame changed: layer not added|帧已更改：未添加图层
+Layer added to frame|已在帧上添加图层
+Layer removed from frame|已从帧删除图层
+Frame layer changed|已修改帧图层
+Frame layer order changed|已更改帧图层顺序
+Weather|天气
+Precipitation: rain, snow, hail|降水：雨、雪、冰雹
+Rain, snow and hail over a layer without drawing them by hand|无需手绘，在图层上方添加雨、雪或冰雹
+Where to find precipitation|降水在哪里
+Select a layer, open Properties → Effects and tap Effect library: the Precipitation card is in the Weather group.|选择图层，打开「属性」→「效果」，点击「效果库」：「降水」卡片位于「天气」分组中。
+Type and motion|类型与运动
+Precipitation type is rain, snow or hail. Speed, %, Amount, %, Length, % and Wind, ° change the picture; Opacity, % and Color set the tone.|「降水类型」可选择雨、雪或冰雹。「速度，%」「数量，%」「长度，%」和「风向，°」改变画面；「不透明度，%」和「颜色」调整色调。
+first parameter of the Precipitation card|「降水」卡片的第一个参数
+Pause, scrubbing and export give the same frame: precipitation is computed from time. In preview, when resources are short, particles are drawn in two depth layers; export is always full quality.|暂停、拖动和导出的画面一致：降水按时间计算。预览资源不足时粒子只绘制两层景深，导出始终为完整画质。
+Precipitation|降水
+Precipitation type|降水类型
+Speed, %|速度，%
+Amount, %|数量，%
+Length, %|长度，%
+Wind, °|风向，°
+Opacity, %|不透明度，%
+Rain|雨
+Snow|雪
+Hail|冰雹
+Rain · Snow · Hail|雨 · 雪 · 冰雹
+Rain, snow or hail over the layer: speed, amount, length and wind. Pause and scrubbing show the same frame as the export|雨、雪或冰雹落在图层上，可调速度、数量、长度和风向。暂停和拖动时的画面与导出一致
 Radius|半径
 Zoom Blur|缩放模糊
 Motion Blur|运动模糊
@@ -1755,7 +1790,6 @@ Intensity (alpha)|强度（alpha）
 Mode|模式
 Invert (from center)|反转（从中心）
 Normal|正常
-Screen|滤色
 Multiply|正片叠底
 Cell size|网格大小
 Tone shift|色调偏移
@@ -2959,8 +2993,6 @@ Fine-tune…|微调…
 Vector layer|矢量图层
 Lines and shapes stay smooth at any zoom|线条和形状在任意缩放下都保持平滑
 Layer lock|图层锁定
-Overlay|叠加
-Darken|变暗
 Lighten|变亮
 Soft light|柔光
 Color dodge|颜色减淡
@@ -4151,9 +4183,102 @@ Timeline thumbnail scale|时间轴缩略图比例
 Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|按比例放大或缩小时间轴缩略图和行高，保留滚动位置和触控区域
 Layer “{}” - choose what to carry over to the copy:|图层“{}”——选择要带到副本中的内容：
 Deformers and skinning (Mesh / Warp / Pins / Bones)|变形器和蒙皮（Mesh / 网格变形 / 图钉 / 骨骼）
+Keys Follow Folder|关键帧跟随文件夹
+Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move|移动或拉伸文件夹时，同时移动其图层的关键帧。关闭：关键帧保持原位，只移动片段
+Duplicate folder|复制文件夹
+The folder and all its contents: nested folders, layers, drawings and PSD children. Choose a copy option:|文件夹及其全部内容：子文件夹、图层、绘图和 PSD 子图层。请选择复制方式：
+Layers only|仅图层
+Keep animation and physics|保留动画和物理
+Folder duplicated|文件夹已复制
+Folder duplicated without animation|文件夹已复制（不含动画）
+PSD layers of the folder copy added|文件夹副本的 PSD 图层已添加
+Some PSD layers of the folder were not copied|部分 PSD 图层未能复制
+What the controller records|2D 控制器记录的内容
+Warp/Perspective: select one layer. A bone or several layers at once are not supported|网格变形（Warp）/透视：请选择一个图层。不支持骨骼或同时选择多个图层
+Stop playback first: the key is recorded when playback stops|请先停止播放：停止时才会记录关键帧
+The point is not on a node: move it onto a node, then ADD KEY records the edit|控制点不在节点上：把它移到节点上，再点击 ADD KEY 记录编辑
+Nothing to record to: no bound layer with a mesh or an edit|无处可记录：没有绑定了网格或编辑的图层
+One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.|一次“ADD KEY”会记录绑定到控制器的所有内容：图层或骨骼在画布上的网格形状和图钉、位置、缩放、旋转和不透明度（opacity），以及图层和组的网格变形（Warp）与透视。物理不记录关键帧，只让已记录的内容摆动。
+Where the edit is recorded|修改记录到哪里
+While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.|2D 控制器窗口打开时，任何编辑（骨骼、网格、网格变形、透视、变换）都会先存入控制器，等待“ADD KEY”。窗口完全关闭（不是收起，也不是贴边隐藏）时，同样的编辑会直接写入时间线的所选帧。
+The “Unrecorded…” banner means the edit waits for “ADD KEY”. If the key was not recorded, the point is not on a node: move it onto a node.|“未记录…”横幅表示编辑在等待“ADD KEY”。如果关键帧没有记录，说明控制点不在节点上：把它移到节点上。
+Stroke smoothing|笔触平滑
+As in stylus settings|与触控笔设置相同
+Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus|平滑：数值越大线条越顺滑，线条也会更晚跟上笔尖。“与触控笔设置相同”使用“触控笔”中的通用等级
+Dim outside the canvas while drawing|绘制时淡化画布外的区域
+Group areas are damaged - these entries were skipped, the rest of the project is open|图层组的变形区域已损坏——已跳过这些记录，项目其余部分已打开
+Warp grid sizes are damaged - these entries were skipped, the rest of the project is open|网格变形（Warp）的网格尺寸已损坏——已跳过这些记录，项目其余部分已打开
+A dense Warp grid is damaged - these entries were skipped, the rest of the project is open|密集网格变形（Warp）已损坏——已跳过这些记录，项目其余部分已打开
+Delete selected|删除所选
+Layers removed from frame: {}|已从帧移除 {} 个图层
+Select drawings to delete the group|选择要删除组的绘图
+You can't delete all drawings of the layer: at least one must remain|不能删除图层的全部绘图：至少保留一张
+Group deleted: {} drawings|已删除组：{} 张绘图
+Delete group|删除组
+Tap again to delete the selected group|再点一次以删除所选组
+Could not load the PNG sprite|无法加载 PNG 精灵
+PNG sprite|PNG 精灵
+Built-in|内置
+Own rain|自定义雨
+Load PNG|加载 PNG
+Replace PNG|替换 PNG
+Remove picture|删除图片
+No picture yet: drops fall. Load a PNG with a transparent background|还没有图片：下落的是雨滴。请加载透明背景的 PNG
+Uniform|统一
+Random|随机
+Picture size, %|图片大小，%
+Size spread, %|大小差异，%
+Loading symbols: {}%|加载符号：{}%
+To all frames of layer|应用到图层的所有帧
+Whole timeline|整个时间线
+Frame layer {}|帧图层 {}
+The effect group was applied to the entire frame timeline|效果组已应用到整个帧时间线
+The effect group was applied to the whole frame|效果组已应用到整个帧合成
+Do not apply effects|不应用效果
+Apply effects|应用效果
 """
-
 ZH_BY_RU = r"""
+Слои кадра|帧图层
+Откройте вкладку «Кадр» между «Слои» и «Свойства». Она видна только у покадрового слоя на существующем кадре. Здесь можно менять видимость, порядок, Clip, Blend и непрозрачность изолированных слоёв кадра; общие слои трека применяются ко всем кадрам.|打开“帧”标签，它位于“图层”和“属性”之间。只有在逐帧图层的有效帧上才会显示。这里可以修改帧内独立图层的可见性、顺序、Clip、Blend 和不透明度；轨道公共图层会应用到每一帧。
 Alpha|锁透明
 Clip|剪贴
+Свой|自定义
+Свой цвет осадков|自定义降水颜色
+Свой дождь|自定义雨
+Загрузить PNG|加载 PNG
+Заменить PNG|替换 PNG
+Удалить картинку|删除图片
+Картинки нет: падают капли. Загрузите PNG с прозрачным фоном|还没有图片：下落的是雨滴。请加载透明背景的 PNG
+Одинаковый|统一
+Разный|随机
+Размер картинки, %|图片大小，%
+Разброс размера, %|大小差异，%
+средняя вкладка нижнего окна|底部面板的中间选项卡
+нижнее окно|底部面板
+Общие слои трека|轨道共享图层
+Они применяются к каждому кадру, локальные слои имеют приоритет|共享图层应用于每一帧，局部图层优先。
++ Общий слой трека|+ 轨道共享图层
+Для слияния нужны видимые слои без деформации и обычный нижний слой|合并需要可见且未变形的图层，底层必须为普通模式且未剪贴
+Разгруппировать|取消编组
+Объединить вниз|向下合并
+Объединить слои|合并图层
+Huawei: двойное касание стилуса|华为手写笔双击
+Включить двойное касание|启用双击
+Нет|无
+Отменить|撤销
+Повторить|重做
+Калька|洋葱皮
+По умолчанию выключено. Срабатывает только при двух близких касаниях пера.|默认关闭。仅在手写笔两次相近点击时触发。
+Копировать слои на выбранные кадры|复制图层到所选帧
++ Группа эффектов|+ 效果组
+Выбрать кадры|选择帧
+Только этот кадр|仅此帧
+Применить группу|应用组
+Папки и копии слоёв|图层文件夹和副本
+Добавьте слой на кадр. Включите мультивыбор, отметьте слои и нажмите «Группа». Стрелка сворачивает папку, нажатие на папку выбирает её содержимое. Зажмите строку для переименования. Тяните слой за ≡ на папку или за её пределы. Чтобы скопировать слои, сначала зажмите нужные кадры на таймлайне, затем откройте меню слоя.|添加帧图层。开启多选，勾选图层并点按分组。箭头可收起文件夹，点按文件夹可选中其中的图层。长按行可重命名。拖动 ≡ 将图层移入或移出文件夹。要复制图层，请先长按时间线上的目标帧，再打开图层菜单。
+Эффекты покадрового слоя|逐帧动画效果
+Выберите покадровый слой и откройте «Свойства» → «Эффекты». Создайте группу эффектов и дайте ей имя. Добавляйте эффекты и настраивайте их на текущем кадре. Нажмите на имя группы, чтобы вернуться к её настройкам.|选择逐帧轨道，打开属性 → 效果。创建效果组并命名。在当前帧添加和调整效果。点按组名可返回设置。
+Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека.|点按选择帧，依次长按时间线上的绘图。再次长按可取消选择。确认数量后点按应用组。选中的绘图共享设置。也可以仅应用到当前帧或整个轨道。
+Загрузка символов: {}/{}|正在加载元件：{}/{}
+Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.|无法变换选区。请检查图层尺寸和可用内存。像素未更改。
 """

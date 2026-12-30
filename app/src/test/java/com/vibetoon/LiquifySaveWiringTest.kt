@@ -119,7 +119,10 @@ class LiquifySaveWiringTest {
         assertFalse(restore.contains("liquifySaves.clear("))
         val schedule = body("private fun scheduleGlRestore(")
         assertTrue(schedule.contains("rasterTransactionGate.run"))
-        before(schedule, "restoreMediaTextures(pid)", "restorePendingLiquifyTextures(pid)")
+        before(schedule, "restoreMediaTextures(pid)", "restorePsdTextures(pid)")
+        before(schedule, "restorePsdTextures(pid)", "restorePendingLiquifyTextures(pid)")
+        val psd = body("private suspend fun restorePsdTextures(")
+        before(psd, "PsdNative.loadTexture(", "restorePsdEdit(pid, id, edit)")
     }
 
     @Test fun droppingTheWorkingBufferClearsTheActiveGesture() {

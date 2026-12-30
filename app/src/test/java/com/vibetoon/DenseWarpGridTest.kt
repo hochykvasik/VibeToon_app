@@ -47,6 +47,10 @@ class DenseWarpGridTest {
             denseWarps = mapOf(id to grid), fx = mapOf(id to listOf(FloatArray(10))))
         assertEquals(listOf(id), withFx.meshIds.toList()); assertEquals(listOf(id), withFx.fxIds.toList())
         val body = "{\"version\":3,\"id\":\"p\",\"warps\":[$id],\"denseWarps\":{\"$id\":{\"w\":5,\"h\":4,\"p\":[]}}}"
-        assertTrue(ProjectJson.decode(body).isFailure)
+        // 0.9.0: старая версия с плотной сеткой не падает - секция пропускается и отмечается в примечаниях импорта
+        val notes = ArrayList<String>()
+        val r = ProjectJson.decode(body, notes)
+        assertTrue(r.isSuccess); assertTrue(r.getOrThrow().denseWarps.isEmpty())
+        assertEquals(listOf(ProjectJson.NOTE_DENSE_WARP), notes)
     }
 }

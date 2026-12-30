@@ -11,6 +11,7 @@ on:
       - arena/a484ecf8-vibetoon-app
       - arena/7cc6e9ee-vibetoon-app
       - arena/c8a12f61-vibetoon-app
+      - arena/7ca37d15-vibetoon-app
       - main
     # спринт 58: тег vX.Y.Z[-суффикс] на коммите main - сборка, тесты и GitHub Release с APK
     tags:
@@ -103,7 +104,7 @@ jobs:
         # -msse2 -mfpmath=sse: числа с плавающей точкой по IEEE, как VFP/NEON у ARMv7 (без 80-битного x87 у i386)
         run: |
           # 0.8.8: индекс apt на образе раннера бывает устаревшим (404 -> exit 100): сначала update, при сбое - повтор
-          for i in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends g++-multilib > /dev/null && break; sleep 10; done
+          for i in 1 2 3; do sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends g++-multilib libgles-dev libegl-dev glslang-tools > /dev/null && break; sleep 10; done
           F32="-m32 -msse2 -mfpmath=sse -std=c++17 -Wall -Wextra -I app/src/main/cpp"
           fail=0
           for t in SamplingPolicyTest TextureBudgetPolicyTest PlaybackScalePolicyTest PaintBackupPolicyTest UploadBufferPolicyTest LivePatchPolicyTest PackPolicyTest MeshPackPolicyTest UploadVerifyPolicyTest CropPolicyTest MeshUploadPolicyTest LayerBoundsTest PaintClipPolicyTest BrushExtPolicyTest UploadBudgetPolicyTest; do
@@ -118,6 +119,27 @@ jobs:
           g++ $F32 -pthread app/src/test/cpp/UploadQueueTest.cpp app/src/main/cpp/render/UploadQueue.cpp -o /tmp/vt32-uq || { echo "::error::32-bit build failed: UploadQueueTest"; fail=1; }
           if [ -x /tmp/vt32-uq ]; then out=$(/tmp/vt32-uq 2>&1) || { echo "::error::32-bit test failed: UploadQueueTest: $(echo "$out" | tail -2 | tr '\n' ' ')"; fail=1; }; fi
           exit $fail
+      - name: Validate renderer C++ and GLES shaders
+        run: |
+          set -eo pipefail
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/android"
+          # The host compiler needs the Logcat declarations only. assembleDebug uses the actual NDK.
+          printf '%s\n' 'enum { ANDROID_LOG_INFO, ANDROID_LOG_WARN, ANDROID_LOG_ERROR };' 'int __android_log_print(int, const char*, const char*, ...);' > "$tmp/android/log.h"
+          renderer=app/src/main/cpp/render/Renderer.cpp
+          g++ -std=c++17 -fsyntax-only -I "$tmp" -I app/src/main/cpp "$renderer" 2>&1 | sed 's/.*error:.*/::error::&/'
+          python3 - "$renderer" "$tmp" <<'PY'
+          import pathlib, re, sys
+          source = pathlib.Path(sys.argv[1]).read_text()
+          shaders = re.findall(r'const char\* (k\w+) = R"\((#version .*?)\)";', source, re.S)
+          assert "kFragFx" in dict(shaders) and "kVertex" in dict(shaders)
+          for name, body in shaders:
+              ext = ".vert" if name == "kVertex" else ".frag"
+              pathlib.Path(sys.argv[2], name + ext).write_text(body)
+          PY
+          for shader in "$tmp"/*.vert "$tmp"/*.frag; do
+            glslangValidator "$shader" 2>&1 | sed 's/^ERROR:/::error::/'
+          done
       - name: Test beta publishing guards
         run: bash tools/ci/tests/publish-beta-test.sh
       - name: Test release publishing guards

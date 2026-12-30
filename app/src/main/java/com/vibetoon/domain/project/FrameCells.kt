@@ -5,7 +5,16 @@ package com.vibetoon.domain.project
  * Спринт 51: [hold] > 0 - своя длина экспозиции в кадрах (рисунок виден [start, start + hold) и не тянется до конца
  * таймлайна; после него - пустой промежуток до следующего рисунка). 0 - как раньше: до следующего рисунка или конца.
  */
-data class FrameCell(val start: Int, val file: String, val hold: Int = 0)
+data class FrameCell(
+    val start: Int,
+    val file: String,
+    val hold: Int = 0,
+    /**
+     * 0.9.0: стек слоёв кадра ([CelStack]). Пусто - однослойный кадр, как до 0.9.0 (слой 0 = [file]).
+     * Слой 0 в списке не хранит файл: он всегда равен [file].
+     */
+    val layers: List<CelLayer> = emptyList()
+)
 
 /** Чистая логика покадровых слоёв: какой рисунок виден на кадре, соседи для кальки, свободные места. */
 object FrameMath {

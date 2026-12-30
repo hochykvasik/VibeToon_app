@@ -17,12 +17,16 @@ import com.vibetoon.domain.render.LayerTransform
  * LayerTransform(dx, dy, scaleX = множитель, scaleY = множитель, rotation = Δθ).
  */
 object PadXf {
-    const val SIZE = 5
+    const val SIZE = 6
     const val DX = 0
     const val DY = 1
     const val LSX = 2
     const val LSY = 3
     const val ROT = 4
+    /** 0.9.0: прозрачность слоя - аддитивная Δ к `opacity` (итог в [0, 1]): «нос скрыт при повороте головы» = −1. */
+    const val OPA = 5
+    /** Прозрачность: предел Δ (больше единицы не имеет смысла: итог и так зажат в [0, 1]). */
+    const val OPA_MAX = 1f
     /** Id незаписанных трансформаций в `base`: свободный диапазон (ниже - пины и пути, выше - текстуры Play). */
     const val ID_BASE = 820_000_000
     private const val SPAN = 80_000_000
@@ -52,7 +56,7 @@ object PadXf {
     /** Копия из [SIZE] чисел: нечисловое - 0, значения в пределах. */
     fun clean(d: FloatArray): FloatArray = FloatArray(SIZE) { c ->
         val x = d.getOrElse(c) { 0f }
-        when (c) { DX, DY -> fin(x, MOVE_MAX); LSX, LSY -> fin(x, LN_MAX); else -> fin(x, ROT_MAX) }
+        when (c) { DX, DY -> fin(x, MOVE_MAX); LSX, LSY -> fin(x, LN_MAX); OPA -> fin(x, OPA_MAX); else -> fin(x, ROT_MAX) }
     }
 
     fun isZero(d: FloatArray?): Boolean {
@@ -70,28 +74,34 @@ object PadXf {
     /** Разница «[to] ⊖ [from]»: Δx, Δy, ln(sx'/sx), ln(sy'/sy), Δθ (коротким путём). */
     fun of(from: LayerTransform, to: LayerTransform): FloatArray = floatArrayOf(
         fin(to.dx - from.dx, MOVE_MAX), fin(to.dy - from.dy, MOVE_MAX),
-        lnRatio(to.scaleX, from.scaleX), lnRatio(to.scaleY, from.scaleY), wrap(to.rotation - from.rotation))
+        lnRatio(to.scaleX, from.scaleX), lnRatio(to.scaleY, from.scaleY), wrap(to.rotation - from.rotation),
+        fin(to.opacity - from.opacity, OPA_MAX))
 
     /** Покомпонентная сумма (null - ноль). */
     fun add(a: FloatArray?, b: FloatArray?): FloatArray = FloatArray(SIZE) { c -> (a?.getOrNull(c) ?: 0f) + (b?.getOrNull(c) ?: 0f) }.let(::clean)
 
     /** T ⊕ d: сдвиг прибавляется, масштаб умножается на e^(ln s), поворот прибавляется. null/ноль - тот же [t]. */
-    fun apply(t: LayerTransform, d: FloatArray?): LayerTransform {
-        if (d == null || d.size < SIZE || isZero(d)) return t
+    fun apply(t: LayerTransform, d0: FloatArray?): LayerTransform {
+        if (d0 == null || isZero(d0)) return t
+        // 0.9.0: короткий массив (проект до прозрачности, 5 чисел) дополняется нулями, а не пропускается
+        val d = if (d0.size < SIZE) clean(d0) else d0
         val sx = t.scaleX * kotlin.math.exp(fin(d[LSX], LN_MAX)); val sy = t.scaleY * kotlin.math.exp(fin(d[LSY], LN_MAX))
         return t.copy(dx = t.dx + fin(d[DX], MOVE_MAX), dy = t.dy + fin(d[DY], MOVE_MAX),
             scaleX = if (sx.isFinite()) sx else t.scaleX, scaleY = if (sy.isFinite()) sy else t.scaleY,
-            rotation = t.rotation + fin(d[ROT], ROT_MAX))
+            rotation = t.rotation + fin(d[ROT], ROT_MAX), opacity = clampOpacity(t.opacity + fin(d[OPA], OPA_MAX)))
     }
 
-    /** Незаписанная трансформация -> запись `base`. */
+    private fun clampOpacity(o: Float): Float = if (o.isFinite()) o.coerceIn(0f, 1f) else 1f
+
+    /** Незаписанная трансформация -> запись `base` (прозрачность хранится как 1 + Δ, нейтраль = 1). */
     fun encode(d: FloatArray): LayerTransform {
         val c = clean(d)
-        return LayerTransform(dx = c[DX], dy = c[DY], scaleX = kotlin.math.exp(c[LSX]), scaleY = kotlin.math.exp(c[LSY]), rotation = c[ROT])
+        return LayerTransform(dx = c[DX], dy = c[DY], scaleX = kotlin.math.exp(c[LSX]), scaleY = kotlin.math.exp(c[LSY]),
+            rotation = c[ROT], opacity = 1f + c[OPA])
     }
 
-    /** Запись `base` -> Δx, Δy, ln sx, ln sy, Δθ. */
-    fun decode(t: LayerTransform): FloatArray = clean(floatArrayOf(t.dx, t.dy, lnRatio(t.scaleX, 1f), lnRatio(t.scaleY, 1f), t.rotation))
+    /** Запись `base` -> Δx, Δy, ln sx, ln sy, Δθ, Δпрозрачность. */
+    fun decode(t: LayerTransform): FloatArray = clean(floatArrayOf(t.dx, t.dy, lnRatio(t.scaleX, 1f), lnRatio(t.scaleY, 1f), t.rotation, t.opacity - 1f))
 
     /** T ⊕ незаписанная трансформация [p] (запись `base`) без промежуточных массивов; null - тот же [t]. */
     fun applyPending(t: LayerTransform, p: LayerTransform?): LayerTransform {
@@ -99,7 +109,7 @@ object PadXf {
         val ksx = if (p.scaleX > 0f && p.scaleX.isFinite()) p.scaleX else 1f
         val ksy = if (p.scaleY > 0f && p.scaleY.isFinite()) p.scaleY else 1f
         return t.copy(dx = t.dx + fin(p.dx, MOVE_MAX), dy = t.dy + fin(p.dy, MOVE_MAX), scaleX = t.scaleX * ksx, scaleY = t.scaleY * ksy,
-            rotation = t.rotation + fin(p.rotation, ROT_MAX))
+            rotation = t.rotation + fin(p.rotation, ROT_MAX), opacity = clampOpacity(t.opacity + fin(p.opacity - 1f, OPA_MAX)))
     }
 
     /** Незаписанная трансформация слоя [layer] из `base` или null (нет / нулевая). */
