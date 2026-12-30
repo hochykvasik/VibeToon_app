@@ -4312,4 +4312,7 @@
     <string name="ui_could_not_transform_the_selection_ch">Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.</string>
     <string name="ui_loading_symbols_2">Загрузка символов: {}%</string>
     <string name="ui_to_all_frames_of_layer">На все кадры слоя</string>
+    <string name="ui_frame_layer">Слой кадра {}</string>
+    <string name="ui_the_effect_group_was_applied_to_the_">Эффекты группы применены ко всему таймлайну кадра</string>
+    <string name="ui_the_effect_group_was_applied_to_the__2">Эффекты группы применены ко всему кадру</string>
 </resources>

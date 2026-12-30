@@ -4312,4 +4312,7 @@
     <string name="ui_could_not_transform_the_selection_ch">Could not transform the selection. Check the layer size and available memory. Pixels are unchanged.</string>
     <string name="ui_loading_symbols_2">Loading symbols: {}%</string>
     <string name="ui_to_all_frames_of_layer">To all frames of layer</string>
+    <string name="ui_frame_layer">Frame layer {}</string>
+    <string name="ui_the_effect_group_was_applied_to_the_">The effect group was applied to the entire frame timeline</string>
+    <string name="ui_the_effect_group_was_applied_to_the__2">The effect group was applied to the whole frame</string>
 </resources>
