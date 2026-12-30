@@ -36,7 +36,7 @@ object FxBudget {
 
     /** Эффекты, цену которых бюджет снижает (размытие по спирали, копии поддерева). */
     val HEAVY_TYPES: Set<Int> = HEAVY_OFF_TYPES + setOf(EffectMath.GLOW, EffectMath.SHADOW, EffectMath.INNER_GLOW, EffectMath.EDGE_GLOW,
-        EffectMath.CONTOUR_GRADIENT, EffectMath.STROKE_TAPER)
+        EffectMath.CONTOUR_GRADIENT, EffectMath.STROKE_TAPER, EffectMath.PRECIPITATION)   // 0.9.0: осадки - 3 глубины x 9 ячеек на пиксель
 
     /** Есть ли среди включённых эффектов тяжёлые (иначе бюджет ничего не даёт - и уведомлять не о чем). */
     fun heavyIn(fx: Map<Int, List<Effect>>): Boolean = fx.values.any { l -> l.any { it.enabled && it.type in HEAVY_TYPES } }

@@ -13,14 +13,14 @@ object CoachMenuTargets {
         // 0.4.6: урок «Векторы» - импорт SVG
         "SVG в текущий проект (векторные слои)",
         // 0.8.38: урок «Камера» (шаг «Кадр и его границы») - пункты-переключатели; раньше меню на этом шаге не открывалось
-        "Границы кадра", "Затемнение за камерой")
+        "Границы кадра", "Затемнение за камерой", "Затемнение вне холста при рисовании")
 
     fun inActionsMenu(target: String?): Boolean = target != null && target in ACTIONS_MENU
 
     /** Section containing a tutorial target in the grouped editor actions menu. */
     fun actionPageFor(target: String?): String = when (target) {
         "SVG в текущий проект (векторные слои)", "Камера (Pan & Zoom)" -> "add"
-        "Сбросить вид холста", "Границы кадра", "Затемнение за камерой" -> "canvas"
+        "Сбросить вид холста", "Границы кадра", "Затемнение за камерой", "Затемнение вне холста при рисовании" -> "canvas"
         else -> "main"
     }
 

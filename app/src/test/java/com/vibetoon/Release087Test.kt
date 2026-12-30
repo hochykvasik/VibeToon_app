@@ -133,12 +133,12 @@ class Release087Test {
     @Test fun groupBarWiredInTimelineAndVm() {
         assertTrue(tl.contains("val clip = if (r.isGroup) groupBars[l.id] ?: vm.rowClip(l.id) else clips[l.id] ?: vm.clipOf(l.id)"))
         assertTrue(tl.contains("val groupBars = remember(rows, clips, cellSpans, duration) { vm.groupBars() }"))
-        assertTrue(tl.contains("movable = !r.isGroup"))
+        assertTrue(tl.contains("movable = true"))   // Спринт 1: папку переносят вместе с содержимым
         assertTrue(tl.contains("movable && selected.value && down.position.x in sx..ex -> 3"))
         val drag = between(vm, "fun dragClipEdge(id: Int, start: Int, end: Int) {", "private fun editClip")
         assertTrue(drag.contains("if (isGroupLayer(id)) { dragGroupEdge(id, start, end); return }"))
         assertTrue(drag.contains("!isGroupLayer(it)"))
-        val move = between(vm, "fun moveClipTo(id: Int, newStart: Int) {", "followClipKeys(before.keys, delta)")
+        val move = between(vm, "fun moveClipTo(id: Int, newStart: Int) {", "followClipKeys(if (groupKeysFollow())")
         assertTrue(move.contains("!isGroupLayer(it) || _clips.value.containsKey(it)"))
         assertTrue(move.indexOf("if (group.isEmpty()) return") < move.indexOf("checkpoint(\"clipmove\$id\")"))
         // полное дерево (свёрнутые папки тоже) - сворачивание только вид

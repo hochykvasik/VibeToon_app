@@ -703,6 +703,41 @@ Transform Layer (null)|Transform Layer (null)
 Смещение Y|Offset Y
 Размытие|Blur
 Непрозрачность|Opacity
+Погода|Weather
+Слои кадра|Frame layers
++ Слой на кадр|+ Layer on frame
+Рисунок кадра|Frame drawing
+Обтравка: вкл|Clipping: on
+Обтравка: выкл|Clipping: off
+Экранирование|Screen
+Наложение|Overlay
+Затемнение|Darken
+На кадре уже максимум слоёв|The frame already has the maximum number of layers
+Не удалось создать слой кадра|Could not create the frame layer
+Кадр изменился: слой не добавлен|The frame changed: layer not added
+Слой добавлен на кадр|Layer added to frame
+Слой удалён с кадра|Layer removed from frame
+Слой кадра изменён|Frame layer changed
+Порядок слоёв кадра изменён|Frame layer order changed
+Осадки: дождь, снег, град|Precipitation: rain, snow, hail
+Дождь, снег и град над слоем без отрисовки вручную|Rain, snow and hail over a layer without drawing them by hand
+Где осадки|Where to find precipitation
+Выберите слой, откройте «Свойства» → «Эффекты» и нажмите «Библиотека эффектов»: карточка «Осадки» в группе «Погода».|Select a layer, open Properties → Effects and tap Effect library: the Precipitation card is in the Weather group.
+Вид и движение|Type and motion
+«Тип осадков» - дождь, снег или град. «Скорость, %», «Количество, %», «Длина, %» и «Ветер, °» меняют картину; «Непрозрачность, %» и «Цвет» - тон.|Precipitation type is rain, snow or hail. Speed, %, Amount, %, Length, % and Wind, ° change the picture; Opacity, % and Color set the tone.
+первый параметр карточки «Осадки»|first parameter of the Precipitation card
+Пауза, протяжка и экспорт дают один и тот же кадр: осадки считаются по времени. В превью при нехватке ресурсов частицы рисуются в двух глубинах, экспорт - всегда полностью.|Pause, scrubbing and export give the same frame: precipitation is computed from time. In preview, when resources are short, particles are drawn in two depth layers; export is always full quality.
+Осадки|Precipitation
+Тип осадков|Precipitation type
+Скорость, %|Speed, %
+Количество, %|Amount, %
+Длина, %|Length, %
+Ветер, °|Wind, °
+Непрозрачность, %|Opacity, %
+Дождь|Rain
+Снег|Snow
+Град|Hail
+Дождь, снег или град над слоем: скорость, количество, длина и ветер. Пауза и протяжка дают тот же кадр, что и экспорт|Rain, snow or hail over the layer: speed, amount, length and wind. Pause and scrubbing show the same frame as the export
 Виньетка|Vignette
 Шум|Noise
 Размер зерна|Grain Size
@@ -3609,6 +3644,13 @@ G-перо|G-Pen
 Группа физики связывает входной контроллер (например «Голова») с выходами (например «Волосы X/Y»): при движении входа звенья отстают и раскачиваются|A physics group links an input controller (for example “Head”) to outputs (for example “Hair X/Y”): when the input moves, the segments lag behind and swing
 Warp/Perspective записаны в ключ узла: слоёв и групп {}|Warp/Perspective recorded into the node key: layers and groups {}
 Незаписанные Warp/Perspective: {}. ADD KEY запишет их в узел точки|Unrecorded Warp/Perspective: {}. ADD KEY records them into the point's node
+Остановите воспроизведение: ключ пишется при остановке|Stop playback first: the key is recorded when playback stops
+Один ключ «ADD KEY» пишет всё, что привязано к контроллеру: форму сетки и пины, положение, масштаб, поворот и прозрачность (opacity) слоя или кости на холсте (инструмент «Трансформ» при открытом контроллере), а также Warp и Перспективу слоёв и групп. Физика ключей не пишет: она качает уже записанное.|One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.
+Куда пишется правка|Where the edit is recorded
+Пока окно 2D-контроллера открыто, любая правка - кости, сетка, Warp, перспектива, трансформация - копится в контроллере и ждёт «ADD KEY». Когда окно полностью закрыто (не свёрнуто и не спрятано у края экрана), та же правка сразу пишется на таймлайн в выбранный кадр.|While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.
+Баннер «Незаписанные…» значит, что правка ждёт «ADD KEY». Если ключ не записался, точка стоит не на узле: сдвиньте её на узел.|The “Unrecorded…” banner means the edit waits for “ADD KEY”. If the key was not recorded, the point is not on a node: move it onto a node.
+Точка не стоит на узле: сдвиньте её на узел, и ADD KEY запишет правку|The point is not on a node: move it onto a node, then ADD KEY records the edit
+Некуда записать: нет привязанного слоя с сеткой или правкой|Nothing to record to: no bound layer with a mesh or an edit
 Warp/Perspective и трансформация|Warp/Perspective and transform
 Звеньев|Segments
 Выберите контроллер входа на вкладке «Вход»|Choose the input controller on the “Input” tab
@@ -3947,4 +3989,77 @@ Play тяжёлый для устройства: размытие и «Отго�
 Формат|Format
 Цветокоррекция применяется перед остальными эффектами и сохраняется в проекте.|Color correction is applied before other effects and saved with the project.
 Эффектов пока нет. Добавьте эффект из библиотеки.|No effects yet. Add an effect from the library.
+Ключи вместе с папкой|Keys Follow Folder
+Перенос и растяжка папки двигают ключи её слоёв. Выкл.: ключи остаются на своих кадрах, двигаются только плашки|Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move
+Дублировать папку|Duplicate folder
+Папка и всё её содержимое: вложенные папки, слои, рисунки и PSD-дети. Выберите вариант копии:|The folder and all its contents: nested folders, layers, drawings and PSD children. Choose a copy option:
+Только слои|Layers only
+Сохранять анимацию и физику|Keep animation and physics
+Папка продублирована|Folder duplicated
+Папка продублирована без анимации|Folder duplicated without animation
+PSD-слои папки-копии добавлены|PSD layers of the folder copy added
+Часть PSD-слоёв папки не скопирована|Some PSD layers of the folder were not copied
+Что записывает контроллер|What the controller records
+Деформация: выделите один слой. Кость и несколько слоёв сразу не поддерживаются|Warp/Perspective: select one layer. A bone or several layers at once are not supported
+Сглаживание штриха|Stroke smoothing
+Как в настройках стилуса|As in stylus settings
+Сглаживание: чем больше, тем плавнее линия и тем позже она догоняет перо. «Как в настройках стилуса» - общий уровень из «Стилус»|Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus
+Затемнение вне холста при рисовании|Dim outside the canvas while drawing
+Области групп повреждены - пропущены эти записи, остальной проект открыт|Group areas are damaged - these entries were skipped, the rest of the project is open
+Размеры сетки Warp повреждены - пропущены эти записи, остальной проект открыт|Warp grid sizes are damaged - these entries were skipped, the rest of the project is open
+Плотная сетка Warp повреждена - пропущены эти записи, остальной проект открыт|A dense Warp grid is damaged - these entries were skipped, the rest of the project is open
+Свой|Custom
+Свой цвет осадков|Custom precipitation color
+Удалить выбранные|Delete selected
+Слоёв удалено с кадра: {}|Layers removed from frame: {}
+Выделите рисунки, чтобы удалить группу|Select drawings to delete the group
+Нельзя удалить все рисунки слоя: у слоя должен остаться хотя бы один|You can't delete all drawings of the layer: at least one must remain
+Группа удалена: рисунков {}|Group deleted: {} drawings
+Откройте вкладку «Кадр» между «Слои» и «Свойства». Она видна только у покадрового слоя на существующем кадре. Здесь можно менять видимость, порядок, Clip, Blend и непрозрачность изолированных слоёв кадра; общие слои трека применяются ко всем кадрам.|Open the “Frame” tab between “Layers” and “Properties”. It is visible only for a frame-by-frame layer on a valid frame. Here you can change visibility, order, Clip, Blend and opacity of isolated frame layers; shared track layers apply to every frame.
+Удалить группу|Delete group
+Нажмите ещё раз, чтобы удалить выделенную группу|Tap again to delete the selected group
+Не удалось загрузить PNG-спрайт|Could not load the PNG sprite
+PNG-спрайт|PNG sprite
+Встроенная|Built-in
+Свой дождь|Own rain
+Загрузить PNG|Load PNG
+Заменить PNG|Replace PNG
+Удалить картинку|Remove picture
+Картинки нет: падают капли. Загрузите PNG с прозрачным фоном|No picture yet: drops fall. Load a PNG with a transparent background
+Одинаковый|Uniform
+Разный|Random
+Размер картинки, %|Picture size, %
+Разброс размера, %|Size spread, %
+средняя вкладка нижнего окна|middle tab of the bottom panel
+нижнее окно|bottom panel
+Общие слои трека|Shared track layers
+Они применяются к каждому кадру, локальные слои имеют приоритет|Shared layers apply to every frame. Local layers take priority.
++ Общий слой трека|+ Shared track layer
+Для слияния нужны видимые слои без деформации и обычный нижний слой|Merge visible, undeformed layers over a normal, unclipped layer
+Разгруппировать|Ungroup
+Объединить вниз|Merge down
+Объединить слои|Merge layers
+Huawei: двойное касание стилуса|Huawei pen double tap
+Включить двойное касание|Enable double tap
+Калька|Onion skin
+По умолчанию выключено. Срабатывает только при двух близких касаниях пера.|Disabled by default. It triggers only for two nearby pen taps.
+Копировать слои на выбранные кадры|Copy layers to selected frames
++ Группа эффектов|+ Effect group
+Выбрать кадры|Select frames
+Только этот кадр|This frame only
+Применить группу|Apply group
+Папки и копии слоёв|Layer folders and copies
+Добавьте слой на кадр. Включите мультивыбор, отметьте слои и нажмите «Группа». Стрелка сворачивает папку, нажатие на папку выбирает её содержимое. Зажмите строку для переименования. Тяните слой за ≡ на папку или за её пределы. Чтобы скопировать слои, сначала зажмите нужные кадры на таймлайне, затем откройте меню слоя.|Add a frame layer. Enable multi-select, check the layers and tap Group. The arrow folds the folder. Tap the folder to select its contents. Hold a row to rename it. Drag ≡ onto a folder or outside it. To copy layers, hold the destination frames on the timeline first, then open the layer menu.
+Эффекты покадрового слоя|Frame animation effects
+Выберите покадровый слой и откройте «Свойства» → «Эффекты». Создайте группу эффектов и дайте ей имя. Добавляйте эффекты и настраивайте их на текущем кадре. Нажмите на имя группы, чтобы вернуться к её настройкам.|Select the frame track and open Properties → Effects. Create and name an effect group. Add effects and adjust them on the current frame. Tap the group name to return to its settings.
+Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека.|Tap Select frames and hold each drawing on the timeline. Hold again to uncheck it. Check the count and tap Apply group. Selected drawings share the settings. You can also target just the current frame or the entire track.
+Загрузка символов: {}/{}|Loading symbols: {}/{}
+Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.|Could not transform the selection. Check the layer size and available memory. Pixels are unchanged.
+Загрузка символов: {}%|Loading symbols: {}%
+На все кадры слоя|To all frames of layer
+Слой кадра {}|Frame layer {}
+Эффекты группы применены ко всему таймлайну кадра|The effect group was applied to the entire frame timeline
+Эффекты группы применены ко всему кадру|The effect group was applied to the whole frame
+Не применять эффекты|Do not apply effects
+Применять эффекты|Apply effects
 """

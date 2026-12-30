@@ -26,7 +26,7 @@ class Sprint33GuidesWiringTest {
 
     @Test fun selectionTransformCommitsThroughWarp() {
         val s = src("ui/MainViewModel.kt")
-        assertTrue(s.contains("if (warp != null) com.vibetoon.domain.raster.SelectionWarp.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, warp, budget)"))
+        assertTrue(s.contains("if (warp != null) com.vibetoon.domain.raster.SelectionWarp.prepare(src, lp.bytes, 8, lp.w, lp.h, s.mask, warp, budget, expand = true)"))
         assertTrue(s.contains("moveSelectionExpanded(s, 0, 0, warp = b)"))
         assertTrue(s.contains("7 -> selBoxMove(sx, sy)"))
         assertTrue("сочетание выделений", s.contains("applyCombined(id, size[0], size[1], mask)") && s.contains("applyCombined(id, lp.w, lp.h, mask)"))

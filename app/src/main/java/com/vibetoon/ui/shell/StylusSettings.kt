@@ -151,7 +151,7 @@ fun StylusSettingsSection(st: AppSettings) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Чувствительность стилуса", fontSize = 14.sp)
-        Text("Кривая переводит нажим пера (по горизонтали) в нажим кисти (по вертикали): выше диагонали - мягче, ниже - жёстче. Действует на кисть и ластик", fontSize = 11.sp, color = muted)
+        Text("Кривая переводит нажим пера (по горизонтали) в нажим кисти (по вертикали): выше диагонали - мягче, ниже - жёстче. Действует на кисть и ластик", fontSize = 12.sp, color = muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val active = curve.preset()
             PressureCurve.Preset.entries.forEach { pr ->
@@ -164,7 +164,7 @@ fun StylusSettingsSection(st: AppSettings) {
             curve, testRaw, Modifier.widthIn(max = 260.dp).fillMaxWidth().aspectRatio(1.4f),
             onChange = { curve = it }, onCommit = { st.pressureCurve = curve.encode(); st.saveStylus() }
         )
-        Text("Перетащите узел; коснитесь пустого места - новый узел; двойное касание узла - удалить", fontSize = 11.sp, color = muted)
+        Text("Перетащите узел; коснитесь пустого места - новый узел; двойное касание узла - удалить", fontSize = 12.sp, color = muted)
         // тестовая площадка: нажим и наклон пера видны на графике сразу
         Box(
             Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(8.dp))
@@ -203,14 +203,14 @@ fun StylusSettingsSection(st: AppSettings) {
         if (raw != null) {
             val mapped = if (testStylus) curve.map(raw).coerceIn(StylusSample.MIN_PRESSURE, 1f) else 1f
             Text("Нажим пера: ${Math.round(raw * 100)} % → кисть: ${Math.round(mapped * 100)} %", fontSize = 12.sp)
-            if (!testStylus) Text("Палец или перо без датчика нажима рисуют с нажимом 100 %", fontSize = 11.sp, color = muted)
+            if (!testStylus) Text("Палец или перо без датчика нажима рисуют с нажимом 100 %", fontSize = 12.sp, color = muted)
             else {
-                val t = tilt; Text(if (t != null) "Наклон пера: $t°" else "Наклон пера: нет данных", fontSize = 11.sp, color = muted)
+                val t = tilt; Text(if (t != null) "Наклон пера: $t°" else "Наклон пера: нет данных", fontSize = 12.sp, color = muted)
                 // спринт 40: что наклон сделает с кистью при текущем режиме
                 if (t != null) Text(com.vibetoon.domain.input.TiltMath.describe(com.vibetoon.domain.input.TiltMath.settings(st.stylusTilt, st.stylusTiltStrength), tiltRad), fontSize = 11.sp)
                 // спринт 44: проверка кнопки на корпусе и обратного конца без открытия холста
-                if (testEraserEnd) Text("Обратный конец пера: ластик", fontSize = 11.sp, color = muted)
-                if (testBarrel) Text("Кнопка пера нажата: ${L(com.vibetoon.domain.input.StylusButtons.Action.of(st.stylusButton).ru)}", fontSize = 11.sp, color = muted)
+                if (testEraserEnd) Text("Обратный конец пера: ластик", fontSize = 12.sp, color = muted)
+                if (testBarrel) Text("Кнопка пера нажата: ${L(com.vibetoon.domain.input.StylusButtons.Action.of(st.stylusButton).ru)}", fontSize = 12.sp, color = muted)
             }
         }
         // спринт 40: наклон пера меняет кисть (толщина, штриховка, плоское перо); палец и перо без датчика - без изменений
@@ -230,19 +230,29 @@ fun StylusSettingsSection(st: AppSettings) {
                 modifier = Modifier.semantics { contentDescription = tiltDesc }
             )
         }
-        Text("Толщина - наклонённое перо рисует шире; Штриховка - шире и прозрачнее, как карандаш боком; Плоское перо - штамп сплющивается и поворачивается по направлению пера. Действует на кисть, ластик и векторные кисти, кроме «Ровная»", fontSize = 11.sp, color = muted)
+        Text("Толщина - наклонённое перо рисует шире; Штриховка - шире и прозрачнее, как карандаш боком; Плоское перо - штамп сплющивается и поворачивается по направлению пера. Действует на кисть, ластик и векторные кисти, кроме «Ровная»", fontSize = 12.sp, color = muted)
 
-        Text("Стабилизация: ${st.stabilization}", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(L("Стабилизация: {}").replace("{}", st.stabilization.toString()) + " " + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val stabDesc = L("Стабилизация")
         Slider(
-            value = st.stabilization.toFloat(), valueRange = StrokeStabilizer.MIN_LEVEL.toFloat()..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 8,
-            onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
+            value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
+            onValueChange = { st.stabilization = Math.round(it).coerceIn(0, StrokeStabilizer.MAX_LEVEL) },
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = stabDesc }
         )
-        Text("1 - почти сырой штрих, 10 - сильное сглаживание для чистого лайнарта. При отпускании хвост линии догоняет перо, конец не теряется. Работает с кистью, ластиком, направляющими и симметрией", fontSize = 11.sp, color = muted)
+        Text("1 - почти сырой штрих, 10 - сильное сглаживание для чистого лайнарта. При отпускании хвост линии догоняет перо, конец не теряется. Работает с кистью, ластиком, направляющими и симметрией", fontSize = 12.sp, color = muted)
 
         // 0.3.0: «Скорость → толщина» - быстрый штрих тоньше (меньше 100) или толще (больше 100)
+        val smoothingLabel = L("Сглаживание")
+        val smoothingValue = if (st.penSmoothing == 0) "0 (" + L("Выкл") + ")" else "${st.penSmoothing}/10"
+        Text("$smoothingLabel  $smoothingValue", fontSize = 14.sp)
+        Slider(
+            value = st.penSmoothing.toFloat(), valueRange = 0f..10f, steps = 9,
+            onValueChange = { st.penSmoothing = Math.round(it).coerceIn(0, 10) },
+            onValueChangeFinished = { st.saveStylus() },
+            modifier = Modifier.semantics { contentDescription = smoothingLabel }
+        )
+
         Text("Скорость → толщина: ${st.speedThickness}", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val speedDesc = L("Скорость → толщина")
         Slider(
@@ -252,7 +262,7 @@ fun StylusSettingsSection(st: AppSettings) {
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = speedDesc }
         )
-        Text("100 - выключено. Меньше 100 - быстрый штрих тоньше, больше 100 - толще. Ползунок до 200; в панели кисти («Скор.») можно задать до 500, для аэрографа и скринтона - до 1000. Скорость считается в dp экрана и не зависит от зума; нажим, наклон, стабилизация и интерполяция работают вместе с ней", fontSize = 11.sp, color = muted)
+        Text("100 - выключено. Меньше 100 - быстрый штрих тоньше, больше 100 - толще. Ползунок до 200; в панели кисти («Скор.») можно задать до 500, для аэрографа и скринтона - до 1000. Скорость считается в dp экрана и не зависит от зума; нажим, наклон, стабилизация и интерполяция работают вместе с ней", fontSize = 12.sp, color = muted)
         // 0.8.20: «Нажим → прозрачность» - отдельно от толщины: слабый нажим пера делает кисть прозрачнее, как в Krita
         Text("Нажим → прозрачность: ${st.pressureOpacity}%", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val opDesc = L("Нажим → прозрачность")
@@ -262,11 +272,15 @@ fun StylusSettingsSection(st: AppSettings) {
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = opDesc }
         )
-        Text("Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются", fontSize = 11.sp, color = muted)
+        Text("Только перо: чем слабее нажим, тем прозрачнее мазок. 0 - выключено (остаются значения самих кистей из «Студии кистей»), 100 - при самом лёгком касании мазок почти невидим. Толщину по нажиму задаёт кисть, эта настройка - только прозрачность. Маркер, «Обводка» и ластик не меняются", fontSize = 12.sp, color = muted)
         // 0.4.8: принудительное ослабление концов штриха без нажима (палец, мышь, перо без датчика)
         Box(Modifier.padding(top = 6.dp)) { ForcedTaperSettings(st, compact = false) }
 
         // спринт 66: интерполяция штриха между точками касания (StrokeCurve, DabStroker.curve), хранится в настройках приложения
+        Text(L("Huawei: двойное касание стилуса"), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(L("Включить двойное касание"), Modifier.weight(1f)); Switch(checked = st.huaweiDoubleTapEnabled, onCheckedChange = { st.huaweiDoubleTapEnabled = it; st.saveStylus() }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf(0 to "Нет", 1 to "Отменить", 2 to "Повторить", 3 to "Калька").forEach { (id, label) -> FilterChip(selected = st.huaweiDoubleTapAction == id, onClick = { st.huaweiDoubleTapAction = id; st.saveStylus() }, label = { Text(L(label), fontSize = 12.sp) }) } }
+        Text(L("По умолчанию выключено. Срабатывает только при двух близких касаниях пера."), fontSize = 12.sp, color = muted)
         Text("Интерполяция штриха", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(com.vibetoon.domain.paint.StrokeCurve.OFF to "Выкл", com.vibetoon.domain.paint.StrokeCurve.SOFT to "Мягкая",
@@ -274,7 +288,7 @@ fun StylusSettingsSection(st: AppSettings) {
                 FilterChip(selected = st.strokeInterpolation == id, onClick = { st.strokeInterpolation = id; st.saveStylus() }, label = { Text(label, fontSize = 12.sp) })
             }
         }
-        Text("Какой кривой соединяются точки касания. «Мягкая» (по умолчанию, как раньше) - плавная кривая точно через точки, «Сильная» - ещё ровнее: гасит дрожание руки и слегка скругляет острые углы, «Выкл» - прямые отрезки (пиксель-арт, быстрые дуги станут ломаными). Работает с кистью, ластиком, стабилизацией и симметрией; линейка и градиент - по точным точкам", fontSize = 11.sp, color = muted)
+        Text("Какой кривой соединяются точки касания. «Мягкая» (по умолчанию, как раньше) - плавная кривая точно через точки, «Сильная» - ещё ровнее: гасит дрожание руки и слегка скругляет острые углы, «Выкл» - прямые отрезки (пиксель-арт, быстрые дуги станут ломаными). Работает с кистью, ластиком, стабилизацией и симметрией; линейка и градиент - по точным точкам", fontSize = 12.sp, color = muted)
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Ластик на обратном конце пера", fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -287,7 +301,7 @@ fun StylusSettingsSection(st: AppSettings) {
                 FilterChip(selected = st.stylusButton == a.id, onClick = { st.stylusButton = a.id; st.saveStylus() }, label = { Text(a.ru, fontSize = 12.sp) })
             }
         }
-        Text("Зажмите кнопку на корпусе и коснитесь холста: «Ластик» стирает этим штрихом, «Пипетка» берёт цвет в кисть. Работает с кистью; обратный конец пера всегда важнее кнопки", fontSize = 11.sp, color = muted)
+        Text("Зажмите кнопку на корпусе и коснитесь холста: «Ластик» стирает этим штрихом, «Пипетка» берёт цвет в кисть. Работает с кистью; обратный конец пера всегда важнее кнопки", fontSize = 12.sp, color = muted)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Показывать нажим при рисовании", fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(checked = st.pressureHud, onCheckedChange = { st.pressureHud = it; st.saveStylus() })
@@ -297,19 +311,19 @@ fun StylusSettingsSection(st: AppSettings) {
             Text("Круг курсора по нажиму", fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(checked = st.pressureCursor, onCheckedChange = { st.pressureCursor = it; st.saveStylus() })
         }
-        Text("Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера", fontSize = 11.sp, color = muted)
+        Text("Слабее нажим - меньше круг, сильнее - больше (от 30 % до полного размера кисти). Выключите, чтобы круг был всегда одного размера", fontSize = 12.sp, color = muted)
         // 0.8.22: защита от ладони (TouchPaintPolicy) и отклик пера на панелях (PenPanelResponse)
         Text("Защита от ладони", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Пальцем не рисовать после пера", fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(checked = st.touchPaintAuto, onCheckedChange = { st.touchPaintAuto = it; st.saveStylus() })
         }
-        Text("Как «Рисование касанием: авто» в Krita: после первого касания пером палец и ладонь больше не рисуют - пальцы только двигают, масштабируют и поворачивают холст, касание двумя пальцами - «Отменить». Выключите, если рисуете и пальцем, и пером", fontSize = 11.sp, color = muted)
+        Text("Как «Рисование касанием: авто» в Krita: после первого касания пером палец и ладонь больше не рисуют - пальцы только двигают, масштабируют и поворачивают холст, касание двумя пальцами - «Отменить». Выключите, если рисуете и пальцем, и пером", fontSize = 12.sp, color = muted)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Ладонь по размеру касания", fontSize = 14.sp, modifier = Modifier.weight(1f))
             Switch(checked = st.palmContactFilter, onCheckedChange = { st.palmContactFilter = it; st.saveStylus() })
         }
-        Text("Крупное пятно касания считается ладонью: начатый ею штрих отменяется, касание не делает «Отменить». Работает на экранах, которые сообщают размер касания", fontSize = 11.sp, color = muted)
+        Text("Крупное пятно касания считается ладонью: начатый ею штрих отменяется, касание не делает «Отменить». Работает на экранах, которые сообщают размер касания", fontSize = 12.sp, color = muted)
         Text("Отклик пера на панелях", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             com.vibetoon.domain.input.PenPanelResponse.LEVELS.forEach { lv ->
@@ -317,8 +331,8 @@ fun StylusSettingsSection(st: AppSettings) {
                     label = { Text(com.vibetoon.domain.input.PenPanelResponse.label(lv), fontSize = 12.sp) })
             }
         }
-        Text("Как перо ведёт себя на полях «Размер», «Непр.» и ползунках панелей. «После удержания» (по умолчанию) - свайп пером листает строку, значение меняется, только если подержать перо на поле и повести. «Долгое удержание» - ещё надёжнее. «Сразу» - как раньше. Строку кисти можно листать и за полоску-хват слева", fontSize = 11.sp, color = muted)
-        Text("Защита от ладони: вкладка «Жесты» → «Определение касаний»", fontSize = 11.sp, color = muted)
+        Text("Как перо ведёт себя на полях «Размер», «Непр.» и ползунках панелей. «После удержания» (по умолчанию) - свайп пером листает строку, значение меняется, только если подержать перо на поле и повести. «Долгое удержание» - ещё надёжнее. «Сразу» - как раньше. Строку кисти можно листать и за полоску-хват слева", fontSize = 12.sp, color = muted)
+        Text("Защита от ладони: вкладка «Жесты» → «Определение касаний»", fontSize = 12.sp, color = muted)
         OutlinedButton(onClick = { st.resetStylus(); curve = PressureCurve.LINEAR }, modifier = Modifier.fillMaxWidth()) { Text("Сбросить настройки пера", fontSize = 13.sp) }
     }
 }
@@ -334,11 +348,11 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (showStabilizer) {
-            Text("Стабилизация: ${st.stabilization}", fontSize = 13.sp)
+            Text(L("Стабилизация: {}").replace("{}", st.stabilization.toString()) + " " + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 13.sp)
             val stabDesc = L("Стабилизация")
             Slider(
-                value = st.stabilization.toFloat(), valueRange = StrokeStabilizer.MIN_LEVEL.toFloat()..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 8,
-                onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
+                value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
+                onValueChange = { st.stabilization = Math.round(it).coerceIn(0, StrokeStabilizer.MAX_LEVEL) },
                 onValueChangeFinished = { st.saveStylus() },
                 modifier = Modifier.semantics { contentDescription = stabDesc }
             )
@@ -400,7 +414,7 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
             }
         }
         QuickSwitch("Показывать нажим при рисовании", st.pressureHud) { st.pressureHud = it; st.saveStylus() }
-        Text("Кривая, кнопка пера и тестовая площадка - в «Настройки» → «Стилус»", fontSize = 11.sp, color = muted)
+        Text("Кривая, кнопка пера и тестовая площадка - в «Настройки» → «Стилус»", fontSize = 12.sp, color = muted)
     }
 }
 

@@ -1,6 +1,8 @@
 package com.vibetoon.render
 
+import com.vibetoon.VtLog
 import android.media.MediaCodec
+import android.util.Log
 import com.vibetoon.domain.export.VideoPixels
 import com.vibetoon.domain.export.VideoCodec
 import com.vibetoon.domain.export.VideoExportPolicy
@@ -65,10 +67,11 @@ interface FrameSink {
  */
 object VideoExporter {
     private const val EGL_RECORDABLE_ANDROID = 0x3142
+    private const val TAG_VIDEO = "VT/Export"
 
     /** null - параметры годятся, иначе текст ошибки. */
     fun validate(spec: ExportSpec): String? =
-        if (spec.width <= 0 || spec.height <= 0 || spec.width % 16 != 0 || spec.height % 16 != 0 || spec.fps !in 1..com.vibetoon.domain.anim.FrameRates.MAX || spec.frames <= 0)
+        if (spec.width <= 0 || spec.height <= 0 || spec.width % 2 != 0 || spec.height % 2 != 0 || spec.fps !in 1..com.vibetoon.domain.anim.FrameRates.MAX || spec.frames <= 0)
             "Некорректный размер видео" else null
 
     /** Прямая запись в Surface кодека ([yuv] = false) или запасной путь RGBA -> YUV. */
@@ -117,6 +120,17 @@ object VideoExporter {
         return MediaCodec.createByCodecName(name)
     }
 
+    /** Диагностика (VT/Export): какой кодировщик создан и с каким форматом (профиль, уровень, RC, выравнивание сторон). */
+    internal fun logEncoder(path: String, c: MediaCodec, format: MediaFormat, spec: ExportSpec) {
+        val info = runCatching { c.codecInfo }.getOrNull()
+        val caps = runCatching { info?.getCapabilitiesForType(spec.codec.mime)?.videoCapabilities }.getOrNull()
+        VtLog.i(TAG_VIDEO, "$path: codec=${info?.name} ${spec.codec.mime} ${spec.width}x${spec.height} fps=${spec.fps} " +
+            "hint=${spec.frameRateHint} bitrate=${spec.bitrate} cap=${spec.bitrateCap} " +
+            "rc=${format.getInteger(MediaFormat.KEY_BITRATE_MODE, -1)} profile=${format.getInteger(MediaFormat.KEY_PROFILE, -1)} " +
+            "level=${format.getInteger(MediaFormat.KEY_LEVEL, -1)} color=${format.getInteger(MediaFormat.KEY_COLOR_FORMAT, -1)} " +
+            "align=${caps?.widthAlignment}x${caps?.heightAlignment}")
+    }
+
     private fun String.fillSize(spec: ExportSpec) = replaceFirst("{}", spec.width.toString()).replaceFirst("{}", spec.height.toString())
 
     /** Формат кодировщика: битрейт, подсказка частоты, ключевой кадр раз в секунду. */
@@ -134,6 +148,12 @@ object VideoExporter {
         check(EGL14.eglQueryContext(display, context, EGL14.EGL_CONFIG_ID, id, 0))
         check(EGL14.eglChooseConfig(display, intArrayOf(EGL14.EGL_CONFIG_ID, id[0], EGL14.EGL_NONE), 0, configs, 0, 1, count, 0) && count[0] > 0)
         val recordable = IntArray(1)
+        val dump = listOf(EGL14.EGL_RED_SIZE, EGL14.EGL_GREEN_SIZE, EGL14.EGL_BLUE_SIZE, EGL14.EGL_ALPHA_SIZE, EGL14.EGL_DEPTH_SIZE,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_RENDERABLE_TYPE, EGL_RECORDABLE_ANDROID).joinToString(" ") { a ->
+            val v = IntArray(1)
+            if (EGL14.eglGetConfigAttrib(display, configs[0], a, v, 0)) "0x%x=%d".format(a, v[0]) else "0x%x=?".format(a)
+        }
+        VtLog.i(TAG_VIDEO, "createWindowSurface: config id=${id[0]} $dump")
         check(EGL14.eglGetConfigAttrib(display, configs[0], EGL_RECORDABLE_ANDROID, recordable, 0) && recordable[0] == 1) { "EGL config is not recordable" }
         val result = EGL14.eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
         check(result != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface: ${EGL14.eglGetError()}" }
@@ -181,6 +201,7 @@ object VideoExporter {
             val c = encoder(spec, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             codec = c
             highProfile(c, format, spec)
+            logEncoder("surface", c, format, spec)
             c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             val input = c.createInputSurface()
             inputSurface = input
@@ -269,6 +290,7 @@ object VideoExporter {
                 setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
             }
             highProfile(c, format, spec)
+            logEncoder("yuv", c, format, spec)
             c.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             c.start()
             val m = MediaMuxer(spec.file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)

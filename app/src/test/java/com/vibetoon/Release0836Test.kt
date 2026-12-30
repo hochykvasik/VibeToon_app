@@ -229,8 +229,8 @@ class Release0836Test {
         // протяжка: палец вверх - выше окно; NaN не ломает
         assertTrue(PortraitPanels.sheetDrag(0.5f, -100f, 800f) > 0.5f)
         assertEquals(0.5f, PortraitPanels.sheetDrag(0.5f, Float.NaN, 800f), 0f)
-        // отступ сверху: половина = прежняя высота панели 0.8.33
-        assertEquals(PortraitPanels.sidePanelTopDp(800f, true), PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_HALF), 0.01f)
+        // отступ сверху: половина = 50 % высоты (0.8.40: было 62 %, таймлайн под окном остаётся видимым)
+        assertEquals(800f - 800f * PortraitPanels.SHEET_HALF, PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_HALF), 0.01f)
         assertTrue(PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_EXPANDED) >= PortraitPanels.TOP_BAR_DP)
         assertTrue(PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_COLLAPSED) > PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_HALF))
     }

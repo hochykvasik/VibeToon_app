@@ -129,6 +129,8 @@ private fun EffectsTab(vm: MainViewModel) {
     // 0.5.9 (дополнение): выделенные кадры покадрового слоя - эффект можно применить сразу к ним
     val cellPick by vm.cellPick.collectAsStateWithLifecycle()
     val selectedId by vm.selected.collectAsStateWithLifecycle()
+    val celPanel by vm.celPanel.collectAsStateWithLifecycle()
+    val frameGroup by vm.frameFxGroup.collectAsStateWithLifecycle()
     val framePick = cellPick?.takeIf { it.first == selectedId }?.second?.size ?: 0
     val playing by vm.playing.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -139,6 +141,48 @@ private fun EffectsTab(vm: MainViewModel) {
                 androidx.compose.material3.TextButton(onClick = { vm.pause() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                     Text("Пауза", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
+            }
+        }
+        if (celPanel?.layerId == selectedId && selectedId != null && !playing) {
+            var naming by remember(selectedId) { mutableStateOf(false) }
+            var renaming by remember(selectedId) { mutableStateOf(false) }
+            var picking by remember(selectedId, frameGroup) { mutableStateOf(false) }
+            val groups = layerFx.map { it.frameGroup }.filter { it.isNotEmpty() }.distinct()
+            if (naming) com.vibetoon.ui.shell.CelNameDialog(if (renaming) frameGroup else "", { naming = false }) {
+                if (renaming) vm.renameFrameFxGroup(it) else vm.chooseFrameFxGroup(it)
+                naming = false
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                androidx.compose.material3.TextButton({ renaming = false; naming = true }, Modifier.coachTarget("cel:fxGroup")) { Text("+ Группа эффектов") }
+                for (name in groups) androidx.compose.material3.FilterChip(frameGroup == name,
+                    { vm.chooseFrameFxGroup(if (frameGroup == name) "" else name) }, { Text(name) })
+            }
+            if (frameGroup.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    Text(frameGroup)
+                    androidx.compose.material3.TextButton({ renaming = true; naming = true }) { Text("Переименовать") }
+                    androidx.compose.material3.TextButton({ vm.chooseFrameFxGroup("") }) { Text("Готово") }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    androidx.compose.material3.TextButton({ picking = true }, Modifier.coachTarget("cel:pick")) { Text("Выбрать кадры") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroup(current = true); picking = false }, enabled = frameGroup in groups) { Text("Только этот кадр") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroup(all = true); picking = false }, enabled = frameGroup in groups) { Text("На все кадры слоя") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroupToComposite(current = true); picking = false }, enabled = frameGroup in groups) { Text("Весь кадр") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroupToComposite(all = true); picking = false }, enabled = frameGroup in groups) { Text("Весь таймлайн") }
+                }
+                if (picking || framePick > 0) {
+                    Text("Выделите кадры долгим нажатием на рисунки покадрового слоя", fontSize = 12.sp)
+                    androidx.compose.material3.Button({ vm.bindFrameFxGroup(); picking = false },
+                        Modifier.coachTarget("cel:apply"), enabled = framePick > 0 && frameGroup in groups) {
+                        Text("Применить группу"); Text(" ($framePick)")
+                    }
+                }
+            }
+            Text(com.vibetoon.ui.i18n.L("Эффекты покадрового слоя"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(0) }) { Text("${com.vibetoon.ui.i18n.L("Кадры")} + ${com.vibetoon.ui.i18n.L("Общие")}") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(1) }) { Text("Только этот кадр") }
+                androidx.compose.material3.OutlinedButton(onClick = { vm.celSetEffectScope(2) }) { Text("Только слои") }
             }
         }
         boneStrength?.let { s ->
@@ -164,16 +208,18 @@ private fun EffectsTab(vm: MainViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Эффекты слоя", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
             androidx.compose.material3.Button(
-                onClick = { vm.openFxLibrary(true) },
+                onClick = { vm.openFxLibrary(true) }, modifier = Modifier.coachTarget("cel:addFx"),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             ) { Text("+ Добавить эффект", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
-        if (framePick > 0) Text(
+        if (framePick > 0 && frameGroup.isEmpty()) Text(
             "Выделено кадров: $framePick - новый эффект добавится только на них",
             fontSize = 12.sp, color = com.vibetoon.ui.timeline.PICKED_CELL_COLOR
         )
         if (layerFx.isEmpty()) StudioHint("Эффектов пока нет. Добавьте эффект из библиотеки.")
         layerFx.forEachIndexed { idx, e ->
+            if (celPanel != null && frameGroup.isNotEmpty() && frameGroup != e.frameGroup) return@forEachIndexed
+            if (celPanel != null && e.frameGroup.isNotEmpty()) Text(e.frameGroup, fontSize = 12.sp)
             val def = com.vibetoon.domain.anim.EffectMath.def(e.type) ?: return@forEachIndexed
             androidx.compose.material3.Card(shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
@@ -225,11 +271,11 @@ private fun EffectsTab(vm: MainViewModel) {
                     ) {
                         Text(if (scoped != null) "На кадрах: ${scoped.size}" else "На всех кадрах", fontSize = 12.sp,
                             color = if (scoped != null) com.vibetoon.ui.timeline.PICKED_CELL_COLOR else MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (framePick > 0) OutlinedButton(
+                        if (framePick > 0 && e.frameGroup.isEmpty()) OutlinedButton(
                             onClick = { vm.applyEffectToPickedFrames(idx) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.heightIn(min = 40.dp)
                         ) { Text("На выделенные кадры ($framePick)", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                        if (scoped != null) OutlinedButton(
+                        if (scoped != null && e.frameGroup.isEmpty()) OutlinedButton(
                             onClick = { vm.applyEffectToAllFrames(idx) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.heightIn(min = 40.dp)
                         ) { Text("На все кадры", fontSize = 12.sp, maxLines = 1, softWrap = false) }
@@ -284,6 +330,8 @@ private fun EffectsTab(vm: MainViewModel) {
                     if (e.type == com.vibetoon.domain.anim.EffectMath.MOVE_PATH) MovePathTools(vm, e, selectedId)
                     // 0.7.3: сторона контура, течение и свои цвета «Контурного градиента»
                     if (e.type == com.vibetoon.domain.anim.EffectMath.CONTOUR_GRADIENT) ContourStyleTools(vm, idx, e)
+                    // 0.9.1: свой цвет осадков (пункт «Свой» в «Цвет») - кружок и палитра
+                    if (e.type == com.vibetoon.domain.anim.EffectMath.PRECIPITATION) { PrecipColorTools(vm, idx, e); PrecipCustomTools(vm, idx, e) }
                     }
                 }
             }
@@ -297,6 +345,55 @@ private fun EffectsTab(vm: MainViewModel) {
  * «Свои цвета», до 5 цветов: касание кружка - круг цветов с пипеткой, «+ Цвет» / «Убрать цвет». Без ключей: одна запись
  * Undo, действует на холсте, в Play, при протяжке и в экспорте.
  */
+@Composable
+private fun PrecipColorTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain.anim.Effect) {
+    if (!com.vibetoon.domain.anim.PrecipStyle.isCustom(e)) return
+    val rgb = com.vibetoon.domain.anim.PrecipStyle.rgb(e)
+    var open by remember(idx) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Свой цвет осадков", fontSize = 12.sp)
+        Box(Modifier.size(24.dp).background(Color(0xFF000000.toInt() or rgb), CircleShape)
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape).clickable { open = true })
+    }
+    if (open) ColorPickerDialog(
+        initial = 0xFF000000L or rgb.toLong(),
+        onColor = { c -> vm.setPrecipColor(idx, c) },
+        onEyedropper = {},
+        onDismiss = { open = false }
+    )
+}
+
+/**
+ * 0.9.2: «Свой дождь» (вид 3) - падают картинки PNG с прозрачным фоном: загрузка, одинаковый или разный размер,
+ * размер и разброс. Для Дождя, Снега и Града блок не показывается.
+ */
+@Composable
+private fun PrecipCustomTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain.anim.Effect) {
+    val ps = com.vibetoon.domain.anim.PrecipStyle
+    if (ps.mode(e) != com.vibetoon.domain.anim.PrecipMath.MODE_CUSTOM) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Картинка", fontSize = 12.sp)
+        androidx.compose.material3.OutlinedButton(onClick = { vm.precipSpritePick?.invoke(idx) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp), modifier = Modifier.height(32.dp)) {
+            Text(if (e.sprite == null) "Загрузить PNG" else "Заменить PNG", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+        if (e.sprite != null) androidx.compose.material3.TextButton(onClick = { vm.clearPrecipSprite(idx) }) {
+            Text("Удалить картинку", fontSize = 12.sp, maxLines = 1, softWrap = false)
+        }
+    }
+    if (e.sprite == null) Text("Картинки нет: падают капли. Загрузите PNG с прозрачным фоном", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Размер", fontSize = 12.sp)
+        androidx.compose.material3.FilterChip(selected = !ps.randomSize(e), onClick = { vm.setPrecipSizeRandom(idx, false) }, label = { Text("Одинаковый", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+        androidx.compose.material3.FilterChip(selected = ps.randomSize(e), onClick = { vm.setPrecipSizeRandom(idx, true) }, label = { Text("Разный", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+    }
+    val size = ps.sizePct(e)
+    TurbSlider("Размер картинки, %", size, 5f..100f, "%.0f".format(size)) { vm.setPrecipSize(idx, it) }
+    if (ps.randomSize(e)) {
+        val spread = ps.spreadPct(e)
+        TurbSlider("Разброс размера, %", spread, 0f..90f, "%.0f".format(spread)) { vm.setPrecipSpread(idx, it) }
+    }
+}
+
 @Composable
 private fun ContourStyleTools(vm: MainViewModel, idx: Int, e: com.vibetoon.domain.anim.Effect) {
     val cs = com.vibetoon.domain.anim.ContourStyle

@@ -139,6 +139,7 @@ fun StaggerDialog(vm: MainViewModel, onDismiss: () -> Unit) {
 fun DuplicateAnimationDialog(vm: MainViewModel) {
     val ask by vm.duplicateAsk.collectAsStateWithLifecycle()
     val target = ask ?: return
+    if (vm.isGroupItem(target.first)) { GroupDuplicateDialog(vm); return }   // Спринт 1: папка - поддерево
     val info = androidx.compose.runtime.remember(target.first) { vm.duplicateLayerInfo(target.first) }
     val layerTitle = androidx.compose.runtime.remember(target.first) { vm.layerNameOrNull(target.first) ?: "" }
     var withAnim by androidx.compose.runtime.remember(target.first) { androidx.compose.runtime.mutableStateOf(info.first) }
@@ -171,5 +172,21 @@ fun DuplicateAnimationDialog(vm: MainViewModel) {
             Text("Чистая копия оставляет только картинку на текущем кадре без ключей, эффектов и деформеров.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** Спринт 1 / дубль папки: вариант копии для всей папки (с анимацией или только слои). */
+@androidx.compose.runtime.Composable
+private fun GroupDuplicateDialog(vm: MainViewModel) {
+    com.vibetoon.ui.shell.AdaptiveDialog(
+        onDismissRequest = { vm.answerDuplicate(null) },
+        title = "Дублировать папку",
+        buttons = {
+            TextButton({ vm.answerDuplicate(null) }) { Text("Отмена") }
+            TextButton({ vm.answerDuplicate(false) }) { Text("Только слои") }
+            TextButton({ vm.answerDuplicate(true) }) { Text("Сохранять анимацию и физику") }
+        }
+    ) {
+        Text("Папка и всё её содержимое: вложенные папки, слои, рисунки и PSD-дети. Выберите вариант копии:", fontSize = 13.sp)
     }
 }

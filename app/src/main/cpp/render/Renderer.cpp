@@ -243,13 +243,14 @@ void main() {
 // uMode: 0 ChromaKey, 1 Blur, 2 ColorCorrection, 3 Pixelate, 4 Glow, 5 DropShadow, 6 Invert, 7 Vignette,
 // 8 Stroke, 9 Wave, 10 Mirror, 11 Tiles, 12 Noise, 13 Shake, 14 MotionBlur, 15 ZoomBlur (16 Spin - на CPU),
 // 17 RGB Split / Glitch, 18 Pulse, 19 Displacement (процедурная карта смещения),
-// 22 Inner Glow, 23 Halftone, 24 Line Boil (Спринт 35),
+// 22 Inner Glow, 23 Halftone, 24 Line Boil (Спринт 35), 34 Precipitation (0.9.0),
 // 26 Drawing Progress, 27 Contour Gradient, 28 Stroke Taper, 29 Edge Glow, 30 Repeat (0.6.4).
 // Параметры p0..p7 = uP0.xyzw, uP1.xyzw. Расстояния в параметрах - пиксели холста, здесь умножаются на uView.x.
 const char* kFragFx = R"(#version 300 es
 precision highp float;
 uniform sampler2D uTex;
 uniform vec2 uSize;        // размер цели в пикселях экрана
+uniform sampler2D uSprite;   // 0.9.2: PNG-спрайт осадков (второй блок текстур)
 uniform vec2 uCanvas;      // размер холста в пикселях холста
 uniform vec4 uView;        // масштаб холста, ox, oy (верх-лево холста на экране, y вниз), время в секундах
 uniform int uMode;
@@ -257,7 +258,9 @@ uniform vec4 uP0;
 uniform vec4 uP1;
 uniform vec4 uP2;          // 0.7.3: расширение записи x0..x3 (Contour Gradient: сторона, течение, число цветов, цвет 1)
 uniform vec4 uP3;          // 0.7.3: x4..x7 (свои цвета 2..5)
+uniform vec4 uPr;          // 0.9.2: осадки - картинка, «Разный размер», разброс %, размер %
 uniform int uTapCap;       // 0.8.39: предел выборок размытия превью (0 - без предела; BlurTapPolicy.h: previewCap)
+uniform int uFxSampleCap;  // 0.9.0: выборки Motion/Zoom Blur (0 - полные 24; BlurTapPolicy.h: motionZoomCap)
 in vec2 vUv;
 out vec4 outColor;
 
@@ -438,6 +441,133 @@ vec4 blurAt(vec2 uv, float rpx) {
     return acc / wsum;
 }
 
+// 0.9.2: осадки (uMode 34). Ветер - поворот поля падения: внутри повёрнутого поля F частицы падают строго вниз,
+// поэтому движение непрерывно по ветру. Частица - пара (столбец cx, целый индекс k), её вертикаль p = k + u + h (ячейки),
+// u = t*v/cs приводится к периоду PRECIP_WRAP, k хэшируется по модулю периода: набор частиц и их движение не скачут.
+// Шаг ячейки не зависит от «Длины». Вид 3 («Свой дождь») - картинка из PNG (uPr.x = 1); без картинки падают капли.
+// uPr: x = картинка привязана, y = «Разный размер», z = разброс %, w = размер картинки %. uP3 (контур) здесь не читается.
+// Константы - как в domain/anim/Precipitation.kt (PrecipMath, PrecipStyle).
+const float PRECIP_WRAP = 256.0;
+const float PRECIP_CAP = 0.49;
+vec3 hash33(vec3 p3) {
+    p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yxz + 33.33);
+    return fract((p3.xxy + p3.yxx) * p3.zyx);
+}
+// цвет осадков: 0 белый, 1 голубой, 2 серый, 3 свой (uP2.xyz, флаг uP2.w; без флага - #7DD0FF как в PrecipStyle)
+vec3 precipColor(int colI) {
+    if (colI == 3) return uP2.w > 0.5 ? clamp(uP2.xyz, 0.0, 1.0) : vec3(0.49, 0.82, 1.0);
+    return colI == 1 ? vec3(0.70, 0.85, 1.0) : (colI == 2 ? vec3(0.75, 0.77, 0.80) : vec3(1.0));
+}
+vec2 precipRot(vec2 v, float a) {
+    float s = sin(a), c = cos(a);
+    return vec2(c * v.x - s * v.y, s * v.x + c * v.y);
+}
+vec4 precip(vec4 base, vec2 q, float k0, float t) {
+    int mode = int(clamp(floor(uP0.x + 0.5), 0.0, 3.0));
+    int kind = mode == 3 ? 0 : mode;                 // «Свой дождь» шагает и падает как дождь
+    bool spr = mode == 3 && uPr.x > 0.5;             // картинка привязана к текстуре
+    float spd = clamp(uP0.y, 0.0, 100.0) * 0.01;
+    float amt = clamp(uP0.z, 0.0, 100.0) * 0.01;
+    float len = clamp(uP0.w, 0.0, 100.0) * 0.01;
+    float ang = radians(clamp(uP1.x, -60.0, 60.0));
+    float angSin = sin(ang), angCos = cos(ang);
+    float op = clamp(uP1.y, 0.0, 100.0) * 0.01;
+    float seed = floor(uP1.z + 0.5);
+    int colI = int(clamp(floor(uP1.w + 0.5), 0.0, 3.0));
+    bool rnd = uPr.y > 0.5;
+    float spread = clamp(uPr.z, 0.0, 90.0) * 0.01;
+    float sizeF = clamp(uPr.w, 5.0, 100.0) * 0.01;
+    vec3 pc = precipColor(colI);
+    vec2 c = uCanvas * 0.5;
+    float aa = 1.0 / max(k0, 1e-4);                 // 1 px экрана в единицах холста
+    float mg = 0.12 * max(uCanvas.x, uCanvas.y);    // запас за краем холста, px холста
+    int layers = uTapCap > 0 ? 2 : 3;               // превью при нехватке бюджета - без дальней глубины
+    float vmax = kind == 1 ? 240.0 : (kind == 2 ? 2600.0 : 1500.0);
+    float cell0 = kind == 1 ? 56.0 : (kind == 2 ? 44.0 : 84.0);
+    vec3 acc = vec3(0.0);
+    float accA = 0.0;
+    // Rotate the wind field once per pixel instead of once per depth and particle.
+    vec2 qFromCenter = q - c;
+    vec2 F = c + vec2(angCos * qFromCenter.x - angSin * qFromCenter.y,
+                      angSin * qFromCenter.x + angCos * qFromCenter.y);
+    for (int d = 0; d < 3; ++d) {
+        if (d >= layers) break;
+        float fd = float(d);
+        float sc = d == 0 ? 1.0 : (d == 1 ? 0.62 : 0.36);
+        float cm = d == 0 ? 1.0 : (d == 1 ? 1.4 : 2.0);
+        float sp = d == 0 ? 1.0 : (d == 1 ? 0.7 : 0.45);
+        float pr = amt * (d == 0 ? 1.0 : (d == 1 ? 0.85 : 0.7));
+        float cs = cell0 * cm;                      // шаг ячейки: без «Длины»
+        float vel = vmax * spd * sp;
+        float u = t * vel / cs;
+        u = u - PRECIP_WRAP * floor(u / PRECIP_WRAP);
+        float fu = floor(u);
+        vec2 g = floor(F / cs);
+        float rad = kind == 1 ? (1.2 + 6.0 * len) * sc : (2.5 + 7.0 * len) * sc;   // снег / град
+        float rh = (1.6 + 2.4 * len) * sc;                                          // голова капли
+        float tl = cell0 * (0.12 + 0.76 * len) * sc;                                // хвост капли
+        float capH = PRECIP_CAP * cs;
+        for (int dx = -1; dx <= 1; ++dx) {
+            float cx = g.x + float(dx);
+            for (int m = 0; m < 4; ++m) {
+                float kk = g.y - fu - 2.0 + float(m);
+                vec3 h = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 1.0));
+                if (h.z > pr) continue;
+                float py = kk + u + h.y;
+                vec2 headF = vec2((cx + 0.12 + 0.76 * h.x) * cs, py * cs);
+                vec3 h2 = hash33(vec3(cx + seed * 61.0, mod(kk, PRECIP_WRAP) + seed * 17.0, fd * 7.0 + 2.0));
+                if (kind == 1) headF.x += 14.0 * sc * sin(6.2831853 * (t * (0.25 + 0.5 * h2.x) + h2.y));   // снег колеблется
+                // голова на экране: поворот обратно (камера не вращается, поле - да)
+                vec2 hc = c + vec2(angCos * (headF.x - c.x) + angSin * (headF.y - c.y),
+                                   -angSin * (headF.x - c.x) + angCos * (headF.y - c.y));
+                vec2 ov = max(max(-hc, hc - uCanvas), vec2(0.0));
+                float fade = 1.0 - smoothstep(mg * 0.5, mg, max(ov.x, ov.y));   // край холста: плавно, дальше не видно
+                if (fade <= 0.0) continue;
+                float a = 0.0;
+                vec3 pcI = pc;
+                if (spr) {
+                    // картинка: «Размер» и «Разный размер» (разброс по хэшу частицы, не по времени); прозрачный фон сохраняется
+                    float mul = rnd ? mix(1.0 - spread, 1.0 + spread, h2.z) : 1.0;
+                    float hs = min(84.0 * (0.08 + 1.20 * sizeF) * sc * mul, 4.0 * cs);
+                    vec2 uv = (q - hc) / (2.0 * hs) + 0.5;
+                    if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+                        vec4 sk = textureLod(uSprite, uv, 0.0);
+                        pcI = sk.rgb;
+                        a = sk.a;
+                    }
+                } else if (kind == 0) {
+                    // капля: круглая голова и хвост, который сужается вверх (против движения) - в поле падения
+                    vec2 dd = F - headF;
+                    float al = -dd.y;
+                    float ac = dd.x;
+                    float s1 = clamp(al / max(tl, 1e-3), 0.0, 1.0);
+                    float wd = rh * (1.0 - 0.9 * s1);
+                    float inTail = (al >= 0.0 && al <= tl) ? (1.0 - smoothstep(wd - aa, wd + aa, abs(ac))) : 0.0;
+                    float inHead = 1.0 - smoothstep(rh - aa, rh + aa, length(dd));
+                    a = max(inHead, inTail * 0.85);
+                } else if (kind == 1) {
+                    // снег: мягкий хлопок (колебание уже в headF)
+                    a = 1.0 - smoothstep(rad * 0.35, rad, length(F - headF));
+                } else {
+                    // град: жёсткая льдинка-эллипс, без колебания; у низа ячейки подпрыгивает
+                    float fy = fract(py);
+                    float hop = 3.0 * sc * smoothstep(0.9, 0.97, fy) * (1.0 - smoothstep(0.97, 1.0, fy));
+                    vec2 r = F - (headF - vec2(0.0, hop));
+                    float th = (h2.x - 0.5) * 0.6;
+                    float cc = cos(th), ss = sin(th);
+                    vec2 e = vec2(cc * r.x + ss * r.y, (-ss * r.x + cc * r.y) * 1.6);
+                    a = 1.0 - smoothstep(rad - aa, rad + aa, length(e));
+                }
+                a *= op * fade;
+                acc = pcI * a + acc * (1.0 - a);     // premultiplied «поверх»
+                accA = a + accA * (1.0 - a);
+            }
+        }
+    }
+    return vec4(acc + base.rgb * (1.0 - accA), accA + base.a * (1.0 - accA));
+}
+
 void main() {
     vec2 uv = vUv;
     vec2 px = uv * uSize;                           // пиксель экрана, y вверх
@@ -520,20 +650,26 @@ void main() {
         float seed = floor(uView.w * max(uP0.y, 0.1));
         vec2 d = (vec2(hash(vec2(seed, 1.0)), hash(vec2(seed, 7.0))) - 0.5) * 2.0 * uP0.x * k;
         o = tx(uv - vec2(d.x, -d.y) / uSize);
-    } else if (uMode == 14) {                       // Motion Blur: длина, угол (градусы)
+    } else if (uMode == 14) {                       // Motion Blur: длина, угол (градусы); 0.9.0: uFxSampleCap - LOD превью
         float a = radians(uP0.y);
         vec2 dir = vec2(cos(a), -sin(a)) * uP0.x * k / uSize;
-        vec4 acc = vec4(0.0);
-        for (int i = 0; i < 24; ++i) acc += tx(uv + dir * (float(i) / 23.0 - 0.5));
-        o = acc / 24.0;
-    } else if (uMode == 15) {                       // Zoom Blur: сила
-        vec2 ctr = vec2(uView.y + uCanvas.x * k * 0.5, uSize.y - (uView.z + uCanvas.y * k * 0.5)) / uSize;
+        int nm = uFxSampleCap > 0 ? min(uFxSampleCap, 24) : 24;
         vec4 acc = vec4(0.0);
         for (int i = 0; i < 24; ++i) {
-            float s = 1.0 - uP0.x * (float(i) / 23.0);
+            if (i >= nm) break;
+            acc += tx(uv + dir * (float(i) / float(nm - 1) - 0.5));
+        }
+        o = acc / float(nm);
+    } else if (uMode == 15) {                       // Zoom Blur: сила; 0.9.0: uFxSampleCap - LOD превью
+        vec2 ctr = vec2(uView.y + uCanvas.x * k * 0.5, uSize.y - (uView.z + uCanvas.y * k * 0.5)) / uSize;
+        int nz = uFxSampleCap > 0 ? min(uFxSampleCap, 24) : 24;
+        vec4 acc = vec4(0.0);
+        for (int i = 0; i < 24; ++i) {
+            if (i >= nz) break;
+            float s = 1.0 - uP0.x * (float(i) / float(nz - 1));
             acc += tx(ctr + (uv - ctr) * s);
         }
-        o = acc / 24.0;
+        o = acc / float(nz);
     } else if (uMode == 17) {                       // RGB Split / Glitch: сдвиг X, сдвиг Y (px), глитч-дёрганье (px), частота
         vec2 sh = vec2(uP0.x, -uP0.y) * k / uSize;
         float seed = floor(uView.w * max(uP1.x, 0.1));
@@ -619,6 +755,8 @@ void main() {
         o = tx(uv + vec2(d.x, -d.y) * 2.0 * uP0.x * k / uSize);
         float gr = vnoise(m * 4.0 + 31.7);
         o *= clamp(1.0 - uP1.w * (gr - 0.3) * 1.4, 0.0, 1.0);               // дрожание текстуры (прозрачное зерно)
+    } else if (uMode == 34) {                       // 0.9.0 Осадки: вид, скорость, количество, длина, ветер, непрозрачность, зерно, цвет
+        o = precip(c, q, k, uView.w);
     } else if (uMode == 26) {                       // 0.6.4 Drawing Progress: прогресс %, способ, угол, мягкость, центр x, y, кончик, неровность
         if (c.a > 0.0001) {
             vec2 n01 = q / uCanvas;
@@ -812,7 +950,10 @@ int Renderer::initGL() {
         uFxP1_ = glGetUniformLocation(progFx_, "uP1");
         uFxP2_ = glGetUniformLocation(progFx_, "uP2");   // 0.7.3: расширение записи (x0..x3)
         uFxP3_ = glGetUniformLocation(progFx_, "uP3");   // 0.7.3: x4..x7
+        uFxPr_ = glGetUniformLocation(progFx_, "uPr");           // 0.9.2: осадки - картинка, разброс, размер (отдельно от контура uP3)
+        uFxSprite_ = glGetUniformLocation(progFx_, "uSprite");   // 0.9.2: картинка осадков
         uFxTapCap_ = glGetUniformLocation(progFx_, "uTapCap");   // 0.8.39: предел выборок размытия превью
+        uFxSampleCap_ = glGetUniformLocation(progFx_, "uFxSampleCap");   // 0.9.0: LOD Motion/Zoom
     }
     if (!progSolid_ || !progTex_ || !progBlend_) return -1;
     uSolidMvp_ = glGetUniformLocation(progSolid_, "uMvp");
@@ -923,6 +1064,11 @@ int Renderer::initGL() {
     fboPool_.clear();
     fboCreated_ = 0;
     backdropTex_ = backdropFbo_ = 0;
+    snapPool_.clear(); snapCreated_ = 0; snapBackdropTex_ = snapBackdropFbo_ = 0;   // P1: цели снимка - чужие id, не удаляем
+    // P1 экспорт: отложенные пулы редактора и экспорта - тоже чужие id (контекст потерян), не удаляем
+    edPool_.clear(); edCreated_ = 0; edBackdropTex_ = edBackdropFbo_ = 0; edStashed_ = false;
+    expPool_.clear(); expCreated_ = 0; expBackdropTex_ = expBackdropFbo_ = 0; expW_ = expH_ = 0;
+    readTex_ = readFbo_ = 0; readW_ = readH_ = 0; snapW_ = snapH_ = 0; snapshotActive_ = false;
     // рисование: id объектов прошлого контекста недействительны
     progDab_ = dabVao_ = dabVbo_ = dabLinkVao_ = strokeTex_ = strokeFbo_ = backupTex_ = backupFbo_ = layerFbo_ = 0;
     progCopy_ = 0; paintTexId_ = 0; copyMode_ = 0; copyChecks_ = 0;   // 0.5.1: способ копии проверяется заново
@@ -948,7 +1094,7 @@ void Renderer::setViewport(int width, int height) {
     const int h = height > 0 ? height : 1;
     // FBO привязаны к размеру экрана. Кэш эффектов сбрасываем при ЛЮБОМ вызове (и том же размере):
     // поверхность пересоздана, старые экранные рамки кэша могут не соответствовать новому кадру.
-    if (w != width_ || h != height_) { releaseTargets(); releaseEditorTarget(); }
+    if (w != width_ || h != height_) { if (!snapshotActive_ && !exportSizing_) releaseTargets(); releaseEditorTarget(); }
     dropFxCache();
     bumpEpoch();
     width_ = w;
@@ -964,8 +1110,12 @@ void Renderer::beginExport(int width, int height) {
     savedRotDeg_ = rotDeg_; savedFlipX_ = flipX_; savedFlipY_ = flipY_;
     exportMode_ = true;
     zoom_ = 1.f; panX_ = panY_ = 0.f; rotDeg_ = 0.f; flipX_ = flipY_ = false;
-    releaseTargets();  // свежие FBO/подложка под размер экспорта: никаких stale-целей редактора
+    // P1: пул редактора откладывается (без пересоздания FBO редактора на входе и выходе), пул экспорта нужного размера
+    // переиспользуется; группы и эффекты редактора по-прежнему сбрасываются - их содержимое относится к сцене редактора.
+    if (!snapshotActive_) stashEditorTargets(width, height);
+    exportSizing_ = true;
     setViewport(width, height);
+    exportSizing_ = false;
     // Экспорт в Surface кодека: рисуем в FBO (blit FBO->FBO надёжен), затем blit на поверхность.
     // Blit ИЗ window surface ненадёжен на части драйверов и давал артефакт «мини-копия холста».
     if (screenFbo_ == 0 && width > 0 && height > 0) {
@@ -1099,7 +1249,13 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &maxRenderbuffer);
     const int limit = std::min(8192, std::min(maxTexture, maxRenderbuffer));
-    if (w < 1 || h < 1 || w > limit || h > limit || exportMode_) return false;
+    if (w < 1 || h < 1 || w > limit || h > limit || exportMode_) {
+        if (exportMode_) LOGW("captureFrame refused: export mode active (%dx%d)", w, h);
+        return false;
+    }
+    // Диагностика P1 (VT/Native): число снимков. Пересоздание FBO видно по строке «FBO #N created».
+    static int captureCalls = 0;
+    if (++captureCalls <= 3 || captureCalls % 100 == 0) LOGI("captureFrame #%d %dx%d flags=%d", captureCalls, w, h, flags);
     GlState glState;
     // Never resize/reuse the editor's blend backdrop or group/effect targets.
     // A capture may have exactly the viewport size, so size checks alone aren't isolation.
@@ -1107,7 +1263,13 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     const GLuint editorBackdropTex = backdropTex_, editorBackdropFbo = backdropFbo_;
     const GLuint editorCurrent = curFbo_, editorScreen = screenFbo_;
     const int editorCreated = fboCreated_;
-    fboPool_.clear(); backdropTex_ = backdropFbo_ = 0; fboCreated_ = 0;
+    // P1: цели снимка одного размера переиспользуются между кадрами; при другом размере - освобождаются заново
+    if (snapW_ != w || snapH_ != h) releaseSnapCache();
+    snapshotActive_ = true;
+    fboPool_ = std::move(snapPool_); snapPool_.clear();
+    fboCreated_ = snapCreated_;
+    backdropTex_ = snapBackdropTex_; backdropFbo_ = snapBackdropFbo_;
+    snapBackdropTex_ = snapBackdropFbo_ = 0;
     // 0.5.0: кэш групп и кэш эффектов редактора тоже откладываются (раньше каждый снимок формы символа сбрасывал их
     // через releaseTargets/setViewport - после каждой готовой формы в Play весь кадр пересчитывался заново)
     auto editorGroups = std::move(groupCache_);
@@ -1121,14 +1283,10 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
         glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
         glDisable(GL_SCISSOR_TEST);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glGenTextures(1, &tex);
-        glBindTexture(GL_TEXTURE_2D, tex);
-        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
-        glGenFramebuffers(1, &fbo);
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
-        ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        ok = ensureReadTarget(w, h);   // P1: без пересоздания текстуры и FBO на каждом кадре
         if (ok) {
+            tex = readTex_; fbo = readFbo_;
+            glBindFramebuffer(GL_FRAMEBUFFER, fbo);
             screenFbo_ = fbo;  // до beginExport: снимок, не Surface-экспорт (без внутреннего FBO)
             beginExport(w, h);
             transparentCapture_ = transparent;
@@ -1171,22 +1329,26 @@ bool Renderer::captureFrame(int w, int h, bool transparent, std::vector<uint8_t>
     useShadows_ = false;
     if (flags & kCaptureShadow) clearShadows();   // теневые текстуры живут ровно один снимок
     screenFbo_ = editorScreen;
-    endExport();
-    releaseTargets();
+    endExport();                 // snapshotActive_: пул снимка не освобождается
+    // P1: цели снимка откладываются до следующего снимка того же размера (readback - в readTex_, без удаления)
+    dropGroupCache();
+    snapPool_ = std::move(fboPool_); snapCreated_ = fboCreated_;
+    snapBackdropTex_ = backdropTex_; snapBackdropFbo_ = backdropFbo_;
+    snapW_ = w; snapH_ = h;
+    snapshotActive_ = false;
     dropFxCache();   // записи снимка (их не должно быть: в снимке кэш эффектов выключен)
     groupCache_ = std::move(editorGroups);
     fxCache_ = std::move(editorFx); fxCacheBytes_ = editorFxBytes;
     fboPool_ = std::move(editorPool);
     backdropTex_ = editorBackdropTex; backdropFbo_ = editorBackdropFbo;
     curFbo_ = editorCurrent; fboCreated_ = editorCreated;
-    glDeleteFramebuffers(1, &fbo);
-    glDeleteTextures(1, &tex);
     bumpEpoch();
     if (!ok) out.clear();
     return ok;
 }
 
 void Renderer::endExport() {
+    if (!snapshotActive_) releaseSnapCache();   // P1: конец экспорта - отложенные цели снимка освобождаются
     if (!exportMode_) return;
     bumpEpoch();
     exportMode_ = false;
@@ -1199,7 +1361,11 @@ void Renderer::endExport() {
     }
     zoom_ = savedZoom_; panX_ = savedPanX_; panY_ = savedPanY_;
     rotDeg_ = savedRotDeg_; flipX_ = savedFlipX_; flipY_ = savedFlipY_;
+    // P1: пул экспорта (размер width_ до возврата) остаётся для следующего экспорта, пул редактора возвращается
+    if (!snapshotActive_) storeExportTargets();
+    exportSizing_ = true;
     setViewport(savedW_, savedH_);
+    exportSizing_ = false;
 }
 
 void Renderer::setCanvas(int width, int height) {
@@ -1888,9 +2054,14 @@ bool Renderer::makeTexture(PendingUpload& up, size_t bytes, Tex& t) {
     glTexStorage2D(GL_TEXTURE_2D, levels, GL_RGBA8, up.width, up.height);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, up.width, up.height, GL_RGBA, GL_UNSIGNED_BYTE,
                     up.rgba.data());
-    glGenerateMipmap(GL_TEXTURE_2D);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    applyAnisotropy();   // 0.4.7
+    const bool precipSprite = up.layerId >= 1600000000 && up.layerId < 1616777216;
+    if (precipSprite) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    } else {
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        applyAnisotropy();
+    }
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -2155,10 +2326,30 @@ Renderer::Fbo Renderer::acquireFbo() {
     return f;
 }
 
-void Renderer::releaseFbo(const Fbo& f) { fboPool_.push_back(f); }
+void Renderer::releaseFbo(const Fbo& f) {
+    // Limit idle storage only. Nested groups and masks may still borrow as many targets as needed.
+    const size_t bytes = texbudget::textureBytes(width_, height_);
+    const size_t idle = std::min<size_t>(budget_ / 4, 128u * texbudget::kMiB);
+    if (fboPool_.size() >= 2 && bytes && fboPool_.size() >= idle / bytes) {
+        glDeleteFramebuffers(1, &f.fbo);
+        glDeleteTextures(1, &f.tex);
+        --fboCreated_;
+        return;
+    }
+    fboPool_.push_back(f);
+}
 
 void Renderer::releaseTargets() {
     dropGroupCache();   // FBO кэша групп - экранного размера, как и пул
+    releaseExportCache();
+    if (edStashed_) {   // редактор отложил пул на время экспорта, экспорт прерван освобождением целей
+        for (const Fbo& f : edPool_) { glDeleteFramebuffers(1, &f.fbo); glDeleteTextures(1, &f.tex); }
+        edPool_.clear(); edCreated_ = 0;
+        if (edBackdropFbo_) glDeleteFramebuffers(1, &edBackdropFbo_);
+        if (edBackdropTex_) glDeleteTextures(1, &edBackdropTex_);
+        edBackdropFbo_ = edBackdropTex_ = 0;
+        edStashed_ = false;
+    }
     for (const Fbo& f : fboPool_) {
         glDeleteFramebuffers(1, &f.fbo);
         glDeleteTextures(1, &f.tex);
@@ -2168,6 +2359,87 @@ void Renderer::releaseTargets() {
     if (backdropFbo_) glDeleteFramebuffers(1, &backdropFbo_);
     if (backdropTex_) glDeleteTextures(1, &backdropTex_);
     backdropFbo_ = backdropTex_ = 0;
+}
+
+void Renderer::releaseReadTarget() {
+    if (readFbo_) glDeleteFramebuffers(1, &readFbo_);
+    if (readTex_) glDeleteTextures(1, &readTex_);
+    readFbo_ = readTex_ = 0;
+    readW_ = readH_ = 0;
+}
+
+bool Renderer::ensureReadTarget(int w, int h) {
+    if (readTex_ && readFbo_ && readW_ == w && readH_ == h) return true;
+    releaseReadTarget();
+    glGenTextures(1, &readTex_);
+    glBindTexture(GL_TEXTURE_2D, readTex_);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, w, h);
+    glGenFramebuffers(1, &readFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, readFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, readTex_, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { releaseReadTarget(); return false; }
+    readW_ = w; readH_ = h;
+    LOGI("readback target created %dx%d (reused for later captures of this size)", w, h);
+    return true;
+}
+
+// P1 экспорт: пул редактора уходит в сторону на время экспорта. Пул экспорта нужного размера (оставленный прошлым
+// экспортом) становится рабочим пулом; при другом размере он удаляется. Группы редактора сбрасываются как и раньше.
+void Renderer::stashEditorTargets(int w, int h) {
+    if (edStashed_) return;
+    dropGroupCache();
+    edPool_ = std::move(fboPool_); fboPool_.clear();
+    edCreated_ = fboCreated_;
+    edBackdropTex_ = backdropTex_; edBackdropFbo_ = backdropFbo_;
+    fboPool_.clear(); fboCreated_ = 0; backdropTex_ = backdropFbo_ = 0;
+    if (expW_ == w && expH_ == h) {
+        fboPool_ = std::move(expPool_); expPool_.clear();
+        fboCreated_ = expCreated_;
+        backdropTex_ = expBackdropTex_; backdropFbo_ = expBackdropFbo_;
+        expCreated_ = 0; expBackdropTex_ = expBackdropFbo_ = 0;
+    } else {
+        releaseExportCache();
+    }
+    edStashed_ = true;
+}
+
+void Renderer::storeExportTargets() {
+    if (!edStashed_) return;   // редактор не отложен (экспорт прерван освобождением целей) - пул не сохраняем
+    dropGroupCache();          // группы экспорта не переиспользуются (их содержимое относится к кадру экспорта)
+    releaseExportCache();      // старый кэш уже пуст (его пул взят в работу), но размеры могли измениться
+    expPool_ = std::move(fboPool_); fboPool_.clear();
+    expCreated_ = fboCreated_;
+    expBackdropTex_ = backdropTex_; expBackdropFbo_ = backdropFbo_;
+    expW_ = width_; expH_ = height_;
+    fboCreated_ = edCreated_;
+    fboPool_ = std::move(edPool_); edPool_.clear();
+    backdropTex_ = edBackdropTex_; backdropFbo_ = edBackdropFbo_;
+    edBackdropTex_ = edBackdropFbo_ = 0; edCreated_ = 0;
+    edStashed_ = false;
+}
+
+void Renderer::releaseExportCache() {
+    for (const Fbo& f : expPool_) { glDeleteFramebuffers(1, &f.fbo); glDeleteTextures(1, &f.tex); }
+    expPool_.clear();
+    expCreated_ = 0;
+    if (expBackdropFbo_) glDeleteFramebuffers(1, &expBackdropFbo_);
+    if (expBackdropTex_) glDeleteTextures(1, &expBackdropTex_);
+    expBackdropFbo_ = expBackdropTex_ = 0;
+    expW_ = expH_ = 0;
+}
+
+void Renderer::releaseSnapCache() {
+    for (const Fbo& f : snapPool_) {
+        glDeleteFramebuffers(1, &f.fbo);
+        glDeleteTextures(1, &f.tex);
+    }
+    snapPool_.clear();
+    snapCreated_ = 0;
+    if (snapBackdropFbo_) glDeleteFramebuffers(1, &snapBackdropFbo_);
+    if (snapBackdropTex_) glDeleteTextures(1, &snapBackdropTex_);
+    snapBackdropFbo_ = snapBackdropTex_ = 0;
+    releaseReadTarget();
+    snapW_ = snapH_ = 0;
 }
 
 void Renderer::ensureBackdrop() {
@@ -2418,6 +2690,9 @@ void Renderer::drawTexture(GLuint tex, const GLfloat mvp[9], float opacity, int 
     glEnable(GL_BLEND);
 }
 
+// 0.9.2: id текстур PNG-спрайтов осадков = база + ключ (24 бита, см. PrecipSprite в Precipitation.kt).
+constexpr int kPrecipSpriteBase = 1600000000;
+
 // Один проход эффекта: читает srcTex, пишет в текущую цель (она уже очищена и привязана).
 void Renderer::runEffect(GLuint srcTex, const float* e) {
     if (!progFx_) return;
@@ -2430,6 +2705,20 @@ void Renderer::runEffect(GLuint srcTex, const float* e) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, srcTex);
     glUniform1i(uFxTex_, 0);
+    // 0.9.2: PNG-спрайт осадков - на втором блоке текстур; нет текстуры - встроенная форма (fallback)
+    bool sprBound = false;
+    // ключ картинки - целое из float (точно до 2^24, см. PrecipSprite в Precipitation.kt); 0 - картинки нет
+    // картинка - только у «Свой дождь» (вид p0 = 3, e[1]); у дождя, снега и града ключ не используется
+    const bool customRain = static_cast<int>(e[0]) == 34 && std::lround(static_cast<double>(e[1])) == 3;
+    const long spriteKey = customRain ? std::lround(static_cast<double>(e[14])) : 0L;
+    if (spriteKey > 0 && spriteKey <= 0xFFFFFFL) {
+        if (const Tex* st = findTex(kPrecipSpriteBase + static_cast<int>(spriteKey))) {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, st->id);
+            glUniform1i(uFxSprite_, 1);
+            sprBound = true;
+        }
+    }
     glUniformMatrix3fv(uFxMvp_, 1, GL_FALSE, kFullscreen);
     glUniform2f(uFxSize_, static_cast<float>(width_), static_cast<float>(height_));
     glUniform2f(uFxCanvas_, static_cast<float>(canvasW_), static_cast<float>(canvasH_));
@@ -2438,9 +2727,13 @@ void Renderer::runEffect(GLuint srcTex, const float* e) {
     glUniform4f(uFxP0_, e[1], e[2], e[3], e[4]);
     glUniform4f(uFxP1_, e[5], e[6], e[7], e[8]);
     glUniform4f(uFxP2_, e[10], e[11], e[12], e[13]);   // 0.7.3: сторона, течение, число своих цветов, цвет 1
-    glUniform4f(uFxP3_, e[14], e[15], e[16], e[17]);   // 0.7.3: свои цвета 2..5 (0xRRGGBB целым числом)
+    glUniform4f(uFxP3_, e[14], e[15], e[16], e[17]);   // 0.7.3: свои цвета 2..5 (0xRRGGBB целым числом); осадки uP3 не читают
+    // 0.9.2: осадки - картинка привязана (x), «Разный размер» (y), разброс % (z), размер % (w)
+    glUniform4f(uFxPr_, sprBound ? 1.0f : 0.0f, e[15], e[16], e[17]);
     glUniform1i(uFxTapCap_, blurtaps::previewCap(fxPreviewLevel_, exportMode_, screenFbo_ != 0));   // 0.8.39
+    glUniform1i(uFxSampleCap_, blurtaps::motionZoomCap(exportMode_, screenFbo_ != 0));   // 0.9.0
     glDrawArrays(GL_TRIANGLES, 0, 6);
+    if (sprBound) glActiveTexture(GL_TEXTURE0);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
@@ -2713,7 +3006,7 @@ void Renderer::storeFxCache(const Item& it, GLuint srcFbo, const int box[4], con
     const size_t bytes = static_cast<size_t>(bw) * static_cast<size_t>(bh) * 4u;
     auto found = fxCache_.find(it.layerId);
     const size_t oldBytes = (found != fxCache_.end() && found->second.tex) ? static_cast<size_t>(found->second.bw) * found->second.bh * 4u : 0u;
-    if (fxCacheBytes_ - std::min(fxCacheBytes_, oldBytes) + bytes > kFxCacheBudget) { dropFxEntry(it.layerId); return; }
+    if (fxCacheBytes_ - std::min(fxCacheBytes_, oldBytes) + bytes > std::min<size_t>(kFxCacheBudget, budget_ / 4)) { dropFxEntry(it.layerId); return; }
     FxEntry& c = fxCache_[it.layerId];
     if (c.tex && (c.bw != bw || c.bh != bh)) {
         glDeleteFramebuffers(1, &c.fbo);
@@ -3020,7 +3313,7 @@ bool Renderer::keepGroupEntry(const Frame& f, const Fbo& fbo) {
     // недогруженные текстуры внутри - картинка неполная, не сохраняем
     // бюджет проверяется и здесь: несколько групп кадра могли решить «сохранить» одновременно
     const bool keep = f.keep && stats_.missing == f.missingBefore &&
-                      (g->second.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_));
+                      (g->second.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_, std::min<size_t>(groupcache::kBudgetBytes, budget_ / 4)));
     if (g->second.st.hasCache) { releaseFbo(g->second.fbo); g->second.fbo = Fbo{}; }   // устаревший FBO
     groupcache::drawn(g->second.st, f.hash, width_, height_, keep);
     if (keep) g->second.fbo = fbo;
@@ -3102,6 +3395,7 @@ bool Renderer::drawFrame() {
     stack.clear();
     masks.clear();
     const size_t n = scene_.size();
+    size_t indexedUntil = 0;
     for (size_t i = 0; i < n; ++i) {
         const Item& it = scene_[i];
 
@@ -3116,11 +3410,30 @@ bool Renderer::drawFrame() {
             f.begin = i;   // 0.8.39: рамка содержимого для проходов эффектов группы
             size_t e = i;
             if (isolated) {
-                for (int depth = 0; e < n; ++e) {
-                    if (scene_[e].op == kBeginGroup) ++depth;
-                    else if (scene_[e].op == kEndGroup && --depth == 0) break;
+                if (i >= indexedUntil) {
+                    // Index nested groups during the outer scan. Open slots link to the parent
+                    // until the matching end arrives. An incomplete subtree ends at n.
+                    groupEnds_.resize(n);
+                    size_t open = n;
+                    for (size_t j = i; j < n; ++j) {
+                        if (scene_[j].op == kBeginGroup) {
+                            groupEnds_[j] = open;
+                            open = j;
+                        } else if (scene_[j].op == kEndGroup) {
+                            const size_t parent = groupEnds_[open];
+                            groupEnds_[open] = j;
+                            open = parent;
+                            if (open == n) break;
+                        }
+                    }
+                    while (open != n) {
+                        const size_t parent = groupEnds_[open];
+                        groupEnds_[open] = n;
+                        open = parent;
+                    }
+                    indexedUntil = groupEnds_[i];
                 }
-                f.end = e;
+                f.end = e = groupEnds_[i];
             }
             // ключ - у каждой группы, чтобы номера появлений одинаковых id не зависели от того, что взято из кэша
             const uint64_t key = groupCacheOn ? groupKey(it.layerId) : 0;
@@ -3138,7 +3451,7 @@ bool Renderer::drawFrame() {
                 }
                 if (e < n && groupfxcache::eligible(isolated, mflags, hasMask, layers, groupFx)) {
                     GroupEntry& g = groupCache_[key];
-                    const bool canKeep = g.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_);
+                    const bool canKeep = g.st.hasCache || groupKeptCount() < groupcache::maxEntries(width_, height_, std::min<size_t>(groupcache::kBudgetBytes, budget_ / 4));
                     const groupcache::Action act = groupcache::decide(g.st, hash, width_, height_, canKeep);
                     if (act == groupcache::Action::Reuse) {
                         groupcache::reused(g.st);
@@ -3334,6 +3647,7 @@ void Renderer::release() {
     dropFxCache();
     textureBytes_ = 0;
     releaseTargets();
+    releaseSnapCache();   // P1
     releaseEditorTarget();
     releaseProxy();   // 0.5.0
     paintFreeTargets();
