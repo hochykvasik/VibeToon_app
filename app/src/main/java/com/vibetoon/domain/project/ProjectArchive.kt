@@ -310,12 +310,11 @@ object ProjectArchive {
         val name = uniqueName(data.meta.name, existingNames)
         val meta = data.meta.copy(
             id = newId, name = name,
-            width = ProjectMath.clampSize(data.meta.width), height = ProjectMath.clampSize(data.meta.height),
             fps = com.vibetoon.domain.anim.FrameRates.clamp(data.meta.fps),
             createdAt = if (data.meta.createdAt > 0) data.meta.createdAt else now,
             updatedAt = now
         )
-        val fixed = data.copy(meta = meta)
+        val fixed = data.copy(meta = meta).fitArchiveCanvas()
         // пакет 28: картинку векторного слоя редактор перерисовывает из примитивов - её отсутствие не потеря данных
         val regenerable = fixed.media.filter { it.vector && it.vectors.isNotEmpty() && it.cells.isEmpty() }.mapTo(HashSet()) { it.file }
         val missing = referencedFiles(fixed).filterNot { exists(it) || it in regenerable }

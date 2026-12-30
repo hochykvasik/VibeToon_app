@@ -4,6 +4,11 @@ import com.vibetoon.domain.anim.AnimationTrack
 import com.vibetoon.domain.anim.Effect
 import com.vibetoon.domain.anim.EffectMath
 import com.vibetoon.domain.anim.Keyframe
+import com.vibetoon.domain.anim.PadAxis
+import com.vibetoon.domain.anim.PadTarget
+import com.vibetoon.domain.anim.PadXf
+import com.vibetoon.domain.anim.ParamPad
+import com.vibetoon.domain.anim.PathLayerMath
 import com.vibetoon.domain.anim.SceneRange
 import com.vibetoon.domain.model.LayerProps
 import com.vibetoon.domain.project.Bone
@@ -11,6 +16,7 @@ import com.vibetoon.domain.project.Clip
 import com.vibetoon.domain.project.FontKeys
 import com.vibetoon.domain.project.FrameCell
 import com.vibetoon.domain.project.FrameMarker
+import com.vibetoon.domain.project.GroupDeformationAnchor
 import com.vibetoon.domain.project.MediaItem
 import com.vibetoon.domain.project.MediaKind
 import com.vibetoon.domain.project.ProjectArchive
@@ -23,6 +29,8 @@ import com.vibetoon.domain.project.PsdRef
 import com.vibetoon.domain.project.TimeKey
 import com.vibetoon.domain.project.VolKey
 import com.vibetoon.domain.render.LayerTransform
+import com.vibetoon.domain.vector.VecKind
+import com.vibetoon.domain.vector.VectorShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -147,6 +155,87 @@ class Package13ProjectImportTest {
         assertEquals(listOf("assets/m100000.png", "assets/c1.png", "assets/c2.png", "assets/a.mp3"), r.missing)
         assertEquals("Мини", r.data.meta.name)
         assertFalse(r.renamed)
+    }
+
+    private fun restore(data: ProjectData): ProjectData =
+        ProjectArchive.prepareJson(ProjectJson.encode(data), "restored", 9L, emptyList()) { true }.data
+
+    @Test fun oversizedArchiveUsesCanvasRatioAndKeepsPsdCoordinates() {
+        val psd = PsdRef("assets/source.psd", "test.psd", 4800, 7000)
+        val offset = LayerTransform(dx = 80f, dy = -40f)
+        val source = ProjectData(
+            ProjectMeta("old", "PSD", 4800, 7000), psd,
+            base = mapOf(51 to offset), pivots = mapOf(51 to (200f to 300f)),
+            tracks = mapOf(51 to AnimationTrack(51, listOf(Keyframe.of(12, offset))))
+        )
+        val restored = restore(source)
+        assertEquals(2808 to 4096, restored.meta.width to restored.meta.height)
+        assertEquals(psd, restored.psd)
+        assertEquals(source.base, restored.base)
+        assertEquals(source.pivots, restored.pivots)
+        assertEquals(source.tracks.getValue(51).keys, restored.tracks.getValue(51).keys)
+        val landscape = restore(source.copy(meta = source.meta.copy(width = 6000, height = 3000)))
+        assertEquals(4096 to 2048, landscape.meta.width to landscape.meta.height)
+    }
+
+    @Test fun oversizedArchiveScalesCanvasCoordinatesOnlyOnce() {
+        val mini = miniProject()
+        val source = mini.copy(meta = mini.meta.copy(width = 8192, height = 4096),
+            pivots = mapOf(100000 to (500f to 300f)))
+        val restored = restore(source)
+        assertEquals(4096 to 2048, restored.meta.width to restored.meta.height)
+        assertEquals(250f to 150f, restored.pivots[100000])
+        assertEquals(LayerTransform(dx = 5f, dy = -2.5f, rotation = 15f), restored.base[100000])
+        assertEquals(150f, restored.tracks.getValue(100000).keys.last().dx, 0f)
+        assertEquals(50f, restored.bones.single().tx, 0f)
+        val image = restored.media.first { it.id == 100000 }
+        assertEquals(960f, image.w, 0f)
+        assertEquals(512, image.srcWidth)
+        assertEquals(48f, restored.media.first { it.isText }.textSize, 0f)
+        assertEquals(source.media.first { it.id == 100001 }.cells, restored.media.first { it.id == 100001 }.cells)
+        assertEquals(ProjectJson.encode(restored), ProjectJson.encode(restore(restored)))
+    }
+
+    @Test fun supportedArchiveKeepsOddDimensionsAndOffsets() {
+        val mini = miniProject()
+        val restored = restore(mini.copy(meta = mini.meta.copy(width = 4095, height = 1081)))
+        assertEquals(4095 to 1081, restored.meta.width to restored.meta.height)
+        assertEquals(mini.base, restored.base)
+    }
+
+    @Test fun oversizedArchiveScalesPathAndControllerOffsetsButKeepsProgress() {
+        val path = 100000
+        val group = 100001
+        val progress = PathLayerMath.progressId(path)
+        val line = VectorShape(VecKind.LINE, listOf(0f, 20f, 60f, 80f), width = 4f)
+        val delta = floatArrayOf(60f, -10f, 0f, 0f, 1f)
+        val pad = ParamPad(1, "X", listOf(PadTarget(path, xforms = listOf(delta, null))), PadAxis("X", 1), PadAxis("Y", 0))
+        val source = ProjectData(
+            ProjectMeta("p", "Path", 8192, 4096),
+            media = listOf(MediaItem(path, MediaKind.PATH, "Line", "", vectors = listOf(line)),
+                MediaItem(group, MediaKind.GROUP, "Group", "")),
+            base = mapOf(progress to LayerTransform(dx = 70f), PadXf.id(path) to LayerTransform(dx = 42f)),
+            groupDeformationAnchors = mapOf(group to GroupDeformationAnchor(50f, 20f, 60f, 30f)),
+            paramPads = listOf(pad)
+        )
+        val restored = restore(source)
+        assertEquals(70f, restored.base.getValue(progress).dx, 0f)
+        assertEquals(21f, restored.base.getValue(PadXf.id(path)).dx, 0f)
+        val shape = restored.media.first().vectors.single()
+        assertEquals(listOf(0f, 10f, 30f, 40f), shape.pts)
+        assertEquals(2f, shape.width, 0f)
+        assertEquals(GroupDeformationAnchor(25f, 10f, 30f, 15f), restored.groupDeformationAnchors[group])
+        assertEquals(listOf(30f, -5f, 0f, 0f, 1f), restored.paramPads.single().targets.single().xform(0)?.toList())
+    }
+
+    @Test fun veryNarrowArchiveCentersContentWithinMinimumCanvas() {
+        val source = ProjectData(ProjectMeta("p", "Strip", 8192, 64),
+            media = listOf(MediaItem(100000, MediaKind.IMAGE, "Strip", "assets/a.png", w = 8192f, h = 64f)))
+        val restored = restore(source)
+        assertEquals(4096 to 64, restored.meta.width to restored.meta.height)
+        val strip = restored.media.single()
+        assertEquals(16f, strip.y, 0f)
+        assertEquals(32f, strip.h, 0f)
     }
 
     @Test fun oldVersionsStillImport() {
