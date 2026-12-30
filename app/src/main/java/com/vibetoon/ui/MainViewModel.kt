@@ -14716,7 +14716,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Конец штриха: стабилизатор догоняет хвост до точки отпускания, затем штрих запекается. */
     fun paintUp() {
-        stabilizer?.let { st -> for (s in st.finish()) paintMoveCore(s.x, s.y, s.pressure) }
+        stabilizer?.let { st -> st.finishTo(stabilizedPoints); for (s in stabilizedPoints) paintMoveCore(s.x, s.y, s.pressure); stabilizedPoints.clear() }
         stabilizer = null
         _livePressure.value = null
         paintUpCore()
@@ -25799,3 +25799,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         executor.shutdown()
     }
 }
+
