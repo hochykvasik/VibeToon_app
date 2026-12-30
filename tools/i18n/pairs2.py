@@ -3992,4 +3992,6 @@ Huawei: двойное касание стилуса|Huawei pen double tap
 Слой кадра {}|Frame layer {}
 Эффекты группы применены ко всему таймлайну кадра|The effect group was applied to the entire frame timeline
 Эффекты группы применены ко всему кадру|The effect group was applied to the whole frame
+Не применять эффекты|Do not apply effects
+Применять эффекты|Apply effects
 """

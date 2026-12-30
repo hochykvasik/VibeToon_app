@@ -23,7 +23,9 @@ data class CelLayer(
     val group: Int = 0,
     val warp: List<Float> = emptyList(),
     val perspective: List<Float> = emptyList(),
-    val groupName: String = ""
+    val groupName: String = "",
+    /** Excludes this cel from frame/track effect aliases while keeping its pixels visible. */
+    val skipEffects: Boolean = false
 )
 
 /** Режимы наложения слоя кадра. Значения - то, что пишется в .tsproj; новые значения добавлять только в конец. */
@@ -216,6 +218,7 @@ object CelStack {
             h = mix(h, l.opacity.toRawBits().toLong())
             h = mix(h, if (l.visible) 1L else 0L)
             h = mix(h, if (l.clip) 1L else 0L)
+            h = mix(h, if (l.skipEffects) 1L else 0L)
         }
         return h
     }
@@ -286,7 +289,8 @@ object CelStack {
             group = (m["g"] as? Number)?.toInt() ?: 0,
             groupName = (m["gn"] as? String).orEmpty().take(40),
             warp = offsets((m["w"] as? List<*>).orEmpty(), 32),
-            perspective = offsets((m["p"] as? List<*>).orEmpty(), 8)
+            perspective = offsets((m["p"] as? List<*>).orEmpty(), 8),
+            skipEffects = m["fx"] == false
         )
     })
 
@@ -303,6 +307,7 @@ object CelStack {
         if (l.group > 0 && l.groupName.isNotBlank()) o["gn"] = l.groupName
         if (l.warp.isNotEmpty()) o["w"] = l.warp.map { it.toDouble() }
         if (l.perspective.isNotEmpty()) o["p"] = l.perspective.map { it.toDouble() }
+        if (l.skipEffects) o["fx"] = false
         return o
     }
 }

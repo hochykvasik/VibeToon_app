@@ -1447,7 +1447,8 @@ fun TimelinePanel(
                                     if (frameThumbVer >= 0 && tp.drawable(x0, tw, minTile, vis0, vis1)) {
                                         val tx = x0 + tileGap / 2f
                                         drawRect(Color.White, Offset(tx, tileTop), androidx.compose.ui.geometry.Size(tw, tileH))
-                                        vm.frameThumb(l.id, s, decode = true)?.let { img ->
+                                        val thumbs = vm.frameThumbLayers(l.id, s, decode = true)
+                                        for (img in thumbs) {
                                             val f = tp.fit(img.width, img.height, tw, tileH)
                                             drawImage(img, dstOffset = IntOffset((tx + f[0]).toInt(), (tileTop + f[1]).toInt()),
                                                 dstSize = IntSize(f[2].toInt().coerceAtLeast(1), f[3].toInt().coerceAtLeast(1)))

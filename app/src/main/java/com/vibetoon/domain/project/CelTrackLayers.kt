@@ -12,9 +12,11 @@ data class CelTrackLayer(
     val group: Int = 0,
     val warp: List<Float> = emptyList(),
     val perspective: List<Float> = emptyList(),
-    val groupName: String = ""
+    val groupName: String = "",
+    /** Shared track layer can opt out of frame/track effects while remaining visible. */
+    val skipEffects: Boolean = false
 ) {
-    fun asLayer() = CelLayer(CelTrackStack.COMMON_BASE_ID + id, file, blend, opacity, visible, clip, name, group, warp, perspective, groupName)
+    fun asLayer() = CelLayer(CelTrackStack.COMMON_BASE_ID + id, file, blend, opacity, visible, clip, name, group, warp, perspective, groupName, skipEffects)
 }
 
 /** Чистая модель гибридного стека. Старые проекты с пустым cls дают пустой список и работают по-старому. */
@@ -53,6 +55,7 @@ object CelTrackStack {
         if (layer.group > 0 && layer.groupName.isNotBlank()) o["gn"] = layer.groupName
         if (layer.warp.isNotEmpty()) o["w"] = layer.warp.map { it.toDouble() }
         if (layer.perspective.isNotEmpty()) o["p"] = layer.perspective.map { it.toDouble() }
+        if (layer.skipEffects) o["fx"] = false
     }
 
     fun parse(raw: List<*>): List<CelTrackLayer> = normalized(raw.mapNotNull { item ->
@@ -62,6 +65,6 @@ object CelTrackStack {
             (m["o"] as? Number)?.toFloat() ?: 1f, m["v"] != false, m["c"] == true, m["n"] as? String ?: "",
             (m["g"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
             CelStack.offsets((m["w"] as? List<*>).orEmpty(), 32),
-            CelStack.offsets((m["p"] as? List<*>).orEmpty(), 8), (m["gn"] as? String).orEmpty().take(40))
+            CelStack.offsets((m["p"] as? List<*>).orEmpty(), 8), (m["gn"] as? String).orEmpty().take(40), m["fx"] == false)
     })
 }

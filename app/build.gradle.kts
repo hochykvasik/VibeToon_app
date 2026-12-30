@@ -16,8 +16,9 @@ android {
         applicationId = "com.vibetoon"
         minSdk = 26
         targetSdk = 35
-        versionCode = 120
-        versionName = "0.8.40"
+        versionCode = 121
+        versionName = "0.9.0"
+        // upgrade baseline: versionCode = 120, versionName = "0.8.40"
         // пакет 14: короткий хеш коммита сборки (в CI - GITHUB_SHA) - виден в окне экспорта, чтобы проверять, какая сборка установлена
         buildConfigField("String", "BUILD_ID", "\"" + (System.getenv("GITHUB_SHA")?.take(7) ?: "local") + "\"")
 

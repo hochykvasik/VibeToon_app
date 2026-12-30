@@ -3890,6 +3890,8 @@ private fun ids9(): Array<Pair<String, Int>> = arrayOf(
     "На все кадры слоя" to R.string.ui_to_all_frames_of_layer,
     "Эффекты группы применены ко всему таймлайну кадра" to R.string.ui_the_effect_group_was_applied_to_the_,
     "Эффекты группы применены ко всему кадру" to R.string.ui_the_effect_group_was_applied_to_the__2,
+    "Не применять эффекты" to R.string.ui_do_not_apply_effects,
+    "Применять эффекты" to R.string.ui_apply_effects,
 )
 
 private fun templates0(): Array<Pair<String, Int>> = arrayOf(
@@ -4353,7 +4355,7 @@ private fun templates1(): Array<Pair<String, Int>> = arrayOf(
 )
 
 /** Таблица «русский текст интерфейса -> ресурс строки». Текст в коде остаётся русским (он же ключ), перевод берётся из strings.xml. Генерируется tools/i18n/gen.py. */
-val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7720).apply {
+val I18N_IDS: Map<String, Int> = LinkedHashMap<String, Int>(7724).apply {
     for (chunk in arrayOf(ids0(), ids1(), ids2(), ids3(), ids4(), ids5(), ids6(), ids7(), ids8(), ids9())) for ((ru, id) in chunk) put(ru, id)
 }
 
