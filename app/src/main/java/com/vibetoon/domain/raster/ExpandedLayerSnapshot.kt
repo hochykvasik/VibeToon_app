@@ -31,7 +31,7 @@ object ExpandedLayerSnapshot {
         val pixels = width.toLong() * height
         if (media.kind != MediaKind.IMAGE || media.vector || media.background || media.cells.isNotEmpty() ||
             !media.x.isFinite() || !media.y.isFinite() || !media.w.isFinite() || !media.h.isFinite() || media.w <= 0f || media.h <= 0f ||
-            width <= 0 || height <= 0 || pixels > ExpandedSelectionMove.MAX_PIXELS || offset < 0 ||
+            width <= 0 || height <= 0 || pixels > ExpandedSelectionMove.EXPANDED_MAX_PIXELS || offset < 0 ||
             pixels > mask.size || offset.toLong() + pixels * 4 > rgba.size.toLong() || cpuBudgetBytes < 0 || (dx == 0 && dy == 0)) return null
         // 0.3.9: построчные проходы на Int (раньше - три полных прохода с Long на каждый пиксель): границы остатка и
         // маски, затем копирование остатка отрезками System.arraycopy, затем перенос только внутри рамки маски.
@@ -55,7 +55,7 @@ object ExpandedLayerSnapshot {
         var left = sl.toLong() + dx; var top = st.toLong() + dy; var right = sr.toLong() + dx; var bottom = sb.toLong() + dy
         if (kr >= 0) { left = minOf(left, kl.toLong()); top = minOf(top, kt.toLong()); right = maxOf(right, kr.toLong()); bottom = maxOf(bottom, kb.toLong()) }
         val nw = right - left + 1; val nh = bottom - top + 1
-        if (nw <= 0 || nh <= 0 || nw > ExpandedSelectionMove.MAX_SIDE || nh > ExpandedSelectionMove.MAX_SIDE || nw * nh > ExpandedSelectionMove.MAX_PIXELS) return null
+        if (nw <= 0 || nh <= 0 || nw > ExpandedSelectionMove.EXPANDED_MAX_SIDE || nh > ExpandedSelectionMove.EXPANDED_MAX_SIDE || nw * nh > ExpandedSelectionMove.EXPANDED_MAX_PIXELS) return null
         // GL-снимок и полный Undo, результат, маска, копия JNI и резерв. GPU проверяется при GL-замене.
         val needed = pixels * 9L + nw * nh * 10L + 8L * 1024 * 1024
         if (needed > cpuBudgetBytes) return null

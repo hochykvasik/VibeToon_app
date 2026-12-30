@@ -2,10 +2,10 @@ package com.vibetoon.domain.raster
 
 /** РџРѕРґРіРѕС‚РѕРІРєР° СЂР°СЃС€РёСЂРµРЅРЅРѕРіРѕ Р±СѓС„РµСЂР° Р±РµР· РёР·РјРµРЅРµРЅРёСЏ СЃР»РѕСЏ РёР»Рё GL. RGBA premultiplied, СЃС‚СЂРѕРєРё СЃРІРµСЂС…Сѓ РІРЅРёР·. */
 object ExpandedSelectionMove {
-    const val MAX_PIXELS = 16_777_216
+    const val MAX_PIXELS = 4_194_304\n    const val EXPANDED_MAX_PIXELS = 16_777_216
     // РћР±С‹С‡РЅР°СЏ Р·Р°РіСЂСѓР·РєР° PNG СѓРјРµРЅСЊС€Р°РµС‚ СЃС‚РѕСЂРѕРЅСѓ Р±РѕР»СЊС€Рµ 2048: РЅРµР»СЊР·СЏ РїРѕРґРіРѕС‚РѕРІРёС‚СЊ СЃРЅРёРјРѕРє,
     // РєРѕС‚РѕСЂС‹Р№ РїРѕС‚РµСЂСЏРµС‚ СЂР°Р·СЂРµС€РµРЅРёРµ РїРѕСЃР»Рµ РїРѕРІС‚РѕСЂРЅРѕРіРѕ РѕС‚РєСЂС‹С‚РёСЏ РїСЂРѕРµРєС‚Р°.
-    const val MAX_SIDE = 4096
+    const val MAX_SIDE = 2048\n    const val EXPANDED_MAX_SIDE = 4096
 
     // Р’РµСЂС…РЅСЏСЏ РіСЂР°РЅРёС†Р° РѕС†РµРЅРєРё СЂР°Р±РѕС‡РёС… РјР°СЃСЃРёРІРѕРІ; СЂРµР°Р»СЊРЅР°СЏ РґРѕСЃС‚СѓРїРЅР°СЏ РїР°РјСЏС‚СЊ РїСЂРѕРІРµСЂСЏРµС‚СЃСЏ РІС‹Р·С‹РІР°СЋС‰РёРј.
     const val DEFAULT_CPU_BUDGET = 128L * 1024 * 1024
@@ -15,7 +15,7 @@ object ExpandedSelectionMove {
     /** РќРµ РІС‹РґРµР»СЏРµС‚ РїРёРєСЃРµР»СЊРЅС‹Рµ Р±СѓС„РµСЂС‹. Р‘СЋРґР¶РµС‚ вЂ” РґРѕСЃС‚СѓРїРЅС‹Р№ Р·Р°РїР°СЃ CPU, РЅРµ СЂР°Р·РјРµСЂ РІСЃРµР№ РєСѓС‡Рё. */
     fun plan(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? {
         val pixels = width.toLong() * height.toLong()
-        if (width <= 0 || height <= 0 || pixels > MAX_PIXELS || pixels > selection.size.toLong() ||
+        if (width <= 0 || height <= 0 || pixels > EXPANDED_MAX_PIXELS || pixels > selection.size.toLong() ||
             (dx == 0 && dy == 0) || cpuBudgetBytes < 0) return null
         val b = RasterMath.bounds(selection, width, height) ?: return null
         val left = minOf(0L, b.x.toLong() + dx)
@@ -23,7 +23,7 @@ object ExpandedSelectionMove {
         val right = maxOf(width.toLong(), b.x.toLong() + b.w + dx)
         val bottom = maxOf(height.toLong(), b.y.toLong() + b.h + dy)
         val w = right - left; val h = bottom - top
-        if (w <= 0 || h <= 0 || w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS) return null
+        if (w <= 0 || h <= 0 || w > EXPANDED_MAX_SIDE || h > EXPANDED_MAX_SIDE || w * h > EXPANDED_MAX_PIXELS) return null
         // Р”Рѕ/РїРѕСЃР»Рµ, РјР°СЃРєРё, РѕР±Р»Р°СЃС‚СЊ РїР°С‚С‡Р°, РІСЂРµРјРµРЅРЅР°СЏ РєРѕРїРёСЏ JNI Рё Р·Р°РїР°СЃ РЅР° РІСЃРїРѕРјРѕРіР°С‚РµР»СЊРЅС‹Рµ РѕР±СЉРµРєС‚С‹.
         val estimated = pixels * 9L + w * h * 22L + CPU_RESERVE
         if (estimated > cpuBudgetBytes) return null
@@ -38,7 +38,7 @@ object ExpandedSelectionMove {
     /** null РѕР·РЅР°С‡Р°РµС‚ РЅРµРїРѕРґРґРµСЂР¶РёРІР°РµРјС‹Рµ СЂР°Р·РјРµСЂС‹, РЅРµРІРµСЂРЅС‹Рµ РґР°РЅРЅС‹Рµ, РїСѓСЃС‚РѕРµ РІС‹РґРµР»РµРЅРёРµ РёР»Рё РЅСѓР»РµРІРѕР№ СЃРґРІРёРі. */
     fun prepare(rgba: ByteArray, offset: Int, width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Result? {
         val pixels = width.toLong() * height.toLong()
-        if (width <= 0 || height <= 0 || pixels > MAX_PIXELS || offset < 0 ||
+        if (width <= 0 || height <= 0 || pixels > EXPANDED_MAX_PIXELS || offset < 0 ||
             pixels > selection.size.toLong() || offset.toLong() + pixels * 4 > rgba.size.toLong() ||
             (dx == 0 && dy == 0)) return null
         val plan = plan(width, height, selection, dx, dy, cpuBudgetBytes) ?: return null
