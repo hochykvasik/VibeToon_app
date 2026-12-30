@@ -109,8 +109,15 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
      * не более [MAX_TAIL] шагов, последняя точка - ровно точка отпускания.
      */
     fun finish(): List<Sample> {
-        if (!started || passthrough) return emptyList()
         val out = ArrayList<Sample>()
+        finishTo(out)
+        return out
+    }
+
+    /** Reuses a caller-owned buffer for the tail. */
+    fun finishTo(out: ArrayList<Sample>) {
+        out.clear()
+        if (!started || passthrough) return
         val catchUp = max(alpha, TAIL_ALPHA)
         var guard = 0
         while (hypot(rawX - outX, rawY - outY) > TAIL_DONE_DP * unit && guard < MAX_TAIL) {
@@ -126,7 +133,6 @@ class StrokeStabilizer(level: Int, private val density: Float = 1f) {
         }
         anchorX = rawX; anchorY = rawY
         started = false
-        return out
     }
 
     /** Текущая задержка линии от пера, px (для теста «не гонится бесконечно»). */
