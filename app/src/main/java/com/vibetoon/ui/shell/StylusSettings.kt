@@ -232,17 +232,27 @@ fun StylusSettingsSection(st: AppSettings) {
         }
         Text("Толщина - наклонённое перо рисует шире; Штриховка - шире и прозрачнее, как карандаш боком; Плоское перо - штамп сплющивается и поворачивается по направлению пера. Действует на кисть, ластик и векторные кисти, кроме «Ровная»", fontSize = 11.sp, color = muted)
 
-        Text("Стабилизация: ${st.stabilization}", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(L("Стабилизация: {}").replace("{}", st.stabilization.toString()) + " " + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val stabDesc = L("Стабилизация")
         Slider(
-            value = st.stabilization.toFloat(), valueRange = StrokeStabilizer.MIN_LEVEL.toFloat()..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 8,
-            onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
+            value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
+            onValueChange = { st.stabilization = Math.round(it).coerceIn(0, StrokeStabilizer.MAX_LEVEL) },
             onValueChangeFinished = { st.saveStylus() },
             modifier = Modifier.semantics { contentDescription = stabDesc }
         )
         Text("1 - почти сырой штрих, 10 - сильное сглаживание для чистого лайнарта. При отпускании хвост линии догоняет перо, конец не теряется. Работает с кистью, ластиком, направляющими и симметрией", fontSize = 11.sp, color = muted)
 
         // 0.3.0: «Скорость → толщина» - быстрый штрих тоньше (меньше 100) или толще (больше 100)
+        val smoothingLabel = L("Сглаживание")
+        val smoothingValue = if (st.penSmoothing == 0) "0 (" + L("Выкл") + ")" else "${st.penSmoothing}/10"
+        Text("$smoothingLabel  $smoothingValue", fontSize = 14.sp)
+        Slider(
+            value = st.penSmoothing.toFloat(), valueRange = 0f..10f, steps = 9,
+            onValueChange = { st.penSmoothing = Math.round(it).coerceIn(0, 10) },
+            onValueChangeFinished = { st.saveStylus() },
+            modifier = Modifier.semantics { contentDescription = smoothingLabel }
+        )
+
         Text("Скорость → толщина: ${st.speedThickness}", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         val speedDesc = L("Скорость → толщина")
         Slider(
@@ -267,6 +277,10 @@ fun StylusSettingsSection(st: AppSettings) {
         Box(Modifier.padding(top = 6.dp)) { ForcedTaperSettings(st, compact = false) }
 
         // спринт 66: интерполяция штриха между точками касания (StrokeCurve, DabStroker.curve), хранится в настройках приложения
+        Text(L("Huawei: двойное касание стилуса"), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(L("Включить двойное касание"), Modifier.weight(1f)); Switch(checked = st.huaweiDoubleTapEnabled, onCheckedChange = { st.huaweiDoubleTapEnabled = it; st.saveStylus() }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf(0 to "Нет", 1 to "Отменить", 2 to "Повторить", 3 to "Калька").forEach { (id, label) -> FilterChip(selected = st.huaweiDoubleTapAction == id, onClick = { st.huaweiDoubleTapAction = id; st.saveStylus() }, label = { Text(L(label), fontSize = 12.sp) }) } }
+        Text(L("По умолчанию выключено. Срабатывает только при двух близких касаниях пера."), fontSize = 11.sp, color = muted)
         Text("Интерполяция штриха", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(com.vibetoon.domain.paint.StrokeCurve.OFF to "Выкл", com.vibetoon.domain.paint.StrokeCurve.SOFT to "Мягкая",
@@ -334,11 +348,11 @@ fun StylusQuickSettings(st: AppSettings, showStabilizer: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (showStabilizer) {
-            Text("Стабилизация: ${st.stabilization}", fontSize = 13.sp)
+            Text(L("Стабилизация: {}").replace("{}", st.stabilization.toString()) + " " + if (st.stabilization == 0) L("выкл.") else "0–10", fontSize = 13.sp)
             val stabDesc = L("Стабилизация")
             Slider(
-                value = st.stabilization.toFloat(), valueRange = StrokeStabilizer.MIN_LEVEL.toFloat()..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 8,
-                onValueChange = { st.stabilization = Math.round(it).coerceIn(StrokeStabilizer.MIN_LEVEL, StrokeStabilizer.MAX_LEVEL) },
+                value = st.stabilization.toFloat(), valueRange = 0f..StrokeStabilizer.MAX_LEVEL.toFloat(), steps = 9,
+                onValueChange = { st.stabilization = Math.round(it).coerceIn(0, StrokeStabilizer.MAX_LEVEL) },
                 onValueChangeFinished = { st.saveStylus() },
                 modifier = Modifier.semantics { contentDescription = stabDesc }
             )

@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        editor.flushActiveBrushPrefs()   // цвет кисти - в настройки до возможного закрытия процесса в фоне (recents)
         com.vibetoon.work.BackgroundWork.setAppVisible(this, false)
         super.onStop()
     }

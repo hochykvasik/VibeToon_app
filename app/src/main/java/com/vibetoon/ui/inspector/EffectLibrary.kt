@@ -305,6 +305,14 @@ private fun DrawScope.preview(type: Int) {
             }
             drawPath(steps, Pink, style = Stroke(5f))
         }
+        EffectMath.PRECIPITATION -> {   // 0.9.0: миниатюра осадков - косые штрихи и точки на тёмном фоне
+            drawRect(Color(0xFF2A3A55))
+            for (i in 0 until 7) {
+                val x = w * (0.14f + 0.12f * i); val y = h * (0.22f + 0.37f * ((i * 3) % 7) / 7f)
+                drawLine(Color(0xFFBFE3FF), Offset(x, y), Offset(x - w * 0.07f, y + h * 0.18f), strokeWidth = w * 0.02f)
+            }
+            disc(Offset(w * 0.5f, h * 0.82f), w * 0.04f, Color.White)
+        }
         else -> disc(c, r, Orange)
     }
 }

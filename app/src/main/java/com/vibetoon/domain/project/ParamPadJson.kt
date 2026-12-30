@@ -64,8 +64,9 @@ object ParamPadJson {
             val n = (k as? String)?.toIntOrNull() ?: return@forEach
             if (n !in 0 until nodes) return@forEach
             val vals = (v as? List<*>) ?: return@forEach
-            if (vals.size != PadXf.SIZE) return@forEach
-            xf[n] = PadXf.clean(FloatArray(vals.size) { i -> (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f })
+            // 0.9.0: проекты до прозрачности хранят 5 чисел - шестое (прозрачность) = 0 (нейтраль)
+            if (vals.size !in 5..PadXf.SIZE) return@forEach
+            xf[n] = PadXf.clean(FloatArray(PadXf.SIZE) { i -> if (i >= vals.size) 0f else (vals[i] as? Number)?.toFloat()?.takeIf { f -> f.isFinite() } ?: 0f })
             anyXf = true
         }
         // 0.8.26: деформации Warp/Perspective узлов; неверная длина пропускается, числа зажимаются (PadDef.clean)

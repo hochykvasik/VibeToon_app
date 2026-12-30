@@ -180,6 +180,11 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
     val openReference = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) vm.loadReference(uri)
     }
+    // 0.9.2: PNG-спрайт осадков - картинка с прозрачным фоном копируется в проект, эффект берёт её текстуру
+    val openPrecipSprite = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.setPrecipSprite(vm.precipSpriteTarget(), uri)
+    }
+    androidx.compose.runtime.SideEffect { vm.precipSpritePick = { i -> vm.armPrecipSprite(i); openPrecipSprite.launch(arrayOf("image/png")) } }
     val addActions = AddActions(
         psd = { openPsdInsert.launch(arrayOf("*/*")) },   // 0.8.38: любой PSD из редактора - изолированная вставка
         image = { openImage.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) },
@@ -250,13 +255,15 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
         busyDialog = false
         if (!extracting) return@LaunchedEffect
         val wait = com.vibetoon.domain.ui.BusyNotice.dialogDelayMs(growing)
-        if (wait > 0L) kotlinx.coroutines.delay(wait)
+        kotlinx.coroutines.delay(wait)
         busyDialog = true
     }
-    if (extracting && !busyDialog) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+    // Selection moves are interactive and must keep receiving pointer events. The modal
+    // blocker is reserved for the real canvas-growth transaction only.
+    if (extracting && growing && !busyDialog) Box(Modifier.fillMaxSize().pointerInput(Unit) {
         awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
     })
-    if (extracting && busyDialog) AlertDialog(
+    if (extracting && growing && busyDialog) AlertDialog(
         onDismissRequest = {},
         title = { Text(if (growing) "Расширяем слой" else "Подготовка выделения") },
         text = { Text(if (growing) "Мазок у края холста: слой получает поле за краем, пожалуйста, подождите" else "Создаём слой, пожалуйста, подождите") },
@@ -362,8 +369,15 @@ fun StatusLine(vm: MainViewModel) {
     val errorTemplate = com.vibetoon.ui.i18n.L("Ошибка: {}")
     val errorMessage = (state as? UiState.Error)?.message?.let { com.vibetoon.ui.i18n.localizeDiagnostic(it) }
     val opening by vm.opening.collectAsStateWithLifecycle()
+    val symbols by vm.symbolProgress.collectAsStateWithLifecycle()
     val text = if (audioReadiness is com.vibetoon.domain.project.AudioReadiness.Preparing) "Подготовка аудио…"
         else if (opening && state !is UiState.Error) "Загрузка проекта…"   // спринт 47: не «пустой проект», пока данные не загружены
+        else if (symbols != null && state !is UiState.Error && state !is UiState.Message) {
+            val done = symbols?.first ?: 0
+            val total = (symbols?.second ?: 0).coerceAtLeast(1)
+            val percent = (done * 100f / total).toInt().coerceIn(0, 100)
+            "Загрузка символов: $percent%"
+        }
         else when (val s = state) {
         UiState.Idle -> if (!vm.hasLayers) "Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью" else ""
         is UiState.Message -> com.vibetoon.ui.i18n.boneStatusMessage(s.text)
@@ -426,6 +440,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBezierHandles(d
 /** Выделение (полупрозрачная маска с границей), рамка/лассо в процессе и точки пера - поверх холста. */
 @Composable
 private fun RasterOverlayLayer(vm: MainViewModel) {
+    val transform by vm.selTransform.collectAsStateWithLifecycle()
     val so by vm.selOverlay.collectAsStateWithLifecycle()
     val drag by vm.toolDrag.collectAsStateWithLifecycle()
     // 0.3.9: живой перенос - рамка фрагмента читается только при рисовании (без перекомпоновки на каждое движение пальца)
@@ -455,17 +470,23 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
             }
         }
     }
+    // The draw callback runs on the UI thread. Keep mutable scratch local to this overlay.
+    val followMatrix = androidx.compose.runtime.remember { android.graphics.Matrix() }
+    val pieceMatrix = androidx.compose.runtime.remember { android.graphics.Matrix() }
+    val sourceCorners = androidx.compose.runtime.remember(piece) {
+        piece?.let { floatArrayOf(0f, 0f, it.width.toFloat(), 0f, it.width.toFloat(), it.height.toFloat(), 0f, it.height.toFloat()) }
+    }
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val live = liveState.value
         val frame = so.frame
         // перевод «рамка на месте -> рамка в новом месте» (перенос, поворот, масштаб, искажение рамкой - одной матрицей)
-        val follow = if (live != null && live.size >= 8 && frame.size >= 8) android.graphics.Matrix().takeIf { it.setPolyToPoly(frame, 0, live, 0, 4) } else null
+        val follow = if (live != null && live.size >= 8 && frame.size >= 8) followMatrix.takeIf { it.setPolyToPoly(frame, 0, live, 0, 4) } else null
         val fb = piece
         if (live != null && live.size >= 8 && fb != null) drawIntoCanvas { cv ->
-            val src = floatArrayOf(0f, 0f, fb.width.toFloat(), 0f, fb.width.toFloat(), fb.height.toFloat(), 0f, fb.height.toFloat())
+            val src = sourceCorners ?: return@drawIntoCanvas
             val ab = fb.asAndroidBitmap()
-            if (frame.size >= 8) android.graphics.Matrix().takeIf { it.setPolyToPoly(src, 0, frame, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.first) }
-            android.graphics.Matrix().takeIf { it.setPolyToPoly(src, 0, live, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.second) }
+            if (frame.size >= 8) pieceMatrix.takeIf { it.setPolyToPoly(src, 0, frame, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.first) }
+            pieceMatrix.takeIf { it.setPolyToPoly(src, 0, live, 0, 4) }?.let { cv.nativeCanvas.drawBitmap(ab, it, piecePaints.second) }
         }
         drawIntoCanvas { cv -> cv.nativeCanvas.save(); follow?.let { cv.nativeCanvas.concat(it) } }
         if (bmp != null && so.corners.size >= 6) {
@@ -484,7 +505,7 @@ private fun RasterOverlayLayer(vm: MainViewModel) {
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
             }
             // 0.3.9: рамка выделения (границы трансформации): тёмная подложка и синий пунктир, уголки - метки
-            if (frame.size >= 8) {
+            if (frame.size >= 8 && transform == null) {
                 val fp = androidx.compose.ui.graphics.Path().apply { moveTo(frame[0], frame[1]); lineTo(frame[2], frame[3]); lineTo(frame[4], frame[5]); lineTo(frame[6], frame[7]); close() }
                 drawPath(fp, Color.Black.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5f.dp.toPx()))
                 drawPath(fp, Color(com.vibetoon.domain.raster.SelectionFloat.FRAME), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f.dp.toPx(),
@@ -680,6 +701,7 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
     Box(modifier) {
         if (com.vibetoon.ui.theme.LocalAppSettings.current?.showGrid == true) CanvasGridLayer(vm)
         FrameBoundsLayer(vm)   // 0.8.4: постоянные границы кадра (как рамка камеры в ToonSquid)
+        PaintOutsideDimLayer(vm)   // 0.9.0: затемнение вне холста во время рисования
         MotionPathLayer(vm)
         BoneOverlayLayer(vm)
         PathOverlayLayer(vm)   // спринт 38: путь слоя-пути
@@ -708,6 +730,8 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
         val longPressEnabled = gs?.longPressPicker == true
         val touchFilter = remember { com.vibetoon.domain.input.StylusTouchFilter() }
         val stylusTracker = remember { StylusTracker() }
+        val huaweiDoubleTap = remember { com.vibetoon.domain.input.HuaweiStylusDoubleTap() }
+        val huaweiPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("vt_app", android.content.Context.MODE_PRIVATE)
         val hostView = androidx.compose.ui.platform.LocalView.current
         // 0.8.22: ладонь по размеру касания (TouchPaintPolicy.palmContact) - плотность экрана и настройка «Стилус»
         stylusTracker.density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -718,6 +742,12 @@ fun EditorCanvas(vm: MainViewModel, modifier: Modifier) {
             // Stylus sprint: только наблюдение MotionEvent - нажим исторических точек, наклон, TOOL_TYPE_ERASER
             .motionEventSpy {
                 stylusTracker.onEvent(it)
+                huaweiDoubleTap.enabled = huaweiPrefs.getBoolean("huawei_pen_double_tap_enabled", false)
+                huaweiDoubleTap.action = com.vibetoon.domain.input.HuaweiStylusDoubleTap.Action.values().getOrElse(huaweiPrefs.getInt("huawei_pen_double_tap_action", 0)) { com.vibetoon.domain.input.HuaweiStylusDoubleTap.Action.NONE }
+                if (it.getToolType(it.actionIndex) == android.view.MotionEvent.TOOL_TYPE_STYLUS) {
+                    if (it.actionMasked == android.view.MotionEvent.ACTION_DOWN && huaweiDoubleTap.onStylusDown(it.eventTime, it.getX(it.actionIndex), it.getY(it.actionIndex))) vm.huaweiStylusDoubleTap()
+                    else if (it.actionMasked == android.view.MotionEvent.ACTION_UP) huaweiDoubleTap.onStylusUp(it.eventTime, it.getX(it.actionIndex), it.getY(it.actionIndex))
+                }
                 // 0.8.32: перо - точки сразу, без ожидания кадра (StylusLatency)
                 if (com.vibetoon.domain.input.StylusLatency.wantsUnbuffered(it.actionMasked, it.getToolType(it.actionIndex))) hostView.requestUnbufferedDispatch(it)
             }
@@ -1578,6 +1608,31 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCameraFrame(vie
 }
 
 /**
+ * 0.9.0: во время рисования (открыт инструмент кисти/ластика) всё вне прямоугольника холста равномерно затемняется,
+ * чтобы было видно, что попадёт на холст. Только отрисовка: касания проходят к холсту и к перемещению за холстом.
+ */
+@Composable
+private fun PaintOutsideDimLayer(vm: MainViewModel) {
+    val on by vm.paintDim.collectAsStateWithLifecycle()
+    val painting by vm.paintTool.collectAsStateWithLifecycle()
+    val cam by vm.hasCamera.collectAsStateWithLifecycle()
+    val view by vm.gridView.collectAsStateWithLifecycle()
+    if (!com.vibetoon.domain.render.CanvasBounds.paintDimShown(on, painting != null, cam)) return
+    if (view.width <= 1f || view.canvasWidth <= 1) return
+    Canvas(Modifier.fillMaxSize().clipToBounds()) {
+        val q = com.vibetoon.domain.render.CanvasBounds.screenQuad(view.camera, view.width, view.height, view.canvasWidth, view.canvasHeight) ?: return@Canvas
+        val border = Path().apply { moveTo(q[0], q[1]); lineTo(q[2], q[3]); lineTo(q[4], q[5]); lineTo(q[6], q[7]); close() }
+        val outside = Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+            addPath(border)
+        }
+        val g = com.vibetoon.domain.render.CanvasBounds.OUTSIDE_GRAY
+        drawPath(outside, Color(g, g, g).copy(alpha = com.vibetoon.domain.render.CanvasBounds.PAINT_DIM_ALPHA))
+    }
+}
+
+/**
  * 0.8.4 → 0.8.6: постоянная рамка - только рамка камеры. Без слоя «Камера» холст чистый (ни рамки, ни затемнения);
  * с камерой - рамка и затемнение за кадром (настройки «Границы кадра» и «Затемнение за камерой»). Пока видна рамка
  * подгонки слоя или выделения, рамку рисует она (CanvasBounds.cameraOverlayShown) - затемнение не двоится.
@@ -1737,7 +1792,8 @@ private const val HANDLE_MIN_EDGE_DP = 44f
 @Composable
 private fun LayerHandlesLayer(vm: MainViewModel) {
     val st = com.vibetoon.ui.theme.LocalAppSettings.current
-    if (st?.transformHandles == false) return
+    val transformingSelection by vm.selTransform.collectAsStateWithLifecycle()
+    if (transformingSelection != null || st?.transformHandles == false) return
     val playing by vm.playing.collectAsStateWithLifecycle()
     if (playing) return
     val id by vm.selected.collectAsStateWithLifecycle()

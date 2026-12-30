@@ -7,7 +7,9 @@ import com.vibetoon.domain.render.Camera
 import com.vibetoon.domain.render.SceneData
 import com.vibetoon.nativebridge.RenderNative
 import java.util.concurrent.atomic.AtomicReference
+import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
 
 private const val TAG_GL = "VT/GL"
@@ -424,6 +426,62 @@ class VtRenderer(
     }
 }
 
+/** Ожидание барьера очистки текстур на GL-потоке (возврат из recents): не дольше этого на одну попытку. */
+private const val CLEAR_TEXTURES_WAIT_MS = 3_000L
+
+/**
+ * P1 (экспорт): конфиг контекста редактора с EGL_RECORDABLE_ANDROID, иначе прямой Surface-экспорт падает с
+ * «EGL config is not recordable» и каждый раз уходит в медленный путь RGBA/YUV. Порядок попыток: RGBA8888 + recordable,
+ * RGB888 + recordable, затем прежний RGB565 без recordable (экспорт тогда пойдёт через readback, как раньше).
+ * Риск RGBA8888: окно занимает вдвое больше памяти (4 байта на пиксель вместо 2) и редактор рисуется в глубже цвет.
+ * Выбор пишется в журнал VT/Export (тег EGL-конфига и то, был ли recordable).
+ */
+internal class ExportConfigChooser : GLSurfaceView.EGLConfigChooser {
+    private class Attempt(val name: String, val r: Int, val g: Int, val b: Int, val a: Int, val recordable: Boolean)
+
+    private val attempts = listOf(
+        Attempt("RGBA8888+recordable", 8, 8, 8, 8, true),
+        Attempt("RGB888+recordable", 8, 8, 8, 0, true),
+        Attempt("RGB565", 5, 6, 5, 0, false),
+    )
+
+    private fun attribs(a: Attempt): IntArray {
+        val list = arrayListOf(
+            EGL10.EGL_RED_SIZE, a.r, EGL10.EGL_GREEN_SIZE, a.g, EGL10.EGL_BLUE_SIZE, a.b, EGL10.EGL_ALPHA_SIZE, a.a,
+            EGL10.EGL_DEPTH_SIZE, 16,
+            EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+            EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT,
+        )
+        if (a.recordable) { list += EGL_RECORDABLE_ANDROID; list += 1 }
+        list += EGL10.EGL_NONE
+        return list.toIntArray()
+    }
+
+    override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
+        for (a in attempts) {
+            val attr = attribs(a)
+            val count = IntArray(1)
+            if (!egl.eglChooseConfig(display, attr, null, 0, count) || count[0] <= 0) {
+                Log.i(TAG_CONFIG, "EGL config: ${a.name} - no match (${count[0]})")
+                continue
+            }
+            val configs = arrayOfNulls<EGLConfig>(count[0])
+            egl.eglChooseConfig(display, attr, configs, configs.size, count)
+            val chosen = checkNotNull(configs[0]) { "EGL: empty config list" }
+            Log.i(TAG_CONFIG, "EGL config: ${a.name} chosen, recordable=${a.recordable}, matches ${count[0]}")
+            if (!a.recordable) Log.w(TAG_CONFIG, "EGL config is not recordable: direct Surface export unavailable, readback path will be used")
+            return chosen
+        }
+        error("EGL: no suitable config in any attempt")
+    }
+
+    private companion object {
+        const val TAG_CONFIG = "VT/Export"
+        const val EGL_RECORDABLE_ANDROID = 0x3142
+        const val EGL_OPENGL_ES3_BIT = 0x0040
+    }
+}
+
 class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
     private val pendingScene = AtomicReference<SceneData?>(null)
     private val params = AtomicReference(FrameParams())
@@ -536,6 +594,8 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
             synchronized(exportLock) { surfacePaused = false }
             backgroundUnavailable = false
         }
+        // RENDERMODE_WHEN_DIRTY: без запроса после возврата (recents) кадр не перерисуется до первого касания - застывшая картинка.
+        requestRender()
     }
 
     override fun surfaceCreated(holder: android.view.SurfaceHolder) = transition { super.surfaceCreated(holder) }
@@ -625,17 +685,23 @@ class VtGLSurfaceView(context: Context) : GLSurfaceView(context) {
 
     /** Барьер на GL-потоке: старые текстуры удалены до постановки новых в глобальную очередь. */
     suspend fun clearTexturesAndWait() {
-        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
-        queueEvent {
-            try { vtRenderer.clearTextures(); paintReads.abandon().forEach { it() }; done.complete(Unit) }
-            catch (t: Throwable) { done.completeExceptionally(t) }
+        // После возврата из recents GL-поток может не обработать очередь сразу: одна повторная постановка
+        // вместо вечного ожидания. Если и она не отработала - ошибка, которую покажет MainViewModel.
+        repeat(2) {
+            val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+            queueEvent {
+                try { vtRenderer.clearTextures(); paintReads.abandon().forEach { it() }; done.complete(Unit) }
+                catch (t: Throwable) { done.completeExceptionally(t) }
+            }
+            requestRender()
+            if (kotlinx.coroutines.withTimeoutOrNull(CLEAR_TEXTURES_WAIT_MS) { done.await() } != null) return
         }
-        requestRender()
-        done.await()
+        throw IllegalStateException("GL thread did not clear textures")   // текст не показывается: MainViewModel подменяет его
     }
 
     init {
         setEGLContextClientVersion(3)
+        setEGLConfigChooser(ExportConfigChooser())   // P1: recordable-конфиг для прямого Surface-экспорта
         preserveEGLContextOnPause = true
         setRenderer(vtRenderer)
         renderMode = RENDERMODE_WHEN_DIRTY

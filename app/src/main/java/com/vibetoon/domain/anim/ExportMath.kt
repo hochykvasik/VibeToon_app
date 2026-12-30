@@ -28,14 +28,11 @@ object ExportMath {
         return even(cw * k) to even(ch * k)
     }
 
-    /** Размер видео: как [size], но обе стороны кратны 16 (H.264/кодек Surface). */
-    fun videoSize(canvasW: Int, canvasH: Int, shortSide: Int): Pair<Int, Int> {
-        val cw = canvasW.coerceAtLeast(1)
-        val ch = canvasH.coerceAtLeast(1)
-        val k = shortSide.toDouble() / minOf(cw, ch)
-        fun aligned(v: Double) = (Math.round(v).toInt() / 16 * 16).coerceAtLeast(16)
-        return aligned(cw * k) to aligned(ch * k)
-    }
+    /**
+     * Размер видео для кодека (P1): то же, что [size] - обе стороны чётные, пропорции холста. Раньше сторона резалась
+     * до кратности 16 (1080 -> 1072, почти незаметная разница с 720p); кратность 16 больше не нужна: H.264 берёт любые чётные.
+     */
+    fun videoSize(canvasW: Int, canvasH: Int, shortSide: Int): Pair<Int, Int> = size(canvasW, canvasH, shortSide)
 
     /** Сколько кадров в видео с частотой [outFps] для проекта из [durationFrames] кадров при [projectFps]. */
     fun frameCount(durationFrames: Int, projectFps: Int, outFps: Int): Int =

@@ -46,6 +46,7 @@ class Release034BrushDeepTest {
         mode = mode, shape = BrushShape.SQUARE, color = 0xFF336699.toInt(),
         grain = GrainKind.values().last { it != GrainKind.NONE }, grainMode = GrainMode.CANVAS, grainScale = 2.5f, grainContrast = 1.5f,
         roundness = 0.5f, curve = 1, rotation = DabRotation.TRAJECTORY, taperPx = 120f, pixelSnap = true, presetId = id,
+        smoothing = 7,
         ext = BrushExtras(
             startThickness = 0.25f, endThickness = 0.5f, startOpacity = 0.125f, endOpacity = 0.375f, startLengthPx = 300f, endLengthPx = 150f,
             forcedTaper = true, blur = 0.25f, tipId = tip.id, tipStrength = 0.5f, initialAngleDeg = 45f, rotationFollow = 0.75f,
@@ -65,7 +66,7 @@ class Release034BrushDeepTest {
         val diffs = listOf(p.size != d.size, p.spacing != d.spacing, p.minSizePercent != d.minSizePercent, p.flow != d.flow, p.opacity != d.opacity,
             p.hardness != d.hardness, p.mode != d.mode, p.shape != d.shape, p.grain != d.grain, p.grainMode != d.grainMode, p.grainScale != d.grainScale,
             p.grainContrast != d.grainContrast, p.roundness != d.roundness, p.curve != d.curve, p.rotation != d.rotation, p.taperPx != d.taperPx,
-            p.pixelSnap != d.pixelSnap,
+            p.pixelSnap != d.pixelSnap, p.smoothing != d.smoothing,
             e.startThickness != de.startThickness, e.endThickness != de.endThickness, e.startOpacity != de.startOpacity, e.endOpacity != de.endOpacity,
             e.startLengthPx != de.startLengthPx, e.endLengthPx != de.endLengthPx, e.forcedTaper != de.forcedTaper, e.blur != de.blur, e.tipId != de.tipId,
             e.tipStrength != de.tipStrength, e.initialAngleDeg != de.initialAngleDeg, e.rotationFollow != de.rotationFollow, e.shapeSmoothing != de.shapeSmoothing,
@@ -77,11 +78,11 @@ class Release034BrushDeepTest {
             e.speedOpacity != de.speedOpacity, e.speedBlur != de.speedBlur, e.pressureOpacity != de.pressureOpacity, e.pressureBlur != de.pressureBlur,
             e.pressureGamma != de.pressureGamma, e.pressureGrain != de.pressureGrain, e.grainShade != de.grainShade, e.minSizePx != de.minSizePx, e.maxSizePx != de.maxSizePx, e.blend != de.blend,
             e.flatPressure != de.flatPressure)
-        assertEquals(17 + 44, diffs.size)
+        assertEquals(18 + 44, diffs.size)
         diffs.forEachIndexed { i, ok -> assertTrue("поле №$i совпадает с умолчанием", ok) }
         // число полей data class: если добавят поле, а сюда не впишут - тест упадёт (componentN)
         assertEquals("BrushExtras: 44 поля (0.8.23: флаг копии маркера)", 44, BrushExtras::class.java.declaredMethods.count { Regex("component\\d+").matches(it.name) })
-        assertEquals("BrushParams: 20 полей (вкл. цвет, пресет, ext)", 20, BrushParams::class.java.declaredMethods.count { Regex("component\\d+").matches(it.name) })
+        assertEquals("BrushParams: 21 полей (вкл. цвет, пресет, ext, сглаживание 0.9.0)", 21, BrushParams::class.java.declaredMethods.count { Regex("component\\d+").matches(it.name) })
         assertEquals("предпосылка: sanitize не меняет значения", e, BrushExtras.sanitize(e, 1000))
     }
 
