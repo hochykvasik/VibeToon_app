@@ -1,6 +1,7 @@
 package com.vibetoon.ui.shell
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
@@ -86,13 +87,15 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).height(40.dp)) {
                     TextButton({ vm.celAddLayer() }, enabled = !playing) { Text("+ Слой на кадр", fontSize = 12.sp) }
                     TextButton({ vm.celAddSharedLayer() }, enabled = !playing) { Text("+ Общий слой трека", fontSize = 12.sp) }
+                    if (picked.isNotEmpty()) TextButton({ vm.clearCelSelection() }, enabled = !playing) { Text("✕ Снять выделение", fontSize = 12.sp) }
                 }
             }
             items(rows, key = { it.id }) { row ->
                 if (row == shared.lastOrNull()) Text("Общие слои трека", fontSize = 12.sp, color = accent)
                 Row(Modifier.fillMaxWidth().height(48.dp)
                     .background(if (row.id in picked) accent.copy(alpha = if (row == active) .27f else .12f) else Color.Transparent)
-                    .clickable(!playing) { vm.focusCel(row.id) }, verticalAlignment = Alignment.CenterVertically) {
+                    .combinedClickable(enabled = !playing, onClick = { if (picked.size > 1) vm.selectCelLayer(row.id, false) else vm.focusCel(row.id) }, onLongClick = { vm.selectCelLayer(row.id, row.id !in picked) }), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.DragHandle, L("Переместить"), Modifier.size(28.dp))
                     Checkbox(row.id in picked, { vm.selectCelLayer(row.id, it) }, Modifier.size(34.dp), !playing)
                     PreviewTile(vm, cel.layerId, cel.frame, listOf(row), true, playing, Modifier.size(40.dp))
                     Column(Modifier.weight(1f).padding(start = 5.dp)) {

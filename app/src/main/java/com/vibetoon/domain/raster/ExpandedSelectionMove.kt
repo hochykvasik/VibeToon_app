@@ -1,18 +1,18 @@
 package com.vibetoon.domain.raster
 
-/** Подготовка расширенного буфера без изменения слоя или GL. RGBA premultiplied, строки сверху вниз. */
+/** РџРѕРґРіРѕС‚РѕРІРєР° СЂР°СЃС€РёСЂРµРЅРЅРѕРіРѕ Р±СѓС„РµСЂР° Р±РµР· РёР·РјРµРЅРµРЅРёСЏ СЃР»РѕСЏ РёР»Рё GL. RGBA premultiplied, СЃС‚СЂРѕРєРё СЃРІРµСЂС…Сѓ РІРЅРёР·. */
 object ExpandedSelectionMove {
-    const val MAX_PIXELS = 4_194_304
-    // Обычная загрузка PNG уменьшает сторону больше 2048: нельзя подготовить снимок,
-    // который потеряет разрешение после повторного открытия проекта.
-    const val MAX_SIDE = 2048
+    const val MAX_PIXELS = 16_777_216
+    // РћР±С‹С‡РЅР°СЏ Р·Р°РіСЂСѓР·РєР° PNG СѓРјРµРЅСЊС€Р°РµС‚ СЃС‚РѕСЂРѕРЅСѓ Р±РѕР»СЊС€Рµ 2048: РЅРµР»СЊР·СЏ РїРѕРґРіРѕС‚РѕРІРёС‚СЊ СЃРЅРёРјРѕРє,
+    // РєРѕС‚РѕСЂС‹Р№ РїРѕС‚РµСЂСЏРµС‚ СЂР°Р·СЂРµС€РµРЅРёРµ РїРѕСЃР»Рµ РїРѕРІС‚РѕСЂРЅРѕРіРѕ РѕС‚РєСЂС‹С‚РёСЏ РїСЂРѕРµРєС‚Р°.
+    const val MAX_SIDE = 4096
 
-    // Верхняя граница оценки рабочих массивов; реальная доступная память проверяется вызывающим.
+    // Р’РµСЂС…РЅСЏСЏ РіСЂР°РЅРёС†Р° РѕС†РµРЅРєРё СЂР°Р±РѕС‡РёС… РјР°СЃСЃРёРІРѕРІ; СЂРµР°Р»СЊРЅР°СЏ РґРѕСЃС‚СѓРїРЅР°СЏ РїР°РјСЏС‚СЊ РїСЂРѕРІРµСЂСЏРµС‚СЃСЏ РІС‹Р·С‹РІР°СЋС‰РёРј.
     const val DEFAULT_CPU_BUDGET = 128L * 1024 * 1024
     private const val CPU_RESERVE = 8L * 1024 * 1024
     data class Plan(val width: Int, val height: Int, val left: Int, val top: Int, val estimatedCpuBytes: Long)
 
-    /** Не выделяет пиксельные буферы. Бюджет — доступный запас CPU, не размер всей кучи. */
+    /** РќРµ РІС‹РґРµР»СЏРµС‚ РїРёРєСЃРµР»СЊРЅС‹Рµ Р±СѓС„РµСЂС‹. Р‘СЋРґР¶РµС‚ вЂ” РґРѕСЃС‚СѓРїРЅС‹Р№ Р·Р°РїР°СЃ CPU, РЅРµ СЂР°Р·РјРµСЂ РІСЃРµР№ РєСѓС‡Рё. */
     fun plan(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? {
         val pixels = width.toLong() * height.toLong()
         if (width <= 0 || height <= 0 || pixels > MAX_PIXELS || pixels > selection.size.toLong() ||
@@ -24,7 +24,7 @@ object ExpandedSelectionMove {
         val bottom = maxOf(height.toLong(), b.y.toLong() + b.h + dy)
         val w = right - left; val h = bottom - top
         if (w <= 0 || h <= 0 || w > MAX_SIDE || h > MAX_SIDE || w * h > MAX_PIXELS) return null
-        // До/после, маски, область патча, временная копия JNI и запас на вспомогательные объекты.
+        // Р”Рѕ/РїРѕСЃР»Рµ, РјР°СЃРєРё, РѕР±Р»Р°СЃС‚СЊ РїР°С‚С‡Р°, РІСЂРµРјРµРЅРЅР°СЏ РєРѕРїРёСЏ JNI Рё Р·Р°РїР°СЃ РЅР° РІСЃРїРѕРјРѕРіР°С‚РµР»СЊРЅС‹Рµ РѕР±СЉРµРєС‚С‹.
         val estimated = pixels * 9L + w * h * 22L + CPU_RESERVE
         if (estimated > cpuBudgetBytes) return null
         return Plan(w.toInt(), h.toInt(), left.toInt(), top.toInt(), estimated)
@@ -35,7 +35,7 @@ object ExpandedSelectionMove {
         val before: ByteArray, val after: ByteArray, val mask: ByteArray
     )
 
-    /** null означает неподдерживаемые размеры, неверные данные, пустое выделение или нулевой сдвиг. */
+    /** null РѕР·РЅР°С‡Р°РµС‚ РЅРµРїРѕРґРґРµСЂР¶РёРІР°РµРјС‹Рµ СЂР°Р·РјРµСЂС‹, РЅРµРІРµСЂРЅС‹Рµ РґР°РЅРЅС‹Рµ, РїСѓСЃС‚РѕРµ РІС‹РґРµР»РµРЅРёРµ РёР»Рё РЅСѓР»РµРІРѕР№ СЃРґРІРёРі. */
     fun prepare(rgba: ByteArray, offset: Int, width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Result? {
         val pixels = width.toLong() * height.toLong()
         if (width <= 0 || height <= 0 || pixels > MAX_PIXELS || offset < 0 ||
