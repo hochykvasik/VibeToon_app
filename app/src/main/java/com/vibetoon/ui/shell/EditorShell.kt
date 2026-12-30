@@ -102,6 +102,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -787,29 +788,6 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                             ) }
                         }
                     }
-                    // Keep the timeline grip outside the side-panel subtree. This gives it its own hit target
-                    // without covering functional controls inside Layers or Properties.
-                    if (timelineOpen && !full) {
-                        val density = androidx.compose.ui.platform.LocalDensity.current
-                        Box(
-                            Modifier.align(Alignment.BottomCenter).padding(bottom = timelineH).fillMaxWidth().height(18.dp)
-                                .zIndex(100f).background(MaterialTheme.colorScheme.surface)
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures(
-                                        onDragStart = { tlDragging.value = true },
-                                        onDragEnd = { tlDragging.value = false },
-                                        onDragCancel = { tlDragging.value = false }
-                                    ) { change, dy ->
-                                        change.consume()
-                                        val cur = if (userTimelineDp > 0f) userTimelineDp else timelineH.value
-                                        userTimelineDp = (cur - dy / density.density).coerceIn(tlRange.start, tlRange.endInclusive)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline))
-                        }
-                    }
                     }
                 }
                 // телефон и планшет в портрете: панель снизу во всю ширину с ручкой высоты (PortraitPanels), верх холста виден
@@ -824,11 +802,13 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 if (phone || portraitSheet) androidx.compose.animation.AnimatedVisibility(
                     visible = rightOpen && !full && !layersCompact,
                     modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                        .padding(top = sheetTop.dp, bottom = timelineBudget),
+                        .padding(top = sheetTop.dp, bottom = timelineBudget).clipToBounds(),
                     enter = if (portraitSheet) androidx.compose.animation.slideInVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelEnter(fromEnd = !leftHanded),
                     exit = if (portraitSheet) androidx.compose.animation.slideOutVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
                 ) {
-                    Surface(shadowElevation = 12.dp, tonalElevation = 3.dp,
+                    Surface(
+                        modifier = if (portraitSheet) Modifier.height((maxHdp - sheetTop - timelineBudget.value).coerceAtLeast(0f).dp) else Modifier,
+                        shadowElevation = 12.dp, tonalElevation = 3.dp,
                         // 0.8.36 / 0.8.39: нижнее и боковое окна - спокойное матовое стекло (BOTTOM_INSPECTOR / SIDE_PANEL)
                         color = if (portraitSheet) glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.BOTTOM_INSPECTOR) else glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.SIDE_PANEL),
                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -852,6 +832,29 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                         .padding(top = sheetTop.dp, bottom = timelineBudget + 8.dp, start = 4.dp, end = 4.dp)
                         .width(com.vibetoon.domain.ui.PortraitPanels.COMPACT_DP.dp).fillMaxHeight()
                 )
+                // Хват таймлайна - ПОСЛЕДНИМ в родительском Box: лист Layers/Properties рисуется раньше и не может
+                // ни перекрыть полосу хвата, ни перехватить его pointerInput (zIndex внутри вложенного Box с листом не сравнивался).
+                if (timelineOpen && !full) {
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = timelineH).fillMaxWidth().height(18.dp)
+                            .zIndex(100f).background(MaterialTheme.colorScheme.surface)
+                            .pointerInput(Unit) {
+                                detectVerticalDragGestures(
+                                    onDragStart = { tlDragging.value = true },
+                                    onDragEnd = { tlDragging.value = false },
+                                    onDragCancel = { tlDragging.value = false }
+                                ) { change, dy ->
+                                    change.consume()
+                                    val cur = if (userTimelineDp > 0f) userTimelineDp else timelineH.value
+                                    userTimelineDp = (cur - dy / density.density).coerceIn(tlRange.start, tlRange.endInclusive)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline))
+                    }
+                }
                 // 0.8.33: открепленное окно «Слои» - поверх редактора, выделение слоёв то же
                 if (layersDetached && !full) FloatingLayersWindow(
                     vm, add, maxWdp, maxHdp, layersFrame ?: com.vibetoon.domain.ui.FloatPanel.initial(maxWdp, maxHdp, leftHanded),

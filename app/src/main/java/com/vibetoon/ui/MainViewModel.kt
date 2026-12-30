@@ -9935,7 +9935,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 celRenderFiles[rid] = file
                 paintSizes[rid] = size.copyOf()
                 thumbs.remove(rid)
-                if (!_playing.value && inCelScope && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) requestThumb(rid)
+                // Живая миниатюра этого файла уже снята раньше: показываем её без GL-снимка - при скраббинге
+                // плитка и строка слоя не мигают между версиями.
+                val liveThumb = liveCellThumbs.get(projects.fileOf(pid, file).absolutePath)
+                if (liveThumb != null) thumbs[rid] = liveThumb
+                else if (!_playing.value && inCelScope && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) requestThumb(rid)
                 if (target == file) { pushScene(); RenderHost.view?.requestRender() }
             } else if (shown) {
                 celRenderFiles.remove(rid)
@@ -17232,7 +17236,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         rasterBusy = true
         val color = _brush.value.color or (0xFF shl 24)
         val readCell = cellShown[id]
-        val clipSel = selClipFor(id)
+        // Клип только по выделению целевого слоя или его владельца: выделение кольца на слое лайна после Transform
+        // не должно ограничивать заливку покраса маской чужого (старого) положения.
+        val clipSel = selClipFor(id)?.takeIf { sel?.id == id || sel?.id == celFiles[id]?.first }
         val frame = _frame.value
         val pidAtFill = projectId
         // Снимок cel-цели на момент касания: перед коммитом сверяем владельца/слой/файл с актуальным стеком кадра.
@@ -17263,6 +17269,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val refs = if (ref != null) emptyList<Int>() else fillReferenceIds(id)
         viewModelScope.launch {
             try {
+                if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                // Все незаписанные патчи (в т.ч. только что применённый Transform кольца) сначала уходят в файлы
+                // и в GL-очередь: барьер по недошедшей текстуре заливал старую позицию кольца.
+                if (!flushPaintWithRetry()) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
@@ -19976,7 +19986,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun liveThumbDiskChanged(file: java.io.File) {
         val path = file.absolutePath
         val pid = projectId
-        val shownNow = pid != null && cellShown.values.any { rel -> projects.fileOf(pid, rel).absolutePath == path }
+        // Cel-файл сейчас в текстуре слота - тоже «показан»: прежняя проверка только по cellShown сбрасывала
+        // живую миниатюру cel-файла при каждой записи на диск, и плитка мигала на старую дисковую версию.
+        val shownNow = pid != null && (cellShown.values.any { rel -> projects.fileOf(pid, rel).absolutePath == path } ||
+            celRenderFiles.values.any { rel -> projects.fileOf(pid, rel).absolutePath == path })
         liveCellThumbs.diskChanged(path, shownNow)
     }
 
