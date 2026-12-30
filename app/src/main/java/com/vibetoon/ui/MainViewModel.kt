@@ -7673,12 +7673,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             formKey(inst, def, _frame.value).takeUnless { it in formProvisional }
         }.distinct()
         val total = maxOf(warmPoses.size, required.size)
-        val ready = if (required.isNotEmpty()) required.count { it in uploadedPoses || formCache.fresh(it) != null }
-            else warmPoses.count { it in uploadedPoses || (formCache.fresh(it) != null && it !in formProvisional) }
-        _symbolProgress.value = if (total > 0 && ready < total && !_playing.value) ready to total else null
+        val ready = if (required.isNotEmpty()) required.all { it in uploadedPoses || formCache.fresh(it) != null }
+            else warmPoses.all { it in uploadedPoses || (formCache.fresh(it) != null && it !in formProvisional) }
+        if (total == 0 || _playing.value) {
+            _symbolProgress.value = null
+        } else if (ready) {
+            _symbolProgress.value = 1 to 1
+            symbolProgressHideJob?.cancel()
+            symbolProgressHideJob = viewModelScope.launch {
+                delay(180)
+                _symbolProgress.value = null
+            }
+        } else {
+            _symbolProgress.value = 0 to 1
+        }
     }
     private val _symbolProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<Int, Int>?>(null)
     val symbolProgress = _symbolProgress.asStateFlow()
+    private var symbolProgressHideJob: kotlinx.coroutines.Job? = null
     private val formQueue = com.vibetoon.domain.render.UniqueQueue<SymbolFormCache.Key>()
     private var formWorker: kotlinx.coroutines.Job? = null
     private val formShown = HashMap<Int, SymbolFormCache.Key>()   // экземпляр -> последняя показанная форма (запасная картинка)

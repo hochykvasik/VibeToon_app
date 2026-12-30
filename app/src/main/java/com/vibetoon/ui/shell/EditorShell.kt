@@ -754,25 +754,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 exit = com.vibetoon.ui.motion.Motions.barExit(toTop = false)
                             ) { Column(Modifier.liftAboveKeyboard().fillMaxWidth().background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {   // спринт 42: непрозрачно поверх GL-поверхности; спринт 49: над клавиатурой, пока в нём ввод
                                 if (timelineOpen) {
-                                    val density = androidx.compose.ui.platform.LocalDensity.current
-                                    Box(
-                                        Modifier.fillMaxWidth().height(18.dp).zIndex(20f)
-                                            .background(MaterialTheme.colorScheme.surface)
-                                            .pointerInput(Unit) {
-                                                detectVerticalDragGestures(
-                                                    onDragStart = { tlDragging.value = true },
-                                                    onDragEnd = { tlDragging.value = false },
-                                                    onDragCancel = { tlDragging.value = false }
-                                                ) { change, dy ->
-                                                    change.consume()
-                                                    val cur = if (userTimelineDp > 0f) userTimelineDp else timelineH.value
-                                                    userTimelineDp = (cur - dy / density.density).coerceIn(tlRange.start, tlRange.endInclusive)
-                                                }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline))
-                                    }
+                                    // The grip is rendered in the outer overlay below, above side panels.
                                 }
                                 TimelinePanel(
                                     vm,
@@ -803,6 +785,29 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 Modifier.width(if (wide) 320.dp else 236.dp).fillMaxHeight(),
                                 onDetach = { layersDetached = !layersDetached }, layersDetached = layersDetached
                             ) }
+                        }
+                    }
+                    // Keep the timeline grip outside the side-panel subtree. This gives it its own hit target
+                    // without covering functional controls inside Layers or Properties.
+                    if (timelineOpen && !full) {
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = timelineH).fillMaxWidth().height(18.dp)
+                                .zIndex(100f).background(MaterialTheme.colorScheme.surface)
+                                .pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = { tlDragging.value = true },
+                                        onDragEnd = { tlDragging.value = false },
+                                        onDragCancel = { tlDragging.value = false }
+                                    ) { change, dy ->
+                                        change.consume()
+                                        val cur = if (userTimelineDp > 0f) userTimelineDp else timelineH.value
+                                        userTimelineDp = (cur - dy / density.density).coerceIn(tlRange.start, tlRange.endInclusive)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline))
                         }
                     }
                     }
