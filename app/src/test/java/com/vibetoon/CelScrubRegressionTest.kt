@@ -63,6 +63,22 @@ class CelScrubRegressionTest {
         assertTrue(com.vibetoon.domain.project.CellSync.publishable("f1.png", com.vibetoon.domain.project.FrameMath.shownFile(cells, 0, "m.png", null)))
     }
 
+    @Test fun newBlankFrameDoesNotInheritCelLayers() {
+        // «+ Кадр»: новый чистый рисунок рождается без cel-слоёв предыдущего - воскрешать нечего.
+        val cells = listOf(
+            com.vibetoon.domain.project.FrameCell(0, "assets/m_c1.png", 1,
+                listOf(com.vibetoon.domain.project.CelLayer(1, "assets/cel_old.png"))),
+            com.vibetoon.domain.project.FrameCell(1, "assets/m_c2.png", 1,
+                listOf(com.vibetoon.domain.project.CelLayer(1, "assets/cel_old2.png"))),
+        )
+        val edit = com.vibetoon.domain.project.FrameRipple.insertAfter(cells, 1, "assets/m_c3.png", 1, 5, 1000)!!
+        val fresh = edit.cells.first { it.start == edit.target }
+        assertEquals("assets/m_c3.png", fresh.file)
+        assertTrue("новый рисунок чист от cel-слоёв прошлого кадра", fresh.layers.isEmpty())
+        // Существующие рисунки свои слои сохранили - и только свои файлы.
+        assertEquals("assets/cel_old.png", edit.cells.first { it.file == "assets/m_c1.png" }.layers.single().file)
+    }
+
     @Test fun fillAllLayersOrderIsNearestToTargetFirst() {
         assertEquals(listOf(12, 13, 11), FillReference.orderedRefs(listOf(10, 11, 12, 13, 14), 12, 3))
         assertEquals(listOf(10, 11), FillReference.orderedRefs(listOf(10, 11), 99, 5))

@@ -141,4 +141,20 @@ class Sprint65WiringTest {
         assertTrue(fill.contains("if (selBox != null)"))
         assertTrue(fill.contains("if (fillOwnerId in cellBusy)"))
     }
+
+    @Test fun deadCelSlotsCannotResurrectDeletedPaintRound6() {
+        // Слоты строк, которых больше нет ни в одном кадре владельца, сбрасываются целиком (текстура, учёт, миниатюры):
+        // переиспользованный nextId не воскрешает заливку удалённого слоя в новом пустом.
+        val sync = body(vm, "private fun syncCelLayers(")
+        assertTrue(sync.contains("val alive = HashSet<Int>()"))
+        assertTrue(sync.contains("val dead = celFiles.keys.filter"))
+        assertTrue(sync.contains("RenderHost.view?.dropTextures(dead.toIntArray())"))
+        // Файла нового пустого слоя ещё нет: старая текстура слота сбрасывается, а не показывается.
+        val load = body(vm, "private fun loadCelLayer(")
+        assertTrue(load.contains("fileMissing = true"))
+        assertTrue(load.contains("Пустой новый слой"))
+        // Рамка Transform и её применение читают актуальный quad только что пересобранной сцены.
+        assertTrue(body(vm, "private fun beginSelectionTransform(").contains("pushScene()"))
+        assertTrue(body(vm, "private fun transformSelectionInPlace(").contains("pushScene()"))
+    }
 }
