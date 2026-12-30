@@ -4231,7 +4231,6 @@ Size spread, %|大小差异，%
 Loading symbols: {}%|加载符号：{}%
 To all frames of layer|应用到图层的所有帧
 Whole timeline|整个时间线
-
 Frame layer {}|帧图层 {}
 The effect group was applied to the entire frame timeline|效果组已应用到整个帧时间线
 The effect group was applied to the whole frame|效果组已应用到整个帧合成

@@ -4312,4 +4312,7 @@
     <string name="ui_could_not_transform_the_selection_ch">无法变换选区。请检查图层尺寸和可用内存。像素未更改。</string>
     <string name="ui_loading_symbols_2">加载符号：{}%</string>
     <string name="ui_to_all_frames_of_layer">应用到图层的所有帧</string>
+    <string name="ui_frame_layer">帧图层 {}</string>
+    <string name="ui_the_effect_group_was_applied_to_the_">效果组已应用到整个帧时间线</string>
+    <string name="ui_the_effect_group_was_applied_to_the__2">效果组已应用到整个帧合成</string>
 </resources>
