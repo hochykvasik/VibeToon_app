@@ -151,7 +151,7 @@
     <string name="ui_test_psd">テスト用 PSD</string>
     <string name="ui_fx_on_edits_go_to_keys_off_to_the_ba">FX オン：編集はキーへ、オフ：基本形状へ</string>
     <string name="ui_undo">元に戻す</string>
-    <string name="ui_redo">やり直す</string>
+    <string name="ui_redo">やり直し</string>
     <string name="ui_full_screen">全画面</string>
     <string name="ui_right_panel">右パネル</string>
     <string name="ui_more">その他</string>

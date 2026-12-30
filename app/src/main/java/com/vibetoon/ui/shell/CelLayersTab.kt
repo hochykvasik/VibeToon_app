@@ -97,7 +97,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                 Row(Modifier.fillMaxWidth().height(48.dp)
                     .background(if (row.id in picked) accent.copy(alpha = if (row == active) .27f else .12f) else Color.Transparent)
                     .combinedClickable(enabled = !playing, onClick = { if (picked.size > 1) vm.selectCelLayer(row.id, false) else vm.focusCel(row.id) }, onLongClick = { vm.selectCelLayer(row.id, row.id !in picked) }), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.DragHandle, L("Переместить"), Modifier.size(28.dp))
+                    Icon(Icons.Default.DragHandle, L("Двигать"), Modifier.size(28.dp))
                     Checkbox(row.id in picked, { vm.selectCelLayer(row.id, it) }, Modifier.size(34.dp), !playing)
                     PreviewTile(vm, cel.layerId, cel.frame, listOf(row), true, playing, Modifier.size(40.dp))
                     Column(Modifier.weight(1f).padding(start = 5.dp)) {
