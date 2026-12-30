@@ -3975,6 +3975,16 @@ Huawei: двойное касание стилуса|Huawei pen double tap
 Включить двойное касание|Enable double tap
 Калька|Onion skin
 По умолчанию выключено. Срабатывает только при двух близких касаниях пера.|Disabled by default. It triggers only for two nearby pen taps.
+Копировать слои на выбранные кадры|Copy layers to selected frames
++ Группа эффектов|+ Effect group
+Выбрать кадры|Select frames
+Только этот кадр|This frame only
+Применить группу|Apply group
+Папки и копии слоёв|Layer folders and copies
+Добавьте слой на кадр. Включите мультивыбор, отметьте слои и нажмите «Группа». Стрелка сворачивает папку, нажатие на папку выбирает её содержимое. Зажмите строку для переименования. Тяните слой за ≡ на папку или за её пределы. Чтобы скопировать слои, сначала зажмите нужные кадры на таймлайне, затем откройте меню слоя.|Add a frame layer. Enable multi-select, check the layers and tap Group. The arrow folds the folder. Tap the folder to select its contents. Hold a row to rename it. Drag ≡ onto a folder or outside it. To copy layers, hold the destination frames on the timeline first, then open the layer menu.
+Эффекты покадрового слоя|Frame animation effects
+Выберите покадровый слой и откройте «Свойства» → «Эффекты». Создайте группу эффектов и дайте ей имя. Добавляйте эффекты и настраивайте их на текущем кадре. Нажмите на имя группы, чтобы вернуться к её настройкам.|Select the frame track and open Properties → Effects. Create and name an effect group. Add effects and adjust them on the current frame. Tap the group name to return to its settings.
+Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека.|Tap Select frames and hold each drawing on the timeline. Hold again to uncheck it. Check the count and tap Apply group. Selected drawings share the settings. You can also target just the current frame or the entire track.
 Загрузка символов: {}/{}|Loading symbols: {}/{}
 Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.|Could not transform the selection. Check the layer size and available memory. Pixels are unchanged.
 """

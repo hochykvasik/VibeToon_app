@@ -183,6 +183,24 @@ class CelStackTest {
         media = listOf(MediaItem(id = 7, kind = MediaKind.IMAGE, name = "Drawing", file = "assets/a.png", cells = cells))
     )
 
+    @Test fun namedFoldersAndEffectScopeSurviveProjectReload() {
+        val frame = CelStack.added(legacy, "assets/b.png").let { c ->
+            c.copy(layers = c.layers.map { it.copy(group = 1, groupName = "Ink") })
+        }
+        val other = FrameCell(9, "assets/c.png")
+        val doc = project(listOf(frame, other))
+        val shared = com.vibetoon.domain.project.CelTrackLayer(0, "assets/d.png", group = 1, groupName = "Sky")
+        val fx = com.vibetoon.domain.anim.EffectMath.create(1)!!.copy(frameGroup = "Dream", cells = setOf(frame.file))
+        val data = doc.copy(media = listOf(doc.media.single().copy(celLayers = listOf(shared))), fx = mapOf(7 to listOf(fx)))
+        val saved = ProjectJson.decode(ProjectJson.encode(data)).getOrThrow()
+        val track = saved.media.single()
+        assertEquals("Sky", track.celLayers.single().asLayer().groupName)
+        assertEquals(listOf("Ink", "Ink"), track.cells.first().layers.map { it.groupName })
+        val chain = saved.fx.getValue(7)
+        assertEquals("Dream", com.vibetoon.domain.project.EffectScope.at(chain, track.cells, 5).single().frameGroup)
+        assertTrue(com.vibetoon.domain.project.EffectScope.at(chain, track.cells, 9).isEmpty())
+    }
+
     @Test fun legacyProjectWritesNoStackKeyAndReadsBack() {
         val text = ProjectJson.encode(project(listOf(legacy)))
         assertFalse(text.contains("\"${CelStack.JSON_KEY}\""))

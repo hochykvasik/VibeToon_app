@@ -255,7 +255,7 @@ fun MainScreen(vm: MainViewModel, projectId: String, pendingPsd: android.net.Uri
         busyDialog = false
         if (!extracting) return@LaunchedEffect
         val wait = com.vibetoon.domain.ui.BusyNotice.dialogDelayMs(growing)
-        if (wait > 0L) kotlinx.coroutines.delay(wait)
+        kotlinx.coroutines.delay(wait)
         busyDialog = true
     }
     if (extracting && !busyDialog) Box(Modifier.fillMaxSize().pointerInput(Unit) {

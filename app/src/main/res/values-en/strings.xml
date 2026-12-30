@@ -4298,6 +4298,16 @@
     <string name="ui_enable_double_tap">Enable double tap</string>
     <string name="ui_onion_skin_2">Onion skin</string>
     <string name="ui_disabled_by_default_it_triggers_only">Disabled by default. It triggers only for two nearby pen taps.</string>
+    <string name="ui_copy_layers_to_selected_frames">Copy layers to selected frames</string>
+    <string name="ui_effect_group">+ Effect group</string>
+    <string name="ui_select_frames">Select frames</string>
+    <string name="ui_this_frame_only">This frame only</string>
+    <string name="ui_apply_group">Apply group</string>
+    <string name="ui_layer_folders_and_copies">Layer folders and copies</string>
+    <string name="ui_add_a_frame_layer_enable_multi_selec">Add a frame layer. Enable multi-select, check the layers and tap Group. The arrow folds the folder. Tap the folder to select its contents. Hold a row to rename it. Drag ≡ onto a folder or outside it. To copy layers, hold the destination frames on the timeline first, then open the layer menu.</string>
+    <string name="ui_frame_animation_effects">Frame animation effects</string>
+    <string name="ui_select_the_frame_track_and_open_prop">Select the frame track and open Properties → Effects. Create and name an effect group. Add effects and adjust them on the current frame. Tap the group name to return to its settings.</string>
+    <string name="ui_tap_select_frames_and_hold_each_draw">Tap Select frames and hold each drawing on the timeline. Hold again to uncheck it. Check the count and tap Apply group. Selected drawings share the settings. You can also target just the current frame or the entire track.</string>
     <string name="ui_loading_symbols">Loading symbols: {}/{}</string>
     <string name="ui_could_not_transform_the_selection_ch">Could not transform the selection. Check the layer size and available memory. Pixels are unchanged.</string>
 </resources>

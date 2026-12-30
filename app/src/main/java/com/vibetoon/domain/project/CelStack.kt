@@ -22,7 +22,8 @@ data class CelLayer(
     val name: String = "",
     val group: Int = 0,
     val warp: List<Float> = emptyList(),
-    val perspective: List<Float> = emptyList()
+    val perspective: List<Float> = emptyList(),
+    val groupName: String = ""
 )
 
 /** Режимы наложения слоя кадра. Значения - то, что пишется в .tsproj; новые значения добавлять только в конец. */
@@ -283,6 +284,7 @@ object CelStack {
             clip = m["c"] == true,
             name = m["n"] as? String ?: "",
             group = (m["g"] as? Number)?.toInt() ?: 0,
+            groupName = (m["gn"] as? String).orEmpty().take(40),
             warp = offsets((m["w"] as? List<*>).orEmpty(), 32),
             perspective = offsets((m["p"] as? List<*>).orEmpty(), 8)
         )
@@ -298,6 +300,7 @@ object CelStack {
         if (l.clip) o["c"] = true
         if (l.name.isNotEmpty()) o["n"] = l.name
         if (l.group > 0) o["g"] = l.group
+        if (l.group > 0 && l.groupName.isNotBlank()) o["gn"] = l.groupName
         if (l.warp.isNotEmpty()) o["w"] = l.warp.map { it.toDouble() }
         if (l.perspective.isNotEmpty()) o["p"] = l.perspective.map { it.toDouble() }
         return o

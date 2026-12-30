@@ -1362,6 +1362,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Выход из проекта: сохранение и миниатюра (вид без рамки и в исходном масштабе), затем [done]. */
+    private suspend fun saveBeforeClose(pid: String): Boolean {
+        // Wait for paintEnd callbacks to publish their dirty ids before the metadata barrier.
+        repeat(3) { attempt ->
+            val settled = kotlinx.coroutines.withTimeoutOrNull(1800L) {
+                while (pendingHistoryEntries.get() > 0 || rasterBusy || _selectionExtractBusy.value ||
+                    stroker != null || paintWriting.isNotEmpty()) delay(24L)
+                true
+            } == true
+            if (pid != projectId) return false
+            if (!settled) lastSaveCause = com.vibetoon.domain.project.SaveRecovery.Cause.PAINT_TRANSIENT
+            else if (saveNow()) {
+                if (paintDirty.isEmpty() && pendingHistoryEntries.get() == 0) return true
+            } else if (lastSaveCause != com.vibetoon.domain.project.SaveRecovery.Cause.PAINT_TRANSIENT) return false
+            RenderHost.view?.requestRender()
+            if (attempt < 2) delay(150L * (attempt + 1))
+        }
+        return false
+    }
+
     fun closeProject(done: () -> Unit) {
         if (closing) return
         // спринт 63: после сбоя GPU сохранять нельзя - окно с копией .tsproj и выходом вместо молчаливого отказа
@@ -1383,7 +1402,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 delay(250)   // дать GL нарисовать кадр без рамки выделения
                 ThumbnailCapture.capture(RenderHost.view, canvasW, canvasH, projects.thumbnailFile(id))
                 // спринт 63: раньше выход молча отменялся - теперь окно с причиной и путями (повтор, копия, выход без правок)
-                if (!saveNow()) { closing = false; blockClose(lastSaveCause, done); return@launch }
+                if (!saveBeforeClose(id)) { closing = false; blockClose(lastSaveCause, done); return@launch }
             }
             finishClose(done)
         }
@@ -4684,7 +4703,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun applySelection(set: Set<Int>, primary: Int?) {
-        if (primary != _selected.value || set.size != 1) clearCelSelection()
+        if (primary != _selected.value || set.size != 1) { clearCelSelection(); chooseFrameFxGroup("") }
         if (_selected.value != primary || _selection.value != set) cancelPendingLasso()
         _selection.value = set
         _selected.value = primary
@@ -5489,7 +5508,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return SceneBuilder.buildTree(sceneRoots(cel, bases), canvasW, canvasH, transformsNow(cel), fit, textIds, CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenLinks(), rig.links), cel),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneHeads()), rig.heads), CelRender.deformation(inputs.warps, cel, bases, false),
             com.vibetoon.domain.anim.EchoRig.merge(tweenBoneSet(independentBones()), rig.independent), CelRender.alias(tweenMeshes(meshesNow()), cel), CelRender.deformation(inputs.perspectives, cel, bases, true),
-            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), cel), CelRender.alias(turbNow(), cel), fxNow(), cameraIdNow(),
+            com.vibetoon.domain.anim.EchoRig.merge(tweenBones(boneTails()), rig.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(tweenSkins(effectiveSkins()), rig.skins), cel), CelRender.alias(turbNow(), cel), CelRender.alias(fxNow(), cel), cameraIdNow(),
             options.nullIds, withTweenGhosts(options.depths), groupDeformations = if (useGroups) inputs.groups else emptyMap(), denseWarps = CelRender.alias(dense, cel), leafPivots = withTweenGhosts(pivotOverrides).let { CelRender.alias(it, cel) },
             stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxAt(_frame.value), _animation.value, _frame.value),
             stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxAt(_frame.value), _animation.value, _frame.value),
@@ -7642,6 +7661,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val FORM_TEX_BASE = 1_500_000_000            // id текстур форм: не пересекаются с id слоёв, не переиспользуются
     private val formCache = SymbolFormCache(FORM_BUDGET_BYTES)
     // 0.5.0: очередь без повторов - проверка «уже в очереди» за O(1) (раньше перебор всей очереди на каждый заказ формы)
+    // Count distinct full-quality poses, not instances or repeated holds of a marker.
+    private val warmPoses = linkedSetOf<SymbolFormCache.Key>()
+    private val uploadedPoses = hashSetOf<SymbolFormCache.Key>()
+    private fun reportPoses() {
+        warmPoses.removeAll { (formFails[it] ?: 0) >= 3 }
+        uploadedPoses.retainAll(warmPoses)
+        val total = warmPoses.size
+        val ready = uploadedPoses.size
+        _symbolProgress.value = if (total > ready && !_playing.value) ready to total else null
+    }
     private val _symbolProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<Int, Int>?>(null)
     val symbolProgress = _symbolProgress.asStateFlow()
     private val formQueue = com.vibetoon.domain.render.UniqueQueue<SymbolFormCache.Key>()
@@ -7999,8 +8028,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun buildAliases(f: Int, sceneIds: IntArray? = scene?.textureIds): TextureAliases {
         val list = formInstances()
         if (list.isEmpty()) _symbolProgress.value = null
-        var visibleSymbols = 0
-        var readySymbols = 0
+
         val live = ghosts.filter { it.live }   // спринт 51: призраки слоёв-рисунков рисуются текстурой своего слоя
         val tw = tweenGhostNodes
         val cells = playCellAliases(f, sceneIds)   // 0.5.0: рисунки покадровых слоёв из текстур Play
@@ -8052,9 +8080,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val full = formCache.fresh(key)
             val draft = if (full == null && draftOn) formCache.fresh(key.asDraft()) else null
             val fresh = full ?: draft
-            if (!hid && !_playing.value && (formFails[key] ?: 0) < 3) {
-                visibleSymbols++
-                if (fresh != null && key !in formProvisional) readySymbols++
+            if (!hid && !_playing.value && full == null && (formFails[key] ?: 0) < 3) {
+                warmPoses.add(key)
+                uploadedPoses.remove(key)
             }
             val shownKey = if (full == null && draft != null) key.asDraft() else key
             if (fresh == null && !hid) requestForm(if (draftOn) key.asDraft() else key, urgent = true)
@@ -8081,7 +8109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!hid) for (d in 2..8) requestAhead(formKey(inst, def, f + 12 + d * step), draftOn)
             }
         }
-        _symbolProgress.value = if (readySymbols < visibleSymbols) readySymbols to visibleSymbols else null
+        if (_playing.value || list.isEmpty()) _symbolProgress.value = null else reportPoses()
         if (_playing.value) lookaheadFrame = f
         return TextureAliases(ids, prim, fb, rects)
     }
@@ -8293,7 +8321,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (SystemClock.uptimeMillis() - (formFailAt[key] ?: 0L) < FORM_RETRY_MS) return
             formFails.remove(key); formFailAt.remove(key)
         }
-        if (urgent) { formQueue.remove(key); formQueue.addFirst(key) } else if (key !in formQueue) formQueue.addLast(key)
+        if (urgent) { formQueue.addFirst(key) } else if (key !in formQueue) formQueue.addLast(key)
         kickFormWorker()
     }
 
@@ -8318,18 +8346,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (formCache.fresh(key) == null) this.requestForm(key.asDraft(), urgent)
         }
         val parents = texParents()
+        val batch = linkedSetOf<SymbolFormCache.Key>()
         for ((inst, def) in formInstances()) {
             if (hiddenByEye(inst.id, parents)) continue   // 0.7.7: скрытый глазом символ не снимается заранее (память GPU)
             val crop = formCrop(inst.id)
-            requestForm(formKey(inst, def, f), urgent = true)
-            for (k in inst.timeKeys) requestForm(formKey(inst, def, k.frame), urgent = false)
-            for (m in def.markers) requestForm(SymbolFormCache.Key(def.id, m.target, crop), urgent = false)
+            val current = formKey(inst, def, f)
+            batch.add(current)
+            requestForm(current, urgent = true)
+            for (k in inst.timeKeys) {
+                val pose = formKey(inst, def, k.frame)
+                if (batch.add(pose)) requestForm(pose, urgent = false)
+            }
+            for (m in def.markers) {
+                val pose = SymbolFormCache.Key(def.id, m.target, crop)
+                if (batch.add(pose)) requestForm(pose, urgent = false)
+            }
             // спринт 47: смеси переходов рядом с плейхедом (Play и скраббинг не ждут растворения)
             if (inst.timeKeys.size >= 2) {
                 val fps = _animation.value.settings.fps.coerceAtLeast(1)
                 val range = maxOf(0, f - fps * 2)..(f + fps * 4)
                 for (r in com.vibetoon.domain.project.SymbolForms.blendsOn(range) { symbolRef(inst, def, it) }) requestForm(refKey(def.id, r, crop), urgent = false)
             }
+        }
+        if (!draft && !_playing.value) {
+            warmPoses.clear()
+            warmPoses.addAll(batch.filter { (formFails[it] ?: 0) < 3 })
+            uploadedPoses.retainAll(warmPoses)
+            for (key in warmPoses) if (formCache.fresh(key) != null && key !in formProvisional && key !in verifyingPoses)
+                uploadedPoses.add(key)
+            reportPoses()
         }
         retryProvisionalForms()
     }
@@ -8374,6 +8419,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Содержимое символов изменилось: формы снимаются заново, старые остаются запасной картинкой до готовности новых. */
     private fun invalidateForms() {
         formCache.invalidate()
+        warmPoses.clear(); uploadedPoses.clear(); verifyingPoses.clear()
         formQueue.clear(); formWaits.clear(); formFails.clear(); deferredFullForms.clear()
         formFailAt.clear(); formProvisional.clear(); formSources.clear()
         formSignature = symbolContentSignature()
@@ -8388,6 +8434,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Текстуры потеряны (новый GL-контекст, другой проект): кэш форм пуст, запасных картинок нет. */
     private fun resetForms(dropTextures: Boolean) {
         _symbolProgress.value = null
+        warmPoses.clear(); uploadedPoses.clear(); verifyingPoses.clear()
         formWorker?.cancel(); formWorker = null
         provisionalRetryJob?.cancel(); provisionalRetryJob = null
         val ids = formCache.clear()
@@ -8460,9 +8507,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (com.vibetoon.domain.project.SymbolReadiness.waitCounts(RenderNative.pendingUploadBytes(), _opening.value, psdPending)) formWaits[key] = (formWaits[key] ?: 0) + 1
                     reloadNonResident(includeSymbolMembers = true)
                     // Retry the visible pose before warming every other marker in a large project.
-                    if (!_playing.value && key in pinnedForms()) formQueue.addFirst(key)
-                    else if (key !in formQueue) formQueue.addLast(key)
-                    kotlinx.coroutines.delay(if (RenderNative.pendingUploadBytes() > 0) 100L else 300L)
+                    val attempts = formWaits[key] ?: 0
+                    if (!_playing.value && key in pinnedForms() && attempts < 2) formQueue.addFirst(key)
+                    else formQueue.addLast(key)
+                    RenderHost.view?.requestRender()
+                    // Let other poses progress instead of blocking the entire queue for 300 ms per miss.
+                    delay(if (formQueue.size > 1 && attempts >= 2) 32L else 80L)
                     continue
                 } catch (t: kotlinx.coroutines.CancellationException) {
                     throw t
@@ -8513,13 +8563,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Форма действительно попала в GPU? (бюджет текстур мог её отклонить - тогда не ссылаться на пустоту) */
+    private val verifyingPoses = mutableMapOf<SymbolFormCache.Key, Int>()
     private fun verifyFormTexture(key: SymbolFormCache.Key, id: Int, tries: Int) {
         val view = RenderHost.view ?: return
+        verifyingPoses[key] = id
         view.layerSizeAfterFrame(id) { size: IntArray? ->
             viewModelScope.launch {
-                if (size != null || formCache.any(key)?.texId != id) return@launch
+                if (verifyingPoses[key] != id) return@launch
+                verifyingPoses.remove(key)
+                if (formCache.any(key)?.texId != id) {
+                    if (formCache.any(key) == null) { warmPoses.remove(key); reportPoses() }
+                    return@launch
+                }
+                if (size != null) {
+                    if (key in warmPoses && key !in formProvisional) uploadedPoses.add(key)
+                    reportPoses()
+                    return@launch
+                }
                 if (RenderNative.pendingUploadBytes() > 0 && tries < 40) {   // ещё в очереди загрузки
-                    kotlinx.coroutines.delay(50); verifyFormTexture(key, id, tries + 1); return@launch
+                    kotlinx.coroutines.verifyingPoses[key] = id
+                    delay(50)
+                    if (verifyingPoses[key] == id) verifyFormTexture(key, id, tries + 1)
+                    return@launch
                 }
                 formCache.remove(key)
                 formFails[key] = 3; formFailAt[key] = SystemClock.uptimeMillis()
@@ -10540,7 +10605,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         try {
             projects.mediaFile(pid, name).outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         } finally { bmp.recycle() }
-        true
     }.getOrDefault(false)
 
     /** Добавить на текущий кадр новый прозрачный слой сверху стека. */
@@ -10553,7 +10617,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (out == list) return
         val next = if (shared) m.copy(celLayers = out.map { l ->
             com.vibetoon.domain.project.CelTrackLayer(l.id - CelTrackStack.COMMON_BASE_ID, l.file, l.blend, l.opacity,
-                l.visible, l.clip, l.name, l.group, l.warp, l.perspective)
+                l.visible, l.clip, l.name, l.group, l.warp, l.perspective, l.groupName)
         }) else {
             val file = out.first { it.id == 0 }.file
             val updated = cell.copy(file = file, layers = CelStack.normalized(out))
@@ -10591,7 +10655,89 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editCelStack("group", ids.first() >= CelTrackStack.COMMON_BASE_ID) { rows ->
             if (!rows.map { it.id }.containsAll(ids)) return@editCelStack
             val group = if (ungroup) 0 else (rows.maxOfOrNull { it.group } ?: 0) + 1
-            for (i in rows.indices) if (rows[i].id in ids) rows[i] = rows[i].copy(group = group)
+            if (ungroup) {
+                for (i in rows.indices) if (rows[i].id in ids) rows[i] = rows[i].copy(group = 0, groupName = "")
+            } else {
+                val members = rows.filter { it.id in ids }.map { it.copy(group = group, groupName = "") }
+                val pos = rows.indexOfFirst { it.id in ids }
+                rows.removeAll { it.id in ids }
+                rows.addAll(pos, members)
+            }
+        }
+    }
+
+    fun copyCelLayersToFrames(ids: Set<Int>, starts: Set<Int>) {
+        val (m, source) = activeCel() ?: return
+        val pid = projectId ?: return
+        if (_playing.value || rasterBusy || isLockedId(m.id)) return
+        val chosen = CelStack.effective(source).filter { it.id in ids }
+        val targets = m.cells.filter { it.start in starts && it.start != source.start }
+        if (chosen.isEmpty() || targets.isEmpty()) return
+        if (targets.any { CelStack.count(it) + chosen.size > CelStack.MAX_LAYERS }) {
+            _state.value = UiState.Message("На кадре уже максимум слоёв")
+            return
+        }
+        rasterBusy = true
+        pendingEntryBegin()
+        viewModelScope.launch {
+            val files = mutableListOf<java.io.File>()
+            var committed = false
+            try {
+                if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
+                val copies = withContext(Dispatchers.IO) {
+                    targets.associate { frame ->
+                        val layers = CelStack.effective(frame).toMutableList()
+                        val groups = mutableMapOf<Int, Int>()
+                        for (layer in chosen) {
+                            val path = "assets/cel_${java.util.UUID.randomUUID()}.png"
+                            val file = projects.fileOf(pid, path)
+                            files.add(file)
+                            projects.fileOf(pid, layer.file).copyTo(file)
+                            val group = if (layer.group == 0) 0 else groups.getOrPut(layer.group) { layers.maxOf { it.group } + 1 }
+                            layers.add(layer.copy(id = CelStack.nextId(layers), file = path, group = group))
+                        }
+                        frame.start to frame.copy(layers = CelStack.normalized(layers))
+                    }
+                }
+                if (projectId != pid || activeCel() != (m to source) || _playing.value || isLockedId(m.id)) return@launch
+                commitCells(m.id, m.cells.map { copies[it.start] ?: it }, _frame.value, "Слой добавлен на кадр")
+                committed = true
+                _celTick.value++
+            } catch (e: java.io.IOException) {
+                _state.value = UiState.Message("Не удалось создать слой кадра")
+            } finally {
+                rasterBusy = false
+                pendingEntryEnd()
+                if (!committed) withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { files.forEach { it.delete() } }
+            }
+        }
+    }
+
+    fun renameCel(id: Int, folder: Boolean, label: String) {
+        val name = label.trim().take(40)
+        if (name.isEmpty()) return
+        editCelStack("rename", id >= CelTrackStack.COMMON_BASE_ID) { rows ->
+            val row = rows.find { it.id == id } ?: return@editCelStack
+            for (i in rows.indices) {
+                val item = rows[i]
+                if (folder && row.group > 0 && item.group == row.group) rows[i] = item.copy(groupName = name)
+                else if (!folder && item.id == id) rows[i] = item.copy(name = name)
+            }
+        }
+    }
+
+    fun dropCel(id: Int, target: Int?, upward: Boolean, folder: Boolean) {
+        editCelStack("drop", id >= CelTrackStack.COMMON_BASE_ID) { rows ->
+            val src = rows.find { it.id == id } ?: return@editCelStack
+            val dst = rows.find { it.id == target }
+            if (src == dst && !folder) return@editCelStack
+            rows.remove(src)
+            val index = when {
+                dst == null -> if (upward) rows.size else 0
+                folder -> rows.indexOfLast { it.group == dst.group } + 1
+                else -> rows.indexOf(dst) + if (upward) 1 else 0
+            }
+            rows.add(index, src.copy(group = dst?.group ?: 0, groupName = dst?.groupName.orEmpty()))
         }
     }
 
@@ -10671,22 +10817,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Message("На кадре уже максимум слоёв")
             return
         }
+        pendingEntryBegin()
         viewModelScope.launch {
-            if (!flushPaintWithRetry()) { paintFlushFailed(); return@launch }
-            val name = "cel_${m.id}_${System.currentTimeMillis()}.png"
-            val ok = withContext(Dispatchers.IO) { createBlankCelPng(pid, cell.file, name) }
-            if (!ok) { _state.value = UiState.Message("Не удалось создать слой кадра"); return@launch }
-            // за время создания файла кадр мог смениться: тогда новый файл не нужен
-            val act = media.firstOrNull { it.id == m.id }?.let { com.vibetoon.domain.project.FrameMath.active(it.cells, _frame.value) }
-            if (act == null || act.file != cell.file) {
-                withContext(Dispatchers.IO) { projects.mediaFile(pid, name).delete() }
-                _state.value = UiState.Message("Кадр изменился: слой не добавлен")
-                return@launch
+            val name = "cel_${java.util.UUID.randomUUID()}.png"
+            var committed = false
+            try {
+                // A blank layer needs only the base PNG dimensions, never a readback of unrelated drawings.
+                if (!withContext(Dispatchers.IO) { createBlankCelPng(pid, cell.file, name) }) {
+                    _state.value = UiState.Message("Не удалось создать слой кадра")
+                    return@launch
+                }
+                val current = activeCel()
+                if (projectId != pid || current?.first?.id != m.id || current.second.start != cell.start ||
+                    current.second.file != cell.file || isLockedId(m.id) || _playing.value) {
+                    _state.value = UiState.Message("Кадр изменился: слой не добавлен")
+                    return@launch
+                }
+                val added = CelStack.added(current.second, "assets/$name")
+                if (added == current.second) { _state.value = UiState.Message("На кадре уже максимум слоёв"); return@launch }
+                commitCel(current.first, current.second, added, "Слой добавлен на кадр")
+                committed = true
+                _celTick.value++
+                focusCel(added.layers.last().id)
+                pushScene()
+            } finally {
+                pendingEntryEnd()
+                if (!committed) withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) { projects.mediaFile(pid, name).delete() }
             }
-            if (projectId != pid || activeCel() != (m to cell)) return@launch
-            val added = CelStack.added(act, "assets/$name")
-            commitCel(m, act, added, "Слой добавлен на кадр")
-            focusCel(added.layers.last().id)
         }
     }
 
@@ -10811,7 +10968,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val i = rows.indexOfFirst { it.id == id }
             if (i < 0) return@editCelStack
             val j = (i + delta).coerceIn(0, rows.lastIndex)
-            if (i != j) rows.add(j, rows.removeAt(i))
+            if (i != j) {
+                val target = rows[j]
+                val moving = rows.removeAt(i)
+                rows.add(j, moving.copy(group = target.group, groupName = target.groupName))
+            }
         }
     }
 
@@ -15621,10 +15782,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val file = paintFile(pid, id) ?: return fail(permanent, "no-layer-file")
         // спринт 41: при свёрнутом приложении - пиксели, прочитанные до паузы; иначе чтение без ожидания 4 с
-        val bytes = pauseCapture.remove(id) ?: if (view.surfacePaused) null else kotlinx.coroutines.withTimeoutOrNull(4000) {
+        suspend fun readPixels(): ByteArray? = if (view.surfacePaused) null else kotlinx.coroutines.withTimeoutOrNull(4000) {
             kotlinx.coroutines.suspendCancellableCoroutine<ByteArray?> { c ->
                 view.layerPixels(id) { if (c.isActive) c.resumeWith(Result.success(it)) }
             }
+        }
+        // queueEvent may precede the render pass which drains pending texture uploads.
+        val bytes = pauseCapture.remove(id) ?: readPixels() ?: run {
+            if (view.surfacePaused || projectId != pid) return@run null
+            view.requestRender()
+            delay(64L)
+            if (projectId == pid && paintFile(pid, id) == file) readPixels() else null
         }
         if (bytes == null || bytes.size <= 8) return fail(transient, if (view.surfacePaused) "surface-paused" else "pixels-unavailable")
         val original = media.firstOrNull { it.id == id }
@@ -17285,7 +17453,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val fits = com.vibetoon.domain.raster.RasterMath.moveFits(box, s.w, s.h, dx, dy)
         // спринт 64: маршрут по типу слоя - покадровый слой и слой с ключами меняют пиксели внутри текущего рисунка
         when (val route = selectionRoute(s.id)) {
-            com.vibetoon.domain.raster.SelectionRoute.Route.EXPANDED -> moveSelectionExpanded(s, dx, dy)
+            com.vibetoon.domain.raster.SelectionRoute.Route.EXPANDED -> {
+                if (fits && s.soft == null && s.w <= com.vibetoon.domain.raster.InPlaceSelectionTransform.MAX_SIDE &&
+                    s.h <= com.vibetoon.domain.raster.InPlaceSelectionTransform.MAX_SIDE)
+                    transformSelectionInPlace(s, com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Move(dx, dy), clip = false)
+                else moveSelectionExpanded(s, dx, dy)
+            }
             com.vibetoon.domain.raster.SelectionRoute.Route.IN_PLACE_CLIPPED ->
                 transformSelectionInPlace(s, com.vibetoon.domain.raster.InPlaceSelectionTransform.Op.Move(dx, dy), clip = true)
             com.vibetoon.domain.raster.SelectionRoute.Route.IN_PLACE -> {
@@ -19101,8 +19274,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Обновление экранных оверлеев растровых инструментов при смене сцены и камеры. */
     private fun refreshRasterOverlays() {
+        if (sel != null) refreshSelOverlay()
         if (_rasterTool.value == null) return
-        refreshSelOverlay(); refreshPenOverlay(); refreshVecBoxOverlay()
+        refreshPenOverlay(); refreshVecBoxOverlay()
     }
 
     // ---------------------------------------------------------------- Puppet Mesh (пины)
@@ -20061,6 +20235,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 0.5.9 (дополнение): эффект [index] выделенного слоя - на выделенные рисунки покадрового слоя одной правкой (одна
      * запись Undo). Невыделенные рисунки рисуются без него; все рисунки выделены - эффект на всём слое.
      */
+    private val _frameFxGroup = MutableStateFlow("")
+    val frameFxGroup = _frameFxGroup.asStateFlow()
+
+    fun chooseFrameFxGroup(name: String) {
+        _frameFxGroup.value = name.trim().take(40)
+    }
+
+    fun renameFrameFxGroup(name: String) {
+        val old = _frameFxGroup.value
+        val id = warpTarget() ?: return
+        val next = name.trim().take(40)
+        if (old.isEmpty() || next.isEmpty() || fxPlayBlocked() || isLockedId(id) ||
+            fxLayers[id].orEmpty().any { it.frameGroup == next }) return
+        editFx("frame-group-rename", force = true) { list ->
+            list.map { if (it.frameGroup == old) it.copy(frameGroup = next) else it }
+        }
+        chooseFrameFxGroup(next)
+    }
+
+    fun bindFrameFxGroup(all: Boolean = false, current: Boolean = false) {
+        val group = _frameFxGroup.value
+        val id = warpTarget() ?: return
+        if (group.isEmpty() || fxPlayBlocked() || isLockedId(id)) return
+        val frames = cellsOf(id).orEmpty()
+        if (frames.isEmpty()) return
+        val files = when {
+            all -> null
+            current -> setOf(activeCel()?.second?.file ?: return)
+            else -> frames.filter { it.start in pickedCellsOf(id) }.mapTo(linkedSetOf()) { it.file }.takeIf { it.isNotEmpty() } ?: return
+        }
+        editFx("frame-group-bind", force = true) { list ->
+            list.map { if (it.frameGroup == group) it.copy(cells = files) else it }
+        }
+        clearCellPick()
+    }
+
     fun applyEffectToPickedFrames(index: Int) {
         if (fxPlayBlocked()) return
         if (selectedEffectGroup() != null) { _state.value = UiState.Message("Эффект на кадрах - у покадрового слоя, не у группы"); return }
@@ -20124,9 +20334,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 0.5.9 (дополнение): выделены кадры покадрового слоя - новый эффект сразу на них (одна запись Undo)
         val cells = cellsOf(t).orEmpty()
         val picked = if (cells.size >= 2) pickedCellsOf(t) else emptySet()
-        val files = if (picked.isEmpty()) null else com.vibetoon.domain.project.EffectScope.forPicked(cells, picked)
-        editFx("fx-add", force = true) { com.vibetoon.domain.anim.EffectTracks.assignSlots(it + e.copy(cells = files)) }
-        if (files != null) _state.value = UiState.Message("Эффект «${EffectMath.def(type)?.title ?: ""}» - на выделенных кадрах: ${picked.size}")
+        val name = if (cells.isNotEmpty()) _frameFxGroup.value else ""
+        val previous = fxLayers[t]?.firstOrNull { name.isNotEmpty() && it.frameGroup == name }
+        val files = when {
+            previous != null -> previous.cells
+            name.isNotEmpty() -> setOf(activeCel()?.second?.file ?: return)
+            picked.isEmpty() -> null
+            else -> com.vibetoon.domain.project.EffectScope.forPicked(cells, picked)
+        }
+        editFx("fx-add", force = true) { com.vibetoon.domain.anim.EffectTracks.assignSlots(it + e.copy(cells = files, frameGroup = name)) }
+        if (files != null && name.isEmpty()) _state.value = UiState.Message("Эффект «${EffectMath.def(type)?.title ?: ""}» - на выделенных кадрах: ${picked.size}")
         _fxLibrary.value = false
     }
 
@@ -25528,7 +25745,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 },
                 CelRender.deformation(groupInputs.perspectives, celExp, bases, true), com.vibetoon.domain.anim.EchoRig.merge(btl, rigExp.tails), CelRender.alias(com.vibetoon.domain.anim.EchoRig.merge(sk, rigExp.skins), celExp), CelRender.alias(tl.mapValues { (id, t) -> com.vibetoon.domain.anim.TimeQuant.deformFrame(id, pf, tqExp).let { tf -> TurbMath.params(TurbMath.at(id, t, tf, anim), tf) } }, celExp),
-                com.vibetoon.domain.anim.FrameEcho.withTints(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), echoExp).let { m -> if (echoExp.none { it.top && !it.leaf && it.tint > 0.004f }) m else HashMap(m).also { com.vibetoon.domain.anim.FrameEcho.collapseGroupTints(it, echoExp) } }, camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = CelRender.alias(denseExp, celExp), leafPivots = CelRender.alias(com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp), celExp),
+                com.vibetoon.domain.anim.FrameEcho.withTints(CelRender.alias(sceneLookFx(fxRecords(fxf, adjCopy, anim, pf, st.fps, tqExp), lookExp, leafExp), celExp), echoExp).let { m -> if (echoExp.none { it.top && !it.leaf && it.tint > 0.004f }) m else HashMap(m).also { com.vibetoon.domain.anim.FrameEcho.collapseGroupTints(it, echoExp) } }, camId, sceneOptions.nullIds, com.vibetoon.domain.anim.FrameEcho.withCopies(sceneOptions.depths, echoExp), groupDeformations = groupInputs.groups, denseWarps = CelRender.alias(denseExp, celExp), leafPivots = CelRender.alias(com.vibetoon.domain.anim.FrameEcho.withCopies(pivotOverrides, echoExp), celExp),
                 stretches = com.vibetoon.domain.anim.EffectTracks.stretches(fxf, anim, pf),
                 stretchMasks = com.vibetoon.domain.anim.EffectTracks.stretchMasks(fxf, anim, pf),
                 layerMasks = sceneOptions.layerMasks, maskSources = sceneOptions.maskSources,

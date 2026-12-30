@@ -4298,6 +4298,16 @@
     <string name="ui_enable_double_tap">ダブルタップを有効化</string>
     <string name="ui_onion_skin_2">オニオンスキン</string>
     <string name="ui_disabled_by_default_it_triggers_only">既定では無効です。ペンの近い2回のタップでのみ作動します。</string>
+    <string name="ui_copy_layers_to_selected_frames">選択したフレームにレイヤーをコピー</string>
+    <string name="ui_effect_group">+ エフェクトグループ</string>
+    <string name="ui_select_frames">フレームを選択</string>
+    <string name="ui_this_frame_only">このフレームのみ</string>
+    <string name="ui_apply_group">グループを適用</string>
+    <string name="ui_layer_folders_and_copies">レイヤーフォルダーとコピー</string>
+    <string name="ui_add_a_frame_layer_enable_multi_selec">フレームにレイヤーを追加します。複数選択でレイヤーを選び、グループをタップします。矢印でフォルダーを折りたたみ、フォルダーをタップして中身を選択します。行を長押しして名前を変更し、≡ をドラッグして出し入れします。コピーするには、タイムラインでコピー先のフレームを長押ししてからレイヤーメニューを開きます。</string>
+    <string name="ui_frame_animation_effects">コマアニメーションのエフェクト</string>
+    <string name="ui_select_the_frame_track_and_open_prop">コマアニメのトラックを選び、プロパティ → エフェクトを開きます。グループを作って名前を付け、現在のフレームでエフェクトを追加、調整します。グループ名をタップすると設定に戻れます。</string>
+    <string name="ui_tap_select_frames_and_hold_each_draw">フレームを選択をタップし、タイムラインで各作画を長押しします。再度長押しで選択を解除します。数を確認してグループを適用します。選んだ作画は設定を共有します。現在のフレームのみ、またはトラック全体にも適用できます。</string>
     <string name="ui_loading_symbols">シンボルを読み込み中：{}/{}</string>
     <string name="ui_could_not_transform_the_selection_ch">選択範囲を変形できません。レイヤーのサイズと空きメモリを確認してください。ピクセルは変更されていません。</string>
 </resources>

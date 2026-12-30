@@ -124,6 +124,8 @@ private fun EffectsTab(vm: MainViewModel) {
     // 0.5.9 (дополнение): выделенные кадры покадрового слоя - эффект можно применить сразу к ним
     val cellPick by vm.cellPick.collectAsStateWithLifecycle()
     val selectedId by vm.selected.collectAsStateWithLifecycle()
+    val celPanel by vm.celPanel.collectAsStateWithLifecycle()
+    val frameGroup by vm.frameFxGroup.collectAsStateWithLifecycle()
     val framePick = cellPick?.takeIf { it.first == selectedId }?.second?.size ?: 0
     val playing by vm.playing.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -133,6 +135,40 @@ private fun EffectsTab(vm: MainViewModel) {
                 Text(com.vibetoon.domain.ui.EffectPlayGuard.BANNER, fontSize = 12.sp, color = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.weight(1f))
                 androidx.compose.material3.TextButton(onClick = { vm.pause() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                     Text("Пауза", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        if (celPanel?.layerId == selectedId && selectedId != null && !playing) {
+            var naming by remember(selectedId) { mutableStateOf(false) }
+            var renaming by remember(selectedId) { mutableStateOf(false) }
+            var picking by remember(selectedId, frameGroup) { mutableStateOf(false) }
+            val groups = layerFx.map { it.frameGroup }.filter { it.isNotEmpty() }.distinct()
+            if (naming) com.vibetoon.ui.shell.CelNameDialog(if (renaming) frameGroup else "", { naming = false }) {
+                if (renaming) vm.renameFrameFxGroup(it) else vm.chooseFrameFxGroup(it)
+                naming = false
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                androidx.compose.material3.TextButton({ renaming = false; naming = true }, Modifier.coachTarget("cel:fxGroup")) { Text("+ Группа эффектов") }
+                for (name in groups) androidx.compose.material3.FilterChip(frameGroup == name,
+                    { vm.chooseFrameFxGroup(if (frameGroup == name) "" else name) }, { Text(name) })
+            }
+            if (frameGroup.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    Text(frameGroup)
+                    androidx.compose.material3.TextButton({ renaming = true; naming = true }) { Text("Переименовать") }
+                    androidx.compose.material3.TextButton({ vm.chooseFrameFxGroup("") }) { Text("Готово") }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    androidx.compose.material3.TextButton({ picking = true }, Modifier.coachTarget("cel:pick")) { Text("Выбрать кадры") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroup(current = true); picking = false }, enabled = frameGroup in groups) { Text("Только этот кадр") }
+                    androidx.compose.material3.TextButton({ vm.bindFrameFxGroup(all = true); picking = false }, enabled = frameGroup in groups) { Text("На все кадры") }
+                }
+                if (picking || framePick > 0) {
+                    Text("Выделите кадры долгим нажатием на рисунки покадрового слоя", fontSize = 12.sp)
+                    androidx.compose.material3.Button({ vm.bindFrameFxGroup(); picking = false },
+                        Modifier.coachTarget("cel:apply"), enabled = framePick > 0 && frameGroup in groups) {
+                        Text("Применить группу"); Text(" ($framePick)")
+                    }
                 }
             }
         }
@@ -162,11 +198,11 @@ private fun EffectsTab(vm: MainViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Эффекты слоя", fontSize = 13.sp, modifier = Modifier.weight(1f))
             androidx.compose.material3.Button(
-                onClick = { vm.openFxLibrary(true) },
+                onClick = { vm.openFxLibrary(true) }, modifier = Modifier.coachTarget("cel:addFx"),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             ) { Text("+ Добавить эффект", fontSize = 12.sp, maxLines = 1, softWrap = false) }
         }
-        if (framePick > 0) Text(
+        if (framePick > 0 && frameGroup.isEmpty()) Text(
             "Выделено кадров: $framePick - новый эффект добавится только на них",
             fontSize = 12.sp, color = com.vibetoon.ui.timeline.PICKED_CELL_COLOR
         )
@@ -175,6 +211,8 @@ private fun EffectsTab(vm: MainViewModel) {
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
         )
         layerFx.forEachIndexed { idx, e ->
+            if (celPanel != null && frameGroup.isNotEmpty() && frameGroup != e.frameGroup) return@forEachIndexed
+            if (celPanel != null && e.frameGroup.isNotEmpty()) Text(e.frameGroup, fontSize = 12.sp)
             val def = com.vibetoon.domain.anim.EffectMath.def(e.type) ?: return@forEachIndexed
             androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))) {
                 // 0.6.4: карточка эффекта - миниатюра, название и группа; касание шапки сворачивает настройки
@@ -223,11 +261,11 @@ private fun EffectsTab(vm: MainViewModel) {
                     ) {
                         Text(if (scoped != null) "На кадрах: ${scoped.size}" else "На всех кадрах", fontSize = 11.sp,
                             color = if (scoped != null) com.vibetoon.ui.timeline.PICKED_CELL_COLOR else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        if (framePick > 0) OutlinedButton(
+                        if (framePick > 0 && e.frameGroup.isEmpty()) OutlinedButton(
                             onClick = { vm.applyEffectToPickedFrames(idx) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
                         ) { Text("На выделенные кадры ($framePick)", fontSize = 12.sp, maxLines = 1, softWrap = false) }
-                        if (scoped != null) OutlinedButton(
+                        if (scoped != null && e.frameGroup.isEmpty()) OutlinedButton(
                             onClick = { vm.applyEffectToAllFrames(idx) },
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp), modifier = Modifier.height(30.dp)
                         ) { Text("На все кадры", fontSize = 12.sp, maxLines = 1, softWrap = false) }

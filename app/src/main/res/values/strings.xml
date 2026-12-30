@@ -4298,6 +4298,16 @@
     <string name="ui_enable_double_tap">Включить двойное касание</string>
     <string name="ui_onion_skin_2">Калька</string>
     <string name="ui_disabled_by_default_it_triggers_only">По умолчанию выключено. Срабатывает только при двух близких касаниях пера.</string>
+    <string name="ui_copy_layers_to_selected_frames">Копировать слои на выбранные кадры</string>
+    <string name="ui_effect_group">+ Группа эффектов</string>
+    <string name="ui_select_frames">Выбрать кадры</string>
+    <string name="ui_this_frame_only">Только этот кадр</string>
+    <string name="ui_apply_group">Применить группу</string>
+    <string name="ui_layer_folders_and_copies">Папки и копии слоёв</string>
+    <string name="ui_add_a_frame_layer_enable_multi_selec">Добавьте слой на кадр. Включите мультивыбор, отметьте слои и нажмите «Группа». Стрелка сворачивает папку, нажатие на папку выбирает её содержимое. Зажмите строку для переименования. Тяните слой за ≡ на папку или за её пределы. Чтобы скопировать слои, сначала зажмите нужные кадры на таймлайне, затем откройте меню слоя.</string>
+    <string name="ui_frame_animation_effects">Эффекты покадрового слоя</string>
+    <string name="ui_select_the_frame_track_and_open_prop">Выберите покадровый слой и откройте «Свойства» → «Эффекты». Создайте группу эффектов и дайте ей имя. Добавляйте эффекты и настраивайте их на текущем кадре. Нажмите на имя группы, чтобы вернуться к её настройкам.</string>
+    <string name="ui_tap_select_frames_and_hold_each_draw">Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека.</string>
     <string name="ui_loading_symbols">Загрузка символов: {}/{}</string>
     <string name="ui_could_not_transform_the_selection_ch">Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.</string>
 </resources>
