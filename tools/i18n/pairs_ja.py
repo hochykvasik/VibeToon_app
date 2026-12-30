@@ -994,6 +994,42 @@ Exposure (EV)|露出（EV）
 Hue, °|色相、°
 Amount|量
 Gaussian Blur|ガウスぼかし
+Frame layers|フレームのレイヤー
++ Layer on frame|+ フレームにレイヤー
+Frame drawing|フレームの絵
+Clipping: on|クリッピング：オン
+Clipping: off|クリッピング：オフ
+Screen|スクリーン
+Overlay|オーバーレイ
+Darken|比較（暗）
+The frame already has the maximum number of layers|このフレームのレイヤー数は上限に達しています
+Could not create the frame layer|フレームのレイヤーを作成できませんでした
+The frame changed: layer not added|フレームが変わったためレイヤーは追加されませんでした
+Layer added to frame|フレームにレイヤーを追加しました
+Layer removed from frame|フレームからレイヤーを削除しました
+Frame layer changed|フレームのレイヤーを変更しました
+Frame layer order changed|フレームのレイヤー順を変更しました
+Weather|天候
+Precipitation: rain, snow, hail|降水：雨・雪・雹
+Rain, snow and hail over a layer without drawing them by hand|手描きせず、レイヤーに雨・雪・雹を降らせます
+Where to find precipitation|降水の場所
+Select a layer, open Properties → Effects and tap Effect library: the Precipitation card is in the Weather group.|レイヤーを選び、「プロパティ」→「エフェクト」を開いて「エフェクトライブラリ」をタップします。「降水」カードは「天候」グループにあります。
+Type and motion|種類と動き
+Precipitation type is rain, snow or hail. Speed, %, Amount, %, Length, % and Wind, ° change the picture; Opacity, % and Color set the tone.|「降水の種類」で雨・雪・雹を選びます。「速度、%」「量、%」「長さ、%」「風向き、°」で見た目を調整し、「不透明度、%」と「色」で色調を決めます。
+first parameter of the Precipitation card|「降水」カードの最初のパラメータ
+Pause, scrubbing and export give the same frame: precipitation is computed from time. In preview, when resources are short, particles are drawn in two depth layers; export is always full quality.|一時停止・スクラブ・書き出しは同じ画面になります。降水は時間から計算されます。プレビューで負荷が高いときは粒子を2層の奥行きで描画し、書き出しは常に最高画質です。
+Precipitation|降水
+Precipitation type|降水の種類
+Speed, %|速度、%
+Amount, %|量、%
+Length, %|長さ、%
+Wind, °|風向き、°
+Opacity, %|不透明度、%
+Rain|雨
+Snow|雪
+Hail|雹
+Rain · Snow · Hail|雨・雪・雹
+Rain, snow or hail over the layer: speed, amount, length and wind. Pause and scrubbing show the same frame as the export|雨・雪・雹をレイヤーに降らせます。速度、量、長さ、風向きを調整できます。一時停止とスクラブの画面は書き出しと同じです
 Radius|半径
 Zoom Blur|放射ぼかし
 Motion Blur|モーションブラー
@@ -1291,7 +1327,6 @@ Scene deleted, its frames stay on the timeline|シーンを削除しました。
 No scenes in this direction|この方向にシーンはありません
 Not allowed: a symbol instance cannot be inside its own definition|できません：シンボルのインスタンスを自身の定義の中には入れられません
 Layer moved into the group and received its effects|レイヤーをグループに移動し、グループのエフェクトが適用されました
-Whole timeline|タイムライン全体
 Manage scenes…|シーンを管理…
 Scene opened: Play, navigation and export stay inside it|シーンを開きました：再生、移動、書き出しはシーン内に限定されます
 Showing the whole timeline|タイムライン全体を表示中
@@ -1751,7 +1786,6 @@ Intensity (alpha)|強さ（アルファ）
 Mode|モード
 Invert (from center)|反転（中心から）
 Normal|通常
-Screen|スクリーン
 Multiply|乗算
 Cell size|セルのサイズ
 Tone shift|トーンのずらし
@@ -2955,8 +2989,6 @@ Fine-tune…|微調整…
 Vector layer|ベクターレイヤー
 Lines and shapes stay smooth at any zoom|どの倍率でも線と図形がなめらか
 Layer lock|レイヤーのロック
-Overlay|オーバーレイ
-Darken|比較（暗）
 Lighten|比較（明）
 Soft light|ソフトライト
 Color dodge|覆い焼きカラー
@@ -4148,7 +4180,104 @@ Timeline thumbnail scale|タイムラインのサムネイル倍率
 Scales timeline thumbnails and row height proportionally, keeping the scroll position and touch targets|タイムラインのサムネイルと行の高さを比例して拡大・縮小し、スクロール位置とタップ範囲を維持します
 Layer “{}” - choose what to carry over to the copy:|レイヤー「{}」 - コピーに引き継ぐ内容を選択：
 Deformers and skinning (Mesh / Warp / Pins / Bones)|デフォーマーとスキニング（メッシュ / ワープ / ピン / ボーン）
+Keys Follow Folder|フォルダーに合わせてキーを移動
+Moving and stretching a folder also move its layers' keys. Off: keys stay on their frames, only the clips move|フォルダーを移動・伸縮すると、中のレイヤーのキーも一緒に動きます。オフ：キーは元のフレームに残り、クリップだけ動きます
+Duplicate folder|フォルダを複製
+The folder and all its contents: nested folders, layers, drawings and PSD children. Choose a copy option:|フォルダとその中身すべて（サブフォルダ、レイヤー、ドローイング、PSDの子レイヤー）。複製方法を選んでください:
+Layers only|レイヤーのみ
+Keep animation and physics|アニメーションと物理を保持
+Folder duplicated|フォルダを複製しました
+Folder duplicated without animation|フォルダを複製しました（アニメーションなし）
+PSD layers of the folder copy added|フォルダ複製のPSDレイヤーを追加しました
+Some PSD layers of the folder were not copied|一部のPSDレイヤーをコピーできませんでした
+What the controller records|2D コントローラーが記録する内容
+Warp/Perspective: select one layer. A bone or several layers at once are not supported|ワープ／パースペクティブ：レイヤーを1つ選択してください。ボーンや複数レイヤーの同時選択は未対応です
+Stop playback first: the key is recorded when playback stops|先に再生を停止してください：キーは停止時に記録されます
+The point is not on a node: move it onto a node, then ADD KEY records the edit|点がノード上にありません：ノードに移動してから ADD KEY を押すと記録されます
+Nothing to record to: no bound layer with a mesh or an edit|記録先がありません：メッシュや編集のあるバインド済みレイヤーがありません
+One “ADD KEY” records everything bound to the controller: the mesh shape and pins, position, scale, rotation and opacity of a layer or bone on the canvas (the Transform tool while the controller is open), and the Warp and Perspective of layers and groups. Physics does not record keys: it only sways what is already recorded.|「ADD KEY」を1回押すと、コントローラーに紐づくものがすべて記録されます。レイヤーまたはボーンのキャンバス上のメッシュ形状とピン、位置、拡大縮小、回転、不透明度（opacity）、さらにレイヤーとグループのワープとパースペクティブです。物理はキーを記録せず、記録済みの動きを揺らすだけです。
+Where the edit is recorded|編集の記録先
+While the 2D controller window is open, any edit - bones, mesh, Warp, perspective, transform - collects in the controller and waits for “ADD KEY”. When the window is fully closed (not collapsed and not hidden at the screen edge), the same edit is written straight to the timeline at the selected frame.|2D コントローラーのウィンドウが開いている間は、ボーン・メッシュ・ワープ・パースペクティブ・変形などの編集はコントローラーに溜まり、「ADD KEY」を待ちます。ウィンドウを完全に閉じている時（折りたたみや画面端への格納は含みません）は、同じ編集が選択フレームのタイムラインに直接書き込まれます。
+The “Unrecorded…” banner means the edit waits for “ADD KEY”. If the key was not recorded, the point is not on a node: move it onto a node.|「未記録…」のバナーは、編集が「ADD KEY」を待っていることを示します。キーが記録されなかった場合は、点がノード上にありません。ノードに移動してください。
+Stroke smoothing|ストロークの補正
+As in stylus settings|スタイラス設定に従う
+Smoothing: higher is smoother, and the line catches up with the pen later. “As in stylus settings” uses the general level from Stylus|補正：値が大きいほど線が滑らかになり、ペン先への追従は遅れます。「スタイラス設定に従う」は「スタイラス」の共通レベルです
+Dim outside the canvas while drawing|描画中はキャンバス外を暗くする
+Group areas are damaged - these entries were skipped, the rest of the project is open|グループの変形範囲が破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
+Warp grid sizes are damaged - these entries were skipped, the rest of the project is open|ワープのグリッドサイズが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
+A dense Warp grid is damaged - these entries were skipped, the rest of the project is open|高密度ワープのグリッドが破損しています。これらの項目は読み込まず、プロジェクトの残りは開きました
+Delete selected|選択を削除
+Layers removed from frame: {}|フレームから {} 個のレイヤーを削除
+Select drawings to delete the group|グループを削除するには描画を選択してください
+You can't delete all drawings of the layer: at least one must remain|レイヤーのすべての描画は削除できません。少なくとも1つ残してください
+Group deleted: {} drawings|グループを削除しました：描画 {} 件
+Delete group|グループを削除
+Tap again to delete the selected group|もう一度タップして選択したグループを削除
+Could not load the PNG sprite|PNG スプライトを読み込めません
+PNG sprite|PNG スプライト
+Built-in|内蔵
+Own rain|オリジナルの雨
+Load PNG|PNG を読み込む
+Replace PNG|PNG を差し替え
+Remove picture|画像を削除
+No picture yet: drops fall. Load a PNG with a transparent background|画像がないため雨粒が落ちます。透明背景の PNG を読み込んでください
+Uniform|同じ
+Random|ランダム
+Picture size, %|画像のサイズ、%
+Size spread, %|サイズのばらつき、%
+
+Loading symbols: {}%|シンボルを読み込み中: {}%
+To all frames of layer|レイヤーの全フレーム
+Whole timeline|タイムライン全体
+
+Frame layer {}|フレームレイヤー {}
+The effect group was applied to the entire frame timeline|エフェクトグループをフレーム全体のタイムラインに適用しました
+The effect group was applied to the whole frame|エフェクトグループをフレーム全体に適用しました
+
+Do not apply effects|エフェクトを適用しない
+Apply effects|エフェクトを適用
 """
 
 JA_BY_RU = r"""
+Слои кадра|フレームレイヤー
+Откройте вкладку «Кадр» между «Слои» и «Свойства». Она видна только у покадрового слоя на существующем кадре. Здесь можно менять видимость, порядок, Clip, Blend и непрозрачность изолированных слоёв кадра; общие слои трека применяются ко всем кадрам.|「レイヤー」と「プロパティ」の間にある「フレーム」タブを開きます。コマ撮りレイヤーの有効なフレームでのみ表示されます。フレーム内の独立レイヤーの表示、順序、Clip、Blend、不透明度を変更できます。トラック共通レイヤーはすべてのフレームに適用されます。
+Свой|カスタム
+Свой цвет осадков|降水のカスタムカラー
+Свой дождь|オリジナルの雨
+Загрузить PNG|PNG を読み込む
+Заменить PNG|PNG を差し替え
+Удалить картинку|画像を削除
+Картинки нет: падают капли. Загрузите PNG с прозрачным фоном|画像がないため雨粒が落ちます。透明背景の PNG を読み込んでください
+Одинаковый|同じ
+Разный|ランダム
+Размер картинки, %|画像のサイズ、%
+Разброс размера, %|サイズのばらつき、%
+средняя вкладка нижнего окна|下部パネルの中央のタブ
+нижнее окно|下部パネル
+Общие слои трека|トラックの共有レイヤー
+Они применяются к каждому кадру, локальные слои имеют приоритет|すべてのフレームに適用されます。フレーム固有のレイヤーが優先されます。
++ Общий слой трека|+ トラックの共有レイヤー
+Для слияния нужны видимые слои без деформации и обычный нижний слой|表示中で変形のないレイヤーを選択し、最下層を通常モードでクリッピングなしにしてください
+Разгруппировать|グループ解除
+Объединить вниз|下のレイヤーと結合
+Объединить слои|レイヤーを結合
+Huawei: двойное касание стилуса|Huaweiスタイラスのダブルタップ
+Включить двойное касание|ダブルタップを有効化
+Нет|なし
+Отменить|元に戻す
+Калька|オニオンスキン
+По умолчанию выключено. Срабатывает только при двух близких касаниях пера.|既定では無効です。ペンの近い2回のタップでのみ作動します。
+Копировать слои на выбранные кадры|選択したフレームにレイヤーをコピー
++ Группа эффектов|+ エフェクトグループ
+Выбрать кадры|フレームを選択
+Только этот кадр|このフレームのみ
+Применить группу|グループを適用
+Папки и копии слоёв|レイヤーフォルダーとコピー
+Добавьте слой на кадр. Включите мультивыбор, отметьте слои и нажмите «Группа». Стрелка сворачивает папку, нажатие на папку выбирает её содержимое. Зажмите строку для переименования. Тяните слой за ≡ на папку или за её пределы. Чтобы скопировать слои, сначала зажмите нужные кадры на таймлайне, затем откройте меню слоя.|フレームにレイヤーを追加します。複数選択でレイヤーを選び、グループをタップします。矢印でフォルダーを折りたたみ、フォルダーをタップして中身を選択します。行を長押しして名前を変更し、≡ をドラッグして出し入れします。コピーするには、タイムラインでコピー先のフレームを長押ししてからレイヤーメニューを開きます。
+Эффекты покадрового слоя|コマアニメーションのエフェクト
+Выберите покадровый слой и откройте «Свойства» → «Эффекты». Создайте группу эффектов и дайте ей имя. Добавляйте эффекты и настраивайте их на текущем кадре. Нажмите на имя группы, чтобы вернуться к её настройкам.|コマアニメのトラックを選び、プロパティ → エフェクトを開きます。グループを作って名前を付け、現在のフレームでエフェクトを追加、調整します。グループ名をタップすると設定に戻れます。
+Нажмите «Выбрать кадры» и по очереди зажмите нужные рисунки на таймлайне. Повторное зажатие снимает отметку. Проверьте количество и нажмите «Применить группу». Настройки общие для выбранных рисунков. Можно оставить только текущий кадр или выбрать все кадры трека.|フレームを選択をタップし、タイムラインで各作画を長押しします。再度長押しで選択を解除します。数を確認してグループを適用します。選んだ作画は設定を共有します。現在のフレームのみ、またはトラック全体にも適用できます。
+Загрузка символов: {}/{}|シンボルを読み込み中：{}/{}
+Не удалось преобразовать выделение. Проверьте размер слоя и доступную память. Пиксели сохранены.|選択範囲を変形できません。レイヤーのサイズと空きメモリを確認してください。ピクセルは変更されていません。
+
 """

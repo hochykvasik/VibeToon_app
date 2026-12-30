@@ -52,7 +52,10 @@ class CubicWarpGridTest {
         val json = ProjectJson.encode(newer)
         assertTrue(json.contains("\"version\": 3"))
         assertEquals(newer.warpGridSizes, ProjectJson.decode(json).getOrThrow().warpGridSizes)
-        assertTrue(ProjectJson.decode("{\"version\":2,\"id\":\"p\",\"warps\":[$id],\"warpGridSizes\":{\"$id\":[3,4]}}").isFailure)
-        assertTrue(ProjectJson.decode("{\"version\":3,\"id\":\"p\",\"warps\":[$id],\"warpGridSizes\":{\"$id\":[5,4]}}").isFailure)
+        // 0.9.0: версия 2 не знает размеров сетки - поле игнорируется; битый размер пропускается, проект открывается
+        assertTrue(ProjectJson.decode("{\"version\":2,\"id\":\"p\",\"warps\":[$id],\"warpGridSizes\":{\"$id\":[3,4]}}").getOrThrow().warpGridSizes.isEmpty())
+        val broken = ArrayList<String>()
+        assertTrue(ProjectJson.decode("{\"version\":3,\"id\":\"p\",\"warps\":[$id],\"warpGridSizes\":{\"$id\":[5,4]}}", broken).getOrThrow().warpGridSizes.isEmpty())
+        assertEquals(listOf(ProjectJson.NOTE_WARP_SIZES), broken)
     }
 }

@@ -8,7 +8,9 @@ enum class EffectCategory(val title: String) {
     /** 0.6.4: радиальный / линейный / волновой / сеточный повтор. */
     REPEAT("Повтор"),
     /** 0.6.4: движение по пути, отголоски кадров, квантование времени. */
-    PATH_TIME("Путь и время")
+    PATH_TIME("Путь и время"),
+    /** 0.9.0: осадки - дождь, снег, град над слоем. */
+    WEATHER("Погода")
 }
 
 /** Числовой параметр эффекта (ползунок в инспекторе). [options] - дискретный выбор (значение = индекс варианта). */
@@ -39,7 +41,10 @@ class FxDef(
  * ключи, кривые и место в цепочке сохраняются до повторного включения.
  */
 data class Effect(val type: Int, val p: List<Float>, val slot: Int = -1, val cells: Set<String>? = null, val x: List<Float> = emptyList(),
-                  val enabled: Boolean = true)
+                  val enabled: Boolean = true,
+                  /** 0.9.2: PNG-спрайт осадков (файл в проекте, assets/...); null - встроенная форма. */
+                  val sprite: String? = null,
+                  val frameGroup: String = "")
 
 object EffectMath {
     const val CHROMA = 0; const val BLUR = 1; const val COLOR = 2; const val PIXELATE = 3; const val GLOW = 4
@@ -57,6 +62,8 @@ object EffectMath {
     const val DRAW_PROGRESS = 26; const val CONTOUR_GRADIENT = 27; const val STROKE_TAPER = 28; const val EDGE_GLOW = 29; const val REPEAT = 30
     /** 0.6.4: не шейдерные эффекты (CPU): движение по пути, отголоски кадров, квантование времени. */
     const val MOVE_PATH = 31; const val FRAME_ECHO = 32; const val TIME_QUANT = 33
+    /** 0.9.0: осадки (Дождь / Снег / Град) - шейдер uMode 34, зеркало констант в [PrecipMath]. */
+    const val PRECIPITATION = 34
     /** Способы «Прогресса рисования». */
     const val REVEAL_DIRECTION = 0; const val REVEAL_CLOCK = 1; const val REVEAL_CENTER = 2; const val REVEAL_DISSOLVE = 3; const val REVEAL_LINES = 4
     val REVEAL_MODES = listOf("По направлению", "По кругу", "Из центра", "Растворение", "Сначала линии")
@@ -69,6 +76,10 @@ object EffectMath {
     const val REPEAT_MAX = 24; const val REPEAT_GRID_SIDE = 5
     /** Фигуры «Движения по пути» (те же, что у текста по пути 0.6.3). */
     val MOVE_SHAPES = listOf("Круг", "Овал", "Прямоугольник", "Прямая", "Дуга", "Свой путь")
+    /** 0.9.0: вид осадков (индекс = значение параметра) и цвет частиц. */
+    val PRECIP_MODES = listOf("Дождь", "Снег", "Град", "Свой дождь")   // 0.9.2: 3 = картинки PNG (PrecipMath.MODE_CUSTOM)
+    val PRECIP_COLORS = listOf("Белый", "Голубой", "Серый", "Свой")
+
     /** Режимы наложения внутреннего свечения (значение параметра «Режим»). */
     val GLOW_MODES = listOf("Обычный", "Экран (наложение)", "Добавление", "Умножение")
     /** Режимы полутона: монохром (цвет точек), монохром на белом, цвета рисунка, CMYK на белом, RGB на чёрном. */
@@ -188,7 +199,14 @@ object EffectMath {
             hint = "Полупрозрачный след прошлых кадров: твин и покадровая; «Тонировка» окрашивает след"),
         FxDef(TIME_QUANT, "Квантование времени", "Time Quantization", EffectCategory.PATH_TIME, listOf(
             FxParam("Кадров в секунду", 1f, 30f, 8f, whole = true), FxParam("Сдвиг фазы", 0f, 1f, 0f), FxParam("Вложенные слои", 0f, 1f, 1f, ON_OFF)),
-            hint = "Плавный твин обновляется шагами (например, 8 или 12 кадров в секунду) - фактура покадровой анимации")
+            hint = "Плавный твин обновляется шагами (например, 8 или 12 кадров в секунду) - фактура покадровой анимации"),
+        // 0.9.0: осадки. Частицы считаются по времени: пауза, протяжка и экспорт дают один и тот же кадр.
+        FxDef(PRECIPITATION, "Осадки", "Rain · Snow · Hail", EffectCategory.WEATHER, listOf(
+            FxParam("Тип осадков", 0f, 3f, 0f, PRECIP_MODES), FxParam("Скорость, %", 0f, 100f, 57f),
+            FxParam("Количество, %", 0f, 100f, 60f), FxParam("Длина, %", 0f, 100f, 25f),
+            FxParam("Ветер, °", -60f, 60f, 10f), FxParam("Непрозрачность, %", 0f, 100f, 80f),
+            FxParam("Зерно", 0f, 999f, 0f, whole = true), FxParam("Цвет", 0f, 3f, 1f, PRECIP_COLORS)),
+            hint = "Дождь, снег или град над слоем: скорость, количество, длина и ветер. Пауза и протяжка дают тот же кадр, что и экспорт")
     )
 
     /**
@@ -304,7 +322,12 @@ object EffectMath {
             FloatArray(RECORD).also { r ->
                 r[0] = e.type.toFloat()
                 for (i in 0 until 8) r[1 + i] = e.p.getOrElse(i) { 0f }
-                for (i in 0 until EXTRA) r[10 + i] = e.x.getOrElse(i) { 0f }   // 0.7.3: расширение (сторона, свои цвета)
+                for (i in 0 until EXTRA) r[10 + i] = e.x.getOrElse(i) { 0f }
+                // 0.9.2: осадки - своя раскладка x4..x7 (ключ картинки, «Разный размер», разброс, размер); контур - свои цвета
+                if (e.type == PRECIPITATION) {
+                    r[14] = if (PrecipStyle.mode(e) == PrecipMath.MODE_CUSTOM && e.sprite != null) PrecipSprite.toFloat(PrecipSprite.key(e.sprite)) else 0f
+                    if (PrecipStyle.mode(e) == PrecipMath.MODE_CUSTOM) r[17] = PrecipStyle.sizePct(e)
+                }
                 r[9] = when {
                     e.type == LINE_BOIL -> boilTime(timeSec, e.p.getOrElse(2) { 8f }, e.p.getOrElse(4) { 0f })
                     // 0.6.4: время нужно только бегущему блику / переливу - иначе запись статична и кэш эффекта живёт весь Play
@@ -323,7 +346,7 @@ object EffectMath {
      */
     fun usesTime(type: Int): Boolean = type == WAVE || type == NOISE || type == SHAKE || type == RGB_SPLIT ||
         type == PULSE || type == DISPLACE || type == LINE_BOIL ||
-        type == CONTOUR_GRADIENT || type == EDGE_GLOW   // 0.6.4: время в записи - только при скорости/блике (records)
+        type == CONTOUR_GRADIENT || type == EDGE_GLOW || type == PRECIPITATION   // 0.9.0: осадки движутся со временем; 0.6.4: время в записи - только при скорости/блике (records)
 
     /**
      * Спринт 35: время записи Line Boil, приведённое к началу шага дрожания (и к кругу вариантов). Внутри шага запись

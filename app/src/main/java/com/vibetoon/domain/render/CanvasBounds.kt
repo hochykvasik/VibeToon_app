@@ -75,6 +75,17 @@ object CanvasBounds {
     /** В текущей сцене есть камера для оверлея: слой «Камера» есть, не выключен глазом и виден в сцене кадра. */
     fun cameraPresent(cameraId: Int, hiddenByEye: Boolean, inScene: Boolean): Boolean = cameraId >= 0 && !hiddenByEye && inScene
 
+    /**
+     * 0.9.0: затемнение объектов вне холста во время рисования (по умолчанию вкл., настройка в «Действиях»).
+     * Без слоя «Камера»; при видимом оверлее камеры не дублируется. Касания не перехватывает.
+     */
+    const val PREF_PAINT_DIM = "paint_outside_dim"
+    /** Альфа затемнения вне холста при рисовании. */
+    const val PAINT_DIM_ALPHA = 0.4f
+
+    fun paintDimShown(setting: Boolean, painting: Boolean, cameraOverlay: Boolean): Boolean =
+        setting && painting && !cameraOverlay
+
     /** Альфа серого за кадром камеры: 0 - затемнение выключено (рамка остаётся). */
     fun outsideAlpha(dimSetting: Boolean): Float = if (dimSetting) OUTSIDE_ALPHA else 0f
 

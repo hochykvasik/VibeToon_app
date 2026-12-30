@@ -16,11 +16,22 @@ class GroupAnchorProjectTest {
         assertEquals(anchors, ProjectJson.decode(text).getOrThrow().groupDeformationAnchors)
         assertEquals(anchors, ProjectJson.decode(ProjectJson.encode(ProjectJson.decode(text).getOrThrow())).getOrThrow().groupDeformationAnchors)
     }
-    @Test fun corruptAndVersionMismatchedAnchorsAreRejectedNotDropped() {
-        for (body in listOf("{\"17\":[0,0,0,5]}", "{\"17\":[0,0,1]}", "{\"-1\":[0,0,1,1]}", "{\"17\":[0,0,1e300,1]}", "[]")) {
-            assertTrue(ProjectJson.decode("{\"version\":2,\"id\":\"p\",\"groupDeformationAnchors\":$body}").isFailure)
+    @Test fun corruptAnchorsAreSkippedWithNoteAndProjectStillOpens() {
+        // 0.9.0: повреждённая область не отменяет импорт проекта; пропуск попадает в примечания импорта
+        for (body in listOf("{\"17\":[0,0,0,5]}", "{\"17\":[0,0,1]}", "{\"-1\":[0,0,1,1]}", "{\"17\":[0,0,1e300,1]}")) {
+            val notes = ArrayList<String>()
+            val r = ProjectJson.decode("{\"version\":2,\"id\":\"p\",\"groupDeformationAnchors\":$body}", notes)
+            assertTrue(body, r.isSuccess)
+            assertTrue(body, r.getOrThrow().groupDeformationAnchors.isEmpty())
+            assertEquals(listOf(ProjectJson.NOTE_ANCHORS), notes)
         }
-        assertTrue(ProjectJson.decode("{\"version\":1,\"id\":\"p\",\"groupDeformationAnchors\":{\"17\":[0,0,1,1]}}").isFailure)
+        val notArray = ArrayList<String>()
+        assertTrue(ProjectJson.decode("""{"version":2,"id":"p","groupDeformationAnchors":[]}""", notArray).isSuccess)
+        assertEquals(listOf(ProjectJson.NOTE_ANCHORS), notArray)
+        // версия 1 не содержит этого поля: секция не читается и не считается повреждённой
+        val old = ArrayList<String>()
+        assertTrue(ProjectJson.decode("{\"version\":1,\"id\":\"p\",\"groupDeformationAnchors\":{\"17\":[0,0,1,1]}}", old).isSuccess)
+        assertEquals(listOf(ProjectJson.NOTE_ANCHORS), old)
         try { ProjectJson.encode(ProjectData(meta, groupDeformationAnchors = mapOf(1 to GroupDeformationAnchor(0f, 0f, Float.NaN, 2f)))); fail() } catch (_: IllegalArgumentException) { }
     }
 }
