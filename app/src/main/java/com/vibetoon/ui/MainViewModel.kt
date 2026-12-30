@@ -8581,7 +8581,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 if (RenderNative.pendingUploadBytes() > 0 && tries < 40) {   // ещё в очереди загрузки
-                    kotlinx.coroutines.verifyingPoses[key] = id
+                    verifyingPoses[key] = id
                     delay(50)
                     if (verifyingPoses[key] == id) verifyFormTexture(key, id, tries + 1)
                     return@launch
