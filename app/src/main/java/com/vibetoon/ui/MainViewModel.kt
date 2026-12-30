@@ -14600,6 +14600,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Ластик: кисть на время штриха становится ластиком и возвращается после него. Пипетка: касание берёт цвет с холста
      * в кисть и штрих не начинается - тогда возвращается false.
      */
+    fun huaweiStylusDoubleTap() {
+        when (runCatching { stylusPrefs().getInt("huawei_pen_double_tap_action", 0) }.getOrDefault(0)) {
+            1 -> undo(); 2 -> redo(); 3 -> toggleOnion()
+        }
+    }
+
     fun stylusStart(eraserEnd: Boolean, barrel: Boolean, x: Float, y: Float): Boolean {
         val prefs = runCatching { stylusPrefs() }.getOrNull()
         val action = com.vibetoon.domain.input.StylusButtons.Action.of(
