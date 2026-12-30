@@ -15,9 +15,17 @@ object ExpandedSelectionMove {
     data class Plan(val width: Int, val height: Int, val left: Int, val top: Int, val estimatedCpuBytes: Long)
 
     /** РќРµ РІС‹РґРµР»СЏРµС‚ РїРёРєСЃРµР»СЊРЅС‹Рµ Р±СѓС„РµСЂС‹. Р‘СЋРґР¶РµС‚ вЂ” РґРѕСЃС‚СѓРїРЅС‹Р№ Р·Р°РїР°СЃ CPU, РЅРµ СЂР°Р·РјРµСЂ РІСЃРµР№ РєСѓС‡Рё. */
-    fun plan(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? {
+    fun plan(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? =
+        planInternal(width, height, selection, dx, dy, cpuBudgetBytes, MAX_SIDE, MAX_PIXELS)
+
+    /** Expanded path used by the editor when the source texture is allowed to grow to 4096 px / 16 Mp. */
+    fun planExpanded(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? =
+        planInternal(width, height, selection, dx, dy, cpuBudgetBytes, EXPANDED_MAX_SIDE, EXPANDED_MAX_PIXELS)
+
+    private fun planInternal(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long,
+                             maxSide: Int, maxPixels: Long): Plan? {
         val pixels = width.toLong() * height.toLong()
-        if (width <= 0 || height <= 0 || pixels > EXPANDED_MAX_PIXELS || pixels > selection.size.toLong() ||
+        if (width <= 0 || height <= 0 || pixels > maxPixels || pixels > selection.size.toLong() ||
             (dx == 0 && dy == 0) || cpuBudgetBytes < 0) return null
         val b = RasterMath.bounds(selection, width, height) ?: return null
         val left = minOf(0L, b.x.toLong() + dx)
@@ -25,7 +33,7 @@ object ExpandedSelectionMove {
         val right = maxOf(width.toLong(), b.x.toLong() + b.w + dx)
         val bottom = maxOf(height.toLong(), b.y.toLong() + b.h + dy)
         val w = right - left; val h = bottom - top
-        if (w <= 0 || h <= 0 || w > EXPANDED_MAX_SIDE || h > EXPANDED_MAX_SIDE || w * h > EXPANDED_MAX_PIXELS) return null
+        if (w <= 0 || h <= 0 || w > maxSide || h > maxSide || w * h > maxPixels) return null
         // Р”Рѕ/РїРѕСЃР»Рµ, РјР°СЃРєРё, РѕР±Р»Р°СЃС‚СЊ РїР°С‚С‡Р°, РІСЂРµРјРµРЅРЅР°СЏ РєРѕРїРёСЏ JNI Рё Р·Р°РїР°СЃ РЅР° РІСЃРїРѕРјРѕРіР°С‚РµР»СЊРЅС‹Рµ РѕР±СЉРµРєС‚С‹.
         val estimated = pixels * 9L + w * h * 22L + CPU_RESERVE
         if (estimated > cpuBudgetBytes) return null
@@ -38,12 +46,22 @@ object ExpandedSelectionMove {
     )
 
     /** null РѕР·РЅР°С‡Р°РµС‚ РЅРµРїРѕРґРґРµСЂР¶РёРІР°РµРјС‹Рµ СЂР°Р·РјРµСЂС‹, РЅРµРІРµСЂРЅС‹Рµ РґР°РЅРЅС‹Рµ, РїСѓСЃС‚РѕРµ РІС‹РґРµР»РµРЅРёРµ РёР»Рё РЅСѓР»РµРІРѕР№ СЃРґРІРёРі. */
-    fun prepare(rgba: ByteArray, offset: Int, width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Result? {
+    fun prepare(rgba: ByteArray, offset: Int, width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Result? =
+        prepareInternal(rgba, offset, width, height, selection, dx, dy, cpuBudgetBytes, expanded = false)
+
+    /** Expanded editor path. The legacy prepare contract intentionally keeps the 2048/4 Mp guard. */
+    fun prepareExpanded(rgba: ByteArray, offset: Int, width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Result? =
+        prepareInternal(rgba, offset, width, height, selection, dx, dy, cpuBudgetBytes, expanded = true)
+
+    private fun prepareInternal(rgba: ByteArray, offset: Int, width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int,
+                                cpuBudgetBytes: Long, expanded: Boolean): Result? {
         val pixels = width.toLong() * height.toLong()
-        if (width <= 0 || height <= 0 || pixels > EXPANDED_MAX_PIXELS || offset < 0 ||
+        val maxPixels = if (expanded) EXPANDED_MAX_PIXELS else MAX_PIXELS
+        if (width <= 0 || height <= 0 || pixels > maxPixels || offset < 0 ||
             pixels > selection.size.toLong() || offset.toLong() + pixels * 4 > rgba.size.toLong() ||
             (dx == 0 && dy == 0)) return null
-        val plan = plan(width, height, selection, dx, dy, cpuBudgetBytes) ?: return null
+        val plan = (if (expanded) planExpanded(width, height, selection, dx, dy, cpuBudgetBytes)
+        else plan(width, height, selection, dx, dy, cpuBudgetBytes)) ?: return null
         val nw = plan.width; val nh = plan.height
         val ox = -plan.left; val oy = -plan.top
         val padded = ByteArray(nw * nh * 4)
