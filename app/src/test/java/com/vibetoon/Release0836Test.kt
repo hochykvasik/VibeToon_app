@@ -232,6 +232,14 @@ class Release0836Test {
         assertEquals(800f - 800f * PortraitPanels.SHEET_HALF, PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_HALF), 0.01f)
         assertTrue(PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_EXPANDED) >= PortraitPanels.TOP_BAR_DP)
         assertTrue(PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_COLLAPSED) > PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_HALF))
+        // Поднятый таймлайн (нижний inset 200dp): доля листа считается от доступной высоты 600dp -
+        // свёрнутый лист остаётся НАД таймлайном, а не уезжает под него целиком. MIN_PANEL_DP=300 > 600*0.30,
+        // поэтому панель = 300 и top = 600-300 = 300 (без inset было бы 800-300=500: низ листа ушёл бы под таймлайн).
+        val topWithTimeline = PortraitPanels.sheetTopDp(800f, PortraitPanels.SHEET_COLLAPSED, 200f)
+        assertEquals(300f, topWithTimeline, 0.01f)
+        assertTrue("низ листа - ровно над таймлайном", topWithTimeline + 300f <= 800f - 200f + 0.01f)
+        // Большой экран: доля работает без упора в минимум (avail=1800, panel=1800*0.5=900, top=900).
+        assertEquals(900f, PortraitPanels.sheetTopDp(2000f, PortraitPanels.SHEET_HALF, 200f), 0.01f)
     }
 
     @Test fun canvasTapNoLongerClosesPortraitSheet() {

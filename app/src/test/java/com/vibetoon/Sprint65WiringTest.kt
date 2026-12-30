@@ -79,4 +79,26 @@ class Sprint65WiringTest {
         val t = text("src/main/java/com/vibetoon/data/TextRenderer.kt")
         assertTrue(t.contains("TextSizing.size(sizePx, MIN_SIZE, MAX_SIZE)") && t.contains("TextSizing.bitmap(totalW, totalH, MAX_SIDE)"))
     }
+
+    @Test fun celSaveFillAndThumbsArePinnedToCurrentFrame() {
+        // Fill не стартует и не читает барьер, пока Transform/перенос меняет текстуры, и сверяет снимок владельца кадра.
+        val fill = body(vm, "private fun fillAt(")
+        assertTrue(fill.contains("if (_selectionExtractBusy.value || movePending != null)"))
+        assertTrue(fill.contains("ownerFilesAtTap"))
+        assertTrue(fill.contains("rid !in celLoading"))
+        // Transform симметрично не стартует посреди заливки.
+        assertTrue(body(vm, "private fun moveSelectionExpanded(").contains("if (rasterBusy)"))
+        // Cel-слот на сохранении пинится: ни syncCelLayers, ни загрузка не перезагружают его чужим файлом посреди чтения в файл.
+        assertTrue(body(vm, "private fun syncCelLayers(").contains("rid in savingCels"))
+        assertTrue(body(vm, "private fun loadCelLayer(").contains("rid in savingCels"))
+        assertTrue(body(vm, "private suspend fun writePaintedLayer(").contains("cel-slot-not-current"))
+        assertTrue(body(vm, "private suspend fun flushPaintSaves(").contains("if (pins.isNotEmpty()) syncCelLayers()"))
+        // Cel-правка освежает живую миниатюру; снимок чужой текстуры слота не кладётся под ключ этого файла.
+        assertTrue(body(vm, "private fun commitRaster(").contains("if (id in celFiles) invalidateThumb(id)"))
+        assertTrue(body(vm, "fun requestThumb(").contains("celRenderFiles[id] != shownRel"))
+        // Мутация стека кадра инвалидирует миниатюры затронутых файлов.
+        assertTrue(body(vm, "private fun editCelStack(").contains("liveCellThumbs.remove(pth.absolutePath)"))
+        // Нижний лист считается от доступной высоты (минус таймлайн): не уезжает под таймлайн при его подъёме.
+        assertTrue(text("src/main/java/com/vibetoon/ui/shell/EditorShell.kt").contains("sheetTopDp(maxHdp, sheetFrac, timelineBudget.value)"))
+    }
 }
