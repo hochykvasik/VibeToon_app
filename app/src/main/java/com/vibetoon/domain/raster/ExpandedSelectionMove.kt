@@ -20,7 +20,7 @@ object ExpandedSelectionMove {
 
     /** Expanded path used by the editor when the source texture is allowed to grow to 4096 px / 16 Mp. */
     fun planExpanded(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long = DEFAULT_CPU_BUDGET): Plan? =
-        planInternal(width, height, selection, dx, dy, cpuBudgetBytes, EXPANDED_MAX_SIDE, EXPANDED_MAX_PIXELS)
+        planInternal(width, height, selection, dx, dy, cpuBudgetBytes, EXPANDED_MAX_SIDE, EXPANDED_MAX_PIXELS.toLong())
 
     private fun planInternal(width: Int, height: Int, selection: ByteArray, dx: Int, dy: Int, cpuBudgetBytes: Long,
                              maxSide: Int, maxPixels: Long): Plan? {
