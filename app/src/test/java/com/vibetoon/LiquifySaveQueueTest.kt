@@ -15,6 +15,12 @@ class LiquifySaveQueueTest {
     private val target = LiquifySaveQueue.Target("project-a", 100001, "assets/frame-a.png")
     private val pixels = intArrayOf(0xFF102030.toInt(), 0x80402010.toInt(), 0, -1)
 
+    // При восстановлении стека корутина может пробросить копию с исходным исключением в cause.
+    private fun assertPropagated(expected: Throwable, actual: Throwable) {
+        assertEquals(expected.message, actual.message)
+        assertTrue(actual === expected || actual.cause === expected)
+    }
+
     @Test fun queuedAndReturnedPixelsCannotMutateTheSnapshot() {
         val queue = LiquifySaveQueue()
         val input = pixels.copyOf()
@@ -77,7 +83,7 @@ class LiquifySaveQueueTest {
         try {
             PaintSaveBarrier.save(paint = { queue.flush(target.projectId) { throw cancelled } }, metadata = { metadataWrites++ })
             fail("Cancellation must propagate")
-        } catch (actual: CancellationException) { assertSame(cancelled, actual) }
+        } catch (actual: CancellationException) { assertPropagated(cancelled, actual) }
         assertSame(snapshot, queue.latest(target))
         assertEquals(0, metadataWrites)
     }
@@ -107,7 +113,7 @@ class LiquifySaveQueueTest {
                 }
             }, metadata = { metadataWrites++ })
             fail("Writer failure must propagate")
-        } catch (actual: IOException) { assertSame(failure, actual) }
+        } catch (actual: IOException) { assertPropagated(failure, actual) }
         val retry = queue.latest(target)!!
         assertTrue(retry.revision > writing.revision)
         assertArrayEquals(intArrayOf(73), retry.copyPixels())
@@ -315,7 +321,7 @@ class LiquifySaveQueueTest {
                 true
             }
             fail("Cancellation must propagate")
-        } catch (actual: CancellationException) { assertSame(cancellation, actual) }
+        } catch (actual: CancellationException) { assertPropagated(cancellation, actual) }
         assertEquals(listOf(first.revision, second.revision), attempted)
         assertNull(queue.latest(target))
         assertSame(second, queue.latest(secondTarget))
