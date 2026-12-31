@@ -88,6 +88,19 @@ class CellCachePolicyTest {
         assertEquals(before, CellCacheKey("/p/cell_1.png", 1000L, 5000L))
     }
 
+    @Test fun prefetchWindowIndicesAroundPlayhead() {
+        // активный индекс 2 из 6: ближайшие первыми, по направлению и против по очереди; активный исключён
+        assertEquals(listOf(3, 1, 4), CellCachePolicy.windowIndices(6, 2, 1, 2, 1, false))
+        assertEquals(listOf(1, 3, 0), CellCachePolicy.windowIndices(6, 2, -1, 2, 1, false))
+        assertEquals(listOf(3, 4), CellCachePolicy.windowIndices(6, 2, 1, 2, 0, false))
+        assertEquals(emptyList<Int>(), CellCachePolicy.windowIndices(6, 2, 1, 0, 0, false))
+        assertEquals(emptyList<Int>(), CellCachePolicy.windowIndices(1, 0, 1, 3, 3, false))
+        assertEquals(emptyList<Int>(), CellCachePolicy.windowIndices(6, 9, 1, 2, 2, false))
+        // цикл: за последним - первый; окно больше числа рисунков - каждый индекс один раз
+        assertEquals(listOf(0, 4, 1), CellCachePolicy.windowIndices(6, 5, 1, 2, 1, true))
+        assertEquals(listOf(1, 3, 2), CellCachePolicy.windowIndices(4, 0, 1, 10, 10, true))
+    }
+
     @Test fun videoThreadsAndPreviewSize() {
         assertEquals(1, VideoDecodePolicy.threads(4))
         assertEquals(2, VideoDecodePolicy.threads(8))
