@@ -163,7 +163,7 @@ class Release0822Test {
         val md = between(vm, "    private fun markDirty() {", "    /** Спринт 63:")
         assertTrue(md.contains("PaintAutosave.shouldWait(stroker != null || vecLayer >= 0, stylusDown, waited)"))
         assertTrue(md.contains("saveNow()"))
-        val inv = between(vm, "    private fun invalidateThumb(id: Int) {", "    /** 0.5.9: время последнего шага протяжки")
+        val inv = between(vm, "    private fun invalidateThumb(id: Int, snap: Boolean = true) {", "    /** 0.5.9: время последнего шага протяжки")
         assertTrue(inv.contains("thumbJobs.remove(id)?.cancel()"))
     }
 

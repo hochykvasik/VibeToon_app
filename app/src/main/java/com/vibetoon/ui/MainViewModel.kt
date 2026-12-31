@@ -20053,10 +20053,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun requestThumb(id: Int) {
         if (thumbs.containsKey(id) || (id >= BONE_ID_BASE && id !in celRenderFiles)) return
-        // Живая миниатюра cel-файла уже есть: отдаём её без GL-снимка - смена кадра миниатюру не трогает
-        celFiles[id]?.second?.let { rel ->
+        // Живая миниатюра показанного файла уже есть: отдаём её без GL-снимка - смена кадра миниатюру не переснимает.
+        // После мутации invalidateThumb(snap = true) эту запись заранее удаляет, поэтому снимок всё равно свежий.
+        val liveRel = celFiles[id]?.second ?: cellShown[id]
+        if (liveRel != null) {
             val pid0 = projectId
-            if (pid0 != null) liveCellThumbs.get(projects.fileOf(pid0, rel).absolutePath)?.let { thumbs[id] = it; return }
+            if (pid0 != null) liveCellThumbs.get(projects.fileOf(pid0, liveRel).absolutePath)?.let { thumbs[id] = it; return }
         }
         if (!thumbPending.add(id)) return
         val view = RenderHost.view ?: run { thumbPending.remove(id); return }
@@ -20114,6 +20116,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Содержимое слоя изменилось (текст, Liquify): миниатюра пересоздаётся. */
     private fun invalidateThumb(id: Int, snap: Boolean = true) {
         liqGen.merge(id, 1L) { a, b -> a + b }   // 0.5.3: содержимое слоя изменилось - буфер Liquify этого слоя устарел
+        if (snap) {
+            // Мутация: живая миниатюра файла этого слоя устарела - иначе requestThumb() вернул бы её без снимка.
+            val rel = celFiles[id]?.second ?: cellShown[id]
+            val pidNow = projectId
+            if (rel != null && pidNow != null) liveCellThumbs.remove(projects.fileOf(pidNow, rel).absolutePath)
+        }
         // спринт 54: во время Play (смена рисунков покадровки каждый кадр) миниатюра и рамка не пересчитываются -
         // это GL-чтения посреди проигрывания (микрофризы); всё отложенное обновится на паузе
         if (_playing.value) { dropBox(id); if (snap) staleAfterPlay += id; return }
