@@ -102,6 +102,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -438,6 +439,10 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 // Нижний лист получает отдельный бюджет. При открытом таймлайне его низ находится выше
                 // таймлайна, поэтому активная строка и ещё 2-3 строки не перекрываются оверлеем листа.
                 val timelineBudget = if (timelineOpen && !full) timelineH else 0.dp
+                // Полоса хвата таймлайна отрисована оверлеем (18dp) над верхней границей панели: в портрете
+                // под ней - строка инструментов и низ нижнего листа. Резерв отдельной полосы, чтобы хват
+                // не накрывал кнопки строки/листа (устройство: телефонный портрет).
+                val gripReserve = if (timelineOpen && !full) com.vibetoon.domain.ui.EditorLayout.TIMELINE_GRIP_DP.dp else 0.dp
                 // выбор инструмента - один для колонки у края и для строки под холстом (телефон в портрете)
                 val pickTool: (ToolId) -> Unit = pick@{ t ->
                     val again = tool == t.name && !boneMode && !mesh
@@ -470,7 +475,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {   // спринт 42: непрозрачно поверх GL-поверхности
                             TopBar(
                                 vm, wide, spec.compactHeader, onBack, add, onExport,
-                                rightOpen = rightOpen, onToggleRight = { rightOpen = !rightOpen },
+                                rightOpen = rightOpen, onToggleRight = { if (rightOpen) rightOpen = false else { layersCompact = false; rightOpen = true } },
                                 onSettings = { showSettings = true }, onFullscreen = ::toggleFullscreen,
                                 modes = !tallScreen,   // на низком экране режимы живут в верхней строке
                                 mesh = mesh, onMesh = { mesh = it }
@@ -714,8 +719,14 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                         }
                                     }
                                 }
-                                // 0.4.0: при рисовании поверх холста строка состояния - над нижней панелью и ползунками
-                                val statusBottom = if (drawOn) com.vibetoon.domain.ui.CleanDrawLayout.of(maxWdp, maxHdp, drawSimple).bottomReserveDp + 6f else 6f
+                                // 0.4.0: при рисовании поверх холста строка состояния - над нижней панелью и ползунками.
+                                // Хват таймлайна (TIMELINE_GRIP_DP, zIndex 100) рисуется ПОСЛЕДНИМ в родительском Box
+                                // поверх низа холста: плашка состояния не должна уходить под него (иначе подсказка
+                                // «слой не загружен» читалась сквозь хват таймлайна).
+                                val statusBottom = maxOf(
+                                    if (drawOn) com.vibetoon.domain.ui.CleanDrawLayout.of(maxWdp, maxHdp, drawSimple).bottomReserveDp + 6f else 6f,
+                                    if (timelineOpen && !full) com.vibetoon.domain.ui.EditorLayout.TIMELINE_GRIP_DP + 6f else 0f
+                                )
                                 Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = statusBottom.dp)) {
                                     StatusLine(vm)
                                 }
@@ -737,13 +748,13 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 enter = com.vibetoon.ui.motion.Motions.barEnter(fromTop = false),
                                 exit = com.vibetoon.ui.motion.Motions.barExit(toTop = false)
                             ) {
-                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {
+                                Box(Modifier.fillMaxWidth().padding(bottom = gripReserve).background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {
                                     // первой - кнопка панели «Слои / свойства / референс» (на телефоне панель выезжает поверх холста и сворачивается)
                                     // 0.8.33: «Слои» открывают компактную панель (миниатюры), из неё - полная; свой хват и сворачивание строки
                                     BottomToolStrip(listOf(RailItem(Icons.Default.Layers, "Слои", rightOpen, dividerAfter = true) { if (!rightOpen) { layersCompact = true; rightOpen = true } else rightOpen = false }) +
                                         railItems(tool, boneMode, mesh, boneToolNow, meshToolNow, vm, pickTool), spec,
                                         open = stripOpen, heightDp = stripDp, onToggle = { stripOpen = !stripOpen }, onHeight = { stripDp = it },
-                                        iconsOnly = com.vibetoon.domain.ui.PortraitPanels.iconsOnly(maxWdp, spec.toolbarBottom))
+                                        iconsOnly = false)   // подписи под значками - всегда (строка листается по горизонтали); иконки без подписей - только свёрнутая строка
                                 }
                             }
                             // хват на верхней границе таймлайна: тянуть вверх/вниз - меняет высоту панели
@@ -787,29 +798,6 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                             ) }
                         }
                     }
-                    // Keep the timeline grip outside the side-panel subtree. This gives it its own hit target
-                    // without covering functional controls inside Layers or Properties.
-                    if (timelineOpen && !full) {
-                        val density = androidx.compose.ui.platform.LocalDensity.current
-                        Box(
-                            Modifier.align(Alignment.BottomCenter).padding(bottom = timelineH).fillMaxWidth().height(18.dp)
-                                .zIndex(100f).background(MaterialTheme.colorScheme.surface)
-                                .pointerInput(Unit) {
-                                    detectVerticalDragGestures(
-                                        onDragStart = { tlDragging.value = true },
-                                        onDragEnd = { tlDragging.value = false },
-                                        onDragCancel = { tlDragging.value = false }
-                                    ) { change, dy ->
-                                        change.consume()
-                                        val cur = if (userTimelineDp > 0f) userTimelineDp else timelineH.value
-                                        userTimelineDp = (cur - dy / density.density).coerceIn(tlRange.start, tlRange.endInclusive)
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline))
-                        }
-                    }
                     }
                 }
                 // телефон и планшет в портрете: панель снизу во всю ширину с ручкой высоты (PortraitPanels), верх холста виден
@@ -819,16 +807,18 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     Modifier.fillMaxSize().padding(top = 48.dp).pointerInput(Unit) { detectTapGestures { rightOpen = false } }
                 )
                 var sheetFrac by remember { mutableStateOf(com.vibetoon.domain.ui.PortraitPanels.SHEET_HALF) }
-                val sheetTop = if (portraitSheet) com.vibetoon.domain.ui.PortraitPanels.sheetTopDp(maxHdp, sheetFrac)
+                val sheetTop = if (portraitSheet) com.vibetoon.domain.ui.PortraitPanels.sheetTopDp(maxHdp, sheetFrac, timelineBudget.value)
                     else com.vibetoon.domain.ui.PortraitPanels.sidePanelTopDp(maxHdp, portraitSheet)
                 if (phone || portraitSheet) androidx.compose.animation.AnimatedVisibility(
                     visible = rightOpen && !full && !layersCompact,
                     modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                        .padding(top = sheetTop.dp, bottom = timelineBudget),
+                        .padding(top = sheetTop.dp, bottom = timelineBudget + gripReserve).clipToBounds(),
                     enter = if (portraitSheet) androidx.compose.animation.slideInVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelEnter(fromEnd = !leftHanded),
                     exit = if (portraitSheet) androidx.compose.animation.slideOutVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
                 ) {
-                    Surface(shadowElevation = 12.dp, tonalElevation = 3.dp,
+                    Surface(
+                        modifier = if (portraitSheet) Modifier.height((maxHdp - sheetTop - timelineBudget.value - gripReserve.value).coerceAtLeast(0f).dp) else Modifier,
+                        shadowElevation = 12.dp, tonalElevation = 3.dp,
                         // 0.8.36 / 0.8.39: нижнее и боковое окна - спокойное матовое стекло (BOTTOM_INSPECTOR / SIDE_PANEL)
                         color = if (portraitSheet) glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.BOTTOM_INSPECTOR) else glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.SIDE_PANEL),
                         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -849,9 +839,35 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 if (phone && rightOpen && !full && layersCompact) CompactLayersColumn(
                     vm, onFull = { layersCompact = false }, onClose = { rightOpen = false },
                     modifier = Modifier.align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                        .padding(top = sheetTop.dp, bottom = timelineBudget + 8.dp, start = 4.dp, end = 4.dp)
+                        .padding(top = sheetTop.dp, bottom = timelineBudget + gripReserve + 8.dp, start = 4.dp, end = 4.dp)
                         .width(com.vibetoon.domain.ui.PortraitPanels.COMPACT_DP.dp).fillMaxHeight()
                 )
+                // Хват таймлайна - ПОСЛЕДНИМ в родительском Box: лист Layers/Properties рисуется раньше и не может
+                // ни перекрыть полосу хвата, ни перехватить его pointerInput (zIndex внутри вложенного Box с листом не сравнивался).
+                if (timelineOpen && !full) {
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val gripSidePad = if (sideOpen) (if (wide) 320.dp else 236.dp) else 0.dp
+                    Box(
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = timelineH, start = if (sideOpen && !sideAtRight) gripSidePad else 0.dp, end = if (sideOpen && sideAtRight) gripSidePad else 0.dp)
+                            .fillMaxWidth().height(18.dp)
+                            .zIndex(100f).background(MaterialTheme.colorScheme.surface)
+                            .pointerInput(Unit) {
+                                detectVerticalDragGestures(
+                                    onDragStart = { tlDragging.value = true },
+                                    onDragEnd = { tlDragging.value = false },
+                                    onDragCancel = { tlDragging.value = false }
+                                ) { change, dy ->
+                                    change.consume()
+                                    val cur = if (userTimelineDp > 0f) userTimelineDp else timelineH.value
+                                    userTimelineDp = (cur - dy / density.density).coerceIn(tlRange.start, tlRange.endInclusive)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline))
+                    }
+                }
                 // 0.8.33: открепленное окно «Слои» - поверх редактора, выделение слоёв то же
                 if (layersDetached && !full) FloatingLayersWindow(
                     vm, add, maxWdp, maxHdp, layersFrame ?: com.vibetoon.domain.ui.FloatPanel.initial(maxWdp, maxHdp, leftHanded),
@@ -2242,7 +2258,7 @@ private fun LeftToolbar(
 @Composable
 private fun BottomToolStrip(
     items: List<RailItem>, spec: com.vibetoon.domain.ui.EditorLayout.Spec,
-    /** 0.8.33: своё сворачивание и своя высота (1-2 ряда), независимо от таймлайна; узкий портрет - только значки. */
+    /** 0.8.33: своё сворачивание и своя высота (1-2 ряда), независимо от таймлайна; подписи под значками всегда (строка листается). */
     open: Boolean = true, heightDp: Float = 0f, onToggle: () -> Unit = {}, onHeight: (Float) -> Unit = {}, iconsOnly: Boolean = false
 ) {
     val pp = com.vibetoon.domain.ui.PortraitPanels
@@ -2272,7 +2288,7 @@ private fun BottomToolStrip(
                             // разделитель групп остаётся между теми же кнопками и в зеркальном порядке
                             val divBefore = spec.toolsAtEnd && it.dividerAfter && i > range.first
                             if (divBefore) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
-                            Box(Modifier.width(if (iconsOnly) 44.dp else 56.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick, iconsOnly = iconsOnly) }
+                            Box(Modifier.width(if (iconsOnly) 44.dp else 68.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick, iconsOnly = iconsOnly) }
                             if (!spec.toolsAtEnd && it.dividerAfter) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
                         }
                     }
@@ -2427,8 +2443,7 @@ private fun CompactLayersColumn(vm: MainViewModel, onFull: () -> Unit, onClose: 
                         ) {
                             val thumb = vm.thumbs[id]
                             if (!r.isGroup) androidx.compose.runtime.LaunchedEffect(id, thumb) {
-                                var tries = 0
-                                while (vm.thumbs[id] == null && tries < 40) { vm.requestThumb(id); kotlinx.coroutines.delay(800); tries++ }
+                                if (vm.thumbs[id] == null) vm.requestThumb(id)
                             }
                             if (thumb != null && !r.isGroup) androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                             else Icon(if (r.isGroup) Icons.Default.Folder else Icons.Default.Layers, null, Modifier.size(18.dp))
@@ -2716,8 +2731,7 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                             val type = vm.layerType(l.id)
                             val thumb = vm.thumbs[l.id]
                             if (!r.isGroup) androidx.compose.runtime.LaunchedEffect(l.id, thumb) {
-                                var tries = 0
-                                while (vm.thumbs[l.id] == null && tries < 40) { vm.requestThumb(l.id); kotlinx.coroutines.delay(800); tries++ }
+                                if (vm.thumbs[l.id] == null) vm.requestThumb(l.id)
                             }
                             if (thumb != null) androidx.compose.foundation.Image(
                                 thumb, com.vibetoon.ui.i18n.L(type), modifier = Modifier.fillMaxSize().thumbnailChecker(com.vibetoon.ui.theme.LocalAppSettings.current?.checkerThumbnails == true), contentScale = androidx.compose.ui.layout.ContentScale.Fit
@@ -3358,8 +3372,7 @@ private fun BoneInspector(vm: MainViewModel, bone: com.vibetoon.domain.project.B
                     .thumbnailChecker(checker), contentAlignment = Alignment.Center) {
                     val thumb = vm.thumbs[layer.id]
                     if (!layer.isGroup) androidx.compose.runtime.LaunchedEffect(layer.id, thumb) {
-                        var tries = 0
-                        while (vm.thumbs[layer.id] == null && tries < 40) { vm.requestThumb(layer.id); kotlinx.coroutines.delay(800); tries++ }
+                        if (vm.thumbs[layer.id] == null) vm.requestThumb(layer.id)
                     }
                     if (thumb != null) androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     else Icon(if (layer.isGroup) Icons.Default.Folder else Icons.Default.Layers, null, modifier = Modifier.size(16.dp))

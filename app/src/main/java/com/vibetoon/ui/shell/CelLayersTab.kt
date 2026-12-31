@@ -25,13 +25,15 @@ import androidx.compose.ui.unit.sp
 import com.vibetoon.domain.project.BlendMode
 import com.vibetoon.domain.project.CelLayer
 import com.vibetoon.domain.project.CelStack
+import com.vibetoon.domain.project.CelTrackStack
 import com.vibetoon.ui.MainViewModel
 import com.vibetoon.ui.i18n.L
 import com.vibetoon.ui.i18n.Text
 
 @Composable
-private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<CelLayer>, live: Boolean, playing: Boolean, modifier: Modifier) {
+private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<CelLayer>, playing: Boolean, modifier: Modifier) {
     val revision by vm.frameThumbVersion.collectAsState()
+    val scrubbing by vm.scrubbing.collectAsState()
     Box(modifier.drawBehind {
         val step = size.width / 8
         for (i in 0 until 8) for (j in 0 until 8)
@@ -40,14 +42,19 @@ private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<Ce
     }) {
         for (row in rows) {
             if (rows.size > 1 && !row.visible) continue
-            val rid = if (live) vm.celThumbId(owner, row) else null
-            val image = rid?.let { vm.thumbs[it] }
-            LaunchedEffect(rid, image, playing, start) {
-                if (rid != null && image == null && !playing) vm.requestThumb(rid)
+            // Только файл + его ревизия: слот текстуры переиспользуется между кадрами, и его живая миниатюра
+            // могла остаться от соседнего файла. Композиция ничего не регистрирует и не запрашивает.
+            val fileRevision = vm.celFileRevision(row.file)
+            val candidate = remember(revision, fileRevision, start, owner, row.file, playing) {
+                vm.celFileThumbExact(row.file)
             }
-            val bitmap = image ?: remember(revision, start, owner, row.file, playing) {
-                if (row.id == 0) vm.frameThumb(owner, start, !playing) else vm.celFileThumb(row.file)
-            }
+            // Во время протяжки плитка заморожена на снимке начала жеста: версии live/disk не меняются под пальцем,
+            // обновление - один раз после settle (иначе миниатюры ленты прыгают между версиями при скраббе).
+            // Ключ снимка - строка (row.id), не файл кадра: у плиток строк файл меняется каждый кадр скрабба, и
+            // снимок сбрасывался в null - покрас на миниатюрах строк пропадал при протяжке по таймлайну.
+            var frozen by remember(owner, row.id) { mutableStateOf(candidate) }
+            SideEffect { if (!scrubbing) frozen = candidate }
+            val bitmap = if (scrubbing) frozen else candidate
             if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), alpha = if (rows.size > 1) row.opacity else 1f)
         }
     }
@@ -73,7 +80,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
     var rename by remember(cel.layerId, cel.frame) { mutableStateOf<Pair<Int, Boolean>?>(null) }
     var folded by remember(cel.layerId, cel.frame) { mutableStateOf(emptySet<Pair<Boolean, Int>>()) }
     var folderMenu by remember(cel.layerId, cel.frame) { mutableStateOf<Int?>(null) }
-    fun folderKey(l: CelLayer) = (l.id >= 128) to l.group
+    fun folderKey(l: CelLayer) = (l.id >= CelTrackStack.COMMON_BASE_ID) to l.group
     val folders = rows.filter { it.group > 0 }.groupBy(::folderKey)
     val entries = buildList<Pair<CelLayer, Boolean>> {
         for (row in rows) {
@@ -107,7 +114,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
             }
             LazyRow(Modifier.weight(1f), state = strip, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 itemsIndexed(cel.frames, key = { _, frame -> frame.start }) { i, frame ->
-                    PreviewTile(vm, cel.layerId, frame.start, shared + CelStack.effective(frame), i == index, playing,
+                    PreviewTile(vm, cel.layerId, frame.start, shared + CelStack.effective(frame), playing,
                         Modifier.size(36.dp).clickable(!playing) { vm.setFrame(frame.start) }
                             .border(2.dp, if (i == index) accent else Color.Transparent).padding(2.dp))
                 }
@@ -182,7 +189,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                                     val delta = (-dragY / step).roundToInt()
                                     dragY = 0f
                                     if (delta != 0) {
-                                        val dest = entries.getOrNull(index - delta)?.takeIf { (it.first.id >= 128) == key.first }
+                                        val dest = entries.getOrNull(index - delta)?.takeIf { (it.first.id >= CelTrackStack.COMMON_BASE_ID) == key.first }
                                         vm.dropCel(row.id, dest?.first?.id, delta > 0, dest?.second == true)
                                     }
                                 },
@@ -190,7 +197,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                             )
                         })
                     if (multi) Checkbox(row.id in picked, { vm.selectCelLayer(row.id, it) }, Modifier.size(34.dp), !playing)
-                    PreviewTile(vm, cel.layerId, cel.frame, listOf(row), true, playing, Modifier.size(40.dp))
+                    PreviewTile(vm, cel.layerId, cel.frame, listOf(row), playing, Modifier.size(40.dp))
                     Column(Modifier.weight(1f).padding(start = 5.dp)) {
                         val label = if (row.name.isNotEmpty()) row.name else if (row.id == 0) L("Рисунок кадра") else L("Слой") + " " + row.id
                         Text((if (row.clip) "↳ " else "") + label, maxLines = 1, fontSize = 13.sp)
@@ -202,7 +209,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                 }
                 DropdownMenu(actions == row.id && !playing, { actions = null }) {
                     DropdownMenuItem(text = { Text("Переименовать") }, onClick = { actions = null; rename = row.id to false })
-                    if (row.id < 128 && destinations.isNotEmpty()) DropdownMenuItem(
+                    if (row.id < CelTrackStack.COMMON_BASE_ID && destinations.isNotEmpty()) DropdownMenuItem(
                         text = { Text("Копировать слои на выбранные кадры") },
                         onClick = { actions = null; vm.copyCelLayersToFrames(picked, destinations) })
                     DropdownMenuItem(text = { Text("Выбрать несколько") }, onClick = {
@@ -210,9 +217,9 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                         actions = null
                     })
                         DropdownMenuItem(text = { Text(if (row.clip) "Обтравка: вкл" else "Обтравка: выкл") },
-                            onClick = { if (row.id >= 128) vm.celSetSharedLayer(row.id - 128, clip = !row.clip) else vm.celSetLayer(row.id, clip = !row.clip); actions = null })
+                            onClick = { if (row.id >= CelTrackStack.COMMON_BASE_ID) vm.celSetSharedLayer(row.id - CelTrackStack.COMMON_BASE_ID, clip = !row.clip) else vm.celSetLayer(row.id, clip = !row.clip); actions = null })
                     DropdownMenuItem(text = { Text(if (row.skipEffects) "Применять эффекты" else "Не применять эффекты") },
-                        onClick = { if (row.id >= 128) vm.celSetSharedLayerEffects(row.id - 128, !row.skipEffects) else vm.celSetLayer(row.id, skipEffects = !row.skipEffects); actions = null })
+                        onClick = { if (row.id >= CelTrackStack.COMMON_BASE_ID) vm.celSetSharedLayerEffects(row.id - CelTrackStack.COMMON_BASE_ID, !row.skipEffects) else vm.celSetLayer(row.id, skipEffects = !row.skipEffects); actions = null })
                         DropdownMenuItem(text = { Text("Группа") }, enabled = picked.size > 1,
                             onClick = { vm.celGroup(picked); actions = null })
                         DropdownMenuItem(text = { Text("Разгруппировать") }, enabled = row.group > 0,

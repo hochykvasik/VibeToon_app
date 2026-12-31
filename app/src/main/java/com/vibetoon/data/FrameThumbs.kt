@@ -36,12 +36,61 @@ class FrameThumbs(context: Context, private val onReady: () -> Unit) {
         return if (f.isFile) longArrayOf(f.lastModified(), f.length()) else null
     }
 
-    /** Миниатюра файла [file] или null; [decode] - заказать декод, если её нет (не во время Play). */
+    /** Пути, для которых фоновый stat уже стоит в очереди (отрисовка не должна плодить задачи на каждый кадр). */
+    private val statPending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Миниатюра файла [file] или null; [decode] - заказать декод, если её нет (не во время Play).
+     * Stat с UI-потока не делается: берётся запомненный ключ в пределах TTL, иначе stat уходит в фон,
+     * а до готовности показывается прежняя версия файла. Инвалидация (перезапись в пределах TTL) сбрасывает
+     * запомненный stat в [FrameThumbStore.invalidate] - следующий показ снова ставит фоновый stat.
+     */
     fun get(file: File, decode: Boolean): ImageBitmap? {
-        val key = store.keyOf(file.absolutePath, SystemClock.uptimeMillis(), ::statOf) ?: return null
+        val path = file.absolutePath
+        val key = store.cachedKey(path, SystemClock.uptimeMillis())
+        if (key == null) {
+            if (decode) scheduleStat(file)
+            return store.latestKey(path)?.let { store.show(it) }
+        }
         val shown = store.show(key)
         if (decode && store.get(key) == null) request(file, key)
         return shown
+    }
+
+    /**
+     * Строгая миниатюра ровно запомненной версии файла: без показа предыдущей версии того же файла.
+     * Нужна ленте слоёв кадра, где чужая версия выглядела бы покрасом не того кадра/слоя.
+     */
+    fun getExact(file: File, decode: Boolean): ImageBitmap? {
+        val path = file.absolutePath
+        val key = store.cachedKey(path, SystemClock.uptimeMillis())
+        if (key == null) {
+            if (decode) scheduleStat(file)
+            return null
+        }
+        val exact = store.get(key)
+        if (decode && exact == null) request(file, key)
+        return exact
+    }
+
+    private fun scheduleStat(file: File) {
+        val path = file.absolutePath
+        if (!statPending.add(path)) return
+        try {
+            pool.execute {
+                try {
+                    val key = store.keyOf(path, SystemClock.uptimeMillis(), ::statOf)
+                    if (key != null && store.get(key) == null) request(file, key)
+                    if (key != null) onReady()
+                } catch (t: Throwable) {
+                    Log.w("VT/FrameThumbs", "thumb stat of ${file.name} failed: ${t.message}")
+                } finally {
+                    statPending.remove(path)
+                }
+            }
+        } catch (t: java.util.concurrent.RejectedExecutionException) {
+            statPending.remove(path)
+        }
     }
 
     private fun request(file: File, key: CellCacheKey) {

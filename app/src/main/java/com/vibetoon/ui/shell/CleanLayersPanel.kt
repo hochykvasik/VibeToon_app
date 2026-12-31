@@ -289,8 +289,7 @@ internal fun CleanLayersPanel(vm: MainViewModel, tablet: Boolean) {
                         ) {
                             val thumb = vm.thumbs[l.id]
                             if (!r.isGroup && thumb == null) LaunchedEffect(l.id) {
-                                var tries = 0
-                                while (vm.thumbs[l.id] == null && tries < 20) { vm.requestThumb(l.id); kotlinx.coroutines.delay(800); tries++ }
+                                vm.requestThumb(l.id)
                             }
                             val rawType = vm.layerType(l.id)
                             if (thumb != null) Image(thumb, L(type), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)

@@ -31,4 +31,12 @@ object CellSync {
 
     /** Результат, посчитанный по рисунку [readCell], можно записать, если рисунок не сменился. */
     fun commitAllowed(readCell: String?, shown: String?, swapping: Boolean): Boolean = !swapping && readCell == shown
+
+    /**
+     * Опубликовать «рисунок показан» ([uploaded] лёг в текстуру) можно, только если он всё ещё и есть нужный
+     * рисунок текущего кадра ([currentTarget]). Быстрый туда-сюда: загрузка кадра A завершается, когда плейхед
+     * уже на B (или вернулся на A другим путём) - запись cellShown для A врёт следующему updateCells, и кадр
+     * остаётся пустым или чужим до следующего переключения.
+     */
+    fun publishable(uploaded: String?, currentTarget: String?): Boolean = uploaded != null && uploaded == currentTarget
 }

@@ -152,7 +152,7 @@ class Release0840Test {
         assertFalse(OnionPlayback.duplicatesOwner("c.png", "a.png", "b.png"))
         assertFalse(OnionPlayback.duplicatesOwner("", "", null))
         val al = body(vm, "private fun onionGhostAliases()")
-        assertTrue(al.contains("OnionPlayback.duplicatesOwner(g.file, cellShown[m.id], activeFile)"))
+        assertTrue(al.contains("OnionPlayback.duplicatesOwner(g.file, cellShown[m.id], activeFile, *stackFiles)"))
         val end = body(vm, "private fun endScrubPreview()")
         assertFalse("без сброса ghostShown - без мигания", end.contains("ghostShown.remove(id)"))
         assertTrue(end.contains("onionUpgradeIds = half"))

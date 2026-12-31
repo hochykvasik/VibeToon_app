@@ -110,6 +110,25 @@ object CellCachePolicy {
         return out.toList()
     }
 
+    /**
+     * Этап 2: индексы рисунков в кольцевом окне вокруг активного [active] из [count]: ближайшие первыми,
+     * по направлению движения ([direction]) и в обратную сторону по очереди (как [prefetchAround], но индексами -
+     * для cel-файлов соседних кадров). Активный не входит, повторы и выход за окно исключены; при [loop] окно
+     * замыкается. Дальние задачи за этим окном вызывающий не ставит вовсе.
+     */
+    fun windowIndices(count: Int, active: Int, direction: Int, ahead: Int, behind: Int, loop: Boolean): List<Int> {
+        if (count <= 1 || active !in 0 until count || (ahead <= 0 && behind <= 0)) return emptyList()
+        val step = if (direction < 0) -1 else 1
+        fun idx(k: Int): Int? = if (loop) ((k % count) + count) % count else k.takeIf { it in 0 until count }
+        val out = LinkedHashSet<Int>()
+        val maxStep = minOf(maxOf(ahead, behind), count)
+        for (s in 1..maxStep) {
+            if (s <= ahead) idx(active + step * s)?.let { if (it != active) out += it }
+            if (s <= behind) idx(active - step * s)?.let { if (it != active) out += it }
+        }
+        return out.toList()
+    }
+
     /** 0.3.3: сколько рисунков держать позади плейхеда при протяжке (половина глубины вперёд, хотя бы 1). */
     fun behindDepth(depth: Int, playing: Boolean): Int = if (playing || depth <= 0) 0 else maxOf(1, depth / 2)
 
