@@ -116,8 +116,8 @@ class Sprint65WiringTest {
         // Лист клипится по своим границам с явной высотой над таймлайном; хват таймлайна объявлен ПОСЛЕ листа
         // в том же Box (иначе лист перекрывал его полосу и перехватывал перетаскивание).
         val shell = text("src/main/java/com/vibetoon/ui/shell/EditorShell.kt")
-        assertTrue(shell.contains(".padding(top = sheetTop.dp, bottom = timelineBudget).clipToBounds()"))
-        assertTrue(shell.contains("Modifier.height((maxHdp - sheetTop - timelineBudget.value).coerceAtLeast(0f).dp)"))
+        assertTrue(shell.contains(".padding(top = sheetTop.dp, bottom = timelineBudget + gripReserve).clipToBounds()"))
+        assertTrue(shell.contains("Modifier.height((maxHdp - sheetTop - timelineBudget.value - gripReserve.value).coerceAtLeast(0f).dp)"))
         val sheetAt = shell.indexOf("visible = rightOpen && !full && !layersCompact")
         val gripAt = shell.indexOf("Хват таймлайна - ПОСЛЕДНИМ в родительском Box")
         assertTrue(sheetAt >= 0 && gripAt > sheetAt)
