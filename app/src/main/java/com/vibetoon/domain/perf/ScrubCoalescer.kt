@@ -78,6 +78,23 @@ class ScrubCoalescer(private val maxCatchUpFrames: Int = DEFAULT_MAX_CATCH_UP) {
         return target
     }
 
+    /**
+     * Новейшая цель жеста одним прыжком: промежуточные кадры пути пропускаются. Живой скраб идёт за пальцем -
+     * доигрывание каждого промежуточного кадра по vsync ([pollNext]) отстаёт от жеста и после отпускания
+     * «додумывает» уже ненужные кадры. Цель НЕ очищаем: её снимет markApplied применённого кадра
+     * (вызывающий по newest() отличает целевую сторону для побочных эффектов).
+     */
+    @Synchronized fun pollLatest(currentFrame: Int): Int? {
+        val target = targetFrame ?: return null
+        if (target == currentFrame) {
+            targetFrame = null
+            path.clear()
+            return null
+        }
+        path.clear()
+        return target
+    }
+
     /** Кадр [frame] показан в [nowMs]; [costMs] - измеренная стоимость его применения (телеметрия). */
     @Synchronized fun markApplied(frame: Int, nowMs: Long, costMs: Float = 0f) {
         appliedFrame = frame

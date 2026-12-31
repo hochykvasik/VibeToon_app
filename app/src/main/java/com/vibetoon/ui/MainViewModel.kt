@@ -9672,6 +9672,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun ghostLook(g: Ghost): List<Any> = listOf(g.id, g.file, g.alpha, g.r, g.g, g.b, g.tint, g.frame)
 
     /**
+     * Полный рисунок призрака [g]: базовый файл его кадра + видимые cel-строки этого кадра одним битмапом.
+     * У призрака одна текстура: без композита калька показывала только лайн базового рисунка, а покрас
+     * cel-слоёв терялся - дальние призраки выглядели пустым контуром (устройство, 0.9.3). База копируется
+     * (кэшированный битмап рисовать нельзя); строки - обычным блендом с их непрозрачностью: калька - ориентир.
+     */
+    private fun ghostComposite(pid: String, g: Ghost, base: android.graphics.Bitmap): android.graphics.Bitmap {
+        val m = media.firstOrNull { it.id == g.owner } ?: return base
+        if (m.celLayers.isEmpty()) return base
+        val cell = FrameMath.active(m.cells, g.frame) ?: return base
+        val rows = CelTrackStack.effective(m.celLayers, cell)
+            .filter { it.id != CelStack.BASE_ID && it.visible && it.file.isNotEmpty() }
+        if (rows.isEmpty()) return base
+        val out = base.copy(android.graphics.Bitmap.Config.ARGB_8888, true) ?: return base
+        val canvas = android.graphics.Canvas(out)
+        val dest = android.graphics.Rect(0, 0, out.width, out.height)
+        for (l in rows) {
+            val d = cellCache.load(projects.fileOf(pid, l.file))
+            try {
+                val paint = android.graphics.Paint().apply { alpha = (l.opacity.coerceIn(0f, 1f) * 255f).toInt() }
+                canvas.drawBitmap(d.bitmap, null, dest, paint)
+            } finally {
+                if (d.owned) d.bitmap.recycle()
+            }
+        }
+        return out
+    }
+
+    /**
      * Пересчитывает призраков кальки для выбранного покадрового слоя и подгружает их текстуры (вне Play).
      * 0.5.2: во время Play - без загрузок и без пересборки сцены на каждом кадре: призраки кадра считаются в setFrame ДО
      * сборки его сцены, а их рисунки берутся из текстур Play в таблице псевдонимов (onionGhostAliases) - всегда того же
@@ -9755,8 +9783,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 // на каждый шаг протяжки (призрак отставал от кадра именно на этом декоде).
                                 val d = cellCache.loadCurrent(file, loadGen)
                                 wasHalf = false
-                                if (d == null) false else {
-                                    val ok = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
+                                if (d == null) false else if (!relevantNow(g)) {
+                                    if (d.owned) d.bitmap.recycle()
+                                    false
+                                } else {
+                                    val bmp = ghostComposite(pid, g, d.bitmap)
+                                    val ok = RenderNative.uploadBitmapIfCurrent(g.id, bmp, tickets.getValue(g.id))
+                                    if (bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
                                 }
@@ -9767,8 +9800,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 ok
                             } else {
                                 val d = cellCache.loadCurrent(file, loadGen)
-                                if (d == null) false else {
-                                    val ok = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
+                                if (d == null) false else if (!relevantNow(g)) {
+                                    if (d.owned) d.bitmap.recycle()
+                                    false
+                                } else {
+                                    val bmp = ghostComposite(pid, g, d.bitmap)
+                                    val ok = RenderNative.uploadBitmapIfCurrent(g.id, bmp, tickets.getValue(g.id))
+                                    if (bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
                                 }
@@ -10256,6 +10294,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val presentHold = RenderHost.presentFence.hold()
             viewModelScope.launch {
                 var staleTicket = false   // 0.5.6: билет устарел - подмена не легла, сверка кадра ниже всё равно нужна
+                var landedFile: String? = null   // файл, реально лёгший в текстуру этой подменой (null - ничего не легло)
                 try {
                     if (!flushPaintWithRetry()) {
                         paintFlushFailed()
@@ -10267,8 +10306,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // 0.4.0: копия пикселей в очередь GL - тоже на пуле (раньше memcpy кадра 2048² шёл на UI-потоке и
                     // ждал возврата на него); барьер показа отпускается сразу после постановки в очередь
                     val up = withContext(cellCache.dispatcher) {
-                        // Устаревшее поколение умирает до декода: новейший кадр не ждёт в FIFO за пропущенными.
-                        val d = cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)
+                        // Вне скрабба устаревшее поколение умирает до декода: новейший кадр не ждёт в FIFO за
+                        // пропущенными. При скраббе декод не выбрасываем: он всё равно ляжет в текстуру (билет
+                        // отсечёт совсем чужой, публикацию отсечёт сверка ниже) - лайн промежуточного кадра виден,
+                        // пока новейший рисунок ещё декодируется, а не остаётся прежним кадром целиком.
+                        val d = if (_scrubbing.value) cellCache.load(projects.fileOf(pid, actFile)) else cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)
                             ?: return@withContext com.vibetoon.domain.perf.CellUpload(0, 0, false)
                         val w = d.bitmap.width; val h = d.bitmap.height
                         val ok = RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket)
@@ -10279,6 +10321,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val cellW = up.width; val cellH = up.height
                     if (!up.uploaded) { staleTicket = true; return@launch }
+                    landedFile = actFile   // текстура теперь содержит именно этот файл (публикацию ниже может запретить сменившийся кадр)
                     // спринт 65: «показан» - только когда рисунок лёг в текстуру. Иначе Undo-патч или чтение для сохранения,
                     // выполненные GL-потоком раньше загрузки, попадали в прежний рисунок (шаг пропадал / файл кадра портился)
                     if (com.vibetoon.domain.project.CellUploadCheck.shouldWait(_playing.value)) {
@@ -10325,7 +10368,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // пропускался из-за занятости) - тогда на слое оставался чужой рисунок и следующий штрих портил его файл
                 val now = media.firstOrNull { it.id == m.id }
                 if (_frame.value != f || (now != null && projectId == pid &&
-                        com.vibetoon.domain.project.CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], actFile))) updateCells(_frame.value)
+                        com.vibetoon.domain.project.CellSync.needsResync(now.cells, _frame.value, now.file, cellShown[m.id], landedFile ?: cellShown[m.id]))) updateCells(_frame.value)
             }
         }
         syncCelLayers()   // 0.9.0: дополнительные слои кадра - в текстуры копий
@@ -20431,8 +20474,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (scrubSettleJob?.isActive == true) return
         scrubSettleJob = viewModelScope.launch {
             while (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) delay(com.vibetoon.domain.perf.ScrubSettle.POLL_MS)
-            // Очередь доводим ДО КОНЦА по кадрам с ожиданием показа каждого (drainScrubPath), затем точный кадр.
-            // Прыжок сразу к цели показывал на быстром жесте только концы пути.
+            // Цель жеста доводим одним прыжком с ожиданием показа (drainScrubPath), затем точный кадр:
+            // живой скраб уже шёл за пальцем новейшими кадрами - доигрывать промежуточные нечего.
             drainScrubPath()
             finishScrubSettle(wasScrubbing = true, staleThumbs = true)
         }
@@ -25797,8 +25840,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scrubVisualJob?.cancel(); scrubVisualJob = null
         scrubSettleJob?.cancel()
         val wasScrubbing = _scrubbing.value
-        // Отпускание пальца: остаток короткого пути доигрывается по кадрам (не прыжком к цели) в settle-корутине;
-        // новый жест отменит её в scrubTo и заберёт очередь себе.
+        // Отпускание пальца: settle-корутина прыгает сразу к новейшей цели жеста (drainScrubPath) и доводит
+        // точный кадр; новый жест отменит её в scrubTo и заберёт очередь себе.
         scrubSettleJob = viewModelScope.launch {
             drainScrubPath()
             finishScrubSettle(wasScrubbing, staleThumbs = true)
@@ -25836,19 +25879,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Доводка очереди по кадрам с гарантией показа: шаг применяется, затем ждём, пока барьер показа отпустит
-     * сцену (текстуры кадра в очереди GL), и следующий vsync (кадр реально нарисован) - только после этого
-     * следующий шаг. Без этого промежуточные кадры применялись быстрее отрисовки и заменялись в GL-очереди
-     * до показа: на быстром 1↔6 мелькали лишь случайные кадры, а покрасы промежуточных кадров не успевали.
+     * Доводка после жеста: промежуточные кадры не доигрываются - один прыжок к новейшей цели жеста. Показ цели
+     * ждём барьером один раз (текстуры цели в очереди GL + следующий vsync), затем finishScrubSettle доводит
+     * точный кадр. Раньше здесь проходился весь оставшийся путь по одному кадру на vsync с ожиданием барьера
+     * на каждом шаге - после отпускания пальца скраб ещё секунды «додумывал» уже отпущенные кадры.
      */
     private suspend fun drainScrubPath() {
-        while (true) {
-            val next = scrubVisual.pollNext(_frame.value) ?: break
-            applyScrubFrame(next)
-            awaitFenceSettled()
-            awaitNextFrame()
-            if (!scrubVisual.hasPending()) break
-        }
+        val target = scrubVisual.pollLatest(_frame.value) ?: return
+        applyScrubFrame(target)
+        awaitFenceSettled()
+        awaitNextFrame()
     }
 
     /** Ждём, пока GL сможет забрать текущую сцену: загрузки кадра в очереди или вышел таймаут барьера. */
@@ -25883,15 +25923,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_scrubbing.value) scheduleScrubSettle()
     }
 
-    /** Догонялка короткого пути при ведении пальца: кадр - после vsync, следующий - только когда предыдущий показан. */
+    /**
+     * Живой скраб за пальцем: новейшая цель применяется сразу, дальше - не чаще показа (vsync). Барьер показа
+     * на живом жесте НЕ ждём: холодный декод 2048x1620 (~180 мс) держал догонялку позади пальца секундами, а
+     * после отпускания она доигрывала весь путь по кадрам. Текстуры догружаются в полёте (публикация в updateCells
+     * только за актуальный кадр), точный барьер показа - один раз на settle (drainScrubPath).
+     */
     private fun scheduleScrubVisual() {
         if (scrubVisualJob?.isActive == true) return
         scrubVisualJob = viewModelScope.launch {
             while (scrubVisual.hasPending()) {
-                awaitNextFrame()
-                val next = scrubVisual.pollNext(_frame.value) ?: break
+                val next = scrubVisual.pollLatest(_frame.value) ?: break
                 applyScrubFrame(next)
-                awaitFenceSettled()
+                awaitNextFrame()
             }
         }
     }

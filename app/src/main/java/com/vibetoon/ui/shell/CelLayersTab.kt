@@ -50,7 +50,9 @@ private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<Ce
             }
             // Во время протяжки плитка заморожена на снимке начала жеста: версии live/disk не меняются под пальцем,
             // обновление - один раз после settle (иначе миниатюры ленты прыгают между версиями при скраббе).
-            var frozen by remember(owner, start, row.file, fileRevision) { mutableStateOf(candidate) }
+            // Ключ снимка - строка (row.id), не файл кадра: у плиток строк файл меняется каждый кадр скрабба, и
+            // снимок сбрасывался в null - покрас на миниатюрах строк пропадал при протяжке по таймлайну.
+            var frozen by remember(owner, row.id) { mutableStateOf(candidate) }
             SideEffect { if (!scrubbing) frozen = candidate }
             val bitmap = if (scrubbing) frozen else candidate
             if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), alpha = if (rows.size > 1) row.opacity else 1f)
