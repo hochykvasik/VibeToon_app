@@ -134,7 +134,10 @@ class LiquifySaveWiringTest {
 
     @Test fun normalCloseFinishesLiquifyBeforeSavingAndHistoryWaitsForCapture() {
         val close = body("fun closeProject(")
-        before(close, "closeLiquifyStroke()", "saveNow()")
+        before(close, "closeLiquifyStroke()", "saveBeforeClose(id)")
+        val barrier = body("private suspend fun saveBeforeClose(")
+        before(barrier, "pendingHistoryEntries.get()", "saveNow()")
+        before(barrier, "saveNow()", "paintDirty.isEmpty()")
         assertTrue(vm.contains("liqLast != null || liqDirty"))
     }
 
@@ -147,7 +150,7 @@ class LiquifySaveWiringTest {
         before(finish, "resetEditor()", "openToken++")
         before(finish, "openToken++", "done()")
         val close = body("fun closeProject(")
-        before(close, "paintRetryJob?.cancel()", "saveNow()")
+        before(close, "paintRetryJob?.cancel()", "saveBeforeClose(id)")
         val discard = body("fun discardAndClose(")
         before(discard, "discardingProject = true", "viewModelScope.launch")
         assertTrue(body("private fun resetEditor(").contains("discardingProject = false"))

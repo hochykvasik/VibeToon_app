@@ -208,7 +208,7 @@ class Package13ProjectImportTest {
         val group = 100001
         val progress = PathLayerMath.progressId(path)
         val line = VectorShape(VecKind.LINE, listOf(0f, 20f, 60f, 80f), width = 4f)
-        val delta = floatArrayOf(60f, -10f, 0f, 0f, 1f)
+        val delta = floatArrayOf(60f, -10f, 0f, 0f, 1f, -0.4f)
         val pad = ParamPad(1, "X", listOf(PadTarget(path, xforms = listOf(delta, null))), PadAxis("X", 1), PadAxis("Y", 0))
         val source = ProjectData(
             ProjectMeta("p", "Path", 8192, 4096),
@@ -225,7 +225,18 @@ class Package13ProjectImportTest {
         assertEquals(listOf(0f, 10f, 30f, 40f), shape.pts)
         assertEquals(2f, shape.width, 0f)
         assertEquals(GroupDeformationAnchor(25f, 10f, 30f, 15f), restored.groupDeformationAnchors[group])
-        assertEquals(listOf(30f, -5f, 0f, 0f, 1f), restored.paramPads.single().targets.single().xform(0)?.toList())
+        assertEquals(listOf(30f, -5f, 0f, 0f, 1f, -0.4f), restored.paramPads.single().targets.single().xform(0)?.toList())
+    }
+
+    @Test fun pre090ControllerKeepsItsOffsetAndDefaultsToNeutralOpacity() {
+        val json = """{
+            "version": 1, "width": 8192, "height": 4096,
+            "paramPads": [{"id": 1, "x": {"d": 1}, "y": {"d": 0},
+                "t": [{"ly": 51, "tr": {"0": [60, -10, 0, 0, 1]}}]}]
+        }""".trimIndent()
+        val data = ProjectArchive.prepareJson(json, "restored", 9L, emptyList()) { true }.data
+        val delta = data.paramPads.single().targets.single().xform(0)
+        assertEquals(listOf(60f, -10f, 0f, 0f, 1f, 0f), delta?.toList())
     }
 
     @Test fun veryNarrowArchiveCentersContentWithinMinimumCanvas() {
