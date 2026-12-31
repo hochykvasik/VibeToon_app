@@ -10351,7 +10351,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         // пока новейший рисунок ещё декодируется, а не остаётся прежним кадром целиком.
                         // loadScrub: устаревшее пропускается ДО декода - очередь пула не забивается
                         // промежуточными кадрами (иначе при медленном скраббе отставание росло секундами).
-                        val d = if (_scrubbing.value) cellCache.loadScrub(projects.fileOf(pid, actFile), loadGen) else cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)
+                        val d = (if (_scrubbing.value) cellCache.loadScrub(projects.fileOf(pid, actFile), loadGen) else cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen))
                             ?: return@withContext com.vibetoon.domain.perf.CellUpload(0, 0, false)
                         val w = d.bitmap.width; val h = d.bitmap.height
                         val ok = RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket)
