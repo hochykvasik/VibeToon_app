@@ -9692,8 +9692,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * У призрака одна текстура: без композита калька показывала только лайн базового рисунка, а покрас
      * cel-слоёв терялся - дальние призраки выглядели пустым контуром (устройство, 0.9.3). База копируется
      * (кэшированный битмап рисовать нельзя); строки - обычным блендом с их непрозрачностью: калька - ориентир.
+     * Строки декодируются поколенчески: если кадр ушёл, пока декод ждал в очереди пула, собираемый композит
+     * уже никому не нужен - возвращаем null (загрузка призрака сочтётся неудавшейся и повторится свежим
+     * refresh), а потоки пула не тратятся на устаревшие кадры (при скраббе с калькой это отнимало декоды
+     * у текущего кадра - покрас отставал на лишние кадры).
      */
-    private fun ghostComposite(pid: String, g: Ghost, base: android.graphics.Bitmap): android.graphics.Bitmap {
+    private fun ghostComposite(pid: String, g: Ghost, base: android.graphics.Bitmap): android.graphics.Bitmap? {
         val m = media.firstOrNull { it.id == g.owner } ?: return base
         if (m.celLayers.isEmpty()) return base
         val cell = FrameMath.active(m.cells, g.frame) ?: return base
@@ -9703,8 +9707,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val out = base.copy(android.graphics.Bitmap.Config.ARGB_8888, true) ?: return base
         val canvas = android.graphics.Canvas(out)
         val dest = android.graphics.Rect(0, 0, out.width, out.height)
+        val gen = cellCache.loadGeneration()
         for (l in rows) {
-            val d = cellCache.load(projects.fileOf(pid, l.file))
+            val d = cellCache.loadScrub(projects.fileOf(pid, l.file), gen) ?: run { out.recycle(); return null }
             try {
                 val paint = android.graphics.Paint().apply { alpha = (l.opacity.coerceIn(0f, 1f) * 255f).toInt() }
                 canvas.drawBitmap(d.bitmap, null, dest, paint)
@@ -9830,8 +9835,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     false
                                 } else {
                                     val bmp = ghostComposite(pid, g, d.bitmap)
-                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id), relevantNow(g))
-                                    if (bmp !== d.bitmap) bmp.recycle()
+                                    val ok = bmp != null && uploadGhost(g, bmp, tickets.getValue(g.id), relevantNow(g))
+                                    if (bmp != null && bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
                                 }
@@ -9840,8 +9845,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 // только лайн, а покрас cel-слоёв призрак возвращал лишь после остановки пальца.
                                 val d = importer.decodeImage(file, halfSide)
                                 val bmp = ghostComposite(pid, g, d.bitmap)
-                                val ok = relevantNow(g) && uploadGhost(g, bmp, tickets.getValue(g.id), true)
-                                if (bmp !== d.bitmap) bmp.recycle()
+                                val ok = bmp != null && relevantNow(g) && uploadGhost(g, bmp, tickets.getValue(g.id), true)
+                                if (bmp != null && bmp !== d.bitmap) bmp.recycle()
                                 d.bitmap.recycle()
                                 ok
                             } else {
@@ -9851,8 +9856,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     false
                                 } else {
                                     val bmp = ghostComposite(pid, g, d.bitmap)
-                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id), relevantNow(g))
-                                    if (bmp !== d.bitmap) bmp.recycle()
+                                    val ok = bmp != null && uploadGhost(g, bmp, tickets.getValue(g.id), relevantNow(g))
+                                    if (bmp != null && bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
                                 }
