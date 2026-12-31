@@ -2204,7 +2204,7 @@ private val TOOLS_WITH_ROW = setOf(ToolId.SELECTION, ToolId.SMUDGE, ToolId.DEFOR
 private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Modifier? = null, onClick: () -> Unit, iconsOnly: Boolean = false) {
     Column(
         Modifier
-            .padding(horizontal = 3.dp)
+            .padding(horizontal = 1.dp)
             .fillMaxWidth()
             .then(coach ?: Modifier.coachTarget(title))
             .clip(RoundedCornerShape(8.dp))
@@ -2215,12 +2215,17 @@ private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Mod
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, com.vibetoon.ui.i18n.L(title), modifier = Modifier.size(if (iconsOnly) 24.dp else 20.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        val label = com.vibetoon.ui.i18n.L(title)
+        Icon(icon, label, modifier = Modifier.size(if (iconsOnly) 24.dp else 20.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         // 0.8.33: узкий портрет - только значок (подпись остаётся описанием для TalkBack)
-        if (!iconsOnly) Text(
-            title, fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 0.sp,
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
-        )
+        if (!iconsOnly) {
+            val caption = label.replace("-", "-\n")
+            androidx.compose.material3.Text(
+                caption, fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 0.sp,
+                textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis,
+                maxLines = if (caption.any { it.isWhitespace() }) 2 else 1
+            )
+        }
     }
 }
 
@@ -2323,13 +2328,13 @@ private fun BottomToolStrip(
 // ---------------------------------------------------------------- правая панель
 
 @Composable
-private fun PanelTab(title: String, selected: Boolean, onClick: () -> Unit) {
+private fun PanelTab(title: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val highlight = if (selected) Modifier.background(colors.primaryContainer, RoundedCornerShape(10.dp)) else Modifier
     Tab(
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.coachTarget(title).then(highlight),
+        modifier = modifier.then(highlight),
         selectedContentColor = colors.onPrimaryContainer,
         unselectedContentColor = colors.onSurfaceVariant,
         text = { Text(title, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
@@ -2366,9 +2371,9 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
                         detectHorizontalDragGestures(onDragStart = { sum = 0f }, onDragEnd = { if (sum > 80f) onClose() }) { _, d -> sum += d }
                     }
                 ) {
-                    PanelTab("Слои", tab == 0) { vm.clearCelSelection(); tab = 0 }
-                    if (cel != null) PanelTab("Кадр", tabIdx == 1) { tab = 1 }
-                    PanelTab("Свойства", tabIdx == propsIdx) { vm.clearCelSelection(); tab = 2 }
+                    PanelTab("Слои", tab == 0, Modifier.coachTarget("Слои")) { vm.clearCelSelection(); tab = 0 }
+                    if (cel != null) PanelTab("Кадр", tabIdx == 1, Modifier.coachTarget("Кадр")) { tab = 1 }
+                    PanelTab("Свойства", tabIdx == propsIdx, Modifier.coachTarget("Свойства")) { vm.clearCelSelection(); tab = 2 }
                 }
             // 0.8.33: компактный вид (миниатюры) и открепление «Слоёв» в плавающее окно
             if (onCompact != null) IconButton(onClick = onCompact, modifier = Modifier.size(36.dp).coachTarget("Компактные слои")) { Icon(Icons.Default.CloseFullscreen, com.vibetoon.ui.i18n.L("Компактные слои"), Modifier.size(18.dp)) }
