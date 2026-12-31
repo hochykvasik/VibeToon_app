@@ -8,13 +8,14 @@ import kotlin.math.abs
  * Старая коалесценция выбрасывала промежуточные кадры, пришедшие чаще окна 16 мс: на быстром жесте
  * пользователь не видел каждый кадр. Эта очередь сохраняет путь от применённого кадра к новейшей цели,
  * но не превращается в длинный хвост:
- * - короткий путь (не больше [maxCatchUpFrames]) проходится по кадрам, пока измеренная стоимость шага
- *   укладывается в бюджет [MAX_STEP_COST_MS];
- * - длинный прыжок или дорогой шаг сразу применяет новейшую цель, а промежуточные кадры не копятся;
+ * - короткий путь (не больше [maxCatchUpFrames]) проходится КАЖДЫМ промежуточным кадром, без пропуска
+ *   по измеренной стоимости шага: холодный декод середины пути дорог сам по себе - пропуск по стоимости
+ *   оставлял на экране только концы жеста (на устройстве быстрый 1↔6 показывал лишь 1 и 6);
+ * - длинный прыжок сразу применяет новейшую цель, а промежуточные кадры не копятся;
  * - новая цель всегда заменяет старую и перестраивает короткий путь от текущего кадра.
  *
- * Вызывающий код измеряет реальную стоимость `setFrame` и передаёт её в [markApplied]: именно она,
- * а не фиксированное время между событиями касания, решает, можно ли продолжать пошаговую догонялку.
+ * Вызывающий код измеряет реальную стоимость `setFrame` и передаёт её в [markApplied] как телеметрию:
+ * на выбор следующего кадра стоимость не влияет - решает только длина пути.
  */
 class ScrubCoalescer(private val maxCatchUpFrames: Int = DEFAULT_MAX_CATCH_UP) {
     private var appliedFrame: Int? = null
@@ -58,8 +59,8 @@ class ScrubCoalescer(private val maxCatchUpFrames: Int = DEFAULT_MAX_CATCH_UP) {
     }
 
     /**
-     * Следующий кадр для показа: очередной промежуточный при дешёвом шаге, иначе новейшая цель.
-     * Путь при переходе на цель очищается - очередь не догоняет устаревшие кадры после дорогого шага.
+     * Следующий кадр для показа: очередной промежуточный кадра короткого пути (всегда, без пропуска
+     * по стоимости шага), иначе новейшая цель. Путь при переходе на цель очищается.
      */
     @Synchronized fun pollNext(currentFrame: Int): Int? {
         val target = targetFrame ?: return path.removeFirstOrNull()
@@ -68,7 +69,7 @@ class ScrubCoalescer(private val maxCatchUpFrames: Int = DEFAULT_MAX_CATCH_UP) {
             path.clear()
             return null
         }
-        if (path.isNotEmpty() && stepCostMs <= MAX_STEP_COST_MS) {
+        if (path.isNotEmpty()) {
             var next = path.removeFirst()
             while (next == currentFrame && path.isNotEmpty()) next = path.removeFirst()
             return if (next == currentFrame) target else next
@@ -77,7 +78,7 @@ class ScrubCoalescer(private val maxCatchUpFrames: Int = DEFAULT_MAX_CATCH_UP) {
         return target
     }
 
-    /** Кадр [frame] показан в [nowMs]; [costMs] - измеренная стоимость его применения (для бюджета). */
+    /** Кадр [frame] показан в [nowMs]; [costMs] - измеренная стоимость его применения (телеметрия). */
     @Synchronized fun markApplied(frame: Int, nowMs: Long, costMs: Float = 0f) {
         appliedFrame = frame
         lastAppliedAt = nowMs
@@ -110,9 +111,9 @@ class ScrubCoalescer(private val maxCatchUpFrames: Int = DEFAULT_MAX_CATCH_UP) {
     companion object {
         /** Короткий путь не длиннее этого числа кадров догоняется пошагово; длиннее - прыжок к цели. */
         const val DEFAULT_MAX_CATCH_UP = 8
-        /** Шаг дороже этого бюджета считается тяжёлым: следующий показ - новейшая цель без хвоста. */
+        /** Порог только для телеметрии [lastStepCostMs]: короткий путь по нему НЕ бросается. */
         const val MAX_STEP_COST_MS = 12f
-        /** Ориентир бюджета vsync на быстрых экранах; сам шаг решает измеренная стоимость кадра. */
+        /** Ориентир бюджета vsync на быстрых экранах. */
         const val FRAME_MS = 8L
     }
 }

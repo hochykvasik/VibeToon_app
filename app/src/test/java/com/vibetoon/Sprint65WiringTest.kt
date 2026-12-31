@@ -193,8 +193,9 @@ class Sprint65WiringTest {
     }
 
     @Test fun stage2ScrubCoalescingPrefetchAndOnionPlan() {
-        // Финальный раунд: визуальный скраб больше не выбрасывает кадры окном - адаптивная очередь доводит короткий
-        // путь по одному кадру на vsync, длинный/дорогой шаг прыгает к новейшей цели; settle берёт новейшую.
+        // Финальный раунд + доводка по устройству: визуальный скраб не выбрасывает кадры - очередь доводит короткий
+        // путь по одному кадру на vsync; settle/отпускание пальца проходится drainScrubPath по ВСЕМ промежуточным
+        // кадрам (прыжок к новейшей цели показывал при быстром 1↔6 только концы жеста).
         val scrub = body(vm, "fun scrubTo(")
         assertTrue(scrub.contains("scrubVisual.offer(target, _frame.value)"))
         assertTrue(scrub.contains("scrubVisual.pollNext(_frame.value)"))
@@ -204,7 +205,8 @@ class Sprint65WiringTest {
         assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("awaitNextFrame()"))
         assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("scrubVisual.pollNext(_frame.value)"))
         val settle = body(vm, "private fun scheduleScrubSettle()")
-        assertTrue(settle.contains("scrubVisual.takePending(_frame.value)"))
+        assertTrue(settle.contains("drainScrubPath()"))
+        assertFalse(settle.contains("takePending"))
         assertTrue(settle.contains("updateSymbols(_frame.value)"))
         assertTrue(settle.contains("pushScene()"))
         // План кальки за кадр считается один раз (в setFrame), refreshOnion переиспользует его по штампу входов.

@@ -715,8 +715,14 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                         }
                                     }
                                 }
-                                // 0.4.0: при рисовании поверх холста строка состояния - над нижней панелью и ползунками
-                                val statusBottom = if (drawOn) com.vibetoon.domain.ui.CleanDrawLayout.of(maxWdp, maxHdp, drawSimple).bottomReserveDp + 6f else 6f
+                                // 0.4.0: при рисовании поверх холста строка состояния - над нижней панелью и ползунками.
+                                // Хват таймлайна (TIMELINE_GRIP_DP, zIndex 100) рисуется ПОСЛЕДНИМ в родительском Box
+                                // поверх низа холста: плашка состояния не должна уходить под него (иначе подсказка
+                                // «слой не загружен» читалась сквозь хват таймлайна).
+                                val statusBottom = maxOf(
+                                    if (drawOn) com.vibetoon.domain.ui.CleanDrawLayout.of(maxWdp, maxHdp, drawSimple).bottomReserveDp + 6f else 6f,
+                                    if (timelineOpen && !full) com.vibetoon.domain.ui.EditorLayout.TIMELINE_GRIP_DP + 6f else 0f
+                                )
                                 Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, top = 6.dp, end = 6.dp, bottom = statusBottom.dp)) {
                                     StatusLine(vm)
                                 }
