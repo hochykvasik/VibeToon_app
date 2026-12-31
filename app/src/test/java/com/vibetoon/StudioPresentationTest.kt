@@ -12,7 +12,8 @@ class StudioPresentationTest {
         val sections = mapOf(
             "Тестовый PSD" to "main", "Окно референса…" to "main", "Настройки" to "main",
             "Камера (Pan & Zoom)" to "add", "SVG в текущий проект (векторные слои)" to "add",
-            "Сбросить вид холста" to "canvas", "Границы кадра" to "canvas", "Затемнение за камерой" to "canvas"
+            "Сбросить вид холста" to "canvas", "Границы кадра" to "canvas", "Затемнение за камерой" to "canvas",
+            "Затемнение вне холста при рисовании" to "canvas"
         )
         assertEquals(CoachMenuTargets.ACTIONS_MENU.toSet(), sections.keys)
         for ((target, section) in sections) assertEquals(target, section, CoachMenuTargets.actionPageFor(target))
