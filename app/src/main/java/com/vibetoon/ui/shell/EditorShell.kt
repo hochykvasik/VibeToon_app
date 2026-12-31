@@ -439,6 +439,10 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 // Нижний лист получает отдельный бюджет. При открытом таймлайне его низ находится выше
                 // таймлайна, поэтому активная строка и ещё 2-3 строки не перекрываются оверлеем листа.
                 val timelineBudget = if (timelineOpen && !full) timelineH else 0.dp
+                // Полоса хвата таймлайна отрисована оверлеем (18dp) над верхней границей панели: в портрете
+                // под ней - строка инструментов и низ нижнего листа. Резерв отдельной полосы, чтобы хват
+                // не накрывал кнопки строки/листа (устройство: телефонный портрет).
+                val gripReserve = if (timelineOpen && !full) com.vibetoon.domain.ui.EditorLayout.TIMELINE_GRIP_DP.dp else 0.dp
                 // выбор инструмента - один для колонки у края и для строки под холстом (телефон в портрете)
                 val pickTool: (ToolId) -> Unit = pick@{ t ->
                     val again = tool == t.name && !boneMode && !mesh
@@ -744,13 +748,13 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 enter = com.vibetoon.ui.motion.Motions.barEnter(fromTop = false),
                                 exit = com.vibetoon.ui.motion.Motions.barExit(toTop = false)
                             ) {
-                                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {
+                                Box(Modifier.fillMaxWidth().padding(bottom = gripReserve).background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {
                                     // первой - кнопка панели «Слои / свойства / референс» (на телефоне панель выезжает поверх холста и сворачивается)
                                     // 0.8.33: «Слои» открывают компактную панель (миниатюры), из неё - полная; свой хват и сворачивание строки
                                     BottomToolStrip(listOf(RailItem(Icons.Default.Layers, "Слои", rightOpen, dividerAfter = true) { if (!rightOpen) { layersCompact = true; rightOpen = true } else rightOpen = false }) +
                                         railItems(tool, boneMode, mesh, boneToolNow, meshToolNow, vm, pickTool), spec,
                                         open = stripOpen, heightDp = stripDp, onToggle = { stripOpen = !stripOpen }, onHeight = { stripDp = it },
-                                        iconsOnly = com.vibetoon.domain.ui.PortraitPanels.iconsOnly(maxWdp, spec.toolbarBottom))
+                                        iconsOnly = false)   // подписи под значками - всегда (строка листается по горизонтали); иконки без подписей - только свёрнутая строка
                                 }
                             }
                             // хват на верхней границе таймлайна: тянуть вверх/вниз - меняет высоту панели
@@ -808,12 +812,12 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 if (phone || portraitSheet) androidx.compose.animation.AnimatedVisibility(
                     visible = rightOpen && !full && !layersCompact,
                     modifier = Modifier.align(if (portraitSheet) Alignment.BottomCenter else if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                        .padding(top = sheetTop.dp, bottom = timelineBudget).clipToBounds(),
+                        .padding(top = sheetTop.dp, bottom = timelineBudget + gripReserve).clipToBounds(),
                     enter = if (portraitSheet) androidx.compose.animation.slideInVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelEnter(fromEnd = !leftHanded),
                     exit = if (portraitSheet) androidx.compose.animation.slideOutVertically { it } else com.vibetoon.ui.motion.Motions.sidePanelExit(toEnd = !leftHanded)
                 ) {
                     Surface(
-                        modifier = if (portraitSheet) Modifier.height((maxHdp - sheetTop - timelineBudget.value).coerceAtLeast(0f).dp) else Modifier,
+                        modifier = if (portraitSheet) Modifier.height((maxHdp - sheetTop - timelineBudget.value - gripReserve.value).coerceAtLeast(0f).dp) else Modifier,
                         shadowElevation = 12.dp, tonalElevation = 3.dp,
                         // 0.8.36 / 0.8.39: нижнее и боковое окна - спокойное матовое стекло (BOTTOM_INSPECTOR / SIDE_PANEL)
                         color = if (portraitSheet) glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.BOTTOM_INSPECTOR) else glassPanelColor(com.vibetoon.domain.ui.GlassSurfacePolicy.Preset.SIDE_PANEL),
@@ -835,7 +839,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 if (phone && rightOpen && !full && layersCompact) CompactLayersColumn(
                     vm, onFull = { layersCompact = false }, onClose = { rightOpen = false },
                     modifier = Modifier.align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
-                        .padding(top = sheetTop.dp, bottom = timelineBudget + 8.dp, start = 4.dp, end = 4.dp)
+                        .padding(top = sheetTop.dp, bottom = timelineBudget + gripReserve + 8.dp, start = 4.dp, end = 4.dp)
                         .width(com.vibetoon.domain.ui.PortraitPanels.COMPACT_DP.dp).fillMaxHeight()
                 )
                 // Хват таймлайна - ПОСЛЕДНИМ в родительском Box: лист Layers/Properties рисуется раньше и не может
@@ -2254,7 +2258,7 @@ private fun LeftToolbar(
 @Composable
 private fun BottomToolStrip(
     items: List<RailItem>, spec: com.vibetoon.domain.ui.EditorLayout.Spec,
-    /** 0.8.33: своё сворачивание и своя высота (1-2 ряда), независимо от таймлайна; узкий портрет - только значки. */
+    /** 0.8.33: своё сворачивание и своя высота (1-2 ряда), независимо от таймлайна; подписи под значками всегда (строка листается). */
     open: Boolean = true, heightDp: Float = 0f, onToggle: () -> Unit = {}, onHeight: (Float) -> Unit = {}, iconsOnly: Boolean = false
 ) {
     val pp = com.vibetoon.domain.ui.PortraitPanels
@@ -2284,7 +2288,7 @@ private fun BottomToolStrip(
                             // разделитель групп остаётся между теми же кнопками и в зеркальном порядке
                             val divBefore = spec.toolsAtEnd && it.dividerAfter && i > range.first
                             if (divBefore) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
-                            Box(Modifier.width(if (iconsOnly) 44.dp else 56.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick, iconsOnly = iconsOnly) }
+                            Box(Modifier.width(if (iconsOnly) 44.dp else 68.dp)) { RailButton(it.icon, it.title, it.on, it.coach, it.onClick, iconsOnly = iconsOnly) }
                             if (!spec.toolsAtEnd && it.dividerAfter) androidx.compose.material3.VerticalDivider(Modifier.height(32.dp).padding(horizontal = 2.dp))
                         }
                     }

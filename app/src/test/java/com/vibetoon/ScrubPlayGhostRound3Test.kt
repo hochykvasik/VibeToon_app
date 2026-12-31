@@ -102,12 +102,28 @@ class ScrubPlayGhostRound3Test {
 
     @Test fun scrubSettleFinishesCurrentFrameLoads() {
         // На остановке пальца декод cel-слота мог отмениться superseded (палец ушёл и вернулся на кадр):
+        // (finishScrubSettle доводит только cel-слоты - syncCelLayers, без полного updateCells.)
         // без повторного запуска слот оставался недогруженным до случайного внешнего sync. finishScrubSettle
         // доводит текущий кадр updateCells - занятые/показанные ветки пропускаются самим updateCells.
         val finish = body(vm, "private fun finishScrubSettle(")
-        assertTrue(finish.contains("updateCells(_frame.value)"))
+        assertTrue(finish.contains("syncCelLayers()"))
         assertTrue(finish.contains("_scrubbing.value = false"))
-        assertTrue(finish.indexOf("_scrubbing.value = false") < finish.indexOf("updateCells(_frame.value)"))
+        assertTrue(finish.indexOf("_scrubbing.value = false") < finish.indexOf("syncCelLayers()"))
+        // Полный updateCells на settle не зовём: его updateSymbols/prefetch тормозили показ покраса
+        // при медленном скраббе (регрессия после 0d6fbea); база доводтся хвостовой сверкой самой загрузки.
+        assertFalse(finish.contains("updateCells(_frame.value)"))
+    }
+
+    @Test fun phonePortraitGripReserveAndToolLabels() {
+        // Телефонный портрет: хват таймлайна - оверлей над панелью; без резерва он накрывал низ строки
+        // инструментов и нижнего листа (кнопки действий). Подписи инструментов в строке под холстом
+        // показываются всегда (строка листается по горизонтали), ширина слота - без обрезки подписей.
+        val shell = text("src/main/java/com/vibetoon/ui/shell/EditorShell.kt")
+        assertTrue(shell.contains("val gripReserve = if (timelineOpen && !full)"))
+        assertTrue(shell.contains("bottom = timelineBudget + gripReserve"))
+        assertTrue(shell.contains("padding(bottom = gripReserve)"))
+        assertTrue(shell.contains("iconsOnly = false"))
+        assertTrue(shell.contains("Modifier.width(if (iconsOnly) 44.dp else 68.dp)"))
     }
 
     @Test fun pointLogsCoverScrubPlayOnionPaths() {
