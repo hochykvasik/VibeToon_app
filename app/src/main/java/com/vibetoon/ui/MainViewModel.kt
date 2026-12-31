@@ -25710,7 +25710,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Точная доводка после протяжки: очередь пуста, последний кадр показан - один раз полный экран/сцену. */
     private fun finishScrubSettle(wasScrubbing: Boolean, staleThumbs: Boolean) {
         scrubVisual.reset()
-        endScrubPreview()   // 0.8.36: палец отпущен/остановился - точный кадр в полном размере
+        endScrubPreview()   // 0.8.36: палец остановился - точный кадр в полном размере
         _scrubbing.value = false
         updateSymbols(_frame.value)   // прогрев форм - одним разом после жеста, не на шагах догонялки
         if (wasScrubbing) pushScene()   // пропущенные на шагах оверлеи/камера/текст/твиннинг - одним точным доводом

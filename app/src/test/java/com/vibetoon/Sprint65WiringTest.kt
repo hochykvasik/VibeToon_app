@@ -136,10 +136,11 @@ class Sprint65WiringTest {
         // Рамка слоя: contentBox кэшируется только для того файла рисунка, чья альфа прочитана.
         assertTrue(body(vm, "private suspend fun ensureBox(").contains("fileAtRead"))
         assertTrue(body(vm, "private fun updateCells(").contains("if (!plain) dropBox(m.id)"))
-        // Fill запрещён при открытой рамке Transform (live-предпросмотр, пиксели старые) и при занятом владельце кадра.
+        // Fill запрещён при открытой рамке Transform (live-предпросмотр, пиксели старые) и (для базового слоя)
+        // при занятой подмене его рисунка. Cel-цели подмена владельца не мешает: commitRaster сверит копию слота.
         val fill = body(vm, "private fun fillAt(")
         assertTrue(fill.contains("if (selBox != null)"))
-        assertTrue(fill.contains("if (fillOwnerId in cellBusy)"))
+        assertTrue(fill.contains("celFiles[id] == null && fillOwnerId in cellBusy"))
     }
 
     @Test fun deadCelSlotsCannotResurrectDeletedPaintRound6() {
