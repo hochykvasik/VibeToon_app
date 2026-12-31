@@ -8425,7 +8425,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dropPlayCellTexturesLater(playCells.stale { stats[it] })
         }
         playCells.budgetBytes = com.vibetoon.domain.render.PlayCellTextures.budget(com.vibetoon.render.TextureMemoryHost.budgetBytes)
-        val scale = com.vibetoon.domain.render.PlaybackProxy.cellScale(playProxyMode, sizes, playCells.budgetBytes)
+        val scale = com.vibetoon.domain.render.PlaybackProxy.cellScale(playProxyMode, sizes, playCells.budgetBytes) ?: return null
         // Разогрев: cel-текстуры диапазона грузятся уже сейчас (потолок - чтобы длинный диапазон не ставил в очередь
         // тысячи декодов; остальное догрузит упреждение Play). Кадры дальше встретят их готовыми.
         for ((m, rid, file) in celRange.take(128)) ensurePlayCell(pid, m, file, playCells.key(rid, file, scale), holdFrame = false)
