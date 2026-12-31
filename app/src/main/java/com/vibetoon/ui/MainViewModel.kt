@@ -323,6 +323,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val scrubVisual = com.vibetoon.domain.perf.ScrubCoalescer()
     private var scrubVisualJob: kotlinx.coroutines.Job? = null
 
+    /** Идёт ли протяжка сейчас: панель cel-слоёв по нему замораживает миниатюры до settle. */
+    private val _scrubbing = MutableStateFlow(false)
+    val scrubbing: StateFlow<Boolean> = _scrubbing.asStateFlow()
+
     private fun refreshWaveforms() {
         val pid = projectId
         _waveforms.value = if (pid == null) emptyMap() else media.filter { it.hasSoundTrack }.mapNotNull { m -> audioEngine.peaksFor(projects.fileOf(pid, m.file))?.let { m.id to it } }.toMap()
@@ -9474,6 +9478,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (com.vibetoon.render.TextureMemoryHost.budgetBytes / 4L).coerceIn(16L shl 20, 160L shl 20)
     private val celWanted = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private val celLoading = HashSet<Int>()
+    /** Когда стартовала загрузка слота (мс): зависшая загрузка перезапускается по watchdog в syncCelLayers. */
+    private val celLoadStartedAt = HashMap<Int, Long>()
+    /** Попытки автоперезапуска загрузки по ключу (rid|file|revision): ограниченный retry вместо вечно wedged-слота. */
+    private val celLoadAttempts = HashMap<String, Int>()
     private val cellBusy = HashSet<Int>()
     private val ghostShown = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
@@ -9573,7 +9581,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 0.8.40: призраки, которые после скраба догружаются в полном качестве без сброса текущего слота. */
     private var onionUpgradeIds: Set<Int> = emptySet()
     private fun refreshOnion() {
-        val requestToken = onionTaskGate.next()
         val upgradeIds = onionUpgradeIds; onionUpgradeIds = emptySet()
         // Этап 2: план этого кадра уже посчитан в setFrame до сборки сцены - второй раз за кадр его не считаем.
         val list = if (ghostPlanFresh && ghostPlanFrame == _frame.value) ghosts else onionGhostsAt(_frame.value)
@@ -9583,10 +9590,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pid = projectId ?: return
         val requestFrame = _frame.value
         val requestGen = frameSwitchGen.get()
-        // Актуальность запроса: поколение гейта + поколение переключений кадра + тот же кадр и проект.
-        // Проверяется перед декодом, перед upload из фонового потока и перед итоговым показом.
-        fun stillCurrent(): Boolean =
-            onionTaskGate.isCurrent(requestToken) && frameSwitchGen.get() == requestGen && _frame.value == requestFrame && projectId == pid
         val playing = _playing.value
         val need = list.filter {
             com.vibetoon.domain.project.OnionPlayback.needsUpload(playing, it.live, ghostShown[it.id], it.file) ||
@@ -9596,14 +9599,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // настройки, другой слой). После setFrame сцена уже собрана с ними - второй пересборки нет.
         val twSame = tweenStampNow().sameAs(tweenStamp) || tweenSignature(tweenGhostsNow()) == tweenSignature(tweenGhosts)
         if (same && need.isEmpty() && twSame) return   // ничего не поменялось: без корутины и пересборки сцены на каждом кадре
+        // Токен гейта двигаем только когда запрос реально идёт в работу: no-op вызов не должен отменять уже идущую
+        // загрузку призраков того же кадра (при быстром скраббе это убивало доводку кальки на полпути).
+        val requestToken = onionTaskGate.next()
+        // Актуальность запроса: поколение гейта + поколение переключений кадра + тот же кадр и проект.
+        // Проверяется перед декодом, перед upload из фонового потока и перед итоговым показом.
+        fun stillCurrent(): Boolean =
+            onionTaskGate.isCurrent(requestToken) && frameSwitchGen.get() == requestGen && _frame.value == requestFrame && projectId == pid
         // 0.5.2: при Play призраки не загружаются (текстуры Play в таблице псевдонимов) - сцена сразу, без корутины
         onionJob?.cancel()
         if (playing) { pushScene(); RenderHost.view?.requestRender(); return }
         if (same && need.isEmpty()) { pushScene(); RenderHost.view?.requestRender(); return }
-        // 0.8.39: одна отменяемая корутина загрузки призраков + облегчённый декод во время быстрой протяжки
-        if (!same) { pushScene(); RenderHost.view?.requestRender() }   // 0.8.39: старые слоты сразу скрываются через HIDE
-        val tickets = need.associate { it.id to RenderNative.textureUploadTicket(it.id) }
+        // 0.8.39: одна отменяемая корутина загрузки призраков + облегчённый декод во время быстрой протяжки.
+        // Во время протяжки промежуточный pushScene не нужен: сцену кадра уже собрал setFrame, незагруженные
+        // призраки и так скрыты алиасами - лишний пересбор на шаг жеста только добавлял отставание кальки.
         val scrubLight = scrubProxyOn
+        if (!same && !scrubLight) { pushScene(); RenderHost.view?.requestRender() }   // 0.8.39: старые слоты сразу скрываются через HIDE
+        val tickets = need.associate { it.id to RenderNative.textureUploadTicket(it.id) }
         val halfSide = if (scrubLight) com.vibetoon.domain.project.OnionPlayback.scrubDecodeSide(imageTextureSide()) else 0
         onionJob = viewModelScope.launch {
             if (need.isNotEmpty()) {
@@ -9617,7 +9629,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (ghosts.none { it.id == g.id && it.file == g.file }) continue
                         runCatching {
                             val file = projects.fileOf(pid, g.file)
-                            val uploaded = if (scrubLight) {
+                            var wasHalf = scrubLight
+                            val uploaded = if (scrubLight && cellCache.has(file)) {
+                                // Соседний рисунок уже в кэше предзагрузки: грузим без повторного декода с диска
+                                // на каждый шаг протяжки (призрак отставал от кадра именно на этом декоде).
+                                val d = cellCache.load(file)
+                                wasHalf = false
+                                val ok = stillCurrent() && ghosts.any { it.id == g.id && it.file == g.file } && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
+                                if (d.owned) d.bitmap.recycle()
+                                ok
+                            } else if (scrubLight) {
                                 val dec = importer.decodeImage(file, halfSide)
                                 val ok = stillCurrent() && ghosts.any { it.id == g.id && it.file == g.file } && RenderNative.uploadBitmapIfCurrent(g.id, dec.bitmap, tickets.getValue(g.id))
                                 dec.bitmap.recycle()
@@ -9630,7 +9651,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             }
                             if (uploaded) {
                                 ghostShown[g.id] = g.file
-                                if (scrubLight) synchronized(scrubHalfGhosts) { scrubHalfGhosts.add(g.id) }
+                                if (wasHalf) synchronized(scrubHalfGhosts) { scrubHalfGhosts.add(g.id) }
                                 else synchronized(scrubHalfGhosts) { scrubHalfGhosts.remove(g.id) }
                             }
                         }
@@ -9898,7 +9919,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 celLru[rid] = size?.let { it[0].toLong() * it[1] * 4L } ?: 0L
                 // Слот в savingCels сейчас читают для записи в файл его кадра: перегрузка чужим файлом посреди
                 // чтения перезаписала бы покрас не в тот файл. Загрузка уйдёт после сохранения (syncCelLayers там).
-                if (size == null || celRenderFiles[rid] == l.file || rid in savingCels || !celLoading.add(rid)) continue
+                // Фикс wedged-слотов: загрузка существующего файла не зависит от paintSizes владельца (размер - из битмапа),
+                // а зависшая загрузка (старт старше 2,5 с) перезапускается и не держит слот неготовым вечно.
+                val loadStartedAt = celLoadStartedAt[rid]
+                if (rid in celLoading && loadStartedAt != null && SystemClock.uptimeMillis() - loadStartedAt > 2500L) {
+                    celLoading.remove(rid); celLoadStartedAt.remove(rid)
+                }
+                if (celRenderFiles[rid] == l.file || rid in savingCels ||
+                    (size == null && !projects.fileOf(pid, l.file).exists()) || !celLoading.add(rid)) continue
                 // Загрузка держит ScenePresentFence кадра: сцена не показывается, пока текстуры его cel-слоёв не в очереди GL
                 loadCelLayer(pid, rid, l.file, size, RenderHost.presentFence.hold())
             }
@@ -9937,17 +9965,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (rid in dead) {
                 celFiles.remove(rid); celRenderFiles.remove(rid); celLru.remove(rid)
                 celWanted.remove(rid); thumbs.remove(rid); paintSizes.remove(rid)
+                celLoading.remove(rid); celLoadStartedAt.remove(rid)
             }
             playScenes.clear()
             RenderHost.view?.dropTextures(dead.toIntArray())
         }
     }
 
-    private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray, hold: com.vibetoon.domain.render.ScenePresentFence.Hold?) {
+    private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray?, hold: com.vibetoon.domain.render.ScenePresentFence.Hold?) {
         val ticket = RenderNative.textureUploadTicket(rid)
         val revAtLoad = celRevisions.revisionOf(file)   // ключ публикации: файл кадра + его ревизия на старте загрузки
+        val startedAt = SystemClock.uptimeMillis()
+        celLoadStartedAt[rid] = startedAt
         viewModelScope.launch {
             var shown = false
+            var loadedW = 0
+            var loadedH = 0
             try {
                 shown = withContext(cellCache.dispatcher) {
                     if (celWanted[rid] != file || rid in savingCels) return@withContext false
@@ -9955,7 +9988,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (!src.exists()) {
                         // Файла ещё нет (новый пустой слой): в слот ложится ПУСТАЯ текстура именно этого файла -
                         // старая заливка удалённого слоя не воскреснет, а слой сразу рабочий для Fill/кисти.
+                        // Размера ещё нет - пустой битмап не создать: повторится по sync, когда размер появится.
+                        if (size == null) return@withContext false
                         val empty = android.graphics.Bitmap.createBitmap(size[0], size[1], android.graphics.Bitmap.Config.ARGB_8888)
+                        loadedW = size[0]; loadedH = size[1]
                         try {
                             val okEmpty = celWanted[rid] == file && RenderNative.uploadBitmapIfCurrent(rid, empty, ticket)
                             hold?.release()   // загрузка в очереди GL - барьер показа кадра можно отпускать
@@ -9963,8 +9999,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         } finally { empty.recycle() }
                     } else {
                         val d = cellCache.load(src)
+                        loadedW = d.bitmap.width; loadedH = d.bitmap.height
                         val ok = try {
-                            d.bitmap.width == size[0] && d.bitmap.height == size[1] &&
+                            // Размер слота - из самого файла: устаревший/чужой paintSizes владельца не должен вешать слот.
+                            d.bitmap.width > 0 && d.bitmap.height > 0 &&
                                 celWanted[rid] == file && RenderNative.uploadBitmapIfCurrent(rid, d.bitmap, ticket)
                         } finally {
                             if (d.owned) d.bitmap.recycle()
@@ -9979,13 +10017,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Log.w("VT/Cel", "cel layer $rid not shown: ${t.message}")
             } finally {
                 hold?.release()
-                celLoading.remove(rid)
+                // Только свою загрузку снимаем: watchdog мог уже перезапустить слот новым стартом.
+                if (celLoadStartedAt[rid] == startedAt) { celLoadStartedAt.remove(rid); celLoading.remove(rid) }
             }
             // проект могли сменить, пока шла загрузка: текстура чужого проекта не нужна
             val target = celWanted[rid]
+            var published = false
             if (shown && projectId == pid && target == file && celRevisions.isCurrent(file, revAtLoad) && rid in celLru) {
+                published = true
                 celRenderFiles[rid] = file
-                paintSizes[rid] = size.copyOf()
+                paintSizes[rid] = intArrayOf(loadedW, loadedH)
                 thumbs.remove(rid)
                 // Живая миниатюра этого файла уже снята раньше: показываем её без GL-снимка - при скраббинге
                 // плитка и строка слоя не мигают между версиями.
@@ -10001,7 +10042,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 RenderHost.view?.dropTextures(intArrayOf(rid))
             }
             // One worker per slot. If a seek overtook this decode, service the newest request.
-            if (target != null && (projectId != pid || target != file || !celRevisions.isCurrent(file, revAtLoad))) syncCelLayers()
+            // Wedged-слот (тикета загрузки коснулся другой upload, слот был в savingCels, исключение декода):
+            // ограниченный автоперезапуск по тому же ключу - иначе Fill навсегда видит «слой не загружен»,
+            // пока случайно не придёт внешний sync (переключение кадра), а там та же гонка могла повториться.
+            val attemptKey = "$rid|$file|$revAtLoad"
+            if (published) celLoadAttempts.remove(attemptKey)
+            else {
+                val n = (celLoadAttempts[attemptKey] ?: 0) + 1
+                celLoadAttempts[attemptKey] = n
+                if (target != null && projectId == pid && n <= 3 &&
+                    (target != file || !celRevisions.isCurrent(file, revAtLoad) || celRenderFiles[rid] != target)) syncCelLayers()
+            }
         }
     }
 
@@ -10014,6 +10065,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         celRenderFiles.clear()
         celLru.clear()
         celWanted.clear()
+        celLoading.clear(); celLoadStartedAt.clear(); celLoadAttempts.clear()
         // 0.9.2: картинки осадков выгружаются вместе с проектом (иначе остаются в текстурном бюджете)
         if (precipSpriteKeys.isNotEmpty()) RenderHost.view?.dropTextures(precipSpriteKeys.map { com.vibetoon.domain.anim.PrecipSprite.id(it) }.toIntArray())
         precipSpriteKeys.clear()
@@ -17338,17 +17390,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val fillOwnerId = celFiles[id]?.first ?: id
         viewModelScope.launch {
             try {
-                if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                if (_frame.value != frame || projectId != pidAtFill) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // Все незаписанные патчи (в т.ч. только что применённый Transform кольца) сначала уходят в файлы
                 // и в GL-очередь: барьер по недошедшей текстуре заливал старую позицию кольца.
                 if (!flushPaintWithRetry()) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
-                // Владелец кадра ещё подменяется: его контур в refs будет старым/чужім - заливку не начинаем.
-                if (fillOwnerId in cellBusy) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
-                // Новый пустой cel-слой ещё грузит свою текстуру: подождать её (до 2 с), а не отказывать навсегда.
+                // Новый пустой cel-слой ещё грузит свою текстуру: подождать её (до 2 с), подталкивая sync на случай
+                // wedged-загрузки (тикета коснулся чужой upload / слот был в savingCels) - а не отказывать сразу.
                 celFilesAtTap[id]?.let { targetFile ->
                     var waitedMs = 0
-                    while (celRenderFiles[id] != targetFile && waitedMs < 2000) { delay(25); waitedMs += 25 }
+                    while (celRenderFiles[id] != targetFile && waitedMs < 2000) { syncCelLayers(); delay(25); waitedMs += 25 }
                 }
+                // Идёт загрузка слота, подмена владельца или образцов: подождать завершения с тем же nudge -
+                // контур по недогруженной текстуре не строим, но и не отказываем по первому касанию.
+                var waitedBusyMs = 0
+                while (waitedBusyMs < 2000 && (id in celLoading || fillOwnerId in cellBusy ||
+                    refs.any { it != id && celFilesAtTap.containsKey(it) && (celRenderFiles[it] != celFilesAtTap[it] || it in celLoading) })) {
+                    syncCelLayers(); delay(25); waitedBusyMs += 25
+                }
+                if (_frame.value != frame) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                if (fillOwnerId in cellBusy) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
@@ -20184,6 +20244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             endScrubPreview()   // 0.8.36: палец остановился - точный кадр в полном размере
             updateSymbols(_frame.value)
+            _scrubbing.value = false
             if (_playing.value || staleAfterPlay.isEmpty()) return@launch
             val ids = staleAfterPlay.toList(); staleAfterPlay.clear()
             for (id in ids) invalidateThumb(id)
@@ -20197,6 +20258,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun beginScrubPreview() {
         scheduleScrubSettle()
+        _scrubbing.value = true
         if (scrubProxyOn || _playing.value) return
         val scale = com.vibetoon.domain.perf.ScrubPreview.scale(com.vibetoon.domain.perf.DeviceTier.largeScreen(viewW.toInt(), viewH.toInt()), perfTier, thermalHot(), onionActive = _onion.value)
         if (!com.vibetoon.domain.perf.ScrubPreview.active(true, _playing.value, false, scale)) return
@@ -25527,6 +25589,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = scrubVisual.takePending(_frame.value)
         scrubVisual.reset()
         if (p != null) { setFrame(p); scrubVisual.markApplied(_frame.value, SystemClock.uptimeMillis()) }
+        _scrubbing.value = false
         scrubRequests.reset(); audioEngine.cancelScrub()
     }
 
