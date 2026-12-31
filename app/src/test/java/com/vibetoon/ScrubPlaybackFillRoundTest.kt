@@ -24,14 +24,16 @@ class ScrubPlaybackFillRoundTest {
         return s.substring(0, s.indexOf(end).let { if (it < 0) s.length else it })
     }
 
-    @Test fun settleAndReleaseDrainEveryIntermediateFrame() {
-        // Отпускание/остановка пальца: короткий путь проходится каждым кадром с ожиданием показа
-        // (settled барьера + следующий vsync), а не применяется пачкой быстрее отрисовки.
+    @Test fun settleJumpsToLatestTargetWithoutReplay() {
+        // Отпускание/остановка пальца: промежуточные кадры НЕ доигрываются по одному на vsync - один прыжок
+        // к новейшей цели жеста с однократным ожиданием показа (барьер + следующий vsync). До этого settle
+        // «додумывал» уже отпущенные кадры секундами после отпускания пальца (устройство, 0.9.3).
         val drain = body(vm, "private suspend fun drainScrubPath()")
-        assertTrue(drain.contains("scrubVisual.pollNext(_frame.value)"))
-        assertTrue(drain.contains("applyScrubFrame(next)"))
+        assertTrue(drain.contains("scrubVisual.pollLatest(_frame.value)"))
+        assertTrue(drain.contains("applyScrubFrame(target)"))
         assertTrue(drain.contains("awaitFenceSettled()"))
         assertTrue(drain.contains("awaitNextFrame()"))
+        assertFalse(drain.contains("pollNext"))
         val settle = body(vm, "private fun scheduleScrubSettle()")
         assertTrue(settle.contains("drainScrubPath()"))
         assertTrue(settle.contains("finishScrubSettle("))
@@ -44,15 +46,18 @@ class ScrubPlaybackFillRoundTest {
         assertTrue(finish.contains("pushScene()"))
     }
 
-    @Test fun scrubStepsArePresentationGated() {
-        // Кадр из события касания синхронно не применяется: только догонялка, по одному на показанный vsync.
+    @Test fun scrubLiveLoopFollowsFingerNewestFirst() {
+        // Кадр из события касания синхронно не применяется: только догонялка. Живой цикл берёт новейшую цель
+        // и НЕ ждёт барьер показа на шаге (холодный декод держал скраб позади пальца); темп - один шаг на vsync.
         val scrub = body(vm, "fun scrubTo(")
         assertTrue(scrub.contains("scrubVisual.offer(target, _frame.value)"))
         assertFalse(scrub.contains("applyScrubFrame(next)"))
         assertTrue(scrub.contains("scheduleScrubVisual()"))
         val drag = body(vm, "private fun scheduleScrubVisual()")
         assertTrue(drag.contains("awaitNextFrame()"))
-        assertTrue(drag.contains("awaitFenceSettled()"))
+        assertTrue(drag.contains("scrubVisual.pollLatest(_frame.value)"))
+        assertFalse(drag.contains("awaitFenceSettled()"))
+        assertFalse(drag.contains("pollNext"))
         // Барьер показа на шагах протяжки не урезается: GL придерживает сцену до готовности текстур кадра.
         val timeout = body(vm, "private fun presentTimeoutNanos()")
         assertTrue(timeout.contains("160_000_000L"))
