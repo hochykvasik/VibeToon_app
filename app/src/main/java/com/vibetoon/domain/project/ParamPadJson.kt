@@ -29,7 +29,10 @@ object ParamPadJson {
             "t" to p.targets.map { t ->
                 linkedMapOf<String, Any?>("ly" to t.layer, "vc" to t.vertexCount, "s" to shapesJson(t.shapes, p.nodeCount)).also { m ->
                     // 0.8.12: трансформации узлов (Δx, Δy, ln sx, ln sy, Δθ) - только если есть (старые версии пропускают)
-                    if (t.xfCount > 0) m["tr"] = shapesJson(t.xforms, p.nodeCount)
+                    if (t.xfCount > 0) m["tr"] = shapesJson(t.xforms, p.nodeCount) { values ->
+                        // До 0.9.0 редактор пропускает узел целиком, если в нём больше пяти чисел.
+                        if (values.getOrNull(PadXf.OPA) == 0f) values.asList().take(PadXf.OPA) else values.asList()
+                    }
                     // 0.8.26: деформации Warp/Perspective узлов (слои и группы) - только если есть (старые версии пропускают)
                     if (t.defCount > 0) m["df"] = shapesJson(t.defs, p.nodeCount)
                 }
@@ -41,8 +44,12 @@ object ParamPadJson {
         }
     }
 
-    private fun shapesJson(shapes: List<FloatArray?>, nodes: Int): Map<String, Any?> = linkedMapOf<String, Any?>().also { m ->
-        for (i in 0 until nodes) shapes.getOrNull(i)?.let { m[i.toString()] = MiniJson.Compact(it.asList()) }
+    private fun shapesJson(
+        shapes: List<FloatArray?>,
+        nodes: Int,
+        components: (FloatArray) -> List<Float> = { it.asList() }
+    ): Map<String, Any?> = linkedMapOf<String, Any?>().also { m ->
+        for (i in 0 until nodes) shapes.getOrNull(i)?.let { m[i.toString()] = MiniJson.Compact(components(it)) }
     }
 
     private fun readTarget(o: Map<*, *>, nodes: Int): PadTarget? {

@@ -22,6 +22,7 @@ import com.vibetoon.domain.project.MediaKind
 import com.vibetoon.domain.project.ProjectArchive
 import com.vibetoon.domain.project.ProjectArchive.Kind
 import com.vibetoon.domain.project.ProjectArchive.Reason
+import com.vibetoon.domain.project.MiniJson
 import com.vibetoon.domain.project.ProjectData
 import com.vibetoon.domain.project.ProjectJson
 import com.vibetoon.domain.project.ProjectMeta
@@ -230,13 +231,20 @@ class Package13ProjectImportTest {
 
     @Test fun pre090ControllerKeepsItsOffsetAndDefaultsToNeutralOpacity() {
         val json = """{
-            "version": 1, "width": 8192, "height": 4096,
+            "version": 1, "id": "old", "width": 8192, "height": 4096,
             "paramPads": [{"id": 1, "x": {"d": 1}, "y": {"d": 0},
                 "t": [{"ly": 51, "tr": {"0": [60, -10, 0, 0, 1]}}]}]
         }""".trimIndent()
         val data = ProjectArchive.prepareJson(json, "restored", 9L, emptyList()) { true }.data
         val delta = data.paramPads.single().targets.single().xform(0)
         assertEquals(listOf(60f, -10f, 0f, 0f, 1f, 0f), delta?.toList())
+
+        // Версия 0.8.40 читает только пять значений. Проверяем именно записанный JSON.
+        val saved = MiniJson.parse(ProjectJson.encode(data)) as Map<*, *>
+        val pad = (saved["paramPads"] as List<*>).single() as Map<*, *>
+        val target = (pad["t"] as List<*>).single() as Map<*, *>
+        val node = (target["tr"] as Map<*, *>)["0"] as List<*>
+        assertEquals(listOf(60f, -10f, 0f, 0f, 1f), node.map { (it as Number).toFloat() })
     }
 
     @Test fun veryNarrowArchiveCentersContentWithinMinimumCanvas() {
