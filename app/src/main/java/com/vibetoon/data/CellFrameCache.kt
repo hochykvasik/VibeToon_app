@@ -87,7 +87,9 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
         if (generation != loadGeneration.get()) return null
         val bmp = importer.decodeImage(file).bitmap
         if (generation != loadGeneration.get()) {
-            bmp.recycle()
+            // Кадр ушёл, но битмап уже декодирован и валиден: положим в кэш - возврат к этому файлу (и повторные
+            // заходы при скраббе/Play) не декодируют заново. Вызывающему не отдаём: публикация - за ним.
+            if (!remember(file, key, bmp)) bmp.recycle()
             return null
         }
         return if (remember(file, key, bmp)) Frame(bmp, false) else Frame(bmp, true)

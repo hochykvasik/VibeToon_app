@@ -149,7 +149,7 @@ class Sprint65WiringTest {
         val sync = body(vm, "private fun syncCelLayers(")
         assertTrue(sync.contains("val alive = HashSet<Int>()"))
         assertTrue(sync.contains("val dead = celFiles.keys.filter"))
-        assertTrue(sync.contains("RenderHost.view?.dropTextures(dead.toIntArray())"))
+        assertTrue(sync.contains("dropCelTexturesLater(dead)"))
         // Файла нового пустого слоя ещё нет: в слот ложится пустая текстура именно этого файла (не зомби, не drop).
         val load = body(vm, "private fun loadCelLayer(")
         assertTrue(load.contains("ПУСТАЯ текстура именно этого файла"))
