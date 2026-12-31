@@ -619,7 +619,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val m = media.firstOrNull { it.id == id } ?: return null
         if (m.kind != MediaKind.IMAGE || m.cells.isEmpty()) return null
         val cell = FrameMath.visible(m.cells, f, duration()) ?: return null
-        return CelPanelState(id, cell.start, com.vibetoon.domain.project.CelStack.effective(cell), m.celLayers, m.cells)
+        return CelPanelState(id, cell.start, com.vibetoon.domain.project.CelStack.effective(cell), m.celLayers, FrameMath.sorted(m.cells))
     }
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing.asStateFlow()
@@ -1017,7 +1017,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         meshTrackCache.clear(); meshEdgeCache.clear(); liqPsdCache = null
         // спринт 49: кэши по id слоя - у слоёв нового проекта те же маленькие id: границы содержимого (рамка выделения,
         // лассо костей), «уже показанные» кадры ячеек, призраки и текст с эффектами прошлого проекта не должны к ним прилипать
-        contentBox.clear(); boxGate.clear(); ghostShown.clear(); cellShown.clear(); resetCelRender(); textFxKeys.clear(); pauseCapture.clear()
+        contentBox.clear(); boxGate.clear(); ghostShown.clear(); ghostPlaceholders.clear(); cellShown.clear(); resetCelRender(); textFxKeys.clear(); pauseCapture.clear()
         _lassoLayers.value = emptySet(); lassoPts = ArrayList(); pointDownAt = 0L
         brushLive = null; brushBias = null; brushDirty.clear(); cutRemoved.clear(); meshLast = null; _brushCircle.value = null; meshActive = -1
         residency.clear(); everEdited.clear(); lastEvictable = null   // пакет 29: учёт памяти текстур - заново
@@ -5503,7 +5503,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val deformCache = com.vibetoon.domain.render.DeformCache()
 
     private fun buildEditorSceneRaw(warpIds: Set<Int>, perspIds: Set<Int>, useGroups: Boolean, dense: Map<Int, com.vibetoon.domain.anim.DenseWarpGrid>): SceneData {
-        updateTweenGhosts()   // 0.3.5: калька твиннинга - призраки этого кадра (до transformsNow/fxNow/псевдонимов)
+        // Финальный раунд: во время активного скрабба твиннинг-подпись не пересчитывается на каждом шаге -
+        // точный расчёт и полная сцена доводятся один раз на settle (scheduleScrubSettle).
+        if (!(_scrubbing.value && !_playing.value)) updateTweenGhosts()   // 0.3.5: калька твиннинга - призраки этого кадра (до transformsNow/fxNow/псевдонимов)
         updateEchoes()   // 0.6.4: копии «Отголосков кадров» этого кадра
         val options = com.vibetoon.domain.render.SceneOptions.capture(media, layerProps)
         val inputs = com.vibetoon.domain.render.GroupSceneInputs.build(groupDeformationAnchors, warpIds, perspIds,
@@ -5642,6 +5644,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun texQuad(id: Int): FloatArray? = scene?.texQuad(id)
 
     private fun pushScene() {
+        val scrubFast = _scrubbing.value && !_playing.value   // финальный раунд: шаг протяжки без тяжёлых оверлеев, довод - на settle
         padSceneStamp++   // 0.8.27: «идёт правка форм» (padPhysSkip) - заново на каждую сборку
         refreshGridView()
         // 0.8.10 (Бета): сетка создана/изменена при открытом 2D-контроллере - начало правки приводится к новым сеткам
@@ -5651,7 +5654,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // (DeformStack). Непредвиденная ошибка не роняет приложение и ничего не отключает: остаётся прежний кадр.
         // спринт 54: во время Play проект не меняется - повтор кадра (цикл, разогрев) берёт готовую сцену
         // любая другая пересборка во время Play (загрузилась текстура, текст перерисован) - состояние сменилось, кэш сбрасывается
-        val cacheable = _playing.value && _editingSymbol.value == null && pushForFrame
+        val cacheable = (_playing.value || (scrubFast && !_onion.value)) && _editingSymbol.value == null && pushForFrame
         if (_playing.value && !pushForFrame) playScenes.clear()
         if (!pushForFrame) formInstancesMemo = null   // 0.5.0: состояние сменилось - список экземпляров заново
         // Кэш сцен Play годен только пока cel-слоты содержат файлы именно этого кадра: слоты переиспользуются
@@ -5672,7 +5675,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 45/46: обрезка слоёв уже в сцене (SceneBuilder: геометрия и таблица cropIds из одной рамки)
         scene = sc
         RenderHost.view?.setScene(sc)
-        if (!_playing.value) {
+        if (!_playing.value && !scrubFast) {
             // 0.7.0: правка эффекта (фигура, ширина, высота, положение) - пунктир пути и прицел опорной точки сразу по новой сцене
             // (раньше оставались на старом месте до смены кадра или выделения)
             _sceneRev.value = _sceneRev.value + 1
@@ -5680,7 +5683,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Во время Play панели (инспектор, эффекты, турбулентность) не пересчитываются каждый кадр: их перерисовка в Compose
         // съедала UI-поток. Значения обновляются при паузе (pause() -> refreshPanelsAfterPlay).
-        if (!_playing.value) {
+        if (!_playing.value && !scrubFast) {
             refreshCameraOverlay()   // 0.8.6: глаз камеры и сцена кадра - рамка камеры и затемнение
             turbTarget()?.let { id -> if (id in turbLayers) _turb.value = turbEffective(id) }
             refreshFxState()
@@ -5688,11 +5691,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (_textState.value != null) refreshText()
             updateTextFx(_frame.value)
         }
-        refreshBoneOverlay()
-        updateSelectionFrame(overlays = false)   // спринт 54: Warp/Mesh/Perspective уже обновил refreshBoneOverlay
+        if (!scrubFast) refreshBoneOverlay()
+        if (!scrubFast) updateSelectionFrame(overlays = false)   // спринт 54: Warp/Mesh/Perspective уже обновил refreshBoneOverlay
         reloadNonResident()   // пакет 29: вытесненные текстуры, снова попавшие в сцену
-        if (!_playing.value) pushEvictable()
-        if (!_playing.value) scheduleTextureRelease()   // 0.7.7: скрытые слои и далёкие плашки отдают память GPU
+        if (!_playing.value && !scrubFast) pushEvictable()
+        if (!_playing.value && !scrubFast) scheduleTextureRelease()   // 0.7.7: скрытые слои и далёкие плашки отдают память GPU
     }
 
     private fun refreshPanelsAfterPlay() {
@@ -8181,8 +8184,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 tex = if (playing) ensurePlayCell(pid, m, g.file, key, holdFrame = false)?.texId
                     else playCells.get(key)?.takeIf { it.state == com.vibetoon.domain.render.PlayCellTextures.State.READY }?.texId
             }
-            val a0 = com.vibetoon.domain.project.OnionPlayback.alias(playing, tex, ghostShown[g.id] == g.file)
-            val a = (if (playing) a0 else com.vibetoon.domain.project.OnionPlayback.forPauseOrScrub(a0, ghostShown[g.id] == g.file)) ?: continue
+            val slotCurrent = ghostShown[g.id] == g.file || ghostPlaceholders[g.id] == g.file
+            val a0 = com.vibetoon.domain.project.OnionPlayback.alias(playing, tex, slotCurrent)
+            val a = (if (playing) a0 else com.vibetoon.domain.project.OnionPlayback.forPauseOrScrub(a0, slotCurrent)) ?: continue
             out += intArrayOf(g.id, a.primary, a.fallback)
         }
         return out
@@ -8446,8 +8450,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun updateSymbols(f: Int) {
         if (projectId == null || appBackground) return
         refreshFormAliases()
-        // Этап 2: во время протяжки формы не прогреваем на каждом шаге - довод одним разом после остановки (scheduleScrubSettle).
-        if (!_playing.value && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) prewarmForms()
+        // Во время протяжки формы не прогреваем на каждом шаге - довод одним разом после остановки (scheduleScrubSettle),
+        // даже если окно ScrubSettle уже истекло, а очередь ещё догоняет промежуточные кадры.
+        if (!_playing.value && !_scrubbing.value && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) prewarmForms()
     }
 
     /** Содержимое символов изменилось: формы снимаются заново, старые остаются запасной картинкой до готовности новых. */
@@ -9467,8 +9472,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         celFiles[id] = owner to file
         return id
     }
+    /** Детерминированный id текстуры слоя без побочных эффектов: регистрацию слота делает syncCelLayers, не композиция. */
     fun celThumbId(owner: Int, layer: CelLayer): Int =
-        if (layer.id == 0) owner else celTexture(owner, layer.id, layer.file)
+        if (layer.id == 0) owner else CelRender.id(owner, layer.id) ?: -1
 
     private val celRenderFiles = HashMap<Int, String>()
     /** 0.9.1: давность и размер текстур слоёв кадра (rid -> байты); вытеснение - по LRU, слои текущего кадра не трогаем. */
@@ -9484,6 +9490,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val celLoadAttempts = HashMap<String, Int>()
     private val cellBusy = HashSet<Int>()
     private val ghostShown = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    /** Уменьшенные плейсхолдеры призраков (id места -> файл): показываются до полного декода, только свой файл. */
+    private val ghostPlaceholders = java.util.concurrent.ConcurrentHashMap<Int, String>()
 
     /** Призрак кальки; [live] - спринт 51: показывает живую текстуру слоя-рисунка [owner] (через таблицу псевдонимов). */
     private class Ghost(val id: Int, val owner: Int, val r: Float, val g: Float, val b: Float, val alpha: Float, val file: String,
@@ -9597,7 +9605,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         // 0.3.5: призраки твиннинга считаются при сборке сцены; здесь - только проверка, что сцена устарела (вкл./выкл.,
         // настройки, другой слой). После setFrame сцена уже собрана с ними - второй пересборки нет.
-        val twSame = tweenStampNow().sameAs(tweenStamp) || tweenSignature(tweenGhostsNow()) == tweenSignature(tweenGhosts)
+        val scrubActive = _scrubbing.value || com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())
+        val twSame = scrubActive || tweenStampNow().sameAs(tweenStamp) || tweenSignature(tweenGhostsNow()) == tweenSignature(tweenGhosts)
         if (same && need.isEmpty() && twSame) return   // ничего не поменялось: без корутины и пересборки сцены на каждом кадре
         // Токен гейта двигаем только когда запрос реально идёт в работу: no-op вызов не должен отменять уже идущую
         // загрузку призраков того же кадра (при быстром скраббе это убивало доводку кальки на полпути).
@@ -9606,8 +9615,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Проверяется перед декодом, перед upload из фонового потока и перед итоговым показом.
         fun stillCurrent(): Boolean =
             onionTaskGate.isCurrent(requestToken) && frameSwitchGen.get() == requestGen && _frame.value == requestFrame && projectId == pid
-        // 0.5.2: при Play призраки не загружаются (текстуры Play в таблице псевдонимов) - сцена сразу, без корутины
-        onionJob?.cancel()
+        // Файл всё ещё в актуальном плане (даже если кадр/токен ушли): такую загрузку не отменяем и не выбрасываем.
+        fun relevantNow(g: Ghost): Boolean =
+            !_playing.value && projectId == pid && ghosts.any { it.id == g.id && it.file == g.file }
+        // 0.5.2: при Play призраки не загружаются (текстуры Play в таблице псевдонимов) - сцена сразу, без корутины.
+        // Предыдущую загрузку не отменяем: отсечённые билеты/проверки relevantNow сами пропустят чужое, а актуальная докачается.
         if (playing) { pushScene(); RenderHost.view?.requestRender(); return }
         if (same && need.isEmpty()) { pushScene(); RenderHost.view?.requestRender(); return }
         // 0.8.39: одна отменяемая корутина загрузки призраков + облегчённый декод во время быстрой протяжки.
@@ -9616,6 +9628,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val scrubLight = scrubProxyOn
         if (!same && !scrubLight) { pushScene(); RenderHost.view?.requestRender() }   // 0.8.39: старые слоты сразу скрываются через HIDE
         val tickets = need.associate { it.id to RenderNative.textureUploadTicket(it.id) }
+        val loadGen = cellCache.loadGeneration()
         val halfSide = if (scrubLight) com.vibetoon.domain.project.OnionPlayback.scrubDecodeSide(imageTextureSide()) else 0
         onionJob = viewModelScope.launch {
             if (need.isNotEmpty()) {
@@ -9623,34 +9636,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(cellCache.dispatcher) {
                     for (g in need) {
                         ensureActive()
-                        if (!stillCurrent()) return@withContext
-                        // 0.5.9: быстрая протяжка - кадр уже ушёл дальше и этот призрак не нужен: рисунок не декодируется и
-                        // не грузится (раньше каждый шаг протяжки декодировал всех своих призраков, даже устаревших)
-                        if (ghosts.none { it.id == g.id && it.file == g.file }) continue
+                        // Кадр мог уйти дальше, но файл этого призрака всё ещё актуален - продолжаем именно его;
+                        // полностью чужой призрак не декодируется (раньше каждый шаг протяжки грузил всех устаревших).
+                        if (!relevantNow(g)) continue
                         runCatching {
                             val file = projects.fileOf(pid, g.file)
                             var wasHalf = scrubLight
+                            // Мгновенный отклик: сначала уменьшенная картинка 256 px в слот призрака (только если полного
+                            // рисунка ещё нет в кэше), полный декод ниже заменяет её в том же билете.
+                            if (!scrubLight && !cellCache.has(file) && ghostPlaceholders[g.id] != g.file) {
+                                val ph = importer.decodeImage(file, 256)
+                                val okPh = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, ph.bitmap, tickets.getValue(g.id))
+                                ph.bitmap.recycle()
+                                if (okPh) {
+                                    ghostPlaceholders[g.id] = g.file
+                                    viewModelScope.launch {
+                                        if (relevantNow(g)) { pushScene(); RenderHost.view?.requestRender() }
+                                    }
+                                }
+                            }
                             val uploaded = if (scrubLight && cellCache.has(file)) {
                                 // Соседний рисунок уже в кэше предзагрузки: грузим без повторного декода с диска
                                 // на каждый шаг протяжки (призрак отставал от кадра именно на этом декоде).
-                                val d = cellCache.load(file)
+                                val d = cellCache.loadCurrent(file, loadGen)
                                 wasHalf = false
-                                val ok = stillCurrent() && ghosts.any { it.id == g.id && it.file == g.file } && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
-                                if (d.owned) d.bitmap.recycle()
-                                ok
+                                if (d == null) false else {
+                                    val ok = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
+                                    if (d.owned) d.bitmap.recycle()
+                                    ok
+                                }
                             } else if (scrubLight) {
                                 val dec = importer.decodeImage(file, halfSide)
-                                val ok = stillCurrent() && ghosts.any { it.id == g.id && it.file == g.file } && RenderNative.uploadBitmapIfCurrent(g.id, dec.bitmap, tickets.getValue(g.id))
+                                val ok = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, dec.bitmap, tickets.getValue(g.id))
                                 dec.bitmap.recycle()
                                 ok
                             } else {
-                                val d = cellCache.load(file)
-                                val ok = stillCurrent() && ghosts.any { it.id == g.id && it.file == g.file } && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
-                                if (d.owned) d.bitmap.recycle()
-                                ok
+                                val d = cellCache.loadCurrent(file, loadGen)
+                                if (d == null) false else {
+                                    val ok = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, d.bitmap, tickets.getValue(g.id))
+                                    if (d.owned) d.bitmap.recycle()
+                                    ok
+                                }
                             }
                             if (uploaded) {
                                 ghostShown[g.id] = g.file
+                                ghostPlaceholders.remove(g.id)
                                 if (wasHalf) synchronized(scrubHalfGhosts) { scrubHalfGhosts.add(g.id) }
                                 else synchronized(scrubHalfGhosts) { scrubHalfGhosts.remove(g.id) }
                             }
@@ -9975,6 +10005,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray?, hold: com.vibetoon.domain.render.ScenePresentFence.Hold?) {
         val ticket = RenderNative.textureUploadTicket(rid)
         val revAtLoad = celRevisions.revisionOf(file)   // ключ публикации: файл кадра + его ревизия на старте загрузки
+        val loadGen = cellCache.loadGeneration()
         val startedAt = SystemClock.uptimeMillis()
         celLoadStartedAt[rid] = startedAt
         viewModelScope.launch {
@@ -9998,7 +10029,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             okEmpty
                         } finally { empty.recycle() }
                     } else {
-                        val d = cellCache.load(src)
+                        val d = cellCache.loadCurrent(src, loadGen) ?: return@withContext false
                         loadedW = d.bitmap.width; loadedH = d.bitmap.height
                         val ok = try {
                             // Размер слота - из самого файла: устаревший/чужой paintSizes владельца не должен вешать слот.
@@ -10100,6 +10131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val actFile = file
             if (cellShown[m.id] == actFile || m.id in cellBusy) continue
             cellBusy += m.id
+            val loadGen = cellCache.loadGeneration()
             val ticket = RenderNative.textureUploadTicket(m.id)
             // 0.4.0: подмена держит барьер показа сцены этого кадра (ScenePresentFence), пока загрузка не в очереди GL
             val presentHold = RenderHost.presentFence.hold()
@@ -10116,7 +10148,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // 0.4.0: копия пикселей в очередь GL - тоже на пуле (раньше memcpy кадра 2048² шёл на UI-потоке и
                     // ждал возврата на него); барьер показа отпускается сразу после постановки в очередь
                     val up = withContext(cellCache.dispatcher) {
-                        val d = cellCache.load(projects.fileOf(pid, actFile))
+                        // Устаревшее поколение умирает до декода: новейший кадр не ждёт в FIFO за пропущенными.
+                        val d = cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)
+                            ?: return@withContext com.vibetoon.domain.perf.CellUpload(0, 0, false)
                         val w = d.bitmap.width; val h = d.bitmap.height
                         val ok = RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket)
                         if (d.owned) d.bitmap.recycle()   // закэшированный Bitmap не освобождается: он нужен следующему показу
@@ -20132,12 +20166,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun requestThumb(id: Int) {
         if (thumbs.containsKey(id) || (id >= BONE_ID_BASE && id !in celRenderFiles)) return
+        // Центральный гейт: во время протяжки GL-снимки не стартуют ни из UI, ни из VM; запрос уходит в settle-пачку.
+        if (_scrubbing.value || com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) {
+            staleAfterPlay += id
+            scheduleScrubSettle()
+            return
+        }
         // Живая миниатюра показанного файла уже есть: отдаём её без GL-снимка - смена кадра миниатюру не переснимает.
         // После мутации invalidateThumb(snap = true) эту запись заранее удаляет, поэтому снимок всё равно свежий.
         val liveRel = celFiles[id]?.second ?: cellShown[id]
         if (liveRel != null) {
             val pid0 = projectId
-            if (pid0 != null) liveCellThumbs.get(projects.fileOf(pid0, liveRel).absolutePath)?.let { thumbs[id] = it; return }
+            if (pid0 != null) liveCellThumbs.get(projects.fileOf(pid0, liveRel).absolutePath, celRevisions.revisionOf(liveRel))?.let { thumbs[id] = it; return }
         }
         if (!thumbPending.add(id)) return
         val view = RenderHost.view ?: run { thumbPending.remove(id); return }
@@ -20148,6 +20188,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // раньше дисковой (PNG пишется только при сохранении - иначе новый/нарисованный кадр не виден до перезапуска)
         val shownRel = if (_playing.value) null else cellShown[id]?.takeIf { media.any { m -> m.id == id && m.cells.isNotEmpty() } } ?: celFiles[id]?.second
         val cellPath = shownRel?.let { rel -> projectId?.let { pid -> projects.fileOf(pid, rel).absolutePath } }
+        val shownRevision = shownRel?.let { celRevisions.revisionOf(it) } ?: 0
         view.layerThumb(id, size) { bytes ->
             thumbPending.remove(id)
             if (gen != thumbGen || fgen != frameSwitchGen.get()) return@layerThumb
@@ -20168,9 +20209,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (id in celFiles && celRenderFiles[id] != shownRel) { thumbRetry(id); return@launch }
                 val img = bmp.asImageBitmap()
                 thumbs[id] = img
-                if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img); postFrameThumbRedraw() }
+                if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img, shownRevision); postFrameThumbRedraw() }
                 else if (cellPath != null && celFiles[id]?.second == shownRel) {
-                    liveCellThumbs.put(cellPath, img)
+                    liveCellThumbs.put(cellPath, img, shownRevision)
                     postFrameThumbRedraw()
                 }
             }
@@ -20238,13 +20279,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (scrubSettleJob?.isActive == true) return
         scrubSettleJob = viewModelScope.launch {
             while (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) delay(com.vibetoon.domain.perf.ScrubSettle.POLL_MS)
-            // Этап 2: отложенный новейший кадр применяем до точного довода; прогрев форм - одним разом после жеста.
-            scrubVisual.takePending(_frame.value)?.let { p ->
-                setFrame(p); scrubVisual.markApplied(_frame.value, SystemClock.uptimeMillis())
-            }
+            // Финальный раунд: очередь доводим до новейшей цели (без хвоста), затем один раз точный кадр.
+            scrubVisual.takePending(_frame.value)?.let { p -> setFrame(p) }
+            scrubVisual.reset()
             endScrubPreview()   // 0.8.36: палец остановился - точный кадр в полном размере
-            updateSymbols(_frame.value)
             _scrubbing.value = false
+            updateSymbols(_frame.value)   // прогрев форм - одним разом после жеста, не на шагах догонялки
+            pushScene()   // пропущенные на шагах оверлеи/камера/текст/твиннинг - одним точным доводом
             if (_playing.value || staleAfterPlay.isEmpty()) return@launch
             val ids = staleAfterPlay.toList(); staleAfterPlay.clear()
             for (id in ids) invalidateThumb(id)
@@ -25372,6 +25413,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val f = if (r != null) frame.coerceIn(r.start, r.end - 1) else frame.coerceIn(0, _animation.value.settings.durationFrames - 1)
         if (f == _frame.value) return
         frameSwitchGen.incrementAndGet()   // все загрузки/публикации прошлого кадра отныне устарели
+        cellCache.bumpLoadGeneration()   // декод младшего поколения в очереди больше не стартует
         val t0 = if (com.vibetoon.render.RenderMetrics.enabled) System.nanoTime() else 0L
         cancelPendingLasso()
         // 0.8.33: рамка выделения покадрового слоя - по рисунку ЭТОГО кадра: другой рисунок на новом кадре - рамка снимается
@@ -25399,7 +25441,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try { pushScene() } finally { pushForFrame = false }
             followSelectionDuringPlayback()
             updateVideoFrames(f)
-            updateTextFx(f)
+            if (!(_scrubbing.value && !_playing.value)) updateTextFx(f)   // текст на шагах протяжки не пересобирается; довод - на settle
             updateCells(f)
         } finally {
             build.release()
@@ -25510,6 +25552,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return liveCellThumbs.get(path.absolutePath) ?: frameThumbs.get(path, !_playing.value && !scrubbing)
     }
 
+    /** Ревизия файла рисунка для ключа миниатюры ленты слоёв (файл + ревизия, не слот текстуры). */
+    fun celFileRevision(file: String): Int = celRevisions.revisionOf(file)
+
+    /**
+     * Строгая миниатюра файла именно текущей ревизии: живая - только своей ревизии, дисковая - только точной
+     * версии файла. Предыдущая версия того же файла не показывается (иначе покрас уезжает не на ту плитку).
+     */
+    fun celFileThumbExact(file: String): androidx.compose.ui.graphics.ImageBitmap? {
+        val pid = projectId ?: return null
+        if (file.isBlank()) return null
+        val path = projects.fileOf(pid, file)
+        val revision = celRevisions.revisionOf(file)
+        liveCellThumbs.get(path.absolutePath, revision)?.let { return it }
+        if (_playing.value || _scrubbing.value ||
+            com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) return null
+        return frameThumbs.getExact(path, true)
+    }
+
     fun frameThumbLayers(layerId: Int, start: Int, decode: Boolean): List<androidx.compose.ui.graphics.ImageBitmap> {
         val out = ArrayList<androidx.compose.ui.graphics.ImageBitmap>(4)
         frameThumb(layerId, start, decode)?.let { out += it }
@@ -25586,46 +25646,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopScrubPreview() {
         scrubVisualJob?.cancel(); scrubVisualJob = null
+        val wasScrubbing = _scrubbing.value
         val p = scrubVisual.takePending(_frame.value)
         scrubVisual.reset()
-        if (p != null) { setFrame(p); scrubVisual.markApplied(_frame.value, SystemClock.uptimeMillis()) }
+        if (p != null) setFrame(p)
         _scrubbing.value = false
+        if (wasScrubbing) pushScene()   // точный довод после быстрого пути протяжки
         scrubRequests.reset(); audioEngine.cancelScrub()
+    }
+
+    /** Применить один шаг скрабба и измерить его стоимость: она решает бюджет догонялки. Метрика FrameTimer пишется в setFrame. */
+    private fun applyScrubFrame(frame: Int) {
+        val reachedTarget = scrubVisual.newest() == frame
+        val startedAt = System.nanoTime()
+        setFrame(frame)
+        val costMs = (System.nanoTime() - startedAt) / 1_000_000f
+        scrubVisual.markApplied(_frame.value, SystemClock.uptimeMillis(), costMs)
+        // Побочные эффекты (звук) - только на новейшей цели жеста, не на промежуточных кадрах догонялки.
+        if (reachedTarget && _frame.value == frame) {
+            val now = SystemClock.uptimeMillis()
+            scrubRequests.offer(_frame.value, now)?.let {
+                if (appPrefs().getBoolean("audio_while_scrubbing", true))
+                    audioEngine.scrub(it, _animation.value.settings.fps, ::clipOf)
+            }
+        }
+    }
+
+    private suspend fun awaitNextFrame() {
+        kotlinx.coroutines.suspendCancellableCoroutine<Unit> { c ->
+            val callback = object : Choreographer.FrameCallback {
+                override fun doFrame(frameTimeNanos: Long) {
+                    if (c.isActive) c.resumeWith(Result.success(Unit))
+                }
+            }
+            Choreographer.getInstance().postFrameCallback(callback)
+            c.invokeOnCancellation { Choreographer.getInstance().removeFrameCallback(callback) }
+        }
     }
 
     /** Пользователь тянет ползунок: воспроизведение останавливается. */
     fun scrubTo(frame: Int) {
         pause()
         if (frame != _frame.value) { scrubMoveAt = SystemClock.uptimeMillis(); beginScrubPreview() }   // 0.5.9: идёт протяжка (см. ScrubSettle)
-        // Этап 2: промежуточные кадры быстрого жеста не пересобирают сцену чаще окна коалесценции -
-        // новейший применит scheduleScrubVisual (или settle), палец при этом уже на своём кадре.
-        val nowMs = SystemClock.uptimeMillis()
-        if (scrubVisual.shouldDefer(frame, nowMs, _frame.value)) { scheduleScrubVisual(); return }
-        setFrame(frame)
-        scrubVisual.markApplied(_frame.value, nowMs)
-        // скраббинг звука: короткий фрагмент на новом кадре (не чаще раза в 45 мс)
-        val now = SystemClock.uptimeMillis()
-        val f = _frame.value
-        // 0.4.0: настройка читается только когда фрагмент действительно нужен (не на каждом шаге скраббинга)
-        scrubRequests.offer(f, now)?.let {
-            if (appPrefs().getBoolean("audio_while_scrubbing", true))
-                audioEngine.scrub(it, _animation.value.settings.fps, ::clipOf)
+        // Финальный раунд: без жёсткого окна 16 мс. Очередь сохраняет короткий путь к новейшей цели,
+        // дорогой шаг/длинный прыжок применяют цель сразу; хвоста после отпускания пальца не остаётся.
+        val range = activeRange()
+        val target = if (range != null) frame.coerceIn(range.start, range.end - 1)
+            else frame.coerceIn(0, _animation.value.settings.durationFrames - 1)
+        scrubVisual.offer(target, _frame.value)
+        val next = scrubVisual.pollNext(_frame.value) ?: run {
+            scrubVisualJob?.cancel(); scrubVisualJob = null
+            return
         }
+        applyScrubFrame(next)
+        if (scrubVisual.hasPending()) scheduleScrubVisual() else { scrubVisualJob?.cancel(); scrubVisualJob = null }
     }
 
-    /** Этап 2: применить новейший отложенный кадр жеста, как только окно коалесценции истекло. */
+    /** Догонялка короткого пути: по одному кадру на vsync, пока измеренный шаг укладывается в бюджет. */
     private fun scheduleScrubVisual() {
         if (scrubVisualJob?.isActive == true) return
         scrubVisualJob = viewModelScope.launch {
-            delay(com.vibetoon.domain.perf.ScrubCoalescer.DEFAULT_MS)
-            val p = scrubVisual.takePending(_frame.value) ?: return@launch
-            setFrame(p)
-            scrubVisual.markApplied(_frame.value, SystemClock.uptimeMillis())
-            val now = SystemClock.uptimeMillis()
-            val f = _frame.value
-            scrubRequests.offer(f, now)?.let {
-                if (appPrefs().getBoolean("audio_while_scrubbing", true))
-                    audioEngine.scrub(it, _animation.value.settings.fps, ::clipOf)
+            while (true) {
+                awaitNextFrame()
+                val next = scrubVisual.pollNext(_frame.value) ?: break
+                applyScrubFrame(next)
+                if (!scrubVisual.hasPending()) break
             }
         }
     }

@@ -2433,8 +2433,7 @@ private fun CompactLayersColumn(vm: MainViewModel, onFull: () -> Unit, onClose: 
                         ) {
                             val thumb = vm.thumbs[id]
                             if (!r.isGroup) androidx.compose.runtime.LaunchedEffect(id, thumb) {
-                                var tries = 0
-                                while (vm.thumbs[id] == null && tries < 40) { vm.requestThumb(id); kotlinx.coroutines.delay(800); tries++ }
+                                if (vm.thumbs[id] == null) vm.requestThumb(id)
                             }
                             if (thumb != null && !r.isGroup) androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                             else Icon(if (r.isGroup) Icons.Default.Folder else Icons.Default.Layers, null, Modifier.size(18.dp))
@@ -2722,8 +2721,7 @@ private fun LayersTab(vm: MainViewModel, add: AddActions) {
                             val type = vm.layerType(l.id)
                             val thumb = vm.thumbs[l.id]
                             if (!r.isGroup) androidx.compose.runtime.LaunchedEffect(l.id, thumb) {
-                                var tries = 0
-                                while (vm.thumbs[l.id] == null && tries < 40) { vm.requestThumb(l.id); kotlinx.coroutines.delay(800); tries++ }
+                                if (vm.thumbs[l.id] == null) vm.requestThumb(l.id)
                             }
                             if (thumb != null) androidx.compose.foundation.Image(
                                 thumb, com.vibetoon.ui.i18n.L(type), modifier = Modifier.fillMaxSize().thumbnailChecker(com.vibetoon.ui.theme.LocalAppSettings.current?.checkerThumbnails == true), contentScale = androidx.compose.ui.layout.ContentScale.Fit
@@ -3364,8 +3362,7 @@ private fun BoneInspector(vm: MainViewModel, bone: com.vibetoon.domain.project.B
                     .thumbnailChecker(checker), contentAlignment = Alignment.Center) {
                     val thumb = vm.thumbs[layer.id]
                     if (!layer.isGroup) androidx.compose.runtime.LaunchedEffect(layer.id, thumb) {
-                        var tries = 0
-                        while (vm.thumbs[layer.id] == null && tries < 40) { vm.requestThumb(layer.id); kotlinx.coroutines.delay(800); tries++ }
+                        if (vm.thumbs[layer.id] == null) vm.requestThumb(layer.id)
                     }
                     if (thumb != null) androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     else Icon(if (layer.isGroup) Icons.Default.Folder else Icons.Default.Layers, null, modifier = Modifier.size(16.dp))

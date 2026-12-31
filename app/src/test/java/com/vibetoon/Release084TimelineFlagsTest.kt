@@ -80,7 +80,7 @@ class Release084TimelineFlagsTest {
         val req = between(vm, "    fun requestThumb(id: Int) {", "    /** 0.8.4: живые миниатюры показанных рисунков")
         assertTrue(req.contains("val shownRel = if (_playing.value) null else cellShown[id]"))
         assertTrue(req.contains("thumbRetry(id); return@layerThumb"))
-        assertTrue(req.contains("if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img); postFrameThumbRedraw() }"))
+        assertTrue(req.contains("if (cellPath != null && cellShown[id] == shownRel) { liveCellThumbs.put(cellPath, img, shownRevision); postFrameThumbRedraw() }"))
         val inv = between(vm, "    private fun invalidateThumb(id: Int, snap: Boolean = true) {", "    /** 0.5.9: время последнего шага протяжки")
         // 0.8.22: заказ сразу, но заказы одного слоя сливаются и ждут конца идущего штриха (не дольше 3 с)
         assertTrue("миниатюра заказывается сразу, строка могла прекратить попытки", inv.contains("thumbJobs[id] = viewModelScope.launch {") &&

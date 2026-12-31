@@ -49,6 +49,8 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
     private val nextBatch = java.util.concurrent.atomic.AtomicReference<List<File>?>(null)
     private val prefetchRunning = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var generation = 0
+    /** Поколение «новейшего кадра главнее»: загрузка старого поколения отменяется до старта декода. */
+    private val loadGeneration = java.util.concurrent.atomic.AtomicLong(0L)
 
     /** Декодированный рисунок; [owned] - не в кэше, вызывающий освобождает его сам (recycle) после загрузки. */
     class Frame(val bitmap: Bitmap, val owned: Boolean)
@@ -64,6 +66,30 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
         val key = keyOf(file)
         if (key != null) lru.get(key)?.let { if (!it.isRecycled) return Frame(it, false) }
         val bmp = importer.decodeImage(file).bitmap
+        return if (remember(file, key, bmp)) Frame(bmp, false) else Frame(bmp, true)
+    }
+
+    /** Текущее поколение приоритетных загрузок; вызывающий фиксирует его перед постановкой в очередь. */
+    fun loadGeneration(): Long = loadGeneration.get()
+
+    /** Плейхед ушёл на следующий кадр: все ещё не начавшиеся загрузки младших поколений пропускаются. */
+    fun bumpLoadGeneration(): Long = loadGeneration.incrementAndGet()
+
+    /**
+     * Как [load], но только для поколения [generation]: если за время ожидания в очереди кадр сменился,
+     * возвращается null до декода (очередь пула не тратит потоки на устаревшие кадры). Декод, успевший
+     * начаться, при смене поколения не публикуется и освобождается здесь же.
+     */
+    fun loadCurrent(file: File, generation: Long): Frame? {
+        if (generation != loadGeneration.get()) return null
+        val key = keyOf(file)
+        if (key != null) lru.get(key)?.let { if (!it.isRecycled) return Frame(it, false) }
+        if (generation != loadGeneration.get()) return null
+        val bmp = importer.decodeImage(file).bitmap
+        if (generation != loadGeneration.get()) {
+            bmp.recycle()
+            return null
+        }
         return if (remember(file, key, bmp)) Frame(bmp, false) else Frame(bmp, true)
     }
 

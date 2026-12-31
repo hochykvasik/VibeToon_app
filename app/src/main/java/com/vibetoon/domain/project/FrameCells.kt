@@ -21,7 +21,23 @@ object FrameMath {
     /** Рисунок на кадре [frame]: последний с start <= frame; до первого - сам первый (удержание назад). */
     fun active(cells: List<FrameCell>, frame: Int): FrameCell? {
         if (cells.isEmpty()) return null
-        return cells.lastOrNull { it.start <= frame } ?: cells.minByOrNull { it.start }
+        // Порядок списка не обязан быть сортированным (панель/сцена могут получить его после правок/Undo):
+        // выбираем наибольший start <= frame; при дублях start побеждает последняя запись с этим началом.
+        var best: FrameCell? = null
+        var first: FrameCell? = null
+        for (cell in cells) {
+            val f = first
+            if (f == null || cell.start < f.start) first = cell
+            val b = best
+            if (cell.start <= frame && (b == null || cell.start >= b.start)) best = cell
+        }
+        return best ?: first
+    }
+
+    /** Тот же список, если он уже по возрастанию [FrameCell.start]; иначе отсортированная копия. */
+    fun sorted(cells: List<FrameCell>): List<FrameCell> {
+        for (i in 1 until cells.size) if (cells[i].start < cells[i - 1].start) return cells.sortedBy { it.start }
+        return cells
     }
 
     /** Предыдущие (ближайший первым) и следующие рисунки относительно активного на [frame], не больше [depth] с каждой стороны. */
