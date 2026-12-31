@@ -8066,12 +8066,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val tw = tweenGhostNodes
         val cells = playCellAliases(f, sceneIds)   // 0.5.0: рисунки покадровых слоёв из текстур Play
         val onionAl = onionGhostAliases()   // 0.5.2: призраки кальки при Play - текстуры Play своих рисунков
-        if (list.isEmpty() && live.isEmpty() && tw.isEmpty() && cells.isEmpty() && onionAl.isEmpty()) return TextureAliases.EMPTY
-        val n = list.size + live.size + tw.size + cells.size + onionAl.size
+        val celAl = playCelAliases(f, sceneIds)   // 0.9.3: cel-слои кадра при Play - текстуры Play своих файлов
+        if (list.isEmpty() && live.isEmpty() && tw.isEmpty() && cells.isEmpty() && onionAl.isEmpty() && celAl.isEmpty()) return TextureAliases.EMPTY
+        val n = list.size + live.size + tw.size + cells.size + onionAl.size + celAl.size
         val ids = IntArray(n); val prim = IntArray(n); val fb = IntArray(n); val rects = FloatArray(n * 8)
         for ((j, a) in onionAl.withIndex()) {
             val i = list.size + live.size + tw.size + cells.size + j
             ids[i] = a[0]; prim[i] = a[1]; fb[i] = a[2]
+            floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f).copyInto(rects, i * 8)
+        }
+        for ((j, c) in celAl.withIndex()) {
+            val i = list.size + live.size + tw.size + cells.size + onionAl.size + j
+            ids[i] = c.first; prim[i] = c.second; fb[i] = com.vibetoon.domain.project.OnionPlayback.HIDE   // текстуры ещё нет - копия скрыта, не чужой рисунок слота
             floatArrayOf(0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f).copyInto(rects, i * 8)
         }
         for ((j, c) in cells.withIndex()) {
@@ -8218,6 +8224,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
+    /**
+     * 0.9.3: cel-слои кадра [f] в Play - свои текстуры Play по файлам (как рисунки покадровых слоёв). Без них копия
+     * кадра зависела от загрузки слота полным путём, которую загрузочное поколение Play выбрасывает каждые ~41 мс при
+     * декоде 2048x1620 в ~180 мс: покрас был виден только на кадре старта и случайно дальше по циклу. Текстуры ещё нет -
+     * копия скрыта (fallback HIDE в таблице псевдонимов), а не показывает рисунок слота от чужого кадра.
+     */
+    private fun playCelAliases(f: Int, sceneIds: IntArray?): List<Pair<Int, Int>> {
+        if (!_playing.value) return emptyList()
+        val scale = playCellScale ?: return emptyList()
+        val pid = projectId ?: return emptyList()
+        if (appBackground || sceneIds == null || sceneIds.isEmpty()) return emptyList()
+        val inScene = HashSet<Int>(sceneIds.size * 2)
+        sceneIds.forEach { inScene += it }
+        val out = ArrayList<Pair<Int, Int>>()
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.isEmpty() || m.id !in inScene) continue
+            val cell = FrameMath.visible(m.cells, f, duration()) ?: continue
+            for (l in CelTrackStack.effective(m.celLayers, cell)) {
+                if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
+                val rid = CelRender.id(m.id, l.id) ?: continue
+                val e = ensurePlayCell(pid, m, l.file, playCells.key(rid, l.file, scale), holdFrame = true) ?: continue
+                out += rid to e.texId
+            }
+        }
+        return out
+    }
+
     /** 0.5.0: рисунок слоя [m] на этом кадре Play уже на GPU или грузится (тогда текстура слоя на этом кадре не подменяется). */
     private fun playCellCovers(m: MediaItem, file: String): Boolean {
         val scale = playCellScale ?: return false
@@ -8293,6 +8326,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (playCells.get(key) == null) ensurePlayCell(pid, m, name, key, holdFrame = false)
             }
         }
+        ensureCelPlayAhead(pid, f)   // 0.9.3: cel-текстуры окна вперёд - упреждения базовых кадров декоду не хватает
+    }
+
+    /**
+     * 0.9.3: текстуры Play cel-слоёв окна вперёд от [f] (при цикле - по кругу): декод 2048x1620 занимает ~180 мс, а
+     * упреждение кадра Play - 2 кадра (~83 мс на 24 fps), поэтому cel-текстурам нужен больший запас, иначе кадр
+     * встречает их пустыми и покрас появляется случайно - на каком-то из следующих циклов.
+     */
+    private fun ensureCelPlayAhead(pid: String, f: Int) {
+        val scale = playCellScale ?: return
+        val ids = scene?.textureIds ?: return
+        val inScene = HashSet<Int>(ids.size * 2); ids.forEach { inScene += it }
+        val dur = duration().coerceAtLeast(1)
+        val ahead = PLAY_CELL_AHEAD + 4
+        for (m in media) {
+            if (m.kind != MediaKind.IMAGE || m.cells.isEmpty() || m.id !in inScene) continue
+            if (m.celLayers.isEmpty()) continue
+            for (step in 0..ahead) {
+                var ff = f + step
+                if (ff >= dur) { if (!_loop.value) break; ff %= dur }
+                val cell = FrameMath.visible(m.cells, ff, dur) ?: continue
+                for (l in CelTrackStack.effective(m.celLayers, cell)) {
+                    if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
+                    val rid = CelRender.id(m.id, l.id) ?: continue
+                    ensurePlayCell(pid, m, l.file, playCells.key(rid, l.file, scale), holdFrame = false)
+                }
+            }
+        }
     }
 
     private val PLAY_CELL_AHEAD = 2
@@ -8302,6 +8363,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ids.isEmpty()) return
         // как у форм: после того как сцена без этих текстур дошла до GL
         viewModelScope.launch { kotlinx.coroutines.delay(300); RenderHost.view?.dropTextures(ids.toIntArray()) }
+    }
+
+    /**
+     * Текстуры cel-слотов удаляются с опозданием: предыдущий кадр сцены мог ещё ссылаться на слот до показа
+     * нового кадра (syncCelLayers зовут и фоновые повторы, не только смена кадра) - немедленный сброс гасил
+     * покрас на хвосте переключения. К моменту сброса слот, оживший снова (wanted/публикация/загрузка), не трогаем.
+     */
+    private fun dropCelTexturesLater(ids: List<Int>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(300)
+            val gone = ids.filter { celRenderFiles[it] == null && celWanted[it] == null && it !in celLoading }
+            if (gone.isNotEmpty()) RenderHost.view?.dropTextures(gone.toIntArray())
+        }
     }
 
     /** 0.5.0: все рисунки Play забываются ([drop] - текстуры ещё живы в этом контексте GL и удаляются). */
@@ -8320,12 +8395,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ids = scene?.textureIds ?: return null
         val inScene = HashSet<Int>(ids.size * 2); ids.forEach { inScene += it }
         val sizes = ArrayList<Pair<Int, Int>>()
+        // 0.9.3: cel-файлы диапазона - тоже текстуры Play: их размер участвует в выборе масштаба, а сами текстуры
+        // ставятся в загрузку при планировании (разогрев Play), иначе первый цикл играет без покрас cel
+        val celRange = ArrayList<Triple<MediaItem, Int, String>>()
+        val celRangeSeen = HashSet<Pair<Int, String>>()
         for (m in media) {
             if (m.kind != MediaKind.IMAGE || m.cells.isEmpty() || m.id !in inScene) continue
             val ps = paintSizes[m.id]
             val w = ps?.getOrNull(0)?.takeIf { it > 0 } ?: m.srcWidth.takeIf { it > 0 } ?: canvasW
             val h = ps?.getOrNull(1)?.takeIf { it > 0 } ?: m.srcHeight.takeIf { it > 0 } ?: canvasH
             repeat(com.vibetoon.domain.render.PlaybackProxy.cellsInRange(m.cells, first, last).size) { sizes += w to h }
+            for (cf in first..last) {
+                val cell = FrameMath.visible(m.cells, cf, duration()) ?: continue
+                for (l in CelTrackStack.effective(m.celLayers, cell)) {
+                    if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
+                    val rid = CelRender.id(m.id, l.id) ?: continue
+                    if (!celRangeSeen.add(rid to l.file)) continue
+                    sizes += w to h
+                    celRange += Triple(m, rid, l.file)
+                }
+            }
         }
         // файлы, перезаписанные после прошлого Play (кисть, Undo), - их текстуры устарели
         dropPlayCellTexturesLater(playCells.clearFailed())
@@ -8336,7 +8425,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dropPlayCellTexturesLater(playCells.stale { stats[it] })
         }
         playCells.budgetBytes = com.vibetoon.domain.render.PlayCellTextures.budget(com.vibetoon.render.TextureMemoryHost.budgetBytes)
-        return com.vibetoon.domain.render.PlaybackProxy.cellScale(playProxyMode, sizes, playCells.budgetBytes)
+        val scale = com.vibetoon.domain.render.PlaybackProxy.cellScale(playProxyMode, sizes, playCells.budgetBytes)
+        // Разогрев: cel-текстуры диапазона грузятся уже сейчас (потолок - чтобы длинный диапазон не ставил в очередь
+        // тысячи декодов; остальное догрузит упреждение Play). Кадры дальше встретят их готовыми.
+        for ((m, rid, file) in celRange.take(128)) ensurePlayCell(pid, m, file, playCells.key(rid, file, scale), holdFrame = false)
+        return scale
     }
 
     /** Формы на экране сейчас (не вытесняются по бюджету). */
@@ -9905,7 +9998,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (l in com.vibetoon.domain.project.CelTrackStack.effective(m.celLayers, cell)) {
                 if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
                 val rid = celTexture(m.id, l.id, l.file)
-                if (rid >= 0 && celRenderFiles[rid] == l.file) out += CelRender.Copy(rid, m.id, l, CelStack.belowBase(cell, l.id))
+                if (rid >= 0 && (celRenderFiles[rid] == l.file || celPlayCovers(rid, l.file))) out += CelRender.Copy(rid, m.id, l, CelStack.belowBase(cell, l.id))
             }
         }
         return out
@@ -9919,10 +10012,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             for (l in com.vibetoon.domain.project.CelTrackStack.effective(m.celLayers, cell)) {
                 if (l.id == CelStack.BASE_ID || !l.visible || l.file.isEmpty()) continue
                 val rid = CelRender.id(m.id, l.id) ?: return false
-                if (celRenderFiles[rid] != l.file) return false
+                if (celRenderFiles[rid] != l.file && !celPlayReady(rid, l.file)) return false
             }
         }
         return true
+    }
+
+    /** В Play копию этого cel-файла строим по текстуре Play: готова, грузится или ещё не начата (её поставит
+     *  [playCelAliases] при сборке этой же сцены, удержав показ барьером кадра). Не годится только заведомо неудачная. */
+    private fun celPlayCovers(rid: Int, file: String): Boolean {
+        if (!_playing.value) return false
+        val scale = playCellScale ?: return false
+        val e = playCells.get(playCells.key(rid, file, scale)) ?: return true
+        return e.state != com.vibetoon.domain.render.PlayCellTextures.State.FAILED
+    }
+
+    /** Текстура Play cel-файла полностью на GPU: сцена кадра с ней безопасна для кэша сцен Play. */
+    private fun celPlayReady(rid: Int, file: String): Boolean {
+        if (!_playing.value) return false
+        val scale = playCellScale ?: return false
+        return playCells.isReady(playCells.key(rid, file, scale))
     }
 
     /**
@@ -9978,7 +10087,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         for (id in evict) { celRenderFiles.remove(id); paintSizes.remove(id); thumbs.remove(id) }
         if (evict.isNotEmpty()) {
             playScenes.clear()   // собранные сцены Play ссылаются на вытесненные cel-текстуры - они больше не годятся
-            RenderHost.view?.dropTextures(evict.toIntArray())
+            dropCelTexturesLater(evict)
         }
         // Слоты удалённых строк (слой убрали со всех кадров владельца): GL-текстура и учёт НЕ должны жить дольше
         // строки - CelStack.nextId переиспользует освободившийся id, и новый пустой слой с тем же rid показал бы
@@ -10000,7 +10109,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 celLoading.remove(rid); celLoadStartedAt.remove(rid)
             }
             playScenes.clear()
-            RenderHost.view?.dropTextures(dead.toIntArray())
+            dropCelTexturesLater(dead)
         }
     }
 
@@ -10072,9 +10181,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else if (diskThumb != null) thumbs[rid] = diskThumb
                 else if (!_playing.value && inCelScope && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) requestThumb(rid)
                 if (target == file) { pushScene(); RenderHost.view?.requestRender() }
-            } else if (shown) {
+            } else if (shown && projectId == pid &&
+                (celRenderFiles[rid] != file || !celRevisions.isCurrent(file, revAtLoad))) {
+                // Рисунок уже в слоте, но публикация не состоялась (кадр ушёл дальше или файл перезаписан):
+                // содержимое слота не совпадает с ранее опубликованным - снять публикацию, чтобы сцена не
+                // показала чужой рисунок. Текстуру НЕ сбрасываем: предыдущий кадр ещё ссылается на неё до
+                // показа нового кадра - сброс гасил покрас на хвосте переключения кадра при скраббе.
                 celRenderFiles.remove(rid)
-                RenderHost.view?.dropTextures(intArrayOf(rid))
             }
             // One worker per slot. If a seek overtook this decode, service the newest request.
             // Wedged-слот (тикета загрузки коснулся другой upload, слот был в savingCels, исключение декода):
@@ -25599,8 +25712,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val path = projects.fileOf(pid, file)
         val revision = celRevisions.revisionOf(file)
         liveCellThumbs.get(path.absolutePath, revision)?.let { return it }
+        // В Play/скраббе декод не стартуем, но уже декодированную точную версию отдаём: иначе строка cel-слоя
+        // на время Play теряла миниатюру с покрасom, хотя файл и его миниатюра на месте.
         if (_playing.value || _scrubbing.value ||
-            com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) return null
+            com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) return frameThumbs.getExact(path, false)
         return frameThumbs.getExact(path, true)
     }
 
