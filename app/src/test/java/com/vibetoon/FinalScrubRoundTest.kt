@@ -139,7 +139,7 @@ class FinalScrubRoundTest {
         val icon = body(tl, "private fun TlIcon(", "\n/** 0.8.4: тонкий разделитель")
         assertTrue(icon.contains("MaterialTheme.colorScheme.primaryContainer"))
         assertTrue(icon.contains("MaterialTheme.colorScheme.onPrimaryContainer"))
-        assertFalse(icon.contains("if (active) MaterialTheme.colorScheme.primary"))
+        assertFalse(icon.contains("MaterialTheme.colorScheme.primary else"))
     }
 
     @Test fun appIdentityAndVersionStayUnchanged() {
