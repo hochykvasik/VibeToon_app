@@ -122,12 +122,13 @@ object VideoExporter {
 
     /** Диагностика (VT/Export): какой кодировщик создан и с каким форматом (профиль, уровень, RC, выравнивание сторон). */
     internal fun logEncoder(path: String, c: MediaCodec, format: MediaFormat, spec: ExportSpec) {
+        fun value(key: String) = if (format.containsKey(key)) format.getInteger(key) else -1
         val info = runCatching { c.codecInfo }.getOrNull()
         val caps = runCatching { info?.getCapabilitiesForType(spec.codec.mime)?.videoCapabilities }.getOrNull()
         VtLog.i(TAG_VIDEO, "$path: codec=${info?.name} ${spec.codec.mime} ${spec.width}x${spec.height} fps=${spec.fps} " +
             "hint=${spec.frameRateHint} bitrate=${spec.bitrate} cap=${spec.bitrateCap} " +
-            "rc=${format.getInteger(MediaFormat.KEY_BITRATE_MODE, -1)} profile=${format.getInteger(MediaFormat.KEY_PROFILE, -1)} " +
-            "level=${format.getInteger(MediaFormat.KEY_LEVEL, -1)} color=${format.getInteger(MediaFormat.KEY_COLOR_FORMAT, -1)} " +
+            "rc=${value(MediaFormat.KEY_BITRATE_MODE)} profile=${value(MediaFormat.KEY_PROFILE)} " +
+            "level=${value(MediaFormat.KEY_LEVEL)} color=${value(MediaFormat.KEY_COLOR_FORMAT)} " +
             "align=${caps?.widthAlignment}x${caps?.heightAlignment}")
     }
 
