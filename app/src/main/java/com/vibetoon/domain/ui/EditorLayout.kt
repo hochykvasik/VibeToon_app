@@ -100,7 +100,7 @@ object EditorLayout {
         val (frac, tMin, tMaxCap) = when {
             // 0.8.40: на планшете в ландшафте потолок ручной высоты таймлайна поднят с 340 до 720 dp (ограничен room с запасом 30 % холста)
             !phone -> Triple(0.4f, 150f, if (!portrait) 720f else 560f)
-            portrait -> Triple(0.28f, 104f, 300f)
+            portrait -> Triple(0.34f, 176f, 300f)   // минимум - транспорт+кнопки+линейка+строка: ниже таймлайн обрезает строки/иконки слоёв
             else -> Triple(0.34f, 88f, 200f)
         }
         val chrome = TOP_BAR_DP + (if (h < MODES_ROW_MIN_HEIGHT_DP) 0f else MODE_BAR_DP) + (if (toolbarBottom) TOOL_STRIP_DP else 0f) + TIMELINE_GRIP_DP
