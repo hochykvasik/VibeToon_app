@@ -33,6 +33,7 @@ import com.vibetoon.ui.i18n.Text
 @Composable
 private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<CelLayer>, live: Boolean, playing: Boolean, modifier: Modifier) {
     val revision by vm.frameThumbVersion.collectAsState()
+    val scrubbing by vm.scrubbing.collectAsState()
     Box(modifier.drawBehind {
         val step = size.width / 8
         for (i in 0 until 8) for (j in 0 until 8)
@@ -43,12 +44,17 @@ private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<Ce
             if (rows.size > 1 && !row.visible) continue
             val rid = if (live) vm.celThumbId(owner, row) else null
             val image = rid?.let { vm.thumbs[it] }
-            LaunchedEffect(rid, image, playing, start) {
-                if (rid != null && image == null && !playing) vm.requestThumb(rid)
+            LaunchedEffect(rid, image, playing, start, scrubbing) {
+                if (rid != null && image == null && !playing && !scrubbing) vm.requestThumb(rid)
             }
-            val bitmap = image ?: remember(revision, start, owner, row.file, playing) {
+            val candidate = image ?: remember(revision, start, owner, row.file, playing) {
                 if (row.id == 0) vm.frameThumb(owner, start, !playing) else vm.celFileThumb(row.file)
             }
+            // Во время протяжки плитка заморожена на снимке начала жеста: версии live/disk не меняются под пальцем,
+            // обновление - один раз после settle (иначе миниатюры ленты прыгают между версиями при скраббе).
+            var frozen by remember(owner, start, row.file) { mutableStateOf(candidate) }
+            SideEffect { if (!scrubbing) frozen = candidate }
+            val bitmap = if (scrubbing) frozen else candidate
             if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), alpha = if (rows.size > 1) row.opacity else 1f)
         }
     }

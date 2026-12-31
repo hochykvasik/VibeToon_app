@@ -212,4 +212,33 @@ class Sprint65WiringTest {
         // Прогрев форм во время жеста отложен до settle.
         assertTrue(body(vm, "private fun updateSymbols(").contains("ScrubSettle.active(scrubMoveAt"))
     }
+
+    @Test fun fillUnblocksAfterCelSlotWedgeRound8() {
+        // Загрузка cel-слота: watchdog перезапускает зависшую загрузку, неуспешная публикация ограниченно повторяется,
+        // размер слота берётся из файла, а не из paintSizes владельца.
+        val sync = body(vm, "private fun syncCelLayers(")
+        assertTrue(sync.contains("celLoadStartedAt[rid]"))
+        assertTrue(sync.contains("2500L"))
+        val load = body(vm, "private fun loadCelLayer(")
+        assertTrue(load.contains("var published"))
+        assertTrue(load.contains("n <= 3"))
+        assertTrue(load.contains("loadedW = d.bitmap.width"))
+        assertTrue(load.contains("if (celLoadStartedAt[rid] == startedAt)"))
+        // Fill ждёт готовность с nudge-синком вместо мгновенного отказа при загрузке/wedged-слоте.
+        val fill = body(vm, "private fun fillAt(")
+        assertTrue(fill.contains("while (celRenderFiles[id] != targetFile && waitedMs < 2000) { syncCelLayers(); delay(25); waitedMs += 25 }"))
+        assertTrue(fill.contains("id in celLoading || fillOwnerId in cellBusy"))
+        // Миниатюры ленты cel-слоёв не переснимаются во время протяжки: плитка заморожена до settle, запросы - после.
+        val tab = text("src/main/java/com/vibetoon/ui/shell/CelLayersTab.kt")
+        assertTrue(tab.contains("val scrubbing by vm.scrubbing.collectAsState()"))
+        assertTrue(tab.contains("if (scrubbing) frozen else candidate"))
+        assertTrue(tab.contains("!playing && !scrubbing) vm.requestThumb(rid)"))
+        assertTrue(body(vm, "private fun beginScrubPreview()").contains("_scrubbing.value = true"))
+        assertTrue(body(vm, "private fun scheduleScrubSettle()").contains("_scrubbing.value = false"))
+        // Onion: no-op refresh не отменяет идущую загрузку (токен после раннего выхода), при скраббе призрак грузится из кэша.
+        val refresh = body(vm, "private fun refreshOnion(")
+        assertTrue(refresh.indexOf("if (same && need.isEmpty() && twSame) return") < refresh.indexOf("onionTaskGate.next()"))
+        assertTrue(refresh.contains("cellCache.has(file)"))
+        assertTrue(refresh.contains("if (!same && !scrubLight)"))
+    }
 }
