@@ -8,7 +8,9 @@ import java.io.File
 /**
  * Раунд по устройству (Xiaomi Pad 7): быстрый скраб 1↔6 показывал только концы жеста, калька отставала,
  * Fill на новом cel-слое навсегда отвечал «слой ещё не загружен», подсказка уходила под хват таймлайна.
- * Проводка - текстом исходников; поведение очереди - ScrubCoalescerTest.
+ * Второй заход по устройству: середина пути стала видна, но 2/4/5 мелькали, покрас пропадал на холсте
+ * при ведении пальца, Fill по новому Layer 1 по-прежнему отказывал. Проводка - текстом исходников;
+ * поведение очереди - ScrubCoalescerTest.
  */
 class ScrubPlaybackFillRoundTest {
     private fun file(path: String): File = File(path).takeIf { it.exists() } ?: File("../$path").takeIf { it.exists() } ?: File("app/$path")
@@ -23,23 +25,45 @@ class ScrubPlaybackFillRoundTest {
     }
 
     @Test fun settleAndReleaseDrainEveryIntermediateFrame() {
-        // Отпускание/остановка пальца: короткий путь проходится каждым кадром, а не прыжком к цели.
-        val drain = body(vm, "private fun drainScrubPath()")
+        // Отпускание/остановка пальца: короткий путь проходится каждым кадром с ожиданием показа
+        // (settled барьера + следующий vsync), а не применяется пачкой быстрее отрисовки.
+        val drain = body(vm, "private suspend fun drainScrubPath()")
         assertTrue(drain.contains("scrubVisual.pollNext(_frame.value)"))
         assertTrue(drain.contains("applyScrubFrame(next)"))
+        assertTrue(drain.contains("awaitFenceSettled()"))
+        assertTrue(drain.contains("awaitNextFrame()"))
         val settle = body(vm, "private fun scheduleScrubSettle()")
         assertTrue(settle.contains("drainScrubPath()"))
+        assertTrue(settle.contains("finishScrubSettle("))
         assertFalse(settle.contains("takePending"))
         val stop = body(vm, "fun stopScrubPreview()")
         assertTrue(stop.contains("drainScrubPath()"))
         assertFalse(stop.contains("takePending"))
+        val finish = body(vm, "private fun finishScrubSettle(")
+        assertTrue(finish.contains("_scrubbing.value = false"))
+        assertTrue(finish.contains("pushScene()"))
     }
 
-    @Test fun scrubStepsDoNotBlockOnColdDecodes() {
-        // Промежуточные кадры протяжки не ждут холодных декодов по полному таймауту барьера показа.
+    @Test fun scrubStepsArePresentationGated() {
+        // Кадр из события касания синхронно не применяется: только догонялка, по одному на показанный vsync.
+        val scrub = body(vm, "fun scrubTo(")
+        assertTrue(scrub.contains("scrubVisual.offer(target, _frame.value)"))
+        assertFalse(scrub.contains("applyScrubFrame(next)"))
+        assertTrue(scrub.contains("scheduleScrubVisual()"))
+        val drag = body(vm, "private fun scheduleScrubVisual()")
+        assertTrue(drag.contains("awaitNextFrame()"))
+        assertTrue(drag.contains("awaitFenceSettled()"))
+        // Барьер показа на шагах протяжки не урезается: GL придерживает сцену до готовности текстур кадра.
         val timeout = body(vm, "private fun presentTimeoutNanos()")
-        assertTrue(timeout.contains("_scrubbing.value -> 32_000_000L"))
         assertTrue(timeout.contains("160_000_000L"))
+        assertFalse(timeout.contains("32_000_000L"))
+    }
+
+    @Test fun scrubSceneCacheOnlyStoresCelReadyScenes() {
+        // Сцена, собранная до загрузки cel-слотов кадра, в кэш Play/скрабба не кладётся: иначе покрас
+        // «пропадал» на повторном заходе на кадр до тапа по миниатюре.
+        val push = body(vm, "private fun pushScene()")
+        assertTrue(push.contains("celReadyForFrame(_frame.value)) playScenes.put"))
     }
 
     @Test fun fillWaitsForSlotBeforeFlushAndToleratesForeignDirtySlot() {
@@ -50,10 +74,16 @@ class ScrubPlaybackFillRoundTest {
             fill.indexOf("celLoadAttempts.keys.removeAll") in 0 until fill.indexOf("if (!flushPaintWithRetry())"))
         assertTrue("ожидание слота до flush",
             fill.indexOf("celRenderFiles[id] != targetFile") in 0 until fill.indexOf("if (!flushPaintWithRetry())"))
-        // Flush по-прежнему обязателен для целевого слоя, но грязный слот другого кадра заливку не хоронит.
+        // Flush по-прежнему обязателен для целевого слоя, но грязный слот другого кадра заливку не хоронит,
+        // а разовый отказ flush по целевому слою повторяется с доводкой вместо немедленного отказа.
         assertTrue(fill.contains("if (!flushPaintWithRetry())"))
         assertTrue(fill.contains("id in pendingPaint"))
         assertTrue(fill.contains("(ref != null && ref in pendingPaint)"))
+        assertTrue(fill.contains("flushWaitedMs"))
+        // Подмена рисунка владельца cel-цели заливку не блокирует жёстким отказом.
+        assertTrue(fill.contains("celFiles[id] == null && fillOwnerId in cellBusy"))
+        // Слот только в реестре VM без GL-текстуры: принудительная перегрузка и повторное чтение.
+        assertTrue(fill.contains("celRenderFiles.remove(id)"))
     }
 
     @Test fun generationDiscardedCelDecodesDoNotBurnRetryBudget() {
