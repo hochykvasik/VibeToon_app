@@ -25931,6 +25931,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         scrubVisual.reset()
         endScrubPreview()   // 0.8.36: палец остановился - точный кадр в полном размере
         _scrubbing.value = false
+        // Доводка загрузки текущего кадра: если декод cel-слота при скраббе отменился superseded (кадр ушёл
+        // и вернулся), повторного запуска на settle не было - слот остался бы недогруженным до случайного sync.
+        // updateCells идемпотентна (занятые/показанные пропускает), cel-стволы перезапускаются строгим путём.
+        updateCells(_frame.value)
         updateSymbols(_frame.value)   // прогрев форм - одним разом после жеста, не на шагах догонялки
         if (wasScrubbing) pushScene()   // пропущенные на шагах оверлеи/камера/текст/твиннинг - одним точным доводом
         scrubRequests.reset(); audioEngine.cancelScrub()

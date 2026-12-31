@@ -100,6 +100,16 @@ class ScrubPlayGhostRound3Test {
         assertTrue(EditorLayout.timelineHeight(spec, 891f, 104f) >= 170f)
     }
 
+    @Test fun scrubSettleFinishesCurrentFrameLoads() {
+        // На остановке пальца декод cel-слота мог отмениться superseded (палец ушёл и вернулся на кадр):
+        // без повторного запуска слот оставался недогруженным до случайного внешнего sync. finishScrubSettle
+        // доводит текущий кадр updateCells - занятые/показанные ветки пропускаются самим updateCells.
+        val finish = body(vm, "private fun finishScrubSettle(")
+        assertTrue(finish.contains("updateCells(_frame.value)"))
+        assertTrue(finish.contains("_scrubbing.value = false"))
+        assertTrue(finish.indexOf("_scrubbing.value = false") < finish.indexOf("updateCells(_frame.value)"))
+    }
+
     @Test fun pointLogsCoverScrubPlayOnionPaths() {
         // Точечные логи только на путях скрабба/Play/кальки (без per-vsync спама): VT/Frames - посадка
         // рисунка кадра, VT/Tex - cel-декод и призраки, VT/Anim - план текстур Play на старте.
