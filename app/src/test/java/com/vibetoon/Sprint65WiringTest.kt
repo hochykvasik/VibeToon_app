@@ -149,12 +149,26 @@ class Sprint65WiringTest {
         assertTrue(sync.contains("val alive = HashSet<Int>()"))
         assertTrue(sync.contains("val dead = celFiles.keys.filter"))
         assertTrue(sync.contains("RenderHost.view?.dropTextures(dead.toIntArray())"))
-        // Файла нового пустого слоя ещё нет: старая текстура слота сбрасывается, а не показывается.
+        // Файла нового пустого слоя ещё нет: в слот ложится пустая текстура именно этого файла (не зомби, не drop).
         val load = body(vm, "private fun loadCelLayer(")
-        assertTrue(load.contains("fileMissing = true"))
-        assertTrue(load.contains("Пустой новый слой"))
+        assertTrue(load.contains("ПУСТАЯ текстура именно этого файла"))
         // Рамка Transform и её применение читают актуальный quad только что пересобранной сцены.
         assertTrue(body(vm, "private fun beginSelectionTransform(").contains("pushScene()"))
         assertTrue(body(vm, "private fun transformSelectionInPlace(").contains("pushScene()"))
+    }
+
+    @Test fun fillUnlockedAndThumbsCalmRound7() {
+        // Fill ждёт загрузки текстуры целевого cel-слоя вместо вечного «слой не загружен» на новых пустых слоях.
+        val fill = body(vm, "private fun fillAt(")
+        assertTrue(fill.contains("while (celRenderFiles[id] != targetFile && waitedMs < 2000)"))
+        // Снимок миниатюры до применения загрузки текстуры не публикуется под ключом нового файла.
+        assertTrue(body(vm, "fun requestThumb(").contains("if (RenderNative.uploadPendingFor(id))"))
+        // Во время скраббинга декод миниатюр не стартует (нет каскада stat/onReady на каждый шаг плейхеда).
+        assertTrue(body(vm, "fun celFileThumb(").contains("!_playing.value && !scrubbing"))
+        assertTrue(body(vm, "fun frameThumb(").contains("ScrubSettle.active(scrubMoveAt"))
+        // Полоса хвата таймлайна не залезает на открытое правое окно в ландшафте.
+        val shell = text("src/main/java/com/vibetoon/ui/shell/EditorShell.kt")
+        assertTrue(shell.contains("val gripSidePad = if (sideOpen)"))
+        assertTrue(shell.contains("end = if (sideOpen && sideAtRight) gripSidePad else 0.dp"))
     }
 }
