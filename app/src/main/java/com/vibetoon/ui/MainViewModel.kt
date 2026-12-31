@@ -9735,9 +9735,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return t
     }
 
-    /** Загрузка в слот призрака; при отказе по билету - один повтор со свежим билетом (слот мог пересоздаться). */
-    private fun uploadGhost(g: Ghost, bmp: android.graphics.Bitmap, ticket: Long): Boolean {
+    /**
+     * Загрузка в слот призрака. Повтор со свежим билетом - только если слот всё ещё принадлежит этому
+     * файлу ([mayRetry] - призрак ещё актуален): отказ билета из-за того, что слот уже занял новый файл
+     * призрака, повтором превращался в запись устаревшего рисунка поверх свежего (по логу устройства
+     * один слот грузили разные файлы с трёх потоков пула - призрак показывал чужой/голый рисунок).
+     */
+    private fun uploadGhost(g: Ghost, bmp: android.graphics.Bitmap, ticket: Long, mayRetry: Boolean): Boolean {
         if (RenderNative.uploadBitmapIfCurrent(g.id, bmp, ticket)) return true
+        if (!mayRetry) return false
+        val cur = ghostTickets[g.id] ?: return false
+        if (cur.first != g.file) return false
         val fresh = RenderNative.textureUploadTicket(g.id)
         ghostTickets[g.id] = g.file to fresh
         return RenderNative.uploadBitmapIfCurrent(g.id, bmp, fresh)
@@ -9803,7 +9811,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             // рисунка ещё нет в кэше), полный декод ниже заменяет её в том же билете.
                             if (!scrubLight && !cellCache.has(file) && ghostPlaceholders[g.id] != g.file) {
                                 val ph = importer.decodeImage(file, 256)
-                                val okPh = relevantNow(g) && uploadGhost(g, ph.bitmap, tickets.getValue(g.id))
+                                val okPh = relevantNow(g) && uploadGhost(g, ph.bitmap, tickets.getValue(g.id), true)
                                 ph.bitmap.recycle()
                                 if (okPh) {
                                     ghostPlaceholders[g.id] = g.file
@@ -9822,7 +9830,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     false
                                 } else {
                                     val bmp = ghostComposite(pid, g, d.bitmap)
-                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id))
+                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id), relevantNow(g))
                                     if (bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
@@ -9832,7 +9840,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                 // только лайн, а покрас cel-слоёв призрак возвращал лишь после остановки пальца.
                                 val d = importer.decodeImage(file, halfSide)
                                 val bmp = ghostComposite(pid, g, d.bitmap)
-                                val ok = relevantNow(g) && uploadGhost(g, bmp, tickets.getValue(g.id))
+                                val ok = relevantNow(g) && uploadGhost(g, bmp, tickets.getValue(g.id), true)
                                 if (bmp !== d.bitmap) bmp.recycle()
                                 d.bitmap.recycle()
                                 ok
@@ -9843,7 +9851,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                                     false
                                 } else {
                                     val bmp = ghostComposite(pid, g, d.bitmap)
-                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id))
+                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id), relevantNow(g))
                                     if (bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
