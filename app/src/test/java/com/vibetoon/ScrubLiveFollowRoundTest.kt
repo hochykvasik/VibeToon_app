@@ -68,8 +68,9 @@ class ScrubLiveFollowRoundTest {
         val upd = body(vm, "private fun updateCells(")
         assertTrue(upd.contains("landedFile = actFile"))
         assertTrue(upd.contains("landedFile ?: cellShown[m.id]"))
-        // При скраббе декод не выбрасывается поколением: промежуточный рисунок ляжет в текстуру в полёте.
-        assertTrue(upd.contains("if (_scrubbing.value) cellCache.load(projects.fileOf(pid, actFile)) else cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)"))
+        // При скраббе устаревшие заказы пропускаются ДО декода (loadScrub): очередь пула не забивается
+        // промежуточными кадрами, а начавшийся декод доводится и ложится в текстуру в полёте.
+        assertTrue(upd.contains("if (_scrubbing.value) cellCache.loadScrub(projects.fileOf(pid, actFile), loadGen) else cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)"))
     }
 
     @Test fun onionGhostTextureCompositesCelRows() {
