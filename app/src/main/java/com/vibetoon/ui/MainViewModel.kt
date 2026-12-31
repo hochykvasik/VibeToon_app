@@ -5665,7 +5665,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = UiState.Message("Кадр не обновлён: ошибка построения сцены")
             return
         }
-        if (cacheable && cached == null) playScenes.put(_frame.value, sc0.shallowCopy())
+        // Кэшируем только сцены с готовыми cel-слотами этого кадра: собранная до их загрузки сцена без покраса
+        // иначе переиспользовалась бы при повторном заходе на кадр в том же скраббе (покрас «пропадал» до тапа по миниатюре).
+        if (cacheable && cached == null && celReadyForFrame(_frame.value)) playScenes.put(_frame.value, sc0.shallowCopy())
         if (cached != null && _onion.value) updateTweenGhosts()   // 0.3.5: псевдонимы призраков твиннинга - этого кадра (разогрев Play менял их)
         val sc = applySymbolContext(sc0)   // пакет 22: главная сцена вокруг открытого символа
         // формы символов едут вместе со сценой: на любом кадре экземпляр показывает форму именно этого кадра
@@ -17452,15 +17454,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // и в GL-очередь: барьер по недошедшей текстуре заливал старую позицию кольца.
                 // Но грязный слот ДРУГОГО кадра не должен хоронить заливку целевого слоя: его пиксели
                 // читаются напрямую из GL-текстуры; отказываем только если не записан сам целевой слой (или контур).
-                if (!flushPaintWithRetry()) {
-                    val pendingPaint = paintDirty.pending()
-                    if (id in pendingPaint || (ref != null && ref in pendingPaint) || !celStillCurrent(id)) {
-                        _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch
+                // Разовый отказ flush (GL-чтение ещё в очереди загрузок, слот догружался параллельно) заливку
+                // не хоронит: повторяем с доводкой слота цели до ~3 с суммарно, затем честный отказ.
+                var flushWaitedMs = 0
+                while (true) {
+                    if (!flushPaintWithRetry()) {
+                        val pendingPaint = paintDirty.pending()
+                        val targetPending = id in pendingPaint || (ref != null && ref in pendingPaint)
+                        if (!targetPending && celStillCurrent(id)) break   // грязный слот другого кадра: цель читается из GL
+                        if (flushWaitedMs >= 3000 || _frame.value != frame || projectId != pidAtFill) {
+                            _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch
+                        }
+                        celFilesAtTap[id]?.let { tf -> celLoadAttempts.keys.removeAll { it.startsWith("$id|$tf|") } }
+                        syncCelLayers(); delay(150); flushWaitedMs += 150
+                        continue
                     }
+                    break
                 }
-                if (fillOwnerId in cellBusy) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                if (celFiles[id] == null && fillOwnerId in cellBusy) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }   // cel-цели подмена рисунка владельца не мешает - commitRaster сверит копию слота
                 if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
-                val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                var lp0 = readLayer(id)
+                if (lp0 == null && celFiles[id] != null && celFilesAtTap[id] != null) {
+                    // Слот «загружен» только в реестре VM, а GL-текстуры нет (вытеснена или не дошла в очередь):
+                    // принудительно перегрузить файл слота и перечитать, а не отказывать сразу.
+                    celRenderFiles.remove(id); celLoading.remove(id); celLoadStartedAt.remove(id)
+                    syncCelLayers()
+                    var w = 0
+                    while (celRenderFiles[id] != celFilesAtTap[id] && w < 1500 && _frame.value == frame) { syncCelLayers(); delay(25); w += 25 }
+                    if (celStillCurrent(id)) lp0 = readLayer(id)
+                }
+                val lp = lp0 ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
                 val lines = ByteArray(lp.w * lp.h)
                 if (ref == null) withContext(Dispatchers.Default) { com.vibetoon.domain.raster.RasterMath.addBarrier(lines, lp.bytes, 8, lp.w, lp.h, px, py, fp.threshold) }
@@ -20295,17 +20318,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (scrubSettleJob?.isActive == true) return
         scrubSettleJob = viewModelScope.launch {
             while (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) delay(com.vibetoon.domain.perf.ScrubSettle.POLL_MS)
-            // Очередь доводим ДО КОНЦА: каждый промежуточный кадр короткого пути - на экран (drainScrubPath),
-            // затем точный кадр. Прыжок сразу к цели показывал на быстром жесте только концы пути.
+            // Очередь доводим ДО КОНЦА по кадрам с ожиданием показа каждого (drainScrubPath), затем точный кадр.
+            // Прыжок сразу к цели показывал на быстром жесте только концы пути.
             drainScrubPath()
-            scrubVisual.reset()
-            endScrubPreview()   // 0.8.36: палец остановился - точный кадр в полном размере
-            _scrubbing.value = false
-            updateSymbols(_frame.value)   // прогрев форм - одним разом после жеста, не на шагах догонялки
-            pushScene()   // пропущенные на шагах оверлеи/камера/текст/твиннинг - одним точным доводом
-            if (_playing.value || staleAfterPlay.isEmpty()) return@launch
-            val ids = staleAfterPlay.toList(); staleAfterPlay.clear()
-            for (id in ids) invalidateThumb(id)
+            finishScrubSettle(wasScrubbing = true, staleThumbs = true)
         }
     }
 
@@ -25469,14 +25485,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 0.4.0: сколько сцена кадра может ждать рисунки: при Play - полтора кадра, при перемотке - до 160 мс
      *  (cel-загрузки кадра под тем же барьером: не успевший покрас лучше короткой задержки, чем белый кадр).
-     *  На шагах протяжки - только 32 мс: промежуточный кадр не должен блокировать жест декодом в 160 мс. */
-    private fun presentTimeoutNanos(): Long = when {
-        _playing.value -> com.vibetoon.domain.anim.PlaybackSync.maxHoldNanos(_animation.value.settings.fps)
-        // Промежуточные кадры протяжки не ждут холодных декодов по 160 мс: шаг не блокирует жест, а
-        // недогруженный cel этого шага просто появится на следующих показах и на точном settle.
-        _scrubbing.value -> 32_000_000L
-        else -> 160_000_000L
-    }
+     *  Барьер работает на стороне GL и ввод не блокирует; догонялка протяжки ждёт settled() явно. */
+    private fun presentTimeoutNanos(): Long =
+        if (_playing.value) com.vibetoon.domain.anim.PlaybackSync.maxHoldNanos(_animation.value.settings.fps) else 160_000_000L
 
     // ---- метрики производительности (Настройки -> «Панель метрик»): время сборки кадра на UI-потоке и счётчики GL
 
@@ -25669,12 +25680,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopScrubPreview() {
         scrubVisualJob?.cancel(); scrubVisualJob = null
+        scrubSettleJob?.cancel()
         val wasScrubbing = _scrubbing.value
-        drainScrubPath()   // короткий путь проходится каждым кадром и на отпускании пальца, не прыжком к цели
-        scrubVisual.reset()
-        _scrubbing.value = false
-        if (wasScrubbing) pushScene()   // точный довод после быстрого пути протяжки
-        scrubRequests.reset(); audioEngine.cancelScrub()
+        // Отпускание пальца: остаток короткого пути доигрывается по кадрам (не прыжком к цели) в settle-корутине;
+        // новый жест отменит её в scrubTo и заберёт очередь себе.
+        scrubSettleJob = viewModelScope.launch {
+            drainScrubPath()
+            finishScrubSettle(wasScrubbing, staleThumbs = true)
+        }
     }
 
     /** Применить один шаг скрабба и измерить его стоимость: она решает бюджет догонялки. Метрика FrameTimer пишется в setFrame. */
@@ -25694,19 +25707,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Точная доводка после протяжки: очередь пуста, последний кадр показан - один раз полный экран/сцену. */
+    private fun finishScrubSettle(wasScrubbing: Boolean, staleThumbs: Boolean) {
+        scrubVisual.reset()
+        endScrubPreview()   // 0.8.36: палец отпущен/остановился - точный кадр в полном размере
+        _scrubbing.value = false
+        updateSymbols(_frame.value)   // прогрев форм - одним разом после жеста, не на шагах догонялки
+        if (wasScrubbing) pushScene()   // пропущенные на шагах оверлеи/камера/текст/твиннинг - одним точным доводом
+        scrubRequests.reset(); audioEngine.cancelScrub()
+        if (!staleThumbs || _playing.value || staleAfterPlay.isEmpty()) return
+        val ids = staleAfterPlay.toList(); staleAfterPlay.clear()
+        for (id in ids) invalidateThumb(id)
+    }
+
     /**
-     * Догонялка на отпускании/остановке пальца: короткий путь проходится КАЖДЫМ промежуточным кадром
-     * (раньше settle прыгал сразу к новейшей цели - на быстром жесте 1↔6 показывались только концы).
-     * Длинный прыжок очередь выполняет сама: цель одна, хвоста по построению нет.
+     * Доводка очереди по кадрам с гарантией показа: шаг применяется, затем ждём, пока барьер показа отпустит
+     * сцену (текстуры кадра в очереди GL), и следующий vsync (кадр реально нарисован) - только после этого
+     * следующий шаг. Без этого промежуточные кадры применялись быстрее отрисовки и заменялись в GL-очереди
+     * до показа: на быстром 1↔6 мелькали лишь случайные кадры, а покрасы промежуточных кадров не успевали.
      */
-    private fun drainScrubPath() {
-        var guard = 0
-        while (guard++ < 64) {
-            val before = _frame.value
+    private suspend fun drainScrubPath() {
+        while (true) {
             val next = scrubVisual.pollNext(_frame.value) ?: break
             applyScrubFrame(next)
-            if (_frame.value == before) break   // кадр не сдвинулся (граница сцены): pollNext очередь уже очистил
+            awaitFenceSettled()
+            awaitNextFrame()
+            if (!scrubVisual.hasPending()) break
         }
+    }
+
+    /** Ждём, пока GL сможет забрать текущую сцену: загрузки кадра в очереди или вышел таймаут барьера. */
+    private suspend fun awaitFenceSettled() {
+        while (!RenderHost.presentFence.settled()) kotlinx.coroutines.delay(2)
     }
 
     private suspend fun awaitNextFrame() {
@@ -25724,30 +25756,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Пользователь тянет ползунок: воспроизведение останавливается. */
     fun scrubTo(frame: Int) {
         pause()
+        scrubSettleJob?.cancel(); scrubSettleJob = null   // жест забрал очередь у settle-догонялки; watcher перезапустится ниже
         if (frame != _frame.value) { scrubMoveAt = SystemClock.uptimeMillis(); beginScrubPreview() }   // 0.5.9: идёт протяжка (см. ScrubSettle)
-        // Финальный раунд: без жёсткого окна 16 мс. Очередь сохраняет короткий путь к новейшей цели,
-        // дорогой шаг/длинный прыжок применяют цель сразу; хвоста после отпускания пальца не остаётся.
+        // Кадр НЕ применяется синхронно в событии касания: применение обгоняло отрисовку, и промежуточные
+        // кадры заменялись в GL-очереди до показа. Применяет только догонялка - по одному кадру на показанный vsync.
         val range = activeRange()
         val target = if (range != null) frame.coerceIn(range.start, range.end - 1)
             else frame.coerceIn(0, _animation.value.settings.durationFrames - 1)
         scrubVisual.offer(target, _frame.value)
-        val next = scrubVisual.pollNext(_frame.value) ?: run {
-            scrubVisualJob?.cancel(); scrubVisualJob = null
-            return
-        }
-        applyScrubFrame(next)
         if (scrubVisual.hasPending()) scheduleScrubVisual() else { scrubVisualJob?.cancel(); scrubVisualJob = null }
+        if (_scrubbing.value) scheduleScrubSettle()
     }
 
-    /** Догонялка короткого пути: по одному кадру на vsync, пока измеренный шаг укладывается в бюджет. */
+    /** Догонялка короткого пути при ведении пальца: кадр - после vsync, следующий - только когда предыдущий показан. */
     private fun scheduleScrubVisual() {
         if (scrubVisualJob?.isActive == true) return
         scrubVisualJob = viewModelScope.launch {
-            while (true) {
+            while (scrubVisual.hasPending()) {
                 awaitNextFrame()
                 val next = scrubVisual.pollNext(_frame.value) ?: break
                 applyScrubFrame(next)
-                if (!scrubVisual.hasPending()) break
+                awaitFenceSettled()
             }
         }
     }

@@ -193,22 +193,24 @@ class Sprint65WiringTest {
     }
 
     @Test fun stage2ScrubCoalescingPrefetchAndOnionPlan() {
-        // Финальный раунд + доводка по устройству: визуальный скраб не выбрасывает кадры - очередь доводит короткий
-        // путь по одному кадру на vsync; settle/отпускание пальца проходится drainScrubPath по ВСЕМ промежуточным
-        // кадрам (прыжок к новейшей цели показывал при быстром 1↔6 только концы жеста).
+        // По устройству: скраб не выбрасывает кадры. Кадр применяется только догонялкой после vsync и только
+        // когда предыдущий показан (settled барьера): синхронное применение в событии касания обгоняло отрисовку,
+        // и промежуточные кадры заменялись в GL-очереди до показа; settle доводит очередь тем же drainScrubPath.
         val scrub = body(vm, "fun scrubTo(")
         assertTrue(scrub.contains("scrubVisual.offer(target, _frame.value)"))
-        assertTrue(scrub.contains("scrubVisual.pollNext(_frame.value)"))
-        assertTrue(scrub.contains("applyScrubFrame(next)"))
+        assertFalse("кадр не применяется синхронно в событии касания", scrub.contains("applyScrubFrame(next)"))
         assertTrue(scrub.contains("scheduleScrubVisual()"))
         assertFalse(scrub.contains("shouldDefer"))
         assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("awaitNextFrame()"))
         assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("scrubVisual.pollNext(_frame.value)"))
+        assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("awaitFenceSettled()"))
         val settle = body(vm, "private fun scheduleScrubSettle()")
         assertTrue(settle.contains("drainScrubPath()"))
         assertFalse(settle.contains("takePending"))
-        assertTrue(settle.contains("updateSymbols(_frame.value)"))
-        assertTrue(settle.contains("pushScene()"))
+        assertTrue(settle.contains("finishScrubSettle("))
+        val finish = body(vm, "private fun finishScrubSettle(")
+        assertTrue(finish.contains("updateSymbols(_frame.value)"))
+        assertTrue(finish.contains("pushScene()"))
         // План кальки за кадр считается один раз (в setFrame), refreshOnion переиспользует его по штампу входов.
         assertTrue(body(vm, "private fun refreshOnion(").contains("ghostPlanFresh"))
         assertTrue(body(vm, "fun setFrame(frame: Int)").contains("ghostPlanFresh = true"))
@@ -245,7 +247,7 @@ class Sprint65WiringTest {
         assertFalse(tab.contains("vm.requestThumb"))
         assertFalse(tab.contains("vm.celThumbId"))
         assertTrue(body(vm, "private fun beginScrubPreview()").contains("_scrubbing.value = true"))
-        assertTrue(body(vm, "private fun scheduleScrubSettle()").contains("_scrubbing.value = false"))
+        assertTrue(body(vm, "private fun finishScrubSettle(").contains("_scrubbing.value = false"))
         // Onion: no-op refresh не отменяет идущую загрузку (токен после раннего выхода), при скраббе призрак грузится из кэша.
         val refresh = body(vm, "private fun refreshOnion(")
         assertTrue(refresh.indexOf("if (same && need.isEmpty() && twSame) return") < refresh.indexOf("onionTaskGate.next()"))
