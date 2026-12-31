@@ -31,14 +31,29 @@ class ScrubCoalescerTest {
         assertNull(c.pollNext(currentFrame = 3))
     }
 
-    @Test fun expensiveStepJumpsToNewestWithoutTail() {
+    @Test fun expensiveStepStillPlaysEveryIntermediateFrame() {
         val c = ScrubCoalescer()
         c.offer(3, currentFrame = 0)
         assertEquals(1, c.pollNext(currentFrame = 0))
         c.markApplied(1, 8L, costMs = 60f)
-        // Шаг дороже бюджета: кадры 2 не копятся в хвост, показывается новейшая цель.
-        assertEquals(3, c.pollNext(currentFrame = 1))
-        c.markApplied(3, 20L, costMs = 60f)
+        // Дорогой холодный шаг НЕ выбрасывает середину короткого пути: кадры идут по одному.
+        // (Пропуск по стоимости оставлял на устройстве при быстром 1↔6 только концы жеста.)
+        assertEquals(2, c.pollNext(currentFrame = 1))
+        c.markApplied(2, 16L, costMs = 60f)
+        assertEquals(3, c.pollNext(currentFrame = 2))
+        c.markApplied(3, 24L, costMs = 60f)
+        assertFalse(c.hasPending())
+    }
+
+    @Test fun expensiveBackwardPathStillPlaysEveryFrame() {
+        val c = ScrubCoalescer()
+        c.offer(7, currentFrame = 10)
+        assertEquals(9, c.pollNext(currentFrame = 10))
+        c.markApplied(9, 8L, costMs = 90f)
+        assertEquals(8, c.pollNext(currentFrame = 9))
+        c.markApplied(8, 16L, costMs = 90f)
+        assertEquals(7, c.pollNext(currentFrame = 8))
+        c.markApplied(7, 24L, costMs = 90f)
         assertFalse(c.hasPending())
     }
 

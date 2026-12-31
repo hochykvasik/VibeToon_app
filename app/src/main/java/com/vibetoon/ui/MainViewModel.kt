@@ -10012,9 +10012,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var shown = false
             var loadedW = 0
             var loadedH = 0
+            var superseded = false   // декод отброшен сменой поколения/wanted посреди скрабба: не отказ этого файла
             try {
                 shown = withContext(cellCache.dispatcher) {
-                    if (celWanted[rid] != file || rid in savingCels) return@withContext false
+                    if (celWanted[rid] != file || rid in savingCels) { superseded = true; return@withContext false }
                     val src = projects.fileOf(pid, file)
                     if (!src.exists()) {
                         // Файла ещё нет (новый пустой слой): в слот ложится ПУСТАЯ текстура именно этого файла -
@@ -10029,7 +10030,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             okEmpty
                         } finally { empty.recycle() }
                     } else {
-                        val d = cellCache.loadCurrent(src, loadGen) ?: return@withContext false
+                        val d = cellCache.loadCurrent(src, loadGen)
+                        if (d == null) { superseded = true; return@withContext false }   // поколение сменилось посреди декода
                         loadedW = d.bitmap.width; loadedH = d.bitmap.height
                         val ok = try {
                             // Размер слота - из самого файла: устаревший/чужой paintSizes владельца не должен вешать слот.
@@ -10076,9 +10078,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Wedged-слот (тикета загрузки коснулся другой upload, слот был в savingCels, исключение декода):
             // ограниченный автоперезапуск по тому же ключу - иначе Fill навсегда видит «слой не загружен»,
             // пока случайно не придёт внешний sync (переключение кадра), а там та же гонка могла повториться.
+            // Декоды, отброшенные новым поколением при скраббе (superseded), отказом НЕ считаются: иначе
+            // бюджет сгорал на гонке поколений, и слот оставался незагруженным до случайного внешнего sync.
             val attemptKey = "$rid|$file|$revAtLoad"
             if (published) celLoadAttempts.remove(attemptKey)
-            else {
+            else if (!superseded) {
                 val n = (celLoadAttempts[attemptKey] ?: 0) + 1
                 celLoadAttempts[attemptKey] = n
                 if (target != null && projectId == pid && n <= 3 &&
@@ -17425,12 +17429,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 if (_frame.value != frame || projectId != pidAtFill) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
-                // Все незаписанные патчи (в т.ч. только что применённый Transform кольца) сначала уходят в файлы
-                // и в GL-очередь: барьер по недошедшей текстуре заливал старую позицию кольца.
-                if (!flushPaintWithRetry()) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                // Слот цели грузится ДО flush: грязный, но ещё неактуальный cel-слот иначе хоронит заливку навсегда -
+                // flush падает TRANSIENT («cel-slot-not-current») раньше любого ожидания, и слот так и не загружается.
                 // Новый пустой cel-слой ещё грузит свою текстуру: подождать её (до 2 с), подталкивая sync на случай
                 // wedged-загрузки (тикета коснулся чужой upload / слот был в savingCels) - а не отказывать сразу.
+                // Явное касание пользователя: бюджет автоперезапуска этого файла обнуляем - он мог исчерпаться
+                // декодами, отброшенными поколением во время предшествующего скрабба.
                 celFilesAtTap[id]?.let { targetFile ->
+                    celLoadAttempts.keys.removeAll { it.startsWith("$id|$targetFile|") }
                     var waitedMs = 0
                     while (celRenderFiles[id] != targetFile && waitedMs < 2000) { syncCelLayers(); delay(25); waitedMs += 25 }
                 }
@@ -17442,6 +17448,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     syncCelLayers(); delay(25); waitedBusyMs += 25
                 }
                 if (_frame.value != frame) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                // Все незаписанные патчи (в т.ч. только что применённый Transform кольца) уходят в файлы
+                // и в GL-очередь: барьер по недошедшей текстуре заливал старую позицию кольца.
+                // Но грязный слот ДРУГОГО кадра не должен хоронить заливку целевого слоя: его пиксели
+                // читаются напрямую из GL-текстуры; отказываем только если не записан сам целевой слой (или контур).
+                if (!flushPaintWithRetry()) {
+                    val pendingPaint = paintDirty.pending()
+                    if (id in pendingPaint || (ref != null && ref in pendingPaint) || !celStillCurrent(id)) {
+                        _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch
+                    }
+                }
                 if (fillOwnerId in cellBusy) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
@@ -20279,8 +20295,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (scrubSettleJob?.isActive == true) return
         scrubSettleJob = viewModelScope.launch {
             while (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) delay(com.vibetoon.domain.perf.ScrubSettle.POLL_MS)
-            // Финальный раунд: очередь доводим до новейшей цели (без хвоста), затем один раз точный кадр.
-            scrubVisual.takePending(_frame.value)?.let { p -> setFrame(p) }
+            // Очередь доводим ДО КОНЦА: каждый промежуточный кадр короткого пути - на экран (drainScrubPath),
+            // затем точный кадр. Прыжок сразу к цели показывал на быстром жесте только концы пути.
+            drainScrubPath()
             scrubVisual.reset()
             endScrubPreview()   // 0.8.36: палец остановился - точный кадр в полном размере
             _scrubbing.value = false
@@ -25451,9 +25468,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 0.4.0: сколько сцена кадра может ждать рисунки: при Play - полтора кадра, при перемотке - до 160 мс
-     *  (cel-загрузки кадра под тем же барьером: не успевший покрас лучше короткой задержки, чем белый кадр). */
-    private fun presentTimeoutNanos(): Long =
-        if (_playing.value) com.vibetoon.domain.anim.PlaybackSync.maxHoldNanos(_animation.value.settings.fps) else 160_000_000L
+     *  (cel-загрузки кадра под тем же барьером: не успевший покрас лучше короткой задержки, чем белый кадр).
+     *  На шагах протяжки - только 32 мс: промежуточный кадр не должен блокировать жест декодом в 160 мс. */
+    private fun presentTimeoutNanos(): Long = when {
+        _playing.value -> com.vibetoon.domain.anim.PlaybackSync.maxHoldNanos(_animation.value.settings.fps)
+        // Промежуточные кадры протяжки не ждут холодных декодов по 160 мс: шаг не блокирует жест, а
+        // недогруженный cel этого шага просто появится на следующих показах и на точном settle.
+        _scrubbing.value -> 32_000_000L
+        else -> 160_000_000L
+    }
 
     // ---- метрики производительности (Настройки -> «Панель метрик»): время сборки кадра на UI-потоке и счётчики GL
 
@@ -25647,9 +25670,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun stopScrubPreview() {
         scrubVisualJob?.cancel(); scrubVisualJob = null
         val wasScrubbing = _scrubbing.value
-        val p = scrubVisual.takePending(_frame.value)
+        drainScrubPath()   // короткий путь проходится каждым кадром и на отпускании пальца, не прыжком к цели
         scrubVisual.reset()
-        if (p != null) setFrame(p)
         _scrubbing.value = false
         if (wasScrubbing) pushScene()   // точный довод после быстрого пути протяжки
         scrubRequests.reset(); audioEngine.cancelScrub()
@@ -25669,6 +25691,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (appPrefs().getBoolean("audio_while_scrubbing", true))
                     audioEngine.scrub(it, _animation.value.settings.fps, ::clipOf)
             }
+        }
+    }
+
+    /**
+     * Догонялка на отпускании/остановке пальца: короткий путь проходится КАЖДЫМ промежуточным кадром
+     * (раньше settle прыгал сразу к новейшей цели - на быстром жесте 1↔6 показывались только концы).
+     * Длинный прыжок очередь выполняет сама: цель одна, хвоста по построению нет.
+     */
+    private fun drainScrubPath() {
+        var guard = 0
+        while (guard++ < 64) {
+            val before = _frame.value
+            val next = scrubVisual.pollNext(_frame.value) ?: break
+            applyScrubFrame(next)
+            if (_frame.value == before) break   // кадр не сдвинулся (граница сцены): pollNext очередь уже очистил
         }
     }
 
