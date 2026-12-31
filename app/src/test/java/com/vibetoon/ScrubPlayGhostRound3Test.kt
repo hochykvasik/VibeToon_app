@@ -56,10 +56,12 @@ class ScrubPlayGhostRound3Test {
         assertFalse(refresh.contains("textureUploadTicket(it.id)"))
         val ticket = body(vm, "private fun ghostTicket(")
         assertTrue(ticket.contains("cur.first == g.file"))
-        // При отказе по билету - один повтор со свежим билетом.
+        // При отказе по билету - один повтор со свежим билетом, но только пока слот принадлежит этому
+        // файлу: иначе повтор записывал устаревший рисунок поверх свежего призрака (лог устройства).
         val upload = body(vm, "private fun uploadGhost(")
         assertTrue(upload.contains("RenderNative.uploadBitmapIfCurrent(g.id, bmp, fresh)"))
-        assertTrue(refresh.contains("uploadGhost(g, bmp, tickets.getValue(g.id))"))
+        assertTrue(upload.contains("if (cur.first != g.file) return false"))
+        assertTrue(refresh.contains("uploadGhost(g, bmp, tickets.getValue(g.id), relevantNow(g))"))
     }
 
     @Test fun playPlanWarmsBaseTexturesAndScaleNeverNullForNonEmptyRange() {
