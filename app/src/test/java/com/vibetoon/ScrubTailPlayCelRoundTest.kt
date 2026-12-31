@@ -87,8 +87,8 @@ class ScrubTailPlayCelRoundTest {
     }
 
     @Test fun celPanelExactThumbSurvivesPlay() {
-        // Строгая миниатюра панели cel в Play/скраббе не стартует декод, но отдаёт уже декодированную точную
-        // версию: строка слоя больше не теряет покрас на время Play. Вне Play путь с декодом прежний.
+        // Строгая миниатюра панели cel в Play/скраббе отдаёт уже декодированную точную версию; если её нет
+        // (stat-ключ старше TTL 2 с), фоном заказывается именно она - плитка наполняется по frameThumbVersion.
         val exact = body(vm, "    fun celFileThumbExact(file: String): androidx.compose.ui.graphics.ImageBitmap? {")
         assertTrue(exact.contains("liveCellThumbs.get(path.absolutePath, revision)"))
         assertTrue(exact.contains("frameThumbs.getExact(path, false)"))

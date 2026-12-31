@@ -95,6 +95,22 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
         return if (remember(file, key, bmp)) Frame(bmp, false) else Frame(bmp, true)
     }
 
+    /**
+     * Декод для скрабба/Play: заказ, устаревший ДО старта декода (поколение ушло за время ожидания в
+     * очереди пула), пропускается за O(1) - FIFO не тратит потоки на промежуточные кадры, от которых
+     * плейхед уже ушёл. Начавшийся декод доводится и отдаётся вызывающему даже при смене поколения:
+     * публикацию отсекают билет слота и проверки вызывающего, а битмап в любом случае ложится в кэш.
+     * generation < 0 - проверка поколения отключена.
+     */
+    fun loadScrub(file: File, generation: Long): Frame? {
+        if (generation >= 0 && generation != loadGeneration.get()) return null
+        val key = keyOf(file)
+        if (key != null) lru.get(key)?.let { if (!it.isRecycled) return Frame(it, false) }
+        if (generation >= 0 && generation != loadGeneration.get()) return null
+        val bmp = importer.decodeImage(file).bitmap
+        return if (remember(file, key, bmp)) Frame(bmp, false) else Frame(bmp, true)
+    }
+
     /** Кладёт в кэш, только если файл не изменился за время декодирования (иначе картинка могла быть неполной). */
     private fun remember(file: File, key: CellCacheKey?, bmp: Bitmap): Boolean {
         if (key == null || keyOf(file) != key) return false

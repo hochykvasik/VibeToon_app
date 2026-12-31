@@ -8399,12 +8399,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // ставятся в загрузку при планировании (разогрев Play), иначе первый цикл играет без покрас cel
         val celRange = ArrayList<Triple<MediaItem, Int, String>>()
         val celRangeSeen = HashSet<Pair<Int, String>>()
+        val baseRange = ArrayList<Pair<MediaItem, String>>()
+        val baseRangeSeen = HashSet<Pair<Int, String>>()
         for (m in media) {
             if (m.kind != MediaKind.IMAGE || m.cells.isEmpty() || m.id !in inScene) continue
             val ps = paintSizes[m.id]
             val w = ps?.getOrNull(0)?.takeIf { it > 0 } ?: m.srcWidth.takeIf { it > 0 } ?: canvasW
             val h = ps?.getOrNull(1)?.takeIf { it > 0 } ?: m.srcHeight.takeIf { it > 0 } ?: canvasH
-            repeat(com.vibetoon.domain.render.PlaybackProxy.cellsInRange(m.cells, first, last).size) { sizes += w to h }
+            for (bf in com.vibetoon.domain.render.PlaybackProxy.cellsInRange(m.cells, first, last)) {
+                sizes += w to h
+                if (baseRangeSeen.add(m.id to bf)) baseRange += m to bf
+            }
             for (cf in first..last) {
                 val cell = FrameMath.visible(m.cells, cf, duration()) ?: continue
                 for (l in CelTrackStack.effective(m.celLayers, cell)) {
@@ -8425,10 +8430,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             dropPlayCellTexturesLater(playCells.stale { stats[it] })
         }
         playCells.budgetBytes = com.vibetoon.domain.render.PlayCellTextures.budget(com.vibetoon.render.TextureMemoryHost.budgetBytes)
-        val scale = com.vibetoon.domain.render.PlaybackProxy.cellScale(playProxyMode, sizes, playCells.budgetBytes) ?: return null
+        val scale = com.vibetoon.domain.render.PlaybackProxy.cellScale(playProxyMode, sizes, playCells.budgetBytes)
+            ?: com.vibetoon.domain.render.PlaybackProxy.fallbackScale(sizes.size, playCells.budgetBytes)
+        if (scale == null) return null
+        Log.i("VT/Anim", "play plan: mode ${playProxyMode.code}, cells ${sizes.size}, budget ${playCells.budgetBytes}, scale $scale")
         // Разогрев: cel-текстуры диапазона грузятся уже сейчас (потолок - чтобы длинный диапазон не ставил в очередь
         // тысячи декодов; остальное догрузит упреждение Play). Кадры дальше встретят их готовыми.
         for ((m, rid, file) in celRange.take(128)) ensurePlayCell(pid, m, file, playCells.key(rid, file, scale), holdFrame = false)
+        // Базовые рисунки диапазона - тоже в разогрев: загрузка по запросу уже в цикле Play проигрывала
+        // барьеру кадра (~62 мс против декода ~180 мс), и кадр встречал текстуру базы ещё не загруженной
+        // (cel при этом играл верно - его текстуры прогревались здесь, отсюда расхождение кадра на устройстве).
+        for ((bm, bf) in baseRange.take(128)) ensurePlayCell(pid, bm, bf, playCells.key(bm.id, bf, scale), holdFrame = false)
+        // Точные миниатюры плиток панели слоёв: в Play exact-путь декод не стартует, а stat-ключ живёт
+        // 2 с - без прогрева плитки пустеют, как только панель открывают посреди Play.
+        for ((_, bf) in baseRange) frameThumbs.getExact(projects.fileOf(pid, bf), true)
+        for ((_, _, cf) in celRange) frameThumbs.getExact(projects.fileOf(pid, cf), true)
         return scale
     }
 
@@ -9709,6 +9725,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val onionTaskGate = com.vibetoon.domain.perf.OnionTaskGate()
     private val scrubHalfGhosts = HashSet<Int>()
 
+    /** Билет слота призрака один на пару (слот, файл): переиздание на каждом шаге скрабба убивало идущую загрузку. */
+    private val ghostTickets = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, Long>>()
+    private fun ghostTicket(g: Ghost): Long {
+        val cur = ghostTickets[g.id]
+        if (cur != null && cur.first == g.file) return cur.second
+        val t = RenderNative.textureUploadTicket(g.id)
+        ghostTickets[g.id] = g.file to t
+        return t
+    }
+
+    /** Загрузка в слот призрака; при отказе по билету - один повтор со свежим билетом (слот мог пересоздаться). */
+    private fun uploadGhost(g: Ghost, bmp: android.graphics.Bitmap, ticket: Long): Boolean {
+        if (RenderNative.uploadBitmapIfCurrent(g.id, bmp, ticket)) return true
+        val fresh = RenderNative.textureUploadTicket(g.id)
+        ghostTickets[g.id] = g.file to fresh
+        return RenderNative.uploadBitmapIfCurrent(g.id, bmp, fresh)
+    }
+
     /** 0.8.40: призраки, которые после скраба догружаются в полном качестве без сброса текущего слота. */
     private var onionUpgradeIds: Set<Int> = emptySet()
     private fun refreshOnion() {
@@ -9750,7 +9784,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // призраки и так скрыты алиасами - лишний пересбор на шаг жеста только добавлял отставание кальки.
         val scrubLight = scrubProxyOn
         if (!same && !scrubLight) { pushScene(); RenderHost.view?.requestRender() }   // 0.8.39: старые слоты сразу скрываются через HIDE
-        val tickets = need.associate { it.id to RenderNative.textureUploadTicket(it.id) }
+        val tickets = need.associate { it.id to ghostTicket(it) }
         val loadGen = cellCache.loadGeneration()
         val halfSide = if (scrubLight) com.vibetoon.domain.project.OnionPlayback.scrubDecodeSide(imageTextureSide()) else 0
         onionJob = viewModelScope.launch {
@@ -9769,7 +9803,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             // рисунка ещё нет в кэше), полный декод ниже заменяет её в том же билете.
                             if (!scrubLight && !cellCache.has(file) && ghostPlaceholders[g.id] != g.file) {
                                 val ph = importer.decodeImage(file, 256)
-                                val okPh = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, ph.bitmap, tickets.getValue(g.id))
+                                val okPh = relevantNow(g) && uploadGhost(g, ph.bitmap, tickets.getValue(g.id))
                                 ph.bitmap.recycle()
                                 if (okPh) {
                                     ghostPlaceholders[g.id] = g.file
@@ -9781,36 +9815,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             val uploaded = if (scrubLight && cellCache.has(file)) {
                                 // Соседний рисунок уже в кэше предзагрузки: грузим без повторного декода с диска
                                 // на каждый шаг протяжки (призрак отставал от кадра именно на этом декоде).
-                                val d = cellCache.loadCurrent(file, loadGen)
+                                val d = if (scrubActive) cellCache.loadScrub(file, loadGen) else cellCache.loadCurrent(file, loadGen)
                                 wasHalf = false
                                 if (d == null) false else if (!relevantNow(g)) {
                                     if (d.owned) d.bitmap.recycle()
                                     false
                                 } else {
                                     val bmp = ghostComposite(pid, g, d.bitmap)
-                                    val ok = RenderNative.uploadBitmapIfCurrent(g.id, bmp, tickets.getValue(g.id))
+                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id))
                                     if (bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
                                 }
                             } else if (scrubLight) {
-                                val dec = importer.decodeImage(file, halfSide)
-                                val ok = relevantNow(g) && RenderNative.uploadBitmapIfCurrent(g.id, dec.bitmap, tickets.getValue(g.id))
-                                dec.bitmap.recycle()
+                                // Черновая картинка скрабба - тоже композит кадра: голый файл базы показывал
+                                // только лайн, а покрас cel-слоёв призрак возвращал лишь после остановки пальца.
+                                val d = importer.decodeImage(file, halfSide)
+                                val bmp = ghostComposite(pid, g, d.bitmap)
+                                val ok = relevantNow(g) && uploadGhost(g, bmp, tickets.getValue(g.id))
+                                if (bmp !== d.bitmap) bmp.recycle()
+                                d.bitmap.recycle()
                                 ok
                             } else {
-                                val d = cellCache.loadCurrent(file, loadGen)
+                                val d = if (scrubActive) cellCache.loadScrub(file, loadGen) else cellCache.loadCurrent(file, loadGen)
                                 if (d == null) false else if (!relevantNow(g)) {
                                     if (d.owned) d.bitmap.recycle()
                                     false
                                 } else {
                                     val bmp = ghostComposite(pid, g, d.bitmap)
-                                    val ok = RenderNative.uploadBitmapIfCurrent(g.id, bmp, tickets.getValue(g.id))
+                                    val ok = uploadGhost(g, bmp, tickets.getValue(g.id))
                                     if (bmp !== d.bitmap) bmp.recycle()
                                     if (d.owned) d.bitmap.recycle()
                                     ok
                                 }
                             }
+                            if (scrubActive) Log.i("VT/Tex", "ghost ${g.id} ${g.file} uploaded=$uploaded half=$wasHalf")
                             if (uploaded) {
                                 ghostShown[g.id] = g.file
                                 ghostPlaceholders.remove(g.id)
@@ -10179,8 +10218,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             okEmpty
                         } finally { empty.recycle() }
                     } else {
-                        val d = cellCache.loadCurrent(src, loadGen)
-                        if (d == null) { superseded = true; return@withContext false }   // поколение сменилось посреди декода
+                        val d = if (_scrubbing.value) cellCache.loadScrub(src, loadGen) else cellCache.loadCurrent(src, loadGen)
+                        if (d == null) { superseded = true; if (_scrubbing.value) Log.i("VT/Tex", "cel $rid decode skipped before start (stale queued) $file"); return@withContext false }   // поколение сменилось посреди декода
                         loadedW = d.bitmap.width; loadedH = d.bitmap.height
                         val ok = try {
                             // Размер слота - из самого файла: устаревший/чужой paintSizes владельца не должен вешать слот.
@@ -10310,7 +10349,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         // пропущенными. При скраббе декод не выбрасываем: он всё равно ляжет в текстуру (билет
                         // отсечёт совсем чужой, публикацию отсечёт сверка ниже) - лайн промежуточного кадра виден,
                         // пока новейший рисунок ещё декодируется, а не остаётся прежним кадром целиком.
-                        val d = if (_scrubbing.value) cellCache.load(projects.fileOf(pid, actFile)) else cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)
+                        // loadScrub: устаревшее пропускается ДО декода - очередь пула не забивается
+                        // промежуточными кадрами (иначе при медленном скраббе отставание росло секундами).
+                        val d = if (_scrubbing.value) cellCache.loadScrub(projects.fileOf(pid, actFile), loadGen) else cellCache.loadCurrent(projects.fileOf(pid, actFile), loadGen)
                             ?: return@withContext com.vibetoon.domain.perf.CellUpload(0, 0, false)
                         val w = d.bitmap.width; val h = d.bitmap.height
                         val ok = RenderNative.uploadBitmapIfCurrent(m.id, d.bitmap, ticket)
@@ -10320,6 +10361,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         com.vibetoon.domain.perf.CellUpload(w, h, ok)
                     }
                     val cellW = up.width; val cellH = up.height
+                    if (_scrubbing.value || _playing.value)
+                        Log.i("VT/Frames", "cell ${if (up.uploaded) "landed" else "dropped"} $actFile at $f (now ${_frame.value})")
                     if (!up.uploaded) { staleTicket = true; return@launch }
                     landedFile = actFile   // текстура теперь содержит именно этот файл (публикацию ниже может запретить сменившийся кадр)
                     // спринт 65: «показан» - только когда рисунок лёг в текстуру. Иначе Undo-патч или чтение для сохранения,
@@ -25758,7 +25801,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // В Play/скраббе декод не стартуем, но уже декодированную точную версию отдаём: иначе строка cel-слоя
         // на время Play теряла миниатюру с покрасom, хотя файл и его миниатюра на месте.
         if (_playing.value || _scrubbing.value ||
-            com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) return frameThumbs.getExact(path, false)
+            com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) {
+            // Точной версии в кэше нет (stat-ключ старше TTL 2 с): заказываем фоном именно её - плитка
+            // наполнится по frameThumbVersion, вместо пустой плитки до конца Play/сеттла.
+            frameThumbs.getExact(path, false)?.let { return it }
+            return frameThumbs.getExact(path, true)
+        }
         return frameThumbs.getExact(path, true)
     }
 
