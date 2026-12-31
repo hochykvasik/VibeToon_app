@@ -9451,6 +9451,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // файл в слоте отслеживают celRenderFiles/celWanted. Раньше редактор выдавал нисходящие id по паре (owner, file):
     // один файл у двух слоёв схлопывался в одну текстуру, а порядок выдачи зависел от истории скраббинга.
     private val celFiles = HashMap<Int, Pair<Int, String>>()
+    /** Ревизии файлов cel (Этап 1): публикация загрузки слота - только та же ревизия файла, что на старте. */
+    private val celRevisions = com.vibetoon.domain.project.CelFileRevisions()
     private fun celTexture(owner: Int, layerId: Int, file: String): Int {
         val id = CelRender.id(owner, layerId) ?: return -1
         celFiles[id] = owner to file
@@ -9931,6 +9933,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadCelLayer(pid: String, rid: Int, file: String, size: IntArray, hold: com.vibetoon.domain.render.ScenePresentFence.Hold?) {
         val ticket = RenderNative.textureUploadTicket(rid)
+        val revAtLoad = celRevisions.revisionOf(file)   // ключ публикации: файл кадра + его ревизия на старте загрузки
         viewModelScope.launch {
             var shown = false
             try {
@@ -9968,14 +9971,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // проект могли сменить, пока шла загрузка: текстура чужого проекта не нужна
             val target = celWanted[rid]
-            if (shown && projectId == pid && target != null && rid in celLru) {
+            if (shown && projectId == pid && target == file && celRevisions.isCurrent(file, revAtLoad) && rid in celLru) {
                 celRenderFiles[rid] = file
                 paintSizes[rid] = size.copyOf()
                 thumbs.remove(rid)
                 // Живая миниатюра этого файла уже снята раньше: показываем её без GL-снимка - при скраббинге
                 // плитка и строка слоя не мигают между версиями.
                 val liveThumb = liveCellThumbs.get(projects.fileOf(pid, file).absolutePath)
+                // Смена кадра миниатюру не обновляет: снимок - только если миниатюры файла нет вообще (ни живой, ни дисковой)
+                val diskThumb = frameThumbs.get(projects.fileOf(pid, file), false)
                 if (liveThumb != null) thumbs[rid] = liveThumb
+                else if (diskThumb != null) thumbs[rid] = diskThumb
                 else if (!_playing.value && inCelScope && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) requestThumb(rid)
                 if (target == file) { pushScene(); RenderHost.view?.requestRender() }
             } else if (shown) {
@@ -9983,7 +9989,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 RenderHost.view?.dropTextures(intArrayOf(rid))
             }
             // One worker per slot. If a seek overtook this decode, service the newest request.
-            if (target != null && (projectId != pid || target != file)) syncCelLayers()
+            if (target != null && (projectId != pid || target != file || !celRevisions.isCurrent(file, revAtLoad))) syncCelLayers()
         }
     }
 
@@ -9991,6 +9997,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (celRenderFiles.isNotEmpty()) RenderHost.view?.dropTextures(celRenderFiles.keys.toIntArray())
         for (rid in celFiles.keys) { paintSizes.remove(rid); thumbs.remove(rid) }
         celFiles.clear()
+        celRevisions.clear()
         clearCelSelection()
         celRenderFiles.clear()
         celLru.clear()
@@ -10082,7 +10089,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (!_playing.value && cellShown[m.id] == FrameMath.active(m.cells, _frame.value)?.file && playCellHold.remove(m.id)) refreshFormAliases()
                         // спринт 64: размер текстуры - размер показанного рисунка (кисть, выделение и перенос считают по нему)
                         paintSizes[m.id] = intArrayOf(cellW, cellH)
-                        invalidateThumb(m.id)
+                        invalidateThumb(m.id, snap = false)   // смена рисунка кадра - не мутация: миниатюру не переснимаем
                         RenderHost.view?.requestRender()
                     }
                 } catch (t: kotlinx.coroutines.CancellationException) {
@@ -16002,6 +16009,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             media[index] = media[index].copy(file = newPath)
             versionedRasterIds.add(id)
         }
+        celFiles[id]?.let { celRevisions.bump(it.second) }   // файл слота сменил содержимое - старые загрузки недействительны
         return com.vibetoon.domain.project.PaintFlush.Outcome.WRITTEN
     }
 
@@ -20045,6 +20053,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun requestThumb(id: Int) {
         if (thumbs.containsKey(id) || (id >= BONE_ID_BASE && id !in celRenderFiles)) return
+        // Живая миниатюра cel-файла уже есть: отдаём её без GL-снимка - смена кадра миниатюру не трогает
+        celFiles[id]?.second?.let { rel ->
+            val pid0 = projectId
+            if (pid0 != null) liveCellThumbs.get(projects.fileOf(pid0, rel).absolutePath)?.let { thumbs[id] = it; return }
+        }
         if (!thumbPending.add(id)) return
         val view = RenderHost.view ?: run { thumbPending.remove(id); return }
         val size = 48
@@ -20099,15 +20112,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Содержимое слоя изменилось (текст, Liquify): миниатюра пересоздаётся. */
-    private fun invalidateThumb(id: Int) {
+    private fun invalidateThumb(id: Int, snap: Boolean = true) {
         liqGen.merge(id, 1L) { a, b -> a + b }   // 0.5.3: содержимое слоя изменилось - буфер Liquify этого слоя устарел
         // спринт 54: во время Play (смена рисунков покадровки каждый кадр) миниатюра и рамка не пересчитываются -
         // это GL-чтения посреди проигрывания (микрофризы); всё отложенное обновится на паузе
-        if (_playing.value) { dropBox(id); staleAfterPlay += id; return }
+        if (_playing.value) { dropBox(id); if (snap) staleAfterPlay += id; return }
         // 0.5.9: быстрая протяжка плейхеда по покадровому слою - то же: миниатюра (GL-чтение) не пересоздаётся на каждом
         // рисунке, а один раз, когда палец остановился (рамка выделенного слоя считается как обычно - по запросу)
-        if (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) { dropBox(id); staleAfterPlay += id; scheduleScrubSettle(); return }
+        if (com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) { dropBox(id); if (snap) staleAfterPlay += id; scheduleScrubSettle(); return }
         thumbs.remove(id); dropBox(id); contentBoxScheduled(id)
+        if (!snap) return   // не мутация (смена рисунка кадра): состав/миниатюры не переснимаются
         // 0.8.4: миниатюра заказывается сразу (строка панели могла уже прекратить попытки) - новый слой и нарисованный
         // кадр видны на таймлайне без перезапуска; плитка показанного рисунка обновится вместе с ней
         thumbRetries.remove(id)

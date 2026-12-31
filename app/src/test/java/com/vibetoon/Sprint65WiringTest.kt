@@ -171,4 +171,21 @@ class Sprint65WiringTest {
         assertTrue(shell.contains("val gripSidePad = if (sideOpen)"))
         assertTrue(shell.contains("end = if (sideOpen && sideAtRight) gripSidePad else 0.dp"))
     }
+
+    @Test fun stage1IsolationAndMutationOnlyThumbs() {
+        // Публикация загрузки слота - только тот же файл и та же ревизия файла, что на старте загрузки.
+        val load = body(vm, "private fun loadCelLayer(")
+        assertTrue(load.contains("val revAtLoad = celRevisions.revisionOf(file)"))
+        assertTrue(load.contains("target == file && celRevisions.isCurrent(file, revAtLoad)"))
+        assertTrue(load.contains("!celRevisions.isCurrent(file, revAtLoad)"))
+        // Снимок миниатюры при загрузке - только если миниатюры файла нет вообще (не по смене кадра).
+        assertTrue(load.contains("val diskThumb = frameThumbs.get(projects.fileOf(pid, file), false)"))
+        // Запись cel-файла двигает его ревизию.
+        assertTrue(body(vm, "private suspend fun writePaintedLayer(").contains("celRevisions.bump(it.second)"))
+        // Смена рисунка кадра не переснимает миниатюру (snap=false); мутации - с обычным снимком.
+        assertTrue(body(vm, "private fun updateCells(").contains("invalidateThumb(m.id, snap = false)"))
+        assertTrue(body(vm, "private fun invalidateThumb(").contains("if (!snap) return"))
+        // Живая миниатюра cel-файла отдаётся без GL-снимка.
+        assertTrue(body(vm, "fun requestThumb(").contains("Живая миниатюра cel-файла уже есть"))
+    }
 }
