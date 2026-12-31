@@ -57,6 +57,22 @@ class FrameThumbs(context: Context, private val onReady: () -> Unit) {
         return shown
     }
 
+    /**
+     * Строгая миниатюра ровно запомненной версии файла: без показа предыдущей версии того же файла.
+     * Нужна ленте слоёв кадра, где чужая версия выглядела бы покрасом не того кадра/слоя.
+     */
+    fun getExact(file: File, decode: Boolean): ImageBitmap? {
+        val path = file.absolutePath
+        val key = store.cachedKey(path, SystemClock.uptimeMillis())
+        if (key == null) {
+            if (decode) scheduleStat(file)
+            return null
+        }
+        val exact = store.get(key)
+        if (decode && exact == null) request(file, key)
+        return exact
+    }
+
     private fun scheduleStat(file: File) {
         val path = file.absolutePath
         if (!statPending.add(path)) return

@@ -1067,8 +1067,7 @@ fun TimelinePanel(
                             // миниатюра слоя слева от имени: сразу видно, чей это клип
                             val thumb = vm.thumbs[l.id]
                             LaunchedEffect(l.id, thumb) {
-                                var tries = 0
-                                while (vm.thumbs[l.id] == null && tries < 40) { vm.requestThumb(l.id); kotlinx.coroutines.delay(800); tries++ }
+                                if (vm.thumbs[l.id] == null) vm.requestThumb(l.id)
                             }
                             Box(
                                 Modifier.padding(end = 4.dp).size(layerThumbDp).clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
@@ -2626,12 +2625,13 @@ private fun TlIcon(
     ) {
         Box(
             Modifier.size(36.dp).coachTarget(desc).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (active) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
                 .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLong ?: { tipScope.launch { tip.show() }; Unit }),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 icon, com.vibetoon.ui.i18n.L(desc), modifier = Modifier.size(20.dp),
-                tint = (if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current).copy(alpha = if (enabled) 1f else 0.38f)
+                tint = (if (active) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current).copy(alpha = if (enabled) 1f else 0.38f)
             )
         }
     }

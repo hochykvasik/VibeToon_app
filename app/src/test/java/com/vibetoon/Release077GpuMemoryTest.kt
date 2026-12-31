@@ -225,7 +225,7 @@ class Release077GpuMemoryTest {
         assertTrue(rel.contains("view.releaseTextures(ids)"))
         assertTrue(rel.contains("val evictable = lastEvictable ?: return"))   // только восстановимые без потерь
         val push = body(vm, "private fun pushScene()")
-        assertTrue(push.contains("if (!_playing.value) scheduleTextureRelease()"))
+        assertTrue(push.contains("if (!_playing.value && !scrubFast) scheduleTextureRelease()"))
         val pinned = body(vm, "private fun pinnedForms()")
         assertTrue(pinned.contains("if (shown == null || inst.id in shown) out += formKey(inst, def, f)"))
         assertTrue(body(vm, "private fun prewarmForms(").contains("if (hiddenByEye(inst.id, parents)) continue"))

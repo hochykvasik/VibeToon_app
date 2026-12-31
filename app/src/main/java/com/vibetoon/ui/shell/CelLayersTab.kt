@@ -31,7 +31,7 @@ import com.vibetoon.ui.i18n.L
 import com.vibetoon.ui.i18n.Text
 
 @Composable
-private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<CelLayer>, live: Boolean, playing: Boolean, modifier: Modifier) {
+private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<CelLayer>, playing: Boolean, modifier: Modifier) {
     val revision by vm.frameThumbVersion.collectAsState()
     val scrubbing by vm.scrubbing.collectAsState()
     Box(modifier.drawBehind {
@@ -42,17 +42,15 @@ private fun PreviewTile(vm: MainViewModel, owner: Int, start: Int, rows: List<Ce
     }) {
         for (row in rows) {
             if (rows.size > 1 && !row.visible) continue
-            val rid = if (live) vm.celThumbId(owner, row) else null
-            val image = rid?.let { vm.thumbs[it] }
-            LaunchedEffect(rid, image, playing, start, scrubbing) {
-                if (rid != null && image == null && !playing && !scrubbing) vm.requestThumb(rid)
-            }
-            val candidate = image ?: remember(revision, start, owner, row.file, playing) {
-                if (row.id == 0) vm.frameThumb(owner, start, !playing) else vm.celFileThumb(row.file)
+            // Только файл + его ревизия: слот текстуры переиспользуется между кадрами, и его живая миниатюра
+            // могла остаться от соседнего файла. Композиция ничего не регистрирует и не запрашивает.
+            val fileRevision = vm.celFileRevision(row.file)
+            val candidate = remember(revision, fileRevision, start, owner, row.file, playing) {
+                vm.celFileThumbExact(row.file)
             }
             // Во время протяжки плитка заморожена на снимке начала жеста: версии live/disk не меняются под пальцем,
             // обновление - один раз после settle (иначе миниатюры ленты прыгают между версиями при скраббе).
-            var frozen by remember(owner, start, row.file) { mutableStateOf(candidate) }
+            var frozen by remember(owner, start, row.file, fileRevision) { mutableStateOf(candidate) }
             SideEffect { if (!scrubbing) frozen = candidate }
             val bitmap = if (scrubbing) frozen else candidate
             if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), alpha = if (rows.size > 1) row.opacity else 1f)
@@ -114,7 +112,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
             }
             LazyRow(Modifier.weight(1f), state = strip, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 itemsIndexed(cel.frames, key = { _, frame -> frame.start }) { i, frame ->
-                    PreviewTile(vm, cel.layerId, frame.start, shared + CelStack.effective(frame), i == index, playing,
+                    PreviewTile(vm, cel.layerId, frame.start, shared + CelStack.effective(frame), playing,
                         Modifier.size(36.dp).clickable(!playing) { vm.setFrame(frame.start) }
                             .border(2.dp, if (i == index) accent else Color.Transparent).padding(2.dp))
                 }
@@ -197,7 +195,7 @@ fun CelLayersTab(vm: MainViewModel, cel: MainViewModel.CelPanelState) {
                             )
                         })
                     if (multi) Checkbox(row.id in picked, { vm.selectCelLayer(row.id, it) }, Modifier.size(34.dp), !playing)
-                    PreviewTile(vm, cel.layerId, cel.frame, listOf(row), true, playing, Modifier.size(40.dp))
+                    PreviewTile(vm, cel.layerId, cel.frame, listOf(row), playing, Modifier.size(40.dp))
                     Column(Modifier.weight(1f).padding(start = 5.dp)) {
                         val label = if (row.name.isNotEmpty()) row.name else if (row.id == 0) L("Рисунок кадра") else L("Слой") + " " + row.id
                         Text((if (row.clip) "↳ " else "") + label, maxLines = 1, fontSize = 13.sp)

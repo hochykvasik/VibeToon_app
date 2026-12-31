@@ -7,59 +7,94 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Этап 2: коалесценция визуального скраббинга - новейший кадр вместо промежуточных за окно 16 мс. */
+/** Финальный раунд: адаптивная очередь скрабба вместо выбрасывания кадров окном 16 мс. */
 class ScrubCoalescerTest {
 
-    @Test fun firstFrameAppliesImmediately() {
+    @Test fun adjacentFrameAppliesImmediately() {
         val c = ScrubCoalescer()
-        assertFalse(c.shouldDefer(5, 1_000L, currentFrame = 0))
-        c.markApplied(5, 1_000L)
-    }
-
-    @Test fun rapidStepsDeferAndKeepOnlyNewestPending() {
-        val c = ScrubCoalescer()
-        assertFalse(c.shouldDefer(1, 0L, currentFrame = 0))
-        c.markApplied(1, 0L)
-        assertTrue(c.shouldDefer(2, 4L, currentFrame = 1))
-        assertTrue(c.shouldDefer(3, 9L, currentFrame = 1))
-        assertTrue(c.hasPending())
-        assertEquals(3, c.takePending(currentFrame = 1))
-        assertNull(c.takePending(currentFrame = 1))
-    }
-
-    @Test fun afterIntervalAppliesNewestAndDropsPending() {
-        val c = ScrubCoalescer()
-        c.shouldDefer(1, 0L, currentFrame = 0); c.markApplied(1, 0L)
-        assertTrue(c.shouldDefer(2, 8L, currentFrame = 1))
-        // Окно истекло: новейший кадр применяется сразу, старые pending не нужны.
-        assertFalse(c.shouldDefer(9, 16L, currentFrame = 1))
-        assertNull(c.takePending(currentFrame = 1))
-        c.markApplied(9, 16L)
-        assertTrue(c.shouldDefer(10, 20L, currentFrame = 9))
-    }
-
-    @Test fun backAndForthShakeCoalescesWithinWindow() {
-        val c = ScrubCoalescer()
-        c.shouldDefer(10, 100L, currentFrame = 9); c.markApplied(10, 100L)
-        assertTrue(c.shouldDefer(11, 104L, currentFrame = 10))
-        assertTrue(c.shouldDefer(9, 108L, currentFrame = 10))
-        assertFalse(c.shouldDefer(10, 112L, currentFrame = 10)) // равен текущему - не откладывается
+        c.offer(1, currentFrame = 0)
+        assertEquals(1, c.pollNext(currentFrame = 0))
+        c.markApplied(1, 0L, costMs = 4f)
         assertFalse(c.hasPending())
     }
 
-    @Test fun resetAllowsImmediateApplyAndClearsPending() {
+    @Test fun shortPathPlaysEveryFrameWhileStepIsCheap() {
         val c = ScrubCoalescer()
-        c.shouldDefer(1, 0L, currentFrame = 0); c.markApplied(1, 0L)
-        assertTrue(c.shouldDefer(2, 5L, currentFrame = 1))
+        c.offer(3, currentFrame = 0)
+        assertEquals(1, c.pollNext(currentFrame = 0))
+        c.markApplied(1, 8L, costMs = 3f)
+        assertEquals(2, c.pollNext(currentFrame = 1))
+        c.markApplied(2, 16L, costMs = 3f)
+        assertEquals(3, c.pollNext(currentFrame = 2))
+        c.markApplied(3, 24L, costMs = 3f)
+        assertFalse(c.hasPending())
+        assertNull(c.pollNext(currentFrame = 3))
+    }
+
+    @Test fun expensiveStepJumpsToNewestWithoutTail() {
+        val c = ScrubCoalescer()
+        c.offer(3, currentFrame = 0)
+        assertEquals(1, c.pollNext(currentFrame = 0))
+        c.markApplied(1, 8L, costMs = 60f)
+        // Шаг дороже бюджета: кадры 2 не копятся в хвост, показывается новейшая цель.
+        assertEquals(3, c.pollNext(currentFrame = 1))
+        c.markApplied(3, 20L, costMs = 60f)
+        assertFalse(c.hasPending())
+    }
+
+    @Test fun longJumpAppliesNewestTargetImmediately() {
+        val c = ScrubCoalescer()
+        c.offer(100, currentFrame = 0)
+        assertEquals(100, c.pollNext(currentFrame = 0))
+        c.markApplied(100, 0L, costMs = 2f)
+        assertFalse(c.hasPending())
+    }
+
+    @Test fun newestOfferReplacesOldPath() {
+        val c = ScrubCoalescer()
+        c.offer(2, currentFrame = 0)
+        assertEquals(1, c.pollNext(currentFrame = 0))
+        c.markApplied(1, 8L, costMs = 2f)
+        c.offer(5, currentFrame = 1)
+        assertEquals(5, c.newest())
+        assertEquals(2, c.pollNext(currentFrame = 1))
+        c.markApplied(2, 16L, costMs = 2f)
+        assertEquals(3, c.pollNext(currentFrame = 2))
+    }
+
+    @Test fun backwardPathPlaysInReverse() {
+        val c = ScrubCoalescer()
+        c.offer(7, currentFrame = 10)
+        assertEquals(9, c.pollNext(currentFrame = 10))
+        c.markApplied(9, 8L, costMs = 2f)
+        assertEquals(8, c.pollNext(currentFrame = 9))
+        c.markApplied(8, 16L, costMs = 2f)
+        assertEquals(7, c.pollNext(currentFrame = 8))
+    }
+
+    @Test fun returningToCurrentClearsQueueAndSettleTakesNewest() {
+        val c = ScrubCoalescer()
+        c.offer(4, currentFrame = 0)
+        assertTrue(c.hasPending())
+        c.offer(0, currentFrame = 0)
+        assertFalse(c.hasPending())
+        assertNull(c.takePending(currentFrame = 0))
+
+        c.offer(9, currentFrame = 0)
+        assertEquals(9, c.takePending(currentFrame = 0))
+        assertFalse(c.hasPending())
+        assertNull(c.takePending(currentFrame = 9))
+    }
+
+    @Test fun resetClearsQueueAndMeasuredCost() {
+        val c = ScrubCoalescer()
+        c.offer(3, currentFrame = 0)
+        c.pollNext(currentFrame = 0)
+        c.markApplied(1, 0L, costMs = 40f)
         c.reset()
         assertFalse(c.hasPending())
-        assertFalse(c.shouldDefer(7, 6L, currentFrame = 1))
-    }
-
-    @Test fun pendingEqualToCurrentIsNotReturned() {
-        val c = ScrubCoalescer()
-        c.shouldDefer(1, 0L, currentFrame = 0); c.markApplied(1, 0L)
-        assertTrue(c.shouldDefer(2, 5L, currentFrame = 1))
-        assertNull(c.takePending(currentFrame = 2))
+        assertEquals(0f, c.lastStepCostMs(), 0f)
+        c.offer(2, currentFrame = 0)
+        assertEquals(1, c.pollNext(currentFrame = 0))
     }
 }

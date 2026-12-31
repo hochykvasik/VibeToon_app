@@ -128,7 +128,7 @@ class Release052Test {
         assertTrue("при Play нет загрузок", r.indexOf("if (playing) {") < r.indexOf("viewModelScope.launch"))
         val al = body(vm, "private fun onionGhostAliases()")
         assertTrue(al.contains("ensurePlayCell(pid, m, g.file, key, holdFrame = false)"))
-        assertTrue(al.contains("OnionPlayback.alias(playing, tex, ghostShown[g.id] == g.file)"))
+        assertTrue(al.contains("OnionPlayback.alias(playing, tex, slotCurrent)"))
         assertTrue(body(vm, "private fun buildAliases(").contains("val onionAl = onionGhostAliases()"))
         val pre = body(vm, "private fun prebuildPlayScene(")
         assertTrue(pre.contains("ghosts = onionGhostsAt(f)") && pre.contains("ghosts = keepGhosts"))

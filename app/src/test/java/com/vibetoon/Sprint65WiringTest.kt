@@ -193,14 +193,20 @@ class Sprint65WiringTest {
     }
 
     @Test fun stage2ScrubCoalescingPrefetchAndOnionPlan() {
-        // Визуальный скраб коалесцируется: промежуточные кадры жеста не пересобирают сцену, новейший применяет trailing/settle.
+        // Финальный раунд: визуальный скраб больше не выбрасывает кадры окном - адаптивная очередь доводит короткий
+        // путь по одному кадру на vsync, длинный/дорогой шаг прыгает к новейшей цели; settle берёт новейшую.
         val scrub = body(vm, "fun scrubTo(")
-        assertTrue(scrub.contains("scrubVisual.shouldDefer(frame, nowMs, _frame.value)"))
+        assertTrue(scrub.contains("scrubVisual.offer(target, _frame.value)"))
+        assertTrue(scrub.contains("scrubVisual.pollNext(_frame.value)"))
+        assertTrue(scrub.contains("applyScrubFrame(next)"))
         assertTrue(scrub.contains("scheduleScrubVisual()"))
-        assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("scrubVisual.takePending(_frame.value)"))
+        assertFalse(scrub.contains("shouldDefer"))
+        assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("awaitNextFrame()"))
+        assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("scrubVisual.pollNext(_frame.value)"))
         val settle = body(vm, "private fun scheduleScrubSettle()")
         assertTrue(settle.contains("scrubVisual.takePending(_frame.value)"))
         assertTrue(settle.contains("updateSymbols(_frame.value)"))
+        assertTrue(settle.contains("pushScene()"))
         // План кальки за кадр считается один раз (в setFrame), refreshOnion переиспользует его по штампу входов.
         assertTrue(body(vm, "private fun refreshOnion(").contains("ghostPlanFresh"))
         assertTrue(body(vm, "fun setFrame(frame: Int)").contains("ghostPlanFresh = true"))
@@ -228,11 +234,14 @@ class Sprint65WiringTest {
         val fill = body(vm, "private fun fillAt(")
         assertTrue(fill.contains("while (celRenderFiles[id] != targetFile && waitedMs < 2000) { syncCelLayers(); delay(25); waitedMs += 25 }"))
         assertTrue(fill.contains("id in celLoading || fillOwnerId in cellBusy"))
-        // Миниатюры ленты cel-слоёв не переснимаются во время протяжки: плитка заморожена до settle, запросы - после.
+        // Миниатюры ленты cel-слоёв: по файлу+ревизии, без слотовых снимков из композиции; на протяжке плитка заморожена.
         val tab = text("src/main/java/com/vibetoon/ui/shell/CelLayersTab.kt")
         assertTrue(tab.contains("val scrubbing by vm.scrubbing.collectAsState()"))
         assertTrue(tab.contains("if (scrubbing) frozen else candidate"))
-        assertTrue(tab.contains("!playing && !scrubbing) vm.requestThumb(rid)"))
+        assertTrue(tab.contains("vm.celFileThumbExact(row.file)"))
+        assertTrue(tab.contains("vm.celFileRevision(row.file)"))
+        assertFalse(tab.contains("vm.requestThumb"))
+        assertFalse(tab.contains("vm.celThumbId"))
         assertTrue(body(vm, "private fun beginScrubPreview()").contains("_scrubbing.value = true"))
         assertTrue(body(vm, "private fun scheduleScrubSettle()").contains("_scrubbing.value = false"))
         // Onion: no-op refresh не отменяет идущую загрузку (токен после раннего выхода), при скраббе призрак грузится из кэша.
