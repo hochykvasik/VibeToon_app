@@ -78,7 +78,7 @@ class ScrubLiveFollowRoundTest {
         // призраки показывали только лайн базового рисунка (покрас жил только в cel-файлах).
         val comp = body(vm, "private fun ghostComposite(")
         assertTrue(comp.contains("CelTrackStack.effective(m.celLayers, cell)"))
-        assertTrue(comp.contains("cellCache.load(projects.fileOf(pid, l.file))"))
+        assertTrue(comp.contains("cellCache.loadScrub(projects.fileOf(pid, l.file), gen)"))
         assertTrue(comp.contains("base.copy(android.graphics.Bitmap.Config.ARGB_8888, true)"))
         val refresh = body(vm, "private fun refreshOnion()")
         assertTrue(refresh.split("ghostComposite(pid, g, d.bitmap)").size >= 3)   // обе полные ветви загрузки
