@@ -836,8 +836,11 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 // ни перекрыть полосу хвата, ни перехватить его pointerInput (zIndex внутри вложенного Box с листом не сравнивался).
                 if (timelineOpen && !full) {
                     val density = androidx.compose.ui.platform.LocalDensity.current
+                    val gripSidePad = if (sideOpen) (if (wide) 320.dp else 236.dp) else 0.dp
                     Box(
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = timelineH).fillMaxWidth().height(18.dp)
+                        Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = timelineH, start = if (sideOpen && !sideAtRight) gripSidePad else 0.dp, end = if (sideOpen && sideAtRight) gripSidePad else 0.dp)
+                            .fillMaxWidth().height(18.dp)
                             .zIndex(100f).background(MaterialTheme.colorScheme.surface)
                             .pointerInput(Unit) {
                                 detectVerticalDragGestures(

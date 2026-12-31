@@ -9933,20 +9933,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val ticket = RenderNative.textureUploadTicket(rid)
         viewModelScope.launch {
             var shown = false
-            var fileMissing = false
             try {
                 shown = withContext(cellCache.dispatcher) {
                     if (celWanted[rid] != file || rid in savingCels) return@withContext false
-                    if (!projects.fileOf(pid, file).exists()) { fileMissing = true; return@withContext false }
-                    val d = cellCache.load(projects.fileOf(pid, file))
-                    val ok = try {
-                        d.bitmap.width == size[0] && d.bitmap.height == size[1] &&
-                            celWanted[rid] == file && RenderNative.uploadBitmapIfCurrent(rid, d.bitmap, ticket)
-                    } finally {
-                        if (d.owned) d.bitmap.recycle()
+                    val src = projects.fileOf(pid, file)
+                    if (!src.exists()) {
+                        // Файла ещё нет (новый пустой слой): в слот ложится ПУСТАЯ текстура именно этого файла -
+                        // старая заливка удалённого слоя не воскреснет, а слой сразу рабочий для Fill/кисти.
+                        val empty = android.graphics.Bitmap.createBitmap(size[0], size[1], android.graphics.Bitmap.Config.ARGB_8888)
+                        try {
+                            val okEmpty = celWanted[rid] == file && RenderNative.uploadBitmapIfCurrent(rid, empty, ticket)
+                            hold?.release()   // загрузка в очереди GL - барьер показа кадра можно отпускать
+                            okEmpty
+                        } finally { empty.recycle() }
+                    } else {
+                        val d = cellCache.load(src)
+                        val ok = try {
+                            d.bitmap.width == size[0] && d.bitmap.height == size[1] &&
+                                celWanted[rid] == file && RenderNative.uploadBitmapIfCurrent(rid, d.bitmap, ticket)
+                        } finally {
+                            if (d.owned) d.bitmap.recycle()
+                        }
+                        hold?.release()   // загрузка в очереди GL - барьер показа кадра можно отпускать
+                        ok
                     }
-                    hold?.release()   // загрузка в очереди GL - барьер показа кадра можно отпускать
-                    ok
                 }
             } catch (t: kotlinx.coroutines.CancellationException) {
                 throw t
@@ -9969,10 +9979,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else if (!_playing.value && inCelScope && !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())) requestThumb(rid)
                 if (target == file) { pushScene(); RenderHost.view?.requestRender() }
             } else if (shown) {
-                celRenderFiles.remove(rid)
-                RenderHost.view?.dropTextures(intArrayOf(rid))
-            } else if (fileMissing && celRenderFiles[rid] != file) {
-                // Пустой новый слой: файла ещё нет - прежняя текстура слота (остаток удалённого слоя) не показывается
                 celRenderFiles.remove(rid)
                 RenderHost.view?.dropTextures(intArrayOf(rid))
             }
@@ -17311,6 +17317,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (!flushPaintWithRetry()) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // Владелец кадра ещё подменяется: его контур в refs будет старым/чужім - заливку не начинаем.
                 if (fillOwnerId in cellBusy) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
+                // Новый пустой cel-слой ещё грузит свою текстуру: подождать её (до 2 с), а не отказывать навсегда.
+                celFilesAtTap[id]?.let { targetFile ->
+                    var waitedMs = 0
+                    while (celRenderFiles[id] != targetFile && waitedMs < 2000) { delay(25); waitedMs += 25 }
+                }
                 if (_frame.value != frame || projectId != pidAtFill || !celStillCurrent(id)) { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 val lp = readLayer(id) ?: run { _state.value = UiState.Message("Слой ещё не загружен, повторите"); return@launch }
                 // барьер (линии) собирается по слоям-образцам по очереди: в памяти один рисунок и одна маска
@@ -20046,6 +20057,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         view.layerThumb(id, size) { bytes ->
             thumbPending.remove(id)
             if (gen != thumbGen || fgen != frameSwitchGen.get()) return@layerThumb
+            if (RenderNative.uploadPendingFor(id)) { thumbRetry(id); return@layerThumb }   // снимок до загрузки - старый рисунок под новым ключом
             if (bytes == null || bytes.size < size * size * 4) { thumbRetry(id); return@layerThumb }
             val px = IntArray(size * size)
             for (i in px.indices) {
@@ -25385,7 +25397,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val pid = projectId ?: return null
         if (file.isBlank()) return null
         val path = projects.fileOf(pid, file)
-        return liveCellThumbs.get(path.absolutePath) ?: frameThumbs.get(path, !_playing.value)
+        // Во время скраббинга декод не стартует: плитка держится на живой/последней версии - без «бега» картинок.
+        val scrubbing = com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())
+        return liveCellThumbs.get(path.absolutePath) ?: frameThumbs.get(path, !_playing.value && !scrubbing)
     }
 
     fun frameThumbLayers(layerId: Int, start: Int, decode: Boolean): List<androidx.compose.ui.graphics.ImageBitmap> {
@@ -25406,7 +25420,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val file = projects.fileOf(pid, rel)
         // 0.8.4: свежая миниатюра с текстуры (ещё не записанный рисунок) важнее дисковой
         val live = liveCellThumbs.get(file.absolutePath)
-        return liveCellThumbs.pick(live, if (live != null) null else frameThumbs.get(file, decode && com.vibetoon.domain.perf.FrameThumbPolicy.mayDecode(_playing.value)))
+        return liveCellThumbs.pick(live, if (live != null) null else frameThumbs.get(file, decode && com.vibetoon.domain.perf.FrameThumbPolicy.mayDecode(_playing.value) &&
+            !com.vibetoon.domain.perf.ScrubSettle.active(scrubMoveAt, SystemClock.uptimeMillis())))
     }
 
     /** Ширина / высота рисунков покадрового слоя (для ширины плиток-миниатюр). */
