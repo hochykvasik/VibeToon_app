@@ -1,6 +1,7 @@
 package com.vibetoon
 
 import com.vibetoon.domain.render.PlaybackProxy
+import com.vibetoon.domain.ui.EditorLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -87,6 +88,16 @@ class ScrubPlayGhostRound3Test {
         val exact = body(vm, "    fun celFileThumbExact(file: String): androidx.compose.ui.graphics.ImageBitmap? {")
         assertTrue(exact.contains("frameThumbs.getExact(path, false)?.let { return it }"))
         assertTrue(exact.contains("frameThumbs.getExact(path, true)"))
+    }
+
+    @Test fun phonePortraitTimelineMinimumFitsPanelContent() {
+        // На телефоне в портрете сохранённая хватом высота таймлайна могла быть 104 dp - ниже контента
+        // панели (транспорт+кнопки+линейка+строки): низ обрезался, иконки строк пропадали. Минимум поднят
+        // так, чтобы панель целиком помещалась при любом сохранённом значении хвата.
+        val spec = EditorLayout.of(411f, 891f, leftHanded = false)
+        assertTrue(spec.phone && spec.portrait)
+        assertTrue("min=${spec.timelineMinDp}", spec.timelineMinDp >= 170f)
+        assertTrue(EditorLayout.timelineHeight(spec, 891f, 104f) >= 170f)
     }
 
     @Test fun pointLogsCoverScrubPlayOnionPaths() {
