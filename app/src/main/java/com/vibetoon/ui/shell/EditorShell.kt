@@ -437,7 +437,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 val tlRange = com.vibetoon.domain.ui.EditorLayout.timelineDragRange(spec)
                 // Нижний лист получает отдельный бюджет. При открытом таймлайне его низ находится выше
                 // таймлайна, поэтому активная строка и ещё 2-3 строки не перекрываются оверлеем листа.
-                val timelineBudget = if (timelineOpen && !full) timelineH else 0.dp
+                val gripHeight = 18.dp
+                val timelineBudget = if (timelineOpen && !full) timelineH + gripHeight else 0.dp
                 // выбор инструмента - один для колонки у края и для строки под холстом (телефон в портрете)
                 val pickTool: (ToolId) -> Unit = pick@{ t ->
                     val again = tool == t.name && !boneMode && !mesh
@@ -517,7 +518,9 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 }
                                 // индикатор текущего инструмента; спринт 60: подпись сокращается по классу окна, в портрете телефона -
                                 // внизу у строки инструментов (сверху живут панели инструментов), никогда не по центру холста
-                                if (!full) Surface(
+                                val hasToolPanel = !toolRowHidden && (warpOn || liqOn || perspOn ||
+                                    (!boneMode && !mesh && (paintOn != null || rasterOn != null)))
+                                if (!full && (spec.toolbarBottom || !hasToolPanel)) Surface(
                                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f), shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier.align(if (spec.toolbarBottom) Alignment.BottomEnd else Alignment.TopEnd).padding(6.dp).canvasTopBand("toollabel")
                                 ) { Text(com.vibetoon.domain.ui.EditorLayout.shortLabel(com.vibetoon.ui.i18n.L(toolTitle), spec.labelMaxChars), fontSize = if (phone) 11.sp else 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = if (phone) 8.dp else 10.dp, vertical = 2.dp)) }
@@ -754,7 +757,8 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                                 exit = com.vibetoon.ui.motion.Motions.barExit(toTop = false)
                             ) { Column(Modifier.liftAboveKeyboard().fillMaxWidth().background(MaterialTheme.colorScheme.background).opaqueToCanvas()) {   // спринт 42: непрозрачно поверх GL-поверхности; спринт 49: над клавиатурой, пока в нём ввод
                                 if (timelineOpen) {
-                                    // The grip is rendered in the outer overlay below, above side panels.
+                                    // The drag handle sits above the panels. Keep its space clear on the canvas.
+                                    androidx.compose.foundation.layout.Spacer(Modifier.height(gripHeight))
                                 }
                                 TimelinePanel(
                                     vm,
@@ -792,7 +796,7 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                     if (timelineOpen && !full) {
                         val density = androidx.compose.ui.platform.LocalDensity.current
                         Box(
-                            Modifier.align(Alignment.BottomCenter).padding(bottom = timelineH).fillMaxWidth().height(18.dp)
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = timelineH).fillMaxWidth().height(gripHeight)
                                 .zIndex(100f).background(MaterialTheme.colorScheme.surface)
                                 .pointerInput(Unit) {
                                     detectVerticalDragGestures(
@@ -2206,12 +2210,17 @@ private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Mod
             .clip(RoundedCornerShape(8.dp))
             .background(if (on) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
             .clickable(onClick = onClick)
+            .heightIn(min = if (iconsOnly) 28.dp else 48.dp)
             .padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, com.vibetoon.ui.i18n.L(title), modifier = Modifier.size(if (iconsOnly) 24.dp else 20.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         // 0.8.33: узкий портрет - только значок (подпись остаётся описанием для TalkBack)
-        if (!iconsOnly) Text(title, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false)
+        if (!iconsOnly) Text(
+            title, fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 0.sp,
+            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -2313,6 +2322,20 @@ private fun BottomToolStrip(
 
 // ---------------------------------------------------------------- правая панель
 
+@Composable
+private fun PanelTab(title: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val highlight = if (selected) Modifier.background(colors.primaryContainer, RoundedCornerShape(10.dp)) else Modifier
+    Tab(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.coachTarget(title).then(highlight),
+        selectedContentColor = colors.onPrimaryContainer,
+        unselectedContentColor = colors.onSurfaceVariant,
+        text = { Text(title, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor: () -> Unit, onClose: () -> Unit, modifier: Modifier,
@@ -2336,18 +2359,17 @@ private fun RightPanel(vm: MainViewModel, add: AddActions, color: Long, onColor:
         Column(Modifier.fillMaxSize()) {
             // свайп вправо по шапке панели (вкладки) закрывает её
             Row(verticalAlignment = Alignment.CenterVertically) {
-            SafeTabRow(
-                selectedTabIndex = tabIdx, tabCount = if (cel != null) 3 else 2,
-                modifier = Modifier.weight(1f).height(40.dp).pointerInput(Unit) {
-                    var sum = 0f
-                    detectHorizontalDragGestures(onDragStart = { sum = 0f }, onDragEnd = { if (sum > 80f) onClose() }) { _, d -> sum += d }
+                SafeTabRow(
+                    selectedTabIndex = tabIdx, tabCount = if (cel != null) 3 else 2,
+                    modifier = Modifier.weight(1f).height(40.dp).pointerInput(Unit) {
+                        var sum = 0f
+                        detectHorizontalDragGestures(onDragStart = { sum = 0f }, onDragEnd = { if (sum > 80f) onClose() }) { _, d -> sum += d }
+                    }
+                ) {
+                    PanelTab("Слои", tab == 0) { vm.clearCelSelection(); tab = 0 }
+                    if (cel != null) PanelTab("Кадр", tabIdx == 1) { tab = 1 }
+                    PanelTab("Свойства", tabIdx == propsIdx) { vm.clearCelSelection(); tab = 2 }
                 }
-            ) {
-                // 0.9.1: подписи не переносятся по буквам («Propertie/s»): одна строка, меньший кегль при узкой ширине
-                Tab(modifier = Modifier.coachTarget("Слои"), selected = tab == 0, onClick = { vm.clearCelSelection(); tab = 0 }, text = { Text("Слои", fontSize = 12.sp, maxLines = 1, softWrap = false) })
-                if (cel != null) Tab(modifier = Modifier.coachTarget("Кадр"), selected = tabIdx == 1, onClick = { tab = 1 }, text = { Text("Кадр", fontSize = 12.sp, maxLines = 1, softWrap = false) })
-                Tab(modifier = Modifier.coachTarget("Свойства"), selected = tabIdx == propsIdx, onClick = { vm.clearCelSelection(); tab = 2 }, text = { Text("Свойства", fontSize = 12.sp, maxLines = 1, softWrap = false) })
-            }
             // 0.8.33: компактный вид (миниатюры) и открепление «Слоёв» в плавающее окно
             if (onCompact != null) IconButton(onClick = onCompact, modifier = Modifier.size(36.dp).coachTarget("Компактные слои")) { Icon(Icons.Default.CloseFullscreen, com.vibetoon.ui.i18n.L("Компактные слои"), Modifier.size(18.dp)) }
             if (onDetach != null && !layersDetached) IconButton(onClick = onDetach, modifier = Modifier.size(36.dp).coachTarget("Открепить слои")) { Icon(Icons.Default.OpenInNew, com.vibetoon.ui.i18n.L("Открепить слои"), Modifier.size(18.dp)) }

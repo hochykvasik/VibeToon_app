@@ -2223,7 +2223,7 @@ With animation|带动画
 Could not move projects: {}|无法移动项目：{}
 One frame shorter (hold)|缩短一帧（保持）
 One frame longer (hold)|延长一帧（保持）
-Import PSD, images, video or audio from “Actions” (top left); you can start drawing with the brush right away|从“操作”（左上角）导入 PSD、图片、视频或音频；也可以直接用画笔开始绘画
+To draw, choose “Brush” → “New layer”. Import files from “Actions”.|选择“画笔”→“新建图层”开始绘画。在“操作”菜单中导入文件。
 The project PSD is already split into layers: pick another PSD or “Actions” → “PSD into current project”|项目 PSD 已拆分为图层：请选择其他 PSD 或“操作”→“PSD 导入当前项目”
 Bone layer created: the “Bones” mode and “+Bone” draw bones of this layer|已创建骨骼图层：“骨骼”模式和“+骨骼”绘制此图层的骨骼
 Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): frame-by-frame animation lives on it|请选择图层（或 ⊕ →“逐帧动画（步进）”）：逐帧动画在该图层上进行

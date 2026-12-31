@@ -1962,7 +1962,7 @@ private fun ids4(): Array<Pair<String, Int>> = arrayOf(
     "С анимацией" to R.string.ui_with_animation,
     "Короче на кадр (удерживайте)" to R.string.ui_one_frame_shorter_hold,
     "Длиннее на кадр (удерживайте)" to R.string.ui_one_frame_longer_hold,
-    "Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью" to R.string.ui_import_psd_images_video_or_audio_fro,
+    "Для рисования выберите «Кисть» → «Новый слой». Импорт файлов в меню «Действия»." to R.string.ui_to_draw_choose_brush_new_layer_impor,
     "PSD проекта уже разложен на слои: выберите другой PSD или «Действия» → «PSD в текущий проект»" to R.string.ui_the_project_psd_is_already_split_int_3,
     "Слой костей создан: режим «Кости» и «+Кость» рисуют кости этого слоя" to R.string.ui_bone_layer_created_the_bones_mode_an_2,
     "Выберите слой (или ⊕ → «Покадровая анимация (лесенка)») - на нём ведётся покадровая анимация" to R.string.ui_select_a_layer_or_frame_by_frame_ani,

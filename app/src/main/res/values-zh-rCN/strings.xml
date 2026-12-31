@@ -2245,7 +2245,7 @@
     <string name="ui_could_not_move_projects">无法移动项目：{}</string>
     <string name="ui_one_frame_shorter_hold">缩短一帧（保持）</string>
     <string name="ui_one_frame_longer_hold">延长一帧（保持）</string>
-    <string name="ui_import_psd_images_video_or_audio_fro">从“操作”（左上角）导入 PSD、图片、视频或音频；也可以直接用画笔开始绘画</string>
+    <string name="ui_to_draw_choose_brush_new_layer_impor">选择“画笔”→“新建图层”开始绘画。在“操作”菜单中导入文件。</string>
     <string name="ui_the_project_psd_is_already_split_int_3">项目 PSD 已拆分为图层：请选择其他 PSD 或“操作”→“PSD 导入当前项目”</string>
     <string name="ui_bone_layer_created_the_bones_mode_an_2">已创建骨骼图层：“骨骼”模式和“+骨骼”绘制此图层的骨骼</string>
     <string name="ui_select_a_layer_or_frame_by_frame_ani">请选择图层（或 ⊕ →“逐帧动画（步进）”）：逐帧动画在该图层上进行</string>

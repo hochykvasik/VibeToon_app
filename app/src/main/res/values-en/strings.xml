@@ -2245,7 +2245,7 @@
     <string name="ui_could_not_move_projects">Could not move projects: {}</string>
     <string name="ui_one_frame_shorter_hold">One frame shorter (hold)</string>
     <string name="ui_one_frame_longer_hold">One frame longer (hold)</string>
-    <string name="ui_import_psd_images_video_or_audio_fro">Import PSD, images, video or audio from “Actions” (top left); you can start drawing with the brush right away</string>
+    <string name="ui_to_draw_choose_brush_new_layer_impor">To draw, choose “Brush” → “New layer”. Import files from “Actions”.</string>
     <string name="ui_the_project_psd_is_already_split_int_3">The project PSD is already split into layers: pick another PSD or “Actions” → “PSD into current project”</string>
     <string name="ui_bone_layer_created_the_bones_mode_an_2">Bone layer created: the “Bones” mode and “+Bone” draw bones of this layer</string>
     <string name="ui_select_a_layer_or_frame_by_frame_ani">Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): frame-by-frame animation lives on it</string>

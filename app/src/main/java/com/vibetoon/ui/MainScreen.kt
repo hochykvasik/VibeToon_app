@@ -379,7 +379,7 @@ fun StatusLine(vm: MainViewModel) {
             "Загрузка символов: $percent%"
         }
         else when (val s = state) {
-        UiState.Idle -> if (!vm.hasLayers) "Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью" else ""
+        UiState.Idle -> if (!vm.hasLayers) "Для рисования выберите «Кисть» → «Новый слой». Импорт файлов в меню «Действия»." else ""
         is UiState.Message -> com.vibetoon.ui.i18n.boneStatusMessage(s.text)
         UiState.Loading -> "Загрузка…"
         is UiState.Rendering -> "Загрузка слоёв: ${s.done}/${s.total}"
@@ -390,7 +390,7 @@ fun StatusLine(vm: MainViewModel) {
     if (text.isEmpty() || (vm.canvasHeightPx < 300f && !opening && state !is UiState.Error && state != UiState.Loading && audioReadiness !is com.vibetoon.domain.project.AudioReadiness.Preparing)) return
     Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f), shape = RoundedCornerShape(6.dp)) {
         Box(Modifier.widthIn(max = 460.dp).padding(horizontal = 8.dp, vertical = 2.dp)) {
-            Text(text, maxLines = 2, fontSize = 13.sp)
+            Text(text, maxLines = 3, fontSize = 13.sp, lineHeight = 18.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

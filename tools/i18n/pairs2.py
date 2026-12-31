@@ -1922,7 +1922,7 @@ Hold - резкая смена формы. Остальные переходы �
 Не удалось перенести проектов: {}|Could not move projects: {}
 Короче на кадр (удерживайте)|One frame shorter (hold)
 Длиннее на кадр (удерживайте)|One frame longer (hold)
-Импорт PSD, изображения, видео или аудио - в «Действиях» (сверху слева); рисовать можно сразу кистью|Import PSD, images, video or audio from “Actions” (top left); you can start drawing with the brush right away
+Для рисования выберите «Кисть» → «Новый слой». Импорт файлов в меню «Действия».|To draw, choose “Brush” → “New layer”. Import files from “Actions”.
 PSD проекта уже разложен на слои: выберите другой PSD или «Действия» → «PSD в текущий проект»|The project PSD is already split into layers: pick another PSD or “Actions” → “PSD into current project”
 Слой костей создан: режим «Кости» и «+Кость» рисуют кости этого слоя|Bone layer created: the “Bones” mode and “+Bone” draw bones of this layer
 Выберите слой (или ⊕ → «Покадровая анимация (лесенка)») - на нём ведётся покадровая анимация|Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): frame-by-frame animation lives on it

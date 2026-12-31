@@ -2219,7 +2219,7 @@ With animation|アニメーションあり
 Could not move projects: {}|プロジェクトを移動できませんでした：{}
 One frame shorter (hold)|1 フレーム短く（ホールド）
 One frame longer (hold)|1 フレーム長く（ホールド）
-Import PSD, images, video or audio from “Actions” (top left); you can start drawing with the brush right away|PSD、画像、動画、音声は「アクション」（左上）から読み込めます。ブラシですぐに描き始めることもできます
+To draw, choose “Brush” → “New layer”. Import files from “Actions”.|描くには「ブラシ」→「新規レイヤー」を選択します。ファイルは「アクション」から読み込めます。
 The project PSD is already split into layers: pick another PSD or “Actions” → “PSD into current project”|プロジェクトの PSD はすでにレイヤーに分かれています：別の PSD を選ぶか「アクション」→「現在のプロジェクトに PSD」を使ってください
 Bone layer created: the “Bones” mode and “+Bone” draw bones of this layer|ボーンレイヤーを作成しました：「ボーン」モードと「+ボーン」でこのレイヤーのボーンを描きます
 Select a layer (or ⊕ → “Frame-by-frame animation (stepped)”): frame-by-frame animation lives on it|レイヤーを選択してください（または ⊕ →「コマ撮りアニメーション（ステップ）」）：コマ撮りアニメーションはその上で作ります
