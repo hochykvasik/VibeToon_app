@@ -166,5 +166,7 @@ class CellFrameCache(context: Context, private val importer: MediaImporter) {
         lru.clear()
     }
 
-    private companion object { const val MAX_QUEUED = 8 }
+    // Этап 2: окно предзагрузки за один заказ больше (20+ cel-слоёв кадра); устаревший заказ по-прежнему
+    // отменяет новый (drainPrefetch выходит, как только появился следующий batch).
+    private companion object { const val MAX_QUEUED = 24 }
 }

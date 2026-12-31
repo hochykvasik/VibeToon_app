@@ -191,4 +191,25 @@ class Sprint65WiringTest {
         assertTrue(req.contains("val liveRel = celFiles[id]?.second ?: cellShown[id]"))
         assertTrue(body(vm, "private fun invalidateThumb(").contains("liveCellThumbs.remove(projects.fileOf(pidNow, rel).absolutePath)"))
     }
+
+    @Test fun stage2ScrubCoalescingPrefetchAndOnionPlan() {
+        // Визуальный скраб коалесцируется: промежуточные кадры жеста не пересобирают сцену, новейший применяет trailing/settle.
+        val scrub = body(vm, "fun scrubTo(")
+        assertTrue(scrub.contains("scrubVisual.shouldDefer(frame, nowMs, _frame.value)"))
+        assertTrue(scrub.contains("scheduleScrubVisual()"))
+        assertTrue(body(vm, "private fun scheduleScrubVisual(").contains("scrubVisual.takePending(_frame.value)"))
+        val settle = body(vm, "private fun scheduleScrubSettle()")
+        assertTrue(settle.contains("scrubVisual.takePending(_frame.value)"))
+        assertTrue(settle.contains("updateSymbols(_frame.value)"))
+        // План кальки за кадр считается один раз (в setFrame), refreshOnion переиспользует его по штампу входов.
+        assertTrue(body(vm, "private fun refreshOnion(").contains("ghostPlanFresh"))
+        assertTrue(body(vm, "fun setFrame(frame: Int)").contains("ghostPlanFresh = true"))
+        // Предзагрузка - кольцевое окно по направлению от числа слоёв кадра; очередь декода не обрывается на 8 файлах.
+        val prefetch = body(vm, "private fun prefetchCells(")
+        assertTrue(prefetch.contains("CellCachePolicy.windowIndices(sorted.size, at, dir, depth, behind, _loop.value)"))
+        assertTrue(prefetch.contains("layerCount"))
+        assertTrue(text("src/main/java/com/vibetoon/data/CellFrameCache.kt").contains("const val MAX_QUEUED = 24"))
+        // Прогрев форм во время жеста отложен до settle.
+        assertTrue(body(vm, "private fun updateSymbols(").contains("ScrubSettle.active(scrubMoveAt"))
+    }
 }
