@@ -276,7 +276,7 @@ class Release053Test {
         assertTrue(down.contains("busy.pendingEntries > 0 || busy.pixelRestore || historyPump?.isActive == true"))
         assertTrue(body(vm, "private fun finishLiquify(").contains("if (liqRejected) { liqDropBuffer(); return }"))
         // любая правка пикселей слоя, подмена рисунка и шаг истории проходят через invalidateThumb - поколение растёт
-        assertTrue(body(vm, "private fun invalidateThumb(id: Int)").contains("liqGen.merge(id, 1L)"))
+        assertTrue(body(vm, "private fun invalidateThumb(id: Int, snap: Boolean = true)").contains("liqGen.merge(id, 1L)"))
         assertTrue(body(vm, "private suspend fun flushPaintSaves(").contains("try { writePaintedLayer(pid, id, view) } finally { paintWriting -= id }"))
         assertTrue(body(vm, "private fun commitLiquifyStroke(").contains("op.fromLiquify = true"))
         val save = body(vm, "private fun liqSave(")

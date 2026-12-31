@@ -185,7 +185,10 @@ class Sprint65WiringTest {
         // Смена рисунка кадра не переснимает миниатюру (snap=false); мутации - с обычным снимком.
         assertTrue(body(vm, "private fun updateCells(").contains("invalidateThumb(m.id, snap = false)"))
         assertTrue(body(vm, "private fun invalidateThumb(").contains("if (!snap) return"))
-        // Живая миниатюра cel-файла отдаётся без GL-снимка.
-        assertTrue(body(vm, "fun requestThumb(").contains("Живая миниатюра cel-файла уже есть"))
+        // Живая миниатюра показанного файла отдаётся без GL-снимка, а мутация заранее сбрасывает её.
+        val req = body(vm, "fun requestThumb(")
+        assertTrue(req.contains("Живая миниатюра показанного файла уже есть"))
+        assertTrue(req.contains("val liveRel = celFiles[id]?.second ?: cellShown[id]"))
+        assertTrue(body(vm, "private fun invalidateThumb(").contains("liveCellThumbs.remove(projects.fileOf(pidNow, rel).absolutePath)"))
     }
 }

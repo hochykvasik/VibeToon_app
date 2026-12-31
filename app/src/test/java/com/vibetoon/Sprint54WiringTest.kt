@@ -99,6 +99,6 @@ class Sprint54WiringTest {
         assertTrue(push.contains("if (_playing.value && !pushForFrame) playScenes.clear()"))
         assertTrue(body(vm, "fun pause()").contains("playScenes.clear()"))
         assertTrue(vm.contains("kotlinx.coroutines.delay(com.vibetoon.domain.render.PlayWarmup.FORM_GAP_MS)"))
-        assertTrue(body(vm, "private fun invalidateThumb(id: Int)").contains("staleAfterPlay += id"))
+        assertTrue(body(vm, "private fun invalidateThumb(id: Int, snap: Boolean = true)").contains("staleAfterPlay += id"))
     }
 }
