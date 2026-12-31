@@ -2215,11 +2215,10 @@ private fun RailButton(icon: ImageVector, title: String, on: Boolean, coach: Mod
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val label = com.vibetoon.ui.i18n.L(title)
-        Icon(icon, label, modifier = Modifier.size(if (iconsOnly) 24.dp else 20.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        Icon(icon, com.vibetoon.ui.i18n.L(title), modifier = Modifier.size(if (iconsOnly) 24.dp else 20.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         // 0.8.33: узкий портрет - только значок (подпись остаётся описанием для TalkBack)
         if (!iconsOnly) {
-            val caption = label.replace("-", "-\n")
+            val caption = com.vibetoon.ui.i18n.L(title).replace("-", "-\n")
             androidx.compose.material3.Text(
                 caption, fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 0.sp,
                 textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis,
