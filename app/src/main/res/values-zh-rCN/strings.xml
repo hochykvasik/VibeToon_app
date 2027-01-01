@@ -326,6 +326,7 @@
     <string name="ui_nothing_to_erase_here_the_area_is_al">这里没有可擦除的内容：区域已是透明，或点到了线条上</string>
     <string name="ui_erasure_reached_the_frame_edges_the_">擦除到达了帧边缘：轮廓没有闭合——请调大「间隙」；「撤销」可恢复</string>
     <string name="ui_font_file_is_too_large">字体文件太大</string>
+    <string name="ui_could_not_decode_video_the_file_is_d">无法解码视频“{}”：文件已损坏或不可用</string>
     <string name="ui_ruler">尺子</string>
     <string name="ui_straight_ruler">直尺</string>
     <string name="ui_compass">圆规</string>

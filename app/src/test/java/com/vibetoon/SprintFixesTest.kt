@@ -292,4 +292,25 @@ class SprintFixesTest {
         assertTrue("ноты кодека не на китайском", !policy.contains("视频") && !policy.contains("编码器"))
         assertTrue("нота HEVC по-русски", policy.contains("На устройстве нет кодировщика HEVC: видео будет в H.264"))
     }
+
+    // ---------- спринт 68 (аудит 2): ошибки видеодекода и draw-фаза таймлайна ----------
+
+    @Test fun videoDecodeErrorsSurfaceOncePerLayer() {
+        val vf = kt("data/VideoFrames.kt")
+        assertTrue("callback ошибки с id слоя", vf.contains("private val onError: (Int) -> Unit = { _ -> }"))
+        assertTrue("успех сообщает id слоя", vf.contains("onUploaded(id)"))
+        assertTrue("null-кадр - ошибка, а не тишина", vf.contains("if (decoded == null) { onError(id); return }"))
+        assertTrue("исключение декода - ошибка", vf.contains("onError(id)\n        }"))
+        val vm = kt("ui/MainViewModel.kt")
+        assertTrue("VM показывает ошибку один раз на слой", vm.contains("videoErrorShown.add(id)"))
+        assertTrue("сообщение пользователю", vm.contains("Не удалось декодировать видео"))
+        assertTrue("сброс при смене проекта", vm.contains("videoErrorShown.clear()"))
+    }
+
+    @Test fun symbolMarkersSortedOutsideDraw() {
+        val tp = kt("ui/timeline/TimelinePanel.kt")
+        assertTrue("сортировка мемоизирована", tp.contains("remember(symMarkers) { symMarkers.sortedBy { it.frame } }"))
+        assertTrue("подписи мемоизированы", tp.contains("remember(sortedSym)"))
+        assertTrue("в draw сортировки нет", !tp.contains("val sorted = symMarkers.sortedBy"))
+    }
 }

@@ -1074,6 +1074,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         pinSel = -1
         pinChainCur = null
         videoFrames.release()
+        videoErrorShown.clear()
         videoThumbs.clear()
         frameThumbs.clear()
         liveCellThumbs.clear()   // 0.8.4: живые миниатюры рисунков прошлого проекта
@@ -25845,7 +25846,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             "медленных ${(frameTimer.overBudget(budget) * 100).toInt()}% · слоёв ${m.drawn}, вне экрана ${m.culled} · FX в рамке ${m.scissoredFx}, проходов ${m.fxPasses} (групп ${m.groupFxPasses}), из кэша ${m.fxCached} · групп в рамке ${m.scissoredGroups}, из кэша ${m.groupCached} · рисунков из кэша ${cellCache.hitPercent()}%"
     }
 
-    private val videoFrames = com.vibetoon.data.VideoFrames { RenderHost.view?.requestRender() }
+    private val videoFrames = com.vibetoon.data.VideoFrames({ id -> videoUploaded(id) }, { id -> videoDecodeFailed(id) })
+
+    /** Слои видео, о сбое декода которых уже сказали до восстановления (не спамить на каждом кадре скрабба). */
+    private val videoErrorShown = HashSet<Int>()
+
+    private fun videoUploaded(id: Int) {
+        if (videoErrorShown.remove(id)) Log.i("VT/Video", "decode recovered: layer $id")
+        RenderHost.view?.requestRender()
+    }
+
+    /**
+     * Спринт 68 (аудит 2, модуль 4): сбой декода видео раньше был только в логе, и кадр молча застывал.
+     * Показываем один раз на слой - до следующей успешной загрузки кадра.
+     */
+    private fun videoDecodeFailed(id: Int) {
+        if (!videoErrorShown.add(id)) return
+        val name = media.firstOrNull { it.id == id }?.name ?: return
+        _state.value = UiState.Message("Не удалось декодировать видео «$name»: файл повреждён или недоступен")
+    }
 
     /** Кадр источника для видео-слоя на кадре проекта [f]: учитывает начало клипа, скорость, реверс, стоп-кадр и смещение. */
     private fun videoSourceMs(clip: Clip, f: Int, fps: Int): Long = com.vibetoon.domain.project.VideoTime.sourceMs(clip, f.toFloat(), fps)

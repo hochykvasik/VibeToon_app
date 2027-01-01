@@ -26,7 +26,7 @@ import kotlin.math.max
  * идёт слайд-шоу). Картинка слоя (Bitmap и буфер ARGB) переиспользуется. Если формат не открылся декодером -
  * прежний путь через MediaMetadataRetriever.
  */
-class VideoFrames(private val onUploaded: () -> Unit) {
+class VideoFrames(private val onUploaded: (Int) -> Unit, private val onError: (Int) -> Unit = { _ -> }) {
     private class Req(val file: File, val timeMs: Long, val w: Int, val h: Int, val ticket: Long, val playing: Boolean)
 
     /** Поток декодера слоя и его рабочие буферы; доступ только под замком слоя. */
@@ -97,19 +97,23 @@ class VideoFrames(private val onUploaded: () -> Unit) {
                 nr
             }
             val us = r.timeMs * 1000L
-            val decoded: Bitmap = frameAt(ret, us, r.w, r.h) ?: return
+            val decoded = frameAt(ret, us, r.w, r.h)
+            // спринт 68 (аудит 2): кадра нет / декод упал - раньше только лог и молча застывший кадр, теперь ошибка наверх
+            if (decoded == null) { onError(id); return }
             var bmp: Bitmap = decoded
             if (bmp.config != Bitmap.Config.ARGB_8888) {
                 // старые Android: кадр приходит в RGB_565 - одна копия, исходник освобождается сразу
                 val copy = bmp.copy(Bitmap.Config.ARGB_8888, false)
                 bmp.recycle()
-                bmp = copy ?: return
+                if (copy == null) { onError(id); return }
+                bmp = copy
             }
             val uploaded = RenderNative.uploadBitmapIfCurrent(id, bmp, r.ticket)
             bmp.recycle()
-            if (uploaded) onUploaded()
+            if (uploaded) onUploaded(id)
         } catch (e: Exception) {
             Log.w("VT/Video", "frame ${r.timeMs} ms failed: ${e.message}")
+            onError(id)
         }
     }
 
@@ -136,7 +140,7 @@ class VideoFrames(private val onUploaded: () -> Unit) {
             ?: Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888).also { st.bitmap?.recycle(); st.bitmap = it }
         bmp.setPixels(st.pixels, 0, r.w, 0, 0, r.w, r.h)
         // загрузка копирует пиксели в C++ сразу - картинка переиспользуется следующим кадром
-        if (RenderNative.uploadBitmapIfCurrent(id, bmp, r.ticket)) onUploaded()
+        if (RenderNative.uploadBitmapIfCurrent(id, bmp, r.ticket)) onUploaded(id)
         return true
     }
 

@@ -3968,6 +3968,7 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Выделение\\ вынесено\\ в\\ слой\\ «(.+?)»:\\ теперь\\ его\\ можно\\ привязать\\ к\\ кости\$" to R.string.ui_selection_moved_to_layer_you_can_now,
     "^Анимационный\\ слой\\ «(.+?)»:\\ рисуйте,\\ «\\+\\ Кадр»\\ ставит\\ следующий\\ рисунок\$" to R.string.ui_animation_layer_draw_frame_creates_t,
     "^Незаписанные\\ Warp/Perspective:\\ (.+?)\\.\\ ADD\\ KEY\\ запишет\\ их\\ в\\ узел\\ точки\$" to R.string.ui_unrecorded_warp_perspective_add_key_,
+    "^Не\\ удалось\\ декодировать\\ видео\\ «(.+?)»:\\ файл\\ повреждён\\ или\\ недоступен\$" to R.string.ui_could_not_decode_video_the_file_is_d,
     "^Скорость\\ (.+?):\\ плашка\\ (.+?)\\ →\\ (.+?)\\ кадров,\\ проект\\ продлён\\ до\\ предела\\ (.+?)\\ кадров\$" to R.string.ui_speed_clip_frames_the_project_was_ex,
     "^Секвенция\\ обрезана\\ до\\ (.+?)\\ кадров\\ \\(больше\\ за\\ раз\\ не\\ импортируется\\)\$" to R.string.ui_sequence_trimmed_to_frames_more_cann,
     "^Скорость\\ (.+?):\\ ключи\\ и\\ рисунки\\ слоя\\ пересчитаны,\\ плашка\\ (.+?)\\ →\\ (.+?)\\ кадров\$" to R.string.ui_speed_the_layer_s_keys_and_drawings__2,
@@ -4297,10 +4298,10 @@ private fun templates0(): Array<Pair<String, Int>> = arrayOf(
     "^Слой\\ кадра\\ (.+?)\$" to R.string.ui_frame_layer,
     "^(.+?)×(.+?),\\ (.+?)\\ кадров\$" to R.string.ui_frames,
     "^Ожидалось\\ (.+?)\$" to R.string.ui_expected,
-    "^Слияние\\ \\((.+?)\\)\$" to R.string.ui_merge,
 )
 
 private fun templates1(): Array<Pair<String, Int>> = arrayOf(
+    "^Слияние\\ \\((.+?)\\)\$" to R.string.ui_merge,
     "^Родитель:\\ (.+?)\$" to R.string.ui_parent_2,
     "^Пропорции\\ (.+?)\$" to R.string.ui_aspect_ratio_2,
     "^Длина:\\ (.+?)\\ px\$" to R.string.ui_length_px,
