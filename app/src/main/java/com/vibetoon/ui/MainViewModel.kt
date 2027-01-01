@@ -5655,7 +5655,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 54: во время Play проект не меняется - повтор кадра (цикл, разогрев) берёт готовую сцену
         // любая другая пересборка во время Play (загрузилась текстура, текст перерисован) - состояние сменилось, кэш сбрасывается
         val cacheable = (_playing.value || (scrubFast && !_onion.value)) && _editingSymbol.value == null && pushForFrame
-        if (_playing.value && !pushForFrame) playScenes.clear()
+        // спринт-фикс 1.1/2.x: ЛЮБАЯ сборка вне кадра (правка состояния: ключи Undo/Redo, рисунки, глаз, порядок)
+        // недействительна для кэша по номерам кадров целиком - раньше чистилось только во время Play, и правки
+        // вне Play оставляли фантомные сцены следующему скраббу (commitCellEdit дыру так не закрывала)
+        if (!pushForFrame && !scrubFast) playScenes.clear()
         if (!pushForFrame) formInstancesMemo = null   // 0.5.0: состояние сменилось - список экземпляров заново
         // Кэш сцен Play годен только пока cel-слоты содержат файлы именно этого кадра: слоты переиспользуются
         // между кадрами, и готовая сцена с чужим содержимым слота показала бы призрачный покрас соседнего кадра.
@@ -7803,8 +7806,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         for (e in cellEv) if (e.kind == com.vibetoon.domain.render.TextureEvents.EVICTED) playCells.removeTex(e.id) else playCells.failTex(e.id)
         if (cellEv.isNotEmpty() && projectId != null) { refreshFormAliases(); updateCells(_frame.value) }   // слой - снова своей текстурой
         val (forms, layersEv) = rest.partition { it.id >= FORM_TEX_BASE }
-        // 0.5.2: вытесненная текстура места призрака кальки загрузится заново при следующем пересчёте кальки
-        for (e in layersEv) if (e.id >= GHOST_BASE && e.id < FORM_TEX_BASE) ghostShown.remove(e.id)
+        for (e in layersEv) {
+            // 0.5.2: вытесненная текстура места призрака кальки загрузится заново при следующем пересчёте кальки
+            if (e.id >= GHOST_BASE && e.id < FORM_TEX_BASE) ghostShown.remove(e.id)
+            // спринт-фикс 1.2/2.x: вытеснение cel-слота чистит реестр VM. Без этого syncCelLayers уверен, что файл
+            // уже в GL (celRenderFiles совпадает), и покрас cel-слоя исчезал до перезахода в проект
+            if (e.kind == com.vibetoon.domain.render.TextureEvents.EVICTED && celFiles[e.id] != null) {
+                celRenderFiles.remove(e.id); celLoading.remove(e.id); celLoadStartedAt.remove(e.id)
+            }
+        }
         var formsChanged = false
         for (e in forms) if (formCache.removeTex(e.id) != null) formsChanged = true
         if (formsChanged) refreshFormAliases()
@@ -7959,7 +7969,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val f = _frame.value
         var cells = false; var videos = false; var fx = false
         for (id in ids) {
-            val m = media.firstOrNull { it.id == id } ?: continue
+            val m = media.firstOrNull { it.id == id }
+            if (m == null) {
+                // спринт-фикс 1.2/2.x: cel-слот (его нет в media): вернуть загрузкой слота, если реестр не актуален.
+                // Раньше такие id просто пропускались - и toReload уже вычеркнул их из отсутствующих, контур исчезал навсегда
+                if (celFiles[id] != null && celRenderFiles[id] != celWanted[id]) {
+                    celRenderFiles.remove(id); celLoading.remove(id); celLoadStartedAt.remove(id); syncCelLayers()
+                }
+                continue
+            }
             when {
                 m.kind == MediaKind.VIDEO -> { videoFrames.forget(id); videos = true }
                 m.kind == MediaKind.IMAGE && m.cells.isNotEmpty() -> { cellShown.remove(id); cells = true }
@@ -10756,6 +10774,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val oldCells = media[i].cells
         media[i] = media[i].copy(cells = edit.cells)
+        playScenes.clear()   // спринт-фикс 3.1/1.1: рисунки и их ключи переехали - собранные сцены по кадрам недействительны
         followCellKeys(id, oldCells, oldDuration, edit.cells)   // 0.7.7: ключи едут вместе со своими рисунками
         // 0.8.3: рисунок встал за край плашки слоя (плашка на отрезке, например между флажками) - плашка растёт ровно до
         // него в той же записи Undo; иначе новый рисунок скрыт и на холсте, и на таймлайне ([TimelineReveal.coverClip])
@@ -17335,7 +17354,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         val view = RenderHost.view ?: return false
-        view.paintRestore(id, r.x, r.y, r.w, r.h, after) { }
+        // спринт-фикс 1.2/2.x: текстуры не было в GL (вытеснена посреди правки) - вернуть её, иначе запись видна только после перезагрузки кадра
+        view.paintRestore(id, r.x, r.y, r.w, r.h, after) { ok ->
+            if (!ok) viewModelScope.launch(Dispatchers.Main) { ensureTextureResident(id) }
+        }
         val op = PaintOp(id, r.x, r.y, r.w, r.h, before, after)
         op.cellFile = readCell
         paintSizes[id]?.let { op.texW = it[0]; op.texH = it[1] }   // спринт 66: см. PaintOp.fitsTexture

@@ -3,6 +3,7 @@ package com.vibetoon
 import com.vibetoon.domain.input.PenSmoother
 import com.vibetoon.domain.paint.BrushMath
 import com.vibetoon.domain.project.FrameCell
+import com.vibetoon.domain.project.FrameMath
 import com.vibetoon.domain.project.FrameRipple
 import com.vibetoon.domain.raster.RasterMath
 import com.vibetoon.domain.render.PlaySceneCache
@@ -124,6 +125,86 @@ class SprintFixesTest {
         assertNull(cache.get(5))
     }
 
+    @Test fun nestedGroupsComposeOpacityAndBlendIndependently() {
+        fun li(id: Int, name: String, kind: Int, parent: Int, op: Float, blend: String, x: Int = 0, w: Int = 100) =
+            LayerInfo(id, name, x, 0, w, w, op, true, kind, parent, blend, false)
+        val layers = listOf(
+            li(0, "</G>", 3, 11, 1f, "pass", w = 0),
+            li(12, "A", 0, 11, 1f, "norm"),
+            li(11, "Inner", 1, 10, 0.5f, "mul ", w = 0),
+            li(1, "</G>", 3, 10, 1f, "pass", w = 0),
+            li(13, "B", 0, 10, 1f, "norm", x = 200),
+            li(10, "Outer", 1, -1, 0.8f, "norm", w = 0)
+        )
+        val s = SceneBuilder.build(layers, 1000, 1000)
+        val ops = s.ops.toList().chunked(4)
+        assertEquals(
+            listOf(
+                SceneBuilder.OP_BEGIN_GROUP, SceneBuilder.OP_BEGIN_GROUP, SceneBuilder.OP_LAYER,
+                SceneBuilder.OP_END_GROUP, SceneBuilder.OP_LAYER, SceneBuilder.OP_END_GROUP
+            ), ops.map { it[0] })
+        assertEquals(10, ops[0][1]); assertEquals(SceneBuilder.BLEND_NORMAL, ops[0][2])
+        assertEquals(11, ops[1][1]); assertEquals(SceneBuilder.BLEND_MULTIPLY, ops[1][2])
+        assertEquals(0.8f, s.params[6], 0.001f)          // внешняя группа: своя opacity в BEGIN…
+        assertEquals(0.5f, s.params[8 + 6], 0.001f)      // …внутренняя: своя, не перемноженная с внешней (натив сложит стеком FBO)
+        assertEquals(0.5f, s.params[3 * 8 + 6], 0.001f)  // END weekend внутренней несёт ту же пару
+        assertEquals(0.8f, s.params[5 * 8 + 6], 0.001f)
+    }
+
+    // ---------- 2.x: сквозной скраббинг большого cel-проекта (240 кадров, 3 слоя, перестановки) ----------
+
+    @Test fun celScrubAcrossManyFramesStaysDeterministic() {
+        val dur = 240
+        val rnd = kotlin.random.Random(7)
+        // независимая оракула: видимый файл на кадре по спецификации экспозиций (start..start+hold, обрезан след. началом)
+        fun oracle(cells: List<FrameCell>, f: Int): String? {
+            val sorted = cells.sortedBy { it.start }
+            if (sorted.isEmpty()) return null
+            if (f < sorted.first().start) return sorted.first().file
+            for (i in sorted.indices) {
+                val c = sorted[i]
+                val next = sorted.getOrNull(i + 1)?.start ?: dur
+                val end = if (c.hold > 0) minOf(next, c.start + c.hold) else next
+                if (f in c.start until end) return c.file
+                if (f < c.start) return null
+            }
+            return null
+        }
+        fun assertNoOverlaps(cells: List<FrameCell>) {
+            val spans = FrameMath.spans(cells, dur).sortedBy { it[0] }
+            for (i in 1 until spans.size) assertTrue("перекрытие ${spans[i - 1].toList()} / ${spans[i].toList()}", spans[i][0] >= spans[i - 1][1])
+            assertEquals("файлы не теряются и не дублятся", cells.map { it.file }.sorted(), cells.map { it.file }.sorted().distinct())
+        }
+        val layers = (0 until 3).map { li ->
+            val cells = ArrayList<FrameCell>()
+            var at = rnd.nextInt(0, 4)
+            var n = 0
+            while (at < dur - 8) {
+                cells += FrameCell(at, "L${li}_$n.png", 1 + rnd.nextInt(0, 5))
+                at += 1 + rnd.nextInt(0, 7)   // дыры между рисунками есть (hold < шага)
+                n++
+            }
+            cells
+        }
+        // прямой проход, обратный и прыжками - результат на каждом кадре один и тот же
+        val order = (0 until dur).toList() + (dur - 1 downTo 0).toList() +
+            List(300) { rnd.nextInt(0, dur) }
+        for (cells in layers) for (f in order) {
+            assertEquals("кадр $f", oracle(cells, f), FrameMath.visible(cells, f, dur)?.file)
+        }
+        // перестановки рисунков (обмен с занятым кадром и перенос в пустой) не ломают лесенку
+        var cur = layers[0]
+        val sorted0 = cur.sortedBy { it.start }
+        val mid = sorted0[sorted0.size / 2].start
+        val last = sorted0.last().start
+        cur = FrameRipple.move(cur, mid, last, dur, 100_000)!!.cells
+        assertNoOverlaps(cur)
+        val free = (0 until dur).first { f -> cur.none { it.start == f } }
+        cur = FrameRipple.move(cur, last, free, dur, 100_000)!!.cells
+        assertNoOverlaps(cur)
+        for (f in order) assertEquals("после переносa кадр $f", oracle(cur, f), FrameMath.visible(cur, f, dur)?.file)
+    }
+
     // ---------- проводка ViewModel/UI (исходники, как принято в спринт-тестах) ----------
 
     private fun root(): File = listOf(File("src/main/java/com/vibetoon"), File("app/src/main/java/com/vibetoon")).first { it.isDirectory }
@@ -163,5 +244,27 @@ class SprintFixesTest {
     @Test fun cellHandleReachWidened() {
         val panel = kt("ui/timeline/TimelinePanel.kt")
         assertTrue("ручка удлинения рисунка: потолок 26dp", panel.contains("26.dp.toPx()"))
+    }
+
+    @Test fun celSlotEvictionReturnsTexture() {
+        val vm = kt("ui/MainViewModel.kt")
+        fun bodyOf(sig: String): String {
+            val from = vm.indexOf(sig)
+            assertTrue("не найден $sig", from >= 0)
+            return vm.substring(from, vm.indexOf("\n    private fun ", from + 10))
+        }
+        // вытеснение cel-слота: реестр чистится по событию, иначе syncCelLayers не грузит файл заново
+        val events = bodyOf("private fun handleTextureEvents(")
+        assertTrue("evicted cel-слот снимается с публикации", events.contains("celRenderFiles.remove(e.id)"))
+        // reloadNonResident: у слота нет MediaItem - ветка cel-слота зовёт syncCelLayers
+        val reload = bodyOf("private fun reloadNonResident(")
+        assertTrue("cel-ветка в reloadNonResident", reload.contains("celFiles[id] != null && celRenderFiles[id] != celWanted[id]"))
+        assertTrue("cel-ветка перезапускает загрузку слота", reload.contains("syncCelLayers()"))
+        // любая правка состояния вне кадра чистит кэш сцен (не только Play, как раньше)
+        val push = bodyOf("private fun pushScene()")
+        assertTrue("центральная инвалидация кэша сцен", push.contains("if (!pushForFrame && !scrubFast) playScenes.clear()"))
+        // коммит правки при отсутствующей текстуре возвращает её в GL
+        val commit = bodyOf("private fun commitRaster(")
+        assertTrue("commitRaster возвращает вытесненную текстуру", commit.contains("ensureTextureResident(id)"))
     }
 }
