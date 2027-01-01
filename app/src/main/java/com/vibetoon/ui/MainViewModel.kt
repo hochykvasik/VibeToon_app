@@ -6413,6 +6413,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val oldFirst = com.vibetoon.domain.perf.FirstIndex.of(oldMedia) { it.id }
         val oldTextKeys = textKeySignature()   // 0.6.3: Undo/Redo ключей текста перерисовывает текст
         lastCheckKey = null
+        playScenes.clear()   // спринт-фикс 1.1: Undo/Redo меняет состояние - кэш сцен скрабба по номерам кадров без сброса показывал фантомные ключи
         _cropDraft.value = null   // спринт 45: черновик рамки «Обрезки» не переживает Undo/Redo
         base.clear(); base.putAll(snap.base)
         override.clear()
@@ -7975,6 +7976,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (fx) updateTextFx(f)
     }
 
+    /**
+     * Спринт-фикс 2.2: вернуть одну вытесненную текстуру слоя сейчас же (живой показ смазки/деформации
+     * без неё молча не работает: paintRestore/livePatch по отсутствующей текстуре - false, и мазок виден
+     * только после отпускания). Вызывается в начале мазка и при первом отказе показа.
+     */
+    private fun ensureTextureResident(id: Int) {
+        if (celFiles[id] != null) {   // cel-слот: в media его нет - сброс записи реестра + повторная загрузка слота
+            if (celRenderFiles[id] == null || id in residency.nonResident) {
+                celRenderFiles.remove(id); celLoading.remove(id); syncCelLayers()
+            }
+            return
+        }
+        if (id !in residency.nonResident) return
+        val pid = projectId ?: return
+        val m = media.firstOrNull { it.id == id } ?: return
+        when {
+            m.kind == MediaKind.VIDEO -> { videoFrames.forget(id); updateVideoFrames(_frame.value) }
+            m.kind == MediaKind.IMAGE && m.cells.isNotEmpty() -> { cellShown.remove(id); updateCells(_frame.value) }
+            m.isText && textAnimated(m) -> { textFxKeys.remove(id); updateTextFx(_frame.value) }
+            else -> viewModelScope.launch {
+                runCatching { withContext(decodeDispatcher) { uploadTextureFor(pid, m) } }
+                    .onFailure { Log.w("VT/Tex", "texture ${m.id} not reloaded: ${it.message}") }
+                RenderHost.view?.requestRender()
+            }
+        }
+    }
+
     /** Спринт 47: id текстур сцены плюс участники всех символов (для догрузки перед снимком форм). */
     private fun symbolMemberTextureIds(sceneIds: IntArray): IntArray {
         val out = LinkedHashSet<Int>(sceneIds.size + 16)
@@ -8362,7 +8390,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun dropPlayCellTexturesLater(ids: List<Int>) {
         if (ids.isEmpty()) return
         // как у форм: после того как сцена без этих текстур дошла до GL
-        viewModelScope.launch { kotlinx.coroutines.delay(300); RenderHost.view?.dropTextures(ids.toIntArray()) }
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(300)
+            // спринт-фикс 1.2: текстуру текущей сцены не сбрасываем - нативный drop событий вытеснения не шлёт,
+            // и слой пропал бы до перезахода в проект
+            val inScene = scene?.textureIds?.toHashSet() ?: emptySet()
+            val gone = ids.filter { it !in inScene }
+            if (gone.isNotEmpty()) RenderHost.view?.dropTextures(gone.toIntArray())
+        }
     }
 
     /**
@@ -8374,7 +8409,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
             kotlinx.coroutines.delay(300)
-            val gone = ids.filter { celRenderFiles[it] == null && celWanted[it] == null && it !in celLoading }
+            // спринт-фикс 1.2: слот текущей сцены не трогаем (та же причина, что у Play-текстур: drop без события = пропавший покрас)
+            val inScene = scene?.textureIds?.toHashSet() ?: emptySet()
+            val gone = ids.filter { celRenderFiles[it] == null && celWanted[it] == null && it !in celLoading && it !in inScene }
             if (gone.isNotEmpty()) RenderHost.view?.dropTextures(gone.toIntArray())
         }
     }
@@ -10495,7 +10532,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 55: кэш сцен Play, сетки деформаций и память пинов удалённых слоёв тоже отдают память
         val trim = com.vibetoon.domain.perf.EditorTrimPolicy
         if (trim.dropPlayScenes(level)) playScenes.clear()
-        if (trim.dropPlayScenes(level) && !_playing.value) resetPlayCells(drop = true)   // 0.5.0: рисунки Play восстановимы из файлов
+        if (trim.dropPlayScenes(level) && !_playing.value) {
+            resetPlayCells(drop = true)   // 0.5.0: рисунки Play восстановимы из файлов
+            // спринт-фикс 1.2: текущий кадр перерисовывается обычной загрузкой, а не сброшенной Play-текстурой
+            if (projectId != null) updateCells(_frame.value)
+        }
         if (trim.dropDeformCaches(level)) { deformCache.clear(); arapMemo.clear(); echoArap.clear() }
         else for (id in trim.stale(arapMemo, layers.mapTo(HashSet()) { it.id })) arapMemo.remove(id)
         // спринт 52: формы символов (текстуры) тоже отдают память; на экране формы остаются
@@ -17606,7 +17647,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Рамка Transform открыта: на экране живой предпросмотр по матрице, пиксели ещё старые - сначала «Применить».
         if (selBox != null) { _state.value = UiState.Message("Подождите завершения операции"); return }
         rasterBusy = true
-        val color = _brush.value.color or (0xFF shl 24)
+        val eraseFill = _fillErase.value   // спринт-фикс 4.2: заливка-ластик - область в прозрачный (color 0), барьер/маска те же
+        val color = if (eraseFill) 0 else _brush.value.color or (0xFF shl 24)
         val readCell = cellShown[id]
         // Клип только по выделению целевого слоя или его владельца: выделение кольца на слое лайна после Transform
         // не должно ограничивать заливку покраса маской чужого (старого) положения.
@@ -17748,9 +17790,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val fill = res.first
-                if (fill == null) _state.value = UiState.Message(if (res.second) "Заливка вне выделения: коснитесь внутри выделенной области" else "Здесь нечего заливать: область уже этого цвета или точка попала на линию")
+                if (fill == null) _state.value = UiState.Message(
+                    if (res.second) "Заливка вне выделения: коснитесь внутри выделенной области"
+                    else if (eraseFill) "Здесь нечего стирать: область уже прозрачная или точка попала на линию"
+                    else "Здесь нечего заливать: область уже этого цвета или точка попала на линию")
                 else if (commitRaster(id, fill.rect, fill.before, fill.after, readCell) && res.third)
-                    _state.value = UiState.Message(if (ref != null) "Заливка дошла до краёв кадра: контур на слое контура не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
+                    _state.value = UiState.Message(if (eraseFill) "Стирание дошло до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
+                        else if (ref != null) "Заливка дошла до краёв кадра: контур на слое контура не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
                         else if (used > 1 || refs.size > 1) "Заливка дошла до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было"
                         else "Заливка дошла до краёв кадра: контур не замкнут или он на другом слое - включите «Все слои» или увеличьте «Зазор»")
             } finally { rasterBusy = false }
@@ -17763,6 +17809,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** true - лассо-заливка стирает область вместо заливки цветом. */
     val lassoFillErase: StateFlow<Boolean> = _lassoFillErase.asStateFlow()
     fun setLassoFillErase(on: Boolean) { _lassoFillErase.value = on }
+
+    private val _fillErase = MutableStateFlow(false)
+    /** Спринт-фикс 4.2: true - обычная заливка стирает область до прозрачности (тот же порог/зазор/маска выделения). */
+    val fillErase: StateFlow<Boolean> = _fillErase.asStateFlow()
+    fun setFillErase(on: Boolean) { _fillErase.value = on }
     private val lassoScreen = ArrayList<Float>()
     private val lassoLayer = ArrayList<Float>()
     private var lassoId = -1
@@ -19134,6 +19185,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ch.trySend(floatArrayOf(first.first, first.second))
         val sp = _smudgeParams.value
         val view = RenderHost.view
+        ensureTextureResident(id)   // спринт-фикс 2.2: вытесненная текстура вернётся до первого показа мазка
         val smudgeCell = cellShown[id]
         val smudgeSel = selClipFor(id)   // 0.4.4: смазка меняет пиксели только внутри выделения
         pendingEntryBegin()   // спринт 64: Undo ждёт, пока смаз запишется в историю
@@ -19148,6 +19200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var fresh: com.vibetoon.domain.raster.IRect? = null   // 0.8.34: изменено с прошлого показа
             var lastX = Float.NaN; var lastY = 0f
             var lastPush = 0L
+            val reloadAsked = java.util.concurrent.atomic.AtomicBoolean(false)   // спринт-фикс 2.2: возврат текстуры - раз за мазок
             fun rectBytes(src: ByteArray, rc: com.vibetoon.domain.raster.IRect): ByteArray {
                 val out = ByteArray(rc.w * rc.h * 4)
                 for (yy in 0 until rc.h) System.arraycopy(src, 8 + ((rc.y + yy) * lp.w + rc.x) * 4, out, yy * rc.w * 4, rc.w * 4)
@@ -19180,7 +19233,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val d = fresh
                     if (d != null && com.vibetoon.domain.raster.SmudgePreview.due(lastPush, now)) {
                         lastPush = now
-                        view?.paintRestore(id, d.x, d.y, d.w, d.h, shownBytes(d)) { }
+                        // спринт-фикс 2.2: показ по отсутствующей (вытесненной) текстуре молча терялся - вернуть её один раз за мазок
+                        view?.paintRestore(id, d.x, d.y, d.w, d.h, shownBytes(d)) { ok ->
+                            if (!ok && reloadAsked.compareAndSet(false, true))
+                                viewModelScope.launch(Dispatchers.Main) { ensureTextureResident(id) }
+                        }
                         pushed = d
                         fresh = null
                     }
@@ -19249,6 +19306,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         deformCursorOn = true
         _paintCursor.value = floatArrayOf(sx, sy, (dp.size / 2f * deformScreenK).coerceAtLeast(2f))
         val view = RenderHost.view
+        ensureTextureResident(id)   // спринт-фикс 2.2: вытесненная текстура вернётся до первого показа мазка
         val cell = cellShown[id]
         val clipSel = selClipFor(id)   // как у смазки: пиксели меняются только внутри выделения
         pendingEntryBegin()   // Undo ждёт, пока мазок запишется в историю
@@ -19269,7 +19327,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // за это время шаги копятся в [pending] и уходят одним участком. Без таймера 30 Гц и без показа на каждое событие.
             val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
             var shownBuf = ByteArray(0)   // переиспользуемый буфер участка (не меняется, пока участок в пути)
-            if (view != null) { view.livePatchBegin(id) { }; live = true }
+            // спринт-фикс 2.2: живой показ принят GL (liveOk) или нет; при отказе показ идёт обычным paintRestore
+            val liveOk = java.util.concurrent.atomic.AtomicBoolean(false)
+            val reloadAsked = java.util.concurrent.atomic.AtomicBoolean(false)
+            fun askReload() { if (reloadAsked.compareAndSet(false, true)) viewModelScope.launch(Dispatchers.Main) { ensureTextureResident(id) } }
+            if (view != null) {
+                live = true   // показ запрошен: livePatchEnd в конце нужен, даже если ответ GL ещё не пришёл
+                view.livePatchBegin(id) { ok -> if (ok) liveOk.set(true) else askReload() }
+            }
             fun rectBytes(src: ByteArray, rc: com.vibetoon.domain.raster.IRect): ByteArray {
                 val out = ByteArray(rc.w * rc.h * 4)
                 for (yy in 0 until rc.h) System.arraycopy(src, 8 + ((rc.y + yy) * lp.w + rc.x) * 4, out, yy * rc.w * 4, rc.w * 4)
@@ -19296,9 +19361,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (shownBuf.size < n) shownBuf = ByteArray(n)
                 shownInto(p, shownBuf)
                 pending = null
-                view.livePatch(id, p.x, p.y, p.w, p.h, shownBuf) {
-                    inFlight.set(false)
-                    ch.trySend(DEFORM_TICK)   // разбудить мазок: накопленное за кадр уйдёт, даже если перо стоит
+                if (liveOk.get()) {
+                    view.livePatch(id, p.x, p.y, p.w, p.h, shownBuf) { ok ->
+                        inFlight.set(false)
+                        if (!ok) { liveOk.set(false); askReload() }   // спринт-фикс 2.2: дальше показ - обычным патчем
+                        ch.trySend(DEFORM_TICK)   // разбудить мазок: накопленное за кадр уйдёт, даже если перо стоит
+                    }
+                } else {
+                    // спринт-фикс 2.2: живого показа нет (текстура вытеснена) - участок обычным paintRestore, он сам соберёт mip-уровни
+                    view.paintRestore(id, p.x, p.y, p.w, p.h, shownBuf) { ok ->
+                        inFlight.set(false)
+                        if (!ok) askReload()
+                        ch.trySend(DEFORM_TICK)
+                    }
                 }
             }
             withContext(Dispatchers.Default) {

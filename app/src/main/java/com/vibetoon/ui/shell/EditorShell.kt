@@ -846,10 +846,15 @@ fun EditorShell(vm: MainViewModel, onBack: () -> Unit, add: AddActions, onExport
                 // ни перекрыть полосу хвата, ни перехватить его pointerInput (zIndex внутри вложенного Box с листом не сравнивался).
                 if (timelineOpen && !full) {
                     val density = androidx.compose.ui.platform.LocalDensity.current
-                    val gripSidePad = if (sideOpen) (if (wide) 320.dp else 236.dp) else 0.dp
+                    // спринт-фикс 1.4: хват - ровно в ширине таймлайна: не залезает на колонку инструментов
+                    // (раньше отступ был только под открытую боковую панель, без колонки), панель - по spec.sidePanelDp
+                    val gripRailStart = if (!spec.toolbarBottom && !spec.toolsAtEnd) spec.railDp else 0f
+                    val gripRailEnd = if (!spec.toolbarBottom && spec.toolsAtEnd) spec.railDp else 0f
+                    val gripSideStart = if (sideOpen && !spec.sidePanelOverlay && !sideAtRight) spec.sidePanelDp else 0f
+                    val gripSideEnd = if (sideOpen && !spec.sidePanelOverlay && sideAtRight) spec.sidePanelDp else 0f
                     Box(
                         Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = timelineH, start = if (sideOpen && !sideAtRight) gripSidePad else 0.dp, end = if (sideOpen && sideAtRight) gripSidePad else 0.dp)
+                            .padding(bottom = timelineH, start = (gripRailStart + gripSideStart).dp, end = (gripRailEnd + gripSideEnd).dp)
                             .fillMaxWidth().height(18.dp)
                             .zIndex(100f).background(MaterialTheme.colorScheme.surface)
                             .pointerInput(Unit) {
@@ -1481,6 +1486,10 @@ private fun RasterToolRow(vm: MainViewModel, tool: RasterTool?, color: Long = 0x
             RasterTool.FILL -> {
                 if (onColor != null) FillColorDot(color, onColor)   // 0.7.4: цвет заливки - без правой панели
                 Text("Заливка", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                // спринт-фикс 4.2: заливка-ластик (как у лассо-заливки): «Стирать» чистит область до прозрачности
+                val fe by vm.fillErase.collectAsStateWithLifecycle()
+                androidx.compose.material3.FilterChip(selected = !fe, onClick = { vm.setFillErase(false) }, label = { Text("Цвет кисти", fontSize = 12.sp, maxLines = 1, softWrap = false) })
+                androidx.compose.material3.FilterChip(selected = fe, onClick = { vm.setFillErase(true) }, label = { Text("Стирать", fontSize = 12.sp, maxLines = 1, softWrap = false) })
                 com.vibetoon.ui.inspector.ScrubBox("Порог", fp.threshold.toFloat(), 0f, 128f, { v -> vm.setFillParams { it.copy(threshold = v.toInt()) } }, perPx = 0.4f)
                 com.vibetoon.ui.inspector.ScrubBox("Расшир.", fp.expand.toFloat(), 0f, 6f, { v -> vm.setFillParams { it.copy(expand = v.toInt()) } }, perPx = 0.05f)
                 com.vibetoon.ui.inspector.ScrubBox("Зазор", fp.gap.toFloat(), 0f, 8f, { v -> vm.setFillParams { it.copy(gap = v.toInt()) } }, perPx = 0.05f)

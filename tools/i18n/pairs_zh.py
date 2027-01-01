@@ -4236,6 +4236,8 @@ The effect group was applied to the entire frame timeline|效果组已应用到�
 The effect group was applied to the whole frame|效果组已应用到整个帧合成
 Do not apply effects|不应用效果
 Apply effects|应用效果
+Nothing to erase here: the area is already transparent or the tap landed on a line|这里没有可擦除的内容：区域已是透明，或点到了线条上
+Erasure reached the frame edges: the outline is not closed - increase «Gap»; «Undo» will restore it|擦除到达了帧边缘：轮廓没有闭合——请调大「间隙」；「撤销」可恢复
 """
 ZH_BY_RU = r"""
 Слои кадра|帧图层

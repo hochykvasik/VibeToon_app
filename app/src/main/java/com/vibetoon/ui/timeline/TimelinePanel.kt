@@ -2286,7 +2286,8 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                                       resizePreview: (IntArray?) -> Unit, onLong: () -> Unit = {}, preview: (IntArray?) -> Unit): Modifier =
     pointerInput(id, frameWPx) {
         val reach = maxOf(frameWPx / 2f, 10.dp.toPx())
-        val handleReach = maxOf(minOf(frameWPx * 0.45f, 18.dp.toPx()), 9.dp.toPx())
+        // Спринт-фикс 3.2: ручка удлинения рисунка шире (потолок 26dp, пол 12dp) - раньше 18/9dp её трудно было взять пальцем
+        val handleReach = maxOf(minOf(frameWPx * 0.45f, 26.dp.toPx()), 12.dp.toPx())
         val clipGrab = HANDLE_GRAB_W.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

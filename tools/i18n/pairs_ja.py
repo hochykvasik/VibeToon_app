@@ -4236,6 +4236,8 @@ The effect group was applied to the whole frame|エフェクトグループを�
 
 Do not apply effects|エフェクトを適用しない
 Apply effects|エフェクトを適用
+Nothing to erase here: the area is already transparent or the tap landed on a line|消去するものがありません：領域はすでに透明か、タップが線の上です
+Erasure reached the frame edges: the outline is not closed - increase «Gap»; «Undo» will restore it|消去がフレームの縁に届きました：輪郭が閉じていません。「間隔」を大きくしてください。「元に戻す」で戻せます
 """
 
 JA_BY_RU = r"""

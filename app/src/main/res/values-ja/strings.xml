@@ -323,6 +323,8 @@
     <string name="ui_reset_appearance">外観をリセット</string>
     <string name="ui_tutorials">レッスン</string>
     <string name="ui_new_project">新規プロジェクト</string>
+    <string name="ui_nothing_to_erase_here_the_area_is_al">消去するものがありません：領域はすでに透明か、タップが線の上です</string>
+    <string name="ui_erasure_reached_the_frame_edges_the_">消去がフレームの縁に届きました：輪郭が閉じていません。「間隔」を大きくしてください。「元に戻す」で戻せます</string>
     <string name="ui_ruler">定規</string>
     <string name="ui_straight_ruler">直線定規</string>
     <string name="ui_compass">コンパス</string>

@@ -168,9 +168,11 @@ class Sprint65WiringTest {
         assertTrue(body(vm, "fun celFileThumb(").contains("!_playing.value && !scrubbing"))
         assertTrue(body(vm, "fun frameThumb(").contains("ScrubSettle.active(scrubMoveAt"))
         // Полоса хвата таймлайна не залезает на открытое правое окно в ландшафте.
+        // Спринт-фикс 1.4: хват - в ширине таймлайна (колонка инструментов + панель отступы из spec, не жёсткие dp).
         val shell = text("src/main/java/com/vibetoon/ui/shell/EditorShell.kt")
-        assertTrue(shell.contains("val gripSidePad = if (sideOpen)"))
-        assertTrue(shell.contains("end = if (sideOpen && sideAtRight) gripSidePad else 0.dp"))
+        assertTrue(shell.contains("val gripRailStart = if (!spec.toolbarBottom && !spec.toolsAtEnd) spec.railDp else 0f"))
+        assertTrue(shell.contains("val gripSideEnd = if (sideOpen && !spec.sidePanelOverlay && sideAtRight) spec.sidePanelDp else 0f"))
+        assertTrue(shell.contains("end = (gripRailEnd + gripSideEnd).dp"))
     }
 
     @Test fun stage1IsolationAndMutationOnlyThumbs() {
