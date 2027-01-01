@@ -193,7 +193,7 @@ class SprintFixesTest {
             assertEquals("кадр $f", oracle(cells, f), FrameMath.visible(cells, f, dur)?.file)
         }
         // перестановки рисунков (обмен с занятым кадром и перенос в пустой) не ломают лесенку
-        var cur = layers[0]
+        var cur: List<FrameCell> = layers[0]
         val sorted0 = cur.sortedBy { it.start }
         val mid = sorted0[sorted0.size / 2].start
         val last = sorted0.last().start
