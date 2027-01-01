@@ -79,7 +79,7 @@ class SprintFixesTest {
     @Test fun fillWithTransparentColorErasesRegion() {
         val w = 4; val h = 4
         val px = ByteArray(w * h * 4)
-        for (i in 0 until w * h) { px[i * 4] = 200; px[i * 4 + 3] = 255.toByte() }   // непрозрачный «красный» (premul R)
+        for (i in 0 until w * h) { px[i * 4] = 200.toByte(); px[i * 4 + 3] = 255.toByte() }   // непрозрачный «красный» (premul R)
         val region = ByteArray(w * h)
         region[1 * w + 1] = 1; region[1 * w + 2] = 1; region[2 * w + 1] = 1; region[2 * w + 2] = 1
         val r = RasterMath.fillResult(px, 0, w, h, region, 0, 0, 0)!!
