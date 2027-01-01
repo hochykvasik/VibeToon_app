@@ -86,6 +86,6 @@ class UiMotionTest {
         assertFalse("кэшированный Bitmap нельзя освобождать после загрузки", vm.contains("importer.decodeImage(projects.fileOf(pid, act.file))"))
         val video = src("data/VideoFrames.kt")
         assertTrue(video.contains("setPreferredConfig(Bitmap.Config.ARGB_8888)"))
-        assertTrue(video.contains("bmp.recycle()\n                bmp = copy"))
+        assertTrue(video.contains("bmp.recycle()\n                if (copy == null) { onError(id); return }\n                bmp = copy"))
     }
 }
