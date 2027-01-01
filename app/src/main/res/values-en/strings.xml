@@ -325,6 +325,7 @@
     <string name="ui_new_project">New project</string>
     <string name="ui_nothing_to_erase_here_the_area_is_al">Nothing to erase here: the area is already transparent or the tap landed on a line</string>
     <string name="ui_erasure_reached_the_frame_edges_the_">Erasure reached the frame edges: the outline is not closed - increase «Gap»; «Undo» will restore it</string>
+    <string name="ui_font_file_is_too_large">Font file is too large</string>
     <string name="ui_ruler">Ruler</string>
     <string name="ui_straight_ruler">Straight ruler</string>
     <string name="ui_compass">Compass</string>

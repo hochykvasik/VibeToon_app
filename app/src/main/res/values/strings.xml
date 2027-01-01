@@ -325,6 +325,7 @@
     <string name="ui_new_project">Новый проект</string>
     <string name="ui_nothing_to_erase_here_the_area_is_al">Здесь нечего стирать: область уже прозрачная или точка попала на линию</string>
     <string name="ui_erasure_reached_the_frame_edges_the_">Стирание дошло до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было</string>
+    <string name="ui_font_file_is_too_large">Файл шрифта слишком большой</string>
     <string name="ui_ruler">Линейка</string>
     <string name="ui_straight_ruler">Обычная линейка</string>
     <string name="ui_compass">Циркуль</string>

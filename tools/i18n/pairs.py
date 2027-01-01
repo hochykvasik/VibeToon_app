@@ -323,4 +323,5 @@ English|English
 Новый проект|New project
 Здесь нечего стирать: область уже прозрачная или точка попала на линию|Nothing to erase here: the area is already transparent or the tap landed on a line
 Стирание дошло до краёв кадра: контур не замкнут - увеличьте «Зазор»; «Отменить» вернёт как было|Erasure reached the frame edges: the outline is not closed - increase «Gap»; «Undo» will restore it
+Файл шрифта слишком большой|Font file is too large
 """
