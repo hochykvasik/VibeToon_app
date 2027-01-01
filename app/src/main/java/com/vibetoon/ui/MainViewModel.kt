@@ -10532,11 +10532,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // спринт 55: кэш сцен Play, сетки деформаций и память пинов удалённых слоёв тоже отдают память
         val trim = com.vibetoon.domain.perf.EditorTrimPolicy
         if (trim.dropPlayScenes(level)) playScenes.clear()
-        if (trim.dropPlayScenes(level) && !_playing.value) {
-            resetPlayCells(drop = true)   // 0.5.0: рисунки Play восстановимы из файлов
-            // спринт-фикс 1.2: текущий кадр перерисовывается обычной загрузкой, а не сброшенной Play-текстурой
-            if (projectId != null) updateCells(_frame.value)
-        }
+        if (trim.dropPlayScenes(level) && !_playing.value) resetPlayCells(drop = true)   // 0.5.0: рисунки Play восстановимы из файлов
+        // спринт-фикс 1.2: текущий кадр перерисовывается обычной загрузкой, а не сброшенной Play-текстурой
+        if (trim.dropPlayScenes(level) && !_playing.value && projectId != null) updateCells(_frame.value)
         if (trim.dropDeformCaches(level)) { deformCache.clear(); arapMemo.clear(); echoArap.clear() }
         else for (id in trim.stale(arapMemo, layers.mapTo(HashSet()) { it.id })) arapMemo.remove(id)
         // спринт 52: формы символов (текстуры) тоже отдают память; на экране формы остаются
