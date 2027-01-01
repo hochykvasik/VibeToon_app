@@ -57,7 +57,23 @@ class FontRegistry(context: Context) {
         val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val dest = File(dir, safe)
         val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Не удалось открыть файл")
-        input.use { src -> dest.outputStream().use { src.copyTo(it) } }
+        // спринт 68 (аудит импорта): большой «шрифт» (видео/архив по ошибке) не копируется целиком - кап и удаление недокопии
+        try {
+            input.use { src -> dest.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = src.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_FONT_BYTES) throw IOException("Файл шрифта слишком большой")
+                    out.write(buf, 0, n)
+                }
+            } }
+        } catch (e: Exception) {
+            dest.delete()
+            throw e
+        }
         try {
             Typeface.createFromFile(dest)   // бросает исключение для повреждённого файла
         } catch (e: Exception) {
@@ -78,5 +94,7 @@ class FontRegistry(context: Context) {
     companion object {
         private const val TAG = "VT/Font"
         val EXTENSIONS = setOf("ttf", "otf")
+        /** Потолок файла шрифта при импорте: настоящие TTF/OTF весят единицы мегабайт; больше - не шрифт. */
+        const val MAX_FONT_BYTES = 128L * 1024 * 1024
     }
 }

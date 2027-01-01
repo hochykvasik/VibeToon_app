@@ -267,4 +267,29 @@ class SprintFixesTest {
         val commit = bodyOf("private fun commitRaster(")
         assertTrue("commitRaster возвращает вытесненную текстуру", commit.contains("ensureTextureResident(id)"))
     }
+
+    // ---------- спринт 68 (аудит модулей 1-4): проводка фиксов ----------
+
+    @Test fun projectsListModeWired() {
+        val screen = kt("ui/projects/ProjectsScreen.kt")
+        val app = kt("ui/AppViewModel.kt")
+        // вид списка сохраняется в prefs рядом с сортировкой
+        assertTrue("projectsList читается из prefs", app.contains("prefs.getBoolean(\"projects_list\", false)"))
+        assertTrue("setProjectsList пишет prefs", app.contains("putBoolean(\"projects_list\", list)"))
+        // экран: состояние, кнопка, одна колонка и компактная карточка
+        assertTrue("экран собирает listMode", screen.contains("val listMode by app.projectsList.collectAsStateWithLifecycle()"))
+        assertTrue("кнопка вида в панели", screen.contains("app.setProjectsList(!listMode)"))
+        assertTrue("список - одна колонка", screen.contains("GridCells.Fixed(1)"))
+        assertTrue("карточка получает compact", screen.contains("compact = listMode"))
+        assertTrue("компактная строка существует", screen.contains("if (compact) {"))
+    }
+
+    @Test fun fontImportCappedAndPolicyNotesRussian() {
+        val fonts = kt("data/FontRegistry.kt")
+        assertTrue("импорт шрифта ограничен по размеру", fonts.contains("total > MAX_FONT_BYTES"))
+        assertTrue("недокопия шрифта удаляется", fonts.contains("dest.delete()"))
+        val policy = kt("domain/export/VideoExportPolicy.kt")
+        assertTrue("ноты кодека не на китайском", !policy.contains("视频") && !policy.contains("编码器"))
+        assertTrue("нота HEVC по-русски", policy.contains("На устройстве нет кодировщика HEVC: видео будет в H.264"))
+    }
 }
