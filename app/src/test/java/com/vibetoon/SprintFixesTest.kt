@@ -313,4 +313,12 @@ class SprintFixesTest {
         assertTrue("подписи мемоизированы", tp.contains("remember(sortedSym)"))
         assertTrue("в draw сортировки нет", !tp.contains("val sorted = symMarkers.sortedBy"))
     }
+
+    // ---------- спринт 68 (аудит 3): raster-инструменты на заблокированном слое ----------
+
+    @Test fun lockedRasterTargetExplainsLock() {
+        val vm = kt("ui/MainViewModel.kt")
+        assertTrue("rasterDown различает заблокированную цель", vm.contains("if (t != null && isLockedId(t)) lockedNotice()"))
+        assertTrue("lockedNotice объясняет замок", vm.contains("Слой заблокирован: снимите замок в списке слоёв"))
+    }
 }

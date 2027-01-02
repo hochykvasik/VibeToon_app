@@ -17428,7 +17428,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         val id = paintTargetId() ?: run {
-            _state.value = UiState.Message("Инструмент работает на слое-картинке: выберите его или создайте «Новый слой»")
+            // спринт 68 (аудит 3): заблокированный целевой слой - честный отказ про замок, а не «выберите слой-картинку»
+            val t = warpTarget() ?: primaryLeafLayer()
+            if (t != null && isLockedId(t)) lockedNotice()
+            else _state.value = UiState.Message("Инструмент работает на слое-картинке: выберите его или создайте «Новый слой»")
             return false
         }
         if (paintSizes[id] == null) { requestPaintSize(id); _state.value = UiState.Message("Слой готовится, повторите"); return false }
