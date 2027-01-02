@@ -40,6 +40,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -105,6 +107,7 @@ fun ProjectsScreen(app: AppViewModel) {
     // спринт 46: список прочитан (до этого - индикатор, а не «Проектов пока нет»), сортировка и свой порядок сохраняются
     val loaded by app.loaded.collectAsStateWithLifecycle()
     val sortBy by app.sort.collectAsStateWithLifecycle()
+    val listMode by app.projectsList.collectAsStateWithLifecycle()   // спринт 68 (аудит): сетка / список
     val manual by app.manualOrder.collectAsStateWithLifecycle()
     /** Открытая папка (отдельная вкладка библиотеки); пусто - корень «Мои работы». */
     var folder by remember { mutableStateOf("") }
@@ -362,6 +365,7 @@ fun ProjectsScreen(app: AppViewModel) {
                                         DropdownMenuItem(text = { Text((if (sortBy == s) "✓ " else "") + com.vibetoon.ui.i18n.L(com.vibetoon.domain.project.ProjectListMath.sortLabel(s))) }, onClick = { app.setSort(s); sortMenu = false })
                                 }
                             } }
+                            add { IconButton(onClick = { app.setProjectsList(!listMode) }, modifier = Modifier.size(48.dp)) { Icon(if (listMode) Icons.Default.ViewModule else Icons.Default.ViewList, com.vibetoon.ui.i18n.L(if (listMode) "Сетка" else "Список"), tint = if (listMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) } }
                             add { IconButton(onClick = { importLauncher.launch(arrayOf("*/*")) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Download, com.vibetoon.ui.i18n.L("Импорт")) } }
                             add { Box {
                                 IconButton(onClick = { exportMenu = true }, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Upload, com.vibetoon.ui.i18n.L("Экспорт")) }
@@ -399,7 +403,7 @@ fun ProjectsScreen(app: AppViewModel) {
             }
             LazyVerticalGrid(
                 state = grid,
-                columns = GridCells.Adaptive(minSize = 200.dp),
+                columns = if (listMode) GridCells.Fixed(1) else GridCells.Adaptive(minSize = 200.dp),   // спринт 68 (аудит): список - одна колонка компактных строк
                 contentPadding = PaddingValues(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -497,6 +501,7 @@ fun ProjectsScreen(app: AppViewModel) {
                         selected = p.id in selected, selectionMode = selected.isNotEmpty(),
                         modifier = itemMod, cardModifier = dragHandlers(p.id),
                         showFolder = searching && folder.isEmpty(),
+                        compact = listMode,
                         onMakeElement = { app.makeElement(p.id) }
                     )
                 }
@@ -600,6 +605,7 @@ private fun ProjectCard(
     onMove: () -> Unit = {}, onBackup: () -> Unit = {}, sizeText: String? = null, onUnfolder: (() -> Unit)? = null,
     selected: Boolean = false, selectionMode: Boolean = false,
     modifier: Modifier = Modifier, cardModifier: Modifier = Modifier, showFolder: Boolean = false,
+    compact: Boolean = false,   // спринт 68 (аудит): строка списка вместо карточки сетки
     onMakeElement: () -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -638,6 +644,51 @@ private fun ProjectCard(
             colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
             border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
         ) {
+            if (compact) {
+                // спринт 68 (аудит): компактная строка списка - маленькое превью, имя и подпись, то же меню действий
+                Row(
+                    Modifier.fillMaxWidth().padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        Modifier.size(width = 112.dp, height = 63.dp).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (thumb != null) {
+                            Image(thumb, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Text("Нет превью", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                        }
+                        if (selectionMode) Icon(
+                            if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                            com.vibetoon.ui.i18n.L(if (selected) "Выбран" else "Не выбран"),
+                            Modifier.align(Alignment.TopStart).padding(4.dp).size(22.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), androidx.compose.foundation.shape.CircleShape),
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            subtitle,
+                            fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, com.vibetoon.ui.i18n.L("Действия")) }
+                        DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(text = { Text("Переименовать") }, onClick = { menu = false; onRename() })
+                            DropdownMenuItem(text = { Text("Дублировать") }, onClick = { menu = false; onDuplicate() })
+                            DropdownMenuItem(text = { Text("В папку") }, onClick = { menu = false; onMove() })
+                            if (onUnfolder != null) DropdownMenuItem(text = { Text("Убрать из папки") }, onClick = { menu = false; onUnfolder() })   // спринт 47
+                            DropdownMenuItem(text = { Text("Резервная копия .tsproj") }, onClick = { menu = false; onBackup() })
+                            // 2-й этап: копия проекта в библиотеку «Элементы» (исходный проект не меняется)
+                            DropdownMenuItem(text = { Text("Сделать элементом") }, onClick = { menu = false; onMakeElement() })
+                            DropdownMenuItem(text = { Text("Удалить") }, onClick = { menu = false; onDelete() })
+                        }
+                    }
+                }
+            } else {
             Column {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
@@ -677,6 +728,7 @@ private fun ProjectCard(
                         }
                     }
                 }
+            }
             }
         }
     }

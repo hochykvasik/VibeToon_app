@@ -96,7 +96,7 @@ class Sprint54WiringTest {
         assertTrue(play.indexOf("PlayWarmup.ready(") < play.indexOf("audioEngine.play(startFrame"))
         val push = body(vm, "private fun pushScene()")
         assertTrue(push.contains("playScenes.get(_frame.value)?.shallowCopy()"))
-        assertTrue(push.contains("if (_playing.value && !pushForFrame) playScenes.clear()"))
+        assertTrue(push.contains("if (!pushForFrame && !scrubFast) playScenes.clear()"))   // спринт-фикс: любая правка состояния чистит кэш сцен, не только во время Play
         assertTrue(body(vm, "fun pause()").contains("playScenes.clear()"))
         assertTrue(vm.contains("kotlinx.coroutines.delay(com.vibetoon.domain.render.PlayWarmup.FORM_GAP_MS)"))
         assertTrue(body(vm, "private fun invalidateThumb(id: Int, snap: Boolean = true)").contains("staleAfterPlay += id"))

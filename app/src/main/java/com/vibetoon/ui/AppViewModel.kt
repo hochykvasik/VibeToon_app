@@ -86,6 +86,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _sort = MutableStateFlow(com.vibetoon.domain.project.ProjectSort.of(prefs.getString("sort", null)))
     /** Спринт 46: сортировка библиотеки (сохраняется). */
     val sort: StateFlow<com.vibetoon.domain.project.ProjectSort> = _sort.asStateFlow()
+    private val _projectsList = MutableStateFlow(prefs.getBoolean("projects_list", false))
+    /** Спринт 68 (аудит «Документ/Сцены/Файлы/Импорт/Экспорт»): вид списка проектов - сетка или компактный список (сохраняется). */
+    val projectsList: StateFlow<Boolean> = _projectsList.asStateFlow()
     private val _order = MutableStateFlow(com.vibetoon.domain.project.ProjectListMath.decodeOrder(prefs.getString("manual_order", null)))
     /** Спринт 46: свой порядок проектов (перетаскивание карточек), id сверху вниз. */
     val manualOrder: StateFlow<List<String>> = _order.asStateFlow()
@@ -128,6 +131,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setSort(s: com.vibetoon.domain.project.ProjectSort) {
         _sort.value = s
         prefs.edit().putString("sort", s.name).apply()
+    }
+
+    /** Спринт 68 (аудит): вид списка проектов - сетка (false) или список (true), сохраняется как сортировка. */
+    fun setProjectsList(list: Boolean) {
+        _projectsList.value = list
+        prefs.edit().putBoolean("projects_list", list).apply()
     }
 
     /**

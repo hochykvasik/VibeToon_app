@@ -21,8 +21,17 @@ class PenSmoother {
     fun move(sx: Float, sy: Float) {
         rawX = sx
         rawY = sy
-        x = if (weight == 0f) sx else sx + (x - sx) * weight
-        y = if (weight == 0f) sy else sy + (y - sy) * weight
+        if (weight == 0f) { x = sx; y = sy; return }
+        x = sx + (x - sx) * weight
+        y = sy + (y - sy) * weight
+        // Спринт-фикс 1.3: догоняние - сглаженная точка не отстаёт от пера дальше MAX_TRAIL_PX,
+        // быстрый мазок не тянется шлейфом позади наконечника (раньше экспонента отставала без предела).
+        val dx = rawX - x; val dy = rawY - y
+        val d2 = dx * dx + dy * dy
+        if (d2 > MAX_TRAIL_PX * MAX_TRAIL_PX) {
+            val k = MAX_TRAIL_PX / kotlin.math.sqrt(d2)
+            x = rawX - dx * k; y = rawY - dy * k
+        }
     }
 
     fun finish(): Boolean {
@@ -34,4 +43,9 @@ class PenSmoother {
     }
 
     fun cancel() { weight = 0f }
+
+    companion object {
+        /** Предел отставания сглаженной точки от сырого пера, экранные px (спринт-фикс 1.3). */
+        const val MAX_TRAIL_PX = 48f
+    }
 }

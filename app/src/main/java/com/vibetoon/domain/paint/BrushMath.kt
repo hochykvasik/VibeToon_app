@@ -78,9 +78,11 @@ object BrushMath {
 
     /**
      * Умный шаг: чем больше кисть, тем реже штампы (иначе гигантская кисть вешает GPU):
-     * EffectiveSpacing = clamp(base * (1 + R / 300), base, 0.4); если base сам больше 0.4, остаётся base.
+     * EffectiveSpacing = clamp(base * (1 + R / 600), base, 0.25); если base сам больше 0.25, остаётся base.
      */
-    fun effectiveSpacing(base: Float, radius: Float): Float = (base * (1f + radius / 300f)).coerceIn(base, max(base, 0.4f))
+    // Спринт-фикс 2.1: рост шага с радиусом замедлен (600), предел 0.25 диаметра: у больших кистей/ластика
+    // прежние 0.4 давали шаг 0.8 диаметра и «надкусы» на жёстком крае, как погрызенный листочек.
+    fun effectiveSpacing(base: Float, radius: Float): Float = (base * (1f + radius / 600f)).coerceIn(base, max(base, 0.25f))
 
     /** Радиус штампа при давлении [pressure] 0..1: от minSizePercent до полного размера. */
     fun radiusAt(p: BrushParams, pressure: Float): Float =

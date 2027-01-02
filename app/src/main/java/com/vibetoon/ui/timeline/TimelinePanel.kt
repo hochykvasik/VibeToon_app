@@ -942,6 +942,9 @@ fun TimelinePanel(
                 Text("Маркеры форм", modifier = Modifier.padding(start = 3.dp), fontSize = 11.sp, maxLines = 1, softWrap = false)
             }
             val markersNow = rememberUpdatedState(symMarkers)
+            // спринт 68 (аудит 2): сортировка и подписи маркеров мемоизированы - раньше считались на каждый draw при скраббе символа
+            val sortedSym = remember(symMarkers) { symMarkers.sortedBy { it.frame } }
+            val shortSym = remember(sortedSym) { com.vibetoon.domain.project.SymbolForms.compactLabels(sortedSym.map { it.name }) }
             val mSelNow = rememberUpdatedState(markerSel)
             val multiNow = rememberUpdatedState(multi)
             var mDrag by remember { mutableIntStateOf(0) }
@@ -993,7 +996,7 @@ fun TimelinePanel(
                         }
                 ) {
                     val purple = Color(0xFFAB47BC)
-                    val sorted = symMarkers.sortedBy { it.frame }
+                    val sorted = sortedSym
                     val real = sorted.filter { !it.isAlias }
                     // диапазон формы: от маркера до следующего (последний - до конца); чередование оттенков разделяет соседние формы.
                     // Маркеры-ссылки (копии) своей формы не имеют - диапазон рисуется только у настоящих маркеров.
@@ -1003,7 +1006,7 @@ fun TimelinePanel(
                         drawRect(purple.copy(alpha = if (i % 2 == 0) 0.16f else 0.08f), Offset(x0, size.height * 0.55f), androidx.compose.ui.geometry.Size((x1 - x0).coerceAtLeast(1f), size.height * 0.4f))
                     }
                     drawPlayhead(frame * frameWPx, playheadColor)
-                    val shortM = com.vibetoon.domain.project.SymbolForms.compactLabels(sorted.map { it.name })
+                    val shortM = shortSym
                     for ((mi, mk) in sorted.withIndex()) {
                         val picked = mk.frame in markerSel
                         val x = (mk.frame + if (picked) mDrag else 0) * frameWPx
@@ -2286,7 +2289,8 @@ private fun Modifier.cellDragGestures(id: Int, frameWPx: Float, clip: State<Clip
                                       resizePreview: (IntArray?) -> Unit, onLong: () -> Unit = {}, preview: (IntArray?) -> Unit): Modifier =
     pointerInput(id, frameWPx) {
         val reach = maxOf(frameWPx / 2f, 10.dp.toPx())
-        val handleReach = maxOf(minOf(frameWPx * 0.45f, 18.dp.toPx()), 9.dp.toPx())
+        // Спринт-фикс 3.2: ручка удлинения рисунка шире (потолок 26dp, пол 12dp) - раньше 18/9dp её трудно было взять пальцем
+        val handleReach = maxOf(minOf(frameWPx * 0.45f, 26.dp.toPx()), 12.dp.toPx())
         val clipGrab = HANDLE_GRAB_W.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

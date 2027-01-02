@@ -157,10 +157,12 @@ object FrameRipple {
         val sorted = cells.sortedBy { it.start }
         val c = sorted.firstOrNull { it.start == from } ?: return null
         val other = sorted.firstOrNull { it.start == to }
+        // Спринт-фикс 3.1: на занятом кадре рисунки меняются местами ЦЕЛИКОМ (начало + длина): прежний обмен
+        // только начал оставлял длинные рисунки поверх соседних - «лесенка» перекрывалась и рвалась.
         val out = sorted.map {
             when {
-                it === c -> it.copy(start = to)
-                other != null && it === other -> it.copy(start = from)
+                it === c -> if (other != null) it.copy(start = to, hold = other.hold) else it.copy(start = to)
+                other != null && it === other -> it.copy(start = from, hold = c.hold)
                 else -> it
             }
         }.sortedBy { it.start }

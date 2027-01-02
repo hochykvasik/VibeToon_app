@@ -29,10 +29,12 @@ class BrushMathTest {
     private fun line(step: Float, len: Float = 1000f) = (0..(len / step).toInt()).map { Triple(it * step, 0f, 1f) } + Triple(len, 0f, 1f)
 
     @Test fun smartSpacingGrowsWithRadiusAndIsCapped() {
-        assertEquals(0.25f * (1f + 10f / 300f), BrushMath.effectiveSpacing(0.25f, 10f), 1e-5f)
-        assertEquals(0.4f, BrushMath.effectiveSpacing(0.25f, 1500f), 1e-6f)          // 0.25 * 6 = 1.5 -> предел 0.4
+        // спринт-фикс 2.1: рост /(600), предел 0.25 диаметра (раньше /300 и 0.4 - «надкусы» больших кистей)
+        assertEquals(0.2f * (1f + 10f / 600f), BrushMath.effectiveSpacing(0.2f, 10f), 1e-5f)
+        assertEquals(0.25f, BrushMath.effectiveSpacing(0.25f, 1500f), 1e-6f)         // 0.25 * 3.5 -> предел 0.25
+        assertEquals(0.25f, BrushMath.effectiveSpacing(0.22f, 750f), 1e-6f)          // дефолтная кисть на r=750: шаг 0.5 диаметра
         assertEquals(0.5f, BrushMath.effectiveSpacing(0.5f, 100f), 1e-6f)            // базовый шаг больше предела остаётся как есть
-        assertTrue(BrushMath.effectiveSpacing(0.1f, 600f) in 0.1f..0.4f)
+        assertTrue(BrushMath.effectiveSpacing(0.1f, 600f) in 0.1f..0.25f)
     }
 
     @Test fun logSliderCoversWholeRangeAndRoundTrips() {
